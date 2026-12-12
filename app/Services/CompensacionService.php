@@ -118,7 +118,7 @@ class CompensacionService extends AusenciaService
             'compensacion',
         );
 
-        return $s;
+        return $this->find($id);
     }
 
     public function aprobar(Policia $user, int $id): object
@@ -164,7 +164,7 @@ class CompensacionService extends AusenciaService
         $this->resolver($user, $id, 'cancelar', $motivo);
         $s = $this->find($id);
         if (($antes->estado ?? null) === 'aprobada') {
-            app(TurnoExtraService::class)->retirarCoberturas($user, 'compensacion', (int) $s->solicitante_id, [[substr($s->fecha, 0, 10), (string) \App\Support\CuadranteMensual::normalizar($s->turno)]]);
+            app(TurnoExtraService::class)->retirarCoberturas($user, 'compensacion', (int) $s->solicitante_id, [[substr($s->fecha, 0, 10), (string) CuadranteMensual::normalizar($s->turno)]]);
         }
         $this->avisos->campana((int) $s->solicitante_id, 'warning',
             'Tu día de compensación del '.Fechas::corta($s->fecha).' ha quedado cancelado.', "/compensacion/{$id}", null);

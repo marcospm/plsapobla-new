@@ -78,7 +78,7 @@ class BajaService extends AusenciaService
             'bajas',
         );
 
-        return $s;
+        return $this->find($id);
     }
 
     public function puedeEditar(object $s, Policia $user): bool

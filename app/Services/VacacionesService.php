@@ -324,7 +324,7 @@ class VacacionesService extends AusenciaService
             'vacaciones',
         );
 
-        return $s;
+        return $this->find($id);
     }
 
     public function aprobar(Policia $user, int $id): object

@@ -10,6 +10,7 @@ use App\Support\ErrorNegocio;
 use App\Support\Fechas;
 use App\Support\Jornada;
 use App\Support\Reglas;
+use App\Support\Responsable;
 use DateTimeImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -54,16 +55,20 @@ class TurnoEspecificoService
         if ($u->isAdmin() || $u->isSupervisor()) {
             return true;
         }
-        $sol = Policia::find($s->solicitante_id);
 
-        return $sol && ! $sol->isAdmin() && (int) $sol->depende_de_id === (int) $u->id;
+        return (int) Policia::whereKey($s->solicitante_id)->value('depende_de_id') === (int) $u->id;
     }
 
     public function puedeAprobar(object $s, Policia $u): bool
     {
-        return $s->estado === 'pendiente_aprobacion'
-            && (int) $s->solicitante_id !== (int) $u->id
-            && $this->esResponsable($s, $u);
+        if ($s->estado !== 'pendiente_aprobacion') {
+            return false;
+        }
+        if ((int) $s->solicitante_id === (int) $u->id) {
+            return ! Responsable::tiene($u);
+        }
+
+        return $this->esResponsable($s, $u);
     }
 
     public function puedeCancelar(object $s, Policia $u): bool
@@ -199,6 +204,12 @@ class TurnoEspecificoService
             'especialidad_id' => $espId, 'solicitante_id' => $u->id, 'creado_por_id' => $u->id, 'fecha' => $f, 'minutos' => $minutos,
             'motivo' => trim((string) $motivo), 'cuenta_para_prioridad' => true, 'origen' => 'solicitud', 'estado' => 'pendiente_aprobacion',
         ]));
+        if (! Responsable::tiene($u)) {
+            try {
+                return $this->aprobar($u, $id, true, null);
+            } catch (ErrorNegocio) {
+            }
+        }
         $num = $u->numero_interno ?: $u->id;
         $txt = "⏳ Nuevo turno extra específico pendiente\nAgente: Nº {$num}\n🏷️ Especialidad: {$e->nombre}\n📅 ".Fechas::conDia($f)."\n⏱️ ".ProlongacionService::duracion($minutos)
             .(trim((string) $motivo) !== '' ? "\n📝 Motivo: ".trim($motivo) : '')."\nPulsa ✅ OK o ❌ Rechazar.\nSi apruebas sin que cuenten las horas, el bot te pedirá el motivo.";

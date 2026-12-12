@@ -1,0 +1,493 @@
+<?php
+
+namespace Tests\E2E;
+
+use App\Support\Fechas;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+/**
+ * Lo que más se usa a diario, a fondo: AP, cambios de turno, turnos extra y sus hojas de horas.
+ * La aprobación la hace el responsable («depende de»), un supervisor o un administrador, nunca
+ * quien la pide aunque sea administrador. Quien no depende de nadie se aprueba al enviar.
+ *
+ * Plantilla, parecida a la real (id · usuario):
+ *  1 · admin       cuenta de administración, sin responsable, sin grupo
+ *  8 · 107         jefe (Subinspector, administrador), sin responsable, grupo 1
+ *  2 · 101         supervisor, grupo 1, depende del jefe
+ *  3 · 102         agente con rol de administrador, grupo 1, depende del supervisor
+ *  4 · 103         agente, grupo 1, depende del supervisor
+ *  9 · 108         jefe de equipo sin ningún rol, grupo 2, depende del supervisor
+ *  5 · 104         agente con rol de administrador, grupo 2, depende del jefe de equipo
+ *  6 · 105         agente, grupo 2, depende del jefe de equipo
+ *  7 · 106         agente, grupo 2, depende del supervisor
+ */
+class DiaADiaTest extends E2ETestCase
+{
+    private const ADMIN = 1;
+
+    private const SUPERVISOR = 2;
+
+    private const AGENTE_ADMIN = 3;
+
+    private const AGENTE = 4;
+
+    private const AGENTE_ADMIN_DE_JEFE_EQUIPO = 5;
+
+    private const AGENTE_DE_JEFE_EQUIPO = 6;
+
+    private const AGENTE_G2 = 7;
+
+    private const JEFE = 8;
+
+    private const JEFE_EQUIPO = 9;
+
+    protected function preparar(): void
+    {
+        $base = (array) DB::table('policias')->find(7);
+        DB::table('policias')->insert(['id' => 8, 'username' => '107', 'numero_interno' => '107', 'nombre' => 'Subinspector', 'categoria' => 'Subinspector', 'grupo' => 1, 'depende_de_id' => null] + $base);
+        DB::table('policias')->insert(['id' => 9, 'username' => '108', 'numero_interno' => '108', 'nombre' => 'Agente 108', 'grupo' => 2, 'depende_de_id' => 2] + $base);
+        $this->ponerRoles(self::JEFE, ['ROLE_ADMIN']);
+        $this->ponerRoles(self::AGENTE_ADMIN, ['ROLE_ADMIN']);
+        $this->ponerRoles(self::AGENTE_ADMIN_DE_JEFE_EQUIPO, ['ROLE_ADMIN']);
+        DB::table('policias')->where('id', 2)->update(['depende_de_id' => self::JEFE]);
+        DB::table('policias')->whereIn('id', [3, 4, 7])->update(['depende_de_id' => self::SUPERVISOR]);
+        DB::table('policias')->whereIn('id', [5, 6])->update(['depende_de_id' => self::JEFE_EQUIPO]);
+
+        $this->ok(self::ADMIN, '/cuadrantes/generar', ['grupo' => 1, 'desde' => $this->dia(-20), 'hasta' => $this->dia(200), 'fase' => 0]);
+        $this->ok(self::ADMIN, '/cuadrantes/generar', ['grupo' => 2, 'desde' => $this->dia(-20), 'hasta' => $this->dia(200), 'fase' => 3]);
+    }
+
+    /** ¿Tiene el policía un aviso en la campana que contenga $texto? */
+    private function tieneAviso(int $pid, string $texto): bool
+    {
+        return DB::table('app_notificaciones')->where('user_id', $pid)->where('message', 'like', '%'.$texto.'%')->exists();
+    }
+
+    private function estado(string $tabla, int $id): string
+    {
+        return (string) DB::table($tabla)->where('id', $id)->value('estado');
+    }
+
+    /**
+     * Día de trabajo de $pid desde $desde en el que el resto de su grupo también trabaja (mismo turno).
+     *
+     * @return array{0: string, 1: string}
+     */
+    private function diaApLibreDeAp(int $pid, int $desdeDias): array
+    {
+        for ($i = 0; $i < 40; $i++) {
+            [$f, $t] = $this->diaTrabajo($pid, $this->dia($desdeDias), $i);
+            if (! DB::table('app_solicitudes_ap')->where('fecha', $f)->whereIn('estado', ['pendiente_aprobacion', 'aprobada'])->exists()) {
+                return [$f, $t];
+            }
+        }
+        $this->fail("Sin día libre de AP para {$pid}");
+    }
+
+    // ------------------------------------------------------------------ AP
+
+    public function test_01_ap_lo_aprueba_su_responsable_y_se_aplica(): void
+    {
+        [$f, $t] = $this->diaApLibreDeAp(self::AGENTE, 5);
+        $this->ok(self::AGENTE, '/ap', ['fecha' => $f, 'turno' => $t, 'motivo' => 'Asunto familiar']);
+        $ap = $this->ultimo('app_solicitudes_ap');
+        $this->assertSame('pendiente_aprobacion', $ap->estado);
+        $this->assertSame(['trabajo:'.$t], $this->tiposDia(self::AGENTE, $f), 'Mientras está pendiente el día sigue siendo de trabajo');
+
+        // Se avisa a su responsable, y solo a él.
+        $this->assertTrue($this->tieneAviso(self::SUPERVISOR, 'solicita un AP'), 'Su responsable debía recibir el aviso');
+        foreach ([self::ADMIN, self::JEFE, self::JEFE_EQUIPO, self::AGENTE_ADMIN] as $otro) {
+            $this->assertFalse($this->tieneAviso($otro, 'solicita un AP'), "No debía avisarse a {$otro}");
+        }
+
+        // El responsable ve el botón; quien la pide y un compañero no.
+        $this->puedeVer(self::SUPERVISOR, "/ap/{$ap->id}")->assertSee('Aprobar y aplicar');
+        $this->puedeVer(self::AGENTE, "/ap/{$ap->id}")->assertDontSee('Aprobar y aplicar');
+        $this->noPuedeVer(self::AGENTE_G2, "/ap/{$ap->id}");
+
+        // Nadie que no toque puede aprobarla.
+        foreach ([self::AGENTE, self::AGENTE_G2, self::JEFE_EQUIPO, self::AGENTE_DE_JEFE_EQUIPO] as $quien) {
+            $this->rechazado($quien, "/ap/{$ap->id}/aprobar");
+        }
+        $this->assertSame('pendiente_aprobacion', $this->estado('app_solicitudes_ap', $ap->id));
+
+        $this->ok(self::SUPERVISOR, "/ap/{$ap->id}/aprobar");
+        $this->assertSame('aprobada', $this->estado('app_solicitudes_ap', $ap->id));
+        $this->assertSame(['ap:'.$t], $this->tiposDia(self::AGENTE, $f));
+        $this->assertTrue($this->tieneAviso(self::AGENTE, 'ha sido aprobada'));
+        $this->como(self::AGENTE)->get('/cuadrante?mes='.substr($f, 0, 7).'&mine=1')->assertOk()->assertSee('AP');
+
+        // No se aprueba dos veces.
+        $this->rechazado(self::SUPERVISOR, "/ap/{$ap->id}/aprobar");
+        $this->rechazado(self::ADMIN, "/ap/{$ap->id}/aprobar");
+    }
+
+    public function test_02_un_administrador_no_se_aprueba_su_propio_ap(): void
+    {
+        [$f, $t] = $this->diaApLibreDeAp(self::AGENTE_ADMIN, 5);
+        $r = $this->ok(self::AGENTE_ADMIN, '/ap', ['fecha' => $f, 'turno' => $t, 'motivo' => 'Gestiones']);
+        $ap = $this->ultimo('app_solicitudes_ap');
+        $this->assertSame('pendiente_aprobacion', $ap->estado, 'Ser administrador no aprueba el AP propio');
+        $this->puedeVer(self::AGENTE_ADMIN, "/ap/{$ap->id}")->assertDontSee('Aprobar y aplicar');
+        $this->rechazado(self::AGENTE_ADMIN, "/ap/{$ap->id}/aprobar");
+        $this->assertTrue($this->tieneAviso(self::SUPERVISOR, 'solicita un AP'));
+        $this->ok(self::SUPERVISOR, "/ap/{$ap->id}/aprobar");
+        $this->assertSame(['ap:'.$t], $this->tiposDia(self::AGENTE_ADMIN, $f));
+
+        // Un administrador que depende de un jefe de equipo sin rol: lo aprueba ese jefe de equipo.
+        [$f2, $t2] = $this->diaApLibreDeAp(self::AGENTE_ADMIN_DE_JEFE_EQUIPO, 5);
+        $this->ok(self::AGENTE_ADMIN_DE_JEFE_EQUIPO, '/ap', ['fecha' => $f2, 'turno' => $t2, 'motivo' => 'Gestiones']);
+        $ap2 = $this->ultimo('app_solicitudes_ap');
+        $this->assertTrue($this->tieneAviso(self::JEFE_EQUIPO, 'solicita un AP'), 'El jefe de equipo debía recibir el aviso');
+        $this->rechazado(self::AGENTE_ADMIN_DE_JEFE_EQUIPO, "/ap/{$ap2->id}/aprobar");
+        $this->puedeVer(self::JEFE_EQUIPO, "/ap/{$ap2->id}")->assertSee('Aprobar y aplicar');
+        $this->ok(self::JEFE_EQUIPO, "/ap/{$ap2->id}/aprobar");
+        $this->assertSame('aprobada', $this->estado('app_solicitudes_ap', $ap2->id));
+    }
+
+    public function test_03_quien_no_depende_de_nadie_queda_aprobado_al_enviar(): void
+    {
+        [$f, $t] = $this->diaApLibreDeAp(self::JEFE, 5);
+        $this->ok(self::JEFE, '/ap', ['fecha' => $f, 'turno' => $t, 'motivo' => 'Asunto propio']);
+        $this->assertStringContainsString('aprobada', $this->ultimoAviso);
+        $ap = $this->ultimo('app_solicitudes_ap');
+        $this->assertSame('aprobada', $ap->estado);
+        $this->assertSame(['ap:'.$t], $this->tiposDia(self::JEFE, $f));
+        $this->assertSame(0, DB::table('app_notificaciones')->where('message', 'like', '%Nº 107 solicita un AP%')->count(), 'No hay nadie a quien pedirla');
+
+        // También la compensación.
+        [$fc, $tc] = $this->diaApLibreDeAp(self::JEFE, 40);
+        $this->ok(self::JEFE, '/compensacion', ['fecha' => $fc, 'turno' => $tc, 'motivo' => 'Horas acumuladas']);
+        $this->assertSame('aprobada', $this->ultimo('app_solicitudes_compensacion')->estado);
+    }
+
+    public function test_04_ap_rechazo_cancelacion_y_reglas(): void
+    {
+        // Rechazar exige motivo; una rechazada ya no se aprueba.
+        [$f, $t] = $this->diaApLibreDeAp(self::AGENTE_DE_JEFE_EQUIPO, 5);
+        $this->ok(self::AGENTE_DE_JEFE_EQUIPO, '/ap', ['fecha' => $f, 'turno' => $t, 'motivo' => 'Viaje corto']);
+        $ap = $this->ultimo('app_solicitudes_ap');
+        $this->rechazado(self::JEFE_EQUIPO, "/ap/{$ap->id}/rechazar", ['motivo' => '  ']);
+        $this->rechazado(self::AGENTE_G2, "/ap/{$ap->id}/rechazar", ['motivo' => 'No']);
+        $this->ok(self::JEFE_EQUIPO, "/ap/{$ap->id}/rechazar", ['motivo' => 'Ese día hay evento']);
+        $this->assertSame('rechazada', $this->estado('app_solicitudes_ap', $ap->id));
+        $this->assertTrue($this->tieneAviso(self::AGENTE_DE_JEFE_EQUIPO, 'ha sido rechazada'));
+        $this->rechazado(self::JEFE_EQUIPO, "/ap/{$ap->id}/aprobar");
+        $this->assertSame(['trabajo:'.$t], $this->tiposDia(self::AGENTE_DE_JEFE_EQUIPO, $f));
+
+        // Quien la pide puede retirarla mientras está pendiente; después no se aprueba.
+        [$f2, $t2] = $this->diaApLibreDeAp(self::AGENTE_DE_JEFE_EQUIPO, 5);
+        $this->ok(self::AGENTE_DE_JEFE_EQUIPO, '/ap', ['fecha' => $f2, 'turno' => $t2, 'motivo' => 'Médico']);
+        $ap2 = $this->ultimo('app_solicitudes_ap');
+        $this->ok(self::AGENTE_DE_JEFE_EQUIPO, "/ap/{$ap2->id}/cancelar", ['motivo' => 'Ya no hace falta']);
+        $this->assertSame('cancelada', $this->estado('app_solicitudes_ap', $ap2->id));
+        $this->rechazado(self::JEFE_EQUIPO, "/ap/{$ap2->id}/aprobar");
+
+        // Una vez aprobada, el agente ya no la cancela; el administrador sí, y el día vuelve a trabajo.
+        $this->ok(self::AGENTE_DE_JEFE_EQUIPO, '/ap', ['fecha' => $f2, 'turno' => $t2, 'motivo' => 'Médico (otra vez)']);
+        $ap3 = $this->ultimo('app_solicitudes_ap');
+        $this->ok(self::JEFE_EQUIPO, "/ap/{$ap3->id}/aprobar");
+        $this->rechazado(self::AGENTE_DE_JEFE_EQUIPO, "/ap/{$ap3->id}/cancelar", ['motivo' => 'x']);
+        $this->rechazado(self::JEFE_EQUIPO, "/ap/{$ap3->id}/cancelar", ['motivo' => 'x']);
+        $this->ok(self::ADMIN, "/ap/{$ap3->id}/cancelar", ['motivo' => 'Error de fecha']);
+        $this->assertSame(['trabajo:'.$t2], $this->tiposDia(self::AGENTE_DE_JEFE_EQUIPO, $f2));
+
+        // Más de 30 días de antelación: no.
+        [$lejos, $tl] = $this->diaTrabajo(self::AGENTE_DE_JEFE_EQUIPO, $this->dia(35));
+        $this->assertStringContainsString('30 días', $this->rechazado(self::AGENTE_DE_JEFE_EQUIPO, '/ap', ['fecha' => $lejos, 'turno' => $tl, 'motivo' => 'Muy lejos']));
+        // Motivo demasiado corto: no.
+        $this->rechazado(self::AGENTE_DE_JEFE_EQUIPO, '/ap', ['fecha' => $f2, 'turno' => $t2, 'motivo' => 'x']);
+    }
+
+    public function test_05_ap_minimo_de_agentes_en_el_turno_y_cupo(): void
+    {
+        // Grupo 2 trabaja con 4 agentes (5, 6, 7 y 9). Con mínimo 3, caben dos AP el mismo turno y la tercera no.
+        [$f, $t] = $this->diaApLibreDeAp(self::AGENTE_G2, 10);
+        $this->ok(self::AGENTE_G2, '/ap', ['fecha' => $f, 'turno' => $t, 'motivo' => 'Primera del día']);
+        $this->ok(self::SUPERVISOR, '/ap/'.$this->ultimo('app_solicitudes_ap')->id.'/aprobar');
+        $this->ok(self::AGENTE_DE_JEFE_EQUIPO, '/ap', ['fecha' => $f, 'turno' => $t, 'motivo' => 'Segunda del día']);
+        $this->ok(self::JEFE_EQUIPO, '/ap/'.$this->ultimo('app_solicitudes_ap')->id.'/aprobar');
+        $this->assertStringContainsString('Art. 20', $this->rechazado(self::JEFE_EQUIPO, '/ap', ['fecha' => $f, 'turno' => $t, 'motivo' => 'Tercera del día']));
+
+        // Cupo de AP del año agotado.
+        DB::table('policias')->where('id', self::AGENTE_G2)->update(['dias_ap_defecto' => DB::table('app_solicitudes_ap')->where('solicitante_id', self::AGENTE_G2)->whereIn('estado', ['aprobada', 'pendiente_aprobacion'])->whereYear('fecha', substr($f, 0, 4))->count()]);
+        [$f2, $t2] = $this->diaApLibreDeAp(self::AGENTE_G2, 12);
+        if (substr($f2, 0, 4) === substr($f, 0, 4)) {
+            $this->assertStringContainsString('No te quedan días', $this->rechazado(self::AGENTE_G2, '/ap', ['fecha' => $f2, 'turno' => $t2, 'motivo' => 'Sin cupo']));
+        }
+        DB::table('policias')->where('id', self::AGENTE_G2)->update(['dias_ap_defecto' => null]);
+    }
+
+    // ------------------------------------------------------------------ cambios de turno
+
+    /**
+     * Par de días para un cambio: $sol cede un turno suyo y recibe uno de $dest en un día que $sol libra.
+     *
+     * @return array{0: string, 1: string, 2: string, 3: string}
+     */
+    private function parCambio(int $sol, int $dest, int $desdeDias): array
+    {
+        for ($j = 0; $j < 15; $j++) {
+            [$fSol, $tSol] = $this->diaTrabajo($sol, $this->dia($desdeDias), $j);
+            if ($this->tiposDia($dest, $fSol) !== ['libre'] || DB::table('app_solicitudes_cambio')->whereIn('fecha_solicitante', [$fSol])->exists()) {
+                continue;
+            }
+            for ($i = 0; $i < 20; $i++) {
+                [$fDest, $tDest] = $this->diaTrabajo($dest, $this->dia($desdeDias), $i);
+                if ($this->tiposDia($sol, $fDest) === ['libre'] && $fDest !== $fSol) {
+                    return [$fSol, $tSol, $fDest, $tDest];
+                }
+            }
+        }
+        $this->fail("Sin días para un cambio entre {$sol} y {$dest}");
+    }
+
+    private function pedirCambio(int $sol, int $dest, int $desdeDias): array
+    {
+        [$fSol, $tSol, $fDest, $tDest] = $this->parCambio($sol, $dest, $desdeDias);
+        $this->ok($sol, '/cambios', ['destinatario_id' => $dest, 'fecha_solicitante' => $fSol, 'turno_solicitante' => $tSol,
+            'fecha_destinatario' => $fDest, 'turno_destinatario' => $tDest, 'motivo' => 'Cambio de prueba']);
+
+        return [$this->ultimo('app_solicitudes_cambio'), $fSol, $tSol, $fDest, $tDest];
+    }
+
+    public function test_06_cambio_de_turno_lo_acepta_el_companero_y_lo_aprueba_el_responsable(): void
+    {
+        [$c, $fSol, $tSol, $fDest, $tDest] = $this->pedirCambio(self::AGENTE_DE_JEFE_EQUIPO, self::AGENTE, 20);
+        $this->assertSame('pendiente_destinatario', $c->estado);
+        $this->assertTrue($this->tieneAviso(self::AGENTE, 'te solicita un cambio de turno'));
+
+        // Antes de que acepte el compañero, nadie lo aprueba; solo el compañero lo acepta.
+        foreach ([self::JEFE_EQUIPO, self::SUPERVISOR, self::ADMIN] as $quien) {
+            $this->rechazado($quien, "/cambios/{$c->id}/aprobar");
+        }
+        foreach ([self::AGENTE_DE_JEFE_EQUIPO, self::AGENTE_G2, self::JEFE_EQUIPO] as $quien) {
+            $this->rechazado($quien, "/cambios/{$c->id}/aceptar");
+        }
+        $this->ok(self::AGENTE, "/cambios/{$c->id}/aceptar");
+        $this->assertSame('pendiente_aprobaciones', $this->estado('app_solicitudes_cambio', $c->id));
+        $this->assertTrue($this->tieneAviso(self::AGENTE_DE_JEFE_EQUIPO, 'ha aceptado tu cambio'));
+        $this->assertTrue($this->tieneAviso(self::JEFE_EQUIPO, 'pendiente de tu aprobación'), 'El responsable de quien lo pide debía recibir el aviso en la app');
+
+        // Ni quien lo pide, ni el compañero, ni otro agente lo aprueban. El cuadrante no cambia aún.
+        foreach ([self::AGENTE_DE_JEFE_EQUIPO, self::AGENTE, self::AGENTE_G2] as $quien) {
+            $this->rechazado($quien, "/cambios/{$c->id}/aprobar");
+        }
+        $this->assertSame(['trabajo:'.$tSol], $this->tiposDia(self::AGENTE_DE_JEFE_EQUIPO, $fSol));
+
+        $this->puedeVer(self::JEFE_EQUIPO, '/cambios')->assertSee((string) $c->id);
+        $this->ok(self::JEFE_EQUIPO, "/cambios/{$c->id}/aprobar");
+        $this->assertSame('aprobada', $this->estado('app_solicitudes_cambio', $c->id));
+        $this->assertContains('trabajo:'.$tSol, $this->tiposDia(self::AGENTE, $fSol), 'Quien acepta trabaja el día que cede el otro');
+        $this->assertContains('trabajo:'.$tDest, $this->tiposDia(self::AGENTE_DE_JEFE_EQUIPO, $fDest), 'Quien pide trabaja el día que recibe');
+        $this->assertNotContains('trabajo:'.$tSol, $this->tiposDia(self::AGENTE_DE_JEFE_EQUIPO, $fSol));
+        $this->assertNotContains('trabajo:'.$tDest, $this->tiposDia(self::AGENTE, $fDest));
+        $this->assertTrue($this->tieneAviso(self::AGENTE, 'aprobado y aplicado'));
+        $this->rechazado(self::JEFE_EQUIPO, "/cambios/{$c->id}/aprobar");
+
+        // Ya aplicado: solo un administrador lo puede deshacer, y el cuadrante vuelve a como estaba.
+        $this->rechazado(self::AGENTE_DE_JEFE_EQUIPO, "/cambios/{$c->id}/cancelar", ['motivo' => 'Me arrepiento']);
+        $this->ok(self::ADMIN, "/cambios/{$c->id}/cancelar", ['motivo' => 'Error']);
+        $this->assertContains('trabajo:'.$tSol, $this->tiposDia(self::AGENTE_DE_JEFE_EQUIPO, $fSol));
+        $this->assertNotContains('trabajo:'.$tSol, $this->tiposDia(self::AGENTE, $fSol));
+    }
+
+    public function test_07_cambio_pedido_por_un_administrador_y_por_el_jefe(): void
+    {
+        // Agente con rol de administrador: no se aprueba lo suyo; lo aprueba su responsable.
+        [$c] = $this->pedirCambio(self::AGENTE_ADMIN, self::AGENTE_G2, 30);
+        $this->ok(self::AGENTE_G2, "/cambios/{$c->id}/aceptar");
+        $this->rechazado(self::AGENTE_ADMIN, "/cambios/{$c->id}/aprobar");
+        $this->assertSame('pendiente_aprobaciones', $this->estado('app_solicitudes_cambio', $c->id));
+        $this->ok(self::SUPERVISOR, "/cambios/{$c->id}/aprobar");
+        $this->assertSame('aprobada', $this->estado('app_solicitudes_cambio', $c->id));
+
+        // El jefe no depende de nadie: en cuanto el compañero acepta, queda aprobado y aplicado.
+        [$c2, $fSol, $tSol, $fDest, $tDest] = $this->pedirCambio(self::JEFE, self::AGENTE_ADMIN_DE_JEFE_EQUIPO, 45);
+        $this->ok(self::AGENTE_ADMIN_DE_JEFE_EQUIPO, "/cambios/{$c2->id}/aceptar");
+        $this->assertStringContainsString('aprobado y aplicado', $this->ultimoAviso);
+        $this->assertSame('aprobada', $this->estado('app_solicitudes_cambio', $c2->id));
+        $this->assertContains('trabajo:'.$tDest, $this->tiposDia(self::JEFE, $fDest));
+        $this->assertContains('trabajo:'.$tSol, $this->tiposDia(self::AGENTE_ADMIN_DE_JEFE_EQUIPO, $fSol));
+    }
+
+    public function test_08_cambio_rechazado_o_retirado(): void
+    {
+        [$c, $fSol, $tSol] = $this->pedirCambio(self::AGENTE_G2, self::AGENTE, 60);
+        $this->rechazado(self::AGENTE, "/cambios/{$c->id}/rechazar", ['motivo' => '']);
+        $this->ok(self::AGENTE, "/cambios/{$c->id}/rechazar", ['motivo' => 'Ese día no puedo']);
+        $this->assertSame('rechazada', $this->estado('app_solicitudes_cambio', $c->id));
+        $this->assertTrue($this->tieneAviso(self::AGENTE_G2, 'ha sido rechazado'));
+        $this->rechazado(self::AGENTE, "/cambios/{$c->id}/aceptar");
+
+        // Aceptado pero el responsable lo rechaza: el cuadrante no se toca.
+        [$c2, $fSol2, $tSol2] = $this->pedirCambio(self::AGENTE_G2, self::AGENTE, 75);
+        $this->ok(self::AGENTE, "/cambios/{$c2->id}/aceptar");
+        $this->ok(self::SUPERVISOR, "/cambios/{$c2->id}/rechazar", ['motivo' => 'Faltaría gente']);
+        $this->assertSame('rechazada', $this->estado('app_solicitudes_cambio', $c2->id));
+        $this->assertSame(['trabajo:'.$tSol2], $this->tiposDia(self::AGENTE_G2, $fSol2));
+
+        // Quien lo pide lo retira antes de que lo acepten.
+        [$c3] = $this->pedirCambio(self::AGENTE_G2, self::AGENTE, 90);
+        $this->ok(self::AGENTE_G2, "/cambios/{$c3->id}/cancelar", ['motivo' => 'Ya no lo necesito']);
+        $this->assertSame('cancelada', $this->estado('app_solicitudes_cambio', $c3->id));
+        $this->rechazado(self::AGENTE, "/cambios/{$c3->id}/aceptar");
+    }
+
+    // ------------------------------------------------------------------ turnos extra y hojas
+
+    /** Rellena la hoja tal como la envía el formulario y pulsa guardar o enviar. */
+    private function hoja(int $pid, string $origen, int $ref, string $accion, array $cambios = []): void
+    {
+        $html = $this->puedeVer($pid, "/hojas-horas-extra/{$origen}/{$ref}")->getContent();
+        $datos = array_replace_recursive($this->formulario($html, "/hojas-horas-extra/{$origen}/{$ref}"), ['d' => $cambios], ['accion' => $accion]);
+        $this->ok($pid, "/hojas-horas-extra/{$origen}/{$ref}", $datos);
+    }
+
+    public function test_09_turno_extra_de_sa_pobla_con_su_hoja(): void
+    {
+        $f = null;
+        for ($d = 15; $d < 60 && ! $f; $d++) {
+            $x = $this->diaLibreHolgado(self::AGENTE_DE_JEFE_EQUIPO, $this->dia($d));
+            if ($this->tiposDia(self::AGENTE_G2, $x) === ['libre'] && $this->tiposDia(self::AGENTE_G2, date('Y-m-d', strtotime($x.' -1 day'))) === ['libre']
+                && $this->tiposDia(self::AGENTE_G2, date('Y-m-d', strtotime($x.' +1 day'))) === ['libre']) {
+                $f = $x;
+            }
+        }
+        $this->assertNotNull($f);
+        $this->ok(self::SUPERVISOR, '/turnos-extra', ['municipio' => 'Sa Pobla', 'modalidad' => 'turno12', 'fecha' => $f, 'turno' => 'dia', 'plazas' => 1, 'motivo' => 'Mercado medieval']);
+        $v = $this->ultimo('app_vacantes');
+        $ref = "local-{$v->id}";
+
+        // Dos se apuntan; el que ya trabaja ese día no puede.
+        $this->ok(self::AGENTE_DE_JEFE_EQUIPO, "/turnos-extra/{$ref}/apuntarse");
+        $this->ok(self::AGENTE_G2, "/turnos-extra/{$ref}/apuntarse");
+        $this->rechazado(self::AGENTE_DE_JEFE_EQUIPO, "/turnos-extra/{$ref}/apuntarse");
+        $this->puedeVer(self::SUPERVISOR, "/turnos-extra/{$ref}")->assertSee('Agente 105')->assertSee('Agente 106');
+
+        // Se asigna a uno: entra en su cuadrante y el turno queda cubierto.
+        $this->ok(self::SUPERVISOR, "/turnos-extra/{$ref}/asignar", ['policia_id' => self::AGENTE_DE_JEFE_EQUIPO]);
+        $this->assertSame(self::AGENTE_DE_JEFE_EQUIPO, (int) DB::table('app_vacantes')->where('id', $v->id)->value('policia_asignado_id'));
+        $this->assertContains('trabajo:dia', $this->tiposDia(self::AGENTE_DE_JEFE_EQUIPO, $f));
+        $this->assertTrue($this->tieneAviso(self::AGENTE_DE_JEFE_EQUIPO, ''), 'El asignado debía recibir algún aviso');
+        $this->rechazado(self::SUPERVISOR, "/turnos-extra/{$ref}/asignar", ['policia_id' => self::AGENTE_G2]);
+        $this->rechazado(self::AGENTE, "/turnos-extra/{$ref}/apuntarse");
+
+        // La hoja: solo la rellena el asignado.
+        $this->como(self::AGENTE_G2)->get("/hojas-horas-extra/local/{$v->id}")->assertRedirect();
+        $this->assertNotEmpty(self::errores());
+        $this->rechazado(self::AGENTE_G2, "/hojas-horas-extra/local/{$v->id}", ['accion' => 'enviar', 'd' => ['motivoTareas' => 'x']]);
+        $this->puedeVer(self::AGENTE_DE_JEFE_EQUIPO, '/hojas-horas-extra')->assertSee(Fechas::corta($f));
+
+        // Borrador, envío, revisión y procesado.
+        $this->hoja(self::AGENTE_DE_JEFE_EQUIPO, 'local', $v->id, 'guardar', ['motivoTareas' => 'Vigilancia del mercado']);
+        $h = $this->ultimo('app_hojas_horas_extra');
+        $this->assertSame('borrador', $h->estado);
+        $this->assertSame('12', json_decode($h->datos, true)['totalHores'], 'Un turno de 12 h propone 12 horas');
+        $this->hoja(self::AGENTE_DE_JEFE_EQUIPO, 'local', $v->id, 'enviar');
+        $this->assertSame('enviada', $this->estado('app_hojas_horas_extra', $h->id));
+        $this->assertSame('Vigilancia del mercado', json_decode(DB::table('app_hojas_horas_extra')->where('id', $h->id)->value('datos'), true)['motivoTareas']);
+        $this->assertStringContainsString('ya está enviada', $this->rechazado(self::AGENTE_DE_JEFE_EQUIPO, "/hojas-horas-extra/local/{$v->id}", ['accion' => 'guardar', 'd' => ['motivoTareas' => 'Cambio silencioso']]));
+
+        $this->puedeVer(self::AGENTE_DE_JEFE_EQUIPO, "/hojas-horas-extra/{$h->id}");
+        $this->noPuedeVer(self::AGENTE_G2, "/hojas-horas-extra/{$h->id}");
+        $this->puedeVer(self::SUPERVISOR, '/hojas-horas-extra/enviadas')->assertSee('<td data-label="Agente">105</td>', false)->assertSee("/hojas-horas-extra/{$h->id}/procesar", false);
+        $this->puedeVer(self::SUPERVISOR, "/hojas-horas-extra/{$h->id}");
+        $this->rechazado(self::AGENTE_DE_JEFE_EQUIPO, "/hojas-horas-extra/{$h->id}/procesar");
+        $this->rechazado(self::AGENTE_G2, "/hojas-horas-extra/{$h->id}/procesar");
+        $this->ok(self::SUPERVISOR, "/hojas-horas-extra/{$h->id}/procesar");
+        $this->assertSame('procesada', $this->estado('app_hojas_horas_extra', $h->id));
+
+        // Corregir una hoja procesada la devuelve a revisión.
+        $this->hoja(self::AGENTE_DE_JEFE_EQUIPO, 'local', $v->id, 'enviar', ['totalHores' => '13']);
+        $this->assertSame('enviada', $this->estado('app_hojas_horas_extra', $h->id));
+        $this->assertSame(1, DB::table('app_hojas_horas_extra')->where('policia_id', self::AGENTE_DE_JEFE_EQUIPO)->count(), 'Una sola hoja por asignación');
+        $this->ok(self::JEFE_EQUIPO, "/hojas-horas-extra/{$h->id}/procesar");
+        $this->assertSame('procesada', $this->estado('app_hojas_horas_extra', $h->id));
+    }
+
+    public function test_10_turno_extra_en_otro_municipio_con_su_hoja(): void
+    {
+        $f = $this->diaLibreHolgado(self::AGENTE_G2, $this->dia(70));
+        $this->ok(self::SUPERVISOR, '/turnos-extra', ['municipio' => 'Muro', 'modalidad' => 'rango', 'fecha' => $f, 'fecha_fin' => $f, 'hora_inicio' => '10:00', 'hora_fin' => '14:00', 'plazas' => 1, 'motivo' => 'Fira']);
+        $m = $this->ultimo('turnos_municipales');
+        $this->ok(self::AGENTE_G2, "/turnos-extra/mun-{$m->id}/apuntarse");
+        $insc = DB::table('turnos_municipales_inscripciones')->where('turno_municipal_id', $m->id)->where('policia_id', self::AGENTE_G2)->value('id');
+        $this->rechazado(self::AGENTE_G2, "/turnos-extra/mun-{$m->id}/asignar", ['inscripcion_id' => $insc]);
+        $this->ok(self::SUPERVISOR, "/turnos-extra/mun-{$m->id}/asignar", ['inscripcion_id' => $insc]);
+        $this->assertSame('asignado', DB::table('turnos_municipales_inscripciones')->where('id', $insc)->value('estado'));
+
+        $this->hoja(self::AGENTE_G2, 'municipal', $m->id, 'enviar', ['motivoTareas' => 'Apoyo en Muro']);
+        $h = $this->ultimo('app_hojas_horas_extra');
+        $this->assertSame('enviada', $h->estado);
+        $this->assertSame('4', json_decode($h->datos, true)['totalHores'], 'De 10 a 14 son 4 horas');
+        $this->ok(self::SUPERVISOR, "/hojas-horas-extra/{$h->id}/procesar");
+        $this->assertSame('procesada', $this->estado('app_hojas_horas_extra', $h->id));
+    }
+
+    public function test_10b_turnos_extra_avisa_de_los_turnos_con_menos_de_3_policias(): void
+    {
+        $this->guardarReglas(['turnosExtra' => ['creadoresIds' => [self::JEFE_EQUIPO]]]);
+        // Un día de trabajo de Día del grupo 2 (5, 6, 7 y 9) en que el agente 4 (grupo 1) libra holgado y puede cubrir.
+        // Dentro de los tres meses que mira el aviso, con exactamente 4 de Día y sin nada ya publicado.
+        $deDia = fn (string $x) => collect(range(2, 9))->filter(fn ($p) => in_array('trabajo:dia', $this->tiposDia($p, $x), true))->values()->all();
+        $f = null;
+        for ($i = 0; $i < 40 && ! $f; $i++) {
+            [$x, $t] = $this->diaTrabajo(self::AGENTE_G2, $this->dia(50), $i);
+            $antes = date('Y-m-d', strtotime($x.' -1 day'));
+            $despues = date('Y-m-d', strtotime($x.' +1 day'));
+            if ($t === 'dia' && $x < date('Y-m-01', strtotime($this->dia(0).' +3 months')) && $deDia($x) === [5, 6, 7, 9]
+                && ! DB::table('app_vacantes')->where('fecha', $x)->exists()
+                && $this->tiposDia(self::AGENTE, $x) === ['libre'] && $this->tiposDia(self::AGENTE, $antes) === ['libre'] && $this->tiposDia(self::AGENTE, $despues) === ['libre']) {
+                $f = $x;
+            }
+        }
+        $this->assertNotNull($f, 'No se encontró un día adecuado');
+        $fila = '<td data-label="Fecha">'.Fechas::conDia($f).'</td>';
+
+        // Con los 4 de servicio, el día no sale.
+        $this->assertStringNotContainsString($fila, $this->cajaPocosAgentes(self::ADMIN));
+
+        // Dos de ellos de policía tutor ese día: quedan 2.
+        foreach ([self::AGENTE_DE_JEFE_EQUIPO, self::AGENTE_G2] as $pid) {
+            $this->ok(self::ADMIN, "/policias/{$pid}/tutor", ['fecha_inicio' => $f, 'fecha_fin' => $f, 'hora_inicio' => '08:00', 'hora_fin' => '15:00']);
+        }
+        $crear = 'crearFecha='.$f.'&amp;crearTurno=dia&amp;crearPlazas=1';
+        foreach ([self::ADMIN, self::JEFE, self::JEFE_EQUIPO] as $quien) {
+            $html = $this->puedeVer($quien, '/turnos-extra')->getContent();
+            $caja = (string) Str::of($html)->after('id="card-pocos-agentes"')->before('</details>');
+            $this->assertStringContainsString($fila, $caja, "Como {$quien}: falta el día en el aviso. Caja: ".mb_substr(strip_tags($caja), 0, 600));
+            $this->assertStringContainsString('<strong>2</strong> de 3', $caja);
+            $this->assertStringContainsString($crear, $caja);
+        }
+        // Un agente sin permiso para crear turnos extra no ve el aviso.
+        $this->puedeVer(self::AGENTE, '/turnos-extra')->assertDontSee('Turnos con menos de 3 policías');
+
+        // El enlace deja el formulario con fecha, turno y plazas puestos.
+        $this->puedeVer(self::ADMIN, "/turnos-extra?crearFecha={$f}&crearTurno=dia&crearPlazas=1")
+            ->assertSee('value="'.$f.'"', false)->assertSee('id="te-plazas" name="plazas" value="1"', false);
+
+        // Se publica la plaza: el turno sigue con 2, pero ya está convocado.
+        $this->ok(self::JEFE_EQUIPO, '/turnos-extra', ['municipio' => 'Sa Pobla', 'modalidad' => 'turno12', 'fecha' => $f, 'turno' => 'dia', 'plazas' => 1, 'motivo' => 'Cobertura policía tutor']);
+        $v = $this->ultimo('app_vacantes');
+        $caja = $this->cajaPocosAgentes(self::ADMIN);
+        $this->assertStringContainsString($fila, $caja);
+        $this->assertStringContainsString('Convocado, falta asignar', $caja);
+
+        // Se asigna: ya son 3 y el día desaparece del aviso.
+        $this->ok(self::AGENTE, "/turnos-extra/local-{$v->id}/apuntarse");
+        $this->ok(self::SUPERVISOR, "/turnos-extra/local-{$v->id}/asignar", ['policia_id' => self::AGENTE]);
+        $this->assertStringNotContainsString($fila, $this->cajaPocosAgentes(self::ADMIN), 'Con el extra asignado ya son 3');
+    }
+
+    private function cajaPocosAgentes(int $pid): string
+    {
+        return (string) Str::of($this->puedeVer($pid, '/turnos-extra')->getContent())->after('id="card-pocos-agentes"')->before('</details>');
+    }
+
+    public function test_11_ningun_error_en_el_log(): void
+    {
+        $this->assertSame([], $this->erroresDelLog());
+    }
+}

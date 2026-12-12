@@ -350,55 +350,6 @@ class FlujosTest extends E2ETestCase
         }
     }
 
-    /** Campos de un formulario tal como los enviaría el navegador sin tocar nada. */
-    protected function formulario(string $html, string $accion): array
-    {
-        $doc = new \DOMDocument;
-        @$doc->loadHTML('<?xml encoding="utf-8"?>'.$html);
-        $xp = new \DOMXPath($doc);
-        $form = null;
-        foreach ($xp->query('//form') as $f) {
-            if (str_ends_with(rtrim((string) $f->getAttribute('action'), '/'), $accion)) {
-                $form = $f;
-            }
-        }
-        $this->assertNotNull($form, "No hay formulario que envíe a {$accion}");
-        $pares = [];
-        foreach ($xp->query('.//input|.//select|.//textarea', $form) as $el) {
-            $n = $el->getAttribute('name');
-            if ($n === '' || $el->hasAttribute('disabled')) {
-                continue;
-            }
-            $tipo = strtolower($el->getAttribute('type'));
-            if ($el->nodeName === 'input' && in_array($tipo, ['checkbox', 'radio'], true)) {
-                if ($el->hasAttribute('checked')) {
-                    $pares[] = urlencode($n).'='.urlencode($el->getAttribute('value') ?: 'on');
-                }
-            } elseif ($el->nodeName === 'input' && in_array($tipo, ['submit', 'button', 'file'], true)) {
-                continue;
-            } elseif ($el->nodeName === 'select') {
-                $sel = null;
-                foreach ($xp->query('.//option', $el) as $o) {
-                    if ($sel === null || $o->hasAttribute('selected')) {
-                        $sel = $o->hasAttribute('selected') ? $o : ($sel ?? $o);
-                    }
-                }
-                if ($el->hasAttribute('multiple')) {
-                    foreach ($xp->query('.//option[@selected]', $el) as $o) {
-                        $pares[] = urlencode($n).'='.urlencode($o->getAttribute('value'));
-                    }
-                } elseif ($sel) {
-                    $pares[] = urlencode($n).'='.urlencode($sel->getAttribute('value'));
-                }
-            } else {
-                $pares[] = urlencode($n).'='.urlencode($el->nodeName === 'textarea' ? $el->textContent : $el->getAttribute('value'));
-            }
-        }
-        parse_str(implode('&', $pares), $datos);
-
-        return $datos;
-    }
-
     public function test_16b_configuraciones_web_y_mas_acciones(): void
     {
         config(['services.configuraciones_pin' => '4321']);

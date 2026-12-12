@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Models\Policia;
 use App\Support\Ausencias;
-use App\Support\Avisos;
 use App\Support\CuadranteMensual;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
@@ -121,12 +120,8 @@ class ApService extends AusenciaService
             'a',
         );
 
-        return $s;
+        return $this->find($id);
     }
-
-
-
-
 
     public function aprobar(Policia $user, int $id): object
     {
@@ -229,6 +224,4 @@ class ApService extends AusenciaService
 
         return $s;
     }
-
-
 }

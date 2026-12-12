@@ -11,6 +11,7 @@ use App\Support\ErrorNegocio;
 use App\Support\Fechas;
 use App\Support\Jornada;
 use App\Support\Reglas;
+use App\Support\Responsable;
 use DateTimeImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -182,9 +183,8 @@ class ProlongacionService
         if ($u->isAdmin() || $u->isSupervisor()) {
             return true;
         }
-        $sol = Policia::find($s->solicitante_id);
 
-        return $sol && ! $sol->isAdmin() && (int) $sol->depende_de_id === (int) $u->id;
+        return (int) Policia::whereKey($s->solicitante_id)->value('depende_de_id') === (int) $u->id;
     }
 
     public function puedeVer(Policia $u, object $s): bool
@@ -194,9 +194,14 @@ class ProlongacionService
 
     public function puedeAprobar(object $s, Policia $u): bool
     {
-        return $s->estado === 'pendiente_aprobacion'
-            && (int) $s->solicitante_id !== (int) $u->id
-            && $this->esResponsable($s, $u);
+        if ($s->estado !== 'pendiente_aprobacion') {
+            return false;
+        }
+        if ((int) $s->solicitante_id === (int) $u->id) {
+            return ! Responsable::tiene($u);
+        }
+
+        return $this->esResponsable($s, $u);
     }
 
     public function puedeCancelar(object $s, Policia $u): bool
@@ -237,6 +242,12 @@ class ProlongacionService
 
         $s = $this->find($id);
         $num = $u->numero_interno ?: $u->id;
+        if (! Responsable::tiene($u)) {
+            try {
+                return $this->aprobar($u, $id, true);
+            } catch (ErrorNegocio) {
+            }
+        }
         $aprobadores = $this->avisos->aprobadores((int) $u->id);
         $texto = "⏳ Nueva prolongación de jornada pendiente\nAgente: Nº {$num}\n📅 ".Fechas::conDia($f).' · '.CuadranteMensual::labelTurno($turno)
             ."\n⏱️ ".self::duracion($minutos)."\n📝 Motivo: {$motivo}\n➡️ Cuadrante → Prolongación de jornada";

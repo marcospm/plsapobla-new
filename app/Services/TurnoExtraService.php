@@ -8,6 +8,7 @@ use App\Support\Avisos;
 use App\Support\Bloqueo;
 use App\Support\ComoUsuario;
 use App\Support\CuadranteMensual;
+use App\Support\CuadranteRepository;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
 use App\Support\Jornada;
@@ -983,6 +984,45 @@ class TurnoExtraService
             'compensacion' => str_starts_with($motivo, 'Cobertura por compensación') || str_starts_with($motivo, 'Cobertura por compensacion'),
             default => false,
         };
+    }
+
+    /**
+     * Turnos de Día o Noche, aún por empezar, con menos de 3 policías de servicio (el mismo «!» del
+     * cuadrante mensual: no cuentan AP, vacaciones, compensación, baja ni policía tutor).
+     * Faltan: los que hay que convocar descontando las plazas ya publicadas sin asignar.
+     *
+     * @return list<array{fecha:string,turno:string,disponibles:int,minimo:int,publicadas:int,faltan:int}>
+     */
+    public function turnosConPocosAgentes(int $meses = 3): array
+    {
+        $ahora = new DateTimeImmutable('now', Fechas::tz());
+        $repo = app(CuadranteRepository::class);
+        $hoy = Fechas::hoy();
+        $out = [];
+        $mes = new DateTimeImmutable(substr($hoy, 0, 7).'-01', Fechas::tz());
+        for ($i = 0; $i < $meses; $i++, $mes = $mes->modify('+1 month')) {
+            $vista = $repo->vistaMensual((int) $mes->format('Y'), (int) $mes->format('n'), $hoy);
+            foreach ($vista['columnas'] as $col) {
+                foreach ($col['dotacion']['partes'] ?? [] as $p) {
+                    if ($col['fecha'] >= $hoy && Fechas::inicioTurno($col['fecha'], $p['turno']) > $ahora) {
+                        $out[] = ['fecha' => $col['fecha'], 'turno' => $p['turno'], 'disponibles' => (int) $p['disponibles'], 'minimo' => (int) $p['minimo']];
+                    }
+                }
+            }
+        }
+        if (! $out) {
+            return [];
+        }
+        $libres = DB::table(self::TABLA)->whereBetween('fecha', [$out[0]['fecha'], end($out)['fecha']])->whereNull('policia_asignado_id')->get()
+            ->reject(fn ($v) => self::bool($v->cubierto_manual))
+            ->countBy(fn ($v) => substr($v->fecha, 0, 10).'|'.CuadranteMensual::normalizar($v->turno));
+
+        return array_map(function ($t) use ($libres) {
+            $t['publicadas'] = (int) ($libres[$t['fecha'].'|'.$t['turno']] ?? 0);
+            $t['faltan'] = max(0, $t['minimo'] - $t['disponibles'] - $t['publicadas']);
+
+            return $t;
+        }, $out);
     }
 
     /**

@@ -9,6 +9,7 @@ use App\Support\ComoUsuario;
 use App\Support\ErrorNegocio;
 use App\Support\Reglas;
 use App\Support\ResolverAusencia;
+use App\Support\Responsable;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -46,15 +47,14 @@ abstract class AusenciaService
         return (int) Policia::whereKey($solicitanteId)->value('depende_de_id') === (int) $user->id;
     }
 
-    /** Admin, supervisor o responsable directo (que no resuelve solicitudes de un admin). */
+    /** Admin, supervisor o responsable directo (también de quien es administrador). */
     protected function esResponsable(object $s, Policia $user): bool
     {
         if ($user->isAdmin() || $user->isSupervisor()) {
             return true;
         }
-        $sol = Policia::find($s->solicitante_id);
 
-        return $sol && ! $sol->isAdmin() && (int) $sol->depende_de_id === (int) $user->id;
+        return (int) Policia::whereKey($s->solicitante_id)->value('depende_de_id') === (int) $user->id;
     }
 
     /**
@@ -72,7 +72,8 @@ abstract class AusenciaService
             return false;
         }
         if ($this->exigeAprobacionAjena() && (int) $s->solicitante_id === (int) $user->id) {
-            return false;
+            // Nadie se aprueba lo suyo, salvo quien no depende de nadie.
+            return ! Responsable::tiene($user);
         }
 
         return $this->esResponsable($s, $user);
@@ -172,6 +173,16 @@ abstract class AusenciaService
      */
     protected function avisarPendiente(Policia $sol, int $id, string $campana, string $telegram, string $clave, ?string $prefijoBoton = null): void
     {
+        // Quien no depende de nadie no tiene a quién pedirla: queda aprobada al enviarla. Si alguna regla
+        // lo impide en ese momento (dotación, cuota…), sigue pendiente y se avisa a los mandos.
+        if (! Responsable::tiene($sol)) {
+            try {
+                $this->aprobar($sol, $id);
+
+                return;
+            } catch (ErrorNegocio) {
+            }
+        }
         foreach ($this->avisos->aprobadores((int) $sol->id) as $p) {
             $this->avisos->campana((int) $p->id, 'info', $campana, "/{$clave}/{$id}", $clave);
             $teclado = $prefijoBoton ? ['inline_keyboard' => [[

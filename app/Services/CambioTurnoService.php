@@ -12,6 +12,7 @@ use App\Support\ErrorNegocio;
 use App\Support\Fechas;
 use App\Support\Jornada;
 use App\Support\Reglas;
+use App\Support\Responsable;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -575,8 +576,12 @@ class CambioTurnoService
     /** Responsable del solicitante, admin o supervisor; nunca el propio solicitante. */
     public function puedeAprobar(object $s, Policia $u): bool
     {
-        if ($s->estado !== 'pendiente_aprobaciones' || ! $s->aceptada_destinatario_en || (int) $s->solicitante_id === (int) $u->id) {
+        if ($s->estado !== 'pendiente_aprobaciones' || ! $s->aceptada_destinatario_en) {
             return false;
+        }
+        if ((int) $s->solicitante_id === (int) $u->id) {
+            // Nadie se aprueba lo suyo, salvo quien no depende de nadie.
+            return ! Responsable::tiene($u);
         }
 
         return $u->isAdmin() || $u->isSupervisor() || $this->esResponsable($s, $u);
@@ -619,6 +624,13 @@ class CambioTurnoService
         if (! $n) {
             throw new ErrorNegocio('La solicitud ha cambiado mientras tanto. Recarga la página.');
         }
+        // Quien pidió el cambio no depende de nadie: queda aprobado (y aplicado) en cuanto el compañero acepta.
+        if (! Responsable::tiene($sol)) {
+            try {
+                return $this->aprobar($sol, $id);
+            } catch (ErrorNegocio) {
+            }
+        }
         $s = $this->find($id);
         $this->avisos->campana((int) $s->solicitante_id, 'info', 'Nº '.self::num($dest).' ha aceptado tu cambio de turno. Pendiente de aprobación.', "/cambios/{$id}", 'cambios');
         $this->avisos->telegram($sol, implode("\n", [
@@ -633,6 +645,8 @@ class CambioTurnoService
         }
         array_push($lineas, 'El compañero ya ha aceptado.', 'Pulsa ✅ OK o ❌ Rechazar.', 'Si rechazas, el bot te pedirá escribir el motivo y confirmar.');
         foreach ($this->avisos->aprobadores((int) $s->solicitante_id) as $p) {
+            $this->avisos->campana((int) $p->id, 'info', 'Cambio de turno pendiente de tu aprobación: Nº '.self::num($sol).' ↔ Nº '.self::num($dest)
+                .' ('.Fechas::corta($s->fecha_solicitante).' ↔ '.Fechas::corta($s->fecha_destinatario).').', "/cambios/{$id}", 'cambios');
             $this->avisos->telegram($p, implode("\n", $lineas), 'cambios', ['inline_keyboard' => [[
                 ['text' => '✅ OK', 'callback_data' => "cy|S|{$id}|{$p->id}"],
                 ['text' => '❌ Rechazar', 'callback_data' => "cn|S|{$id}|{$p->id}"],
@@ -652,7 +666,7 @@ class CambioTurnoService
         if (! $s->aceptada_destinatario_en) {
             throw new ErrorNegocio('El compañero debe aceptar el cambio antes de la aprobación del responsable.');
         }
-        if ((int) $s->solicitante_id === (int) $u->id) {
+        if ((int) $s->solicitante_id === (int) $u->id && Responsable::tiene($u)) {
             throw new ErrorNegocio('Quien pide el cambio no puede aprobarlo. Tiene que aprobarlo su superior.');
         }
         if (! $this->puedeAprobar($s, $u)) {
