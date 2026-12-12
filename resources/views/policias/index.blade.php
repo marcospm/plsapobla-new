@@ -85,7 +85,7 @@
                             $arma = in_array((int) $p->id, $resp['armamento'], true);
                             $tutor = in_array('ROLE_POLICIA_TUTOR', $roles, true);
                             $tg = trim((string) $p->telegram_chat_id);
-                            $activo = $p->activo !== false;
+                            $activo = (bool) $p->activo;
                             $busca = mb_strtolower(implode(' ', [$p->numero_interno, $p->username, $p->nombre, $tg, $p->email, $p->numero_autonomica]));
                         @endphp
                         <tr data-policia-row data-q="{{ $busca }}" data-grupo="{{ $p->grupo }}" data-cat="{{ $p->categoria }}" data-rol="{{ $rol }}"
@@ -93,7 +93,7 @@
                             <td data-label="Nº interno">{{ $p->numero_interno }}</td>
                             <td data-label="Usuario">{{ $p->username }}</td>
                             <td data-label="Nombre">{{ $p->nombre ?: '—' }}@if ($p->en_practicas) <span class="badge badge-warning">Prácticas</span>@endif @if ($cuotaPropia($p)) <span class="badge badge-warning">Cuota propia</span>@endif
-                                @unless ($p->auth_user_id) <span class="badge badge-secondary" title="Todavía no puede iniciar sesión: ponle una contraseña en su ficha">Sin acceso</span>@endunless</td>
+                                @unless ($p->getAuthPassword()) <span class="badge badge-secondary" title="Todavía no puede iniciar sesión: ponle una contraseña en su ficha">Sin acceso</span>@endunless</td>
                             <td data-label="Grupo">@if ($p->grupo !== null){{ $p->grupo }}@else<span class="text-muted">—</span>@endif</td>
                             <td data-label="Categoría">{{ $p->categoria ?: '—' }}</td>
                             <td data-label="Rol">@if ($rol === 'admin')<span class="badge badge-admin">Admin</span>@elseif ($rol === 'supervisor')<span class="badge badge-info">Supervisor</span>@else<span class="badge badge-secondary">Usuario</span>@endif

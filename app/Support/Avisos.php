@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Policia;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -105,7 +106,7 @@ class Avisos
                 $res = Http::pool(fn ($pool) => array_map(fn ($d) => $pool->asForm()->timeout(8)
                     ->post("https://api.telegram.org/bot{$token}/sendMessage", $d), $lote));
                 foreach ($res as $r) {
-                    if ($r instanceof \Illuminate\Http\Client\Response && $r->successful()) {
+                    if ($r instanceof Response && $r->successful()) {
                         $ok++;
                     }
                 }
@@ -218,7 +219,7 @@ class Avisos
      */
     public function aprobadores(int $solicitanteId): array
     {
-        $activo = fn (?Policia $p) => $p && ! $p->eliminado && $p->activo !== false;
+        $activo = fn (?Policia $p) => $p && ! $p->eliminado && (bool) $p->activo;
         $sol = Policia::find($solicitanteId);
         $resp = $sol?->depende_de_id ? Policia::find($sol->depende_de_id) : null;
         if ($activo($resp)) {

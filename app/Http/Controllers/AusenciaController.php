@@ -56,9 +56,9 @@ abstract class AusenciaController extends Controller
             ->when($fecha($q['desde']), fn ($w) => $w->where($rango ? 's.fecha_fin' : 's.fecha', '>=', $q['desde']))
             ->when($fecha($q['hasta']), fn ($w) => $w->where($rango ? 's.fecha_inicio' : 's.fecha', '<=', $q['hasta']))
             ->when($q['texto'] !== '', fn ($w) => $w->where(fn ($w) => $w
-                ->where('p.numero_interno', 'ilike', '%'.$q['texto'].'%')
-                ->orWhere('p.nombre', 'ilike', '%'.$q['texto'].'%')
-                ->orWhere('s.motivo', 'ilike', '%'.$q['texto'].'%')))
+                ->where('p.numero_interno', 'like', '%'.$q['texto'].'%')
+                ->orWhere('p.nombre', 'like', '%'.$q['texto'].'%')
+                ->orWhere('s.motivo', 'like', '%'.$q['texto'].'%')))
             ->orderByDesc('s.id');
 
         // Arriba, lo que espera tu aprobación (sin el paso del compañero de un cambio de turno).

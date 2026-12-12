@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Http\Controllers\ConfiguracionController;
 use App\Models\Policia;
 use App\Support\AppState;
 use App\Support\Ausencias;
@@ -33,7 +34,7 @@ class MaterialService
         self::cfg($tipo);
         $out = [];
         // Mismo catálogo que edita Configuraciones (por defecto: prendas de vestuario; armamento vacío).
-        foreach (\App\Http\Controllers\ConfiguracionController::articulos($this->state->rules(), $tipo) as $a) {
+        foreach (ConfiguracionController::articulos($this->state->rules(), $tipo) as $a) {
             if ($a['activo']) {
                 $out[$a['value']] = [$a['label'], $a['requiereDetalle']];
             }
@@ -48,7 +49,7 @@ class MaterialService
         // Como idsResponsableMaterial(): la lista de Configuraciones manda; el rol solo cuenta si la lista está vacía.
         $ids = array_values(array_filter(array_map('intval', (array) ($this->state->rules()[$tipo]['destinatariosIds'] ?? [])), fn ($n) => $n > 0));
 
-        return Policia::query()->get()->filter(fn ($p) => ! $p->eliminado && $p->activo !== false
+        return Policia::query()->get()->filter(fn ($p) => ! $p->eliminado && (bool) $p->activo
             && ($ids ? in_array((int) $p->id, $ids, true) : in_array($c['rol'], $p->roles(), true)))->values();
     }
 

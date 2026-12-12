@@ -3,6 +3,26 @@
 use Illuminate\Support\Str;
 use Pdo\Mysql;
 
+// Opciones TLS de MySQL compatibles con PHP 8.3 (Wasmer) y 8.4+ (Pdo\Mysql).
+// Wasmer exige TLS con una CA privada: DB_SSL=true activa TLS sin verificar
+// el certificado; si tienes el fichero de la CA, ponlo en MYSQL_ATTR_SSL_CA.
+$mysqlOptions = function (): array {
+    if (! extension_loaded('pdo_mysql')) {
+        return [];
+    }
+    $modern = PHP_VERSION_ID >= 80400;
+    $ca = $modern ? Mysql::ATTR_SSL_CA : PDO::MYSQL_ATTR_SSL_CA;
+    $verify = $modern ? Mysql::ATTR_SSL_VERIFY_SERVER_CERT : PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT;
+
+    $options = array_filter([$ca => env('MYSQL_ATTR_SSL_CA')]);
+    if (filter_var(env('DB_SSL', false), FILTER_VALIDATE_BOOL)) {
+        $options[$ca] ??= '';
+        $options[$verify] = filter_var(env('DB_SSL_VERIFY', false), FILTER_VALIDATE_BOOL);
+    }
+
+    return $options;
+};
+
 return [
 
     /*
@@ -59,9 +79,7 @@ return [
             'prefix_indexes' => true,
             'strict' => true,
             'engine' => null,
-            'options' => extension_loaded('pdo_mysql') ? array_filter([
-                Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
-            ]) : [],
+            'options' => $mysqlOptions(),
         ],
 
         'mariadb' => [
@@ -79,9 +97,7 @@ return [
             'prefix_indexes' => true,
             'strict' => true,
             'engine' => null,
-            'options' => extension_loaded('pdo_mysql') ? array_filter([
-                Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
-            ]) : [],
+            'options' => $mysqlOptions(),
         ],
 
         'pgsql' => [

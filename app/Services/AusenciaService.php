@@ -8,6 +8,7 @@ use App\Support\Avisos;
 use App\Support\ComoUsuario;
 use App\Support\ErrorNegocio;
 use App\Support\Reglas;
+use App\Support\ResolverAusencia;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -147,13 +148,11 @@ abstract class AusenciaService
 
     abstract public function aprobar(Policia $user, int $id): object;
 
-    /** app_resolver_ausencia: cambia la solicitud y los días del cuadrante en la misma transacción. */
+    /** Cambia la solicitud y los días del cuadrante en la misma transacción. */
     protected function resolver(Policia $user, int $id, string $accion, ?string $motivo = null, ?\Closure $despues = null): void
     {
-        ComoUsuario::run($user, function () use ($id, $accion, $motivo, $despues) {
-            DB::select('select public.app_resolver_ausencia(?, ?, ?, ?) as r', [
-                static::KIND, $id, $accion, $motivo !== null ? trim($motivo) : null,
-            ]);
+        ComoUsuario::run($user, function () use ($user, $id, $accion, $motivo, $despues) {
+            app(ResolverAusencia::class)($user, static::KIND, $id, $accion, $motivo);
             if ($despues) {
                 $despues();
             }

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Policia;
 use App\Support\Ausencias;
+use App\Support\Bloqueo;
 use App\Support\ComoUsuario;
 use App\Support\CuadranteMensual;
 use App\Support\ErrorNegocio;
@@ -69,7 +70,7 @@ class HojaServicioService
         }
 
         return ComoUsuario::autorizado($u, function () use ($u, $f, $turno) {
-            DB::select('select pg_advisory_xact_lock(hashtext(?))', ["hoja|{$f}|{$turno}"]);
+            Bloqueo::tomar("hoja|{$f}|{$turno}");
             if ($id = DB::table(self::TABLA)->where('fecha', $f)->where('turno', $turno)->value('id')) {
                 return (int) $id; // ya existe: se abre la misma
             }
@@ -84,7 +85,7 @@ class HojaServicioService
     /** Guarda servicios, órdenes ejecutadas, notas y la firma propia. $version evita pisar a otro compañero. */
     public function guardar(Policia $u, int $id, array $d, ?string $version): bool
     {
-        if ($u->eliminado || $u->activo === false) {
+        if ($u->eliminado || ! $u->activo) {
             throw new ErrorNegocio('Usuario no válido.');
         }
 
@@ -100,7 +101,7 @@ class HojaServicioService
                 $hora = mb_substr(trim((string) ($d['servicios'][$i]['hora'] ?? '')), 0, 20);
                 $desc = mb_substr(trim((string) ($d['servicios'][$i]['descripcion'] ?? '')), 0, 2000);
                 $cambio = $hora !== (string) ($prev['hora'] ?? '') || $desc !== (string) ($prev['descripcion'] ?? '');
-                $serv[$i] = $vacio + ['hora' => $hora, 'descripcion' => $desc] ;
+                $serv[$i] = $vacio + ['hora' => $hora, 'descripcion' => $desc];
                 $serv[$i]['hora'] = $hora;
                 $serv[$i]['descripcion'] = $desc;
                 $serv[$i]['actualizadoEn'] = $cambio ? $ahora : ($prev['actualizadoEn'] ?? null);
@@ -152,7 +153,7 @@ class HojaServicioService
                 }
             } elseif ($accion === 'anadir') {
                 $p = Policia::find($pid);
-                if (! $p || $p->eliminado || $p->activo === false || strtolower((string) $p->username) === 'admin') {
+                if (! $p || $p->eliminado || ! $p->activo || strtolower((string) $p->username) === 'admin') {
                     throw new ErrorNegocio('Agente no encontrado.');
                 }
                 if ($ag->has($pid)) {

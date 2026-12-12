@@ -5,14 +5,12 @@ namespace App\Services;
 use App\Models\Policia;
 use App\Support\AppState;
 use App\Support\Ausencias;
+use App\Support\Bloqueo;
 use App\Support\ComoUsuario;
-use App\Support\CuadranteMensual;
 use App\Support\ErrorNegocio;
-use App\Support\Fechas;
 use DateTimeImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 
 /**
  * Cuadrantes (cuadranteService.js + ajusteManualService.js), solo administrador:
@@ -178,7 +176,7 @@ class CuadranteAdminService
         }
         $total = 0;
         ComoUsuario::run($u, function () use ($grupos, $grupoId, $ini, $fin, $fase, &$total) {
-            DB::select('select pg_advisory_xact_lock(hashtext(?))', ['cuadrante-generar']);
+            Bloqueo::tomar('cuadrante-generar');
             foreach ($grupos as $g) {
                 $f = $grupoId !== null && $fase !== null ? (($fase % 6) + 6) % 6 : self::faseAlineada($g['faseOffset'], $ini);
                 foreach ($g['miembros'] as $p) {

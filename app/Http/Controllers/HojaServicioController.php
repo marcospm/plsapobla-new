@@ -39,7 +39,7 @@ class HojaServicioController extends Controller
         $u = $request->user();
         $enHoja = collect(HojaServicioService::json($h->agentes))->pluck('policiaId')->all();
         $candidatos = $editar ? Policia::where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))->where('activo', true)
-            ->whereRaw("lower(coalesce(username,'')) <> 'admin'")->whereNotIn('id', $enHoja ?: [0])->orderByRaw('numero_interno::text')->get(['id', 'numero_interno', 'nombre']) : collect();
+            ->whereRaw("lower(coalesce(username,'')) <> 'admin'")->whereNotIn('id', $enHoja ?: [0])->orderByRaw('numero_interno')->get(['id', 'numero_interno', 'nombre']) : collect();
 
         return view('hojas-servicio.show', ['h' => $h, 'editar' => $editar, 'agentes' => HojaServicioService::json($h->agentes),
             'servicios' => HojaServicioService::json($h->servicios) ?: HojaServicioService::serviciosVacios(), 'ordenes' => HojaServicioService::json($h->ordenes_ejecutadas),

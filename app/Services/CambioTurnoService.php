@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Policia;
+use App\Support\AppState;
 use App\Support\Ausencias;
 use App\Support\Avisos;
 use App\Support\ComoUsuario;
@@ -452,7 +453,7 @@ class CambioTurnoService
 
     public function horasAntelacion(): int
     {
-        $ct = (array) (app(\App\Support\AppState::class)->rules()['cambiosTurno'] ?? []);
+        $ct = (array) (app(AppState::class)->rules()['cambiosTurno'] ?? []);
         if (is_numeric($ct['minHorasAntelacion'] ?? null) && $ct['minHorasAntelacion'] >= 0) {
             return (int) $ct['minHorasAntelacion'];
         }
@@ -477,7 +478,7 @@ class CambioTurnoService
     public function crear(Policia $sol, int $destId, string $fSol, string $tSol, string $fDest, string $tDest, string $motivo): object
     {
         $dest = Policia::find($destId);
-        if (! $dest || $dest->eliminado || $dest->activo === false || ! preg_match('/^\d{4}-\d{2}-\d{2}$/', $fSol) || ! $tSol) {
+        if (! $dest || $dest->eliminado || ! $dest->activo || ! preg_match('/^\d{4}-\d{2}-\d{2}$/', $fSol) || ! $tSol) {
             throw new ErrorNegocio('Completa todos los campos obligatorios.');
         }
         if ((int) $sol->id === (int) $dest->id) {

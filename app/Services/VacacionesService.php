@@ -8,6 +8,7 @@ use App\Support\ComoUsuario;
 use App\Support\CuadranteMensual;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
+use App\Support\ResolverAusencia;
 use DateInterval;
 use DatePeriod;
 use DateTimeImmutable;
@@ -237,7 +238,7 @@ class VacacionesService extends AusenciaService
                 }
             }
             if (! $queda) {
-                throw new ErrorNegocio("El ".Fechas::corta($f)." el grupo {$sol->grupo} se quedaría sin ningún miembro de servicio.");
+                throw new ErrorNegocio('El '.Fechas::corta($f)." el grupo {$sol->grupo} se quedaría sin ningún miembro de servicio.");
             }
         }
     }
@@ -253,7 +254,7 @@ class VacacionesService extends AusenciaService
             }
             $aprobados = array_diff($this->ocupantes($f, $excluirId, true), [(int) $sol->id]);
             if (count($aprobados) >= $max) {
-                throw new ErrorNegocio("El ".Fechas::corta($f)." ya hay {$max} agentes de la plantilla con vacaciones aprobadas (Art. 17).");
+                throw new ErrorNegocio('El '.Fechas::corta($f)." ya hay {$max} agentes de la plantilla con vacaciones aprobadas (Art. 17).");
             }
         }
     }
@@ -342,9 +343,9 @@ class VacacionesService extends AusenciaService
         $this->assertMaxPlantilla($sol, $ini, $fin, $id);
 
         // Días reales del periodo (por si el cuadrante cambió) y aprobación en la misma transacción.
-        ComoUsuario::run($user, function () use ($id, $servicios) {
+        ComoUsuario::run($user, function () use ($user, $id, $servicios) {
             DB::table(self::TABLA)->where('id', $id)->update(['dias_bloque' => $servicios]);
-            DB::select('select public.app_resolver_ausencia(?, ?, ?, ?) as r', [self::KIND, $id, 'aprobar', null]);
+            app(ResolverAusencia::class)($user, self::KIND, $id, 'aprobar');
         });
 
         $s = $this->find($id);

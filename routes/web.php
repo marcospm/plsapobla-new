@@ -1,29 +1,33 @@
 <?php
 
 use App\Http\Controllers\ApController;
+use App\Http\Controllers\AuditoriaController;
+use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\BajaController;
 use App\Http\Controllers\CambioController;
 use App\Http\Controllers\CompensacionController;
-use App\Http\Controllers\Auth\LoginController;
-use App\Http\Controllers\AuditoriaController;
 use App\Http\Controllers\ConfiguracionController;
 use App\Http\Controllers\CuadranteAdminController;
 use App\Http\Controllers\CuadranteController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\EspecialidadController;
+use App\Http\Controllers\HojaHorasExtraController;
+use App\Http\Controllers\HojaServicioController;
+use App\Http\Controllers\InformeFdsController;
+use App\Http\Controllers\MapaController;
 use App\Http\Controllers\MaterialController;
 use App\Http\Controllers\NotificacionController;
 use App\Http\Controllers\OrdenServicioController;
 use App\Http\Controllers\PerfilController;
 use App\Http\Controllers\PoliciaAdminController;
-use App\Http\Controllers\EspecialidadController;
-use App\Http\Controllers\HojaHorasExtraController;
 use App\Http\Controllers\PrioridadController;
-use App\Http\Controllers\TurnoEspecificoController;
 use App\Http\Controllers\ProlongacionController;
+use App\Http\Controllers\ReporteController;
 use App\Http\Controllers\SugerenciaController;
+use App\Http\Controllers\TurnoEspecificoController;
 use App\Http\Controllers\TurnoExtraController;
-use App\Http\Controllers\WebController;
 use App\Http\Controllers\VacacionesController;
+use App\Http\Controllers\WebController;
 use Illuminate\Support\Facades\Route;
 
 // «/» lleva al login (o al inicio de la intranet si ya hay sesión). La web pública sigue en /web.
@@ -60,6 +64,7 @@ Route::middleware('auth')->group(function () {
     // Órdenes de servicio
     Route::middleware('modulo:ordenesServicio')->group(function () {
         Route::get('/ordenes-servicio', [OrdenServicioController::class, 'index'])->name('ordenes.index');
+        Route::get('/ordenes-servicio/{id}/pdf', [OrdenServicioController::class, 'pdf'])->whereNumber('id')->name('ordenes.pdf');
         Route::post('/ordenes-servicio', [OrdenServicioController::class, 'store'])->middleware('throttle:10,1')->name('ordenes.store');
         Route::post('/ordenes-servicio/{id}/telegram', [OrdenServicioController::class, 'telegram'])->whereNumber('id')->middleware('throttle:10,1')->name('ordenes.telegram');
         Route::post('/ordenes-servicio/{id}/eliminar', [OrdenServicioController::class, 'destroy'])->whereNumber('id')->name('ordenes.destroy');
@@ -188,7 +193,7 @@ Route::middleware('auth')->group(function () {
     });
 
     // Hojas de servicio (una por día y turno; cualquier agente las completa)
-    Route::prefix('hojas-servicio')->middleware('modulo:hojasServicio')->name('hojas-servicio.')->controller(\App\Http\Controllers\HojaServicioController::class)->group(function () {
+    Route::prefix('hojas-servicio')->middleware('modulo:hojasServicio')->name('hojas-servicio.')->controller(HojaServicioController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::post('/', 'store')->name('store');
         Route::get('/{id}', 'show')->whereNumber('id')->name('show');
@@ -199,7 +204,7 @@ Route::middleware('auth')->group(function () {
     });
 
     // Informes de fin de semana (comunicado de intervenciones vie–dom)
-    Route::prefix('informes-fin-de-semana')->middleware('modulo:informeFinDeSemana')->name('informes-fds.')->controller(\App\Http\Controllers\InformeFdsController::class)->group(function () {
+    Route::prefix('informes-fin-de-semana')->middleware('modulo:informeFinDeSemana')->name('informes-fds.')->controller(InformeFdsController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::get('/nuevo', 'create')->name('create');
         Route::post('/', 'store')->name('store');
@@ -212,7 +217,7 @@ Route::middleware('auth')->group(function () {
     });
 
     // Reportes (mismo alcance para todo el plantel)
-    Route::prefix('reportes')->middleware('modulo:reportes')->name('reportes.')->controller(\App\Http\Controllers\ReporteController::class)->group(function () {
+    Route::prefix('reportes')->middleware('modulo:reportes')->name('reportes.')->controller(ReporteController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::get('/balance-servicios', 'balance')->name('balance');
         Route::get('/fin-de-semana', fn () => redirect()->route('informes-fds.index'));
@@ -220,7 +225,7 @@ Route::middleware('auth')->group(function () {
     });
 
     // Mapa policial (cualquier agente crea y corrige apuntes y tipos)
-    Route::prefix('mapa')->middleware('modulo:mapa')->name('mapa.')->controller(\App\Http\Controllers\MapaController::class)->group(function () {
+    Route::prefix('mapa')->middleware('modulo:mapa')->name('mapa.')->controller(MapaController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::get('/nuevo', 'create')->name('create');
         Route::post('/', 'store')->name('store');

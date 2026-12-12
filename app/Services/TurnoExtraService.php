@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Policia;
 use App\Support\Ausencias;
 use App\Support\Avisos;
+use App\Support\Bloqueo;
 use App\Support\ComoUsuario;
 use App\Support\CuadranteMensual;
 use App\Support\ErrorNegocio;
@@ -207,7 +208,7 @@ class TurnoExtraService
     public function validar(string $fecha, string $turno, ?Policia $p): array
     {
         $no = fn (string $motivo, string $self) => ['ok' => false, 'motivo' => $motivo, 'error' => ($p ? 'Nº '.self::num($p).' no puede cubrir este turno extra: ' : '').$motivo.'.', 'self' => $self];
-        if (! $p || $p->eliminado || $p->activo === false) {
+        if (! $p || $p->eliminado || ! $p->activo) {
             return $no('Agente no disponible', 'No puedes apuntarte: tu usuario no está disponible.');
         }
         $n = CuadranteMensual::normalizar($turno);
@@ -220,7 +221,7 @@ class TurnoExtraService
                 'No puedes apuntarte a este turno extra: el '.Fechas::corta($fecha).' ya tienes '.CuadranteMensual::labelTurno($turno).' en el cuadrante.');
         }
         if ($aus = $this->ausenciaEseDia((int) $p->id, $fecha)) {
-            return $no("El ".Fechas::corta($fecha)." está de {$aus}", "No puedes apuntarte a este turno extra: el ".Fechas::corta($fecha)." estás de {$aus}.");
+            return $no('El '.Fechas::corta($fecha)." está de {$aus}", 'No puedes apuntarte a este turno extra: el '.Fechas::corta($fecha)." estás de {$aus}.");
         }
         try {
             Jornada::assertAlAnadir($p, $fecha, $turno, 'el turno extra');
@@ -241,7 +242,7 @@ class TurnoExtraService
     public function candidatos(array $g, ?array $stats = null): Collection
     {
         $stats ??= Prioridad::stats((int) substr($g['fecha'], 0, 4));
-        $lista = $this->inscritos($g)->filter(fn ($i) => $i->policia->activo !== false && strtolower((string) $i->policia->username) !== 'admin')
+        $lista = $this->inscritos($g)->filter(fn ($i) => (bool) $i->policia->activo && strtolower((string) $i->policia->username) !== 'admin')
             ->map(function ($i) use ($g, $stats) {
                 $val = $this->validar($g['fecha'], $g['turno'], $i->policia);
 
@@ -258,7 +259,7 @@ class TurnoExtraService
 
     public function inscribirse(Policia $u, int $vacanteId): void
     {
-        if ($u->eliminado || $u->activo === false) {
+        if ($u->eliminado || ! $u->activo) {
             throw new ErrorNegocio('Usuario no válido.');
         }
         ComoUsuario::run($u, function () use ($u, $vacanteId) {
@@ -410,7 +411,7 @@ class TurnoExtraService
         $urgente = (bool) ($d['urgente'] ?? false);
 
         $ids = ComoUsuario::autorizado($u, function () use ($u, $fecha, $turno, $plazas, $motivo, $limite, $urgente) {
-            DB::select('select pg_advisory_xact_lock(hashtext(?))', ["vacantes|{$fecha}|{$turno}"]);
+            Bloqueo::tomar("vacantes|{$fecha}|{$turno}");
             if (DB::table(self::TABLA)->where('fecha', $fecha)->where('turno', $turno)->exists()) {
                 throw new ErrorNegocio('Ya existe una convocatoria de '.CuadranteMensual::labelTurno($turno).' el '.Fechas::corta($fecha).'. Edítala para cambiar las plazas.');
             }
@@ -490,7 +491,7 @@ class TurnoExtraService
             throw new ErrorNegocio('No tienes permiso para asignar turnos extra.');
         }
         $p = Policia::find($pid);
-        if (! $p || $p->eliminado || $p->activo === false) {
+        if (! $p || $p->eliminado || ! $p->activo) {
             throw new ErrorNegocio('El policía indicado no existe o no está activo.');
         }
         $res = ComoUsuario::autorizado($u, function () use ($u, $vacanteId, $p, $manual, $forzar) {
@@ -1066,7 +1067,7 @@ class TurnoExtraService
         foreach ($dias as [$fecha, $turno]) {
             try {
                 [$quitadas, $asignadas, $inscritos] = ComoUsuario::autorizado($u, function () use ($fecha, $turno, $tipo, $agente) {
-                    DB::select('select pg_advisory_xact_lock(hashtext(?))', ["vacantes|{$fecha}|{$turno}"]);
+                    Bloqueo::tomar("vacantes|{$fecha}|{$turno}");
                     $g = $this->grupoDe($fecha, $turno, true);
                     $mias = $g ? $g['vacantes']->filter(fn ($v) => self::esCoberturaDe($v, $tipo) && self::cubreA($v, $agente)) : collect();
                     $libres = $mias->whereNull('policia_asignado_id');
@@ -1177,7 +1178,7 @@ class TurnoExtraService
         $p = Policia::find($pid);
         $agente = (object) ['id' => $pid, 'numero' => (string) ($p?->numero_interno ?: $pid)];
         [$id, $plazas, $motivo] = ComoUsuario::autorizado($u, function () use ($u, $fecha, $turno, $agente, $tipo, $cfg) {
-            DB::select('select pg_advisory_xact_lock(hashtext(?))', ["vacantes|{$fecha}|{$turno}"]);
+            Bloqueo::tomar("vacantes|{$fecha}|{$turno}");
             $tiene = DB::table('app_cuadrante_dias as d')->join('app_cuadrantes as c', 'c.id', '=', 'd.cuadrante_id')
                 ->where('c.policia_id', $agente->id)->where('d.fecha', $fecha)->where('d.tipo', $cfg['dia'])->where('d.turno', $turno)->exists();
             if (! $tiene) {
@@ -1212,7 +1213,7 @@ class TurnoExtraService
         $marca = "[[PT:{$agente->id}]]";
         $num = $agente->numero_interno ?: $agente->id;
         $r = ComoUsuario::autorizado($u, function () use ($u, $fecha, $turno, $marca, $num) {
-            DB::select('select pg_advisory_xact_lock(hashtext(?))', ["vacantes|{$fecha}|{$turno}"]);
+            Bloqueo::tomar("vacantes|{$fecha}|{$turno}");
             $g = $this->grupoDe($fecha, $turno, true);
             if ($g && $g['vacantes']->contains(fn ($v) => str_contains((string) $v->motivo, $marca))) {
                 return null;

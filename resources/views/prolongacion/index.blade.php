@@ -27,7 +27,7 @@
                     <td data-label="Turno">@if ($s->turno)<span class="turno-badge turno-{{ \App\Support\CuadranteMensual::normalizar($s->turno) }}">{{ \App\Support\CuadranteMensual::labelTurno($s->turno) }}</span>@else—@endif</td>
                     <td data-label="Duración">{{ \App\Services\ProlongacionService::duracion((int) $s->minutos) }}</td>
                     <td data-label="Motivo">{{ $s->motivo ?: '—' }}</td>
-                    <td data-label="Prioridad">{{ $s->estado === 'aprobada' ? ($s->cuenta_para_prioridad === false ? 'No' : 'Sí') : '—' }}</td>
+                    <td data-label="Prioridad">{{ $s->estado === 'aprobada' ? (! $s->cuenta_para_prioridad ? 'No' : 'Sí') : '—' }}</td>
                     <td data-label="Estado">@include('partials.estado', ['estado' => $s->estado])</td>
                     <td data-label=""><a href="{{ route('prolongacion.show', $s->id) }}" class="btn btn-sm btn-secondary">Ver</a></td>
                 </tr>

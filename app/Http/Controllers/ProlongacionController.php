@@ -32,7 +32,7 @@ class ProlongacionController extends Controller
             ->when(is_numeric($q['agente']), fn ($w) => $w->where('s.solicitante_id', (int) $q['agente']))
             ->when($f($q['desde']), fn ($w) => $w->where('s.fecha', '>=', $q['desde']))
             ->when($f($q['hasta']), fn ($w) => $w->where('s.fecha', '<=', $q['hasta']))
-            ->when($q['texto'] !== '', fn ($w) => $w->where(fn ($w) => $w->where('p.numero_interno', 'ilike', '%'.$q['texto'].'%')->orWhere('s.motivo', 'ilike', '%'.$q['texto'].'%')))
+            ->when($q['texto'] !== '', fn ($w) => $w->where(fn ($w) => $w->where('p.numero_interno', 'like', '%'.$q['texto'].'%')->orWhere('s.motivo', 'like', '%'.$q['texto'].'%')))
             ->orderByDesc('s.id')->paginate(10)->withQueryString();
 
         return view('prolongacion.index', ['lista' => $lista, 'q' => $q, 'agentesFiltro' => self::agentesFiltro(), 'puedeAsignar' => $this->pro->puedeAsignar($request->user())]);

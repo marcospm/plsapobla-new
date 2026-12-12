@@ -3,15 +3,13 @@
 namespace App\Services;
 
 use App\Models\Policia;
+use App\Support\AppState;
 use App\Support\Ausencias;
 use App\Support\Avisos;
 use App\Support\ComoUsuario;
 use App\Support\ErrorNegocio;
-use App\Support\Reglas;
-use App\Support\AppState;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Throwable;
 
 /** Buzón de sugerencias (sugerenciasService.js). Anónimas por defecto: quien las recibe no ve al autor. */
 class SugerenciaService
@@ -39,7 +37,7 @@ class SugerenciaService
 
     private static function activo(?Policia $p): bool
     {
-        return $p && ! $p->eliminado && $p->activo !== false;
+        return $p && ! $p->eliminado && (bool) $p->activo;
     }
 
     /** Destinatarios de Configuraciones o, si no hay, los administradores. */
@@ -59,7 +57,7 @@ class SugerenciaService
     public function puedeVerBuzon(Policia $u): bool
     {
         return $u->isAdmin() || $this->destinatarios()->contains('id', $u->id)
-            || DB::table(self::TABLA)->whereRaw('destinatario_ids @> ?::jsonb', [json_encode([(int) $u->id])])->exists();
+            || DB::table(self::TABLA)->whereRaw('json_contains(destinatario_ids, ?)', [json_encode([(int) $u->id])])->exists();
     }
 
     public function puedeVer(object $s, Policia $u): bool
@@ -120,25 +118,6 @@ class SugerenciaService
         return $s;
     }
 
-    /** La tabla antigua no tenía editado_en; se añade si esta conexión puede cambiar el esquema. */
-    public static function asegurarEditadoEn(): void
-    {
-        static $hecho = false;
-        if ($hecho) {
-            return;
-        }
-        $hecho = true;
-        try {
-            // Mirar antes: ALTER TABLE bloquea la tabla aunque la columna ya exista.
-            if (DB::table('information_schema.columns')->where('table_schema', 'public')->where('table_name', self::TABLA)->where('column_name', 'editado_en')->exists()) {
-                return;
-            }
-            DB::statement('ALTER TABLE public.app_sugerencias ADD COLUMN IF NOT EXISTS editado_en timestamptz');
-        } catch (Throwable) {
-            // Sin permiso de esquema la ficha sigue abriéndose; «editada» solo sale si la columna ya existe.
-        }
-    }
-
     public function editar(Policia $u, int $id, string $mensaje): void
     {
         $s = $this->propia($id, $u);
@@ -146,19 +125,10 @@ class SugerenciaService
         if ($mensaje === $s->mensaje) {
             throw new ErrorNegocio('No hay cambios en el texto.');
         }
-        self::asegurarEditadoEn();
         // Al editar vuelve a «no leída» para los destinatarios.
         $lect = self::anonima($s) ? ['__anonima' => true] : new \stdClass;
         $cambios = ['mensaje' => $mensaje, 'lecturas' => json_encode($lect), 'actualizado_en' => now(), 'editado_en' => now()];
-        try {
-            ComoUsuario::autorizado($u, fn () => DB::table(self::TABLA)->where('id', $id)->update($cambios));
-        } catch (ErrorNegocio $e) {
-            if (! str_contains($e->getMessage(), 'editado_en')) {
-                throw $e;
-            }
-            unset($cambios['editado_en']);
-            ComoUsuario::autorizado($u, fn () => DB::table(self::TABLA)->where('id', $id)->update($cambios));
-        }
+        ComoUsuario::autorizado($u, fn () => DB::table(self::TABLA)->where('id', $id)->update($cambios));
         foreach (self::json($s->destinatario_ids) as $pid) {
             $this->avisos->campana((int) $pid, 'info', 'Se ha editado una sugerencia de servicio.', "/sugerencias/{$id}", 'sugerencias');
         }
@@ -175,6 +145,6 @@ class SugerenciaService
         if (! $this->esDestinatario($s, $u) || self::leidaPor($s, (int) $u->id)) {
             return;
         }
-        ComoUsuario::autorizado($u, fn () => DB::update('update '.self::TABLA." set lecturas = coalesce(lecturas, '{}'::jsonb) || jsonb_build_object(?::text, ?::text) where id = ?", [(string) $u->id, date(DATE_ATOM), $s->id]));
+        ComoUsuario::autorizado($u, fn () => DB::update('update '.self::TABLA." set lecturas = json_set(coalesce(lecturas, json_object()), concat('$.\"', ?, '\"'), ?) where id = ?", [(string) $u->id, date(DATE_ATOM), $s->id]));
     }
 }

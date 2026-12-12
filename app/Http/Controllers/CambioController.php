@@ -36,9 +36,9 @@ class CambioController extends Controller
             ->when($fecha($q['desde']), fn ($w) => $w->where(fn ($w) => $w->where('s.fecha_solicitante', '>=', $q['desde'])->orWhere('s.fecha_destinatario', '>=', $q['desde'])))
             ->when($fecha($q['hasta']), fn ($w) => $w->where(fn ($w) => $w->where('s.fecha_solicitante', '<=', $q['hasta'])->orWhere('s.fecha_destinatario', '<=', $q['hasta'])))
             ->when($q['texto'] !== '', fn ($w) => $w->where(fn ($w) => $w
-                ->where('ps.numero_interno', 'ilike', '%'.$q['texto'].'%')->orWhere('pd.numero_interno', 'ilike', '%'.$q['texto'].'%')
-                ->orWhere('ps.nombre', 'ilike', '%'.$q['texto'].'%')->orWhere('pd.nombre', 'ilike', '%'.$q['texto'].'%')->orWhereRaw('s.id::text = ?', [$q['texto']])
-                ->orWhere('s.motivo', 'ilike', '%'.$q['texto'].'%')));
+                ->where('ps.numero_interno', 'like', '%'.$q['texto'].'%')->orWhere('pd.numero_interno', 'like', '%'.$q['texto'].'%')
+                ->orWhere('ps.nombre', 'like', '%'.$q['texto'].'%')->orWhere('pd.nombre', 'like', '%'.$q['texto'].'%')->orWhereRaw('cast(s.id as char) = ?', [$q['texto']])
+                ->orWhere('s.motivo', 'like', '%'.$q['texto'].'%')));
 
         return [$u, $q, $query];
     }

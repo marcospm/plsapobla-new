@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\Policia;
+use App\Services\ProlongacionService;
 use App\Support\AppState;
+use App\Support\CuadranteMensual;
 use App\Support\Fechas;
 use App\Support\Prioridad;
 use Illuminate\Http\Request;
@@ -78,8 +80,8 @@ class PrioridadController extends Controller
         $p = Policia::find($id) ?? abort(404);
         $anio = self::anio($request);
         [$ini, $fin] = ["{$anio}-01-01", "{$anio}-12-31"];
-        $CM = \App\Support\CuadranteMensual::class;
-        $dur = fn (float $h) => \App\Services\ProlongacionService::duracion((int) round($h * 60));
+        $CM = CuadranteMensual::class;
+        $dur = fn (float $h) => ProlongacionService::duracion((int) round($h * 60));
         $filas = collect();
         foreach (DB::table('app_vacantes')->where('policia_asignado_id', $id)->whereBetween('fecha', [$ini, $fin])->get() as $v) {
             $h = Prioridad::horasExtraLocal($v->turno);
@@ -102,7 +104,7 @@ class PrioridadController extends Controller
             foreach (DB::table($tabla)->where('solicitante_id', $id)->where('estado', 'aprobada')->whereBetween('fecha', [$ini, $fin])->get() as $s) {
                 $filas->push(['tipo' => $tipo, 'fecha' => substr($s->fecha, 0, 10), 'fechaFin' => substr($s->fecha, 0, 10),
                     'lugar' => $tipo === 'especifico' ? ($esp[$s->especialidad_id] ?? 'Específico') : 'Sa Pobla', 'horario' => isset($s->turno) && $s->turno ? $CM::labelTurno($s->turno) : '—',
-                    'detalle' => (string) $s->motivo, 'cuenta' => $s->cuenta_para_prioridad !== false, 'duracion' => \App\Services\ProlongacionService::duracion((int) $s->minutos), 'url' => route($ruta, $s->id)]);
+                    'detalle' => (string) $s->motivo, 'cuenta' => (bool) $s->cuenta_para_prioridad, 'duracion' => ProlongacionService::duracion((int) $s->minutos), 'url' => route($ruta, $s->id)]);
             }
         }
         $todas = $filas->sortBy([['fecha', 'desc'], ['tipo', 'asc']])->values();

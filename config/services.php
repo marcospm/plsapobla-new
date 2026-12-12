@@ -42,13 +42,6 @@ return [
         'chat_id' => env('TELEGRAM_CHAT_ID'),
     ],
 
-    // Supabase Storage (PDF de órdenes de servicio). La clave anónima basta con las políticas del bucket.
-    'supabase' => [
-        'url' => rtrim((string) env('SUPABASE_URL', ''), '/'),
-        'key' => env('SUPABASE_KEY'),
-        'bucket_ordenes' => env('SUPABASE_BUCKET_ORDENES', 'ordenes-servicio'),
-    ],
-
     // PIN extra para entrar en Configuraciones y Configuración web (vacío = sin PIN).
     'configuraciones_pin' => env('CONFIGURACIONES_PIN', ''),
 

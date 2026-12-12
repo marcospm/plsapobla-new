@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Policia;
 use App\Services\MaterialService;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
@@ -34,11 +35,11 @@ class MaterialController extends Controller
             ->when($vista === 'historial', fn ($w) => $w->where('s.estado', '!=', 'pendiente_aprobacion'))
             ->when($vista !== 'pendientes' && $q['estado'] !== 'all', fn ($w) => $w->where('s.estado', $q['estado']))
             ->when($q['desde'], fn ($w) => $w->where('s.fecha', '>=', $q['desde']))->when($q['hasta'], fn ($w) => $w->where('s.fecha', '<=', $q['hasta']))
-            ->when($q['texto'] !== '', fn ($w) => $w->where(fn ($w) => $w->where('p.numero_interno', 'ilike', '%'.$q['texto'].'%')->orWhereRaw('s.lineas::text ilike ?', ['%'.$q['texto'].'%'])->orWhereRaw('s.fecha::text like ?', ['%'.$q['texto'].'%'])))
+            ->when($q['texto'] !== '', fn ($w) => $w->where(fn ($w) => $w->where('p.numero_interno', 'like', '%'.$q['texto'].'%')->orWhereRaw('cast(s.lineas as char) like ?', ['%'.$q['texto'].'%'])->orWhereRaw('cast(s.fecha as char) like ?', ['%'.$q['texto'].'%'])))
             ->when($vista === 'pendientes', fn ($w) => $w->orderBy('s.fecha'), fn ($w) => $w->orderByDesc('s.id'))->paginate(10)->withQueryString();
 
         return view('material.index', ['tipo' => $t, 'vista' => $vista, 'q' => $q, 'lista' => $lista,
-            'nums' => \App\Models\Policia::pluck('numero_interno', 'id'), 'hayResponsables' => $this->svc->responsables($t)->isNotEmpty()]);
+            'nums' => Policia::pluck('numero_interno', 'id'), 'hayResponsables' => $this->svc->responsables($t)->isNotEmpty()]);
     }
 
     public function create(Request $request)
@@ -65,7 +66,7 @@ class MaterialController extends Controller
         $u = $request->user();
         $otro = $this->svc->responsables($t)->contains(fn ($p) => (int) $p->id !== (int) $u->id);
 
-        return view('material.show', ['tipo' => $t, 's' => $s, 'agente' => \App\Models\Policia::find($s->solicitante_id),
+        return view('material.show', ['tipo' => $t, 's' => $s, 'agente' => Policia::find($s->solicitante_id),
             'responsable' => $this->svc->esResponsable($t, $u) && ((int) $s->solicitante_id !== (int) $u->id || ! $otro)]);
     }
 

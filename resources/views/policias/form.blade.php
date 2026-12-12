@@ -66,13 +66,11 @@
                 <p class="form-help">Si empatan las horas extra y la antigüedad, tiene prioridad quien no está en prácticas.</p></div>
             <div class="form-group"><label class="form-label" for="f-comp">Días de compensación / año</label><input class="form-control" type="number" min="0" max="366" step="1" id="f-comp" name="dias_compensacion" value="{{ $v('dias_compensacion', 0) ?? 0 }}">
                 <p class="form-help">Saldo anual que puede pedir el agente. Lo fija el administrador; la app no lo calcula.</p></div>
-            <div class="form-group"><label class="form-label" for="f-email">Email Authentication</label><input class="form-control" type="email" id="f-email" name="email" value="{{ $v('email') }}" placeholder="ej. 82{{ '@'.config('cuadrante.auth_email_domain') }}">
-                <p class="form-help">Si se deja vacío, se usará <code>{usuario}{{ '@'.config('cuadrante.auth_email_domain') }}</code> al iniciar sesión.</p></div>
+            <div class="form-group"><label class="form-label" for="f-email">Email</label><input class="form-control" type="email" id="f-email" name="email" value="{{ $v('email') }}" placeholder="ej. 82{{ '@'.config('cuadrante.auth_email_domain') }}">
+                <p class="form-help">Opcional. Para entrar se usa el usuario y la contraseña.</p></div>
             <div class="form-group"><label class="form-label" for="f-tg">Telegram chat ID</label><input class="form-control" id="f-tg" name="telegram_chat_id" inputmode="numeric" value="{{ $v('telegram_chat_id') }}" placeholder="ej. 401628454 o -5404252759">
                 <p class="form-help">ID del chat personal, grupo o @canal. El agente tiene que haber escrito hola a <a href="https://t.me/{{ (config('services.telegram.bot_username') ?: 'plsapobla_bot') }}" target="_blank" rel="noopener">{{ '@'.(config('services.telegram.bot_username') ?: 'plsapobla_bot') }}</a>.</p>
                 @if ($p)<button type="submit" form="form-tg-probar" class="btn btn-secondary">Probar Telegram</button>@endif</div>
-            <div class="form-group"><label class="form-label" for="f-uuid">UUID Auth (<code>auth_user_id</code>)</label><input class="form-control" id="f-uuid" name="auth_user_id" value="{{ $v('auth_user_id') }}" placeholder="UUID de Authentication">
-                <p class="form-help">Copia el UUID del usuario en Supabase → Authentication. Si no tiene, crea el acceso con una contraseña inicial más abajo.</p></div>
             <div class="form-group"><label><input type="hidden" name="activo" value="0"><input type="checkbox" name="activo" value="1" @checked((bool) $v('activo', true))> Activo</label></div>
 
             <div class="cuota-perfil-grid">

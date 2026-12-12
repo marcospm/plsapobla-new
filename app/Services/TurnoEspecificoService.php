@@ -12,6 +12,7 @@ use App\Support\Jornada;
 use App\Support\Reglas;
 use DateTimeImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Turnos extra específicos (turnoEspecificoService.js): horas de una especialidad (VioGén, juicios…)
@@ -150,7 +151,7 @@ class TurnoEspecificoService
     {
         static $hay = null;
         if (array_key_exists('motivo_no_prioridad', $fila)) {
-            $hay ??= rescue(fn () => \Illuminate\Support\Facades\Schema::hasColumn(self::TABLA, 'motivo_no_prioridad'), true, false);
+            $hay ??= rescue(fn () => Schema::hasColumn(self::TABLA, 'motivo_no_prioridad'), true, false);
             if (! $hay) {
                 unset($fila['motivo_no_prioridad']);
             }
@@ -194,7 +195,7 @@ class TurnoEspecificoService
             throw new ErrorNegocio('No tienes permiso para asignar turnos específicos.');
         }
         $p = Policia::find($pid);
-        if (! $p || $p->eliminado || $p->activo === false) {
+        if (! $p || $p->eliminado || ! $p->activo) {
             throw new ErrorNegocio('Agente no encontrado o inactivo.');
         }
         if (! $this->asignaACualquiera($u) && (int) $p->depende_de_id !== (int) $u->id) {

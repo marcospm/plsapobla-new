@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\ComoUsuario;
+use App\Support\Reglas;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -50,7 +52,7 @@ class PerfilController extends Controller
         if (! $user->telegram_chat_id) {
             return back()->withErrors(['telegram' => 'Guarda primero tu chat ID.']);
         }
-        $tg = app(\App\Support\Reglas::class)->telegram();
+        $tg = app(Reglas::class)->telegram();
         if (! $tg['enabled']) {
             return back()->withErrors(['telegram' => 'Los avisos de Telegram están desactivados en Configuraciones: no se envía nada.']);
         }
@@ -90,7 +92,7 @@ class PerfilController extends Controller
             : 'Antigüedad borrada.');
     }
 
-    /** Cambia la contraseña de Supabase Auth (la misma con la que se entra en la app original). */
+    /** Cambia la contraseña con la que se entra. */
     public function password(Request $request)
     {
         if ($request->session()->has('impersonador_id')) {
@@ -107,16 +109,14 @@ class PerfilController extends Controller
         ]);
 
         $user = $request->user();
-        $hash = DB::table('auth.users')->where('id', $user->auth_user_id)->value('encrypted_password');
-        if (! $hash || ! password_verify($data['actual'], $hash)) {
+        $hash = (string) $user->getAuthPassword();
+        if ($hash === '' || ! password_verify($data['actual'], $hash)) {
             return back()->withErrors(['actual' => 'La contraseña actual no es correcta.']);
         }
 
-        // Mismo formato bcrypt que Supabase Auth ($2a$).
-        $nuevo = '$2a$'.substr(password_hash($data['nueva'], PASSWORD_BCRYPT, ['cost' => 10]), 4);
-        DB::table('auth.users')->where('id', $user->auth_user_id)->update([
-            'encrypted_password' => $nuevo,
-            'updated_at' => now(),
+        DB::table('policias')->where('id', $user->id)->update([
+            'password' => password_hash($data['nueva'], PASSWORD_BCRYPT),
+            'actualizado_en' => now(),
         ]);
 
         return back()->with('status', 'Contraseña actualizada.');
@@ -125,9 +125,8 @@ class PerfilController extends Controller
     private function actualizarPolicia(Request $request, array $cambios): void
     {
         $user = $request->user();
-        // Como el propio agente (RLS: puede guardar su ficha si no cambia roles).
-        // rev y actualizado_en los pone el trigger app_bump_rev de la base.
-        \App\Support\ComoUsuario::run($user, fn () => DB::table('policias')->where('id', $user->id)->update($cambios));
+        $cambios['actualizado_en'] = now();
+        ComoUsuario::run($user, fn () => DB::table('policias')->where('id', $user->id)->update($cambios));
         foreach ($cambios as $k => $v) {
             $user->setAttribute($k, $v);
         }

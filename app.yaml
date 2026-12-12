@@ -1,0 +1,38 @@
+kind: wasmer.io/App.v0
+name: plsapobla
+owner: marcospm
+app_id: da_nVEIoteUjbzA
+package: .
+
+# Base de datos MySQL gestionada por Wasmer (una por app).
+# Wasmer inyecta DB_HOST, DB_PORT, DB_NAME, DB_USERNAME y DB_PASSWORD.
+capabilities:
+  database:
+    engine: mysql
+locality:
+  regions:
+    - fr-roub1
+
+# Después de cada deploy: crea/actualiza las tablas. --force: en producción artisan pide confirmación.
+# Wasmer construye la app con Anybuild (paquetes phpix + bash), por eso el job usa bash para llamar a php.
+jobs:
+  - name: migrate
+    trigger: post-deployment
+    timeout: 5m
+    action:
+      execute:
+        command: bash
+        cli_args: ["-lc", "cd /app && php artisan migrate --force --no-interaction"]
+
+# Volumen persistente para los PDF de órdenes de servicio.
+volumes:
+  - name: data
+    mount: /data
+
+# Variables no secretas. Los secretos (APP_KEY, TELEGRAM_BOT_TOKEN, CONFIGURACIONES_PIN…) van en el
+# panel de Wasmer.
+env:
+  DB_CONNECTION: mysql
+  DB_SSL: "true"
+  UPLOADS_ROOT: /data/uploads
+  CACHE_STORE: database

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Policia;
 use App\Support\Ausencias;
+use App\Support\Bloqueo;
 use App\Support\ComoUsuario;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
@@ -50,7 +51,9 @@ class InformeFdsService
         }
         $d = new DateTimeImmutable($ref, Fechas::tz());
         $dow = (int) $d->format('w');
-        $off = match ($dow) { 5 => 0, 6 => -1, 0 => -2, default => 5 - $dow };
+        $off = match ($dow) {
+            5 => 0, 6 => -1, 0 => -2, default => 5 - $dow
+        };
         $v = $d->modify("{$off} days");
 
         return ['viernes' => $v->format('Y-m-d'), 'sabado' => $v->modify('+1 day')->format('Y-m-d'), 'domingo' => $v->modify('+2 days')->format('Y-m-d')];
@@ -136,7 +139,7 @@ class InformeFdsService
         }
 
         return ComoUsuario::autorizado($u, function () use ($u, $ref, $r, $idioma, $redactor, $nombre) {
-            DB::select('select pg_advisory_xact_lock(hashtext(?))', ['fds|'.$r['viernes']]);
+            Bloqueo::tomar('fds|'.$r['viernes']);
             if (DB::table(self::TABLA)->where('fecha_viernes', $r['viernes'])->exists()) {
                 throw new ErrorNegocio('Ya existe un informe para el fin de semana del '.self::es($r['viernes']).'. Ábrelo para editarlo.');
             }

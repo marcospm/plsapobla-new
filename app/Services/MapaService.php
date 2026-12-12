@@ -214,7 +214,7 @@ class MapaService
             'color' => preg_match('/^#[0-9A-Fa-f]{6}$/', (string) $p->color) ? $p->color : ($t['color'] ?? '#64748b'), 'lat' => $lat, 'lng' => $lng, 'latitud' => $p->latitud, 'longitud' => $p->longitud,
             'geometria' => $geo, 'recorrido' => $path ?? [], 'direccion' => $p->direccion, 'descripcion' => $p->descripcion,
             'prioridad' => isset(self::PRIORIDADES[$r['prioridad'] ?? '']) ? $r['prioridad'] : 'media', 'estado' => isset(self::ESTADOS[$r['estado'] ?? '']) ? $r['estado'] : 'abierto',
-            'fechaHecho' => $v1 && ! empty($r['fechaHecho']) ? substr((string) $r['fechaHecho'], 0, 10) : null, 'activo' => $p->activo !== false,
+            'fechaHecho' => $v1 && ! empty($r['fechaHecho']) ? substr((string) $r['fechaHecho'], 0, 10) : null, 'activo' => (bool) $p->activo,
             'creadoPorId' => $p->creado_por_id ? (int) $p->creado_por_id : null, 'creadoEn' => $p->creado_en, 'actualizadoEn' => $p->actualizado_en];
     }
 

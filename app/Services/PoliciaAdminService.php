@@ -4,17 +4,16 @@ namespace App\Services;
 
 use App\Models\Policia;
 use App\Support\Ausencias;
+use App\Support\Bloqueo;
 use App\Support\ComoUsuario;
 use App\Support\ErrorNegocio;
 use App\Support\Reglas;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Str;
-use Throwable;
 
 /**
- * Alta, edición y baja lógica de policías (policia.js), cuotas del año y acceso (Supabase Auth).
- * Solo el administrador; la base de datos lo vuelve a comprobar (RLS de policias).
+ * Alta, edición y baja lógica de policías (policia.js), cuotas del año y contraseña de acceso.
+ * Solo el administrador.
  */
 class PoliciaAdminService
 {
@@ -119,10 +118,6 @@ class PoliciaAdminService
         if ($chat !== '' && ! Reglas::chatId($chat)) {
             throw new ErrorNegocio('El chat de Telegram no es válido (número, -número o @canal).');
         }
-        $auth = trim((string) ($d['auth_user_id'] ?? ''));
-        if ($auth !== '' && ! Str::isUuid($auth)) {
-            throw new ErrorNegocio('El UUID de Authentication no es válido.');
-        }
         $email = mb_strtolower(trim((string) ($d['email'] ?? '')));
         if ($email !== '' && ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
             throw new ErrorNegocio('El email no es válido.');
@@ -130,11 +125,11 @@ class PoliciaAdminService
         $fila = [
             'username' => $username, 'nombre' => trim((string) ($d['nombre'] ?? '')) ?: null, 'numero_interno' => $numero,
             'numero_autonomica' => trim((string) ($d['numero_autonomica'] ?? '')) ?: null, 'categoria' => $categoria,
-            'roles' => \App\Models\Policia::rolesParaBd($roles), 'depende_de_id' => $depende,
+            'roles' => Policia::rolesParaBd($roles), 'depende_de_id' => $depende,
             'grupo' => $categoria === 'Subinspector' ? null : self::entero($d['grupo'] ?? '', 1, 99, 'Grupo'),
             'fecha_antiguedad' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($d['fecha_antiguedad'] ?? '')) ? $d['fecha_antiguedad'] : null,
             'en_practicas' => (bool) ($d['en_practicas'] ?? false), 'dias_compensacion' => self::entero($d['dias_compensacion'] ?? '', 0, 366, 'Días de compensación') ?? 0,
-            'activo' => $activo, 'email' => $email ?: null, 'telegram_chat_id' => $chat ?: null, 'auth_user_id' => $auth ?: null,
+            'activo' => $activo, 'email' => $email ?: null, 'telegram_chat_id' => $chat ?: null,
             'dias_ap_defecto' => self::entero($d['dias_ap_defecto'] ?? '', 0, 366, 'Días de AP / año'),
             'dias_por_bloque' => self::entero($d['dias_por_bloque'] ?? '', 1, 30, 'Días por bloque'),
             'bloques_anuales_defecto' => self::entero($d['bloques_anuales_defecto'] ?? '', 1, 50, 'Bloques anuales'),
@@ -145,17 +140,14 @@ class PoliciaAdminService
         $cuotaVac = self::entero($d['cuota_dias_vacaciones'] ?? '', 0, 366, "Días vacaciones {$anio}");
         $quitarTutor = $previo && ! in_array('ROLE_POLICIA_TUTOR', $roles, true);
 
-        return ComoUsuario::run($u, function () use ($id, $fila, $username, $numero, $anio, $cuotaAp, $cuotaVac, $quitarTutor, $auth) {
-            DB::select('select pg_advisory_xact_lock(hashtext(?))', ['policias-alta']);
+        return ComoUsuario::run($u, function () use ($id, $fila, $username, $numero, $anio, $cuotaAp, $cuotaVac, $quitarTutor) {
+            Bloqueo::tomar('policias-alta');
             $activos = fn ($q) => $q->where(fn ($w) => $w->whereNull('eliminado')->orWhere('eliminado', false))->when($id, fn ($w) => $w->where('id', '!=', $id));
             if ($activos(DB::table('policias'))->whereRaw('lower(username) = ?', [mb_strtolower($username)])->exists()) {
                 throw new ErrorNegocio('Este nombre de usuario ya está en uso.');
             }
             if ($activos(DB::table('policias'))->where('numero_interno', $numero)->exists()) {
                 throw new ErrorNegocio('Este número interno ya está en uso.');
-            }
-            if ($auth !== '' && $activos(DB::table('policias'))->where('auth_user_id', $auth)->exists()) {
-                throw new ErrorNegocio('Ese UUID de Authentication ya está vinculado a otro policía.');
             }
             if ($id) {
                 DB::table('policias')->where('id', $id)->update($fila);
@@ -208,10 +200,7 @@ class PoliciaAdminService
         }
     }
 
-    /**
-     * Crea (si no tiene) o actualiza el acceso de Supabase Auth con una contraseña nueva.
-     * Así ya no hace falta ir a Supabase → Authentication y copiar el UUID.
-     */
+    /** Pone una contraseña nueva para entrar en la aplicación. */
     public function establecerAcceso(Policia $u, int $id, string $password): void
     {
         $this->assertAdmin($u);
@@ -219,38 +208,6 @@ class PoliciaAdminService
         if (mb_strlen($password) < 8) {
             throw new ErrorNegocio('La contraseña debe tener al menos 8 caracteres.');
         }
-        $hash = '$2a$'.substr(password_hash($password, PASSWORD_BCRYPT, ['cost' => 10]), 4);
-        $email = $p->email ?: mb_strtolower($p->username).'@'.config('cuadrante.auth_email_domain', 'plsapobla.local');
-        try {
-            DB::transaction(function () use ($p, $hash, $email) {
-                if ($p->auth_user_id && DB::table('auth.users')->where('id', $p->auth_user_id)->exists()) {
-                    DB::table('auth.users')->where('id', $p->auth_user_id)->update(['encrypted_password' => $hash, 'updated_at' => now()]);
-
-                    return;
-                }
-                if (DB::table('auth.users')->whereRaw('lower(email) = ?', [$email])->exists()) {
-                    throw new ErrorNegocio("Ya existe un acceso con el email {$email}. Vincúlalo pegando su UUID en la ficha.");
-                }
-                $uid = DB::selectOne('select gen_random_uuid()::text as u')->u;
-                DB::table('auth.users')->insert([
-                    'id' => $uid, 'instance_id' => '00000000-0000-0000-0000-000000000000', 'aud' => 'authenticated', 'role' => 'authenticated',
-                    'email' => $email, 'encrypted_password' => $hash, 'email_confirmed_at' => now(), 'created_at' => now(), 'updated_at' => now(),
-                    'raw_app_meta_data' => json_encode(['provider' => 'email', 'providers' => ['email']]), 'raw_user_meta_data' => json_encode(new \stdClass),
-                    'confirmation_token' => '', 'recovery_token' => '', 'email_change_token_new' => '', 'email_change' => '',
-                ]);
-                if (DB::getSchemaBuilder()->hasTable('auth.identities')) {
-                    DB::table('auth.identities')->insert([
-                        'id' => DB::selectOne('select gen_random_uuid()::text as u')->u, 'user_id' => $uid, 'provider_id' => $uid, 'provider' => 'email',
-                        'identity_data' => json_encode(['sub' => $uid, 'email' => $email, 'email_verified' => true]), 'created_at' => now(), 'updated_at' => now(), 'last_sign_in_at' => null,
-                    ]);
-                }
-                DB::table('policias')->where('id', $p->id)->update(['auth_user_id' => $uid, 'email' => $email, 'actualizado_en' => now()]);
-            });
-        } catch (ErrorNegocio $e) {
-            throw $e;
-        } catch (Throwable $e) {
-            report($e);
-            throw new ErrorNegocio('No se pudo crear el acceso desde la aplicación. Créalo en Supabase → Authentication y pega su UUID en la ficha.');
-        }
+        DB::table('policias')->where('id', $p->id)->update(['password' => password_hash($password, PASSWORD_BCRYPT), 'actualizado_en' => now()]);
     }
 }

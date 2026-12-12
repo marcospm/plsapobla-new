@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Support\AppState;
+use Illuminate\Cache\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -12,24 +14,19 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         // Una lectura de cuadrante_app_state por petición.
-        $this->app->scoped(\App\Support\AppState::class);
+        $this->app->scoped(AppState::class);
 
         // Límites de intentos (login, PIN, contraseña, Telegram…). En Wasmer cada petición puede
         // caer en una instancia nueva, así que una caché en memoria o en disco no los cuenta:
-        // se guardan en la tabla `cache` de la base si existe (supabase/laravel_cache.sql).
+        // se guardan en la tabla `cache` de la base (la crea la migración).
         // CacheServiceProvider es diferido y registra su RateLimiter al pedirlo por primera vez, lo
         // que pisaría un singleton propio: por eso se extiende el suyo en vez de sustituirlo.
-        $this->app->extend(\Illuminate\Cache\RateLimiter::class, function ($limiter, $app) {
-            try {
-                $tabla = $app['config']->get('cache.stores.database.table', 'cache');
-                if (\Illuminate\Support\Facades\DB::selectOne('select to_regclass(?) as t', ['public.'.$tabla])?->t) {
-                    return new \Illuminate\Cache\RateLimiter($app->make('cache')->driver('database'));
-                }
-            } catch (\Throwable $e) {
-                report($e);
+        $this->app->extend(RateLimiter::class, function ($limiter, $app) {
+            if ($app->runningUnitTests()) {
+                return $limiter;
             }
 
-            return $limiter;
+            return new RateLimiter($app->make('cache')->driver('database'));
         });
     }
 

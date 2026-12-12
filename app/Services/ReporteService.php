@@ -110,7 +110,7 @@ class ReporteService
             ->when($prioridad === 'si', fn ($q) => $q->where(fn ($w) => $w->where('cuenta_para_prioridad', true)->orWhereNull('cuenta_para_prioridad')))
             ->when($prioridad === 'no', fn ($q) => $q->where('cuenta_para_prioridad', false))->orderByDesc('fecha')->orderByDesc('id');
 
-        return $q->get()->map(fn ($s) => ['id' => 'P'.$s->id, 'lugar' => 'Prolongación', 'detalle' => trim(($s->motivo ?: '').($s->cuenta_para_prioridad === false ? ' · No cuenta para prioridad' : ''), ' ·'),
+        return $q->get()->map(fn ($s) => ['id' => 'P'.$s->id, 'lugar' => 'Prolongación', 'detalle' => trim(($s->motivo ?: '').(! $s->cuenta_para_prioridad ? ' · No cuenta para prioridad' : ''), ' ·'),
             'fecha' => Fechas::corta($s->fecha), 'horario' => CuadranteMensual::labelTurno($s->turno), 'horas' => Prioridad::redondear(((int) $s->minutos) / 60), 'agentes' => [(int) $s->solicitante_id]])->all();
     }
 
@@ -122,7 +122,7 @@ class ReporteService
         $esp = DB::table('app_especialidades')->pluck('nombre', 'id');
         $q = DB::table('app_solicitudes_turno_especifico')->where('estado', 'aprobada')->when($desde, fn ($q) => $q->where('fecha', '>=', $desde))->when($hasta, fn ($q) => $q->where('fecha', '<=', $hasta))->orderByDesc('fecha')->orderByDesc('id');
 
-        return $q->get()->map(fn ($s) => ['id' => 'E'.$s->id, 'lugar' => $esp[$s->especialidad_id] ?? 'Especialidad', 'detalle' => trim(($s->motivo ?: '').($s->cuenta_para_prioridad === false ? ' · No cuenta para prioridad' : ''), ' ·'),
+        return $q->get()->map(fn ($s) => ['id' => 'E'.$s->id, 'lugar' => $esp[$s->especialidad_id] ?? 'Especialidad', 'detalle' => trim(($s->motivo ?: '').(! $s->cuenta_para_prioridad ? ' · No cuenta para prioridad' : ''), ' ·'),
             'fecha' => Fechas::corta($s->fecha), 'horario' => Prioridad::formatoHoras(((int) $s->minutos) / 60).' h', 'horas' => Prioridad::redondear(((int) $s->minutos) / 60), 'agentes' => [(int) $s->solicitante_id]])->all();
     }
 

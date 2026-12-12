@@ -33,8 +33,8 @@ class AuditoriaController extends Controller
             ->when($q['accion'] !== '', fn ($w) => $w->where('accion', $q['accion']))
             ->when($f($q['desde']), fn ($w) => $w->where('creado_en', '>=', $q['desde']))
             ->when($f($q['hasta']), fn ($w) => $w->where('creado_en', '<', date('Y-m-d', strtotime($q['hasta'].' +1 day'))))
-            ->when($q['texto'] !== '', fn ($w) => $w->where(fn ($w) => $w->where('resumen', 'ilike', '%'.$q['texto'].'%')->orWhere('detalle', 'ilike', '%'.$q['texto'].'%')
-                ->orWhere('actor_label', 'ilike', '%'.$q['texto'].'%')->orWhere('objetivo_label', 'ilike', '%'.$q['texto'].'%')))
+            ->when($q['texto'] !== '', fn ($w) => $w->where(fn ($w) => $w->where('resumen', 'like', '%'.$q['texto'].'%')->orWhere('detalle', 'like', '%'.$q['texto'].'%')
+                ->orWhere('actor_label', 'like', '%'.$q['texto'].'%')->orWhere('objetivo_label', 'like', '%'.$q['texto'].'%')))
             ->orderByDesc('creado_en')->orderByDesc('id')->paginate(30)->withQueryString();
 
         // Filas del trigger: objetivo_id es el id de la fila cambiada (no un agente). El agente en cuyo

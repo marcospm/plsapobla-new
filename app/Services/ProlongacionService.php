@@ -247,7 +247,7 @@ class ProlongacionService
             throw new ErrorNegocio('No tienes permiso para asignar prolongaciones de jornada.');
         }
         $p = Policia::find($pid);
-        if (! $p || $p->eliminado || $p->activo === false) {
+        if (! $p || $p->eliminado || ! $p->activo) {
             throw new ErrorNegocio('Agente no encontrado o inactivo.');
         }
         if (! $u->isAdmin() && ! $u->isSupervisor() && (int) $p->depende_de_id !== (int) $u->id) {

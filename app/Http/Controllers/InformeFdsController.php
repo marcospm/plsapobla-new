@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Policia;
 use App\Services\InformeFdsService as S;
+use App\Support\AppState;
 use App\Support\Avisos;
 use App\Support\ErrorNegocio;
 use App\Support\Reglas;
@@ -18,7 +19,7 @@ class InformeFdsController extends Controller
     private function plantel()
     {
         return Policia::where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))->where('activo', true)
-            ->whereRaw("lower(coalesce(username,'')) <> 'admin'")->orderByRaw("lpad(coalesce(numero_interno::text,''), 10, '0')")->get(['id', 'numero_interno', 'nombre', 'username']);
+            ->whereRaw("lower(coalesce(username,'')) <> 'admin'")->orderByRaw("lpad(coalesce(numero_interno,''), 10, '0')")->get(['id', 'numero_interno', 'nombre', 'username']);
     }
 
     public function index(Request $request)
@@ -31,7 +32,7 @@ class InformeFdsController extends Controller
             $q->where('fecha_viernes', '<=', $request->query('hasta'));
         }
         if ($t = trim((string) $request->query('texto'))) {
-            $q->where(fn ($w) => $w->where('nombre', 'ilike', '%'.addcslashes($t, '%_\\').'%')->orWhereRaw('fecha_viernes::text like ?', ['%'.addcslashes($t, '%_\\').'%']));
+            $q->where(fn ($w) => $w->where('nombre', 'like', '%'.addcslashes($t, '%_\\').'%')->orWhereRaw('cast(fecha_viernes as char) like ?', ['%'.addcslashes($t, '%_\\').'%']));
         }
 
         return view('informes-fds.index', ['lista' => $q->paginate(10)->withQueryString(), 'f' => $request->only('desde', 'hasta', 'texto'), 'nums' => Policia::pluck('numero_interno', 'id')]);
@@ -60,7 +61,7 @@ class InformeFdsController extends Controller
 
         return view('informes-fds.edit', ['i' => $i, 'doc' => S::documento($i), 'turnos' => S::normalizar($i->turnos), 'rango' => S::rango(substr($i->fecha_viernes, 0, 10)),
             'plantel' => $this->plantel(), 'L' => S::I18N[$i->idioma === 'es' ? 'es' : 'ca'], 'puedeEliminar' => $this->svc->puedeEliminar($i, $request->user()),
-            'telegram' => $tg['enabled'] && config('services.telegram.bot_token'), 'destTg' => array_map('intval', (array) (app(\App\Support\AppState::class)->rules()['informeFinDeSemana']['destinatariosTelegramIds'] ?? [])), 'nums' => Policia::pluck('numero_interno', 'id')]);
+            'telegram' => $tg['enabled'] && config('services.telegram.bot_token'), 'destTg' => array_map('intval', (array) (app(AppState::class)->rules()['informeFinDeSemana']['destinatariosTelegramIds'] ?? [])), 'nums' => Policia::pluck('numero_interno', 'id')]);
     }
 
     public function update(Request $request, int $id)

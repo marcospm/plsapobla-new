@@ -4,9 +4,11 @@ namespace App\Services;
 
 use App\Models\Policia;
 use App\Support\Ausencias;
+use App\Support\Bloqueo;
 use App\Support\ComoUsuario;
 use App\Support\CuadranteMensual;
 use App\Support\ErrorNegocio;
+use App\Support\Fechas;
 use App\Support\Jornada;
 use DateTimeImmutable;
 use Illuminate\Support\Facades\DB;
@@ -61,13 +63,13 @@ class PoliciaTutorService
             throw new ErrorNegocio('Policía no encontrado.');
         }
         ComoUsuario::run($u, function () use ($p, $ini, $fin, $hIni, $hFin) {
-            DB::select('select pg_advisory_xact_lock(hashtext(?))', ["tutor|{$p->id}"]);
+            Bloqueo::tomar("tutor|{$p->id}");
             $choca = DB::table('app_policia_tutor')->where('policia_id', $p->id)->where('fecha_inicio', '<=', $fin)->where('fecha_fin', '>=', $ini)->first();
             if ($choca) {
-                throw new ErrorNegocio('Ya hay un periodo de policía tutor del '.\App\Support\Fechas::corta($choca->fecha_inicio).' al '.\App\Support\Fechas::corta($choca->fecha_fin).'.');
+                throw new ErrorNegocio('Ya hay un periodo de policía tutor del '.Fechas::corta($choca->fecha_inicio).' al '.Fechas::corta($choca->fecha_fin).'.');
             }
             if (! in_array('ROLE_POLICIA_TUTOR', $p->roles(), true)) {
-                DB::table('policias')->where('id', $p->id)->update(['roles' => \App\Models\Policia::rolesParaBd([...$p->roles(), 'ROLE_POLICIA_TUTOR']), 'actualizado_en' => now()]);
+                DB::table('policias')->where('id', $p->id)->update(['roles' => Policia::rolesParaBd([...$p->roles(), 'ROLE_POLICIA_TUTOR']), 'actualizado_en' => now()]);
             }
             DB::table('app_policia_tutor')->insert(['id' => $this->ausencias->siguienteId('app_policia_tutor', 'policiaTutor'), 'policia_id' => $p->id,
                 'fecha_inicio' => $ini, 'fecha_fin' => $fin, 'hora_inicio' => $hIni, 'hora_fin' => $hFin, 'creado_en' => now(), 'actualizado_en' => now()]);

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Policia;
 use App\Services\SugerenciaService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -14,7 +15,7 @@ class SugerenciaController extends Controller
     {
         $u = $request->user();
         $buzon = $this->svc->puedeVerBuzon($u);
-        $recibidas = $buzon ? DB::table(SugerenciaService::TABLA)->when(! $u->isAdmin(), fn ($q) => $q->whereRaw('destinatario_ids @> ?::jsonb', [json_encode([(int) $u->id])]))
+        $recibidas = $buzon ? DB::table(SugerenciaService::TABLA)->when(! $u->isAdmin(), fn ($q) => $q->whereRaw('json_contains(destinatario_ids, ?)', [json_encode([(int) $u->id])]))
             ->orderByDesc('id')->limit(200)->get() : collect();
 
         $vista = in_array($request->query('vista'), ['recibidas', 'enviadas', 'nueva'], true) ? $request->query('vista') : ($buzon ? 'recibidas' : 'enviadas');
@@ -25,7 +26,7 @@ class SugerenciaController extends Controller
         return view('sugerencias.index', ['vista' => $vista, 'buzon' => $buzon, 'recibidas' => $recibidas,
             'sinLeer' => $recibidas->filter(fn ($s) => $this->svc->esDestinatario($s, $u) && ! SugerenciaService::leidaPor($s, (int) $u->id))->count(),
             'destinatarios' => $this->svc->destinatarios()->reject(fn ($p) => $p->id === $u->id), 'enviadas' => DB::table(SugerenciaService::TABLA)->where('autor_id', $u->id)->orderByDesc('id')->get(),
-            'policias' => \App\Models\Policia::all()->keyBy('id'), 'svc' => $this->svc, 'hayDestinatarios' => $this->svc->destinatarios()->reject(fn ($p) => $p->id === $u->id)->isNotEmpty()]);
+            'policias' => Policia::all()->keyBy('id'), 'svc' => $this->svc, 'hayDestinatarios' => $this->svc->destinatarios()->reject(fn ($p) => $p->id === $u->id)->isNotEmpty()]);
     }
 
     public function store(Request $request)
@@ -38,12 +39,11 @@ class SugerenciaController extends Controller
 
     public function show(Request $request, int $id)
     {
-        SugerenciaService::asegurarEditadoEn();
         $s = DB::table(SugerenciaService::TABLA)->where('id', $id)->first() ?? abort(404);
         abort_unless($this->svc->puedeVer($s, $request->user()), 403);
         $this->svc->marcarLeida($request->user(), $s);
 
-        return view('sugerencias.show', ['s' => DB::table(SugerenciaService::TABLA)->where('id', $id)->first(), 'svc' => $this->svc, 'nums' => \App\Models\Policia::pluck('numero_interno', 'id')]);
+        return view('sugerencias.show', ['s' => DB::table(SugerenciaService::TABLA)->where('id', $id)->first(), 'svc' => $this->svc, 'nums' => Policia::pluck('numero_interno', 'id')]);
     }
 
     public function update(Request $request, int $id)

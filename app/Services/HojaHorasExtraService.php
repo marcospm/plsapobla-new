@@ -4,7 +4,9 @@ namespace App\Services;
 
 use App\Models\Policia;
 use App\Support\Ausencias;
+use App\Support\Bloqueo;
 use App\Support\ComoUsuario;
+use App\Support\CuadranteMensual;
 use App\Support\ErrorNegocio;
 use App\Support\Prioridad;
 use App\Support\Reglas;
@@ -144,7 +146,7 @@ class HojaHorasExtraService
             }
             $festivo = $festivo || $dow === 0 || $dow === 6 || $this->reglas->esDiaEspecial($f);
         }
-        $n = \App\Support\CuadranteMensual::normalizar($a['turno']);
+        $n = CuadranteMensual::normalizar($a['turno']);
         $porDia = in_array($n, ['dia', 'noche'], true) ? 12.0 : Prioridad::horasEntre($a['hora_inicio'], $a['hora_fin']);
         $total = $porDia ? round($porDia * count(self::dias($a['fecha'], $a['fecha_fin'])), 2) : null;
 
@@ -182,7 +184,7 @@ class HojaHorasExtraService
         $datos = self::normalizar($raw);
 
         $id = ComoUsuario::run($u, function () use ($u, $a, $datos, $enviar) {
-            DB::select('select pg_advisory_xact_lock(hashtext(?))', ["hoja|{$a['origen']}|{$a['referencia_id']}|{$u->id}"]);
+            Bloqueo::tomar("hoja|{$a['origen']}|{$a['referencia_id']}|{$u->id}");
             $h = $this->hojaDe($a['origen'], $a['referencia_id'], (int) $u->id);
             // Una hoja ya enviada no se cambia en silencio: corregirla es volver a enviarla (y se revisa otra vez).
             if (! $enviar && $h && in_array($h->estado, ['enviada', 'procesada'], true)) {

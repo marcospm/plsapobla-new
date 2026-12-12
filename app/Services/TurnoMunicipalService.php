@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Policia;
 use App\Support\Avisos;
+use App\Support\Bloqueo;
 use App\Support\ComoUsuario;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
@@ -40,7 +41,7 @@ class TurnoMunicipalService
     {
         // Bloqueo consultivo: un agente no puede hacer SELECT … FOR UPDATE (RLS reserva UPDATE a los mandos).
         if ($bloquear) {
-            DB::select('select pg_advisory_xact_lock(hashtext(?))', ["turno_municipal|{$id}"]);
+            Bloqueo::tomar("turno_municipal|{$id}");
         }
 
         return DB::table(self::T)->where('id', $id)->first();
@@ -325,7 +326,7 @@ class TurnoMunicipalService
                 throw new ErrorNegocio($t->plazas !== null ? "Ya hay {$t->plazas} policía(s) asignado(s) para este turno." : 'Este turno extra ya está cubierto.');
             }
             $p = Policia::find($ins->policia_id);
-            if (! $p || $p->eliminado || $p->activo === false) {
+            if (! $p || $p->eliminado || ! $p->activo) {
                 throw new ErrorNegocio('El policía no está activo.');
             }
             $this->assertJornada($t, $p);
@@ -356,7 +357,7 @@ class TurnoMunicipalService
         $stats ??= Prioridad::stats((int) substr($t->fecha_inicio, 0, 4));
         $lista = $insc->where('estado', 'inscrito')->map(function ($i) use ($t, $stats) {
             $p = Policia::find($i->policia_id);
-            if (! $p || $p->eliminado || $p->activo === false) {
+            if (! $p || $p->eliminado || ! $p->activo) {
                 return null;
             }
             try {
@@ -387,7 +388,7 @@ class TurnoMunicipalService
                 throw new ErrorNegocio('Esta convocatoria está cerrada.');
             }
             $p = Policia::find($pid);
-            if (! $p || $p->eliminado || $p->activo === false) {
+            if (! $p || $p->eliminado || ! $p->activo) {
                 throw new ErrorNegocio('El policía no está activo.');
             }
             $insc = $this->inscripciones($id);

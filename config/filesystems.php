@@ -38,6 +38,15 @@ return [
             'report' => false,
         ],
 
+        // Archivos subidos desde la app (PDF de órdenes de servicio).
+        // En local: storage/app/uploads. En Wasmer: UPLOADS_ROOT=/data/uploads (volumen persistente).
+        'uploads' => [
+            'driver' => 'local',
+            'root' => env('UPLOADS_ROOT') ?: storage_path('app/uploads'),
+            'throw' => false,
+            'report' => false,
+        ],
+
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),

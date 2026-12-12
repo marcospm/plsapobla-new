@@ -96,7 +96,7 @@ class EspecialidadService
             throw new ErrorNegocio('Especialidad no disponible.');
         }
         $p = Policia::find($pid);
-        if (! $p || $p->eliminado || $p->activo === false) {
+        if (! $p || $p->eliminado || ! $p->activo) {
             throw new ErrorNegocio('Agente no encontrado o inactivo.');
         }
         if ($this->tiene($pid, $espId)) {

@@ -13,7 +13,7 @@ class AgenteActivo
     public function handle(Request $request, Closure $next): Response
     {
         $user = $request->user();
-        if ($user && ($user->eliminado || $user->activo === false)) {
+        if ($user && ($user->eliminado || ! $user->activo)) {
             Auth::logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
