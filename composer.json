@@ -1,8 +1,8 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
-    "name": "laravel/laravel",
+    "name": "marcospm/plsapobla-new",
     "type": "project",
-    "description": "The skeleton application for the Laravel framework.",
+    "description": "plsapobla-new: cuadrante de turnos en Laravel sobre Supabase.",
     "keywords": ["laravel", "framework"],
     "license": "MIT",
     "require": {
