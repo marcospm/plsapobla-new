@@ -15,11 +15,13 @@ class CuadranteAdminController extends Controller
 
     public function index()
     {
-        $anio = (int) substr(Fechas::hoy(), 0, 4);
+        // De octubre en adelante lo normal es preparar el año que viene.
+        $hoy = Fechas::hoy();
+        $anio = (int) substr($hoy, 0, 4) + ((int) substr($hoy, 5, 2) >= 10 ? 1 : 0);
 
         return view('cuadrantes.admin', [
             'grupos' => $this->svc->grupos(), 'resumen' => $this->svc->resumen(), 'fases' => CuadranteAdminService::fases(),
-            'desde' => "{$anio}-01-01", 'hasta' => "{$anio}-12-31",
+            'desde' => "{$anio}-01-01", 'hasta' => "{$anio}-12-31", 'referencia' => CuadranteAdminService::REFERENCIA,
             'agentes' => Policia::query()->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))->whereRaw("lower(coalesce(username,'')) <> 'admin'")->get()
                 ->sortBy(fn ($p) => str_pad((string) $p->numero_interno, 10, '0', STR_PAD_LEFT)),
         ]);
@@ -29,8 +31,10 @@ class CuadranteAdminController extends Controller
     {
         $d = $request->validate(['grupo' => ['nullable', 'integer'], 'desde' => ['required', 'date_format:Y-m-d'], 'hasta' => ['required', 'date_format:Y-m-d'], 'fase' => ['nullable', 'integer', 'min:0', 'max:5']]);
         $r = $this->svc->generar($request->user(), isset($d['grupo']) ? (int) $d['grupo'] : null, $d['desde'], $d['hasta'], isset($d['fase']) ? (int) $d['fase'] : null, $request->boolean('forzar'));
+        $empieza = collect($r['inicio'])->map(fn ($f, $g) => "grupo {$g}: ".CuadranteAdminService::nombreFase($f))->implode(' · ');
 
-        return redirect()->route('cuadrantes.admin')->with('status', "Cuadrante generado: {$r['agentes']} agente(s), {$r['dias']} días.");
+        return redirect()->route('cuadrantes.admin')
+            ->with('status', "Cuadrante generado: {$r['agentes']} agente(s), {$r['dias']} días. El ".Fechas::corta($d['desde'])." empieza {$empieza}.");
     }
 
     public function eliminar(Request $request)

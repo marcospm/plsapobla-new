@@ -52,19 +52,30 @@ class CuadranteAdminService
         return (int) (new DateTimeImmutable($ini))->diff(new DateTimeImmutable($fin))->days + 1;
     }
 
-    /** Las 6 formas de entrar en el ciclo, con una muestra. */
+    /** Letra del día en la posición $i del ciclo empezando en la fase $fase: D, N o L. */
+    public static function codigo(int $fase, int $i = 0): string
+    {
+        [$tipo, $turno] = self::CICLO[((($fase + $i) % 6) + 6) % 6];
+
+        return $tipo === 'trabajo' ? ($turno === 'dia' ? 'D' : 'N') : 'L';
+    }
+
+    /** Nombre del primer día de una fase, tal como se lee en pantalla. */
+    public static function nombreFase(int $fase): string
+    {
+        return ['Día (06–18)', 'Noche (18–06)', '1.er día libre de 4', '2.º día libre de 4', '3.er día libre de 4', 'Último día libre (al siguiente entra de Día)'][((($fase % 6) + 6) % 6)];
+    }
+
+    /**
+     * Las 6 formas de entrar en el ciclo, con una muestra.
+     *
+     * @return array<int, array{titulo: string, muestra: list<string>}>
+     */
     public static function fases(): array
     {
         $out = [];
         foreach (array_keys(self::CICLO) as $off) {
-            $m = [];
-            for ($i = 0; $i < 6; $i++) {
-                [$t, $tu] = self::CICLO[($i + $off) % 6];
-                $m[] = $t === 'trabajo' ? ($tu === 'dia' ? 'D' : 'N') : 'L';
-            }
-            $libres = strspn(implode('', $m), 'L');
-            $titulo = $m[0] === 'D' ? 'Empieza de Día (06–18)' : ($m[0] === 'N' ? 'Empieza de Noche (18–06)' : ($libres === 1 ? 'Empieza en el último día libre' : "Empieza con {$libres} días libres"));
-            $out[$off] = ['titulo' => $titulo, 'muestra' => $m];
+            $out[$off] = ['titulo' => self::nombreFase($off), 'muestra' => array_map(fn ($i) => self::codigo($off, $i), range(0, 5))];
         }
 
         return $out;
@@ -148,6 +159,8 @@ class CuadranteAdminService
     /**
      * Genera el ciclo de un grupo (o de todos, alineados con la fase guardada). Sustituye lo que hubiera en el periodo.
      * Si hay solicitudes vivas o extras asignados en el periodo hay que confirmarlo con $forzar.
+     *
+     * @return array{agentes: int, dias: int, inicio: array<int, int>} inicio: fase del primer día por grupo
      */
     public function generar(Policia $u, ?int $grupoId, string $ini, string $fin, ?int $fase, bool $forzar): array
     {
@@ -175,10 +188,12 @@ class CuadranteAdminService
             throw new ErrorNegocio('En ese periodo hay '.collect($conf)->map(fn ($n, $k) => "{$n} {$k}")->implode(', ').'. Al regenerar se perderían sus marcas en el cuadrante. Marca «Regenerar igualmente» si estás seguro.');
         }
         $total = 0;
-        ComoUsuario::run($u, function () use ($grupos, $grupoId, $ini, $fin, $fase, &$total) {
+        $inicio = [];
+        ComoUsuario::run($u, function () use ($grupos, $grupoId, $ini, $fin, $fase, &$total, &$inicio) {
             Bloqueo::tomar('cuadrante-generar');
             foreach ($grupos as $g) {
                 $f = $grupoId !== null && $fase !== null ? (($fase % 6) + 6) % 6 : self::faseAlineada($g['faseOffset'], $ini);
+                $inicio[$g['id']] = $f;
                 foreach ($g['miembros'] as $p) {
                     $total += $this->generarAgente((int) $p->id, $ini, $fin, $f, $g['id']);
                 }
@@ -200,7 +215,7 @@ class CuadranteAdminService
             'Generar cuadrante '.($grupoId ? "del grupo {$grupoId}" : 'de todo el plantel')." · {$ini} → {$fin}",
             count($pids).' agentes, '.$total.' días.'.($conf ? ' Se regeneró con: '.collect($conf)->map(fn ($n, $k) => "{$n} {$k}")->implode(', ').'.' : ''));
 
-        return ['agentes' => count($pids), 'dias' => $total];
+        return ['agentes' => count($pids), 'dias' => $total, 'inicio' => $inicio];
     }
 
     /** Borra cuadrantes: alcance todo | grupo | agente. Los grupos de la ficha no se tocan. */
