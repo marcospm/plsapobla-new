@@ -1,0 +1,218 @@
+<?php
+
+namespace Tests\E2E;
+
+use App\Models\Policia;
+use App\Support\AppState;
+use App\Support\Fechas;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\MessageBag;
+use Illuminate\Support\ViewErrorBag;
+use Illuminate\Testing\TestResponse;
+use Tests\TestCase;
+
+/**
+ * Base de las pruebas de punta a punta contra MySQL: rutas, validación, permisos y servicios.
+ *
+ * Se lanzan con su propia configuración (la suite normal usa SQLite y no las incluye):
+ *   vendor/bin/phpunit -c phpunit.e2e.xml
+ * Antes, una sola vez, crea la base vacía plsapobla_pruebas en el MySQL local. Cada clase la borra
+ * y la rehace entera al empezar, y se niega a usar una base cuyo nombre no acabe en «_pruebas».
+ * Las pruebas de una clase comparten la base y se ejecutan en orden; las fechas son relativas a hoy.
+ *
+ * Usuarios del DesarrolloSeeder: 1 admin · 2 = 101 supervisor grupo 1 · 3, 4 = 102, 103 (grupo 1)
+ * · 5, 6, 7 = 104, 105, 106 (grupo 2). Contraseña de todos: desarrollo123.
+ */
+abstract class E2ETestCase extends TestCase
+{
+    /** @var array<class-string, true> */
+    private static array $preparadas = [];
+
+    /** Tamaño del log al empezar: solo cuentan los errores escritos durante estas pruebas. */
+    protected static int $tamanoLog = 0;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Http::fake();
+        if (! str_ends_with((string) DB::connection()->getDatabaseName(), '_pruebas')) {
+            $this->markTestSkipped('Estas pruebas borran la base: solo se ejecutan con una base cuyo nombre acabe en «_pruebas» (phpunit -c phpunit.e2e.xml).');
+        }
+        if (! isset(self::$preparadas[static::class])) {
+            $log = storage_path('logs/laravel.log');
+            static::$tamanoLog = is_file($log) ? (int) filesize($log) : 0;
+            Artisan::call('migrate:fresh', ['--force' => true]);
+            Artisan::call('db:seed', ['--class' => 'DesarrolloSeeder', '--force' => true]);
+            DB::table('policias')->whereIn('id', [5, 6, 7])->update(['depende_de_id' => 2]);
+            $this->guardarReglas(['dashboard' => ['modulos' => array_fill_keys(array_keys(AppState::MODULOS), true)]]);
+            $this->preparar();
+            self::$preparadas = [static::class => true];
+        }
+    }
+
+    /** Datos propios de cada clase, tras rehacer la base. */
+    protected function preparar(): void {}
+
+    // ------------------------------------------------------------------ datos
+
+    /** Mezcla $reglas en meta.rules del estado de la app. */
+    protected function guardarReglas(array $reglas): void
+    {
+        $pl = json_decode((string) DB::table('cuadrante_app_state')->where('id', 1)->value('payload'), true) ?: [];
+        $pl['meta']['rules'] = array_replace_recursive($pl['meta']['rules'] ?? [], $reglas);
+        DB::table('cuadrante_app_state')->where('id', 1)->update(['payload' => json_encode($pl)]);
+    }
+
+    /** @param  list<string>  $roles */
+    protected function ponerRoles(int $id, array $roles): void
+    {
+        DB::table('policias')->where('id', $id)->update(['roles' => Policia::rolesParaBd(['ROLE_POLICIA', ...$roles])]);
+    }
+
+    /** Fecha Y-m-d a $dias de hoy. */
+    protected function dia(int $dias): string
+    {
+        return date('Y-m-d', strtotime(Fechas::hoy()." {$dias} days"));
+    }
+
+    /** Mes Y-m de la fecha a $dias de hoy. */
+    protected function mes(int $dias): string
+    {
+        return substr($this->dia($dias), 0, 7);
+    }
+
+    protected function ultimo(string $tabla): object
+    {
+        return DB::table($tabla)->orderByDesc('id')->first();
+    }
+
+    /**
+     * Primer día de trabajo del agente desde $desde.
+     *
+     * @return array{0: string, 1: string} fecha y turno
+     */
+    protected function diaTrabajo(int $pid, string $desde, int $saltar = 0): array
+    {
+        $d = DB::table('app_cuadrante_dias as d')->join('app_cuadrantes as c', 'c.id', '=', 'd.cuadrante_id')
+            ->where('c.policia_id', $pid)->where('d.fecha', '>=', $desde)->where('d.tipo', 'trabajo')
+            ->orderBy('d.fecha')->skip($saltar)->first(['d.fecha', 'd.turno']);
+        $this->assertNotNull($d, "El agente {$pid} no tiene días de trabajo desde {$desde}");
+
+        return [substr($d->fecha, 0, 10), $d->turno];
+    }
+
+    protected function diaLibre(int $pid, string $desde): string
+    {
+        return substr(DB::table('app_cuadrante_dias as d')->join('app_cuadrantes as c', 'c.id', '=', 'd.cuadrante_id')
+            ->where('c.policia_id', $pid)->where('d.fecha', '>=', $desde)->where('d.tipo', 'libre')->orderBy('d.fecha')->value('d.fecha'), 0, 10);
+    }
+
+    /** Día libre con el anterior y el siguiente también libres (para extras sin superar 16 h seguidas). */
+    protected function diaLibreHolgado(int $pid, string $desde): string
+    {
+        $f = $desde;
+        for ($i = 0; $i < 30; $i++, $f = date('Y-m-d', strtotime($f.' +1 day'))) {
+            if ($this->tiposDia($pid, $f) === ['libre'] && $this->tiposDia($pid, date('Y-m-d', strtotime($f.' -1 day'))) === ['libre']
+                && $this->tiposDia($pid, date('Y-m-d', strtotime($f.' +1 day'))) === ['libre']) {
+                return $f;
+            }
+        }
+        $this->fail("Sin día libre holgado para {$pid} desde {$desde}");
+    }
+
+    /** @return list<string> p. ej. ['trabajo:dia'] o ['libre'] */
+    protected function tiposDia(int $pid, string $fecha): array
+    {
+        return DB::table('app_cuadrante_dias as d')->join('app_cuadrantes as c', 'c.id', '=', 'd.cuadrante_id')
+            ->where('c.policia_id', $pid)->where('d.fecha', $fecha)->orderBy('d.id')->get(['d.tipo', 'd.turno'])
+            ->map(fn ($r) => $r->tipo.($r->turno ? ":{$r->turno}" : ''))->all();
+    }
+
+    // ------------------------------------------------------------------ peticiones
+
+    /** @return list<string> */
+    protected static function errores(): array
+    {
+        $e = session('errors');
+        if ($e instanceof ViewErrorBag || $e instanceof MessageBag) {
+            return $e->all();
+        }
+        $out = [];
+        $recorrer = function ($x) use (&$recorrer, &$out) {
+            if ($x instanceof MessageBag) {
+                array_push($out, ...$x->all());
+            } elseif (is_array($x)) {
+                array_map($recorrer, $x);
+            } elseif ($x !== null && $x !== ':message') {
+                $out[] = (string) $x;
+            }
+        };
+        $recorrer($e);
+
+        return $out;
+    }
+
+    protected function como(int $id): static
+    {
+        $this->app->forgetScopedInstances();
+        auth()->forgetGuards();
+
+        return $this->actingAs(Policia::findOrFail($id));
+    }
+
+    /** POST que debe ir bien: redirección sin errores, y la página de destino se abre. */
+    protected function ok(int $id, string $url, array $datos = []): TestResponse
+    {
+        $r = $this->como($id)->post($url, $datos);
+        $errores = self::errores();
+        $this->assertSame([], $errores, "POST {$url} como {$id} devolvió errores: ".implode(' | ', $errores));
+        $this->assertTrue($r->isRedirect() || $r->isOk(), "POST {$url} como {$id}: HTTP {$r->getStatusCode()}");
+        if ($r->isRedirect()) {
+            $dest = $this->como($id)->get($r->headers->get('Location'));
+            $this->assertTrue($dest->isOk() || $dest->isRedirect(), "GET {$r->headers->get('Location')} tras POST {$url}: HTTP {$dest->getStatusCode()}");
+            $errDest = self::errores();
+            $this->assertSame([], $errDest, "La página tras POST {$url} enseña errores: ".implode(' | ', $errDest));
+        }
+
+        return $r;
+    }
+
+    /** POST que la app debe rechazar con un mensaje (regla de negocio o permiso). */
+    protected function rechazado(int $id, string $url, array $datos = []): string
+    {
+        $r = $this->como($id)->post($url, $datos);
+        $errores = self::errores();
+        $this->assertTrue($errores !== [] || in_array($r->getStatusCode(), [403, 404], true), "POST {$url} como {$id} debía rechazarse y no lo hizo (HTTP {$r->getStatusCode()}).");
+
+        return implode(' | ', $errores);
+    }
+
+    /** La página se abre para este usuario. */
+    protected function puedeVer(int $id, string $url): TestResponse
+    {
+        $r = $this->como($id)->get($url);
+        $this->assertSame(200, $r->getStatusCode(), "GET {$url} como {$id} debía abrirse: HTTP {$r->getStatusCode()} ".implode(' | ', self::errores()));
+
+        return $r;
+    }
+
+    /** La página no se abre para este usuario: 403/404, o vuelta al inicio con aviso de permiso. */
+    protected function noPuedeVer(int $id, string $url): void
+    {
+        $r = $this->como($id)->get($url);
+        $bloqueado = in_array($r->getStatusCode(), [403, 404], true) || ($r->isRedirect() && self::errores() !== []);
+        $this->assertTrue($bloqueado, "GET {$url} como {$id} no debía abrirse (HTTP {$r->getStatusCode()}).");
+    }
+
+    /** Errores escritos en el log desde que empezó esta clase. */
+    protected function erroresDelLog(): array
+    {
+        $log = storage_path('logs/laravel.log');
+        clearstatcache();
+        $nuevo = is_file($log) ? (string) file_get_contents($log, false, null, static::$tamanoLog) : '';
+
+        return array_values(array_map(fn ($l) => mb_substr($l, 0, 400), array_filter(preg_split('/\R/', $nuevo), fn ($l) => preg_match('/\.(ERROR|CRITICAL|ALERT|EMERGENCY):/', $l))));
+    }
+}

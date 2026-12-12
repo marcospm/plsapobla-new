@@ -1,0 +1,474 @@
+<?php
+
+namespace Tests\E2E;
+
+use App\Models\Policia;
+use App\Services\MapaService;
+use App\Services\MaterialService;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Recorrido de todos los flujos: cuadrante, AP, compensación, vacaciones, bajas, cambios, turnos
+ * extra, turnos específicos, prolongación, sugerencias, material, documentación, mapa, policías,
+ * perfil y configuración. Ver E2ETestCase para cómo lanzarlas.
+ *
+ * Aquí 101 (id 2) es supervisor y además responsable de vestuario y armamento, y todos dependen de él.
+ */
+class FlujosTest extends E2ETestCase
+{
+    protected function preparar(): void
+    {
+        $this->ponerRoles(2, ['ROLE_SUPERVISOR', 'ROLE_RESPONSABLE_VESTUARIO', 'ROLE_RESPONSABLE_ARMAMENTO']);
+    }
+    // ------------------------------------------------------------------ pruebas
+
+    public function test_01_generar_cuadrante_y_ajuste_manual(): void
+    {
+        $this->ok(1, '/cuadrantes/generar', ['grupo' => 1, 'desde' => $this->dia(-20), 'hasta' => $this->dia(379), 'fase' => 0]);
+        $this->ok(1, '/cuadrantes/generar', ['grupo' => 2, 'desde' => $this->dia(-20), 'hasta' => $this->dia(379), 'fase' => 3]);
+        $this->assertSame(6, DB::table('app_cuadrantes')->count());
+        $this->assertSame(['trabajo:dia'], $this->tiposDia(3, $this->dia(-20)));
+        $this->assertSame(['libre'], $this->tiposDia(5, $this->dia(-20)));
+
+        $this->rechazado(3, '/cuadrantes/generar', ['grupo' => 1, 'desde' => $this->dia(30), 'hasta' => $this->dia(60), 'fase' => 0]);
+
+        $libre = $this->diaLibre(4, $this->dia(80));
+        $this->ok(1, '/cuadrantes/ajuste', ['policia_id' => 4, 'fecha' => $libre, 'modo' => 'dia', 'motivo' => 'Refuerzo fiestas']);
+        $this->assertSame(['trabajo:dia'], $this->tiposDia(4, $libre));
+        $this->ok(1, '/cuadrantes/ajuste/quitar', ['policia_id' => 4, 'fecha' => $libre]);
+        $this->assertSame(['libre'], $this->tiposDia(4, $libre));
+
+        $this->como(1)->get('/cuadrantes')->assertOk();
+        foreach (['/cuadrante?mes='.$this->mes(30), '/cuadrante?mes='.$this->mes(30).'&mine=1', '/vista?mes='.$this->mes(30)] as $url) {
+            $this->como(3)->get($url)->assertOk();
+        }
+        $this->get('/vista?mes='.$this->mes(30))->assertOk();
+    }
+
+    public function test_02_ap_crear_aprobar_rechazar_cancelar(): void
+    {
+        [$f, $t] = $this->diaTrabajo(3, $this->dia(8));
+        $this->ok(3, '/ap', ['fecha' => $f, 'turno' => $t, 'motivo' => 'Asunto personal']);
+        $ap = $this->ultimo('app_solicitudes_ap');
+        $this->assertSame('pendiente_aprobacion', $ap->estado);
+
+        $this->rechazado(4, "/ap/{$ap->id}/aprobar");
+        $this->ok(2, "/ap/{$ap->id}/aprobar");
+        $this->assertSame('aprobada', DB::table('app_solicitudes_ap')->where('id', $ap->id)->value('estado'));
+        $this->assertSame(['ap:'.$t], $this->tiposDia(3, $f));
+
+        // Cobertura: se publica un turno extra para cubrir el AP.
+        $this->ok(1, '/turnos-extra/cobertura', ['tipo' => 'ap', 'fecha' => $f, 'turno' => $t, 'policia_id' => 3]);
+        $this->assertTrue(DB::table('app_vacantes')->where('fecha', $f)->where('turno', $t)->exists(), 'No se creó la plaza de cobertura del AP');
+
+        // El agente no puede cancelar un AP aprobado; el admin sí, y el día vuelve a trabajo.
+        $this->rechazado(3, "/ap/{$ap->id}/cancelar", ['motivo' => 'Ya no lo necesito']);
+        $this->ok(1, "/ap/{$ap->id}/cancelar", ['motivo' => 'Ya no lo necesita']);
+        $this->assertSame(['trabajo:'.$t], $this->tiposDia(3, $f));
+        $this->assertFalse(DB::table('app_vacantes')->where('fecha', $f)->where('turno', $t)->whereNull('policia_asignado_id')->exists(), 'La cobertura sin asignar debía retirarse');
+
+        [$f2, $t2] = $this->diaTrabajo(4, $this->dia(8));
+        $this->ok(4, '/ap', ['fecha' => $f2, 'turno' => $t2, 'motivo' => 'Médico']);
+        $ap2 = $this->ultimo('app_solicitudes_ap');
+        $this->rechazado(2, "/ap/{$ap2->id}/rechazar", ['motivo' => '']);
+        $this->ok(2, "/ap/{$ap2->id}/rechazar", ['motivo' => 'Falta personal ese día']);
+        $this->assertSame('rechazada', DB::table('app_solicitudes_ap')->where('id', $ap2->id)->value('estado'));
+        $this->assertSame(['trabajo:'.$t2], $this->tiposDia(4, $f2));
+
+        // Un AP en un día libre no se puede pedir.
+        $this->rechazado(3, '/ap', ['fecha' => $this->diaLibre(3, $this->dia(8)), 'turno' => 'dia', 'motivo' => 'x']);
+
+        foreach (['/ap', "/ap/{$ap->id}", '/ap/nueva'] as $url) {
+            $this->como(3)->get($url)->assertOk();
+        }
+    }
+
+    public function test_03_compensacion(): void
+    {
+        [$f, $t] = $this->diaTrabajo(5, $this->dia(8));
+        $this->ok(5, '/compensacion', ['fecha' => $f, 'turno' => $t, 'motivo' => 'Horas acumuladas']);
+        $s = $this->ultimo('app_solicitudes_compensacion');
+        $this->ok(2, "/compensacion/{$s->id}/aprobar");
+        $this->assertSame(['compensacion:'.$t], $this->tiposDia(5, $f));
+        $this->ok(1, "/compensacion/{$s->id}/cancelar", ['motivo' => 'Error']);
+        $this->assertSame(['trabajo:'.$t], $this->tiposDia(5, $f));
+        $this->como(5)->get('/compensacion')->assertOk();
+    }
+
+    public function test_04_vacaciones_y_cobertura(): void
+    {
+        [$ini, $tIni] = $this->diaTrabajo(6, $this->dia(170));
+        $fin = date('Y-m-d', strtotime($ini.' +11 days'));
+        $this->ok(6, '/vacaciones', ['fecha_inicio' => $ini, 'fecha_fin' => $fin]);
+        $v = $this->ultimo('app_solicitudes_vacaciones');
+        $this->assertContains($v->estado, ['pendiente_aprobacion', 'aprobada']);
+        if ($v->estado !== 'aprobada') {
+            $this->rechazado(7, "/vacaciones/{$v->id}/aprobar");
+            $this->ok(1, "/vacaciones/{$v->id}/aprobar");
+        }
+        [$fT, $tT] = [$ini, $tIni];
+        $this->assertSame(['vacaciones:'.$tT], $this->tiposDia(6, $fT), 'Los días de trabajo de las vacaciones aprobadas deben marcarse');
+        $this->como(1)->get('/turnos-extra/vacaciones?desde='.$this->dia(160).'&hasta='.$this->dia(200))->assertOk();
+        $this->ok(1, '/turnos-extra/vacaciones', ['fecha' => $fT, 'turno' => $tT, 'policia_id' => 6, 'desde' => $this->dia(160), 'hasta' => $this->dia(200)]);
+        $this->assertTrue(DB::table('app_vacantes')->where('fecha', $fT)->where('turno', $tT)->exists());
+
+        $this->ok(1, "/vacaciones/{$v->id}/cancelar", ['motivo' => 'Cambio de fechas']);
+        $this->assertSame(['trabajo:'.$tT], $this->tiposDia(6, $fT));
+
+        $this->ok(7, '/vacaciones', ['fecha_inicio' => $this->dia(200), 'fecha_fin' => $this->dia(211)]);
+        $v2 = $this->ultimo('app_solicitudes_vacaciones');
+        if ($v2->estado === 'pendiente_aprobacion') {
+            $this->rechazado(7, "/vacaciones/{$v2->id}/editar", ['fecha_inicio' => $this->dia(202), 'fecha_fin' => $this->dia(213)]);
+            $this->ok(1, "/vacaciones/{$v2->id}/editar", ['fecha_inicio' => $this->dia(202), 'fecha_fin' => $this->dia(213)]);
+            $this->ok(2, "/vacaciones/{$v2->id}/rechazar", ['motivo' => 'Coincide con otro compañero']);
+        }
+        foreach (['/vacaciones', "/vacaciones/{$v->id}", '/vacaciones/nueva'] as $url) {
+            $this->como(6)->get($url)->assertOk();
+        }
+    }
+
+    public function test_05_bajas(): void
+    {
+        $this->ok(7, '/bajas', ['fecha_inicio' => $this->dia(80), 'fecha_fin' => $this->dia(84), 'motivo' => 'Gripe']);
+        $b = $this->ultimo('app_solicitudes_baja');
+        $this->ok(7, "/bajas/{$b->id}/editar", ['fecha_inicio' => $this->dia(80), 'fecha_fin' => $this->dia(86), 'motivo' => 'Gripe fuerte']);
+        if (DB::table('app_solicitudes_baja')->where('id', $b->id)->value('estado') !== 'aprobada') {
+            $this->ok(2, "/bajas/{$b->id}/aprobar");
+        }
+        $this->assertSame('aprobada', DB::table('app_solicitudes_baja')->where('id', $b->id)->value('estado'));
+        $this->como(1)->get('/cuadrante?mes='.$this->mes(82))->assertOk()->assertSee('B');
+        $this->ok(1, "/bajas/{$b->id}/cancelar", ['motivo' => 'Alta anticipada']);
+        $this->como(7)->get('/bajas')->assertOk();
+    }
+
+    public function test_06_cambio_de_turno(): void
+    {
+        // 102 (grupo 1) da un turno suyo y recibe uno de 104 (grupo 2) en un día en que 102 libra.
+        [$fSol, $tSol] = $this->diaTrabajo(3, $this->dia(110));
+        $fDest = null;
+        $tDest = null;
+        for ($i = 0; $i < 20 && ! $fDest; $i++) {
+            [$f, $t] = $this->diaTrabajo(5, $this->dia(110), $i);
+            if ($this->tiposDia(3, $f) === ['libre'] && $this->tiposDia(5, $fSol) === ['libre']) {
+                [$fDest, $tDest] = [$f, $t];
+            }
+        }
+        $this->assertNotNull($fDest, 'No se encontró un par de días válidos para el cambio');
+        $this->ok(3, '/cambios', ['destinatario_id' => 5, 'fecha_solicitante' => $fSol, 'turno_solicitante' => $tSol,
+            'fecha_destinatario' => $fDest, 'turno_destinatario' => $tDest, 'motivo' => 'Boda de un familiar']);
+        $c = $this->ultimo('app_solicitudes_cambio');
+        $this->rechazado(4, "/cambios/{$c->id}/aceptar");
+        $this->ok(5, "/cambios/{$c->id}/aceptar");
+        $this->ok(2, "/cambios/{$c->id}/aprobar");
+        $this->assertSame('aprobada', DB::table('app_solicitudes_cambio')->where('id', $c->id)->value('estado'));
+        $this->assertContains('trabajo:'.$tSol, $this->tiposDia(5, $fSol), '104 debe trabajar el día que cede 102');
+        $this->assertContains('trabajo:'.$tDest, $this->tiposDia(3, $fDest), '102 debe trabajar el día que cede 104');
+        $this->assertNotContains('trabajo:'.$tSol, $this->tiposDia(3, $fSol));
+        foreach (['/cambios', "/cambios/{$c->id}", '/cambios/nueva', '/cambios/historial'] as $url) {
+            $this->como(1)->get($url)->assertOk();
+        }
+    }
+
+    public function test_07_turnos_extra_sa_pobla_y_municipio(): void
+    {
+        $f = $this->diaLibreHolgado(3, $this->dia(140));
+        $this->ok(1, '/turnos-extra', ['municipio' => 'Sa Pobla', 'modalidad' => 'turno12', 'fecha' => $f, 'turno' => 'dia', 'plazas' => 1, 'motivo' => 'Fiestas patronales']);
+        $v = $this->ultimo('app_vacantes');
+        $ref = 'local-'.$v->id;
+        $this->como(3)->get("/turnos-extra/{$ref}")->assertOk();
+        $this->ok(3, "/turnos-extra/{$ref}/apuntarse");
+        $this->ok(1, "/turnos-extra/{$ref}/asignar", ['policia_id' => 3]);
+        $this->assertSame(3, (int) DB::table('app_vacantes')->where('id', $v->id)->value('policia_asignado_id'));
+        $this->assertContains('trabajo:dia', $this->tiposDia(3, $f), 'El extra asignado en Sa Pobla debe entrar en el cuadrante');
+
+        // Hoja de horas extra del turno asignado.
+        $this->como(3)->get("/hojas-horas-extra/local/{$v->id}")->assertOk();
+        $this->ok(3, "/hojas-horas-extra/local/{$v->id}", ['accion' => 'enviar', 'd' => ['observaciones' => 'Sin incidencias']]);
+        $h = $this->ultimo('app_hojas_horas_extra');
+        $this->ok(1, "/hojas-horas-extra/{$h->id}/procesar");
+
+        $this->ok(1, "/turnos-extra/{$ref}/desasignar", ['vacante_id' => $v->id]);
+
+        $this->ok(1, '/turnos-extra', ['municipio' => 'Muro', 'modalidad' => 'rango', 'fecha' => $fm = $this->diaLibreHolgado(4, $this->dia(145)), 'fecha_fin' => $fm, 'hora_inicio' => '20:00', 'hora_fin' => '02:00', 'plazas' => 2, 'motivo' => 'Concierto']);
+        $m = $this->ultimo('turnos_municipales');
+        $this->ok(4, "/turnos-extra/mun-{$m->id}/apuntarse");
+        $insc = DB::table('turnos_municipales_inscripciones')->where('turno_municipal_id', $m->id)->where('policia_id', 4)->value('id');
+        $this->ok(1, "/turnos-extra/mun-{$m->id}/asignar", ['inscripcion_id' => $insc]);
+        $this->assertTrue(DB::table('turnos_municipales_inscripciones')->where('turno_municipal_id', $m->id)->where('policia_id', 4)->where('estado', 'asignado')->exists());
+        $this->ok(1, "/turnos-extra/mun-{$m->id}/editar", ['municipio' => 'Muro', 'modalidad' => 'rango', 'fecha' => $fm, 'fecha_fin' => $fm, 'hora_inicio' => '21:00', 'hora_fin' => '02:00', 'plazas' => 2, 'motivo' => 'Concierto (cambio de hora)']);
+        foreach (['/turnos-extra', '/prioridad', '/hojas-horas-extra', '/hojas-horas-extra/enviadas', '/prioridad/3'] as $url) {
+            $this->como(1)->get($url)->assertOk();
+        }
+    }
+
+    public function test_08_especialidades_y_turnos_especificos(): void
+    {
+        $this->ok(1, '/especialidades', ['codigo' => 'DRON', 'nombre' => 'Piloto de dron', 'descripcion' => 'Vuelos de vigilancia']);
+        $e = $this->ultimo('app_especialidades');
+        $this->ok(1, "/especialidades/{$e->id}", ['codigo' => 'DRON', 'nombre' => 'Piloto de dron', 'descripcion' => 'Vigilancia aérea', 'activo' => 1]);
+        $this->ok(1, "/especialidades/{$e->id}/asignar", ['policia_id' => 3]);
+
+        $fecha = $this->diaTrabajo(3, $this->dia(-20))[0];
+        $this->assertStringContainsString('Fuera de plazo', $this->rechazado(3, '/turnos-especificos', ['fecha' => $fecha, 'especialidad_id' => $e->id, 'horas' => '3', 'minutos' => '30', 'motivo' => 'Vuelo en la feria']));
+        $this->ok(2, '/turnos-especificos/asignar', ['policia_id' => 3, 'fecha' => $fecha, 'especialidad_id' => $e->id, 'horas' => '3', 'minutos' => '30', 'motivo' => 'Vuelo en la feria', 'cuenta_para_prioridad' => 1]);
+        $s = $this->ultimo('app_solicitudes_turno_especifico');
+        if ($s->estado !== 'aprobada') {
+            $this->rechazado(4, "/turnos-especificos/{$s->id}/aprobar");
+            $this->ok(1, "/turnos-especificos/{$s->id}/aprobar", ['cuenta_para_prioridad' => 1]);
+        }
+        $this->assertSame('aprobada', DB::table('app_solicitudes_turno_especifico')->where('id', $s->id)->value('estado'));
+        $this->ok(1, "/turnos-especificos/{$s->id}/editar", ['fecha' => $fecha, 'especialidad_id' => $e->id, 'horas' => '4', 'minutos' => '0', 'motivo' => 'Vuelo en la feria (corregido)', 'cuenta_para_prioridad' => 1]);
+        $this->ok(1, '/turnos-especificos/asignar', ['policia_id' => 3, 'fecha' => $this->diaTrabajo(3, $this->dia(-20), 1)[0], 'especialidad_id' => $e->id, 'horas' => '2', 'minutos' => '0', 'motivo' => 'Apoyo', 'cuenta_para_prioridad' => 0, 'motivo_no_prioridad' => 'Formación']);
+        $s2 = $this->ultimo('app_solicitudes_turno_especifico');
+        $this->ok(1, "/turnos-especificos/{$s2->id}/cancelar", ['motivo' => 'Se suspende']);
+        foreach (['/turnos-especificos', "/turnos-especificos/{$s->id}", '/turnos-especificos/asignar', '/especialidades'] as $url) {
+            $this->como(1)->get($url)->assertOk();
+        }
+        $this->como(3)->get('/turnos-especificos/nuevo')->assertOk();
+        $this->ok(1, "/especialidades/{$e->id}/quitar/3");
+    }
+
+    public function test_09_prolongacion(): void
+    {
+        [$f, $t] = $this->diaTrabajo(4, $this->dia(-20));
+        $this->assertStringContainsString('Fuera de plazo', $this->rechazado(4, '/prolongacion', ['fecha' => $f, 'turno' => $t, 'horas' => '1', 'minutos' => '30', 'motivo' => 'Accidente al final del turno']));
+        $this->ok(2, '/prolongacion/asignar', ['policia_id' => 4, 'fecha' => $f, 'turno' => $t, 'horas' => '1', 'minutos' => '30', 'motivo' => 'Accidente al final del turno', 'cuenta_para_prioridad' => 1]);
+        $p = $this->ultimo('app_solicitudes_prolongacion');
+        if ($p->estado !== 'aprobada') {
+            $this->ok(1, "/prolongacion/{$p->id}/aprobar", ['cuenta_para_prioridad' => 1]);
+        }
+        $this->ok(1, "/prolongacion/{$p->id}/editar", ['fecha' => $f, 'turno' => $t, 'horas' => '2', 'minutos' => '0', 'motivo' => 'Accidente (corregido)', 'cuenta_para_prioridad' => 1]);
+        $this->ok(1, '/prolongacion/asignar', ['policia_id' => 5, 'fecha' => $this->diaTrabajo(5, $this->dia(-20))[0], 'turno' => $this->diaTrabajo(5, $this->dia(-20))[1], 'horas' => '2', 'minutos' => '0', 'motivo' => 'Detenido', 'cuenta_para_prioridad' => 1]);
+        $p2 = $this->ultimo('app_solicitudes_prolongacion');
+        $this->ok(1, "/prolongacion/{$p2->id}/cancelar", ['motivo' => 'Duplicada']);
+        $this->como(4)->get('/prolongacion')->assertOk();
+    }
+
+    public function test_10_sugerencias(): void
+    {
+        $this->ok(3, '/sugerencias', ['mensaje' => 'Estaría bien tener chalecos nuevos', 'firma' => 'anonima']);
+        $s = $this->ultimo('app_sugerencias');
+        $this->como(1)->get("/sugerencias/{$s->id}")->assertOk()->assertSee('chalecos');
+        $this->ok(3, "/sugerencias/{$s->id}", ['mensaje' => 'Estaría bien tener chalecos y linternas nuevos']);
+        $this->ok(3, '/sugerencias', ['mensaje' => 'Firmada con mi nombre', 'firma' => 'nombre']);
+        $this->como(1)->get('/sugerencias')->assertOk();
+        $this->rechazado(1, "/sugerencias/{$s->id}/eliminar");
+        $this->ok(3, "/sugerencias/{$s->id}/eliminar");
+        $this->assertFalse(DB::table('app_sugerencias')->where('id', $s->id)->exists());
+    }
+
+    public function test_11_vestuario_y_armamento(): void
+    {
+        $cat = array_key_first(app(MaterialService::class)->catalogo('vestuario'));
+        $this->assertNotNull($cat, 'El catálogo de vestuario está vacío');
+        $this->ok(4, '/vestuario', ['fecha' => $this->dia(20), 'lineas' => [['articulo' => $cat, 'cantidad' => 2, 'talla' => 'L', 'detalle' => 'Polo de verano']], 'observaciones' => 'Urgente', 'firma' => 1]);
+        $v = $this->ultimo('app_solicitudes_vestuario');
+        $this->ok(2, "/vestuario/{$v->id}/aprobar");
+        $this->assertSame('aprobada', DB::table('app_solicitudes_vestuario')->where('id', $v->id)->value('estado'));
+        $this->ok(4, '/vestuario', ['fecha' => $this->dia(21), 'lineas' => [['articulo' => $cat, 'cantidad' => 1, 'talla' => 'M', 'detalle' => 'x']], 'firma' => 1]);
+        $v2 = $this->ultimo('app_solicitudes_vestuario');
+        $this->ok(4, "/vestuario/{$v2->id}/cancelar");
+        $this->rechazado(4, '/vestuario', ['fecha' => '2020-01-01', 'lineas' => [['articulo' => $cat, 'cantidad' => 1, 'talla' => 'M']], 'firma' => 1]);
+        foreach (['/vestuario', '/armamento'] as $url) {
+            $this->como(2)->get($url)->assertOk();
+        }
+    }
+
+    public function test_12_hojas_de_servicio_e_informe_fds(): void
+    {
+        $this->ok(2, '/hojas-servicio', ['fecha' => $this->dia(-7), 'turno' => 'dia']);
+        $h = $this->ultimo('app_hojas_servicio');
+        $this->ok(2, "/hojas-servicio/{$h->id}/agentes", ['accion' => 'anadir', 'policia_id' => 7]);
+        $this->ok(2, "/hojas-servicio/{$h->id}/agentes", ['accion' => 'quitar', 'policia_id' => 7]);
+        $this->ok(2, "/hojas-servicio/{$h->id}", ['notas' => 'Turno tranquilo', 'servicios' => [], 'ordenes' => []]);
+        $this->como(2)->get("/hojas-servicio/{$h->id}")->assertOk();
+
+        $this->ok(1, '/informes-fin-de-semana', ['fecha_ref' => $this->dia(-7), 'idioma' => 'es']);
+        $i = $this->ultimo('app_informes_fin_de_semana');
+        $this->como(1)->get("/informes-fin-de-semana/{$i->id}")->assertOk();
+        $this->ok(1, "/informes-fin-de-semana/{$i->id}/eliminar");
+        $this->ok(2, "/hojas-servicio/{$h->id}/eliminar");
+    }
+
+    public function test_13_ordenes_de_servicio(): void
+    {
+        $pdf = UploadedFile::fake()->createWithContent('orden.pdf', "%PDF-1.4\n%prueba\n");
+        $this->ok(1, '/ordenes-servicio', ['titulo' => 'Orden de prueba', 'fecha' => $this->dia(20), 'pdf' => $pdf]);
+        $o = $this->ultimo('ordenes_servicio');
+        $this->como(3)->get("/ordenes-servicio/{$o->id}/pdf")->assertOk();
+        $this->ok(1, "/ordenes-servicio/{$o->id}/eliminar");
+    }
+
+    public function test_14_mapa(): void
+    {
+        $this->como(1)->get('/mapa')->assertOk();
+        $tipo = array_key_first(app(MapaService::class)->tipos());
+        $this->ok(3, '/mapa', ['nombre' => 'Farola rota', 'categoria' => $tipo, 'geometria' => 'punto', 'latitud' => '39.77', 'longitud' => '3.02', 'descripcion' => 'Calle Mayor']);
+        $p = $this->ultimo('app_puntos');
+        $this->ok(3, "/mapa/{$p->id}/estado", ['estado' => 'cerrado']);
+        $this->ok(1, "/mapa/{$p->id}/eliminar");
+    }
+
+    public function test_15_policias_tutor_acceso_e_impersonar(): void
+    {
+        $this->ok(1, '/policias', ['nombre' => 'Agente Nuevo', 'username' => '107', 'numero_interno' => '107', 'categoria' => 'Policía', 'grupo' => 2, 'roles' => ['ROLE_POLICIA'], 'depende_de_id' => 2, 'activo' => 1]);
+        $p = Policia::where('username', '107')->firstOrFail();
+        $this->ok(1, "/policias/{$p->id}/acceso", ['password' => 'nueva-clave-1', 'password_confirmation' => 'nueva-clave-1']);
+        $this->post('/logout');
+        $this->app->forgetScopedInstances();
+        auth()->forgetGuards();
+        $this->post('/login', ['username' => '107', 'password' => 'nueva-clave-1'])->assertRedirect();
+        $this->assertAuthenticatedAs($p->fresh());
+
+        $this->ok(1, "/policias/{$p->id}", ['nombre' => 'Agente Nuevo Editado', 'username' => '107', 'numero_interno' => '107', 'categoria' => 'Policía', 'grupo' => 2, 'roles' => ['ROLE_POLICIA'], 'depende_de_id' => 2, 'activo' => 1]);
+        $this->assertSame('Agente Nuevo Editado', $p->fresh()->nombre);
+
+        $this->ok(1, '/policias/3/tutor', ['fecha_inicio' => $this->dia(60), 'fecha_fin' => $this->dia(62), 'hora_inicio' => '08:00', 'hora_fin' => '15:00']);
+        $t = $this->ultimo('app_policia_tutor');
+        $this->ok(1, "/policias/3/tutor/{$t->id}/quitar");
+
+        $r = $this->como(1)->post('/policias/3/impersonar');
+        $this->assertTrue($r->isRedirect());
+        $this->ok(1, "/policias/{$p->id}/eliminar");
+        $this->assertTrue((bool) $p->fresh()->eliminado);
+        foreach (['/policias', '/policias/3', '/auditoria', '/reportes'] as $url) {
+            $this->como(1)->get($url)->assertOk();
+        }
+    }
+
+    public function test_16_perfil_y_notificaciones(): void
+    {
+        $this->ok(3, '/perfil/antiguedad', ['fecha_antiguedad' => '2015-03-01']);
+        $this->ok(3, '/perfil/password', ['actual' => 'desarrollo123', 'nueva' => 'otra-clave-22', 'nueva2' => 'otra-clave-22', 'nueva_confirmation' => 'otra-clave-22']);
+        $this->assertTrue(password_verify('otra-clave-22', (string) Policia::find(3)->getAuthPassword()));
+        $this->ok(3, '/notificaciones/preferencias', ['app_enabled' => 1, 'app' => ['ap' => 1]]);
+        $this->ok(3, '/notificaciones/leer-todas');
+        $this->ok(3, '/notificaciones/borrar-leidas');
+        foreach (['/perfil', '/notificaciones', '/inicio'] as $url) {
+            $this->como(3)->get($url)->assertOk();
+        }
+    }
+
+    /** Campos de un formulario tal como los enviaría el navegador sin tocar nada. */
+    protected function formulario(string $html, string $accion): array
+    {
+        $doc = new \DOMDocument;
+        @$doc->loadHTML('<?xml encoding="utf-8"?>'.$html);
+        $xp = new \DOMXPath($doc);
+        $form = null;
+        foreach ($xp->query('//form') as $f) {
+            if (str_ends_with(rtrim((string) $f->getAttribute('action'), '/'), $accion)) {
+                $form = $f;
+            }
+        }
+        $this->assertNotNull($form, "No hay formulario que envíe a {$accion}");
+        $pares = [];
+        foreach ($xp->query('.//input|.//select|.//textarea', $form) as $el) {
+            $n = $el->getAttribute('name');
+            if ($n === '' || $el->hasAttribute('disabled')) {
+                continue;
+            }
+            $tipo = strtolower($el->getAttribute('type'));
+            if ($el->nodeName === 'input' && in_array($tipo, ['checkbox', 'radio'], true)) {
+                if ($el->hasAttribute('checked')) {
+                    $pares[] = urlencode($n).'='.urlencode($el->getAttribute('value') ?: 'on');
+                }
+            } elseif ($el->nodeName === 'input' && in_array($tipo, ['submit', 'button', 'file'], true)) {
+                continue;
+            } elseif ($el->nodeName === 'select') {
+                $sel = null;
+                foreach ($xp->query('.//option', $el) as $o) {
+                    if ($sel === null || $o->hasAttribute('selected')) {
+                        $sel = $o->hasAttribute('selected') ? $o : ($sel ?? $o);
+                    }
+                }
+                if ($el->hasAttribute('multiple')) {
+                    foreach ($xp->query('.//option[@selected]', $el) as $o) {
+                        $pares[] = urlencode($n).'='.urlencode($o->getAttribute('value'));
+                    }
+                } elseif ($sel) {
+                    $pares[] = urlencode($n).'='.urlencode($sel->getAttribute('value'));
+                }
+            } else {
+                $pares[] = urlencode($n).'='.urlencode($el->nodeName === 'textarea' ? $el->textContent : $el->getAttribute('value'));
+            }
+        }
+        parse_str(implode('&', $pares), $datos);
+
+        return $datos;
+    }
+
+    public function test_16b_configuraciones_web_y_mas_acciones(): void
+    {
+        config(['services.configuraciones_pin' => '4321']);
+        $this->como(1)->get('/configuraciones')->assertOk()->assertSee('PIN');
+        $r = $this->como(1)->post('/configuraciones/pin', ['config_pin' => '0000']);
+        $this->assertNotEmpty(self::errores(), 'Un PIN incorrecto debía rechazarse');
+        $this->como(1)->withSession(['config_pin_hasta' => time() + 600]);
+        $antes = json_decode(DB::table('cuadrante_app_state')->where('id', 1)->value('payload'), true)['meta']['rules'];
+        $html = $this->como(1)->withSession(['config_pin_hasta' => time() + 600])->get('/configuraciones')->assertOk()->getContent();
+        $datos = $this->formulario($html, '/configuraciones');
+        $this->como(1)->withSession(['config_pin_hasta' => time() + 600])->post('/configuraciones', $datos);
+        $this->assertSame([], self::errores(), 'Guardar Configuraciones sin cambios dio error');
+        $despues = json_decode(DB::table('cuadrante_app_state')->where('id', 1)->value('payload'), true)['meta']['rules'];
+        $cambiados = array_diff(array_keys(array_diff_assoc(array_map('json_encode', $antes['dashboard']['modulos']), array_map('json_encode', $despues['dashboard']['modulos'] ?? []))), ['configuraciones']);
+        $this->assertSame([], $cambiados, 'Guardar sin cambios alteró los módulos: '.json_encode($cambiados));
+
+        $html = $this->como(1)->withSession(['config_pin_hasta' => time() + 600])->get('/configuracion-web')->assertOk()->getContent();
+        $datos = $this->formulario($html, '/configuracion-web');
+        $this->como(1)->withSession(['config_pin_hasta' => time() + 600])->post('/configuracion-web', $datos);
+        $this->assertSame([], self::errores(), 'Guardar la configuración web sin cambios dio error');
+        $this->get('/web')->assertOk();
+
+        // Tipos del mapa.
+        $this->ok(1, '/mapa/tipos', ['label' => 'Bache', 'color' => '#ff8800', 'abrev' => 'BAC', 'grupo' => 'operativo']);
+
+        // Turno extra de Sa Pobla: editar, cubrir y eliminar.
+        $f = $this->diaLibreHolgado(5, $this->dia(230));
+        $this->ok(1, '/turnos-extra', ['municipio' => 'Sa Pobla', 'modalidad' => 'turno12', 'fecha' => $f, 'turno' => 'noche', 'motivo' => 'Refuerzo']);
+        $ref = 'local-'.$this->ultimo('app_vacantes')->id;
+        $this->ok(1, "/turnos-extra/{$ref}/editar", ['municipio' => 'Sa Pobla', 'modalidad' => 'turno12', 'fecha' => $f, 'turno' => 'noche', 'motivo' => 'Refuerzo nocturno']);
+        $ref = 'local-'.$this->ultimo('app_vacantes')->id;
+        $this->ok(1, "/turnos-extra/{$ref}/cubrir");
+        $this->ok(1, "/turnos-extra/{$ref}/eliminar");
+
+        // Cambio rechazado por el compañero y baja rechazada.
+        [$fSol, $tSol] = $this->diaTrabajo(4, $this->dia(260));
+        $fDest = null;
+        for ($i = 0; $i < 20 && ! $fDest; $i++) {
+            [$fx, $tx] = $this->diaTrabajo(6, $this->dia(260), $i);
+            if ($this->tiposDia(4, $fx) === ['libre'] && $this->tiposDia(6, $fSol) === ['libre']) {
+                [$fDest, $tDest] = [$fx, $tx];
+            }
+        }
+        $this->ok(4, '/cambios', ['destinatario_id' => 6, 'fecha_solicitante' => $fSol, 'turno_solicitante' => $tSol, 'fecha_destinatario' => $fDest, 'turno_destinatario' => $tDest]);
+        $c = $this->ultimo('app_solicitudes_cambio');
+        $this->ok(6, "/cambios/{$c->id}/rechazar", ['motivo' => 'No me va bien']);
+        $this->assertSame('rechazada', DB::table('app_solicitudes_cambio')->where('id', $c->id)->value('estado'));
+        [$fb] = $this->diaTrabajo(4, $this->dia(300));
+        $this->ok(4, '/bajas', ['fecha_inicio' => $fb, 'fecha_fin' => $fb, 'motivo' => 'Prueba']);
+        $b = $this->ultimo('app_solicitudes_baja');
+        if ($b->estado !== 'aprobada') {
+            $this->ok(2, "/bajas/{$b->id}/rechazar", ['motivo' => 'Falta justificante']);
+        }
+
+        // Policía tutor que tapa turnos y publica extras para cubrirlos.
+        [$ft] = $this->diaTrabajo(3, $this->dia(290));
+        $this->ok(1, '/policias/3/tutor', ['fecha_inicio' => $ft, 'fecha_fin' => $ft, 'hora_inicio' => '08:00', 'hora_fin' => '15:00', 'publicar_extras' => 1]);
+        $this->como(1)->get('/cuadrante?mes='.substr($ft, 0, 7))->assertOk()->assertSee('PT');
+
+        // Especialidad: borrar.
+        $this->ok(1, '/especialidades', ['codigo' => 'TMP', 'nombre' => 'Temporal']);
+        $this->ok(1, '/especialidades/'.$this->ultimo('app_especialidades')->id.'/eliminar');
+
+        // Borrar el cuadrante de un agente.
+        $this->ok(1, '/cuadrantes/eliminar', ['alcance' => 'agente', 'policia_id' => 7, 'confirmacion' => 'BORRAR']);
+        $this->assertFalse(DB::table('app_cuadrantes')->where('policia_id', 7)->exists());
+    }
+
+    public function test_17_ningun_error_en_el_log(): void
+    {
+        $this->assertSame([], $this->erroresDelLog());
+    }
+}
