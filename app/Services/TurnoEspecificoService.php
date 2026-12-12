@@ -120,6 +120,31 @@ class TurnoEspecificoService
         return $cuenta ? null : $m;
     }
 
+    /**
+     * Días de trabajo de los que el agente aún puede reportar horas de especialidad.
+     *
+     * @return list<array{fecha: string, limite: DateTimeImmutable}>
+     */
+    public function diasEnPlazo(int $pid): array
+    {
+        $ahora = new DateTimeImmutable('now', Fechas::tz());
+        $h = $this->reglas->turnoEspecifico()['maxHorasPlazoSolicitud'];
+        $out = [];
+        for ($d = 2; $d >= 0; $d--) {
+            $f = $ahora->modify("-{$d} days")->format('Y-m-d');
+            $turnos = Jornada::turnosTrabajo($pid, $f);
+            if (! $turnos) {
+                continue;
+            }
+            $limite = max(array_map(fn ($t) => Jornada::intervalo($f, $t)[1], $turnos))->modify("+{$h} hours");
+            if ($ahora <= $limite) {
+                $out[] = ['fecha' => $f, 'limite' => $limite];
+            }
+        }
+
+        return $out;
+    }
+
     /** Plazo de reporte: N horas tras el final del último turno de ese día (+ lo reportado). */
     private function assertPlazo(int $pid, string $f, int $min): void
     {

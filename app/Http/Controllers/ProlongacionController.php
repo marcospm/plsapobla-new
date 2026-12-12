@@ -57,7 +57,8 @@ class ProlongacionController extends Controller
 
     public function create(Request $request)
     {
-        return view('prolongacion.form', ['modo' => 'nueva', 's' => null, 'agentes' => [], 'hoy' => Fechas::hoy()]);
+        return view('prolongacion.form', ['modo' => 'nueva', 's' => null, 'agentes' => [], 'hoy' => Fechas::hoy(),
+            'enPlazo' => $this->pro->turnosEnPlazo((int) $request->user()->id)]);
     }
 
     public function asignarForm(Request $request)

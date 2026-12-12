@@ -10,6 +10,9 @@
     @if ($cfg['flujoAprobacion'] ?? false)
         <p class="text-muted">Queda pendiente hasta que la apruebe tu responsable, un supervisor o un administrador. No hace falta que la acepte un compañero, y tú no puedes aprobar la tuya.</p>
     @endif
+    @if (! $s && ! empty($cfg['plazo']))
+        <p class="alert alert-info" id="aviso-plazo">{!! $cfg['plazo'] !!}</p>
+    @endif
     <div class="card"><div class="card-body">
         <form method="POST" action="{{ $s ? route($cfg['ruta'].'.update', $s->id) : route($cfg['ruta'].'.store') }}" id="form-ausencia">
             @csrf
@@ -27,7 +30,7 @@
             @else
                 <div class="form-group">
                     <label class="form-label" for="f-fecha">Fecha</label>
-                    <input class="form-control" type="date" name="fecha" id="f-fecha" required min="{{ $hoy }}" value="{{ old('fecha') }}">
+                    <input class="form-control" type="date" name="fecha" id="f-fecha" required min="{{ $hoy }}" @if (! empty($cfg['fechaMax'])) max="{{ $cfg['fechaMax'] }}" @endif value="{{ old('fecha') }}">
                     <p class="form-help" id="f-fecha-dia"></p>
                 </div>
                 <div class="form-group">

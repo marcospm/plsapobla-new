@@ -13,7 +13,16 @@
 <div class="container">
     <h1>{{ $titulo }}</h1>
     @if ($modo === 'nuevo')
-        <p class="text-muted">Se reporta cuando el turno ya se ha hecho, dentro del plazo de Configuraciones. Queda pendiente hasta que la apruebe tu responsable. Tú no puedes aprobar la tuya.</p>
+        <p class="text-muted">Se reporta cuando el turno ya se ha hecho, dentro de las {{ app(\App\Support\Reglas::class)->turnoEspecifico()['maxHorasPlazoSolicitud'] }} horas siguientes al fin de tu último turno de ese día (la cifra se cambia en Configuraciones). Queda pendiente hasta que la apruebe tu responsable. Tú no puedes aprobar la tuya.</p>
+        <div class="alert alert-info" id="aviso-plazo">
+            @forelse ($enPlazo as $p)
+                @if ($loop->first)<strong>Aún estás a tiempo de reportar horas del:</strong><ul style="margin:0.25rem 0 0">@endif
+                <li>{{ \App\Support\Fechas::corta($p['fecha']) }}: hasta el {{ $p['limite']->format('d/m/Y H:i') }}</li>
+                @if ($loop->last)</ul>@endif
+            @empty
+                Ahora mismo no tienes ningún día de trabajo dentro de plazo para reportar horas.
+            @endforelse
+        </div>
     @endif
     <div class="card"><div class="card-body">
         <form method="POST" action="{{ $accion }}" id="ts-form">

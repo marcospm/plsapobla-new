@@ -16,8 +16,7 @@ use Tests\TestCase;
 /**
  * Base de las pruebas de punta a punta contra MySQL: rutas, validación, permisos y servicios.
  *
- * Se lanzan con su propia configuración (la suite normal usa SQLite y no las incluye):
- *   vendor/bin/phpunit -c phpunit.e2e.xml
+ * Se lanzan con el resto: php artisan test (o solo estas: php artisan test --testsuite=E2E).
  * Antes, una sola vez, crea la base vacía plsapobla_pruebas en el MySQL local. Cada clase la borra
  * y la rehace entera al empezar, y se niega a usar una base cuyo nombre no acabe en «_pruebas».
  * Las pruebas de una clase comparten la base y se ejecutan en orden; las fechas son relativas a hoy.
@@ -38,7 +37,7 @@ abstract class E2ETestCase extends TestCase
         parent::setUp();
         Http::fake();
         if (! str_ends_with((string) DB::connection()->getDatabaseName(), '_pruebas')) {
-            $this->markTestSkipped('Estas pruebas borran la base: solo se ejecutan con una base cuyo nombre acabe en «_pruebas» (phpunit -c phpunit.e2e.xml).');
+            $this->markTestSkipped('Estas pruebas borran la base: solo se ejecutan con una base cuyo nombre acabe en «_pruebas» (la de phpunit.xml es plsapobla_pruebas).');
         }
         if (! isset(self::$preparadas[static::class])) {
             $log = storage_path('logs/laravel.log');

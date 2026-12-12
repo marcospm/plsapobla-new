@@ -120,6 +120,30 @@ class ProlongacionService
         }
     }
 
+    /**
+     * Turnos del agente que ya han empezado y que aún puede prolongar (los de los últimos días).
+     *
+     * @return list<array{fecha: string, turno: string, limite: DateTimeImmutable}>
+     */
+    public function turnosEnPlazo(int $pid): array
+    {
+        $ahora = new DateTimeImmutable('now', Fechas::tz());
+        $horas = $this->reglas->prolongacion()['maxHorasPlazoSolicitud'];
+        $out = [];
+        for ($d = 2; $d >= 0; $d--) {
+            $f = $ahora->modify("-{$d} days")->format('Y-m-d');
+            foreach (Jornada::turnosTrabajo($pid, $f) as $t) {
+                [$ini, $fin] = Jornada::intervalo($f, $t);
+                $limite = $fin->modify("+{$horas} hours");
+                if ($ahora >= $ini && $ahora <= $limite) {
+                    $out[] = ['fecha' => $f, 'turno' => $t, 'limite' => $limite];
+                }
+            }
+        }
+
+        return $out;
+    }
+
     /** Plazo: hasta N horas después del final del turno prolongado. */
     private function assertPlazo(int $pid, string $f, string $turno, int $min): void
     {

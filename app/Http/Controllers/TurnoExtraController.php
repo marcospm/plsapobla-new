@@ -64,6 +64,26 @@ class TurnoExtraController extends Controller
         ];
     }
 
+    /**
+     * Por qué el usuario no podría apuntarse a un turno abierto que aún no ha empezado (jornada, ausencias,
+     * cuadrante), para avisar antes de pulsar «Apuntarme». Null si puede o si no viene al caso.
+     */
+    private function bloqueo(array $it, Policia $u): ?string
+    {
+        if (strtolower((string) $u->username) === 'admin' || $it['estado'] !== 'abierto' || $it['yoInscrito'] || $it['yoAsignado'] || $it['fechaFin'] < Fechas::hoy() || ! TurnoExtraService::plazoAbierto($it['limite'])) {
+            return null;
+        }
+        [$origen, $id] = self::ref($it['ref']);
+        if ($origen === 'local') {
+            $val = $this->local->validar($it['fecha'], $it['turno'], $u);
+
+            return $val['ok'] ? null : $val['self'];
+        }
+        $t = $this->mun->find($id);
+
+        return $t ? $this->mun->motivoNoPuedeApuntarse($t, $u) : null;
+    }
+
     /** Lista única como turnosExtra.js: todos los turnos, del más reciente al más antiguo, con filtros. */
     public function index(Request $request)
     {
@@ -107,8 +127,10 @@ class TurnoExtraController extends Controller
         $paginas = max(1, (int) ceil($items->count() / 10));
         $pagina = min($pagina, $paginas);
 
+        $visibles = $items->slice(($pagina - 1) * 10, 10)->map(fn ($it) => $it + ['bloqueo' => $this->bloqueo($it, $u)])->values();
+
         return view('turnos-extra.index', [
-            'items' => $items->slice(($pagina - 1) * 10, 10)->values(), 'total' => $items->count(), 'todos' => $todos, 'pagina' => $pagina, 'paginas' => $paginas,
+            'items' => $visibles, 'total' => $items->count(), 'todos' => $todos, 'pagina' => $pagina, 'paginas' => $paginas,
             'q' => $q, 'nums' => $nums, 'yo' => $yo, 'agentes' => ProlongacionController::agentesFiltro(),
             'puedeCrear' => $this->local->puedeGestionar($u), 'puedeMunicipal' => $this->mun->puedeCrear($u),
             'hojasPendientes' => $this->local->puedeGestionar($u) ? DB::table('app_hojas_horas_extra')->where('estado', 'enviada')->count() : 0,
@@ -207,6 +229,7 @@ class TurnoExtraController extends Controller
         return view('turnos-extra.show-mun', $base + [
             't' => $t, 'insc' => $insc, 'item' => $this->itemMun($t, $insc, (int) $u->id), 'candidatos' => $this->mun->candidatos($t, $insc, $stats), 'stats' => $stats,
             'mia' => $insc->firstWhere('policia_id', $u->id), 'estado' => TurnoMunicipalService::estado($t, $insc),
+            'miBloqueo' => $this->mun->motivoNoPuedeApuntarse($t, $u),
             'empezado' => new \DateTimeImmutable(substr($t->fecha_inicio, 0, 10)." {$t->hora_inicio}", Fechas::tz()) <= new \DateTimeImmutable('now', Fechas::tz()),
             'plazoAbierto' => TurnoExtraService::plazoAbierto($t->inscripcion_hasta),
             'nums' => self::nums($insc->pluck('policia_id')->push($t->creado_por_id)),

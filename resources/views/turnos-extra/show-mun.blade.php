@@ -24,10 +24,12 @@
         @elseif ($mia && $mia->estado === 'rechazado')
             <p class="alert alert-warning" style="margin:0">Tu inscripción no fue seleccionada.</p>
         @elseif ($estado === 'abierto' && ! $empezado)
-            @if ($plazoAbierto)
-                <form method="POST" action="{{ route('turnos-extra.accion', [$ref, 'apuntarse']) }}">@csrf<button class="btn btn-primary" type="submit">Apuntarme</button></form>
-            @else
+            @if (! $plazoAbierto)
                 <p class="text-muted">El plazo para apuntarse ha terminado.</p>
+            @elseif ($miBloqueo)
+                <p class="alert alert-warning" style="margin:0">{{ $miBloqueo }}</p>
+            @else
+                <form method="POST" action="{{ route('turnos-extra.accion', [$ref, 'apuntarse']) }}">@csrf<button class="btn btn-primary" type="submit">Apuntarme</button></form>
             @endif
         @endif
         <a href="{{ route('turnos-extra.index') }}" class="btn btn-secondary">Volver</a>

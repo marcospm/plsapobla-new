@@ -13,6 +13,15 @@
     <h1>{{ $titulo }}</h1>
     @if ($modo === 'nueva')
         <p class="text-muted">Se comunica cuando el turno ya se ha hecho, dentro de las {{ app(\App\Support\Reglas::class)->prolongacion()['maxHorasPlazoSolicitud'] }} horas siguientes a su fin (la cifra se cambia en Configuraciones). Queda pendiente hasta que la apruebe tu responsable. Tú no puedes aprobar la tuya.</p>
+        <div class="alert alert-info" id="aviso-plazo">
+            @forelse ($enPlazo as $p)
+                @if ($loop->first)<strong>Aún estás a tiempo de comunicarla para:</strong><ul style="margin:0.25rem 0 0">@endif
+                <li>{{ \App\Support\CuadranteMensual::labelTurno($p['turno']) }} del {{ \App\Support\Fechas::corta($p['fecha']) }}: hasta el {{ $p['limite']->format('d/m/Y H:i') }}</li>
+                @if ($loop->last)</ul>@endif
+            @empty
+                Ahora mismo no tienes ningún turno dentro de plazo para comunicar una prolongación.
+            @endforelse
+        </div>
     @endif
     <div class="card"><div class="card-body">
         <form method="POST" action="{{ $accion }}">

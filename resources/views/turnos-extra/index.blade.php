@@ -129,7 +129,7 @@
                         <td data-label="Plazas">@if ($it['plazas'] === null){{ count($it['asignados']) }} asignado(s) · sin límite @else{{ count($it['asignados']) }}/{{ $it['plazas'] }}{{ $libres ? " · {$libres} libre(s)" : '' }}@endif</td>
                         <td data-label="Asignados">{{ collect($it['asignados'])->map(fn ($i) => $nums[$i] ?? $i)->implode(', ') ?: '—' }}</td>
                         <td data-label="Estado"><span class="badge {{ $badge[$it['estado']][1] }}">{{ $badge[$it['estado']][0] }}</span>@if ($it['urgente']) <span class="badge badge-danger" title="Convocatoria urgente">Urgente</span>@endif
-                            @if ($it['yoAsignado']) <span class="badge badge-success">Tú: asignado</span>@elseif ($it['yoInscrito']) <span class="badge badge-warning">Tú: apuntado</span>@endif</td>
+                            @if ($it['yoAsignado']) <span class="badge badge-success">Tú: asignado</span>@elseif ($it['yoInscrito']) <span class="badge badge-warning">Tú: apuntado</span>@elseif ($it['bloqueo']) <span class="badge badge-secondary" title="{{ $it['bloqueo'] }}">Tú: no puedes</span><small class="text-muted d-block">{{ \Illuminate\Support\Str::after($it['bloqueo'], ': ') }}</small>@endif</td>
                         <td data-label=""><a href="{{ route('turnos-extra.show', $it['ref']) }}" class="btn btn-sm btn-primary">Ver</a></td>
                     </tr>
                 @empty

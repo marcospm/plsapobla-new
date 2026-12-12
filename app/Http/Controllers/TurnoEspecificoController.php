@@ -47,7 +47,8 @@ class TurnoEspecificoController extends Controller
             return redirect()->route('turnos-especificos.index')->withErrors(['esp' => 'No tienes ninguna especialidad asignada. Pide al administrador que te la asigne.']);
         }
 
-        return view('turnos-especificos.form', ['modo' => 'nuevo', 's' => null, 'especialidades' => $mias, 'agentes' => [], 'mapa' => []]);
+        return view('turnos-especificos.form', ['modo' => 'nuevo', 's' => null, 'especialidades' => $mias, 'agentes' => [], 'mapa' => [],
+            'enPlazo' => $this->svc->diasEnPlazo((int) $request->user()->id)]);
     }
 
     public function asignarForm(Request $request)

@@ -6,6 +6,7 @@ use App\Models\Policia;
 use App\Services\ApService;
 use App\Services\AusenciaService;
 use App\Support\Fechas;
+use App\Support\Reglas;
 
 class ApController extends AusenciaController
 {
@@ -18,7 +19,15 @@ class ApController extends AusenciaController
 
     protected function cfg(): array
     {
+        $r = app(Reglas::class)->ap();
+        $ahora = new \DateTimeImmutable('now', Fechas::tz());
+        $desde = $ahora->modify("+{$r['minHorasAntelacion']} hours");
+        $hasta = $ahora->modify("+{$r['maxHorasAntelacion']} hours");
+
         return [
+            'plazo' => 'Hoy puedes pedir AP para turnos que empiecen entre el <strong>'.$desde->format('d/m/Y H:i').'</strong> y el <strong>'.$hasta->format('d/m/Y H:i').'</strong>'
+                .' (de '.self::duracion($r['minHorasAntelacion']).' a '.self::duracion($r['maxHorasAntelacion']).' de antelación).',
+            'fechaMax' => $hasta->format('Y-m-d'),
             'ruta' => 'ap', 'modo' => 'turno', 'clave' => 'ap', 'excluir' => 'apId',
             'titulo' => 'Asuntos personales (AP)', 'corto' => 'AP', 'nueva' => 'Nueva solicitud de AP',
             'flujoAprobacion' => true,
@@ -28,6 +37,16 @@ class ApController extends AusenciaController
             'confirmarCancelarAprobada' => '¿Cancelar la AP aprobada? Se restaurará el día a trabajo.',
             'varios' => 'tienes varios turnos; elige cuál solicitas como AP.',
         ];
+    }
+
+    /** 24 → «24 horas», 720 → «30 días». */
+    private static function duracion(int $horas): string
+    {
+        if ($horas >= 48 && $horas % 24 === 0) {
+            return ($horas / 24).' días';
+        }
+
+        return $horas === 1 ? '1 hora' : "{$horas} horas";
     }
 
     protected function resumen(Policia $user): ?string

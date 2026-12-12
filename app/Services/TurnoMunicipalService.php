@@ -70,6 +70,18 @@ class TurnoMunicipalService
         return preg_match('/^\d{2}:\d{2}$/', (string) $t->hora_inicio) && preg_match('/^\d{2}:\d{2}$/', (string) $t->hora_fin) ? "extra@{$t->hora_inicio}-{$t->hora_fin}" : null;
     }
 
+    /** Por qué el agente no puede apuntarse por su jornada (16 h seguidas, descanso, solapes), o null si puede. */
+    public function motivoNoPuedeApuntarse(object $t, Policia $p): ?string
+    {
+        try {
+            $this->assertJornada($t, $p);
+        } catch (ErrorNegocio $e) {
+            return 'No puedes apuntarte a este turno extra: '.rtrim(preg_replace('/^Nº [^:]+:\s*/u', '', $e->getMessage()), '.').'.';
+        }
+
+        return null;
+    }
+
     private function assertJornada(object $t, Policia $p): void
     {
         $b = self::bloque($t);
@@ -278,10 +290,8 @@ class TurnoMunicipalService
             if ($ya && $ya->estado === 'rechazado') {
                 throw new ErrorNegocio('Tu inscripción a este turno ya fue rechazada.');
             }
-            try {
-                $this->assertJornada($t, $u);
-            } catch (ErrorNegocio $e) {
-                throw new ErrorNegocio('No puedes apuntarte a este turno extra: '.rtrim(preg_replace('/^Nº [^:]+:\s*/u', '', $e->getMessage()), '.').'.');
+            if ($motivo = $this->motivoNoPuedeApuntarse($t, $u)) {
+                throw new ErrorNegocio($motivo);
             }
             // La tabla tiene UNIQUE(turno, policía): si se había borrado, se reactiva la fila.
             if ($ya) {
