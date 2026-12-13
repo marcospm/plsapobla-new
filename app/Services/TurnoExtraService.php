@@ -333,11 +333,14 @@ class TurnoExtraService
                 throw new ErrorNegocio('Indica hora de inicio y fin (HH:MM).');
             }
             $h = Prioridad::horasEntre($hIni, $hFin);
-            if ($h > 16) {
-                throw new ErrorNegocio('Un turno extra no puede superar 16 horas (Art. 1).');
+            $reglas = app(Reglas::class);
+            $tope = $reglas->jornada()['maxHoras'];
+            $minimo = $reglas->turnosExtra()['minMinutosRango'];
+            if ($h > $tope) {
+                throw new ErrorNegocio("Un turno extra no puede superar {$tope} horas (Art. 1).");
             }
-            if ($h < 0.5) {
-                throw new ErrorNegocio('El rango debe ser de al menos 30 minutos.');
+            if ($h * 60 < $minimo || $h <= 0) {
+                throw new ErrorNegocio("El rango debe ser de al menos {$minimo} minutos.");
             }
 
             return "extra@{$hIni}-{$hFin}";
@@ -987,7 +990,7 @@ class TurnoExtraService
     }
 
     /**
-     * Turnos de Día o Noche, aún por empezar, con menos de 3 policías de servicio (el mismo «!» del
+     * Turnos de Día o Noche, aún por empezar, con menos policías de servicio que el mínimo (3 por defecto) (el mismo «!» del
      * cuadrante mensual: no cuentan AP, vacaciones, compensación, baja ni policía tutor).
      * Faltan: los que hay que convocar descontando las plazas ya publicadas sin asignar.
      *

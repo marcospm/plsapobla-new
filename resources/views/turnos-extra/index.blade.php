@@ -15,7 +15,7 @@
     <div class="d-flex justify-content-between mb-4 page-actions">
         <div>
             <h1>Turnos extra</h1>
-            <p class="text-muted">@if ($puedeRevisar)Arriba están los turnos con menos de 3 policías, las ausencias aprobadas y el formulario para publicar.@elseif ($puedeCrear)Arriba está el formulario para publicar. Debajo, los turnos ya convocados, del más reciente al más antiguo.@else Los turnos ya convocados, del más reciente al más antiguo.@endif</p>
+            <p class="text-muted">@if ($puedeRevisar)Arriba están los turnos con menos de {{ app(\App\Support\Reglas::class)->dotacionMinima() }} policías, las ausencias aprobadas y el formulario para publicar.@elseif ($puedeCrear)Arriba está el formulario para publicar. Debajo, los turnos ya convocados, del más reciente al más antiguo.@else Los turnos ya convocados, del más reciente al más antiguo.@endif</p>
         </div>
         <div class="d-flex gap-2" style="flex-wrap:wrap">
             <a href="{{ route('hojas.index') }}" class="btn btn-secondary">Mis hojas de horas extra</a>
@@ -32,13 +32,13 @@
         @endphp
         <details class="card te-plegable mb-4" id="card-pocos-agentes" @if ($porCrear) open @endif>
             <summary>
-                <span>Turnos con menos de 3 policías</span>
+                <span>Turnos con menos de {{ app(\App\Support\Reglas::class)->dotacionMinima() }} policías</span>
                 <span class="text-muted te-plegable-meta">{{ $porCrear }} por convocar @if ($pocos->count() > $porCrear) · {{ $pocos->count() - $porCrear }} con extras ya publicados @endif</span>
             </summary>
             <div class="te-plegable-body">
                 <p class="text-muted" style="margin-top:0">Próximos tres meses. No cuentan quienes están de AP, vacaciones, compensación, baja o policía tutor. Quien ya tiene asignado un turno extra ese día sí cuenta.</p>
                 @if ($pocos->isEmpty())
-                    <p class="text-muted" style="margin-bottom:0">Todos los turnos tienen al menos 3 policías.</p>
+                    <p class="text-muted" style="margin-bottom:0">Todos los turnos tienen al menos {{ app(\App\Support\Reglas::class)->dotacionMinima() }} policías.</p>
                 @else
                     <div class="table-responsive">
                         <table class="table table-stack-mobile">

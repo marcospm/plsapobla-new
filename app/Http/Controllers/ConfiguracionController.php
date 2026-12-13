@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Policia;
 use App\Support\AppState;
 use App\Support\Avisos;
+use App\Support\ComoUsuario;
 use App\Support\ErrorNegocio;
 use App\Support\Reglas;
 use Illuminate\Http\Request;
@@ -34,6 +35,11 @@ class ConfiguracionController extends Controller
         'prioridadExtra.desbalanceMinHoras' => ['Desbalance: umbral fijo (horas)', 0, 1000, 6],
         'prioridadExtra.desbalancePctMedia' => ['Desbalance: % sobre la media del grupo', 0, 1000, 35],
         'prioridadExtra.desbalanceMinPersonasGrupo' => ['Desbalance: mínimo de personas para evaluar un grupo', 0, 100, 3],
+        'cuadrante.minPoliciasTurno' => ['Policías mínimos de servicio por turno', 1, 50, 3],
+        'jornada.maxHoras' => ['Jornada máxima seguida (horas, Art. 1)', 1, 24, 16],
+        'jornada.minHorasDescanso' => ['Descanso mínimo entre jornadas (horas)', 0, 24, 11],
+        'turnosExtra.minMinutosRango' => ['Duración mínima de un turno extra por horas (minutos)', 0, 720, 30],
+        'sesion.minutosInactividad' => ['Cierre de sesión por inactividad (minutos)', 1, 480, 5],
     ];
 
     /** Listas de agentes: ruta => etiqueta. */
@@ -274,13 +280,13 @@ class ConfiguracionController extends Controller
 
     private function sincronizarRol(Policia $u, string $rol, array $ids): void
     {
-        \App\Support\ComoUsuario::run($u, function () use ($rol, $ids) {
+        ComoUsuario::run($u, function () use ($rol, $ids) {
             foreach (Policia::query()->get() as $p) {
                 $tiene = in_array($rol, $p->roles(), true);
                 $debe = in_array((int) $p->id, $ids, true);
                 if ($tiene !== $debe) {
                     $roles = $debe ? [...$p->roles(), $rol] : array_values(array_diff($p->roles(), [$rol]));
-                    DB::table('policias')->where('id', $p->id)->update(['roles' => \App\Models\Policia::rolesParaBd($roles), 'actualizado_en' => now()]);
+                    DB::table('policias')->where('id', $p->id)->update(['roles' => Policia::rolesParaBd($roles), 'actualizado_en' => now()]);
                 }
             }
         });

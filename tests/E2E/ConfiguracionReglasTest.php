@@ -1,0 +1,120 @@
+<?php
+
+namespace Tests\E2E;
+
+use App\Http\Middleware\Inactividad;
+use App\Services\TurnoExtraService;
+use App\Support\ErrorNegocio;
+use App\Support\Reglas;
+
+/**
+ * Reglas que antes estaban fijas en el código y ahora se cambian en Configuraciones:
+ * jornada máxima, descanso, dotación mínima, duración mínima de un turno extra e inactividad.
+ */
+class ConfiguracionReglasTest extends E2ETestCase
+{
+    private const DEFECTO = [
+        'jornada' => ['maxHoras' => null, 'minHorasDescanso' => null],
+        'cuadrante' => ['minPoliciasTurno' => null],
+        'turnosExtra' => ['minMinutosRango' => null],
+        'sesion' => ['minutosInactividad' => null],
+    ];
+
+    protected function preparar(): void
+    {
+        $this->ok(1, '/cuadrantes/generar', ['grupo' => 1, 'desde' => $this->dia(-5), 'hasta' => $this->dia(60), 'fase' => 0]);
+    }
+
+    protected function tearDown(): void
+    {
+        $this->guardarReglas(self::DEFECTO);
+        parent::tearDown();
+    }
+
+    /** Envía el formulario de Configuraciones tal cual sale, cambiando solo las cifras indicadas. */
+    private function guardarFormulario(array $numeros): void
+    {
+        $html = $this->como(1)->get('/configuraciones')->assertOk()->getContent();
+        $datos = $this->formulario($html, '/configuraciones');
+        foreach ($numeros as $campo => $valor) {
+            $this->assertArrayHasKey($campo, $datos['n'], "El formulario no tiene el campo {$campo}");
+            $datos['n'][$campo] = $valor;
+        }
+        $this->como(1)->post('/configuraciones', $datos);
+    }
+
+    private function reglas(): Reglas
+    {
+        $this->app->forgetScopedInstances();
+
+        return app(Reglas::class);
+    }
+
+    public function test_sin_configurar_se_usan_los_valores_de_la_norma(): void
+    {
+        $r = $this->reglas();
+
+        $this->assertSame(['maxHoras' => 16, 'minHorasDescanso' => 11], $r->jornada());
+        $this->assertSame(3, $r->dotacionMinima());
+        $this->assertSame(30, $r->turnosExtra()['minMinutosRango']);
+        $this->assertSame(5, $r->minutosInactividad());
+    }
+
+    public function test_las_reglas_nuevas_se_guardan_desde_configuraciones(): void
+    {
+        $this->guardarFormulario(['jornada_maxHoras' => '12', 'jornada_minHorasDescanso' => '10', 'cuadrante_minPoliciasTurno' => '4',
+            'turnosExtra_minMinutosRango' => '60', 'sesion_minutosInactividad' => '15']);
+
+        $this->assertSame([], self::errores());
+        $r = $this->reglas();
+        $this->assertSame(['maxHoras' => 12, 'minHorasDescanso' => 10], $r->jornada());
+        $this->assertSame(4, $r->dotacionMinima());
+        $this->assertSame(60, $r->turnosExtra()['minMinutosRango']);
+        $this->assertSame(15, $r->minutosInactividad());
+    }
+
+    public function test_una_cifra_fuera_de_rango_no_se_guarda(): void
+    {
+        $this->guardarFormulario(['jornada_maxHoras' => '30']);
+
+        $this->assertStringContainsString('Jornada máxima seguida', implode(' ', self::errores()));
+        $this->assertSame(16, $this->reglas()->jornada()['maxHoras']);
+    }
+
+    public function test_la_dotacion_minima_cambia_el_aviso_del_cuadrante(): void
+    {
+        $this->guardarReglas(['cuadrante' => ['minPoliciasTurno' => 5]]);
+
+        $this->como(1)->get('/cuadrante?mes='.$this->mes(30))->assertOk()->assertSee('Menos de 5 policías')->assertSee('(mínimo 5)', false);
+    }
+
+    public function test_los_turnos_extra_por_horas_respetan_la_jornada_y_el_minimo_configurados(): void
+    {
+        $this->guardarReglas(['jornada' => ['maxHoras' => 8], 'turnosExtra' => ['minMinutosRango' => 60]]);
+        $this->reglas();
+
+        $this->assertSame('extra@08:00-16:00', TurnoExtraService::turnoDe('rango', null, '08:00', '16:00'));
+        $this->assertNegocio('no puede superar 8 horas', fn () => TurnoExtraService::turnoDe('rango', null, '08:00', '17:00'));
+        $this->assertNegocio('al menos 60 minutos', fn () => TurnoExtraService::turnoDe('rango', null, '08:00', '08:30'));
+    }
+
+    public function test_la_sesion_se_cierra_tras_los_minutos_configurados(): void
+    {
+        $this->guardarReglas(['sesion' => ['minutosInactividad' => 2]]);
+        $this->reglas();
+
+        $this->como(3)->withSession([Inactividad::CLAVE => time() - 90])->get('/inicio')->assertOk();
+        $this->como(3)->withSession([Inactividad::CLAVE => time() - 150])->get('/inicio')->assertRedirect(route('login'));
+        $this->assertSame(['La sesión ha expirado por inactividad (más de 2 minutos sin uso).'], self::errores());
+    }
+
+    private function assertNegocio(string $texto, callable $fn): void
+    {
+        try {
+            $fn();
+            $this->fail("Debía rechazarse con «{$texto}».");
+        } catch (ErrorNegocio $e) {
+            $this->assertStringContainsString($texto, $e->getMessage());
+        }
+    }
+}

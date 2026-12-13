@@ -148,14 +148,14 @@ class CuadranteRepository
             foreach (DB::table('app_policia_tutor')->where('fecha_inicio', '<=', $fin)->where('fecha_fin', '>=', $ini)->get() as $t) {
                 $tutor[(int) $t->policia_id][] = $t;
             }
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             report($e);
         }
         $ajustes = [];
         try {
             $raw = DB::table('cuadrante_app_state')->where('id', 1)->value('payload');
             $ajustes = (array) ((is_string($raw) ? json_decode($raw, true) : (array) $raw)['meta']['ajustesManuales'] ?? []);
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             report($e);
         }
         $mes = substr($ini, 0, 8);
@@ -225,7 +225,7 @@ class CuadranteRepository
     }
 
     /**
-     * Día o Noche con cuadrante programado y menos de 3 policías de servicio.
+     * Día o Noche con cuadrante programado y menos policías de servicio que el mínimo de Configuraciones (3 por defecto).
      * No cuentan AP, vacaciones, baja, compensación ni policía tutor.
      */
     private function marcarDotacion(array &$vista, array $dias, array $ausencias, string $ini, string $fin): void
@@ -288,6 +288,7 @@ class CuadranteRepository
             }
         }
 
+        $minimo = app(Reglas::class)->dotacionMinima();
         foreach ($vista['columnas'] as &$col) {
             $partes = [];
             foreach (['dia' => 'Día', 'noche' => 'Noche'] as $turno => $label) {
@@ -296,8 +297,8 @@ class CuadranteRepository
                     continue;
                 }
                 $disponibles = $info['disponibles'] ?? 0;
-                if ($disponibles < 3) {
-                    $partes[] = ['turno' => $turno, 'label' => $label, 'disponibles' => $disponibles, 'minimo' => 3];
+                if ($disponibles < $minimo) {
+                    $partes[] = ['turno' => $turno, 'label' => $label, 'disponibles' => $disponibles, 'minimo' => $minimo];
                 }
             }
             $col['dotacion'] = [

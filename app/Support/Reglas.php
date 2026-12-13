@@ -53,13 +53,48 @@ class Reglas
         return $r;
     }
 
-    /** Quién puede crear / asignar turnos extra además de admin y supervisor. */
+    /**
+     * Quién puede crear / asignar turnos extra además de admin y supervisor, y duración mínima de un rango.
+     *
+     * @return array{creadoresIds: list<int>, asignadoresIds: list<int>, minMinutosRango: int}
+     */
     public function turnosExtra(): array
     {
         $r = (array) ($this->state->rules()['turnosExtra'] ?? []);
         $ids = fn ($v) => array_values(array_unique(array_filter(array_map('intval', (array) $v), fn ($n) => $n > 0)));
 
-        return ['creadoresIds' => $ids($r['creadoresIds'] ?? []), 'asignadoresIds' => $ids($r['asignadoresIds'] ?? [])];
+        return [
+            'creadoresIds' => $ids($r['creadoresIds'] ?? []),
+            'asignadoresIds' => $ids($r['asignadoresIds'] ?? []),
+            'minMinutosRango' => self::intEnRango($r['minMinutosRango'] ?? null, 0, 720) ?? 30,
+        ];
+    }
+
+    /**
+     * Jornada máxima seguida (Art. 1) y descanso mínimo entre jornadas, en horas.
+     *
+     * @return array{maxHoras: int, minHorasDescanso: int}
+     */
+    public function jornada(): array
+    {
+        $r = (array) ($this->state->rules()['jornada'] ?? []);
+
+        return [
+            'maxHoras' => self::intEnRango($r['maxHoras'] ?? null, 1, 24) ?? 16,
+            'minHorasDescanso' => self::intEnRango($r['minHorasDescanso'] ?? null, 0, 24) ?? 11,
+        ];
+    }
+
+    /** Policías mínimos de servicio en Día o Noche: por debajo, el cuadrante marca el «!». */
+    public function dotacionMinima(): int
+    {
+        return self::intEnRango($this->state->rules()['cuadrante']['minPoliciasTurno'] ?? null, 1, 50) ?? 3;
+    }
+
+    /** Minutos sin uso tras los que se cierra la sesión. */
+    public function minutosInactividad(): int
+    {
+        return self::intEnRango($this->state->rules()['sesion']['minutosInactividad'] ?? null, 1, 480) ?? 5;
     }
 
     public function turnoEspecifico(): array

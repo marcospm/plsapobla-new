@@ -75,7 +75,8 @@
 (function () {
     var KEY = 'cuadrante-ultimo-uso';
     var AVISO = 'cuadrante-aviso-sesion';
-    var LIMITE = 5 * 60 * 1000;
+    var LIMITE = @json(\App\Http\Middleware\Inactividad::minutos()) * 60 * 1000;
+    var MENSAJE_INACTIVIDAD = @json(\App\Http\Middleware\Inactividad::mensaje());
     var pingCada = 30000;
     var ultimoPing = 0;
     var freno = null;
@@ -110,7 +111,7 @@
         fetch(urlPing, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' }).then(function (r) {
             if (r.status !== 401) return;
             return r.json().then(function (d) {
-                cerrar('inactividad', (d && d.message) || 'La sesión ha expirado por inactividad (más de 5 minutos sin uso).');
+                cerrar('inactividad', (d && d.message) || MENSAJE_INACTIVIDAD);
             });
         }).catch(function () {});
     }
@@ -135,7 +136,7 @@
     });
     setInterval(function () {
         if (leido() && Date.now() - leido() > LIMITE) {
-            cerrar('inactividad', 'La sesión ha expirado por inactividad (más de 5 minutos sin uso).');
+            cerrar('inactividad', MENSAJE_INACTIVIDAD);
         }
     }, 10000);
 })();

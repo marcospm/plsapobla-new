@@ -41,12 +41,13 @@ class ProlongacionService
 
     public static function minutos(mixed $horas, mixed $minutos): int
     {
+        $tope = app(Reglas::class)->jornada()['maxHoras'];
         $h = trim(str_replace(',', '.', (string) $horas));
         $m = trim(str_replace(',', '.', (string) $minutos));
         $hN = $h === '' ? 0 : $h;
         $mN = $m === '' ? 0 : $m;
         if (! is_numeric($hN) || $hN < 0) {
-            throw new ErrorNegocio('Las horas deben ser un número entre 0 y 16.');
+            throw new ErrorNegocio("Las horas deben ser un número entre 0 y {$tope}.");
         }
         if (! is_numeric($mN) || $mN < 0) {
             throw new ErrorNegocio('Los minutos deben ser un número entre 0 y 59.');
@@ -57,15 +58,15 @@ class ProlongacionService
         if (floor((float) $mN) != $mN || $mN >= 60) {
             throw new ErrorNegocio('Los minutos deben ser un número entero entre 0 y 59.');
         }
-        if ($hN > 16) {
-            throw new ErrorNegocio('Las horas no pueden superar 16. Usa horas + minutos (ej. 6 h y 20 min).');
+        if ($hN > $tope) {
+            throw new ErrorNegocio("Las horas no pueden superar {$tope}. Usa horas + minutos (ej. 6 h y 20 min).");
         }
         $total = (int) $hN * 60 + (int) $mN;
         if ($total <= 0) {
             throw new ErrorNegocio('Indica una duración mayor que cero (puedes poner 0 horas y solo minutos).');
         }
-        if ($total > 16 * 60) {
-            throw new ErrorNegocio('La prolongación indicada no puede superar 16 horas.');
+        if ($total > $tope * 60) {
+            throw new ErrorNegocio("La prolongación indicada no puede superar {$tope} horas.");
         }
 
         return $total;
@@ -106,7 +107,7 @@ class ProlongacionService
         return null;
     }
 
-    /** El turno más la prolongación no pueden pasar de 16 h seguidas. */
+    /** El turno más la prolongación no pueden pasar de la jornada máxima (16 h por defecto). */
     private function assertMax16(int $pid, string $f, string $turno, int $min): void
     {
         $t = $this->turnoCuadrante($pid, $f, $turno);
@@ -115,9 +116,10 @@ class ProlongacionService
             [$ini, $fin] = Jornada::intervalo($f, $t);
             $base = intdiv($fin->getTimestamp() - $ini->getTimestamp(), 60);
         }
-        if ($base + $min > 16 * 60) {
-            $max = max(0, 16 * 60 - $base);
-            throw new ErrorNegocio('El turno más la prolongación no pueden superar 16 horas seguidas (en este turno caben como máximo '.self::duracion($max).').');
+        $tope = $this->reglas->jornada()['maxHoras'];
+        if ($base + $min > $tope * 60) {
+            $max = max(0, $tope * 60 - $base);
+            throw new ErrorNegocio("El turno más la prolongación no pueden superar {$tope} horas seguidas (en este turno caben como máximo ".self::duracion($max).').');
         }
     }
 

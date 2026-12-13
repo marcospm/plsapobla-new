@@ -63,7 +63,7 @@ class LoginController extends Controller
         $request->session()->regenerateToken();
 
         $mensaje = match ((string) $request->input('motivo')) {
-            'inactividad' => Inactividad::MENSAJE,
+            'inactividad' => Inactividad::mensaje(),
             'otra' => 'La sesión se ha cerrado en otra pestaña.',
             default => null,
         };
