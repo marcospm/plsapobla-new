@@ -4,9 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Models\Policia;
 use App\Services\CuadranteAdminService;
+use App\Services\PoliciaTutorService;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /** Cuadrantes: generar, borrar y ajustar días a mano (solo admin; middleware rol:admin). */
 class CuadranteAdminController extends Controller
@@ -56,15 +58,33 @@ class CuadranteAdminController extends Controller
         return view('cuadrantes.ajuste', [
             'p' => $p, 'fecha' => $f, 'dias' => $valida ? $this->svc->diasDe($pid, $f) : collect(), 'aj' => $valida ? $this->svc->ajuste($pid, $f) : null,
             'cupos' => $valida ? collect(['ap', 'vacaciones', 'compensacion'])->mapWithKeys(fn ($m) => [$m => $this->svc->cupo($p, $f, $m)])->all() : [],
+            'tutor' => $valida ? DB::table('app_policia_tutor')->where('policia_id', $pid)->where('fecha_inicio', '<=', $f)->where('fecha_fin', '>=', $f)->first() : null,
             'agentes' => Policia::query()->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))->whereRaw("lower(coalesce(username,'')) <> 'admin'")->get()
                 ->sortBy(fn ($x) => str_pad((string) $x->numero_interno, 10, '0', STR_PAD_LEFT)),
         ]);
     }
 
-    public function aplicarAjuste(Request $request)
+    public function aplicarAjuste(Request $request, PoliciaTutorService $tutor)
     {
         $d = $request->validate(['policia_id' => ['required', 'integer'], 'fecha' => ['required', 'date_format:Y-m-d'], 'modo' => ['required', 'string'], 'motivo' => ['nullable', 'string', 'max:300']]);
         $volver = redirect()->route('cuadrantes.ajuste', ['policia' => $d['policia_id'], 'fecha' => $d['fecha']]);
+
+        // Policía tutor no sustituye el día: crea un periodo de un día (en el cuadrante se ve «PT»).
+        if ($d['modo'] === 'tutor') {
+            $h = $request->validate(['hora_inicio' => ['required', 'date_format:H:i'], 'hora_fin' => ['required', 'date_format:H:i']]);
+            try {
+                $r = $tutor->crear($request->user(), (int) $d['policia_id'], $d['fecha'], $d['fecha'], $h['hora_inicio'], $h['hora_fin'], $request->boolean('publicar_extras'));
+            } catch (ErrorNegocio $e) {
+                return $volver->withErrors(['ajuste' => $e->getMessage()])->withInput();
+            }
+            $msg = 'Día marcado como policía tutor.';
+            if ($r['solapes']) {
+                $msg .= " Tapa {$r['solapes']} turno(s) de trabajo".($r['extras'] ? "; se han publicado {$r['extras']} turno(s) extra para cubrirlos." : ' (no se han publicado turnos extra).');
+            }
+
+            return $volver->with('status', $msg);
+        }
+
         try {
             $this->svc->aplicarAjuste($request->user(), (int) $d['policia_id'], $d['fecha'], $d['modo'], $d['motivo'] ?? null, $request->boolean('sin_cupo'));
         } catch (ErrorNegocio $e) {

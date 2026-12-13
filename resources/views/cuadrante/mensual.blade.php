@@ -20,14 +20,14 @@
         </div>
         <div class="cuadrante-mensual-actions d-flex gap-2 no-print">
             <a href="{{ route('cuadrante', ['mes' => $vista['mes'], 'mine' => 1]) }}" class="btn btn-primary" title="Ver solo tus turnos">Mi cuadrante</a>
-            <button type="button" class="btn btn-secondary" onclick="window.print()">Imprimir / PDF</button>
+            <button type="button" class="btn btn-secondary" id="cuad-pdf" data-orientacion="landscape" data-archivo="Cuadrante plantel {{ $vista['mes'] }}.pdf">Descargar PDF</button>
         </div>
     </div>
 
     @include('partials.selector-mes')
 
     <p class="cuadrante-scroll-hint no-print">↔ Desliza horizontalmente para ver todos los días del mes.</p>
-    <p class="text-muted no-print cuadrante-dia-filter-help">Toca un día para ver solo esa columna. Vuelve a tocarlo para mostrar todo.</p>
+    <p class="text-muted no-print cuadrante-dia-filter-help">Toca un día para ver solo esa columna y quién trabaja ese día. Vuelve a tocarlo para mostrar todo.</p>
 
     <div class="cuadrante-mensual-wrapper">
         <h2 class="cuadrante-mensual-titulo">{{ $vista['monthLabel'] }}</h2>
@@ -78,6 +78,7 @@
                             <td data-day="{{ $col['day'] }}" class="col-celda celda-vacia">—</td>
                         @else
                             <td data-day="{{ $col['day'] }}"
+                                @if (! preg_match('/\bcelda-(libre|vacia|vacaciones|baja|ap|compensacion)\b/', $celda['clase'])) data-trabaja="1" @endif
                                 class="col-celda {{ $celda['clase'] }}{{ count($celda['partes'] ?? []) > 1 ? ' is-combo' : '' }}{{ ! empty($celda['manual']) ? ' celda-ajuste-manual' : '' }}"
                                 @if ($estilo = \App\Support\CuadranteMensual::estiloCombo($celda)) style="{{ $estilo }}" @endif
                                 title="{{ $celda['title'] }}">@if ($esAdmin)<a href="{{ route('cuadrantes.ajuste', ['policia' => $fila['policiaId'], 'fecha' => $col['fecha']]) }}" style="color:inherit;text-decoration:none;display:block">{{ $celda['codigo'] }}</a>@else{{ $celda['codigo'] }}@endif</td>
@@ -99,7 +100,7 @@
                     <tr @class(['fila-cap', 'fila-mia' => (int) $cap['policia_id'] === $uid]) data-policia="{{ $cap['policia_id'] }}" data-grupo="cap">
                         <td class="col-agente" title="Cap de Policia">{{ $cap['numero_interno'] ?: ($cap['nombre'] ?: 'CP') }}</td>
                         @foreach ($vista['columnas'] as $col)
-                            <td data-day="{{ $col['day'] }}" class="col-celda celda-cap" title="Cap de Policia">CP</td>
+                            <td data-day="{{ $col['day'] }}" data-trabaja="1" class="col-celda celda-cap" title="Cap de Policia">CP</td>
                         @endforeach
                     </tr>
                 @endforeach
@@ -113,9 +114,12 @@
 </div>
 @endsection
 
+@include('cuadrante._pdf')
+
 @push('scripts')
 <script>
-// Filtro por día: al tocar la cabecera se muestra solo esa columna.
+// Filtro por día: al tocar la cabecera se muestra solo esa columna y solo quien trabaja ese día
+// (los grupos que libran desaparecen).
 (function () {
     var tabla = document.querySelector('.cuadrante-mensual-grid');
     if (!tabla) return;
@@ -128,6 +132,16 @@
                 if (el.classList.contains('dia-toggle-btn')) return;
                 el.style.display = !activo || el.getAttribute('data-day') === activo ? '' : 'none';
             });
+            var cabecera = null, alguno = false;
+            var cerrar = function () { if (cabecera) cabecera.style.display = !activo || alguno ? '' : 'none'; };
+            tabla.querySelectorAll('tbody tr').forEach(function (tr) {
+                if (tr.classList.contains('fila-grupo')) { cerrar(); cabecera = tr; alguno = false; return; }
+                if (!tr.hasAttribute('data-policia')) return;
+                var trabaja = !activo || !!tr.querySelector('td[data-day="' + activo + '"][data-trabaja]');
+                tr.style.display = trabaja ? '' : 'none';
+                if (trabaja) alguno = true;
+            });
+            cerrar();
             tabla.classList.toggle('is-dia-filtrado', !!activo);
         });
     });

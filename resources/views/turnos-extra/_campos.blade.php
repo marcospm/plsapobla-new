@@ -1,5 +1,8 @@
 @php
-    $v = fn ($k, $def = '') => old($k, $d[$k] ?? $def);
+    // Solo se recupera lo escrito si lo que volvió con error fue este formulario (lleva «modalidad»);
+    // así no se cuelan la fecha y el turno de los botones «Crear turno extra» de las ausencias.
+    $deEsteFormulario = old('modalidad') !== null;
+    $v = fn ($k, $def = '') => $deEsteFormulario ? old($k, $d[$k] ?? $def) : ($d[$k] ?? $def);
     $esLocal = $origen === 'local';
 @endphp
             <div class="form-group">

@@ -42,6 +42,7 @@
                         @csrf
                         <select class="form-control" name="policia_id" required>
                             <option value="">Añadir agente…</option>
+                            <option value="todos">Todos los agentes activos</option>
                             @foreach ($agentes as $a)@unless ($suyos->contains((int) $a->id))<option value="{{ $a->id }}">Nº {{ $a->numero_interno }}{{ $a->nombre ? ' · '.$a->nombre : '' }}</option>@endunless @endforeach
                         </select>
                         <button class="btn btn-sm btn-primary" type="submit">Añadir</button>

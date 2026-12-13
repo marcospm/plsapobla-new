@@ -38,6 +38,12 @@ class EspecialidadController extends Controller
 
     public function asignar(Request $request, int $id)
     {
+        if ($request->input('policia_id') === 'todos') {
+            $n = $this->svc->asignarTodos($request->user(), $id);
+
+            return redirect()->route('especialidades.index')->with('status', $n ? "Especialidad asignada a {$n} agente(s)." : 'Todos los agentes activos ya la tenían.');
+        }
+
         $this->svc->asignar($request->user(), $id, (int) $request->input('policia_id'));
 
         return redirect()->route('especialidades.index')->with('status', 'Especialidad asignada.');

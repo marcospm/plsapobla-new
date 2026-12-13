@@ -36,7 +36,7 @@
         </div>
         <div class="cuadrante-mensual-actions d-flex gap-2 no-print">
             <a href="{{ route('cuadrante', ['mes' => $vista['mes']]) }}" class="btn btn-primary" title="Ver el cuadrante de todo el plantel">Ver plantel</a>
-            <button type="button" class="btn btn-secondary" onclick="window.print()">Imprimir / PDF</button>
+            <button type="button" class="btn btn-secondary" id="cuad-pdf" data-orientacion="portrait" data-archivo="Cuadrante {{ $user->etiqueta() }} {{ $vista['mes'] }}.pdf">Descargar PDF</button>
         </div>
     </div>
 
@@ -96,3 +96,5 @@
 </div>
 </div>
 @endsection
+
+@include('cuadrante._pdf')

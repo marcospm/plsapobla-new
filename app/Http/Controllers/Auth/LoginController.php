@@ -11,13 +11,33 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Login con nº de usuario + contraseña (hash bcrypt en policias.password).
+ * Login con nº de usuario + contraseña (hash bcrypt en policias.password) y, como segundo paso,
+ * el nº interno de cualquier agente activo.
  */
 class LoginController extends Controller
 {
-    public function show()
+    /** Clave de sesión del agente que ya pasó usuario y contraseña y espera el segundo paso. */
+    public const PENDIENTE = 'login_pendiente';
+
+    private const MINUTOS_SEGUNDO_PASO = 5;
+
+    private const FALLOS_SEGUNDO_PASO = 5;
+
+    public function show(Request $request)
     {
-        return view('auth.login', ['dominio' => config('cuadrante.auth_email_domain')]);
+        if ($request->boolean('reiniciar')) {
+            $request->session()->forget(self::PENDIENTE);
+
+            return redirect()->route('login');
+        }
+
+        $pendiente = $this->pendiente($request);
+
+        return view('auth.login', [
+            'dominio' => config('cuadrante.auth_email_domain'),
+            'segundoPaso' => $pendiente !== null,
+            'usuarioPendiente' => $pendiente !== null ? Policia::find($pendiente['id'])?->etiqueta() : null,
+        ]);
     }
 
     public function login(Request $request)
@@ -43,6 +63,52 @@ class LoginController extends Controller
             throw $this->credencialesIncorrectas();
         }
 
+        // Segundo paso: antes de entrar hay que escribir el nº de cualquier agente activo.
+        $request->session()->put(self::PENDIENTE, ['id' => $policia->id, 'hasta' => time() + self::MINUTOS_SEGUNDO_PASO * 60, 'fallos' => 0]);
+
+        return redirect()->route('login');
+    }
+
+    /**
+     * Segundo paso del login: nº interno de cualquier agente activo (p. ej. 82, 83, 20).
+     */
+    public function verificar(Request $request)
+    {
+        $pendiente = $this->pendiente($request);
+        if ($pendiente === null) {
+            return redirect()->route('login')->withErrors(['username' => 'Ha pasado demasiado tiempo. Vuelve a escribir tu usuario y contraseña.']);
+        }
+
+        $data = $request->validate([
+            'numero_agente' => ['required', 'string', 'max:20'],
+        ], [], ['numero_agente' => 'nº de agente']);
+
+        $numero = mb_strtolower(trim($data['numero_agente']));
+        $existe = $numero !== '' && Policia::query()
+            ->whereRaw('lower(trim(numero_interno)) = ?', [$numero])
+            ->where('activo', true)
+            ->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))
+            ->exists();
+
+        $policia = Policia::find($pendiente['id']);
+        if (! $policia || $policia->eliminado || ! $policia->activo) {
+            $request->session()->forget(self::PENDIENTE);
+            throw $this->credencialesIncorrectas();
+        }
+
+        if (! $existe) {
+            $pendiente['fallos']++;
+            if ($pendiente['fallos'] >= self::FALLOS_SEGUNDO_PASO) {
+                $request->session()->forget(self::PENDIENTE);
+
+                return redirect()->route('login')->withErrors(['username' => 'Demasiados intentos. Vuelve a escribir tu usuario y contraseña.']);
+            }
+            $request->session()->put(self::PENDIENTE, $pendiente);
+
+            throw ValidationException::withMessages(['numero_agente' => 'Ese número no corresponde a ningún agente activo.']);
+        }
+
+        $request->session()->forget(self::PENDIENTE);
         Auth::login($policia);
         $request->session()->regenerate();
 
@@ -71,6 +137,23 @@ class LoginController extends Controller
         return $mensaje
             ? redirect()->route('login')->withErrors(['username' => $mensaje])
             : redirect()->route('login');
+    }
+
+    /**
+     * Login a medias aún vigente, o null (y se borra si caducó).
+     *
+     * @return array{id: int, hasta: int, fallos: int}|null
+     */
+    private function pendiente(Request $request): ?array
+    {
+        $pendiente = $request->session()->get(self::PENDIENTE);
+        if (! is_array($pendiente) || ($pendiente['hasta'] ?? 0) < time()) {
+            $request->session()->forget(self::PENDIENTE);
+
+            return null;
+        }
+
+        return $pendiente;
     }
 
     private function credencialesIncorrectas(): ValidationException

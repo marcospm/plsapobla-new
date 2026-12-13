@@ -39,6 +39,7 @@ Route::get('/vista.html', [CuadranteController::class, 'vista']);
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'show'])->name('login');
     Route::post('/login', [LoginController::class, 'login'])->middleware('throttle:10,1');
+    Route::post('/login/verificar', [LoginController::class, 'verificar'])->middleware('throttle:10,1')->name('login.verificar');
 });
 
 Route::middleware('auth')->group(function () {

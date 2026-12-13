@@ -39,6 +39,13 @@ class FlujosTest extends E2ETestCase
         $this->ok(1, '/cuadrantes/ajuste/quitar', ['policia_id' => 4, 'fecha' => $libre]);
         $this->assertSame(['libre'], $this->tiposDia(4, $libre));
 
+        // «Policía tutor» desde el ajuste de un día: crea un periodo de ese día y el turno se conserva.
+        [$trabajo, $turno] = $this->diaTrabajo(4, $this->dia(90));
+        $this->ok(1, '/cuadrantes/ajuste', ['policia_id' => 4, 'fecha' => $trabajo, 'modo' => 'tutor', 'hora_inicio' => '08:00', 'hora_fin' => '15:00']);
+        $this->assertTrue(DB::table('app_policia_tutor')->where('policia_id', 4)->where('fecha_inicio', $trabajo)->where('fecha_fin', $trabajo)->exists());
+        $this->assertSame(["trabajo:{$turno}"], $this->tiposDia(4, $trabajo));
+        $this->como(1)->get("/cuadrantes/ajuste?policia=4&fecha={$trabajo}")->assertSee('Policía tutor 08:00–15:00');
+
         $this->como(1)->get('/cuadrantes')->assertOk();
         foreach (['/cuadrante?mes='.$this->mes(30), '/cuadrante?mes='.$this->mes(30).'&mine=1', '/vista?mes='.$this->mes(30)] as $url) {
             $this->como(3)->get($url)->assertOk();
@@ -227,6 +234,26 @@ class FlujosTest extends E2ETestCase
         }
         $this->como(3)->get('/turnos-especificos/nuevo')->assertOk();
         $this->ok(1, "/especialidades/{$e->id}/quitar/3");
+
+        // «Todos los agentes activos» asigna la especialidad de una vez, sin la cuenta admin.
+        $this->ok(1, '/especialidades', ['codigo' => 'TODOS', 'nombre' => 'Para todos']);
+        $t = $this->ultimo('app_especialidades');
+        $this->ok(1, "/especialidades/{$t->id}/asignar", ['policia_id' => 3]);
+        $this->ok(1, "/especialidades/{$t->id}/asignar", ['policia_id' => 'todos']);
+        $activos = Policia::query()->where('activo', true)->where(fn ($w) => $w->whereNull('eliminado')->orWhere('eliminado', false))->where('username', '<>', 'admin')->pluck('id')->sort()->values()->all();
+        $this->assertSame($activos, DB::table('app_especialidades_asignacion')->where('especialidad_id', $t->id)->pluck('policia_id')->map(fn ($id) => (int) $id)->sort()->values()->all());
+    }
+
+    public function test_08b_formulario_turno_extra_vacio_salvo_desde_el_boton(): void
+    {
+        $vacio = 'id="te-fecha" name="fecha" required value=""';
+        $this->puedeVer(1, '/turnos-extra')->assertSee($vacio, false);
+
+        // Un error del botón «Crear turno extra» de una ausencia no deja su fecha en el formulario.
+        $this->como(1)->from('/turnos-extra')->post('/turnos-extra/cobertura', ['tipo' => 'x', 'fecha' => $this->dia(20), 'turno' => 'dia']);
+        $this->como(1)->get('/turnos-extra')->assertSee($vacio, false);
+
+        $this->puedeVer(1, '/turnos-extra?crearFecha='.$this->dia(20).'&crearTurno=noche')->assertSee('value="'.$this->dia(20).'"', false);
     }
 
     public function test_09_prolongacion(): void
@@ -318,7 +345,12 @@ class FlujosTest extends E2ETestCase
         $this->post('/logout');
         $this->app->forgetScopedInstances();
         auth()->forgetGuards();
-        $this->post('/login', ['username' => '107', 'password' => 'nueva-clave-1'])->assertRedirect();
+        $this->post('/login', ['username' => '107', 'password' => 'nueva-clave-1'])->assertRedirect(route('login'));
+        $this->assertGuest();
+        $this->get('/login')->assertSee('numero_agente', false);
+        $this->post('/login/verificar', ['numero_agente' => '999'])->assertSessionHasErrors('numero_agente');
+        $this->assertGuest();
+        $this->post('/login/verificar', ['numero_agente' => '102'])->assertRedirect();
         $this->assertAuthenticatedAs($p->fresh());
 
         $this->ok(1, "/policias/{$p->id}", ['nombre' => 'Agente Nuevo Editado', 'username' => '107', 'numero_interno' => '107', 'categoria' => 'Policía', 'grupo' => 2, 'roles' => ['ROLE_POLICIA'], 'depende_de_id' => 2, 'activo' => 1]);

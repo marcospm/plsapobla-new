@@ -108,6 +108,29 @@ class EspecialidadService
         ]));
     }
 
+    /**
+     * Asigna la especialidad a todos los agentes activos que aún no la tienen (sin la cuenta «admin»).
+     *
+     * @return int cuántos se han añadido
+     */
+    public function asignarTodos(Policia $u, int $espId): int
+    {
+        $this->assertAdmin($u);
+        $ya = DB::table('app_especialidades_asignacion')->where('especialidad_id', $espId)->pluck('policia_id')->map(fn ($id) => (int) $id)->all();
+        $pendientes = Policia::query()
+            ->where(fn ($w) => $w->whereNull('eliminado')->orWhere('eliminado', false))
+            ->where('activo', true)
+            ->whereRaw("lower(coalesce(username,'')) <> 'admin'")
+            ->whereNotIn('id', $ya)
+            ->pluck('id');
+
+        foreach ($pendientes as $pid) {
+            $this->asignar($u, $espId, (int) $pid);
+        }
+
+        return $pendientes->count();
+    }
+
     public function quitar(Policia $u, int $espId, int $pid): void
     {
         $this->assertAdmin($u);

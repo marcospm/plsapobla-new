@@ -18,7 +18,11 @@
         <div class="card"><div class="card-body">
             <p><strong>Nº {{ $p->numero_interno }}</strong> · {{ \App\Support\Fechas::conDia($fecha) }} · Ahora:
                 {{ $dias->isEmpty() ? 'sin cuadrante' : $dias->map(fn ($d) => $d->tipo === 'trabajo' ? \App\Support\CuadranteMensual::labelTurno($d->turno) : ($tipoTxt[$d->tipo] ?? $d->tipo))->implode(' + ') }}
-                @if ($aj)<span class="badge badge-warning">Ajuste manual{{ $aj['motivo'] ? ': '.$aj['motivo'] : '' }}</span>@endif</p>
+                @if ($aj)<span class="badge badge-warning">Ajuste manual{{ $aj['motivo'] ? ': '.$aj['motivo'] : '' }}</span>@endif
+                @if ($tutor)<span class="badge badge-warning">Policía tutor {{ $tutor->hora_inicio }}–{{ $tutor->hora_fin }}</span>@endif</p>
+            @if ($tutor)
+                <p class="text-muted">Periodo de policía tutor del {{ \App\Support\Fechas::corta($tutor->fecha_inicio) }} al {{ \App\Support\Fechas::corta($tutor->fecha_fin) }}. Se quita desde la <a href="{{ route('policias.edit', $p->id) }}">ficha del agente</a>.</p>
+            @endif
             <p class="text-muted">Restantes {{ substr($fecha, 0, 4) }}: AP {{ $cupos['ap']['restantes'] ?? '—' }} · vacaciones {{ $cupos['vacaciones']['restantes'] ?? '—' }} · compensación {{ $cupos['compensacion']['restantes'] ?? '—' }}</p>
             <form method="POST" action="{{ route('cuadrantes.aplicarAjuste') }}">
                 @csrf
@@ -28,8 +32,18 @@
                         @foreach (\App\Services\CuadranteAdminService::MODOS as $k => [$l, $det])
                             <label class="d-flex gap-2" style="align-items:center;border:1px solid #e5e7eb;border-radius:8px;padding:0.4rem 0.6rem"><input type="radio" name="modo" value="{{ $k }}" required @checked(old('modo', $aj['modo'] ?? null) === $k)> <span><strong>{{ $l }}</strong><br><small class="text-muted">{{ $det }}</small></span></label>
                         @endforeach
+                        @unless ($tutor)
+                            <label class="d-flex gap-2" style="align-items:center;border:1px solid #e5e7eb;border-radius:8px;padding:0.4rem 0.6rem"><input type="radio" name="modo" value="tutor" required @checked(old('modo') === 'tutor')> <span><strong>Policía tutor</strong><br><small class="text-muted">Se ve «PT» y el turno deja de contar</small></span></label>
+                        @endunless
                     </div>
                 </fieldset>
+                <div id="aj-tutor" @if (old('modo') !== 'tutor') hidden @endif>
+                    <div class="d-flex gap-2" style="flex-wrap:wrap">
+                        <div class="form-group"><label class="form-label" for="aj-hi">Hora inicio</label><input class="form-control" type="time" id="aj-hi" name="hora_inicio" value="{{ old('hora_inicio', '08:00') }}"></div>
+                        <div class="form-group"><label class="form-label" for="aj-hf">Hora fin</label><input class="form-control" type="time" id="aj-hf" name="hora_fin" value="{{ old('hora_fin', '15:00') }}"></div>
+                    </div>
+                    <label class="d-flex gap-2" style="align-items:center;margin-bottom:0.75rem"><input type="checkbox" name="publicar_extras" value="1"> Si tapa un turno de trabajo, crear ahora el turno extra para cubrirlo</label>
+                </div>
                 <div class="form-group"><label class="form-label">Motivo</label><input class="form-control" name="motivo" maxlength="300" value="{{ old('motivo') }}"></div>
                 <label class="d-flex gap-2" style="align-items:center;margin-bottom:0.75rem"><input type="checkbox" name="sin_cupo" value="1"> Aplicar sin cupo (si no le quedan días de AP, vacaciones o compensación)</label>
                 <div class="actions d-flex gap-2" style="flex-wrap:wrap">
@@ -47,3 +61,15 @@
     <p style="margin-top:1rem"><a href="{{ route('cuadrantes.admin') }}" class="btn btn-secondary">Volver a cuadrantes</a></p>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+// Las horas de policía tutor solo aparecen con esa opción marcada.
+document.querySelectorAll('input[name=modo]').forEach(function (r) {
+    r.addEventListener('change', function () {
+        var caja = document.getElementById('aj-tutor');
+        if (caja) caja.hidden = document.querySelector('input[name=modo]:checked').value !== 'tutor';
+    });
+});
+</script>
+@endpush
