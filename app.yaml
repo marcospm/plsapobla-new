@@ -9,6 +9,8 @@ package: .
 capabilities:
   database:
     engine: mysql
+# Envío de correo (enlace de «¿Has olvidado tu contraseña?»): Wasmer pone un binario sendmail en la app.
+enable_email: true
 locality:
   regions:
     - fr-roub1
@@ -36,3 +38,6 @@ env:
   DB_SSL: "true"
   UPLOADS_ROOT: /data/uploads
   CACHE_STORE: database
+  MAIL_MAILER: sendmail
+  MAIL_FROM_ADDRESS: no-reply@plsapobla.wasmer.app
+  MAIL_FROM_NAME: "Policía Local de Sa Pobla"

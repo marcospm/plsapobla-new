@@ -31,6 +31,20 @@
     </div></div>
 
     <div class="card mb-4"><div class="card-body">
+        <h2 style="margin:0 0 1rem;font-size:1.1rem">Email</h2>
+        <p class="text-muted">Con tu email podrás recuperar la contraseña desde «¿Has olvidado tu contraseña?» en el inicio de sesión.</p>
+        <form method="POST" action="{{ route('perfil.email') }}">
+            @csrf
+            <div class="form-group" style="max-width:22rem">
+                <label class="form-label" for="perfil-email">Email</label>
+                <input class="form-control" type="email" id="perfil-email" name="email" maxlength="190" autocomplete="email"
+                       placeholder="nombre@ejemplo.com" value="{{ old('email', $user->email) }}">
+            </div>
+            <button type="submit" class="btn btn-primary">Guardar email</button>
+        </form>
+    </div></div>
+
+    <div class="card mb-4"><div class="card-body">
         <h2 style="margin:0 0 1rem;font-size:1.1rem">Telegram</h2>
         <p class="text-muted">Puedes guardar tu chat ID y comprobar que el bot te llega.</p>
         <form method="POST" action="{{ route('perfil.telegram') }}">

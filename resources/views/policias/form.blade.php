@@ -35,6 +35,9 @@
             <div class="form-group"><label class="form-label" for="f-nombre">Nombre</label><input class="form-control" id="f-nombre" name="nombre" maxlength="160" value="{{ $v('nombre') }}"></div>
             <div class="form-group"><label class="form-label" for="f-num">Nº interno</label><input class="form-control" id="f-num" name="numero_interno" required maxlength="20" value="{{ $v('numero_interno') }}"></div>
             <div class="form-group"><label class="form-label" for="f-auto">Nº autonómica</label><input class="form-control" id="f-auto" name="numero_autonomica" maxlength="20" value="{{ $v('numero_autonomica') }}"></div>
+            <div class="form-group"><label class="form-label" for="f-email">Email</label><input class="form-control" type="email" id="f-email" name="email" maxlength="190" autocomplete="off" value="{{ $v('email') }}" placeholder="nombre@ejemplo.com">
+                <p class="form-help">Opcional. Correo del agente para futuros avisos por email. Con él el agente puede recuperar la contraseña desde «¿Has olvidado tu contraseña?». No sirve para entrar: se entra con el usuario y la contraseña.</p>
+                @if ($p)<button type="submit" form="form-email-probar" class="btn btn-secondary">Probar email</button>@endif</div>
             <div class="form-group"><label class="form-label" for="pol-cat">Categoría</label>
                 <select class="form-control" name="categoria" id="pol-cat" required>@foreach (\App\Services\PoliciaAdminService::CATEGORIAS as $c)<option value="{{ $c }}" @selected($v('categoria', 'Policía') === $c)>{{ $c }}</option>@endforeach</select></div>
 
@@ -66,8 +69,6 @@
                 <p class="form-help">Si empatan las horas extra y la antigüedad, tiene prioridad quien no está en prácticas.</p></div>
             <div class="form-group"><label class="form-label" for="f-comp">Días de compensación / año</label><input class="form-control" type="number" min="0" max="366" step="1" id="f-comp" name="dias_compensacion" value="{{ $v('dias_compensacion', 0) ?? 0 }}">
                 <p class="form-help">Saldo anual que puede pedir el agente. Lo fija el administrador; la app no lo calcula.</p></div>
-            <div class="form-group"><label class="form-label" for="f-email">Email</label><input class="form-control" type="email" id="f-email" name="email" value="{{ $v('email') }}" placeholder="ej. 82{{ '@'.config('cuadrante.auth_email_domain') }}">
-                <p class="form-help">Opcional. Para entrar se usa el usuario y la contraseña.</p></div>
             <div class="form-group"><label class="form-label" for="f-tg">Telegram chat ID</label><input class="form-control" id="f-tg" name="telegram_chat_id" inputmode="numeric" value="{{ $v('telegram_chat_id') }}" placeholder="ej. 401628454 o -5404252759">
                 <p class="form-help">ID del chat personal, grupo o @canal. El agente tiene que haber escrito hola a <a href="https://t.me/{{ (config('services.telegram.bot_username') ?: 'plsapobla_bot') }}" target="_blank" rel="noopener">{{ '@'.(config('services.telegram.bot_username') ?: 'plsapobla_bot') }}</a>.</p>
                 @if ($p)<button type="submit" form="form-tg-probar" class="btn btn-secondary">Probar Telegram</button>@endif</div>
@@ -115,6 +116,7 @@
 
     @if ($p)
         <form method="POST" action="{{ route('policias.probarTelegram', $p->id) }}" id="form-tg-probar">@csrf</form>
+        <form method="POST" action="{{ route('policias.probarEmail', $p->id) }}" id="form-email-probar">@csrf</form>
 
         <div id="policia-tutor-box" class="card mt-4" style="{{ $esTutor ? '' : 'display:none' }}"><div class="card-body">
             <h2 style="margin:0 0 .35rem;font-size:1.05rem">Periodos de policía tutor</h2>

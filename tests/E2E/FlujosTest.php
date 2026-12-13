@@ -2,13 +2,18 @@
 
 namespace Tests\E2E;
 
+use App\Http\Controllers\Auth\ContrasenaOlvidadaController;
+use App\Mail\EnlaceCambiarContrasena;
 use App\Models\Policia;
 use App\Services\CuadranteAdminService;
 use App\Services\MapaService;
 use App\Services\MaterialService;
+use App\Support\AppState;
 use App\Support\Reglas;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 
 /**
  * Recorrido de todos los flujos: cuadrante, AP, compensación, vacaciones, bajas, cambios, turnos
@@ -426,6 +431,14 @@ class FlujosTest extends E2ETestCase
         $this->ok(1, "/policias/{$p->id}", ['nombre' => 'Agente Nuevo Editado', 'username' => '107', 'numero_interno' => '107', 'categoria' => 'Policía', 'grupo' => 2, 'roles' => ['ROLE_POLICIA'], 'depende_de_id' => 2, 'activo' => 1]);
         $this->assertSame('Agente Nuevo Editado', $p->fresh()->nombre);
 
+        // Email de la ficha: opcional, se guarda en minúsculas y se valida.
+        $ficha = ['nombre' => 'Agente Nuevo Editado', 'username' => '107', 'numero_interno' => '107', 'categoria' => 'Policía', 'grupo' => 2, 'roles' => ['ROLE_POLICIA'], 'depende_de_id' => 2, 'activo' => 1];
+        $this->puedeVer(1, "/policias/{$p->id}")->assertSee('id="f-email"', false);
+        $this->ok(1, "/policias/{$p->id}", $ficha + ['email' => 'Agente107@Ejemplo.com']);
+        $this->assertSame('agente107@ejemplo.com', $p->fresh()->email);
+        $this->assertStringContainsString('email no es válido', $this->rechazado(1, "/policias/{$p->id}", $ficha + ['email' => 'no-es-un-correo']));
+        $this->assertSame('agente107@ejemplo.com', $p->fresh()->email);
+
         $this->ok(1, '/policias/3/tutor', ['fecha_inicio' => $this->dia(60), 'fecha_fin' => $this->dia(62), 'hora_inicio' => '08:00', 'hora_fin' => '15:00']);
         $t = $this->ultimo('app_policia_tutor');
         $this->ok(1, "/policias/3/tutor/{$t->id}/quitar");
@@ -439,11 +452,77 @@ class FlujosTest extends E2ETestCase
         }
     }
 
+    public function test_15b_contrasena_olvidada_por_email(): void
+    {
+        Mail::fake();
+        $this->withoutMiddleware(ThrottleRequests::class); // aquí se piden más enlaces por minuto de los que deja la ruta
+        DB::table('password_reset_tokens')->delete();
+        $aviso = ContrasenaOlvidadaController::AVISO_ENVIADO;
+
+        $this->get('/login')->assertSee('¿Has olvidado tu contraseña?');
+        $this->get('/contrasena/olvidada')->assertOk();
+
+        // Sin email en la ficha, o usuario inexistente: mismo aviso y no se envía nada.
+        DB::table('policias')->where('id', 4)->update(['email' => null]);
+        $this->post('/contrasena/olvidada', ['usuario' => '103'])->assertRedirect(route('password.request'))->assertSessionHas('status', $aviso);
+        $this->post('/contrasena/olvidada', ['usuario' => 'no-existe'])->assertSessionHas('status', $aviso);
+        Mail::assertNothingSent();
+
+        // El admin pone el email; no puede repetirse en otro policía.
+        $ficha = ['nombre' => 'Agente 103', 'username' => '103', 'numero_interno' => '103', 'categoria' => 'Policía', 'grupo' => 2, 'roles' => ['ROLE_POLICIA'], 'depende_de_id' => 2, 'activo' => 1];
+        $this->ok(1, '/policias/4', $ficha + ['email' => 'agente103@ejemplo.com']);
+        $this->assertStringContainsString('ya lo tiene otro', $this->rechazado(1, '/policias/5', ['username' => '104', 'numero_interno' => '104'] + $ficha + ['email' => 'Agente103@ejemplo.com']));
+        $this->ok(1, '/policias/4/probar-email');
+        $this->post('/logout');
+        auth()->forgetGuards();
+
+        // Por nº de usuario (o «103@dominio») llega el enlace al email de la ficha.
+        $this->post('/contrasena/olvidada', ['usuario' => '103@'.config('cuadrante.auth_email_domain')])->assertSessionHas('status', $aviso);
+        $url = null;
+        Mail::assertSent(EnlaceCambiarContrasena::class, function (EnlaceCambiarContrasena $m) use (&$url) {
+            $url = $m->url;
+
+            return $m->hasTo('agente103@ejemplo.com') && $m->policia->id === 4;
+        });
+        $this->assertNotNull($url);
+        preg_match('#/contrasena/restablecer/([^?]+)\?#', $url, $t);
+        $this->get($url)->assertOk()->assertSee('Contraseña nueva');
+
+        // Contraseñas distintas o enlace falso: no cambia nada.
+        $this->post('/contrasena/restablecer', ['token' => $t[1], 'email' => 'agente103@ejemplo.com', 'password' => 'clave-nueva-9', 'password_confirmation' => 'otra'])->assertSessionHasErrors('password');
+        $this->post('/contrasena/restablecer', ['token' => 'falso', 'email' => 'agente103@ejemplo.com', 'password' => 'clave-nueva-9', 'password_confirmation' => 'clave-nueva-9'])->assertSessionHasErrors('password');
+        $this->assertTrue(password_verify('desarrollo123', (string) Policia::find(4)->getAuthPassword()));
+
+        $this->post('/contrasena/restablecer', ['token' => $t[1], 'email' => 'agente103@ejemplo.com', 'password' => 'clave-nueva-9', 'password_confirmation' => 'clave-nueva-9'])
+            ->assertRedirect(route('login'))->assertSessionHas('status');
+        $this->assertTrue(password_verify('clave-nueva-9', (string) Policia::find(4)->getAuthPassword()));
+        // El enlace solo sirve una vez.
+        $this->post('/contrasena/restablecer', ['token' => $t[1], 'email' => 'agente103@ejemplo.com', 'password' => 'clave-nueva-0', 'password_confirmation' => 'clave-nueva-0'])->assertSessionHasErrors('password');
+
+        // Por email también funciona.
+        $this->post('/contrasena/olvidada', ['usuario' => 'AGENTE103@ejemplo.com'])->assertSessionHas('status', $aviso);
+        Mail::assertSent(EnlaceCambiarContrasena::class, 2);
+
+        DB::table('policias')->where('id', 4)->update(['email' => null, 'password' => password_hash('desarrollo123', PASSWORD_BCRYPT)]);
+        DB::table('password_reset_tokens')->delete();
+    }
+
     public function test_16_perfil_y_notificaciones(): void
     {
         $this->ok(3, '/perfil/antiguedad', ['fecha_antiguedad' => '2015-03-01']);
         $this->ok(3, '/perfil/password', ['actual' => 'desarrollo123', 'nueva' => 'otra-clave-22', 'nueva2' => 'otra-clave-22', 'nueva_confirmation' => 'otra-clave-22']);
         $this->assertTrue(password_verify('otra-clave-22', (string) Policia::find(3)->getAuthPassword()));
+        // El propio agente pone su email (en minúsculas, válido y sin repetir el de otro).
+        $this->puedeVer(3, '/perfil')->assertSee('id="perfil-email"', false);
+        $this->ok(3, '/perfil/email', ['email' => 'Agente102@Ejemplo.com']);
+        $this->assertSame('agente102@ejemplo.com', Policia::find(3)->email);
+        DB::table('policias')->where('id', 5)->update(['email' => 'otro@ejemplo.com']);
+        $this->assertStringContainsString('ya lo tiene otro', $this->rechazado(3, '/perfil/email', ['email' => 'otro@ejemplo.com']));
+        $this->assertStringContainsString('no es válido', $this->rechazado(3, '/perfil/email', ['email' => 'nada']));
+        $this->ok(3, '/perfil/email', ['email' => '']);
+        $this->assertNull(Policia::find(3)->email);
+        DB::table('policias')->where('id', 5)->update(['email' => null]);
+
         $this->ok(3, '/notificaciones/preferencias', ['app_enabled' => 1, 'app' => ['ap' => 1]]);
         $this->ok(3, '/notificaciones/leer-todas');
         $this->ok(3, '/notificaciones/borrar-leidas');
@@ -537,6 +616,28 @@ class FlujosTest extends E2ETestCase
         $this->app->forgetScopedInstances();
         $this->assertSame([], app(Reglas::class)->ajustadoresCuadrante());
         DB::table('policias')->where('id', 62)->delete();
+    }
+
+    public function test_16d_migracion_festivos_2027(): void
+    {
+        $migracion = require database_path('migrations/2026_12_13_191233_anadir_festivos_2027_baleares.php');
+        $this->guardarReglas(['diasEspeciales' => null]);
+        $this->guardarReglas(['diasEspeciales' => [['fecha' => '2027-03-01', 'tipo' => 'festivo', 'etiqueta' => 'Mío'], ['fecha' => '2027-01-17', 'tipo' => 'evento', 'etiqueta' => 'Sant Antoni']]]);
+
+        $migracion->up();
+        $migracion->up(); // dos veces no lo duplica
+        $this->app->forgetScopedInstances();
+        $dias = (array) app(AppState::class)->rules()['diasEspeciales'];
+        $this->assertCount(13, $dias);
+        $this->assertSame('Mío', collect($dias)->firstWhere('fecha', '2027-03-01')['etiqueta']); // no pisa lo que ya había
+        $this->assertSame(collect($dias)->pluck('fecha')->sort()->values()->all(), collect($dias)->pluck('fecha')->all());
+        $this->assertTrue(app(Reglas::class)->esDiaEspecial('2027-03-25'));
+        $this->puedeVer(1, '/configuraciones')->assertSee('Lunes de Pascua');
+
+        $migracion->down();
+        $this->app->forgetScopedInstances();
+        $this->assertSame(['2027-01-17', '2027-03-01'], collect(app(AppState::class)->rules()['diasEspeciales'])->pluck('fecha')->all());
+        $this->guardarReglas(['diasEspeciales' => null]);
     }
 
     public function test_17_ningun_error_en_el_log(): void

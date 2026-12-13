@@ -122,6 +122,10 @@ class PoliciaAdminService
         if ($email !== '' && ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
             throw new ErrorNegocio('El email no es válido.');
         }
+        // Único: el enlace de «¿Has olvidado tu contraseña?» se busca por email.
+        if ($email !== '' && DB::table('policias')->whereRaw('lower(email) = ?', [$email])->when($previo, fn ($q) => $q->where('id', '!=', $previo->id))->exists()) {
+            throw new ErrorNegocio('Ese email ya lo tiene otro policía.');
+        }
         $fila = [
             'username' => $username, 'nombre' => trim((string) ($d['nombre'] ?? '')) ?: null, 'numero_interno' => $numero,
             'numero_autonomica' => trim((string) ($d['numero_autonomica'] ?? '')) ?: null, 'categoria' => $categoria,

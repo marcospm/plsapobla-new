@@ -67,7 +67,13 @@ return [
 
         'sendmail' => [
             'transport' => 'sendmail',
-            'path' => env('MAIL_SENDMAIL_PATH', '/usr/sbin/sendmail -bs -i'),
+            // En Wasmer (enable_email) el binario sendmail es el mismo que usa mail() de PHP: se toma de php.ini.
+            'path' => env('MAIL_SENDMAIL_PATH', (static function (): string {
+                $ini = trim((string) ini_get('sendmail_path'));
+
+                return $ini === '' ? '/usr/sbin/sendmail -bs -i'
+                    : (str_contains($ini, ' -t') || str_contains($ini, ' -bs') ? $ini : $ini.' -t -i');
+            })()),
         ],
 
         'log' => [

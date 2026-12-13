@@ -18,6 +18,8 @@
             <div class="card-body">
                 @if ($errors->any())
                     <div class="alert alert-danger">{{ $errors->first() }}</div>
+                @elseif (session('status'))
+                    <div class="alert alert-success">{{ session('status') }}</div>
                 @endif
                 <div class="alert alert-danger" id="aviso-sesion" hidden></div>
                 @if ($segundoPaso)
@@ -46,6 +48,7 @@
                         <input class="form-control" type="password" id="password" name="password" autocomplete="current-password" required>
                     </div>
                     <button type="submit" class="btn btn-primary" style="width:100%">Continuar</button>
+                    <p class="text-center" style="margin-top:.75rem"><a href="{{ route('password.request') }}">¿Has olvidado tu contraseña?</a></p>
                 </form>
                 @endif
             </div>

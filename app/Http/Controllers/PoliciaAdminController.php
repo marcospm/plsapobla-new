@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Auth\ContrasenaOlvidadaController;
 use App\Models\Policia;
 use App\Services\ApService;
 use App\Services\CompensacionService;
@@ -15,6 +16,7 @@ use App\Support\Reglas;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 
 /** Policías (solo admin; rutas con middleware rol:admin) e impersonación. */
 class PoliciaAdminController extends Controller
@@ -110,6 +112,25 @@ class PoliciaAdminController extends Controller
         }
 
         return back()->with('status', 'Mensaje de prueba enviado'.($tg['redirectAll'] ? ' (modo prueba: al chat de pruebas).' : '.'));
+    }
+
+    /** Correo de prueba al email de la ficha (para comprobar que el envío de correo funciona). */
+    public function probarEmail(int $id)
+    {
+        $p = Policia::find($id) ?? abort(404);
+        if (! ContrasenaOlvidadaController::emailReal($p->email)) {
+            throw new ErrorNegocio('Este policía no tiene un email válido guardado. Escríbelo y guarda la ficha antes de probar.');
+        }
+        try {
+            Mail::raw('Prueba de correo de la app del cuadrante de la Policía Local de Sa Pobla. Si lo ves, el email de tu ficha funciona y podrás recuperar la contraseña desde «¿Has olvidado tu contraseña?».', function ($m) use ($p) {
+                $m->to($p->email)->subject('Prueba de correo · Policía Local de Sa Pobla');
+            });
+        } catch (\Throwable $e) {
+            report($e);
+            throw new ErrorNegocio('No se ha podido enviar el correo: '.mb_substr($e->getMessage(), 0, 200));
+        }
+
+        return back()->with('status', "Correo de prueba enviado a {$p->email}. Si no llega en unos minutos, mira en spam.");
     }
 
     public function create()

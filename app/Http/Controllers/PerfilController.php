@@ -42,6 +42,23 @@ class PerfilController extends Controller
         return back()->with('status', $chat ? 'Chat ID de Telegram guardado.' : 'Chat ID de Telegram borrado.');
     }
 
+    /** El propio agente guarda su email (sirve para recuperar la contraseña). */
+    public function email(Request $request)
+    {
+        $data = $request->validate(['email' => ['nullable', 'string', 'max:190', 'email']], [
+            'email.email' => 'El email no es válido.',
+        ]);
+        $email = mb_strtolower(trim((string) ($data['email'] ?? ''))) ?: null;
+        $user = $request->user();
+        if ($email && DB::table('policias')->whereRaw('lower(email) = ?', [$email])->where('id', '!=', $user->id)->exists()) {
+            return back()->withInput()->withErrors(['email' => 'Ese email ya lo tiene otro policía. Si es tuyo, habla con el administrador.']);
+        }
+
+        $this->actualizarPolicia($request, ['email' => $email]);
+
+        return back()->with('status', $email ? 'Email guardado.' : 'Email borrado.');
+    }
+
     public function probarTelegram(Request $request)
     {
         $user = $request->user();

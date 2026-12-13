@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\ApController;
 use App\Http\Controllers\AuditoriaController;
+use App\Http\Controllers\Auth\ContrasenaOlvidadaController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\BajaController;
 use App\Http\Controllers\CambioController;
@@ -41,6 +42,11 @@ Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'show'])->name('login');
     Route::post('/login', [LoginController::class, 'login'])->middleware('throttle:10,1');
     Route::post('/login/verificar', [LoginController::class, 'verificar'])->middleware('throttle:10,1')->name('login.verificar');
+
+    Route::get('/contrasena/olvidada', [ContrasenaOlvidadaController::class, 'show'])->name('password.request');
+    Route::post('/contrasena/olvidada', [ContrasenaOlvidadaController::class, 'enviar'])->middleware('throttle:5,1')->name('password.email');
+    Route::get('/contrasena/restablecer/{token}', [ContrasenaOlvidadaController::class, 'formulario'])->name('password.reset');
+    Route::post('/contrasena/restablecer', [ContrasenaOlvidadaController::class, 'restablecer'])->middleware('throttle:10,1')->name('password.update');
 });
 
 Route::middleware('auth')->group(function () {
@@ -49,6 +55,7 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/perfil', [PerfilController::class, 'show'])->name('perfil');
     Route::post('/perfil/telegram', [PerfilController::class, 'telegram'])->name('perfil.telegram');
+    Route::post('/perfil/email', [PerfilController::class, 'email'])->name('perfil.email')->middleware('throttle:10,1');
     Route::post('/perfil/telegram/probar', [PerfilController::class, 'probarTelegram'])->name('perfil.telegram.probar')->middleware('throttle:5,1');
     Route::post('/perfil/antiguedad', [PerfilController::class, 'antiguedad'])->name('perfil.antiguedad');
     Route::post('/perfil/password', [PerfilController::class, 'password'])->name('perfil.password')->middleware('throttle:5,1');
@@ -258,6 +265,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/{id}/acceso', 'acceso')->whereNumber('id')->middleware('throttle:10,1')->name('acceso');
         Route::post('/{id}/impersonar', 'impersonar')->whereNumber('id')->name('impersonar');
         Route::post('/{id}/probar-telegram', 'probarTelegram')->whereNumber('id')->middleware('throttle:5,1')->name('probarTelegram');
+        Route::post('/{id}/probar-email', 'probarEmail')->whereNumber('id')->middleware('throttle:5,1')->name('probarEmail');
         Route::post('/{id}/tutor', 'tutorCrear')->whereNumber('id')->name('tutorCrear');
         Route::post('/{id}/tutor/{periodo}/quitar', 'tutorQuitar')->whereNumber(['id', 'periodo'])->name('tutorQuitar');
     });
