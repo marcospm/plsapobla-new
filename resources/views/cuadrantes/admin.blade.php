@@ -6,7 +6,7 @@
 <div class="container">
     <div class="d-flex justify-content-between mb-4 page-actions">
         <div><h1>Cuadrantes</h1><p class="text-muted">Ciclo 2+4: Día (06–18) → Noche (18–06) → 4 libres. Los agentes del mismo grupo comparten fase.</p></div>
-        <div class="d-flex gap-2" style="flex-wrap:wrap"><a href="{{ route('cuadrantes.ajuste') }}" class="btn btn-secondary">Ajustar un día a mano</a><a href="{{ route('dashboard') }}" class="btn btn-secondary">Volver</a></div>
+        <div class="d-flex gap-2" style="flex-wrap:wrap"><a href="{{ route('cuadrantes.ajuste') }}" class="btn btn-secondary">Ajustar un día a mano</a><a href="{{ route('dashboard') }}" class="btn btn-volver">← Volver</a></div>
     </div>
 
     <div class="card mb-4"><div class="card-body">

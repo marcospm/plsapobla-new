@@ -26,7 +26,7 @@
         <div class="d-flex gap-2" style="flex-wrap:wrap">
             <a href="{{ route('policias.grupos') }}" target="_blank" rel="noopener" class="btn btn-secondary">Imprimir / PDF grupos</a>
             <a href="{{ route('policias.create') }}" class="btn btn-primary">Nuevo policía</a>
-            <a href="{{ route('dashboard') }}" class="btn btn-secondary">Volver</a>
+            <a href="{{ route('dashboard') }}" class="btn btn-volver">← Volver</a>
         </div>
     </div>
 

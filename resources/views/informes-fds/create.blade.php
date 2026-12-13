@@ -9,7 +9,7 @@
             <h1>Nuevo informe de fin de semana</h1>
             <p class="text-muted">Elige el fin de semana (cualquier día vie–dom). Los agentes de cada turno se marcan a mano, aunque no haya cuadrante. Si hay hojas de servicio, sus textos se copian al crear.</p>
         </div>
-        <a href="{{ route('informes-fds.index') }}" class="btn btn-secondary">Volver</a>
+        <a href="{{ route('informes-fds.index') }}" class="btn btn-volver">← Volver</a>
     </div>
     <div class="card"><div class="card-body">
         <form method="POST" action="{{ route('informes-fds.store') }}">

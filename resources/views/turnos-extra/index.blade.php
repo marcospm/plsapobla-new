@@ -21,7 +21,7 @@
             <a href="{{ route('hojas.index') }}" class="btn btn-secondary">Mis hojas de horas extra</a>
             @if ($puedeCrear)<a href="{{ route('hojas.pendientes') }}" class="btn btn-primary">Hojas pendientes{{ $hojasPendientes ? " ({$hojasPendientes})" : '' }}</a>@endif
             <a href="{{ route('prioridad.index') }}" class="btn btn-secondary">Prioridad horas extra</a>
-            <a href="{{ route('dashboard') }}" class="btn btn-secondary">Volver</a>
+            <a href="{{ route('dashboard') }}" class="btn btn-volver">← Volver</a>
         </div>
     </div>
 

@@ -6,7 +6,7 @@
 <div class="container">
     <div class="d-flex justify-content-between mb-4 page-actions">
         <div><h1>Especialidades</h1><p class="text-muted">Quién puede reportar horas de cada especialidad en «Turnos específicos».</p></div>
-        <a href="{{ route('dashboard') }}" class="btn btn-secondary">Volver</a>
+        <a href="{{ route('dashboard') }}" class="btn btn-volver">← Volver</a>
     </div>
 
     <details class="card mb-4"><summary class="card-body" style="cursor:pointer"><strong>+ Nueva especialidad</strong></summary>

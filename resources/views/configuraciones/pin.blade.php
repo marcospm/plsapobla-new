@@ -15,7 +15,7 @@
                     <input class="form-control" type="password" id="config-pin" name="config_pin" inputmode="numeric" autocomplete="off" maxlength="12" required autofocus></div>
                 <div class="form-actions">
                     <button class="btn btn-admin">Entrar</button>
-                    <a href="{{ route('dashboard') }}" class="btn btn-secondary">Volver</a>
+                    <a href="{{ route('dashboard') }}" class="btn btn-volver">← Volver</a>
                 </div>
             </form>
         </div></div>

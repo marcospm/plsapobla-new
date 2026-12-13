@@ -32,7 +32,7 @@
                 <p class="alert alert-warning" style="margin:0">{{ $miValidacion['self'] }}</p>
             @endif
         @endif
-        <a href="{{ route('turnos-extra.index') }}" class="btn btn-secondary">Volver</a>
+        <a href="{{ route('turnos-extra.index') }}" class="btn btn-volver">← Volver</a>
     </div>
 
     {{-- Asignados --}}

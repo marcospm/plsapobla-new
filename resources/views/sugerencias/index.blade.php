@@ -21,7 +21,7 @@
         @if ($buzon)<a href="{{ route('sugerencias.index', ['vista' => 'recibidas']) }}" class="btn btn-sm {{ $vista === 'recibidas' ? 'btn-primary' : 'btn-secondary' }}">Recibidas{{ $sinLeer ? " ({$sinLeer})" : '' }}</a>@endif
         <a href="{{ route('sugerencias.index', ['vista' => 'enviadas']) }}" class="btn btn-sm {{ $vista === 'enviadas' ? 'btn-primary' : 'btn-secondary' }}">Enviadas</a>
         <a href="{{ route('sugerencias.index', ['vista' => 'nueva']) }}" class="btn btn-sm {{ $vista === 'nueva' ? 'btn-primary' : 'btn-secondary' }}">Nueva sugerencia</a>
-        <a href="{{ route('dashboard') }}" class="btn btn-sm btn-secondary">Volver</a>
+        <a href="{{ route('dashboard') }}" class="btn btn-sm btn-volver">← Volver</a>
     </div>
 
     @if ($vista === 'nueva')

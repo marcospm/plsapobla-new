@@ -1147,6 +1147,12 @@ a.notif-row:hover {
 .btn-danger { background: var(--color-danger); color: #fff; }
 .btn-danger:hover { background: #991b1b; color: #fff; }
 .btn-sm { padding: 0.35rem 0.65rem; font-size: 0.85rem; }
+/* Volver: secundario discreto, para que no compita con las acciones de la página. */
+.btn-volver { background: #fff; color: #374151; box-shadow: inset 0 0 0 1px #d1d5db; }
+.btn-volver:hover { background: #f3f4f6; color: #111827; }
+/* Acciones que borran o deshacen: se distinguen de las neutras sin gritar como el rojo lleno. */
+.btn-outline-danger { background: #fff; color: var(--color-danger); box-shadow: inset 0 0 0 1px currentColor; }
+.btn-outline-danger:hover { background: #fef2f2; color: #991b1b; }
 
 .alert {
     padding: 0.75rem 1rem;

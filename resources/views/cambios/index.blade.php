@@ -26,7 +26,7 @@
         </div>
         <div class="d-flex gap-2" style="flex-wrap:wrap">
             @unless ($historial)<a href="{{ route('cambios.create') }}" class="btn btn-primary">Nuevo cambio</a>@endunless
-            <a href="{{ route('dashboard') }}" class="btn btn-secondary">Volver</a>
+            <a href="{{ route('dashboard') }}" class="btn btn-volver">← Volver</a>
         </div>
     </div>
 

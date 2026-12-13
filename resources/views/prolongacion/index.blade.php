@@ -12,7 +12,7 @@
         <div class="d-flex gap-2" style="flex-wrap:wrap">
             <a href="{{ route('prolongacion.create') }}" class="btn btn-primary">Reportar</a>
             @if ($puedeAsignar)<a href="{{ route('prolongacion.asignarForm') }}" class="btn btn-secondary">Asignar</a>@endif
-            <a href="{{ route('dashboard') }}" class="btn btn-secondary">Volver</a>
+            <a href="{{ route('dashboard') }}" class="btn btn-volver">← Volver</a>
         </div>
     </div>
     @include('partials.filtros-solicitudes')

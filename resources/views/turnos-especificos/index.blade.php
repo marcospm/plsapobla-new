@@ -13,7 +13,7 @@
             @if ($puedeReportar)<a href="{{ route('turnos-especificos.create') }}" class="btn btn-primary">Reportar horas</a>@endif
             @if ($puedeAsignar)<a href="{{ route('turnos-especificos.asignarForm') }}" class="btn btn-secondary">Asignar</a>@endif
             @if ($puedeAdminEsp)<a href="{{ route('especialidades.index') }}" class="btn btn-secondary">Especialidades</a>@endif
-            <a href="{{ route('dashboard') }}" class="btn btn-secondary">Volver</a>
+            <a href="{{ route('dashboard') }}" class="btn btn-volver">← Volver</a>
         </div>
     </div>
     @include('partials.filtros-solicitudes', ['placeholder' => 'Nº agente, especialidad, motivo…'])

@@ -43,7 +43,7 @@
             @if ($puedeEditar)<a href="{{ route('turnos-especificos.edit', $s->id) }}" class="btn btn-secondary">Editar</a>@endif
             @if ($puedeCancelar)
                 <details class="accion-motivo">
-                    <summary class="btn btn-secondary">{{ $s->estado === 'aprobada' ? 'Deshacer' : 'Eliminar solicitud' }}</summary>
+                    <summary class="btn btn-outline-danger">{{ $s->estado === 'aprobada' ? 'Deshacer' : 'Eliminar solicitud' }}</summary>
                     <form method="POST" action="{{ route('turnos-especificos.cancelar', $s->id) }}" class="card" style="margin-top:0.5rem"><div class="card-body">
                         @csrf
                         <label class="form-label" for="m-canc">Motivo de la cancelación</label>
@@ -52,7 +52,7 @@
                     </div></form>
                 </details>
             @endif
-            <a href="{{ route('turnos-especificos.index') }}" class="btn btn-secondary">Volver</a>
+            <a href="{{ route('turnos-especificos.index') }}" class="btn btn-volver">← Volver</a>
         </div>
     </div></div>
 </div>

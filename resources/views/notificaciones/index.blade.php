@@ -8,8 +8,8 @@
         <h1>Mis notificaciones</h1>
         <div class="d-flex gap-2" style="flex-wrap:wrap">
             <form method="POST" action="{{ route('notificaciones.leerTodas') }}">@csrf<button class="btn btn-secondary" type="submit">Marcar todo leído</button></form>
-            <form method="POST" action="{{ route('notificaciones.borrarLeidas') }}">@csrf<button class="btn btn-secondary" type="submit" onclick="return confirm('¿Borrar las notificaciones ya leídas?')">Borrar leídas</button></form>
-            <a href="{{ route('dashboard') }}" class="btn btn-secondary">Volver</a>
+            <form method="POST" action="{{ route('notificaciones.borrarLeidas') }}">@csrf<button class="btn btn-outline-danger" type="submit" onclick="return confirm('¿Borrar las notificaciones ya leídas?')">Borrar leídas</button></form>
+            <a href="{{ route('dashboard') }}" class="btn btn-volver">← Volver</a>
         </div>
     </div>
     <div class="card mb-4"><div class="card-body">

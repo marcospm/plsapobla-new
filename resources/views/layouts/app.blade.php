@@ -4,8 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>@yield('title', 'Policía Local de Sa Pobla')</title>
-    <link rel="icon" href="{{ asset('images/logo-policia-sa-pobla.png') }}" type="image/png">
-    <link rel="apple-touch-icon" href="{{ asset('images/logo-policia-sa-pobla.png') }}">
+    <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="any">
+    <link rel="icon" href="{{ asset('favicon-32.png') }}" type="image/png" sizes="32x32">
+    <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
@@ -34,14 +35,13 @@
                     @elseif (auth()->user()->isSupervisor())
                         <span class="nav-rol-badge nav-rol-badge-oficial">Supervisor</span>
                     @endif
-                    <a href="{{ route('perfil') }}" class="nav-user nav-user-link" title="Mi perfil">{{ auth()->user()->etiqueta() }}</a>
+                    <a href="{{ route('perfil') }}" class="nav-user nav-user-link" title="Mi perfil" aria-label="Mi perfil ({{ auth()->user()->etiqueta() }})"><span aria-hidden="true">👤</span> {{ auth()->user()->etiqueta() }}</a>
                 </div>
             </div>
             <div class="navbar-nav navbar-nav-minimal">
                 @php $sinLeer = \App\Http\Controllers\NotificacionController::sinLeer((int) auth()->id()); @endphp
                 <a href="{{ route('notificaciones') }}" class="nav-link nav-link-main" style="position:relative" title="Notificaciones" aria-label="Notificaciones{{ $sinLeer ? ' ('.$sinLeer.' sin leer)' : '' }}">🔔@if ($sinLeer)<span class="nav-notif-badge">{{ $sinLeer > 99 ? '99+' : $sinLeer }}</span>@endif</a>
                 <a href="{{ route('dashboard') }}" class="nav-link nav-link-main">Inicio</a>
-                <a href="{{ route('perfil') }}" class="nav-link nav-link-main" title="Mi perfil">Perfil</a>
                 <form method="POST" action="{{ route('logout') }}" id="form-logout" style="display:inline">
                     @csrf
                     <button type="submit" class="nav-link nav-link-logout">

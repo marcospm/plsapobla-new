@@ -16,7 +16,7 @@
         </div>
         <div class="d-flex gap-2" style="flex-wrap:wrap;align-items:center">
             <button type="submit" form="form-fds" class="btn btn-primary">Guardar</button>
-            <a href="{{ route('informes-fds.index') }}" class="btn btn-secondary">Volver</a>
+            <a href="{{ route('informes-fds.index') }}" class="btn btn-volver">← Volver</a>
         </div>
     </div>
 

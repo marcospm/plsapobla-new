@@ -3439,3 +3439,40 @@ a.nav-user-link:focus {
   .balance-row-mia td { box-shadow: none; }
   .balance-row-mia td:first-child { box-shadow: inset 3px 0 0 #2563eb; }
 }
+
+/* —— Revisión UX (dic 2026) —— */
+
+/* Navegación de mes: ← [selector] → en una sola fila, también en el móvil. */
+.cuadrante-mes-nav { flex-wrap: nowrap; }
+.cuadrante-mes-nav .cuadrante-mes-flecha {
+  min-width: 2.75rem; min-height: 2.5rem; padding: 0.4rem 0.6rem;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 1.1rem; line-height: 1;
+}
+.cuadrante-mes-nav .cuadrante-mes-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Inicio: los accesos en tono claro; el primario de cada bloque sigue destacando. */
+.modulo-rol-seccion .btn-secondary { background: #fff; color: #1e3a5f; box-shadow: inset 0 0 0 1px #cbd5e1; }
+.modulo-rol-seccion .btn-secondary:hover { background: #eff6ff; color: #1e3a8a; box-shadow: inset 0 0 0 1px #93c5fd; }
+
+/* Botones con borde dibujado: mismo alto que los rellenos. */
+.btn-volver, .btn-outline-danger { border: none; }
+
+@media (max-width: 768px) {
+  .cuadrante-mes-nav { flex-direction: row; align-items: center; gap: 0.4rem; }
+  .cuadrante-mes-nav .form-control { flex: 1 1 auto; width: auto; min-width: 0; }
+  .cuadrante-mes-nav .cuadrante-mes-flecha { flex: 0 0 auto; min-height: 2.75rem; }
+
+  /* Volver: no ocupa una franja oscura a lo ancho; queda como enlace claro. */
+  .btn-volver { min-height: 2.5rem; }
+}
+/* Móvil: barra superior en una sola fila (escudo · usuario · avisos/Inicio/Salir). */
+@media (max-width: 768px) {
+  .navbar { flex-direction: row; align-items: center; flex-wrap: nowrap; gap: 0.4rem; padding: 0.5rem 0.6rem; }
+  .navbar-top { width: auto; flex: 1 1 auto; min-width: 0; min-height: 0; }
+  .navbar-nav, .navbar-nav-minimal { width: auto; flex: 0 0 auto; gap: 0.3rem; padding-bottom: 0; }
+  .navbar-nav-minimal .nav-link, .navbar-nav-minimal .nav-link-logout { padding: 0.35rem 0.6rem; }
+}
+@media (max-width: 350px) {
+  .nav-rol-badge { display: none; }
+}

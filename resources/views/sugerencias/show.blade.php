@@ -22,7 +22,7 @@
                 <form method="POST" action="{{ route('sugerencias.destroy', $s->id) }}">@csrf<button class="btn btn-danger" type="submit" onclick="return confirm('¿Retirar esta sugerencia del buzón?')">Eliminar</button></form>
             </div>
         @endif
-        <p style="margin-top:1rem"><a href="{{ route('sugerencias.index') }}" class="btn btn-secondary">Volver</a></p>
+        <p style="margin-top:1rem"><a href="{{ route('sugerencias.index') }}" class="btn btn-volver">← Volver</a></p>
     </div></div>
 </div>
 @endsection

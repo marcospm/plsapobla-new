@@ -6,7 +6,7 @@
 <div class="container">
     <div class="d-flex justify-content-between mb-4 page-actions">
         <div><h1>Configuración web</h1><p class="text-muted">Contenido de la página pública (la que ve cualquiera sin iniciar sesión).</p></div>
-        <div class="d-flex gap-2"><a href="{{ route('web.home') }}" target="_blank" class="btn btn-secondary">Ver web</a><a href="{{ route('dashboard') }}" class="btn btn-secondary">Volver</a></div>
+        <div class="d-flex gap-2"><a href="{{ route('web.home') }}" target="_blank" class="btn btn-secondary">Ver web</a><a href="{{ route('dashboard') }}" class="btn btn-volver">← Volver</a></div>
     </div>
     <form method="POST" action="{{ route('web.update') }}" class="card"><div class="card-body">
         @csrf

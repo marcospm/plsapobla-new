@@ -9,7 +9,7 @@
             <h1>Hojas de horas extra</h1>
             <p class="text-muted">Las enviadas por el plantel. Márcalas de una en una cuando ya las hayas tramitado.</p>
         </div>
-        <a href="{{ route('turnos-extra.index') }}" class="btn btn-secondary">Volver</a>
+        <a href="{{ route('turnos-extra.index') }}" class="btn btn-volver">← Volver</a>
     </div>
     <div class="d-flex gap-2 mb-3">
         <a class="btn btn-sm {{ $estado === 'enviada' ? 'btn-primary' : 'btn-secondary' }}" href="{{ route('hojas.pendientes') }}">Pendientes</a>

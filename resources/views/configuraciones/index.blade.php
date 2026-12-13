@@ -33,7 +33,7 @@
             <button type="button" class="btn btn-secondary" id="btn-restaurar">Restaurar valores por defecto</button>
             <button type="button" class="btn btn-secondary" id="btn-cfg-abrir">Abrir todas</button>
             <button type="button" class="btn btn-secondary" id="btn-cfg-cerrar">Cerrar todas</button>
-            <a href="{{ route('dashboard') }}" class="btn btn-secondary">Volver</a>
+            <a href="{{ route('dashboard') }}" class="btn btn-volver">← Volver</a>
         </div>
 
         {{-- Menú del inicio --}}
@@ -318,7 +318,7 @@
 
         <div class="form-actions">
             <button type="submit" class="btn btn-admin">Guardar configuraciones</button>
-            <a href="{{ route('dashboard') }}" class="btn btn-secondary">Volver</a>
+            <a href="{{ route('dashboard') }}" class="btn btn-volver">← Volver</a>
         </div>
     </form>
     <form method="POST" action="{{ route('configuraciones.probarTelegram') }}" id="form-tg-grupo">@csrf</form>

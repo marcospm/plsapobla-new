@@ -9,7 +9,7 @@
             <h1>Mi perfil</h1>
             <p class="text-muted">Puedes actualizar tu chat de Telegram, tu fecha de antigüedad y tu contraseña.</p>
         </div>
-        <a href="{{ route('dashboard') }}" class="btn btn-secondary">Volver</a>
+        <a href="{{ route('dashboard') }}" class="btn btn-volver">← Volver</a>
     </div>
 
     <div class="card mb-4"><div class="card-body">

@@ -11,7 +11,7 @@
         </div>
         <div class="d-flex gap-2">
             @if ($gestiona)<button type="button" class="btn btn-primary" onclick="var d=document.getElementById('os-nueva');d.hidden=!d.hidden;if(!d.hidden)d.querySelector('input').focus()">Colgar PDF</button>@endif
-            <a href="{{ route('dashboard') }}" class="btn btn-secondary">Volver</a>
+            <a href="{{ route('dashboard') }}" class="btn btn-volver">← Volver</a>
         </div>
     </div>
     @if ($gestiona)

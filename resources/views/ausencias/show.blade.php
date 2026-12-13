@@ -88,7 +88,7 @@
             @endif
             @if ($puedeCancelar)
                 <details class="accion-motivo">
-                    <summary class="btn btn-secondary">{{ $aprobada ? 'Deshacer' : 'Eliminar solicitud' }}</summary>
+                    <summary class="btn btn-outline-danger">{{ $aprobada ? 'Deshacer' : 'Eliminar solicitud' }}</summary>
                     <form method="POST" action="{{ route($ruta.'.cancelar', $s->id) }}" class="card" style="margin-top:0.5rem"
                           onsubmit="return confirm(@js($aprobada ? $cfg['confirmarCancelarAprobada'] : '¿Eliminar esta solicitud?'))"><div class="card-body">
                         @csrf
@@ -98,7 +98,7 @@
                     </div></form>
                 </details>
             @endif
-            <a href="{{ route($ruta.'.index') }}" class="btn btn-secondary">Volver</a>
+            <a href="{{ route($ruta.'.index') }}" class="btn btn-volver">← Volver</a>
         </div>
     </div></div>
 </div>

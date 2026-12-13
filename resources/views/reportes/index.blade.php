@@ -9,7 +9,7 @@
             <h1>Reportes</h1>
             <p class="text-muted">Informes con filtros por fechas y exportación/impresión. Todos ven los mismos datos de plantilla.</p>
         </div>
-        <a href="{{ route('dashboard') }}" class="btn btn-secondary">Volver</a>
+        <a href="{{ route('dashboard') }}" class="btn btn-volver">← Volver</a>
     </div>
     <div class="modulos-grid" style="display:grid;gap:1rem;grid-template-columns:repeat(auto-fill,minmax(16rem,1fr))">
         @foreach ($tipos as $k => [$t, $d])

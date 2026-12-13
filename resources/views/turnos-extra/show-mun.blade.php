@@ -32,7 +32,7 @@
                 <form method="POST" action="{{ route('turnos-extra.accion', [$ref, 'apuntarse']) }}">@csrf<button class="btn btn-primary" type="submit">Apuntarme</button></form>
             @endif
         @endif
-        <a href="{{ route('turnos-extra.index') }}" class="btn btn-secondary">Volver</a>
+        <a href="{{ route('turnos-extra.index') }}" class="btn btn-volver">← Volver</a>
     </div>
 
     <div class="card mb-4"><div class="card-body">

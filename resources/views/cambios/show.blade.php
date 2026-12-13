@@ -65,10 +65,10 @@
             @if ($puedeCancelar)
                 <form method="POST" action="{{ route('cambios.cancelar', $s->id) }}"
                       onsubmit="return confirm(@js($s->estado === 'aprobada' ? '¿Deshacer el cambio? El cuadrante volverá a como estaba.' : '¿Eliminar esta solicitud?'))">
-                    @csrf<button class="btn btn-secondary" type="submit">{{ $s->estado === 'aprobada' ? 'Deshacer cambio' : 'Eliminar solicitud' }}</button>
+                    @csrf<button class="btn btn-outline-danger" type="submit">{{ $s->estado === 'aprobada' ? 'Deshacer cambio' : 'Eliminar solicitud' }}</button>
                 </form>
             @endif
-            <a href="{{ route('cambios.index') }}" class="btn btn-secondary">Volver</a>
+            <a href="{{ route('cambios.index') }}" class="btn btn-volver">← Volver</a>
         </div>
     </div></div>
 </div>

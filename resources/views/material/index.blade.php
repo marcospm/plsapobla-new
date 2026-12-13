@@ -15,7 +15,7 @@
     @if ($vista === 'mias')
         <div class="d-flex justify-content-between mb-4 page-actions">
             <div><h1>Peticiones de {{ $tipo }}</h1><p class="text-muted">Formulario online equivalente a la petició en paper.</p></div>
-            <a href="{{ route('dashboard') }}" class="btn btn-secondary">Volver</a>
+            <a href="{{ route('dashboard') }}" class="btn btn-volver">← Volver</a>
         </div>
     @elseif ($vista === 'pendientes')
         <h1>Pendientes de {{ $tipo }}</h1>

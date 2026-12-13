@@ -11,7 +11,7 @@
             <h1>Auditoría</h1>
             <p class="text-muted">Misma lista para impersonar y para los ajustes manuales del cuadrante. Cada fila guarda cuándo se hizo y el tipo de cambio.</p>
         </div>
-        <div class="d-flex gap-2" style="flex-wrap:wrap"><a href="{{ route('auditoria', ['accion' => 'error_app']) }}" class="btn btn-secondary">Ver errores de la app</a><a href="{{ route('dashboard') }}" class="btn btn-secondary">Volver</a></div>
+        <div class="d-flex gap-2" style="flex-wrap:wrap"><a href="{{ route('auditoria', ['accion' => 'error_app']) }}" class="btn btn-secondary">Ver errores de la app</a><a href="{{ route('dashboard') }}" class="btn btn-volver">← Volver</a></div>
     </div>
     <div class="alert alert-info">Este listado es de solo lectura. No se puede editar ni borrar desde la aplicación. Para eliminar una fila hay que hacerlo directamente en la base de datos.</div>
     <form method="GET" class="card mb-3"><div class="card-body"><div class="balance-toolbar">

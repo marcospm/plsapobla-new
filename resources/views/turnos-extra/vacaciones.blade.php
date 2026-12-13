@@ -9,7 +9,7 @@
             <h1>Turnos extra para cubrir vacaciones</h1>
             <p class="text-muted">Un turno sugerido por cada servicio de vacaciones aprobado. No mira la dotación mínima: publica solo los que haga falta cubrir.</p>
         </div>
-        <a href="{{ route('turnos-extra.index') }}" class="btn btn-secondary">Volver</a>
+        <a href="{{ route('turnos-extra.index') }}" class="btn btn-volver">← Volver</a>
     </div>
     <form method="GET" class="d-flex gap-2 mb-4" style="flex-wrap:wrap;align-items:flex-end">
         <div class="form-group"><label class="form-label">Desde</label><input class="form-control" type="date" name="desde" value="{{ $desde }}" required></div>
