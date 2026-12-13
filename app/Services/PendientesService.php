@@ -3,12 +3,38 @@
 namespace App\Services;
 
 use App\Models\Policia;
+use App\Support\AppState;
 use App\Support\Fechas;
 use Illuminate\Support\Facades\DB;
 
 /** Lo que espera una respuesta del usuario (pendientesService.js). */
 class PendientesService
 {
+    /** Tipo de pendiente => módulo del menú del inicio que lo contiene. */
+    public const MODULO_DE_TIPO = ['ap' => 'ap', 'bajas' => 'bajas', 'compensacion' => 'compensacion', 'vacaciones' => 'vacaciones', 'cambios' => 'cambios',
+        'prolongacion' => 'prolongacion', 'turnos-especificos' => 'turnosEspecificos', 'vestuario' => 'vestuario', 'armamento' => 'armamento',
+        'sugerencias' => 'sugerencias', 'hojasHorasExtra' => 'hojasHorasExtra'];
+
+    /**
+     * Pendientes que el usuario puede abrir: los de un módulo apagado no se enseñan, salvo al admin.
+     *
+     * @return list<array{tipo: string, titulo: string, detalle: string, url: string, id?: int, acciones?: list<string>}>
+     */
+    public function visibles(Policia $u): array
+    {
+        $items = rescue(fn () => $this->items($u), [], true);
+        if ($u->isAdmin()) {
+            return $items;
+        }
+        $state = app(AppState::class);
+
+        return array_values(array_filter($items, function ($p) use ($state) {
+            $modulo = self::MODULO_DE_TIPO[$p['tipo']] ?? '';
+
+            return ! isset(AppState::MODULOS[$modulo]) || $state->moduloVisible($modulo);
+        }));
+    }
+
     public function items(Policia $u): array
     {
         $nums = Policia::pluck('numero_interno', 'id');
@@ -16,9 +42,9 @@ class PendientesService
         $cambios = app(CambioTurnoService::class);
         foreach (DB::table(CambioTurnoService::TABLA)->whereIn('estado', ['pendiente_destinatario', 'pendiente_aprobaciones'])->orderBy('id')->get() as $s) {
             if ($s->estado === 'pendiente_destinatario' && $cambios->puedeAceptar($s, $u)) {
-                $out[] = ['tipo' => 'cambios', 'titulo' => 'Cambio de turno por responder', 'detalle' => 'Nº '.($nums[$s->solicitante_id] ?? '?').' · '.Fechas::corta($s->fecha_solicitante), 'url' => route('cambios.show', $s->id)];
+                $out[] = ['tipo' => 'cambios', 'titulo' => 'Cambio de turno por responder', 'detalle' => 'Nº '.($nums[$s->solicitante_id] ?? '?').' · '.Fechas::corta($s->fecha_solicitante), 'url' => route('cambios.show', $s->id), 'id' => (int) $s->id, 'acciones' => ['aceptar', 'rechazar']];
             } elseif ($s->estado === 'pendiente_aprobaciones' && $cambios->puedeAprobar($s, $u)) {
-                $out[] = ['tipo' => 'cambios', 'titulo' => 'Cambio de turno por aprobar', 'detalle' => 'Nº '.($nums[$s->solicitante_id] ?? '?').' ↔ Nº '.($nums[$s->destinatario_id] ?? '?'), 'url' => route('cambios.show', $s->id)];
+                $out[] = ['tipo' => 'cambios', 'titulo' => 'Cambio de turno por aprobar', 'detalle' => 'Nº '.($nums[$s->solicitante_id] ?? '?').' ↔ Nº '.($nums[$s->destinatario_id] ?? '?'), 'url' => route('cambios.show', $s->id), 'id' => (int) $s->id, 'acciones' => ['aprobar', 'rechazar']];
             }
         }
         $aus = ['ap' => [ApService::class, 'AP por aprobar', 'fecha'], 'compensacion' => [CompensacionService::class, 'Compensación por aprobar', 'fecha'],
@@ -27,7 +53,7 @@ class PendientesService
             $svc = app($cls);
             foreach (DB::table($cls::TABLA)->where('estado', 'pendiente_aprobacion')->where('solicitante_id', '!=', $u->id)->orderBy($col)->get() as $s) {
                 if ($svc->puedeAprobar($s, $u)) {
-                    $out[] = ['tipo' => $ruta, 'titulo' => $titulo, 'detalle' => 'Nº '.($nums[$s->solicitante_id] ?? '?').' · '.Fechas::corta($s->{$col}), 'url' => route("{$ruta}.show", $s->id)];
+                    $out[] = ['tipo' => $ruta, 'titulo' => $titulo, 'detalle' => 'Nº '.($nums[$s->solicitante_id] ?? '?').' · '.Fechas::corta($s->{$col}), 'url' => route("{$ruta}.show", $s->id), 'id' => (int) $s->id, 'acciones' => ['aprobar', 'rechazar']];
                 }
             }
         }
@@ -35,7 +61,7 @@ class PendientesService
             $svc = app($cls);
             foreach (DB::table($cls::TABLA)->where('estado', 'pendiente_aprobacion')->where('solicitante_id', '!=', $u->id)->orderBy('fecha')->get() as $s) {
                 if ($svc->puedeAprobar($s, $u)) {
-                    $out[] = ['tipo' => $ruta, 'titulo' => $titulo, 'detalle' => 'Nº '.($nums[$s->solicitante_id] ?? '?').' · '.Fechas::corta($s->fecha), 'url' => route("{$ruta}.show", $s->id)];
+                    $out[] = ['tipo' => $ruta, 'titulo' => $titulo, 'detalle' => 'Nº '.($nums[$s->solicitante_id] ?? '?').' · '.Fechas::corta($s->fecha), 'url' => route("{$ruta}.show", $s->id), 'id' => (int) $s->id, 'acciones' => ['aprobar', 'rechazar']];
                 }
             }
         }
@@ -45,7 +71,7 @@ class PendientesService
                 continue;
             }
             foreach (DB::table(MaterialService::TIPOS[$tipo]['tabla'])->where('estado', 'pendiente_aprobacion')->where('solicitante_id', '!=', $u->id)->orderBy('fecha')->get() as $s) {
-                $out[] = ['tipo' => $tipo, 'titulo' => $titulo, 'detalle' => 'Nº '.($nums[$s->solicitante_id] ?? '?').' · '.Fechas::corta($s->fecha), 'url' => route('material.show', [$tipo, $s->id])];
+                $out[] = ['tipo' => $tipo, 'titulo' => $titulo, 'detalle' => 'Nº '.($nums[$s->solicitante_id] ?? '?').' · '.Fechas::corta($s->fecha), 'url' => route('material.show', [$tipo, $s->id]), 'id' => (int) $s->id, 'acciones' => ['aprobar', 'rechazar']];
             }
         }
         $sug = app(SugerenciaService::class);

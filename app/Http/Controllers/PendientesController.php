@@ -1,0 +1,72 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Services\ApService;
+use App\Services\BajaService;
+use App\Services\CambioTurnoService;
+use App\Services\CompensacionService;
+use App\Services\MaterialService;
+use App\Services\PendientesService;
+use App\Services\ProlongacionService;
+use App\Services\TurnoEspecificoService;
+use App\Services\VacacionesService;
+use App\Support\AppState;
+use Illuminate\Http\Request;
+
+/**
+ * Bandeja de pendientes: todo lo que espera respuesta del usuario en una lista, con aprobar y
+ * rechazar sin abrir cada solicitud. Los permisos los comprueba cada servicio, igual que en su pantalla.
+ */
+class PendientesController extends Controller
+{
+    /** Títulos de los grupos de la bandeja, en este orden. */
+    public const GRUPOS = [
+        'cambios' => 'Cambios de turno', 'ap' => 'Asuntos propios', 'vacaciones' => 'Vacaciones', 'compensacion' => 'Compensación',
+        'bajas' => 'Bajas', 'prolongacion' => 'Prolongaciones', 'turnos-especificos' => 'Turnos específicos',
+        'vestuario' => 'Vestuario', 'armamento' => 'Armamento', 'hojasHorasExtra' => 'Hojas de horas extra', 'sugerencias' => 'Sugerencias',
+    ];
+
+    public function index(Request $request, PendientesService $pendientes)
+    {
+        $porTipo = collect($pendientes->visibles($request->user()))->groupBy('tipo');
+        $grupos = collect(self::GRUPOS)->filter(fn ($t, $tipo) => $porTipo->has($tipo))
+            ->map(fn ($titulo, $tipo) => ['titulo' => $titulo, 'items' => $porTipo[$tipo]->all()]);
+
+        return view('pendientes.index', ['grupos' => $grupos, 'total' => $porTipo->flatten(1)->count()]);
+    }
+
+    public function resolver(Request $request, string $tipo, int $id, string $accion)
+    {
+        $u = $request->user();
+        // Igual que el middleware «modulo»: un módulo apagado solo lo usa el admin.
+        $modulo = PendientesService::MODULO_DE_TIPO[$tipo] ?? abort(404);
+        abort_unless($u->isAdmin() || ! isset(AppState::MODULOS[$modulo]) || app(AppState::class)->moduloVisible($modulo), 403);
+        $motivo = trim((string) $request->input('motivo', ''));
+        $ausencias = ['ap' => ApService::class, 'compensacion' => CompensacionService::class, 'bajas' => BajaService::class, 'vacaciones' => VacacionesService::class];
+
+        /** @var array<string, array{0: \Closure(): mixed, 1: string}> $acciones «tipo.acción» => [qué hace, mensaje] */
+        $acciones = [
+            'cambios.aceptar' => [fn () => app(CambioTurnoService::class)->aceptar($u, $id), 'Has aceptado el cambio.'],
+            'cambios.aprobar' => [fn () => app(CambioTurnoService::class)->aprobar($u, $id), 'Cambio aprobado y aplicado en el cuadrante.'],
+            'cambios.rechazar' => [fn () => app(CambioTurnoService::class)->rechazar($u, $id, $motivo), 'Cambio rechazado.'],
+            'prolongacion.aprobar' => [fn () => app(ProlongacionService::class)->aprobar($u, $id, true), 'Prolongación aprobada.'],
+            'prolongacion.rechazar' => [fn () => app(ProlongacionService::class)->rechazar($u, $id, $motivo), 'Prolongación rechazada.'],
+            'turnos-especificos.aprobar' => [fn () => app(TurnoEspecificoService::class)->aprobar($u, $id, true, null), 'Turno específico aprobado.'],
+            'turnos-especificos.rechazar' => [fn () => app(TurnoEspecificoService::class)->rechazar($u, $id, $motivo), 'Turno específico rechazado.'],
+        ];
+        foreach ($ausencias as $clave => $servicio) {
+            $acciones["{$clave}.aprobar"] = [fn () => app($servicio)->aprobar($u, $id), 'Solicitud aprobada.'];
+            $acciones["{$clave}.rechazar"] = [fn () => app($servicio)->rechazar($u, $id, $motivo), 'Solicitud rechazada.'];
+        }
+        foreach (['vestuario', 'armamento'] as $material) {
+            $acciones["{$material}.aprobar"] = [fn () => app(MaterialService::class)->resolver($material, $u, $id, true, null), 'Petición aprobada.'];
+            $acciones["{$material}.rechazar"] = [fn () => app(MaterialService::class)->resolver($material, $u, $id, false, $motivo), 'Petición rechazada.'];
+        }
+
+        [$hacer, $mensaje] = $acciones["{$tipo}.{$accion}"] ?? abort(404);
+        $hacer();
+
+        return redirect()->route('pendientes.index')->with('status', $mensaje);
+    }
+}

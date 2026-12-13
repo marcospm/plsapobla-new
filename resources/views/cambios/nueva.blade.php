@@ -12,7 +12,7 @@
             <h2 style="font-size:1.05rem;margin:0 0 0.75rem">Lo que cedes</h2>
             <div class="form-group">
                 <label class="form-label" for="c-fsol">Tu día</label>
-                <input class="form-control" type="date" id="c-fsol" name="fecha_solicitante" min="{{ $hoy }}" required value="{{ old('fecha_solicitante') }}">
+                <input class="form-control" type="date" id="c-fsol" name="fecha_solicitante" min="{{ $hoy }}" required value="{{ old('fecha_solicitante', $fechaInicial) }}">
             </div>
             <div class="form-group">
                 <label class="form-label" for="c-tsol">Tu turno ese día</label>

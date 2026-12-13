@@ -7,6 +7,7 @@ use App\Http\Middleware\Inactividad;
 use App\Models\Policia;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -22,6 +23,9 @@ class LoginController extends Controller
     private const MINUTOS_SEGUNDO_PASO = 5;
 
     private const FALLOS_SEGUNDO_PASO = 5;
+
+    /** Días que un navegador no vuelve a pedir el segundo paso tras pasarlo. */
+    private const DIAS_RECORDAR_DISPOSITIVO = 30;
 
     public function show(Request $request)
     {
@@ -58,6 +62,11 @@ class LoginController extends Controller
         $hash = (string) $policia->getAuthPassword();
         if ($hash === '' || ! password_verify($data['password'], $hash)) {
             throw $this->credencialesIncorrectas();
+        }
+
+        // Este navegador ya pasó el segundo paso con este agente hace menos de 30 días: entra directo.
+        if ((int) $request->cookie(self::cookieDispositivo($policia)) > time()) {
+            return $this->entrar($request, $policia);
         }
 
         // Segundo paso: antes de entrar hay que escribir el nº de cualquier agente activo.
@@ -105,6 +114,24 @@ class LoginController extends Controller
             throw ValidationException::withMessages(['numero_agente' => 'Ese número no corresponde a ningún agente activo.']);
         }
 
+        $request->session()->forget(self::PENDIENTE);
+
+        // Se recuerda el dispositivo (cookie cifrada, solo para este agente) para no volver a pedirlo en 30 días.
+        $hasta = time() + self::DIAS_RECORDAR_DISPOSITIVO * 86400;
+        Cookie::queue(self::cookieDispositivo($policia), (string) $hasta, self::DIAS_RECORDAR_DISPOSITIVO * 1440, null, null, null, true, false, 'lax');
+
+        return $this->entrar($request, $policia);
+    }
+
+    /** Nombre de la cookie que recuerda que este navegador ya pasó el segundo paso con el agente. */
+    private static function cookieDispositivo(Policia $policia): string
+    {
+        return 'login_verificado_'.$policia->id;
+    }
+
+    /** Abre la sesión y lleva al cuadrante propio (o a la página que se quería abrir). */
+    private function entrar(Request $request, Policia $policia)
+    {
         $request->session()->forget(self::PENDIENTE);
         Auth::login($policia);
         $request->session()->regenerate();

@@ -91,6 +91,18 @@ class Reglas
         return self::intEnRango($this->state->rules()['cuadrante']['minPoliciasTurno'] ?? null, 1, 50) ?? 3;
     }
 
+    /**
+     * Quién puede ajustar días del cuadrante a mano además del administrador.
+     *
+     * @return list<int>
+     */
+    public function ajustadoresCuadrante(): array
+    {
+        $ids = (array) ($this->state->rules()['cuadrante']['ajustadoresIds'] ?? []);
+
+        return array_values(array_unique(array_filter(array_map('intval', $ids), fn ($n) => $n > 0)));
+    }
+
     /** Minutos sin uso tras los que se cierra la sesión. */
     public function minutosInactividad(): int
     {

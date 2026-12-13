@@ -3,8 +3,10 @@
 namespace Tests\E2E;
 
 use App\Models\Policia;
+use App\Services\CuadranteAdminService;
 use App\Services\MapaService;
 use App\Services\MaterialService;
+use App\Support\Reglas;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 
@@ -45,12 +47,41 @@ class FlujosTest extends E2ETestCase
         $this->assertTrue(DB::table('app_policia_tutor')->where('policia_id', 4)->where('fecha_inicio', $trabajo)->where('fecha_fin', $trabajo)->exists());
         $this->assertSame(["trabajo:{$turno}"], $this->tiposDia(4, $trabajo));
         $this->como(1)->get("/cuadrantes/ajuste?policia=4&fecha={$trabajo}")->assertSee('Policía tutor 08:00–15:00');
+        $pt = $this->ultimo('app_policia_tutor');
+
+        // Un agente sin permiso no ajusta; marcado como «Responsable del cuadrante» en Configuraciones, sí.
+        $this->noPuedeVer(3, "/cuadrantes/ajuste?policia=4&fecha={$trabajo}");
+        $this->rechazado(3, "/cuadrantes/ajuste/tutor/{$pt->id}/quitar", ['fecha' => $trabajo]);
+        $this->guardarReglas(['cuadrante' => ['ajustadoresIds' => [3]]]);
+        $this->puedeVer(3, '/cuadrante?mes='.substr($trabajo, 0, 7))->assertSee(route('cuadrantes.ajuste', ['policia' => 4, 'fecha' => $trabajo]));
+        $this->noPuedeVer(3, '/cuadrantes');
+
+        // Quitar el policía tutor desde el ajuste: el periodo de tres días se parte y el día queda libre de PT.
+        DB::table('app_policia_tutor')->where('id', $pt->id)->update(['fecha_inicio' => $this->dia(89), 'fecha_fin' => $this->dia(91)]);
+        $medio = $this->dia(90);
+        $this->ok(3, "/cuadrantes/ajuste/tutor/{$pt->id}/quitar", ['fecha' => $medio]);
+        $periodos = DB::table('app_policia_tutor')->where('policia_id', 4)->orderBy('fecha_inicio')->get(['fecha_inicio', 'fecha_fin'])
+            ->map(fn ($r) => substr($r->fecha_inicio, 0, 10).'/'.substr($r->fecha_fin, 0, 10))->all();
+        $this->assertSame([$this->dia(89).'/'.$this->dia(89), $this->dia(91).'/'.$this->dia(91)], $periodos);
+        $this->ok(3, '/cuadrantes/ajuste', ['policia_id' => 4, 'fecha' => $libre, 'modo' => 'dia', 'motivo' => 'Responsable del cuadrante']);
+        $this->assertSame(['trabajo:dia'], $this->tiposDia(4, $libre));
+        // El controlador de «quitar» ya se usó arriba y guarda el estado de entonces: se deshace con un servicio nuevo.
+        $this->app->forgetScopedInstances();
+        app(CuadranteAdminService::class)->quitarAjuste(Policia::findOrFail(3), 4, $libre);
+        $this->assertSame(['libre'], $this->tiposDia(4, $libre));
+        DB::table('app_policia_tutor')->where('policia_id', 4)->delete();
+        $this->guardarReglas(['cuadrante' => ['ajustadoresIds' => null]]);
 
         $this->como(1)->get('/cuadrantes')->assertOk();
         foreach (['/cuadrante?mes='.$this->mes(30), '/cuadrante?mes='.$this->mes(30).'&mine=1', '/vista?mes='.$this->mes(30)] as $url) {
             $this->como(3)->get($url)->assertOk();
         }
         $this->get('/vista?mes='.$this->mes(30))->assertOk();
+
+        // Mi cuadrante: cada día se puede tocar y los accesos directos llevan la fecha puesta.
+        $this->puedeVer(3, '/cuadrante?mine=1&mes='.$this->mes(30))->assertSee('data-fecha="'.$this->mes(30).'-01"', false)->assertSee('Pedir AP');
+        $this->puedeVer(3, '/ap/nueva?fecha='.$this->dia(30))->assertSee('value="'.$this->dia(30).'"', false);
+        $this->puedeVer(3, '/cambios/nueva?fecha='.$this->dia(30))->assertSee('value="'.$this->dia(30).'"', false);
     }
 
     public function test_02_ap_crear_aprobar_rechazar_cancelar(): void
@@ -89,6 +120,33 @@ class FlujosTest extends E2ETestCase
         foreach (['/ap', "/ap/{$ap->id}", '/ap/nueva'] as $url) {
             $this->como(3)->get($url)->assertOk();
         }
+    }
+
+    public function test_02b_bandeja_de_pendientes(): void
+    {
+        [$f, $t] = $this->diaTrabajo(3, $this->dia(14));
+        $this->ok(3, '/ap', ['fecha' => $f, 'turno' => $t, 'motivo' => 'Bandeja']);
+        $ap = $this->ultimo('app_solicitudes_ap');
+        [$f2, $t2] = $this->diaTrabajo(4, $this->dia(20));
+        $this->ok(4, '/ap', ['fecha' => $f2, 'turno' => $t2, 'motivo' => 'Bandeja 2']);
+        $ap2 = $this->ultimo('app_solicitudes_ap');
+
+        // El responsable las ve en la bandeja con sus botones; un compañero no.
+        $this->puedeVer(2, '/pendientes')->assertSee('AP por aprobar')->assertSee(route('pendientes.resolver', ['ap', $ap->id, 'aprobar']), false);
+        $this->puedeVer(4, '/pendientes')->assertDontSee(route('pendientes.resolver', ['ap', $ap->id, 'aprobar']), false);
+        $this->rechazado(4, "/pendientes/ap/{$ap->id}/aprobar");
+
+        $this->ok(2, "/pendientes/ap/{$ap->id}/aprobar");
+        $this->assertSame('aprobada', DB::table('app_solicitudes_ap')->where('id', $ap->id)->value('estado'));
+        $this->assertSame(['ap:'.$t], $this->tiposDia(3, $f));
+
+        $this->rechazado(2, "/pendientes/ap/{$ap2->id}/rechazar", ['motivo' => '']);
+        $this->ok(2, "/pendientes/ap/{$ap2->id}/rechazar", ['motivo' => 'Falta personal']);
+        $this->assertSame('rechazada', DB::table('app_solicitudes_ap')->where('id', $ap2->id)->value('estado'));
+        $this->puedeVer(2, '/pendientes')->assertDontSee(route('pendientes.resolver', ['ap', $ap->id, 'aprobar']), false);
+
+        // Se deja como estaba para el resto de pruebas.
+        $this->ok(1, "/ap/{$ap->id}/cancelar", ['motivo' => 'Prueba de la bandeja']);
     }
 
     public function test_03_compensacion(): void
@@ -350,7 +408,19 @@ class FlujosTest extends E2ETestCase
         $this->get('/login')->assertSee('numero_agente', false);
         $this->post('/login/verificar', ['numero_agente' => '999'])->assertSessionHasErrors('numero_agente');
         $this->assertGuest();
-        $this->post('/login/verificar', ['numero_agente' => '102'])->assertRedirect();
+        $this->post('/login/verificar', ['numero_agente' => '102'])->assertRedirect()->assertCookie("login_verificado_{$p->id}");
+        $this->assertAuthenticatedAs($p->fresh());
+
+        // Con el dispositivo recordado ya no se pide el segundo paso; sin él, sí.
+        $this->post('/logout');
+        auth()->forgetGuards();
+        $this->withCookie("login_verificado_{$p->id}", (string) (time() + 3600))->post('/login', ['username' => '107', 'password' => 'nueva-clave-1'])->assertRedirect();
+        $this->assertAuthenticatedAs($p->fresh());
+        $this->post('/logout');
+        auth()->forgetGuards();
+        $this->withCookie("login_verificado_{$p->id}", (string) (time() - 10))->post('/login', ['username' => '107', 'password' => 'nueva-clave-1'])->assertRedirect(route('login'));
+        $this->assertGuest();
+        $this->post('/login/verificar', ['numero_agente' => '102']);
         $this->assertAuthenticatedAs($p->fresh());
 
         $this->ok(1, "/policias/{$p->id}", ['nombre' => 'Agente Nuevo Editado', 'username' => '107', 'numero_interno' => '107', 'categoria' => 'Policía', 'grupo' => 2, 'roles' => ['ROLE_POLICIA'], 'depende_de_id' => 2, 'activo' => 1]);
@@ -448,6 +518,25 @@ class FlujosTest extends E2ETestCase
         // Borrar el cuadrante de un agente.
         $this->ok(1, '/cuadrantes/eliminar', ['alcance' => 'agente', 'policia_id' => 7, 'confirmacion' => 'BORRAR']);
         $this->assertFalse(DB::table('app_cuadrantes')->where('policia_id', 7)->exists());
+    }
+
+    public function test_16c_migracion_da_permiso_de_cuadrante_al_62(): void
+    {
+        $migracion = require database_path('migrations/2026_12_13_182137_dar_permiso_ajustar_cuadrante_al_62.php');
+        $migracion->up(); // sin agente 62 no hace nada
+        $this->assertSame([], app(Reglas::class)->ajustadoresCuadrante());
+
+        DB::table('policias')->insert(['id' => 62, 'username' => '62', 'numero_interno' => '62', 'nombre' => 'David Uribe'] + array_diff_key((array) DB::table('policias')->find(7), ['id' => 0, 'username' => 0, 'numero_interno' => 0, 'nombre' => 0]));
+        $migracion->up();
+        $migracion->up(); // dos veces no lo duplica
+        $this->app->forgetScopedInstances();
+        $this->assertSame([62], app(Reglas::class)->ajustadoresCuadrante());
+        $this->puedeVer(62, '/cuadrantes/ajuste');
+
+        $migracion->down();
+        $this->app->forgetScopedInstances();
+        $this->assertSame([], app(Reglas::class)->ajustadoresCuadrante());
+        DB::table('policias')->where('id', 62)->delete();
     }
 
     public function test_17_ningun_error_en_el_log(): void

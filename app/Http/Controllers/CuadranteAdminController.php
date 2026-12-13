@@ -50,6 +50,7 @@ class CuadranteAdminController extends Controller
 
     public function ajuste(Request $request)
     {
+        abort_unless(CuadranteAdminService::puedeAjustar($request->user()), 403);
         $pid = (int) $request->query('policia');
         $f = (string) $request->query('fecha', Fechas::hoy());
         $p = $pid ? Policia::find($pid) : null;
@@ -66,6 +67,7 @@ class CuadranteAdminController extends Controller
 
     public function aplicarAjuste(Request $request, PoliciaTutorService $tutor)
     {
+        abort_unless(CuadranteAdminService::puedeAjustar($request->user()), 403);
         $d = $request->validate(['policia_id' => ['required', 'integer'], 'fecha' => ['required', 'date_format:Y-m-d'], 'modo' => ['required', 'string'], 'motivo' => ['nullable', 'string', 'max:300']]);
         $volver = redirect()->route('cuadrantes.ajuste', ['policia' => $d['policia_id'], 'fecha' => $d['fecha']]);
 
@@ -96,9 +98,21 @@ class CuadranteAdminController extends Controller
 
     public function quitarAjuste(Request $request)
     {
+        abort_unless(CuadranteAdminService::puedeAjustar($request->user()), 403);
         $d = $request->validate(['policia_id' => ['required', 'integer'], 'fecha' => ['required', 'date_format:Y-m-d']]);
         $this->svc->quitarAjuste($request->user(), (int) $d['policia_id'], $d['fecha']);
 
         return redirect()->route('cuadrantes.ajuste', ['policia' => $d['policia_id'], 'fecha' => $d['fecha']])->with('status', 'Ajuste quitado: el día vuelve a como estaba.');
+    }
+
+    /** Quita el policía tutor solo de ese día (si el periodo es más largo, el resto se conserva). */
+    public function quitarTutor(Request $request, int $periodo, PoliciaTutorService $tutor)
+    {
+        abort_unless(CuadranteAdminService::puedeAjustar($request->user()), 403);
+        $d = $request->validate(['fecha' => ['required', 'date_format:Y-m-d']]);
+        $pid = (int) (DB::table('app_policia_tutor')->where('id', $periodo)->value('policia_id') ?? abort(404));
+        $tutor->quitarDia($request->user(), $periodo, $d['fecha']);
+
+        return redirect()->route('cuadrantes.ajuste', ['policia' => $pid, 'fecha' => $d['fecha']])->with('status', 'Policía tutor quitado de ese día: vuelve a contar su turno.');
     }
 }

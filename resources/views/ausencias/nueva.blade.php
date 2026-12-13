@@ -20,17 +20,17 @@
                 <div class="form-group">
                     <label class="form-label" for="f-inicio">Fecha de inicio</label>
                     <input class="form-control" type="date" name="fecha_inicio" id="f-inicio" required @unless($s) min="{{ $hoy }}" @endunless
-                           value="{{ old('fecha_inicio', $s ? substr($s->fecha_inicio, 0, 10) : '') }}">
+                           value="{{ old('fecha_inicio', $s ? substr($s->fecha_inicio, 0, 10) : ($fechaInicial ?? '')) }}">
                 </div>
                 <div class="form-group">
                     <label class="form-label" for="f-fin">Fecha de fin</label>
                     <input class="form-control" type="date" name="fecha_fin" id="f-fin" required
-                           value="{{ old('fecha_fin', $s ? substr($s->fecha_fin, 0, 10) : '') }}">
+                           value="{{ old('fecha_fin', $s ? substr($s->fecha_fin, 0, 10) : ($fechaInicial ?? '')) }}">
                 </div>
             @else
                 <div class="form-group">
                     <label class="form-label" for="f-fecha">Fecha</label>
-                    <input class="form-control" type="date" name="fecha" id="f-fecha" required min="{{ $hoy }}" @if (! empty($cfg['fechaMax'])) max="{{ $cfg['fechaMax'] }}" @endif value="{{ old('fecha') }}">
+                    <input class="form-control" type="date" name="fecha" id="f-fecha" required min="{{ $hoy }}" @if (! empty($cfg['fechaMax'])) max="{{ $cfg['fechaMax'] }}" @endif value="{{ old('fecha', $fechaInicial ?? '') }}">
                     <p class="form-help" id="f-fecha-dia"></p>
                 </div>
                 <div class="form-group">

@@ -18,6 +18,7 @@ use App\Http\Controllers\MapaController;
 use App\Http\Controllers\MaterialController;
 use App\Http\Controllers\NotificacionController;
 use App\Http\Controllers\OrdenServicioController;
+use App\Http\Controllers\PendientesController;
 use App\Http\Controllers\PerfilController;
 use App\Http\Controllers\PoliciaAdminController;
 use App\Http\Controllers\PrioridadController;
@@ -79,6 +80,11 @@ Route::middleware('auth')->group(function () {
         Route::post('/{id}', 'update')->whereNumber('id')->name('update');
         Route::post('/{id}/eliminar', 'destroy')->whereNumber('id')->name('destroy');
     });
+
+    // Bandeja de pendientes: aprobar y rechazar desde una sola lista
+    Route::get('/pendientes', [PendientesController::class, 'index'])->name('pendientes.index');
+    Route::post('/pendientes/{tipo}/{id}/{accion}', [PendientesController::class, 'resolver'])->whereNumber('id')
+        ->where(['tipo' => '[a-z-]+', 'accion' => 'aprobar|rechazar|aceptar'])->middleware('throttle:60,1')->name('pendientes.resolver');
 
     // Notificaciones
     Route::get('/notificaciones', [NotificacionController::class, 'index'])->name('notificaciones');
@@ -262,9 +268,13 @@ Route::middleware('auth')->group(function () {
         Route::get('/', 'index')->name('admin');
         Route::post('/generar', 'generar')->name('generar');
         Route::post('/eliminar', 'eliminar')->name('eliminar');
-        Route::get('/ajuste', 'ajuste')->name('ajuste');
-        Route::post('/ajuste', 'aplicarAjuste')->name('aplicarAjuste');
-        Route::post('/ajuste/quitar', 'quitarAjuste')->name('quitarAjuste');
+    });
+    // Ajustar días a mano: admin y responsables del cuadrante (lo comprueba el controlador).
+    Route::prefix('cuadrantes/ajuste')->name('cuadrantes.')->controller(CuadranteAdminController::class)->group(function () {
+        Route::get('/', 'ajuste')->name('ajuste');
+        Route::post('/', 'aplicarAjuste')->name('aplicarAjuste');
+        Route::post('/quitar', 'quitarAjuste')->name('quitarAjuste');
+        Route::post('/tutor/{periodo}/quitar', 'quitarTutor')->whereNumber('periodo')->name('quitarTutor');
     });
 
     // Configuraciones (solo admin)

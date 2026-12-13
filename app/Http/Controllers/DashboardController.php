@@ -47,15 +47,9 @@ class DashboardController extends Controller
         $admin = $user->isAdmin();
         $supervisor = $user->isSupervisor();
 
-        $pendientes = rescue(fn () => app(PendientesService::class)->items($user), [], true);
-        $claveTipo = ['ap' => 'ap', 'bajas' => 'bajas', 'compensacion' => 'compensacion', 'vacaciones' => 'vacaciones', 'cambios' => 'cambios',
-            'prolongacion' => 'prolongacion', 'turnosEspecificos' => 'turnos-especificos', 'vestuario' => 'vestuario', 'armamento' => 'armamento',
-            'sugerencias' => 'sugerencias', 'hojasHorasExtra' => 'hojasHorasExtra'];
         // Un módulo desactivado no se puede abrir (ModuloActivo): sus pendientes no se enseñan, salvo al admin.
-        if (! $admin) {
-            $moduloDe = array_flip($claveTipo);
-            $pendientes = array_values(array_filter($pendientes, fn ($p) => ! isset(AppState::MODULOS[$moduloDe[$p['tipo']] ?? '']) || $state->moduloVisible($moduloDe[$p['tipo']])));
-        }
+        $pendientes = app(PendientesService::class)->visibles($user);
+        $claveTipo = array_flip(PendientesService::MODULO_DE_TIPO);
         $porTipo = collect($pendientes)->countBy('tipo')->all();
         // El menú de gestión se ve siempre al admin: ocultarlo le dejaría sin acceso. Al supervisor, el
         // historial solo si está encendido (y Cambios de turno también, porque la ruta cuelga de ese módulo).

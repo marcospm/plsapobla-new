@@ -77,9 +77,13 @@ abstract class AusenciaController extends Controller
         ]);
     }
 
-    public function create()
+    public function create(Request $request)
     {
-        return view('ausencias.nueva', ['cfg' => $this->cfg(), 'hoy' => Fechas::hoy(), 's' => null]);
+        // ?fecha=AAAA-MM-DD (p. ej. desde un día de «Mi cuadrante») deja la fecha puesta.
+        $fecha = (string) $request->query('fecha', '');
+
+        return view('ausencias.nueva', ['cfg' => $this->cfg(), 'hoy' => Fechas::hoy(), 's' => null,
+            'fechaInicial' => preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha) ? $fecha : '']);
     }
 
     /** Turnos de trabajo del día y avisos de conflicto (formulario de nueva solicitud). */

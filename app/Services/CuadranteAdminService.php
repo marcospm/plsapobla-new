@@ -8,6 +8,7 @@ use App\Support\Ausencias;
 use App\Support\Bloqueo;
 use App\Support\ComoUsuario;
 use App\Support\ErrorNegocio;
+use App\Support\Reglas;
 use DateTimeImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -35,6 +36,20 @@ class CuadranteAdminService
     {
         if (! $u->isAdmin()) {
             throw new ErrorNegocio('Solo el administrador puede gestionar los cuadrantes.');
+        }
+    }
+
+    /** Ajustar días a mano: el admin y los «Responsables del cuadrante» de Configuraciones. */
+    public static function puedeAjustar(?Policia $u): bool
+    {
+        return $u !== null && ! $u->eliminado
+            && ($u->isAdmin() || in_array((int) $u->id, app(Reglas::class)->ajustadoresCuadrante(), true));
+    }
+
+    private function assertAjustar(Policia $u): void
+    {
+        if (! self::puedeAjustar($u)) {
+            throw new ErrorNegocio('No tienes permiso para ajustar días del cuadrante.');
         }
     }
 
@@ -312,7 +327,7 @@ class CuadranteAdminService
 
     public function aplicarAjuste(Policia $u, int $pid, string $f, string $modo, ?string $motivo, bool $sinCupo): void
     {
-        $this->assertAdmin($u);
+        $this->assertAjustar($u);
         $f = self::fecha($f, 'Fecha no válida.');
         $nuevas = self::filas($modo);
         $p = Policia::find($pid);
@@ -351,7 +366,7 @@ class CuadranteAdminService
     /** Devuelve el día a como estaba antes del primer ajuste manual. */
     public function quitarAjuste(Policia $u, int $pid, string $f): void
     {
-        $this->assertAdmin($u);
+        $this->assertAjustar($u);
         $f = self::fecha($f, 'Fecha no válida.');
         $aj = $this->state->meta()['ajustesManuales']["{$pid}|{$f}"] ?? throw new ErrorNegocio('Ese día no tiene un ajuste manual.');
         ComoUsuario::run($u, function () use ($pid, $f, $aj) {

@@ -4,7 +4,6 @@
 
 @php
     $uid = (int) $user->id;
-    $esAdmin = $user->isAdmin();
     $hayGrupo = collect($vista['filas'])->contains(fn ($f) => $f['grupoId'] !== null);
     $ultimoGrupo = false;
 @endphp
@@ -81,13 +80,15 @@
                                 @if (! preg_match('/\bcelda-(libre|vacia|vacaciones|baja|ap|compensacion)\b/', $celda['clase'])) data-trabaja="1" @endif
                                 class="col-celda {{ $celda['clase'] }}{{ count($celda['partes'] ?? []) > 1 ? ' is-combo' : '' }}{{ ! empty($celda['manual']) ? ' celda-ajuste-manual' : '' }}"
                                 @if ($estilo = \App\Support\CuadranteMensual::estiloCombo($celda)) style="{{ $estilo }}" @endif
-                                title="{{ $celda['title'] }}">@if ($esAdmin)<a href="{{ route('cuadrantes.ajuste', ['policia' => $fila['policiaId'], 'fecha' => $col['fecha']]) }}" style="color:inherit;text-decoration:none;display:block">{{ $celda['codigo'] }}</a>@else{{ $celda['codigo'] }}@endif</td>
+                                title="{{ $celda['title'] }}">@if ($puedeAjustar)<a href="{{ route('cuadrantes.ajuste', ['policia' => $fila['policiaId'], 'fecha' => $col['fecha']]) }}" style="color:inherit;text-decoration:none;display:block">{{ $celda['codigo'] }}</a>@else{{ $celda['codigo'] }}@endif</td>
                         @endif
                     @endforeach
                 </tr>
             @empty
                 <tr><td colspan="{{ $vista['daysInMonth'] + 1 }}">Sin datos este mes.</td></tr>
             @endforelse
+
+            <tr id="cuad-nadie" style="display:none"><td colspan="{{ $vista['daysInMonth'] + 1 }}" class="text-muted">Nadie de servicio este día.</td></tr>
 
             @if (count($vista['caps']))
                 <tr class="fila-grupo fila-cap" data-grupo="cap">
@@ -132,19 +133,26 @@
                 if (el.classList.contains('dia-toggle-btn')) return;
                 el.style.display = !activo || el.getAttribute('data-day') === activo ? '' : 'none';
             });
-            var cabecera = null, alguno = false;
+            var cabecera = null, alguno = false, nadie = true;
             var cerrar = function () { if (cabecera) cabecera.style.display = !activo || alguno ? '' : 'none'; };
             tabla.querySelectorAll('tbody tr').forEach(function (tr) {
                 if (tr.classList.contains('fila-grupo')) { cerrar(); cabecera = tr; alguno = false; return; }
                 if (!tr.hasAttribute('data-policia')) return;
                 var trabaja = !activo || !!tr.querySelector('td[data-day="' + activo + '"][data-trabaja]');
                 tr.style.display = trabaja ? '' : 'none';
-                if (trabaja) alguno = true;
+                if (trabaja) { alguno = true; nadie = false; }
             });
             cerrar();
+            document.getElementById('cuad-nadie').style.display = activo && nadie ? '' : 'none';
             tabla.classList.toggle('is-dia-filtrado', !!activo);
         });
     });
+    // Se abre ya filtrado: en el día de ?dia= (p. ej. desde «Mi cuadrante») o, en el móvil, en el de hoy.
+    var pedido = new URLSearchParams(location.search).get('dia');
+    var hoy = tabla.querySelector('th.dia-hoy');
+    var inicial = pedido ? tabla.querySelector('.dia-toggle-btn[data-day="' + Number(pedido) + '"]')
+        : (hoy && window.matchMedia('(max-width: 767px)').matches ? hoy.querySelector('.dia-toggle-btn') : null);
+    if (inicial) inicial.click();
 })();
 </script>
 @endpush

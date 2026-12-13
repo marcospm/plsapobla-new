@@ -39,8 +39,8 @@ class PoliciaTutorService
 
     public function crear(Policia $u, int $pid, string $ini, ?string $fin, string $hIni, string $hFin, bool $publicar): array
     {
-        if (! $u->isAdmin()) {
-            throw new ErrorNegocio('Solo el administrador puede gestionar periodos de policía tutor.');
+        if (! CuadranteAdminService::puedeAjustar($u)) {
+            throw new ErrorNegocio('Solo el administrador o un responsable del cuadrante puede gestionar periodos de policía tutor.');
         }
         $fin = $fin ?: $ini;
         if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $ini) || ! preg_match('/^\d{4}-\d{2}-\d{2}$/', $fin)) {
@@ -85,10 +85,41 @@ class PoliciaTutorService
         return ['solapes' => count($solapes), 'extras' => $extras];
     }
 
+    /**
+     * Quita un solo día de un periodo: si era de un día se borra; si no, se recorta o se parte en dos.
+     */
+    public function quitarDia(Policia $u, int $periodoId, string $fecha): void
+    {
+        if (! CuadranteAdminService::puedeAjustar($u)) {
+            throw new ErrorNegocio('Solo el administrador o un responsable del cuadrante puede gestionar periodos de policía tutor.');
+        }
+        ComoUsuario::run($u, function () use ($periodoId, $fecha) {
+            $t = DB::table('app_policia_tutor')->where('id', $periodoId)->lockForUpdate()->first() ?? throw new ErrorNegocio('Periodo no encontrado.');
+            $ini = substr((string) $t->fecha_inicio, 0, 10);
+            $fin = substr((string) $t->fecha_fin, 0, 10);
+            if ($fecha < $ini || $fecha > $fin) {
+                throw new ErrorNegocio('Ese día no está dentro del periodo de policía tutor.');
+            }
+            $antes = (new DateTimeImmutable($fecha))->modify('-1 day')->format('Y-m-d');
+            $despues = (new DateTimeImmutable($fecha))->modify('+1 day')->format('Y-m-d');
+            if ($ini === $fin) {
+                DB::table('app_policia_tutor')->where('id', $t->id)->delete();
+            } elseif ($fecha === $ini) {
+                DB::table('app_policia_tutor')->where('id', $t->id)->update(['fecha_inicio' => $despues, 'actualizado_en' => now()]);
+            } elseif ($fecha === $fin) {
+                DB::table('app_policia_tutor')->where('id', $t->id)->update(['fecha_fin' => $antes, 'actualizado_en' => now()]);
+            } else {
+                DB::table('app_policia_tutor')->where('id', $t->id)->update(['fecha_fin' => $antes, 'actualizado_en' => now()]);
+                DB::table('app_policia_tutor')->insert(['id' => $this->ausencias->siguienteId('app_policia_tutor', 'policiaTutor'), 'policia_id' => $t->policia_id,
+                    'fecha_inicio' => $despues, 'fecha_fin' => $fin, 'hora_inicio' => $t->hora_inicio, 'hora_fin' => $t->hora_fin, 'creado_en' => now(), 'actualizado_en' => now()]);
+            }
+        });
+    }
+
     public function quitar(Policia $u, int $periodoId): void
     {
-        if (! $u->isAdmin()) {
-            throw new ErrorNegocio('Solo el administrador puede gestionar periodos de policía tutor.');
+        if (! CuadranteAdminService::puedeAjustar($u)) {
+            throw new ErrorNegocio('Solo el administrador o un responsable del cuadrante puede gestionar periodos de policía tutor.');
         }
         ComoUsuario::run($u, fn () => DB::table('app_policia_tutor')->where('id', $periodoId)->delete()) || throw new ErrorNegocio('Periodo no encontrado.');
     }

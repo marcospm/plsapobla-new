@@ -276,6 +276,14 @@
 
                     <div class="card cfg-card" data-cfg-card>
                         <div class="card-body">
+                            <h3 class="cfg-card-titulo">Responsables del cuadrante</h3>
+                            <p class="form-help">Además del administrador, quién puede tocar un día del cuadrante y cambiarlo a mano (día, noche, libre, AP, vacaciones, policía tutor…). Queda en auditoría. No pueden generar ni borrar cuadrantes.</p>
+                            @include('configuraciones._personas', ['ruta' => 'cuadrante.ajustadoresIds', 'label' => 'Pueden ajustar días del cuadrante', 'lista' => $agentes, 'extra' => null])
+                        </div>
+                    </div>
+
+                    <div class="card cfg-card" data-cfg-card>
+                        <div class="card-body">
                             <h3 class="cfg-card-titulo">Órdenes de servicio (PDF)</h3>
                             <p class="form-help">Además de admin y supervisor, quién puede colgar y eliminar órdenes. Todo el plantel puede consultarlas.</p>
                             @include('configuraciones._personas', ['ruta' => 'ordenesServicio.gestoresIds', 'label' => 'Gestionan órdenes de servicio', 'lista' => $agentes, 'extra' => null])

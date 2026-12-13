@@ -21,7 +21,12 @@
                 @if ($aj)<span class="badge badge-warning">Ajuste manual{{ $aj['motivo'] ? ': '.$aj['motivo'] : '' }}</span>@endif
                 @if ($tutor)<span class="badge badge-warning">Policía tutor {{ $tutor->hora_inicio }}–{{ $tutor->hora_fin }}</span>@endif</p>
             @if ($tutor)
-                <p class="text-muted">Periodo de policía tutor del {{ \App\Support\Fechas::corta($tutor->fecha_inicio) }} al {{ \App\Support\Fechas::corta($tutor->fecha_fin) }}. Se quita desde la <a href="{{ route('policias.edit', $p->id) }}">ficha del agente</a>.</p>
+                <form method="POST" action="{{ route('cuadrantes.quitarTutor', $tutor->id) }}" class="d-flex gap-2" style="align-items:center;flex-wrap:wrap;margin-bottom:0.75rem">@csrf
+                    <input type="hidden" name="fecha" value="{{ $fecha }}">
+                    <span class="text-muted">Policía tutor
+                        @if (substr($tutor->fecha_inicio, 0, 10) !== substr($tutor->fecha_fin, 0, 10)) del {{ \App\Support\Fechas::corta($tutor->fecha_inicio) }} al {{ \App\Support\Fechas::corta($tutor->fecha_fin) }}@endif.</span>
+                    <button class="btn btn-sm btn-secondary" type="submit" onclick="return confirm('¿Quitar el policía tutor de este día? Su turno vuelve a contar.')">Quitar policía tutor este día</button>
+                </form>
             @endif
             <p class="text-muted">Restantes {{ substr($fecha, 0, 4) }}: AP {{ $cupos['ap']['restantes'] ?? '—' }} · vacaciones {{ $cupos['vacaciones']['restantes'] ?? '—' }} · compensación {{ $cupos['compensacion']['restantes'] ?? '—' }}</p>
             <form method="POST" action="{{ route('cuadrantes.aplicarAjuste') }}">
@@ -58,7 +63,10 @@
             @endif
         </div></div>
     @endif
-    <p style="margin-top:1rem"><a href="{{ route('cuadrantes.admin') }}" class="btn btn-secondary">Volver a cuadrantes</a></p>
+    <p style="margin-top:1rem">
+        <a href="{{ route('cuadrante', ['mes' => substr($fecha, 0, 7)]) }}" class="btn btn-secondary">Volver al cuadrante</a>
+        @if (auth()->user()->isAdmin())<a href="{{ route('cuadrantes.admin') }}" class="btn btn-secondary">Gestión de cuadrantes</a>@endif
+    </p>
 </div>
 @endsection
 

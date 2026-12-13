@@ -74,7 +74,10 @@ class CambioController extends Controller
             ->whereRaw("lower(coalesce(username,'')) <> 'admin'")->get()
             ->sortBy(fn ($p) => str_pad((string) $p->numero_interno, 10, '0', STR_PAD_LEFT))->values();
 
-        return view('cambios.nueva', ['agentes' => $agentes, 'hoy' => Fechas::hoy(), 'horas' => $this->cambios->horasAntelacion()]);
+        $fecha = (string) $request->query('fecha', '');
+
+        return view('cambios.nueva', ['agentes' => $agentes, 'hoy' => Fechas::hoy(), 'horas' => $this->cambios->horasAntelacion(),
+            'fechaInicial' => preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha) ? $fecha : '']);
     }
 
     /** Asignaciones de un agente en una fecha (yo o el compañero elegido). */

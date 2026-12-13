@@ -74,7 +74,8 @@
                                 $estilo = 'background: linear-gradient(180deg, '.implode(', ', $stops).');';
                             }
                         @endphp
-                        <td class="{{ implode(' ', $clases) }}" @if ($estilo) style="{{ $estilo }}" @endif @if ($celda) title="{{ $celda['title'] }}" @endif>
+                        <td class="{{ implode(' ', $clases) }} mi-cal-tocable" @if ($estilo) style="{{ $estilo }}" @endif @if ($celda) title="{{ $celda['title'] }}" @endif
+                            tabindex="0" role="button" data-fecha="{{ $fecha }}" data-dia="{{ \App\Support\Fechas::conDia($fecha) }}" data-desc="{{ $celda['title'] ?? 'Sin servicio asignado' }}">
                             <div class="cal-day-num">{{ $day }}</div>
                             @if ($celda)
                                 <span class="mi-cal-codigos" title="{{ $celda['title'] }}">{{ $celda['codigo'] }}</span>
@@ -88,6 +89,21 @@
         </table>
     </div></div>
 
+    <div class="card mb-4 no-print" id="mi-dia" hidden>
+        <div class="card-body">
+            <div class="d-flex justify-content-between" style="align-items:flex-start;gap:0.5rem">
+                <div><h2 id="mi-dia-titulo" style="font-size:1.1rem;margin:0"></h2><p class="text-muted" id="mi-dia-desc" style="margin:0.25rem 0 0"></p></div>
+                <button type="button" class="btn btn-sm btn-secondary" id="mi-dia-cerrar" aria-label="Cerrar">×</button>
+            </div>
+            <div class="d-flex gap-2" id="mi-dia-acciones" style="flex-wrap:wrap;margin-top:0.75rem">
+                @foreach ($accionesDia as $a)
+                    <a class="btn btn-sm {{ $a['futuro'] ? 'btn-primary' : 'btn-secondary' }}" data-url="{{ $a['url'] }}" data-futuro="{{ $a['futuro'] ? 1 : 0 }}" href="#">{{ $a['label'] }}</a>
+                @endforeach
+            </div>
+            <p class="text-muted" id="mi-dia-pasado" style="margin:0.5rem 0 0" hidden>Es un día pasado: solo puedes consultarlo.</p>
+        </div>
+    </div>
+
     @if (!$fila)
         <p class="text-muted text-center">No tienes días asignados en este mes.</p>
     @endif
@@ -98,3 +114,37 @@
 @endsection
 
 @include('cuadrante._pdf')
+
+@push('scripts')
+<style>.mi-cal-tocable { cursor: pointer; } .mi-cal-tocable.mi-cal-elegido { outline: 3px solid #1d4ed8; outline-offset: -3px; }</style>
+<script>
+// Al tocar un día se ve qué hay ese día y accesos directos con la fecha ya puesta.
+(function () {
+    var panel = document.getElementById('mi-dia');
+    if (!panel) return;
+    var hoy = @json($hoy);
+    function abrir(td) {
+        var f = td.getAttribute('data-fecha'), pasado = f < hoy;
+        document.querySelectorAll('.mi-cal-elegido').forEach(function (x) { x.classList.remove('mi-cal-elegido'); });
+        td.classList.add('mi-cal-elegido');
+        document.getElementById('mi-dia-titulo').textContent = td.getAttribute('data-dia');
+        document.getElementById('mi-dia-desc').textContent = td.getAttribute('data-desc');
+        panel.querySelectorAll('[data-url]').forEach(function (a) {
+            a.href = a.getAttribute('data-url').replace(/FECHA/g, f).replace('MES', f.slice(0, 7)).replace('DIA', String(Number(f.slice(8, 10))));
+            a.hidden = pasado && a.getAttribute('data-futuro') === '1';
+        });
+        document.getElementById('mi-dia-pasado').hidden = !pasado;
+        panel.hidden = false;
+        panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+    document.querySelectorAll('.mi-cal-tocable').forEach(function (td) {
+        td.addEventListener('click', function () { abrir(td); });
+        td.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrir(td); } });
+    });
+    document.getElementById('mi-dia-cerrar').addEventListener('click', function () {
+        panel.hidden = true;
+        document.querySelectorAll('.mi-cal-elegido').forEach(function (x) { x.classList.remove('mi-cal-elegido'); });
+    });
+})();
+</script>
+@endpush

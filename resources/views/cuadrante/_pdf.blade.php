@@ -10,6 +10,7 @@
     .exportando-pdf .cuadrante-mensual-grid td { position: static !important; padding: 2px 1px !important; min-width: 0 !important; }
     .exportando-pdf .cuadrante-mensual-grid .col-agente { width: 46px; }
     .exportando-pdf .cuadrante-mensual-grid tr { display: table-row !important; }
+    .exportando-pdf .cuadrante-mensual-grid tr#cuad-nadie { display: none !important; }
     .exportando-pdf .cuadrante-mensual-grid td[data-day],
     .exportando-pdf .cuadrante-mensual-grid th[data-day] { display: table-cell !important; }
 </style>
