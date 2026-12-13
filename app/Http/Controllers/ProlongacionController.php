@@ -143,7 +143,7 @@ class ProlongacionController extends Controller
 
     public function aprobar(Request $request, int $id)
     {
-        return $this->accion(fn () => $this->pro->aprobar($request->user(), $id, $request->boolean('cuenta_para_prioridad', true)), $id, 'Prolongación aprobada.');
+        return $this->accion(fn () => $this->pro->aprobar($request->user(), $id, $request->boolean('cuenta_para_prioridad')), $id, 'Prolongación aprobada.');
     }
 
     public function rechazar(Request $request, int $id)

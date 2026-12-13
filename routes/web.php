@@ -119,7 +119,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/nueva', 'create')->name('create');
         Route::get('/asignaciones', 'asignaciones')->name('asignaciones');
         Route::get('/sugerencias', 'sugerencias')->name('sugerencias');
-        Route::get('/historial', 'historial')->middleware('rol:mando')->name('historial');
+        Route::get('/historial', 'historial')->middleware(['rol:mando', 'modulo:historialCambios'])->name('historial');
         Route::post('/', 'store')->name('store');
         Route::get('/{id}', 'show')->whereNumber('id')->name('show');
         foreach (['aceptar', 'aprobar', 'rechazar', 'cancelar'] as $accion) {

@@ -9,6 +9,7 @@ use App\Support\Ausencias;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
 use Illuminate\Http\Request;
+use Illuminate\View\View;
 
 class VacacionesController extends AusenciaController
 {
@@ -68,7 +69,7 @@ class VacacionesController extends AusenciaController
     public function show(Request $request, int $id, Ausencias $ausencias)
     {
         $vista = parent::show($request, $id, $ausencias);
-        if ($vista instanceof \Illuminate\View\View && ($s = $this->vac->find($id))) {
+        if ($vista instanceof View && ($s = $this->vac->find($id))) {
             $vista->with('prioridad', $this->vac->prioridad($s));
         }
 
@@ -79,7 +80,7 @@ class VacacionesController extends AusenciaController
     {
         $s = $this->vac->find($id) ?? abort(404);
         if (! $this->vac->puedeEditar($s, $request->user())) {
-            return redirect()->route('vacaciones.show', $id)->withErrors(['solicitud' => 'Solo un administrador puede editar vacaciones no aprobadas.']);
+            return redirect()->route('vacaciones.show', $id)->withErrors(['solicitud' => 'Las vacaciones aprobadas no se editan: cancélalas (con el motivo) y créalas de nuevo con las fechas buenas.']);
         }
 
         return view('ausencias.nueva', ['cfg' => ['nueva' => 'Editar vacaciones'] + $this->cfg(), 'hoy' => Fechas::hoy(), 's' => $s]);

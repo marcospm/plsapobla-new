@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\PendientesService;
 use App\Support\AppState;
 use Illuminate\Http\Request;
 
@@ -46,7 +47,7 @@ class DashboardController extends Controller
         $admin = $user->isAdmin();
         $supervisor = $user->isSupervisor();
 
-        $pendientes = rescue(fn () => app(\App\Services\PendientesService::class)->items($user), [], true);
+        $pendientes = rescue(fn () => app(PendientesService::class)->items($user), [], true);
         $claveTipo = ['ap' => 'ap', 'bajas' => 'bajas', 'compensacion' => 'compensacion', 'vacaciones' => 'vacaciones', 'cambios' => 'cambios',
             'prolongacion' => 'prolongacion', 'turnosEspecificos' => 'turnos-especificos', 'vestuario' => 'vestuario', 'armamento' => 'armamento',
             'sugerencias' => 'sugerencias', 'hojasHorasExtra' => 'hojasHorasExtra'];
@@ -56,10 +57,14 @@ class DashboardController extends Controller
             $pendientes = array_values(array_filter($pendientes, fn ($p) => ! isset(AppState::MODULOS[$moduloDe[$p['tipo']] ?? '']) || $state->moduloVisible($moduloDe[$p['tipo']])));
         }
         $porTipo = collect($pendientes)->countBy('tipo')->all();
-        // El menú de gestión (solo admin/mando) se ve siempre: ocultarlo dejaría al admin sin acceso.
-        $siempre = ['policias', 'especialidades', 'cuadrantes', 'configuraciones', 'configuracionWeb', 'auditoria', 'historialCambios'];
+        // El menú de gestión se ve siempre al admin: ocultarlo le dejaría sin acceso. Al supervisor, el
+        // historial solo si está encendido (y Cambios de turno también, porque la ruta cuelga de ese módulo).
+        $siempre = $admin ? ['policias', 'especialidades', 'cuadrantes', 'configuraciones', 'configuracionWeb', 'auditoria', 'historialCambios'] : [];
         $boton = function (string $id, string $clase = 'btn-secondary') use ($state, $siempre, $porTipo, $claveTipo) {
             if (! in_array($id, $siempre, true) && ! $state->moduloVisible($id)) {
+                return null;
+            }
+            if ($id === 'historialCambios' && ! in_array($id, $siempre, true) && ! $state->moduloVisible('cambios')) {
                 return null;
             }
             $n = $porTipo[$claveTipo[$id] ?? ''] ?? 0;

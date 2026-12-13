@@ -173,7 +173,7 @@ class TurnoExtraController extends Controller
             $d['fecha_fin'] = $d['fecha'];
         }
 
-        return ['municipio' => $d['municipio'], 'plazas' => $d['plazas'] ?? null, 'fecha_inicio' => $d['fecha'], 'fecha_fin' => $d['fecha_fin'] ?: $d['fecha'],
+        return ['municipio' => $d['municipio'], 'plazas' => $d['plazas'] ?? null, 'fecha_inicio' => $d['fecha'], 'fecha_fin' => ($d['fecha_fin'] ?? null) ?: $d['fecha'],
             'hora_inicio' => $d['hora_inicio'] ?? null, 'hora_fin' => $d['hora_fin'] ?? null, 'detalle' => $d['motivo'],
             'inscripcion_hasta' => $d['inscripcion_hasta'] ?? null, 'urgente' => $d['urgente']];
     }
