@@ -31,12 +31,9 @@ class LoginController extends Controller
             return redirect()->route('login');
         }
 
-        $pendiente = $this->pendiente($request);
-
         return view('auth.login', [
             'dominio' => config('cuadrante.auth_email_domain'),
-            'segundoPaso' => $pendiente !== null,
-            'usuarioPendiente' => $pendiente !== null ? Policia::find($pendiente['id'])?->etiqueta() : null,
+            'segundoPaso' => $this->pendiente($request) !== null,
         ]);
     }
 

@@ -9,11 +9,9 @@
             <img src="{{ asset('images/logo-policia-sa-pobla.png') }}" alt="Policía Local de Sa Pobla" class="app-logo app-logo-lg" width="140" height="140">
             <h1 class="login-brand-title">Iniciar sesión</h1>
             <p class="text-muted login-brand-subtitle">
-                @if ($segundoPaso)
-                    Comprobación extra: escribe el número de cualquier agente en activo.
-                @else
+                @unless ($segundoPaso)
                     Escribe tu número de usuario y tu contraseña.
-                @endif
+                @endunless
             </p>
         </div>
         <div class="card login-card">
@@ -26,11 +24,9 @@
                 <form method="POST" action="{{ route('login.verificar') }}">
                     @csrf
                     <div class="form-group">
-                        <label class="form-label" for="numero_agente">Nº de un agente en activo</label>
+                        <label class="form-label" for="numero_agente">Nº de agente</label>
                         <input class="form-control" type="text" id="numero_agente" name="numero_agente" inputmode="numeric"
-                               autocomplete="off" required autofocus>
-                        <small class="text-muted">Entrando como {{ $usuarioPendiente }}. Vale el de cualquier compañero que esté activo.</small>
-                    </div>
+                               autocomplete="off" required autofocus>                    </div>
                     <button type="submit" class="btn btn-primary" style="width:100%">Entrar</button>
                     <p class="text-center" style="margin-top:.75rem"><a href="{{ route('login', ['reiniciar' => 1]) }}">No soy yo / volver</a></p>
                 </form>
