@@ -32,7 +32,6 @@
     <div class="cuadrante-mensual-header d-flex justify-content-between mb-4">
         <div class="cuadrante-mensual-header-text">
             <h1>Mi cuadrante · {{ $user->etiqueta() }}</h1>
-            <p class="text-muted">Día (06:00–18:00): 06:00–18:00 · Noche (18:00–06:00): 18:00–06:00</p>
         </div>
         <div class="cuadrante-mensual-actions d-flex gap-2 no-print">
             <a href="{{ route('cuadrante', ['mes' => $vista['mes']]) }}" class="btn btn-primary" title="Ver el cuadrante de todo el plantel">Ver plantel</a>

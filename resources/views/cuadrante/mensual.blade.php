@@ -14,7 +14,6 @@
     <div class="cuadrante-mensual-header d-flex justify-content-between mb-4">
         <div class="cuadrante-mensual-header-text">
             <h1>Cuadrante mensual</h1>
-            <p class="text-muted">Día (06:00–18:00): 06:00–18:00 · Noche (18:00–06:00): 18:00–06:00</p>
             @include('partials.actualizado')
         </div>
         <div class="cuadrante-mensual-actions d-flex gap-2 no-print">
