@@ -31,7 +31,7 @@
                         <label class="form-label" for="numero_agente">Nº de agente</label>
                         <input class="form-control" type="text" id="numero_agente" name="numero_agente" inputmode="numeric"
                                autocomplete="off" required autofocus aria-describedby="numero_agente_ayuda">
-                        <p class="form-help" id="numero_agente_ayuda">Vale cualquier número de agente que esté en activo (el tuyo o el de otro compañero, p. ej. 82). En este dispositivo no se volverá a pedir en 30 días.</p>
+                        <p class="form-help" id="numero_agente_ayuda">Vale cualquier número de agente que esté en activo (el tuyo o el de otro compañero). En este dispositivo no se volverá a pedir en 30 días.</p>
                     </div>
                     <button type="submit" class="btn btn-primary" style="width:100%">Entrar</button>
                     <p class="text-center" style="margin-top:.75rem"><a href="{{ route('login', ['reiniciar' => 1]) }}">No soy yo / volver</a></p>
