@@ -3532,3 +3532,44 @@ a.nav-user-link:focus {
   .cfg-tabs { position: relative; }
   .cfg-art-nuevo .btn { min-height: 2.75rem; }
 }
+/* ---------- Inicio (dashboard) ---------- */
+.inicio-saludo { margin: 0 0 1rem; }
+.inicio-pendientes { margin-bottom: 1rem; padding: .7rem 1rem; border: 1px solid #fcd34d; background: #fffbeb; border-radius: 10px; }
+.inicio-pendientes-cabecera { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; margin-bottom: .25rem; }
+.inicio-pendientes-cabecera h2 { margin: 0; font-size: 1rem; }
+.inicio-pendiente { display: flex; justify-content: space-between; gap: .5rem; flex-wrap: wrap; padding: .35rem 0; border-top: 1px solid #fde68a; color: inherit; text-decoration: none; font-size: .92rem; }
+.inicio-pendiente:hover strong { text-decoration: underline; }
+.inicio-pendientes-mas { margin: .35rem 0 0; font-size: .88rem; }
+
+.inicio-principales { display: grid; gap: .75rem; margin-bottom: 1.25rem; grid-template-columns: repeat(4, 1fr); }
+.inicio-principales-1 { grid-template-columns: 1fr; }
+.inicio-principales-2 { grid-template-columns: repeat(2, 1fr); }
+.inicio-principales-3 { grid-template-columns: repeat(3, 1fr); }
+.inicio-principales .inicio-principal { display: flex; align-items: center; justify-content: center; text-align: center; min-height: 4.25rem; padding: .75rem 1rem; font-size: 1.05rem; font-weight: 700; border-radius: 10px; }
+.inicio-principales .btn-secondary { background: #fff; color: var(--color-primary); box-shadow: inset 0 0 0 1px #cbd5e1; }
+.inicio-principales .btn-secondary:hover { background: #eff6ff; box-shadow: inset 0 0 0 1px #93c5fd; }
+
+.inicio-bloque { margin-bottom: 1.25rem; padding: 1rem 1.1rem; background: #fff; border: 1px solid var(--color-border); border-radius: 10px; }
+.inicio-bloque-oficial { background: #f8fbff; border-color: #bfdbfe; }
+.inicio-bloque-admin { background: #faf8ff; border-color: #ddd6fe; }
+.inicio-bloque-titulo { margin: 0 0 .75rem; font-size: .85rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--color-text-light); }
+.inicio-bloque-oficial .inicio-bloque-titulo { color: #1e40af; }
+.inicio-bloque-admin .inicio-bloque-titulo { color: #5b21b6; }
+.inicio-columnas { display: grid; gap: 1rem 1.25rem; align-items: start; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.inicio-grupo-titulo { margin: 0 0 .45rem; font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--color-text-light); }
+.inicio-botones { display: grid; gap: .4rem; }
+.inicio-botones .btn { width: 100%; justify-content: center; text-align: center; }
+.inicio-bloque .btn-secondary { background: #fff; color: #1e3a5f; box-shadow: inset 0 0 0 1px #cbd5e1; }
+.inicio-bloque .btn-secondary:hover { background: #eff6ff; color: #1e3a8a; box-shadow: inset 0 0 0 1px #93c5fd; }
+.inicio-nota { margin-top: .5rem; font-size: .9rem; }
+
+@media (max-width: 767px) {
+  .inicio-principales, .inicio-principales-3 { grid-template-columns: repeat(2, 1fr); }
+  .inicio-principales-1 { grid-template-columns: 1fr; }
+  .inicio-principales-3 .inicio-principal:last-child { grid-column: 1 / -1; }
+  .inicio-principales .inicio-principal { min-height: 3.5rem; font-size: 1rem; }
+  .inicio-bloque { padding: .85rem; }
+  .inicio-columnas { grid-template-columns: 1fr; gap: .85rem; }
+  .inicio-botones { grid-template-columns: repeat(2, 1fr); }
+  .inicio-botones .btn { min-height: 2.75rem; padding-left: .4rem; padding-right: .4rem; }
+}

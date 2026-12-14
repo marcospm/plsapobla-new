@@ -59,6 +59,36 @@ class RevisionManualTest extends E2ETestCase
         $this->puedeVer(1, '/cambios/historial');
     }
 
+    public function test_inicio_del_agente_accesos_grandes_grupos_y_modulos_ocultos(): void
+    {
+        $this->guardarReglas(['dashboard' => ['modulos' => array_fill_keys(array_keys(AppState::MODULOS), true)]]);
+
+        $inicio = $this->como(4)->get('/inicio')->assertOk()->getContent();
+        $grandes = substr($inicio, strpos($inicio, 'inicio-principales'), 1500);
+        $grandes = substr($grandes, 0, strpos($grandes, '</nav>'));
+        foreach (['Mi cuadrante', 'Ver plantel', 'Cambios de turno'] as $acceso) {
+            $this->assertStringContainsString($acceso, $grandes);
+            $this->assertSame(1, substr_count($inicio, ">{$acceso}"), "«{$acceso}» sale una sola vez");
+        }
+        $this->assertStringNotContainsString('Turnos extra', $grandes);
+        $this->assertSame(1, substr_count($inicio, '>Turnos extra'));
+        foreach (['Permisos y cambios', 'Refuerzos y horas', 'Documentación e informes', 'Material y buzón', 'Reportes', 'Vacaciones'] as $texto) {
+            $this->assertStringContainsString($texto, $inicio);
+        }
+        // Nunca por ahora (aunque estén encendidos), y lo que ya está en la barra de arriba tampoco.
+        foreach (['Mapa policial', 'Configuración web', 'Mis notificaciones', 'Gestión del servicio', 'Rol:'] as $texto) {
+            $this->assertStringNotContainsString($texto, $inicio);
+        }
+        $this->assertStringNotContainsString('Configuración web', $this->como(1)->get('/inicio')->getContent());
+        $this->assertStringNotContainsString('Mapa policial', $this->como(1)->get('/configuraciones')->getContent());
+
+        // Un acceso grande apagado no deja hueco ni sale abajo.
+        $this->guardarReglas(['dashboard' => ['modulos' => ['cambios' => false]]]);
+        $inicio = $this->como(4)->get('/inicio')->getContent();
+        $this->assertStringContainsString('inicio-principales-2', $inicio);
+        $this->assertStringNotContainsString('Cambios de turno', $inicio);
+    }
+
     public function test_con_cambios_de_turno_apagado_el_supervisor_no_ve_un_enlace_muerto_al_historial(): void
     {
         $this->guardarReglas(['dashboard' => ['modulos' => array_fill_keys(array_keys(AppState::MODULOS), true)]]);

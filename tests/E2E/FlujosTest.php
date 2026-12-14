@@ -156,7 +156,7 @@ class FlujosTest extends E2ETestCase
 
     public function test_03_compensacion(): void
     {
-        [$f, $t] = $this->diaTrabajo(5, $this->dia(8));
+        [$f, $t] = $this->diaCompensable(5, $this->dia(8));
         $this->ok(5, '/compensacion', ['fecha' => $f, 'turno' => $t, 'motivo' => 'Horas acumuladas']);
         $s = $this->ultimo('app_solicitudes_compensacion');
         $this->ok(2, "/compensacion/{$s->id}/aprobar");

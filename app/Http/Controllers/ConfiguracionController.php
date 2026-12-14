@@ -129,7 +129,7 @@ class ConfiguracionController extends Controller
         $agentes = $todos->reject(fn ($p) => strtolower((string) $p->username) === 'admin')->values();
         $grupos = [];
         foreach (AppState::MODULOS as $id => [$label, $grupo, $solo]) {
-            if ($id !== 'configuraciones') {
+            if ($id !== 'configuraciones' && ! in_array($id, AppState::OCULTOS, true)) {
                 $grupos[$grupo][$id] = [$label, $solo];
             }
         }
@@ -252,7 +252,13 @@ class ConfiguracionController extends Controller
         // Inicio: módulos visibles
         $mods = [];
         foreach (array_keys(AppState::MODULOS) as $id) {
-            if ($id !== 'configuraciones') {
+            if (in_array($id, AppState::OCULTOS, true)) {
+                // No están en el formulario: se conserva lo guardado.
+                $previo = $state->rules()['dashboard']['modulos'][$id] ?? null;
+                if (is_bool($previo)) {
+                    $mods[$id] = $previo;
+                }
+            } elseif ($id !== 'configuraciones') {
                 $mods[$id] = ! empty($in['mod'][$id]);
             }
         }

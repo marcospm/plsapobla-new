@@ -278,7 +278,7 @@ class RolesTest extends E2ETestCase
 
     public function test_10_agente_sin_permisos_especiales(): void
     {
-        [$f, $t] = $this->diaTrabajo(self::AGENTE_DE_SUPERVISOR, $this->dia(9));
+        [$f, $t] = $this->diaCompensable(self::AGENTE_DE_SUPERVISOR, $this->dia(9));
         $this->ok(self::AGENTE_DE_SUPERVISOR, '/compensacion', ['fecha' => $f, 'turno' => $t, 'motivo' => 'Horas']);
         $c = $this->ultimo('app_solicitudes_compensacion');
         $this->rechazado(self::RASO, "/compensacion/{$c->id}/aprobar");

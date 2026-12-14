@@ -54,7 +54,10 @@ class DashboardController extends Controller
         // El menú de gestión se ve siempre al admin: ocultarlo le dejaría sin acceso. Al supervisor, el
         // historial solo si está encendido (y Cambios de turno también, porque la ruta cuelga de ese módulo).
         $siempre = $admin ? ['policias', 'especialidades', 'cuadrantes', 'configuraciones', 'configuracionWeb', 'auditoria', 'historialCambios'] : [];
-        $boton = function (string $id, string $clase = 'btn-secondary') use ($state, $siempre, $porTipo, $claveTipo) {
+        $boton = function (string $id, string $clase = 'btn-secondary', ?string $etiqueta = null) use ($state, $siempre, $porTipo, $claveTipo) {
+            if (in_array($id, AppState::OCULTOS, true)) {
+                return null;
+            }
             if (! in_array($id, $siempre, true) && ! $state->moduloVisible($id)) {
                 return null;
             }
@@ -64,7 +67,7 @@ class DashboardController extends Controller
             $n = $porTipo[$claveTipo[$id] ?? ''] ?? 0;
 
             return [
-                'label' => AppState::MODULOS[$id][0].($n ? " ({$n})" : ''),
+                'label' => ($etiqueta ?? AppState::MODULOS[$id][0]).($n ? " ({$n})" : ''),
                 'href' => self::href($id),
                 'clase' => $clase,
                 'migrado' => isset(self::MIGRADOS[$id]),
@@ -72,38 +75,45 @@ class DashboardController extends Controller
         };
 
         $seccion = fn (string $titulo, array $botones) => ['titulo' => $titulo, 'botones' => array_values(array_filter($botones))];
+        $conBotones = fn (array $secciones) => array_values(array_filter($secciones, fn ($s) => $s['botones']));
 
-        $usuario = array_filter([
-            $seccion('Cuadrante', [$boton('cuadrante', 'btn-primary'), $boton('miCuadrante')]),
-            $seccion('Mi cuenta', [$boton('perfil'), $boton('notificaciones')]),
-            $seccion('Permisos y cambios', array_map($boton, ['cambios', 'ap', 'bajas', 'compensacion', 'vacaciones'])),
+        // Accesos grandes: lo que se usa casi a diario. No se repiten abajo, en su grupo.
+        $principales = array_values(array_filter([
+            $boton('miCuadrante', 'btn-primary'),
+            $boton('cuadrante', 'btn-secondary', 'Ver plantel'),
+            $boton('cambios'),
+        ]));
+
+        $usuario = $conBotones([
+            $seccion('Permisos y cambios', array_map($boton, ['ap', 'bajas', 'compensacion', 'vacaciones'])),
             $seccion('Refuerzos y horas', array_map($boton, ['prolongacion', 'turnosEspecificos', 'turnosExtra', 'prioridadExtra'])),
-            $seccion('Documentación e informes', array_map($boton, ['hojasServicio', 'ordenesServicio', 'informeFinDeSemana', 'reportes', 'mapa'])),
+            $seccion('Documentación e informes', array_map($boton, ['hojasServicio', 'ordenesServicio', 'informeFinDeSemana', 'reportes'])),
             $seccion('Material y buzón', array_map($boton, ['vestuario', 'armamento', 'sugerencias'])),
-        ], fn ($s) => $s['botones']);
+        ]);
 
         $supervisorSecciones = ($supervisor && ! $admin)
-            ? array_filter([$seccion('Equipo', [$boton('historialCambios', 'btn-oficial')])], fn ($s) => $s['botones'])
+            ? $conBotones([$seccion('Equipo', [$boton('historialCambios', 'btn-oficial')])])
             : [];
 
-        $adminSecciones = $admin ? array_filter([
+        $adminSecciones = $admin ? $conBotones([
             $seccion('Personal', [$boton('policias', 'btn-admin'), $boton('especialidades', 'btn-admin')]),
-            $seccion('Planificación', [$boton('cuadrantes', 'btn-admin'), $boton('configuraciones', 'btn-admin'), $boton('configuracionWeb', 'btn-admin')]),
+            $seccion('Planificación', [$boton('cuadrantes', 'btn-admin'), $boton('configuraciones', 'btn-admin')]),
             $seccion('Seguimiento', [$boton('historialCambios', 'btn-admin'), $boton('auditoria', 'btn-admin')]),
-        ], fn ($s) => $s['botones']) : [];
+        ]) : [];
 
-        $numero = trim((string) ($user->numero_interno ?: $user->username));
-        $nombre = trim((string) $user->nombre);
+        // Primero lo que solo puedes contestar tú (un cambio de turno que te han propuesto).
+        usort($pendientes, fn (array $a, array $b) => (int) in_array('aceptar', $b['acciones'] ?? [], true) <=> (int) in_array('aceptar', $a['acciones'] ?? [], true));
+
+        $todos = [...$principales, ...collect([$usuario, $supervisorSecciones, $adminSecciones])->flatten(1)->flatMap(fn ($s) => $s['botones'])->all()];
 
         return view('dashboard', [
-            'user' => $user,
-            'saludo' => implode(', ', array_filter([$numero, $nombre !== $numero ? $nombre : ''])),
-            'rol' => $admin ? 'Administrador' : ($supervisor ? 'Supervisor' : 'Usuario'),
-            'admin' => $admin,
-            'usuario' => array_values($usuario),
-            'supervisor' => array_values($supervisorSecciones),
-            'adminSecciones' => array_values($adminSecciones),
+            'numero' => trim((string) ($user->numero_interno ?: $user->username)),
+            'principales' => $principales,
+            'usuario' => $usuario,
+            'supervisor' => $supervisorSecciones,
+            'adminSecciones' => $adminSecciones,
             'pendientes' => $pendientes,
+            'hayPendientesMigrar' => collect($todos)->contains(fn ($b) => ! $b['migrado']),
         ]);
     }
 

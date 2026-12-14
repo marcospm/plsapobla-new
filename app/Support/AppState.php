@@ -44,6 +44,9 @@ class AppState
         'configuracionWeb' => ['Configuración web', 'Planificación', 'admin'],
     ];
 
+    /** Módulos que por ahora no salen nunca en el inicio ni en Configuraciones (aunque estén encendidos). */
+    public const OCULTOS = ['mapa', 'configuracionWeb'];
+
     private const VISIBLES_DEFECTO = ['sugerencias', 'informeFinDeSemana', 'ordenesServicio', 'auditoria'];
 
     private ?array $payload = null;

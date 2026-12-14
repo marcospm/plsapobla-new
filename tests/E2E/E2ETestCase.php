@@ -4,7 +4,9 @@ namespace Tests\E2E;
 
 use App\Models\Policia;
 use App\Support\AppState;
+use App\Support\CuadranteMensual;
 use App\Support\Fechas;
+use App\Support\Reglas;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -103,6 +105,24 @@ abstract class E2ETestCase extends TestCase
         $this->assertNotNull($d, "El agente {$pid} no tiene días de trabajo desde {$desde}");
 
         return [substr($d->fecha, 0, 10), $d->turno];
+    }
+
+    /**
+     * Día de trabajo que se puede compensar: una noche no vale en viernes, sábado ni festivo/evento.
+     *
+     * @return array{0: string, 1: string}
+     */
+    protected function diaCompensable(int $pid, string $desde): array
+    {
+        $reglas = app(Reglas::class);
+        for ($saltar = 0; $saltar < 60; $saltar++) {
+            [$f, $t] = $this->diaTrabajo($pid, $desde, $saltar);
+            $noche = CuadranteMensual::normalizar((string) $t) === 'noche';
+            if (! $noche || (! in_array(Fechas::diaSemana($f), [5, 6], true) && ! $reglas->esDiaEspecial($f))) {
+                return [$f, $t];
+            }
+        }
+        $this->fail("El agente {$pid} no tiene días compensables desde {$desde}");
     }
 
     protected function diaLibre(int $pid, string $desde): string

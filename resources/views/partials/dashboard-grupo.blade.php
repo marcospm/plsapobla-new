@@ -1,10 +1,12 @@
-<div class="modulo-acciones-grupo{{ $clase ? ' modulo-acciones-grupo-'.$clase : '' }}">
-    <h3 class="modulo-acciones-titulo">{{ $titulo }}</h3>
-    <div class="modulo-rol-secciones">
+<section class="inicio-bloque{{ $clase ? ' inicio-bloque-'.$clase : '' }}" @if ($titulo) aria-label="{{ $titulo }}" @endif>
+    @if ($titulo)
+        <h2 class="inicio-bloque-titulo">{{ $titulo }}</h2>
+    @endif
+    <div class="inicio-columnas">
         @foreach ($secciones as $sec)
-            <section class="modulo-rol-seccion{{ $clase ? ' modulo-rol-seccion-'.$clase : '' }}" aria-label="{{ $sec['titulo'] }}">
-                <h4 class="modulo-rol-subtitulo">{{ $sec['titulo'] }}</h4>
-                <div class="d-flex gap-2 modulo-acciones">
+            <section class="inicio-grupo" aria-label="{{ $sec['titulo'] }}">
+                <h3 class="inicio-grupo-titulo">{{ $sec['titulo'] }}</h3>
+                <div class="inicio-botones">
                     @foreach ($sec['botones'] as $b)
                         <a href="{{ $b['href'] }}" class="btn {{ $b['clase'] }}">{{ $b['label'] }}@unless ($b['migrado']) ⏳@endunless</a>
                     @endforeach
@@ -12,4 +14,4 @@
             </section>
         @endforeach
     </div>
-</div>
+</section>
