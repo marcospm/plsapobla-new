@@ -74,9 +74,9 @@
                             }
                         @endphp
                         @php $conTurno = (bool) array_intersect($partes, ['dia', 'noche', 'extra']); @endphp
-                        {{-- Solo se pulsa un día con turno: en un día libre no hay nada que pedir. --}}
-                        <td class="{{ implode(' ', $clases) }}{{ $conTurno ? ' mi-cal-tocable' : ' mi-cal-sin-turno' }}" @if ($estilo) style="{{ $estilo }}" @endif @if ($celda) title="{{ $celda['title'] }}" @endif
-                            @if ($conTurno) tabindex="0" role="button" @endif data-fecha="{{ $fecha }}" data-dia="{{ \App\Support\Fechas::conDia($fecha) }}" data-desc="{{ $celda['title'] ?? 'Sin servicio asignado' }}">
+                        {{-- Todos los días se pulsan para ver quién trabaja; en un día sin turno no se ofrece pedir nada. --}}
+                        <td class="{{ implode(' ', $clases) }} mi-cal-tocable{{ $conTurno ? '' : ' mi-cal-sin-turno' }}" @if ($estilo) style="{{ $estilo }}" @endif @if ($celda) title="{{ $celda['title'] }}" @endif
+                            tabindex="0" role="button" data-turno="{{ $conTurno ? 1 : 0 }}" data-fecha="{{ $fecha }}" data-dia="{{ \App\Support\Fechas::conDia($fecha) }}" data-desc="{{ $celda['title'] ?? 'Sin servicio asignado' }}">
                             <div class="cal-day-num">{{ $day }}</div>
                             @if ($celda)
                                 <span class="mi-cal-codigos" title="{{ $celda['title'] }}">{{ $celda['codigo'] }}</span>
@@ -96,12 +96,17 @@
                 <div><h2 id="mi-dia-titulo" style="font-size:1.1rem;margin:0"></h2><p class="text-muted" id="mi-dia-desc" style="margin:0.25rem 0 0"></p></div>
                 <button type="button" class="btn btn-sm btn-secondary" id="mi-dia-cerrar" aria-label="Cerrar">×</button>
             </div>
+            <div class="mi-dia-trabajan" aria-live="polite">
+                <h3 class="mi-dia-trabajan-titulo">Quién trabaja ese día</h3>
+                <div id="mi-dia-trabajan-lista"></div>
+            </div>
             <div class="d-flex gap-2" id="mi-dia-acciones" style="flex-wrap:wrap;margin-top:0.75rem">
                 @foreach ($accionesDia as $a)
                     <a class="btn btn-sm {{ $a['futuro'] ? 'btn-primary' : 'btn-secondary' }}" data-url="{{ $a['url'] }}" data-futuro="{{ $a['futuro'] ? 1 : 0 }}" href="#">{{ $a['label'] }}</a>
                 @endforeach
             </div>
             <p class="text-muted" id="mi-dia-pasado" style="margin:0.5rem 0 0" hidden>Es un día pasado: solo puedes consultarlo.</p>
+            <p class="text-muted" id="mi-dia-sin-turno" style="margin:0.5rem 0 0" hidden>Ese día no tienes turno: no hay nada que pedir.</p>
         </div>
     </div>
 
@@ -117,7 +122,20 @@
 @include('cuadrante._pdf')
 
 @push('scripts')
-<style>.mi-cal-tocable { cursor: pointer; } .mi-cal-sin-turno { cursor: default; } .mi-cal-tocable.mi-cal-elegido { outline: 3px solid #1d4ed8; outline-offset: -3px; }
+<style>.mi-cal-tocable { cursor: pointer; } .mi-cal-tocable.mi-cal-elegido { outline: 3px solid #1d4ed8; outline-offset: -3px; }
+.mi-dia-trabajan { margin-top: 0.85rem; padding-top: 0.75rem; border-top: 1px solid #e5e7eb; }
+.mi-dia-trabajan-titulo { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; color: #4b5563; margin: 0 0 0.5rem; }
+.mi-dia-turno { display: grid; grid-template-columns: 7.5rem 1fr; gap: 0.5rem; align-items: start; padding: 0.4rem 0; }
+.mi-dia-turno + .mi-dia-turno { border-top: 1px dashed #e5e7eb; }
+.mi-dia-turno-label { display: inline-flex; align-items: center; gap: 0.4rem; font-weight: 600; font-size: 0.9rem; color: #111827; }
+.mi-dia-turno-label::before { content: ""; width: 0.75rem; height: 0.75rem; border-radius: 3px; background: var(--mi-dia-color); border: 1px solid rgba(0, 0, 0, 0.15); flex: 0 0 auto; }
+.mi-dia-turno-dia { --mi-dia-color: var(--cuad-manana-bg); }
+.mi-dia-turno-noche { --mi-dia-color: var(--cuad-noche-bg); }
+.mi-dia-turno-extra { --mi-dia-color: var(--cuad-extra-bg); }
+.mi-dia-agentes { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.mi-dia-agente { display: inline-block; min-width: 2.6rem; text-align: center; padding: 0.2rem 0.55rem; border-radius: 999px; font-size: 0.88rem; font-weight: 600; background: var(--mi-dia-color); border: 1px solid rgba(0, 0, 0, 0.12); color: #111827; }
+.mi-dia-nadie { margin: 0; color: #6b7280; font-size: 0.9rem; }
+@media (max-width: 480px) { .mi-dia-turno { grid-template-columns: 1fr; gap: 0.35rem; } }
 #mi-dia-acciones a[hidden] { display: none !important; }
 #mi-dia .card-body > .d-flex:first-child { flex-direction: row !important; flex-wrap: nowrap; }
 #mi-dia-cerrar { width: 2.5rem !important; height: 2.5rem; flex: 0 0 auto; padding: 0; font-size: 1.25rem; line-height: 1; }</style>
@@ -127,17 +145,54 @@
     var panel = document.getElementById('mi-dia');
     if (!panel) return;
     var hoy = @json($hoy);
+    var trabajan = @json((object) $trabajanPorDia);
+    var turnos = [['dia', 'Día'], ['noche', 'Noche'], ['extra', 'Extra (horas)']];
+    function pintarTrabajan(dia) {
+        var lista = document.getElementById('mi-dia-trabajan-lista'), datos = trabajan[dia] || {}, hay = false;
+        lista.textContent = '';
+        turnos.forEach(function (t) {
+            var nums = datos[t[0]] || [];
+            if (!nums.length) return;
+            hay = true;
+            var fila = document.createElement('div');
+            fila.className = 'mi-dia-turno mi-dia-turno-' + t[0];
+            var label = document.createElement('span');
+            label.className = 'mi-dia-turno-label';
+            label.textContent = t[1] + ' · ' + nums.length;
+            var agentes = document.createElement('div');
+            agentes.className = 'mi-dia-agentes';
+            nums.forEach(function (n) {
+                var chip = document.createElement('span');
+                chip.className = 'mi-dia-agente';
+                chip.textContent = n;
+                chip.title = 'Nº ' + n;
+                agentes.appendChild(chip);
+            });
+            fila.appendChild(label);
+            fila.appendChild(agentes);
+            lista.appendChild(fila);
+        });
+        if (!hay) {
+            var p = document.createElement('p');
+            p.className = 'mi-dia-nadie';
+            p.textContent = 'Ningún compañero tiene turno ese día en el cuadrante.';
+            lista.appendChild(p);
+        }
+    }
     function abrir(td) {
-        var f = td.getAttribute('data-fecha'), pasado = f < hoy;
+        var f = td.getAttribute('data-fecha'), pasado = f < hoy, conTurno = td.getAttribute('data-turno') === '1';
         document.querySelectorAll('.mi-cal-elegido').forEach(function (x) { x.classList.remove('mi-cal-elegido'); });
         td.classList.add('mi-cal-elegido');
         document.getElementById('mi-dia-titulo').textContent = td.getAttribute('data-dia');
         document.getElementById('mi-dia-desc').textContent = td.getAttribute('data-desc');
         panel.querySelectorAll('[data-url]').forEach(function (a) {
             a.href = a.getAttribute('data-url').replace(/FECHA/g, f).replace('MES', f.slice(0, 7)).replace('DIA', String(Number(f.slice(8, 10))));
-            a.hidden = pasado && a.getAttribute('data-futuro') === '1';
+            // Las peticiones (cambio, AP, vacaciones, compensación) solo en días futuros con turno.
+            a.hidden = (pasado || !conTurno) && a.getAttribute('data-futuro') === '1';
         });
+        pintarTrabajan(Number(f.slice(8, 10)));
         document.getElementById('mi-dia-pasado').hidden = !pasado;
+        document.getElementById('mi-dia-sin-turno').hidden = pasado || conTurno;
         panel.hidden = false;
         panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }

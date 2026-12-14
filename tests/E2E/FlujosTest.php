@@ -85,6 +85,21 @@ class FlujosTest extends E2ETestCase
 
         // Mi cuadrante: cada día se puede tocar y los accesos directos llevan la fecha puesta.
         $this->puedeVer(3, '/cuadrante?mine=1&mes='.$this->mes(30))->assertSee('data-fecha="'.$this->mes(30).'-01"', false)->assertSee('Pedir AP');
+        // También un día libre se puede tocar, y el detalle dice qué compañeros trabajan (sin contarse uno mismo).
+        $libre3 = $this->diaLibre(3, $this->dia(30));
+        [$trabajo3, $turno3] = $this->diaTrabajo(3, $libre3);
+        $this->assertSame(substr($libre3, 0, 7), substr($trabajo3, 0, 7), 'El día libre y el de trabajo tienen que caer en el mismo mes');
+        $this->puedeVer(3, '/cuadrante?mine=1&mes='.substr($libre3, 0, 7))
+            ->assertSee('role="button" data-turno="0" data-fecha="'.$libre3.'"', false)
+            ->assertSee('Quién trabaja ese día')
+            ->assertViewHas('trabajanPorDia', function (array $trabajan) use ($libre3, $trabajo3, $turno3): bool {
+                $todos = fn (string $f) => array_merge(...array_values($trabajan[(int) substr($f, 8, 2)] ?? ['dia' => [], 'noche' => [], 'extra' => []]));
+
+                return ! in_array('102', $todos($libre3), true)
+                    && in_array('101', $trabajan[(int) substr($trabajo3, 8, 2)][$turno3] ?? [], true)
+                    && in_array('103', $trabajan[(int) substr($trabajo3, 8, 2)][$turno3] ?? [], true)
+                    && ! in_array('102', $todos($trabajo3), true);
+            });
         $this->puedeVer(3, '/ap/nueva?fecha='.$this->dia(30))->assertSee('value="'.$this->dia(30).'"', false);
         $this->puedeVer(3, '/cambios/nueva?fecha='.$this->dia(30))->assertSee('value="'.$this->dia(30).'"', false);
     }

@@ -36,7 +36,11 @@ class CuadranteController extends Controller
         if ($soloMio) {
             $fila = collect($vista['filas'])->firstWhere('policiaId', (int) $user->id);
 
-            return view('cuadrante.mio', $datos + ['fila' => $fila, 'accionesDia' => $this->accionesDia($user)]);
+            return view('cuadrante.mio', $datos + [
+                'fila' => $fila,
+                'accionesDia' => $this->accionesDia($user),
+                'trabajanPorDia' => $this->trabajanPorDia($vista, (int) $user->id),
+            ]);
         }
 
         return view('cuadrante.mensual', $datos + [
@@ -96,6 +100,56 @@ class CuadranteController extends Controller
         }
 
         return $out;
+    }
+
+    /**
+     * Compañeros con turno (día, noche o extra) cada día del mes, para el detalle del día de «Mi cuadrante».
+     * No cuentan las ausencias (AP, vacaciones, baja, compensación), los libres ni el policía tutor.
+     *
+     * @param  array{filas: list<array{policiaId: int, numeroInterno: string, celdas: array<int, ?array>}>}  $vista
+     * @return array<int, array{dia: list<string>, noche: list<string>, extra: list<string>}>
+     */
+    private function trabajanPorDia(array $vista, int $excluirId): array
+    {
+        $out = [];
+        foreach ($vista['filas'] as $fila) {
+            if ((int) $fila['policiaId'] === $excluirId) {
+                continue;
+            }
+            $numero = $fila['numeroInterno'] !== '' ? $fila['numeroInterno'] : (string) $fila['policiaId'];
+            foreach ($fila['celdas'] as $day => $celda) {
+                if (! $celda) {
+                    continue;
+                }
+                $partes = count($celda['partes'] ?? []) > 1 ? $celda['partes'] : [$celda];
+                foreach ($partes as $parte) {
+                    $turno = $this->turnoDeClase((string) ($parte['clase'] ?? ''));
+                    if ($turno) {
+                        $out[$day] ??= ['dia' => [], 'noche' => [], 'extra' => []];
+                        $out[$day][$turno][$numero] = $numero;
+                    }
+                }
+            }
+        }
+
+        return array_map(fn (array $turnos) => array_map(fn (array $numeros) => array_values($numeros), $turnos), $out);
+    }
+
+    /** Turno de trabajo que representa la clase CSS de una celda, o null si es libre, ausencia o tutor. */
+    private function turnoDeClase(string $clase): ?string
+    {
+        foreach (['compensacion', 'vacaciones', 'baja', 'libre', 'celda-ap', 'tutor', 'vacia'] as $noTrabaja) {
+            if (str_contains($clase, $noTrabaja)) {
+                return null;
+            }
+        }
+        foreach (['extra', 'noche', 'dia', 'manana'] as $turno) {
+            if (str_contains($clase, $turno)) {
+                return $turno === 'manana' ? 'dia' : $turno;
+            }
+        }
+
+        return null;
     }
 
     /** Desplegable de meses: del año anterior al siguiente al seleccionado. */
