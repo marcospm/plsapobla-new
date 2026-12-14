@@ -17,11 +17,11 @@
             <h1>Hoja de servicio</h1>
             <p class="text-muted">{{ $editar ? 'Modo edición · cualquier agente puede completarla' : 'Modo consulta · solo lectura' }}</p>
         </div>
-        <div class="d-flex gap-2" style="flex-wrap:wrap;align-items:center">
-            <a href="{{ route('hojas-servicio.show', $h->id) }}" class="btn btn-secondary{{ $editar ? '' : ' is-active-mode' }}">Consultar</a>
-            <a href="{{ route('hojas-servicio.edit', $h->id) }}" class="btn btn-primary{{ $editar ? ' is-active-mode' : '' }}">Editar</a>
+        <div class="hoja-acciones">
+            <a href="{{ route('hojas-servicio.show', $h->id) }}" class="btn btn-secondary hoja-accion-modo{{ $editar ? '' : ' is-active-mode' }}">Consultar</a>
+            <a href="{{ route('hojas-servicio.edit', $h->id) }}" class="btn btn-primary hoja-accion-modo{{ $editar ? ' is-active-mode' : '' }}">Editar</a>
             <button type="button" class="btn btn-secondary" onclick="window.print()">Imprimir / PDF</button>
-            @if ($editar)<button type="submit" form="form-hoja" class="btn btn-primary">Guardar</button>@endif
+            @if ($editar)<button type="submit" form="form-hoja" class="btn btn-primary hoja-accion-guardar">Guardar</button>@endif
             <a href="{{ route('hojas-servicio.index') }}" class="btn btn-volver">← Volver</a>
         </div>
     </div>
@@ -129,7 +129,7 @@
                     <div class="hoja-tpl-orden-ej-horas">
                         <label class="hoja-tpl-hora-label">Inici <input type="time" class="hoja-tpl-input" name="ordenes[{{ $i }}][horaInicio]" value="{{ old("ordenes.$i.horaInicio", $o['horaInicio'] ?? '') }}"{!! $ro !!}></label>
                         <label class="hoja-tpl-hora-label">Final <input type="time" class="hoja-tpl-input" name="ordenes[{{ $i }}][horaFinal]" value="{{ old("ordenes.$i.horaFinal", $o['horaFinal'] ?? '') }}"{!! $ro !!}></label>
-                        <label class="hoja-tpl-hora-label" style="flex:1">Lloc <input class="hoja-tpl-input" name="ordenes[{{ $i }}][lugar]" value="{{ old("ordenes.$i.lugar", $o['lugar'] ?? '') }}" maxlength="200"{!! $ro !!}></label>
+                        <label class="hoja-tpl-hora-label hoja-tpl-lugar-label">Lloc <input class="hoja-tpl-input" name="ordenes[{{ $i }}][lugar]" value="{{ old("ordenes.$i.lugar", $o['lugar'] ?? '') }}" maxlength="200"{!! $ro !!}></label>
                     </div>
                     <textarea class="hoja-tpl-textarea" rows="2" name="ordenes[{{ $i }}][descripcion]" maxlength="2000" placeholder="{{ $editar ? 'Descripción de lo realizado…' : '' }}"{!! $ro !!}>{{ old("ordenes.$i.descripcion", $o['descripcion'] ?? '') }}</textarea>
                 </div>
@@ -169,7 +169,7 @@
         </footer>
     </article>
     @if ($editar)
-        <div class="d-flex gap-2 mt-3 no-print" style="justify-content:flex-end"><button class="btn btn-primary">Guardar</button></div>
+        <div class="hoja-guardar-barra no-print"><button class="btn btn-primary">Guardar</button></div>
     @endif
     </form>
 

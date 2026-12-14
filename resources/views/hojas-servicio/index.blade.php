@@ -18,7 +18,7 @@
     <div class="card mb-4"><div class="card-body">
         <h3>Nueva hoja</h3>
         <p class="text-muted">Por defecto es hoy; puedes elegir cualquier otro día y turno. Si ya existe, se abre la misma.</p>
-        <form method="POST" action="{{ route('hojas-servicio.store') }}" class="d-flex gap-2" style="flex-wrap:wrap;align-items:flex-end">
+        <form method="POST" action="{{ route('hojas-servicio.store') }}" class="d-flex gap-2 hs-nueva-form" style="flex-wrap:wrap;align-items:flex-end">
             @csrf
             <div class="form-group"><label for="hs-fecha">Fecha</label><input id="hs-fecha" type="date" name="fecha" class="form-control" value="{{ old('fecha', $hoy) }}" required></div>
             <div class="form-group"><label for="hs-turno">Turno</label>
@@ -26,14 +26,14 @@
                     <option value="dia" @selected(old('turno', (int) date('G') >= 18 || (int) date('G') < 6 ? 'noche' : 'dia') === 'dia')>Día</option>
                     <option value="noche" @selected(old('turno', (int) date('G') >= 18 || (int) date('G') < 6 ? 'noche' : 'dia') === 'noche')>Noche</option>
                 </select></div>
-            <div class="form-group"><button class="btn btn-primary">Crear / abrir hoja</button></div>
+            <div class="form-group hs-form-submit"><button class="btn btn-primary">Crear / abrir hoja</button></div>
         </form>
     </div></div>
 
     <div class="card"><div class="card-body">
-        <form method="GET" class="d-flex gap-2 mb-3" style="flex-wrap:wrap;align-items:flex-end">
+        <form method="GET" class="d-flex gap-2 mb-3 hs-filtro-form" style="flex-wrap:wrap;align-items:flex-end">
             <div class="form-group"><label for="hs-mes">Mes</label><input id="hs-mes" type="month" name="mes" class="form-control" value="{{ $mes }}"></div>
-            <div class="form-group"><button class="btn btn-secondary">Filtrar</button> @if ($mes)<a href="{{ route('hojas-servicio.index') }}" class="btn btn-secondary">Todas</a>@endif</div>
+            <div class="form-group hs-form-submit"><button class="btn btn-secondary">Filtrar</button> @if ($mes)<a href="{{ route('hojas-servicio.index') }}" class="btn btn-secondary">Todas</a>@endif</div>
         </form>
         <table class="table table-stack-mobile">
             <thead><tr><th>Fecha</th><th>Turno</th><th>Agentes</th><th>Firmas</th><th>Última edición</th><th></th></tr></thead>

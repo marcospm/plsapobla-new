@@ -1725,13 +1725,123 @@ body.app-modal-open {
   color: #6b7280;
 }
 
+/* Acciones de la hoja (cabecera) y barra de guardar */
+.hoja-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.hoja-guardar-barra {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 1rem;
+}
+
 @media (max-width: 640px) {
+  .hoja-acciones {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+  }
+
+  .hoja-acciones > .btn {
+    width: 100%;
+    min-height: 2.6rem;
+    margin: 0;
+    text-align: center;
+    box-sizing: border-box;
+  }
+
+  /* «Guardar» va en la barra fija de abajo */
+  .hoja-acciones > .hoja-accion-guardar {
+    display: none;
+  }
+
+  .hoja-guardar-barra {
+    position: sticky;
+    bottom: 0;
+    z-index: 20;
+    margin: 0.75rem -0.75rem 0;
+    padding: 0.6rem 0.75rem calc(0.6rem + env(safe-area-inset-bottom));
+    background: rgba(255, 255, 255, 0.96);
+    border-top: 1px solid #d1d5db;
+    box-shadow: 0 -4px 14px rgba(15, 45, 87, 0.08);
+  }
+
+  .hoja-guardar-barra .btn {
+    width: 100%;
+    min-height: 2.75rem;
+  }
+
   .hoja-tpl {
-    padding: 1rem;
+    padding: 0.9rem 0.75rem 1rem;
+    margin-left: -0.25rem;
+    margin-right: -0.25rem;
+  }
+
+  .hoja-tpl-titulo {
+    font-size: 1.2rem;
+    margin-bottom: 0.6rem;
+  }
+
+  .hoja-tpl-datos {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.6rem 0.9rem;
+    text-align: left;
+  }
+
+  .hoja-tpl-dato {
+    min-width: 0;
+  }
+
+  .hoja-tpl-tabla-agentes th,
+  .hoja-tpl-tabla-agentes td {
+    padding: 0.45rem 0.5rem;
+  }
+
+  .hoja-tpl-anadir-row {
+    flex-wrap: wrap;
+  }
+
+  .hoja-tpl-anadir-row .form-control {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .hoja-tpl-anadir-row .btn {
+    flex: 1 1 auto;
+    min-height: 2.5rem;
+  }
+
+  .hoja-tpl-orden-ej {
+    padding: 0.6rem;
+  }
+
+  .hoja-tpl-orden-ej-top {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+  }
+
+  .hoja-tpl-orden-ej-top > .hoja-tpl-input {
+    grid-column: 1 / -1;
+  }
+
+  .hoja-tpl-orden-ej-horas {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .hoja-tpl-orden-ej-horas .hoja-tpl-lugar-label {
+    grid-column: 1 / -1;
+    max-width: none;
   }
 
   .hoja-tpl-servicio {
     grid-template-columns: 1fr;
+    gap: 0.4rem;
+    padding: 0.55rem 0.6rem;
   }
 
   .hoja-tpl-servicio-meta {
@@ -1742,6 +1852,52 @@ body.app-modal-open {
 
   .hoja-tpl-hora-label {
     max-width: 8rem;
+  }
+
+  /* Evita el zoom automático de iOS al enfocar */
+  .hoja-tpl-input,
+  .hoja-tpl-textarea,
+  .hoja-tpl-select {
+    font-size: 16px;
+  }
+
+  /* Listado: formularios a ancho completo */
+  .hs-nueva-form {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0.6rem !important;
+  }
+
+  .hs-filtro-form {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.6rem !important;
+  }
+
+  .hs-nueva-form .form-group,
+  .hs-filtro-form .form-group {
+    margin: 0;
+    min-width: 0;
+  }
+
+  .hs-nueva-form .form-control,
+  .hs-filtro-form .form-control {
+    width: 100%;
+    max-width: none;
+  }
+
+  .hs-nueva-form .hs-form-submit {
+    grid-column: 1 / -1;
+  }
+
+  .hs-form-submit {
+    display: flex;
+    gap: 0.5rem;
+  }
+
+  .hs-form-submit .btn {
+    flex: 1;
+    min-height: 2.75rem;
   }
 }
 
