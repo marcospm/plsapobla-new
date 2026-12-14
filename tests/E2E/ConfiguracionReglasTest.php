@@ -3,6 +3,7 @@
 namespace Tests\E2E;
 
 use App\Http\Middleware\Inactividad;
+use App\Services\CambioTurnoService;
 use App\Services\TurnoExtraService;
 use App\Support\ErrorNegocio;
 use App\Support\Reglas;
@@ -18,6 +19,7 @@ class ConfiguracionReglasTest extends E2ETestCase
         'cuadrante' => ['minPoliciasTurno' => null],
         'turnosExtra' => ['minMinutosRango' => null],
         'sesion' => ['minutosInactividad' => null],
+        'cambiosTurno' => ['requiereAprobacionResponsable' => null],
     ];
 
     protected function preparar(): void
@@ -71,6 +73,31 @@ class ConfiguracionReglasTest extends E2ETestCase
         $this->assertSame(4, $r->dotacionMinima());
         $this->assertSame(60, $r->turnosExtra()['minMinutosRango']);
         $this->assertSame(15, $r->minutosInactividad());
+    }
+
+    public function test_la_aprobacion_del_responsable_en_cambios_de_turno_va_por_configuracion(): void
+    {
+        $requiere = function (): bool {
+            $this->app->forgetScopedInstances();
+
+            return app(CambioTurnoService::class)->requiereAprobacionResponsable();
+        };
+        $this->assertFalse($requiere(), 'Por defecto no hace falta el responsable');
+
+        $html = $this->como(1)->get('/configuraciones')->assertOk()->getContent();
+        $this->assertStringContainsString('name="ct_requiere_responsable"', $html);
+        $datos = $this->formulario($html, '/configuraciones');
+        $this->assertArrayNotHasKey('ct_requiere_responsable', $datos, 'Sale apagado');
+
+        $this->como(1)->post('/configuraciones', $datos + ['ct_requiere_responsable' => '1']);
+        $this->assertSame([], self::errores());
+        $this->assertTrue($requiere());
+
+        $datos = $this->formulario($this->como(1)->get('/configuraciones')->getContent(), '/configuraciones');
+        $this->assertSame('1', $datos['ct_requiere_responsable'] ?? null, 'Sale encendido tras guardarlo');
+        unset($datos['ct_requiere_responsable']);
+        $this->como(1)->post('/configuraciones', $datos);
+        $this->assertFalse($requiere());
     }
 
     public function test_una_cifra_fuera_de_rango_no_se_guarda(): void

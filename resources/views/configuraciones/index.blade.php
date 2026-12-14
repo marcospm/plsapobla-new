@@ -198,6 +198,15 @@
                         <div class="card-body">
                             <h3 class="cfg-card-titulo">Cambios de turno</h3>
                             <p class="form-help">Un servicio por otro, dentro del mismo año, sin tope de número. Tiene que respetar la jornada y el descanso.</p>
+                            <div class="form-group">
+                                <label class="config-toggle">
+                                    <input type="checkbox" name="ct_requiere_responsable" value="1" @checked($leer('cambiosTurno.requiereAprobacionResponsable') === true)>
+                                    <span class="config-toggle-ui" aria-hidden="true"></span>
+                                    <span class="config-toggle-text"><strong>El responsable también tiene que aprobarlo</strong>
+                                        <span class="form-help" style="margin:0">Apagado (por defecto): el cambio se aplica en el cuadrante en cuanto el compañero acepta. Encendido: después de aceptar el compañero, falta la aprobación del responsable de quien lo pide (o de un administrador o supervisor).</span>
+                                    </span>
+                                </label>
+                            </div>
                             <div class="cfg-grid-campos">
                                 {!! $campo('cambiosTurno.minHorasAntelacion', 'ct-antelacion', 'Horas de antelación mínimas', 'Por defecto: 72 h. 0 no exige antelación.') !!}
                             </div>

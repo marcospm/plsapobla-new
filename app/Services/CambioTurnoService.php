@@ -17,7 +17,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Cambios de turno (cambioTurnoService.js). Flujo: el agente propone un intercambio →
- * el compañero acepta → el responsable del solicitante (o admin/supervisor) aprueba y se aplica.
+ * el compañero acepta y se aplica. Si Configuraciones exige la aprobación del responsable,
+ * tras aceptar el compañero falta que el responsable del solicitante (o admin/supervisor) apruebe.
  * Mejora: la aplicación al cuadrante es una única transacción con la solicitud bloqueada.
  */
 class CambioTurnoService
@@ -465,6 +466,15 @@ class CambioTurnoService
         return 72;
     }
 
+    /**
+     * Configuraciones → Cambios de turno. Por defecto no: el cambio se aplica en cuanto el compañero acepta.
+     * Activado, después de aceptar el compañero falta la aprobación del responsable (o admin/supervisor).
+     */
+    public function requiereAprobacionResponsable(): bool
+    {
+        return (app(AppState::class)->rules()['cambiosTurno']['requiereAprobacionResponsable'] ?? false) === true;
+    }
+
     private function assertAntelacion(string $f, string $t, int $horas, string $etq): void
     {
         if ($t === 'libre') {
@@ -616,6 +626,9 @@ class CambioTurnoService
         $sol = Policia::find($s->solicitante_id);
         $this->assertTurnoPorTurno((string) $s->turno_solicitante, (string) $s->turno_destinatario);
         $this->assertSinAusencias($sol, $dest, $s->fecha_solicitante, $s->fecha_destinatario);
+        if (! $this->requiereAprobacionResponsable()) {
+            return $this->aceptarYAplicar($dest, $sol, $id);
+        }
 
         $n = ComoUsuario::run($dest, fn () => DB::table(self::TABLA)->where('id', $id)->where('estado', 'pendiente_destinatario')->update([
             'estado' => 'pendiente_aprobaciones', 'aceptada_destinatario_en' => now(),
@@ -656,6 +669,63 @@ class CambioTurnoService
         return $s;
     }
 
+    /**
+     * Sin aprobación del responsable (Configuraciones): al aceptar el compañero se valida todo y se aplica
+     * en la misma transacción. Si algo ya no cuadra, la solicitud sigue pendiente del compañero.
+     */
+    private function aceptarYAplicar(Policia $dest, Policia $sol, int $id): object
+    {
+        ComoUsuario::autorizado($dest, function () use ($id, $sol, $dest) {
+            $s = DB::table(self::TABLA)->where('id', $id)->lockForUpdate()->first();
+            if (! $s || $s->estado !== 'pendiente_destinatario' || (int) $s->destinatario_id !== (int) $dest->id) {
+                throw new ErrorNegocio('La solicitud ha cambiado mientras tanto. Recarga la página.');
+            }
+            $this->validarYAplicar($s, $sol, $dest);
+            DB::table(self::TABLA)->where('id', $id)->update([
+                'estado' => 'aprobada', 'aceptada_destinatario_en' => now(), 'aplicada_en' => now(),
+                'aprobacion_supervisor_solicitante_en' => null, 'aprobacion_supervisor_solicitante_por_id' => null,
+            ]);
+        });
+
+        $s = $this->find($id);
+        $this->avisos->campana((int) $sol->id, 'success', 'Nº '.self::num($dest).' ha aceptado tu cambio de turno y ya está aplicado en el cuadrante.', "/cambios/{$id}", 'cambios');
+        $this->avisarAplicado($s, $sol, $dest, '✅ Cambio de turno aceptado y aplicado');
+
+        return $s;
+    }
+
+    /** Vuelve a comprobar las reglas con la fila ya bloqueada y escribe el intercambio en el cuadrante. */
+    private function validarYAplicar(object $s, Policia $sol, Policia $dest): void
+    {
+        $fSol = substr($s->fecha_solicitante, 0, 10);
+        $fDest = substr($s->fecha_destinatario, 0, 10);
+        $this->assertSinAusencias($sol, $dest, $fSol, $fDest);
+        foreach ([$sol, $dest] as $p) {
+            foreach ([$fSol, $fDest] as $f) {
+                $this->assertFechaSinCambioPrevio((int) $p->id, $f, (int) $s->id);
+            }
+        }
+        $this->assertTurnoPorTurno((string) $s->turno_solicitante, (string) $s->turno_destinatario);
+        $this->assertExtrasEmparejados($sol, $fSol, $s->turno_solicitante, $dest, $fDest, $s->turno_destinatario);
+        $this->assertLibreDiaQueRecibe($sol, $dest, $fSol, $fDest);
+        // Lo que se cede tiene que seguir en el cuadrante (puede haber cambiado desde la solicitud).
+        if (! in_array($s->turno_solicitante, Jornada::turnosTrabajo((int) $sol->id, $fSol), true)
+            || ! in_array($s->turno_destinatario, Jornada::turnosTrabajo((int) $dest->id, $fDest), true)) {
+            throw new ErrorNegocio('El cuadrante ha cambiado desde que se pidió el cambio: los turnos ya no coinciden. Hay que pedirlo de nuevo.');
+        }
+        Jornada::assertTrasCambio($sol, $dest, $fSol, $s->turno_solicitante, $fDest, $s->turno_destinatario);
+        $this->aplicar($s, $sol, $dest);
+    }
+
+    /** Telegram a los dos agentes: el intercambio ya está en el cuadrante. */
+    private function avisarAplicado(object $s, Policia $sol, Policia $dest, string $titulo): void
+    {
+        foreach ([[$sol, 'solicitante', $dest], [$dest, 'destinatario', $sol]] as [$p, $papel, $otro]) {
+            $this->avisos->telegram($p, implode("\n", [$titulo,
+                'Intercambio con Nº '.self::num($otro).' ya está en el cuadrante.', ...$this->detalle($s, $papel), '➡️ Cuadrante → Solicitudes / Cambios']), 'cambios');
+        }
+    }
+
     /** Aprobación del responsable / admin / supervisor: valida todo otra vez y aplica en el cuadrante. */
     public function aprobar(Policia $u, int $id): object
     {
@@ -685,24 +755,7 @@ class CambioTurnoService
             if (! $s || $s->estado !== 'pendiente_aprobaciones' || $s->aplicada_en) {
                 throw new ErrorNegocio('La solicitud ya se ha resuelto. Recarga la página.');
             }
-            $fSol = substr($s->fecha_solicitante, 0, 10);
-            $fDest = substr($s->fecha_destinatario, 0, 10);
-            $this->assertSinAusencias($sol, $dest, $fSol, $fDest);
-            foreach ([$sol, $dest] as $p) {
-                foreach ([$fSol, $fDest] as $f) {
-                    $this->assertFechaSinCambioPrevio((int) $p->id, $f, $id);
-                }
-            }
-            $this->assertTurnoPorTurno((string) $s->turno_solicitante, (string) $s->turno_destinatario);
-            $this->assertExtrasEmparejados($sol, $fSol, $s->turno_solicitante, $dest, $fDest, $s->turno_destinatario);
-            $this->assertLibreDiaQueRecibe($sol, $dest, $fSol, $fDest);
-            // Lo que se cede tiene que seguir en el cuadrante (puede haber cambiado desde la solicitud).
-            if (! in_array($s->turno_solicitante, Jornada::turnosTrabajo((int) $sol->id, $fSol), true)
-                || ! in_array($s->turno_destinatario, Jornada::turnosTrabajo((int) $dest->id, $fDest), true)) {
-                throw new ErrorNegocio('El cuadrante ha cambiado desde que se pidió el cambio: los turnos ya no coinciden. Hay que pedirlo de nuevo.');
-            }
-            Jornada::assertTrasCambio($sol, $dest, $fSol, $s->turno_solicitante, $fDest, $s->turno_destinatario);
-            $this->aplicar($s, $sol, $dest);
+            $this->validarYAplicar($s, $sol, $dest);
             DB::table(self::TABLA)->where('id', $id)->update([
                 'estado' => 'aprobada', 'aplicada_en' => now(),
                 'aprobacion_supervisor_solicitante_en' => now(), 'aprobacion_supervisor_solicitante_por_id' => $u->id,
@@ -712,10 +765,7 @@ class CambioTurnoService
         $s = $this->find($id);
         $this->avisos->campana((int) $sol->id, 'success', 'Tu cambio de turno con Nº '.self::num($dest).' ha sido aprobado y aplicado.', "/cambios/{$id}", 'cambios');
         $this->avisos->campana((int) $dest->id, 'success', 'El cambio de turno con Nº '.self::num($sol).' ha sido aprobado y aplicado.', "/cambios/{$id}", 'cambios');
-        foreach ([[$sol, 'solicitante', $dest], [$dest, 'destinatario', $sol]] as [$p, $papel, $otro]) {
-            $this->avisos->telegram($p, implode("\n", ['✅ Cambio de turno aprobado y aplicado',
-                'Intercambio con Nº '.self::num($otro).' ya está en el cuadrante.', ...$this->detalle($s, $papel), '➡️ Cuadrante → Solicitudes / Cambios']), 'cambios');
-        }
+        $this->avisarAplicado($s, $sol, $dest, '✅ Cambio de turno aprobado y aplicado');
 
         return $s;
     }

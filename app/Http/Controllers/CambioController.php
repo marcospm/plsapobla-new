@@ -78,6 +78,7 @@ class CambioController extends Controller
         $fecha = (string) $request->query('fecha', '');
 
         return view('cambios.nueva', ['agentes' => $agentes, 'hoy' => Fechas::hoy(), 'horas' => $this->cambios->horasAntelacion(),
+            'requiereResponsable' => $this->cambios->requiereAprobacionResponsable(),
             'fechaInicial' => preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha) ? $fecha : '',
             'diasConTurno' => app(Ausencias::class)->proximosDiasConTurno((int) $u->id, Fechas::hoy())]);
     }
@@ -133,6 +134,7 @@ class CambioController extends Controller
             'aprobador' => $s->aprobacion_supervisor_solicitante_por_id ? Policia::find($s->aprobacion_supervisor_solicitante_por_id) : null,
             'puedeAceptar' => $this->cambios->puedeAceptar($s, $u), 'puedeAprobar' => $this->cambios->puedeAprobar($s, $u),
             'puedeRechazar' => $this->cambios->puedeRechazar($s, $u), 'puedeCancelar' => $this->cambios->puedeCancelar($s, $u),
+            'requiereResponsable' => $this->cambios->requiereAprobacionResponsable(),
         ]);
     }
 

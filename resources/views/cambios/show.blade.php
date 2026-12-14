@@ -9,6 +9,8 @@
     $lbl = fn ($t) => $t === 'libre' ? 'Libre' : CM::labelTurno($t);
     $paso2 = (bool) $s->aceptada_destinatario_en;
     $paso3 = $s->estado === 'aprobada';
+    // Sin paso del responsable: así está configurado y la solicitud no quedó esperándolo ni la aprobó nadie.
+    $dosPasos = ! $requiereResponsable && $s->estado !== 'pendiente_aprobaciones' && ! $aprobador;
 @endphp
 
 @section('content')
@@ -31,11 +33,15 @@
         @if (trim((string) $s->motivo) !== '')<p><strong>Motivo:</strong> {{ $s->motivo }}</p>@endif
         <ol class="cambio-pasos" style="margin:1rem 0;padding-left:0;list-style:none;line-height:1.6">
             <li style="color:#166534">✓ Propuesta enviada</li>
+            @if ($dosPasos)
+            <li style="{{ $paso3 ? 'color:#166534' : '' }}">{{ $paso3 ? '✓' : '2.' }} El compañero acepta y se aplica en el cuadrante @if ($s->estado === 'pendiente_destinatario')<em>(en curso)</em>@endif</li>
+            @else
             <li style="{{ $paso2 ? 'color:#166534' : '' }}">{{ $paso2 ? '✓' : '2.' }} El compañero acepta @if ($s->estado === 'pendiente_destinatario')<em>(en curso)</em>@endif</li>
             <li style="{{ $paso3 ? 'color:#166534' : '' }}">{{ $paso3 ? '✓' : '3.' }} El responsable aprueba y se aplica en el cuadrante
                 @if ($s->estado === 'pendiente_aprobaciones')<em>(en curso)</em>@endif
                 @if ($aprobador)<span class="text-muted"> · aprobado por Nº {{ $aprobador->numero_interno }}</span>@endif
             </li>
+            @endif
         </ol>
         @if ($s->motivo_rechazo)<p><strong>Motivo del rechazo:</strong> {{ $s->motivo_rechazo }}</p>@endif
         @if ($puedeAceptar || $puedeAprobar)
@@ -46,7 +52,7 @@
 
         <div class="actions d-flex gap-2" style="margin-top:1rem;flex-wrap:wrap;align-items:flex-start">
             @if ($puedeAceptar)
-                <form method="POST" action="{{ route('cambios.aceptar', $s->id) }}" onsubmit="return confirm('¿Aceptar el intercambio?')">@csrf<button class="btn btn-primary" type="submit">Aceptar</button></form>
+                <form method="POST" action="{{ route('cambios.aceptar', $s->id) }}" onsubmit="return confirm(@js($dosPasos ? '¿Aceptar el intercambio? Se aplicará en el cuadrante.' : '¿Aceptar el intercambio?'))">@csrf<button class="btn btn-primary" type="submit">Aceptar</button></form>
             @endif
             @if ($puedeAprobar)
                 <form method="POST" action="{{ route('cambios.aprobar', $s->id) }}" onsubmit="return confirm('¿Aprobar el cambio? Se aplicará en el cuadrante.')">@csrf<button class="btn btn-primary" type="submit">Aprobar y aplicar</button></form>

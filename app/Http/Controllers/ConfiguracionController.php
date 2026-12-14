@@ -223,6 +223,7 @@ class ConfiguracionController extends Controller
         $rp = (int) ($in['tg_redirect_policia'] ?? 0);
         $nuevos['telegram.redirectPoliciaId'] = $redir !== '' && $rp && in_array($rp, $validos, true) ? $rp : null;
         $nuevos['telegram.notifyGrupoProlongacion'] = ! empty($in['tg_grupo_prolongacion']);
+        $nuevos['cambiosTurno.requiereAprobacionResponsable'] = ! empty($in['ct_requiere_responsable']);
         // Sant Antoni
         foreach (['inicio', 'fin'] as $k) {
             $v = (string) ($in["sa_{$k}"] ?? '');

@@ -53,6 +53,8 @@ class DiaADiaTest extends E2ETestCase
         DB::table('policias')->where('id', 2)->update(['depende_de_id' => self::JEFE]);
         DB::table('policias')->whereIn('id', [3, 4, 7])->update(['depende_de_id' => self::SUPERVISOR]);
         DB::table('policias')->whereIn('id', [5, 6])->update(['depende_de_id' => self::JEFE_EQUIPO]);
+        // Las pruebas de cambios de turno recorren el flujo completo, con la aprobación del responsable activada.
+        $this->guardarReglas(['cambiosTurno' => ['requiereAprobacionResponsable' => true]]);
 
         $this->ok(self::ADMIN, '/cuadrantes/generar', ['grupo' => 1, 'desde' => $this->dia(-20), 'hasta' => $this->dia(200), 'fase' => 0]);
         $this->ok(self::ADMIN, '/cuadrantes/generar', ['grupo' => 2, 'desde' => $this->dia(-20), 'hasta' => $this->dia(200), 'fase' => 3]);
@@ -343,6 +345,33 @@ class DiaADiaTest extends E2ETestCase
         $html = $this->puedeVer($pid, "/hojas-horas-extra/{$origen}/{$ref}")->getContent();
         $datos = array_replace_recursive($this->formulario($html, "/hojas-horas-extra/{$origen}/{$ref}"), ['d' => $cambios], ['accion' => $accion]);
         $this->ok($pid, "/hojas-horas-extra/{$origen}/{$ref}", $datos);
+    }
+
+    public function test_08b_sin_aprobacion_del_responsable_se_aplica_al_aceptar_el_companero(): void
+    {
+        $this->guardarReglas(['cambiosTurno' => ['requiereAprobacionResponsable' => false]]);
+        try {
+            [$c, $fSol, $tSol, $fDest, $tDest] = $this->pedirCambio(self::AGENTE_DE_JEFE_EQUIPO, self::AGENTE, 90);
+            $this->puedeVer(self::AGENTE, "/cambios/{$c->id}")->assertSee('El compañero acepta y se aplica en el cuadrante')->assertDontSee('El responsable aprueba');
+
+            $pendientesJefe = fn () => DB::table('app_notificaciones')->where('user_id', self::JEFE_EQUIPO)->where('message', 'like', '%pendiente de tu aprobación%')->count();
+            $antes = $pendientesJefe();
+            $this->ok(self::AGENTE, "/cambios/{$c->id}/aceptar");
+            $this->assertStringContainsString('aprobado y aplicado', $this->ultimoAviso);
+            $this->assertSame('aprobada', $this->estado('app_solicitudes_cambio', $c->id));
+            $this->assertNull(DB::table('app_solicitudes_cambio')->where('id', $c->id)->value('aprobacion_supervisor_solicitante_por_id'));
+            $this->assertContains('trabajo:'.$tSol, $this->tiposDia(self::AGENTE, $fSol));
+            $this->assertContains('trabajo:'.$tDest, $this->tiposDia(self::AGENTE_DE_JEFE_EQUIPO, $fDest));
+            $this->assertTrue($this->tieneAviso(self::AGENTE_DE_JEFE_EQUIPO, 'ya está aplicado en el cuadrante'));
+            $this->assertSame($antes, $pendientesJefe(), 'Sin aprobación del responsable no se le pide nada');
+            $this->rechazado(self::JEFE_EQUIPO, "/cambios/{$c->id}/aprobar");
+
+            // Se puede deshacer igual que uno aprobado por el responsable.
+            $this->ok(self::ADMIN, "/cambios/{$c->id}/cancelar");
+            $this->assertContains('trabajo:'.$tSol, $this->tiposDia(self::AGENTE_DE_JEFE_EQUIPO, $fSol));
+        } finally {
+            $this->guardarReglas(['cambiosTurno' => ['requiereAprobacionResponsable' => true]]);
+        }
     }
 
     public function test_09_turno_extra_de_sa_pobla_con_su_hoja(): void
