@@ -390,6 +390,44 @@ class FlujosTest extends E2ETestCase
         $this->ok(1, "/ordenes-servicio/{$o->id}/eliminar");
     }
 
+    public function test_13b_prever_ordenes_e_instrucciones_en_turnos(): void
+    {
+        $pdf = UploadedFile::fake()->createWithContent('orden.pdf', "%PDF-1.4\n%prueba\n");
+        $this->ok(1, '/ordenes-servicio', ['titulo' => 'Control de alcoholemia', 'fecha' => $this->dia(25), 'pdf' => $pdf]);
+        $o = $this->ultimo('ordenes_servicio');
+        [$f1, $f2] = [$this->dia(30), $this->dia(31)];
+
+        // Solo el admin y los responsables del cuadrante planifican.
+        $this->noPuedeVer(5, '/hojas-servicio/planificar');
+        $this->rechazado(5, '/hojas-servicio/planificar', ['turnos' => ["{$f1}|dia"], 'tipo' => 'instruccion', 'instruccion' => 'No vale']);
+        $this->puedeVer(1, "/hojas-servicio/planificar?desde={$f1}&hasta={$f2}")->assertSee('Asignar');
+
+        // Orden en tres turnos; repetirla no la duplica.
+        $turnos = ["{$f1}|dia", "{$f1}|noche", "{$f2}|dia"];
+        $this->ok(1, '/hojas-servicio/planificar', ['turnos' => $turnos, 'tipo' => 'orden', 'orden_id' => $o->id, 'desde' => $f1, 'hasta' => $f2]);
+        $this->ok(1, '/hojas-servicio/planificar', ['turnos' => $turnos, 'tipo' => 'orden', 'orden_id' => $o->id, 'desde' => $f1, 'hasta' => $f2]);
+        $this->assertSame(3, DB::table('app_hojas_servicio_previstas')->where('orden_id', $o->id)->count());
+        $this->ok(1, '/hojas-servicio/planificar', ['turnos' => ["{$f1}|dia"], 'tipo' => 'instruccion', 'instruccion' => 'Vigilancia en la salida del colegio a las 14:00']);
+        $this->rechazado(1, '/hojas-servicio/planificar', ['turnos' => ["{$f1}|tarde"], 'tipo' => 'instruccion', 'instruccion' => 'Turno inventado']);
+        $this->puedeVer(1, "/hojas-servicio/planificar?desde={$f1}&hasta={$f2}")->assertSee('Control de alcoholemia')->assertSee('Vigilancia en la salida del colegio');
+
+        // Al crear la hoja de ese turno: la orden se precarga en «Órdenes ejecutadas» y todo sale en la hoja.
+        $this->ok(3, '/hojas-servicio', ['fecha' => $f1, 'turno' => 'dia']);
+        $h = $this->ultimo('app_hojas_servicio');
+        $this->assertSame([(int) $o->id], array_column(json_decode($h->ordenes_ejecutadas, true), 'ordenId'));
+        $this->puedeVer(3, "/hojas-servicio/{$h->id}")->assertSee('Previst per al torn')->assertSee('Control de alcoholemia')->assertSee('Vigilancia en la salida del colegio a las 14:00');
+
+        // Quitar lo previsto de un turno.
+        $instr = DB::table('app_hojas_servicio_previstas')->whereNotNull('instruccion')->first();
+        $this->rechazado(5, "/hojas-servicio/planificar/{$instr->id}/quitar");
+        $this->ok(1, "/hojas-servicio/planificar/{$instr->id}/quitar", ['desde' => $f1, 'hasta' => $f2]);
+        $this->puedeVer(3, "/hojas-servicio/{$h->id}")->assertDontSee('Vigilancia en la salida del colegio');
+
+        $this->ok(1, "/hojas-servicio/{$h->id}/eliminar");
+        DB::table('app_hojas_servicio_previstas')->delete();
+        $this->ok(1, "/ordenes-servicio/{$o->id}/eliminar");
+    }
+
     public function test_14_mapa(): void
     {
         $this->como(1)->get('/mapa')->assertOk();

@@ -94,6 +94,24 @@
             @endif
         </section>
 
+        @if ($previstas->isNotEmpty())
+            <section class="hoja-tpl-previsto">
+                <h3 class="hoja-tpl-seccion">Previst per al torn · ordres i instruccions del comandament</h3>
+                <ul>
+                    @foreach ($previstas as $v)
+                        <li>
+                            @if ($v->orden_id)
+                                <span class="hoja-tpl-previsto-tipo">Ordre</span>
+                                @if ($v->orden_titulo)<a href="{{ route('ordenes.pdf', $v->orden_id) }}" target="_blank" rel="noopener">{{ $F::corta($v->orden_fecha) }} · {{ $v->orden_titulo }}</a>@else Orden eliminada del catálogo @endif
+                            @else
+                                <span class="hoja-tpl-previsto-tipo">Instrucció</span>{{ $v->instruccion }}
+                            @endif
+                        </li>
+                    @endforeach
+                </ul>
+            </section>
+        @endif
+
         <section class="hoja-tpl-ordenes-ej">
             <h3 class="hoja-tpl-seccion">Órdenes de servicio ejecutadas</h3>
             @if ($editar)<p class="hoja-tpl-oe-ayuda no-print">Elige una orden del catálogo o escribe una referencia libre. Deja la fila vacía para no añadir nada.</p>@endif

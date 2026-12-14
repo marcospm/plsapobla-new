@@ -10,6 +10,9 @@
             <h1>Hojas de servicio</h1>
             <p class="text-muted">Una hoja por día y turno (anverso + reverso, 10 servicios). Cualquier agente puede seguir rellenándola.</p>
         </div>
+        @if ($puedePlanificar)
+            <div><a href="{{ route('hojas-servicio.planificar') }}" class="btn btn-primary">Planificar órdenes e instrucciones</a></div>
+        @endif
     </div>
 
     <div class="card mb-4"><div class="card-body">

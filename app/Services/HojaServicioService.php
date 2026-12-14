@@ -21,6 +21,8 @@ class HojaServicioService
 {
     public const TABLA = 'app_hojas_servicio';
 
+    public const TABLA_PREVISTAS = 'app_hojas_servicio_previstas';
+
     public function __construct(private Ausencias $ausencias) {}
 
     public static function json(mixed $v): array
@@ -76,7 +78,7 @@ class HojaServicioService
             }
             $id = $this->ausencias->siguienteId(self::TABLA, 'hojasServicio');
             DB::table(self::TABLA)->insert(['id' => $id, 'fecha' => $f, 'turno' => $turno, 'agentes' => json_encode($this->deTurno($f, $turno)->map(fn ($p) => self::agente($p))->all()),
-                'servicios' => json_encode(self::serviciosVacios()), 'ordenes_ejecutadas' => '[]', 'notas' => '', 'creado_en' => now(), 'creado_por_id' => $u->id, 'actualizado_en' => now(), 'actualizado_por_id' => $u->id]);
+                'servicios' => json_encode(self::serviciosVacios()), 'ordenes_ejecutadas' => json_encode($this->ordenesPrecargadas($f, $turno), JSON_UNESCAPED_UNICODE), 'notas' => '', 'creado_en' => now(), 'creado_por_id' => $u->id, 'actualizado_en' => now(), 'actualizado_por_id' => $u->id]);
 
             return $id;
         });
@@ -168,6 +170,126 @@ class HojaServicioService
             }
             DB::table(self::TABLA)->where('id', $id)->update(['agentes' => json_encode($ag->sortBy(fn ($a) => str_pad((string) $a['numeroInterno'], 10, '0', STR_PAD_LEFT))->values()->all(), JSON_UNESCAPED_UNICODE), 'actualizado_en' => now()]);
         });
+    }
+
+    // ------------------------------------------------------------ órdenes e instrucciones previstas
+
+    /** Máximo de días que se cargan de una vez al planificar. */
+    public const MAX_DIAS_PLAN = 62;
+
+    /** Prever órdenes e instrucciones: el admin y los «Responsables del cuadrante». */
+    public static function puedePlanificar(?Policia $u): bool
+    {
+        return CuadranteAdminService::puedeAjustar($u);
+    }
+
+    /**
+     * Lo previsto para un día y turno: órdenes (con título y fecha del catálogo) e instrucciones de texto.
+     *
+     * @return Collection<int, object>
+     */
+    public function previstas(string $f, string $turno): Collection
+    {
+        return $this->previstasEntre($f, $f)->where('turno', $turno)->values();
+    }
+
+    /** @return Collection<int, object> */
+    public function previstasEntre(string $desde, string $hasta): Collection
+    {
+        return DB::table(self::TABLA_PREVISTAS.' as v')->leftJoin('ordenes_servicio as o', 'o.id', '=', 'v.orden_id')
+            ->whereBetween('v.fecha', [$desde, $hasta])->orderBy('v.fecha')->orderBy('v.id')
+            ->get(['v.id', 'v.fecha', 'v.turno', 'v.orden_id', 'v.instruccion', 'v.creado_por_id', 'o.titulo as orden_titulo', 'o.fecha as orden_fecha'])
+            ->each(fn ($v) => $v->fecha = substr((string) $v->fecha, 0, 10));
+    }
+
+    /**
+     * Turnos (día y noche) de cada fecha del rango, con los agentes del cuadrante, lo previsto y si ya hay hoja.
+     *
+     * @return list<array{fecha: string, turno: string, clave: string, agentes: list<string>, previstas: list<object>, hojaId: ?int, finde: bool}>
+     */
+    public function turnosEntre(string $desde, string $hasta): array
+    {
+        $agentes = DB::table('app_cuadrante_dias as d')->join('app_cuadrantes as c', 'c.id', '=', 'd.cuadrante_id')->join('policias as p', 'p.id', '=', 'c.policia_id')
+            ->whereBetween('d.fecha', [$desde, $hasta])->where('d.tipo', 'trabajo')->where(fn ($q) => $q->whereNull('p.eliminado')->orWhere('p.eliminado', false))
+            ->whereRaw("lower(coalesce(p.username,'')) <> 'admin'")->get(['d.fecha', 'd.turno', 'p.id', 'p.numero_interno'])
+            ->groupBy(fn ($r) => substr((string) $r->fecha, 0, 10).'|'.CuadranteMensual::normalizar($r->turno))
+            ->map(fn ($g) => $g->unique('id')->pluck('numero_interno')->map(fn ($n) => (string) $n)->sortBy(fn ($n) => str_pad($n, 10, '0', STR_PAD_LEFT))->values()->all());
+        $previstas = $this->previstasEntre($desde, $hasta)->groupBy(fn ($v) => $v->fecha.'|'.$v->turno);
+        $hojas = DB::table(self::TABLA)->whereBetween('fecha', [$desde, $hasta])->get(['id', 'fecha', 'turno'])
+            ->mapWithKeys(fn ($h) => [substr((string) $h->fecha, 0, 10).'|'.$h->turno => (int) $h->id]);
+        $turnos = [];
+        for ($t = strtotime($desde); $t <= strtotime($hasta); $t = strtotime('+1 day', $t)) {
+            $f = date('Y-m-d', $t);
+            foreach (['dia', 'noche'] as $turno) {
+                $k = "{$f}|{$turno}";
+                $turnos[] = ['fecha' => $f, 'turno' => $turno, 'clave' => $k, 'agentes' => $agentes[$k] ?? [], 'previstas' => ($previstas[$k] ?? collect())->values()->all(),
+                    'hojaId' => $hojas[$k] ?? null, 'finde' => in_array(Fechas::diaSemana($f), [0, 6], true)];
+            }
+        }
+
+        return $turnos;
+    }
+
+    /**
+     * Deja prevista una orden del catálogo o una instrucción en varios turnos («2027-01-04|dia»).
+     * No repite lo que ya estuviera previsto igual en ese turno. Devuelve cuántos turnos la reciben.
+     *
+     * @param  list<string>  $turnos
+     */
+    public function prever(Policia $u, array $turnos, ?int $ordenId, ?string $instruccion): int
+    {
+        if (! self::puedePlanificar($u)) {
+            throw new ErrorNegocio('Solo el administrador o un responsable del cuadrante puede prever órdenes e instrucciones.');
+        }
+        $instruccion = $instruccion !== null ? mb_substr(trim($instruccion), 0, 2000) : null;
+        if (! $ordenId && ($instruccion === null || $instruccion === '')) {
+            throw new ErrorNegocio('Elige una orden de servicio o escribe la instrucción.');
+        }
+        if ($ordenId && ! DB::table('ordenes_servicio')->where('id', $ordenId)->exists()) {
+            throw new ErrorNegocio('Esa orden de servicio ya no existe.');
+        }
+        $claves = [];
+        foreach ($turnos as $k) {
+            if (! preg_match('/^(\d{4}-\d{2}-\d{2})\|(dia|noche)$/', (string) $k, $m) || ! strtotime($m[1])) {
+                throw new ErrorNegocio('Algún turno seleccionado no es válido. Vuelve a cargar los turnos.');
+            }
+            $claves[$k] = [$m[1], $m[2]];
+        }
+        if (! $claves) {
+            throw new ErrorNegocio('Marca al menos un turno.');
+        }
+
+        return ComoUsuario::autorizado($u, function () use ($u, $claves, $ordenId, $instruccion) {
+            $n = 0;
+            foreach ($claves as [$f, $turno]) {
+                $igual = DB::table(self::TABLA_PREVISTAS)->where('fecha', $f)->where('turno', $turno)
+                    ->when($ordenId, fn ($q) => $q->where('orden_id', $ordenId), fn ($q) => $q->whereNull('orden_id')->where('instruccion', $instruccion))->exists();
+                if ($igual) {
+                    continue;
+                }
+                DB::table(self::TABLA_PREVISTAS)->insert(['fecha' => $f, 'turno' => $turno, 'orden_id' => $ordenId ?: null, 'instruccion' => $ordenId ? null : $instruccion,
+                    'creado_en' => now(), 'creado_por_id' => $u->id]);
+                $n++;
+            }
+
+            return $n;
+        });
+    }
+
+    public function quitarPrevista(Policia $u, int $id): void
+    {
+        if (! self::puedePlanificar($u)) {
+            throw new ErrorNegocio('Solo el administrador o un responsable del cuadrante puede quitar lo previsto.');
+        }
+        ComoUsuario::autorizado($u, fn () => DB::table(self::TABLA_PREVISTAS)->where('id', $id)->delete());
+    }
+
+    /** Filas de «Órdenes ejecutadas» precargadas con las órdenes previstas para ese turno. */
+    private function ordenesPrecargadas(string $f, string $turno): array
+    {
+        return $this->previstas($f, $turno)->whereNotNull('orden_id')->unique('orden_id')
+            ->map(fn ($v) => ['ordenId' => (int) $v->orden_id, 'ordenTexto' => '', 'horaInicio' => '', 'horaFinal' => '', 'lugar' => '', 'descripcion' => '', 'prevista' => true])
+            ->values()->all();
     }
 
     public function puedeEliminar(object $h, Policia $u): bool

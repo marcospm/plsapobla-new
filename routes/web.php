@@ -210,6 +210,10 @@ Route::middleware('auth')->group(function () {
     Route::prefix('hojas-servicio')->middleware('modulo:hojasServicio')->name('hojas-servicio.')->controller(HojaServicioController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::post('/', 'store')->name('store');
+        // Prever órdenes e instrucciones en turnos concretos: admin y responsables del cuadrante.
+        Route::get('/planificar', 'planificar')->name('planificar');
+        Route::post('/planificar', 'prever')->name('prever');
+        Route::post('/planificar/{prevista}/quitar', 'quitarPrevista')->whereNumber('prevista')->name('quitar-prevista');
         Route::get('/{id}', 'show')->whereNumber('id')->name('show');
         Route::get('/{id}/editar', 'edit')->whereNumber('id')->name('edit');
         Route::post('/{id}', 'update')->whereNumber('id')->name('update');

@@ -21,7 +21,55 @@ class HojaServicioController extends Controller
             }
         }
 
-        return view('hojas-servicio.index', ['lista' => $q->paginate(30)->withQueryString(), 'mes' => $m, 'hoy' => Fechas::hoy(), 'nums' => Policia::pluck('numero_interno', 'id')]);
+        return view('hojas-servicio.index', ['lista' => $q->paginate(30)->withQueryString(), 'mes' => $m, 'hoy' => Fechas::hoy(), 'nums' => Policia::pluck('numero_interno', 'id'),
+            'puedePlanificar' => HojaServicioService::puedePlanificar($request->user())]);
+    }
+
+    /** Planificar: cargar los turnos de un rango de fechas y prever órdenes o instrucciones en los marcados. */
+    public function planificar(Request $request)
+    {
+        abort_unless(HojaServicioService::puedePlanificar($request->user()), 403);
+        $hoy = Fechas::hoy();
+        $fecha = fn ($v) => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $v) && strtotime((string) $v) ? (string) $v : null;
+        $desde = $fecha($request->query('desde')) ?? $hoy;
+        $hasta = $fecha($request->query('hasta')) ?? date('Y-m-d', strtotime("{$desde} +13 days"));
+        $aviso = null;
+        if ($hasta < $desde) {
+            [$desde, $hasta] = [$hasta, $desde];
+        }
+        $tope = date('Y-m-d', strtotime($desde.' +'.(HojaServicioService::MAX_DIAS_PLAN - 1).' days'));
+        if ($hasta > $tope) {
+            $hasta = $tope;
+            $aviso = 'Se cargan como máximo '.HojaServicioService::MAX_DIAS_PLAN.' días de una vez: se ha recortado hasta el '.Fechas::corta($hasta).'.';
+        }
+
+        return view('hojas-servicio.planificar', ['desde' => $desde, 'hasta' => $hasta, 'aviso' => $aviso, 'turnos' => $this->svc->turnosEntre($desde, $hasta),
+            'catalogo' => DB::table('ordenes_servicio')->orderByDesc('fecha')->orderByDesc('id')->limit(200)->get(['id', 'titulo', 'fecha']),
+            'marcados' => (array) $request->old('turnos', [])]);
+    }
+
+    public function prever(Request $request)
+    {
+        $d = $request->validate(['turnos' => ['required', 'array', 'max:'.(HojaServicioService::MAX_DIAS_PLAN * 2)], 'turnos.*' => ['string'],
+            'tipo' => ['required', 'in:orden,instruccion'], 'orden_id' => ['nullable', 'required_if:tipo,orden', 'integer'],
+            'instruccion' => ['nullable', 'required_if:tipo,instruccion', 'string', 'max:2000'], 'desde' => ['nullable', 'string'], 'hasta' => ['nullable', 'string']],
+            ['turnos.required' => 'Marca al menos un turno.', 'orden_id.required_if' => 'Elige la orden de servicio.', 'instruccion.required_if' => 'Escribe la instrucción.'],
+            ['turnos' => 'turnos', 'orden_id' => 'orden de servicio', 'instruccion' => 'instrucción']);
+        $esOrden = $d['tipo'] === 'orden';
+        $total = count($d['turnos']);
+        $n = $this->svc->prever($request->user(), array_values($d['turnos']), $esOrden ? (int) $d['orden_id'] : null, $esOrden ? null : (string) $d['instruccion']);
+        $que = $esOrden ? 'Orden de servicio prevista' : 'Instrucción prevista';
+        $msg = $n === $total ? "{$que} en {$n} turno".($n === 1 ? '' : 's').'.'
+            : "{$que} en {$n} de {$total} turnos (en el resto ya estaba).";
+
+        return redirect()->route('hojas-servicio.planificar', ['desde' => $d['desde'] ?? null, 'hasta' => $d['hasta'] ?? null])->with('status', $msg);
+    }
+
+    public function quitarPrevista(Request $request, int $prevista)
+    {
+        $this->svc->quitarPrevista($request->user(), $prevista);
+
+        return redirect()->route('hojas-servicio.planificar', ['desde' => $request->input('desde'), 'hasta' => $request->input('hasta')])->with('status', 'Quitado de ese turno.');
     }
 
     public function store(Request $request)
@@ -44,6 +92,7 @@ class HojaServicioController extends Controller
         return view('hojas-servicio.show', ['h' => $h, 'editar' => $editar, 'agentes' => HojaServicioService::json($h->agentes),
             'servicios' => HojaServicioService::json($h->servicios) ?: HojaServicioService::serviciosVacios(), 'ordenes' => HojaServicioService::json($h->ordenes_ejecutadas),
             'catalogo' => DB::table('ordenes_servicio')->orderByDesc('fecha')->limit(100)->get(['id', 'titulo', 'fecha']),
+            'previstas' => $this->svc->previstas(substr($h->fecha, 0, 10), $h->turno),
             'deTurno' => $this->svc->estaDeTurno((int) $u->id, $h), 'faltan' => $editar ? $this->svc->deTurno(substr($h->fecha, 0, 10), $h->turno)->whereNotIn('id', $enHoja)->count() : 0,
             'candidatos' => $candidatos, 'puedeEliminar' => $this->svc->puedeEliminar($h, $u), 'nums' => Policia::pluck('numero_interno', 'id')]);
     }
