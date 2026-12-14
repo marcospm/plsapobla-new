@@ -1862,9 +1862,10 @@ body.app-modal-open {
   }
 
   /* Listado: formularios a ancho completo */
+  /* Fecha y turno uno bajo otro: en iOS el campo de fecha no cabe en media pantalla y se monta sobre el turno */
   .hs-nueva-form {
     display: grid !important;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.6rem !important;
   }
 
@@ -2029,6 +2030,33 @@ a.nav-user-link:focus {
 }
 
 /* —— Refuerzo responsive (móvil) —— */
+/* Campos de fecha/hora: que nunca pasen del ancho de su hueco (iOS les da un ancho mínimo propio y se montan sobre el campo de al lado). */
+@media (max-width: 768px) {
+  input[type="date"],
+  input[type="month"],
+  input[type="time"],
+  input[type="datetime-local"] {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  @supports (-webkit-touch-callout: none) {
+    input[type="date"],
+    input[type="month"],
+    input[type="time"],
+    input[type="datetime-local"] {
+      -webkit-appearance: none;
+      appearance: none;
+      text-align: left;
+    }
+
+    input::-webkit-date-and-time-value {
+      text-align: left;
+    }
+  }
+}
+
 @media (max-width: 768px) {
   /* Cabeceras con grupo de botones anidados */
   .page-actions > .d-flex.gap-2,
@@ -3918,3 +3946,8 @@ body.plan-panel-abierto { overflow: hidden; }
 .dias-turno-btn.is-activo { border-color: #1a4480; background: #1a4480; color: #fff; }
 .dias-turno-btn.is-activo strong { color: #f3d775; }
 button[type="submit"]:disabled { opacity: .55; cursor: not-allowed; }
+/* Fechas en el teléfono: dos campos de fecha no caben lado a lado sin montarse (iOS), van uno bajo otro */
+@media (max-width: 480px) {
+  .plan-rango-form { grid-template-columns: minmax(0, 1fr); }
+  .dia-especial-row { grid-template-columns: minmax(0, 1fr); }
+}
