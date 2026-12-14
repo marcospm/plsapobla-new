@@ -399,16 +399,19 @@ class FlujosTest extends E2ETestCase
 
         // Solo el admin y los responsables del cuadrante planifican.
         $this->noPuedeVer(5, '/hojas-servicio/planificar');
-        $this->rechazado(5, '/hojas-servicio/planificar', ['turnos' => ["{$f1}|dia"], 'tipo' => 'instruccion', 'instruccion' => 'No vale']);
+        $this->rechazado(5, '/hojas-servicio/planificar', ['turnos' => ["{$f1}|dia"], 'instrucciones' => ['No vale']]);
         $this->puedeVer(1, "/hojas-servicio/planificar?desde={$f1}&hasta={$f2}")->assertSee('Asignar');
 
         // Orden en tres turnos; repetirla no la duplica.
         $turnos = ["{$f1}|dia", "{$f1}|noche", "{$f2}|dia"];
-        $this->ok(1, '/hojas-servicio/planificar', ['turnos' => $turnos, 'tipo' => 'orden', 'orden_id' => $o->id, 'desde' => $f1, 'hasta' => $f2]);
-        $this->ok(1, '/hojas-servicio/planificar', ['turnos' => $turnos, 'tipo' => 'orden', 'orden_id' => $o->id, 'desde' => $f1, 'hasta' => $f2]);
+        $this->ok(1, '/hojas-servicio/planificar', ['turnos' => $turnos, 'orden_ids' => [$o->id], 'desde' => $f1, 'hasta' => $f2]);
+        $this->ok(1, '/hojas-servicio/planificar', ['turnos' => $turnos, 'orden_ids' => [$o->id], 'desde' => $f1, 'hasta' => $f2]);
         $this->assertSame(3, DB::table('app_hojas_servicio_previstas')->where('orden_id', $o->id)->count());
-        $this->ok(1, '/hojas-servicio/planificar', ['turnos' => ["{$f1}|dia"], 'tipo' => 'instruccion', 'instruccion' => 'Vigilancia en la salida del colegio a las 14:00']);
-        $this->rechazado(1, '/hojas-servicio/planificar', ['turnos' => ["{$f1}|tarde"], 'tipo' => 'instruccion', 'instruccion' => 'Turno inventado']);
+        $this->ok(1, '/hojas-servicio/planificar', ['turnos' => ["{$f1}|dia"], 'orden_ids' => [$o->id], 'instrucciones' => ['Vigilancia en la salida del colegio a las 14:00', 'Revisar el radar de la Ma-3440', '']]);
+        $this->assertSame(5, DB::table('app_hojas_servicio_previstas')->count(), 'Tres de la orden y dos instrucciones nuevas; la orden ya estaba en ese turno');
+        $this->assertStringContainsString('no se ha repetido', $this->ultimoAviso);
+        $this->rechazado(1, '/hojas-servicio/planificar', ['turnos' => ["{$f1}|dia"], 'instrucciones' => ['  ']]);
+        $this->rechazado(1, '/hojas-servicio/planificar', ['turnos' => ["{$f1}|tarde"], 'instrucciones' => ['Turno inventado']]);
         $this->puedeVer(1, "/hojas-servicio/planificar?desde={$f1}&hasta={$f2}")->assertSee('Control de alcoholemia')->assertSee('Vigilancia en la salida del colegio');
 
         // Al crear la hoja de ese turno: la orden se precarga en «Órdenes ejecutadas» y todo sale en la hoja.

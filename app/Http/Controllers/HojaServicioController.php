@@ -51,16 +51,17 @@ class HojaServicioController extends Controller
     public function prever(Request $request)
     {
         $d = $request->validate(['turnos' => ['required', 'array', 'max:'.(HojaServicioService::MAX_DIAS_PLAN * 2)], 'turnos.*' => ['string'],
-            'tipo' => ['required', 'in:orden,instruccion'], 'orden_id' => ['nullable', 'required_if:tipo,orden', 'integer'],
-            'instruccion' => ['nullable', 'required_if:tipo,instruccion', 'string', 'max:2000'], 'desde' => ['nullable', 'string'], 'hasta' => ['nullable', 'string']],
-            ['turnos.required' => 'Marca al menos un turno.', 'orden_id.required_if' => 'Elige la orden de servicio.', 'instruccion.required_if' => 'Escribe la instrucción.'],
-            ['turnos' => 'turnos', 'orden_id' => 'orden de servicio', 'instruccion' => 'instrucción']);
-        $esOrden = $d['tipo'] === 'orden';
-        $total = count($d['turnos']);
-        $n = $this->svc->prever($request->user(), array_values($d['turnos']), $esOrden ? (int) $d['orden_id'] : null, $esOrden ? null : (string) $d['instruccion']);
-        $que = $esOrden ? 'Orden de servicio prevista' : 'Instrucción prevista';
-        $msg = $n === $total ? "{$que} en {$n} turno".($n === 1 ? '' : 's').'.'
-            : "{$que} en {$n} de {$total} turnos (en el resto ya estaba).";
+            'orden_ids' => ['nullable', 'array', 'max:50'], 'orden_ids.*' => ['integer'],
+            'instrucciones' => ['nullable', 'array', 'max:20'], 'instrucciones.*' => ['nullable', 'string', 'max:2000'],
+            'desde' => ['nullable', 'string'], 'hasta' => ['nullable', 'string']],
+            ['turnos.required' => 'Marca al menos un turno.', 'instrucciones.*.max' => 'Cada instrucción puede tener como máximo 2000 caracteres.'],
+            ['turnos' => 'turnos', 'orden_ids' => 'órdenes de servicio', 'instrucciones' => 'instrucciones']);
+        $turnos = count($d['turnos']);
+        $r = $this->svc->prever($request->user(), array_values($d['turnos']), array_values($d['orden_ids'] ?? []), array_values($d['instrucciones'] ?? []));
+        $msg = 'Asignado a '.$turnos.' turno'.($turnos === 1 ? '' : 's').'.';
+        if ($r['nuevos'] < $r['posibles']) {
+            $msg .= ' '.($r['posibles'] - $r['nuevos']).' ya estaba'.($r['posibles'] - $r['nuevos'] === 1 ? '' : 'n').' asignado'.($r['posibles'] - $r['nuevos'] === 1 ? '' : 's').' y no se ha repetido.';
+        }
 
         return redirect()->route('hojas-servicio.planificar', ['desde' => $d['desde'] ?? null, 'hasta' => $d['hasta'] ?? null])->with('status', $msg);
     }

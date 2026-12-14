@@ -231,22 +231,26 @@ class HojaServicioService
     }
 
     /**
-     * Deja prevista una orden del catálogo o una instrucción en varios turnos («2027-01-04|dia»).
-     * No repite lo que ya estuviera previsto igual en ese turno. Devuelve cuántos turnos la reciben.
+     * Deja previstas varias órdenes del catálogo y varias instrucciones en varios turnos («2027-01-04|dia»).
+     * No repite lo que ya estuviera previsto igual en ese turno.
      *
      * @param  list<string>  $turnos
+     * @param  list<int>  $ordenIds
+     * @param  list<string>  $instrucciones
+     * @return array{nuevos: int, posibles: int}
      */
-    public function prever(Policia $u, array $turnos, ?int $ordenId, ?string $instruccion): int
+    public function prever(Policia $u, array $turnos, array $ordenIds, array $instrucciones): array
     {
         if (! self::puedePlanificar($u)) {
             throw new ErrorNegocio('Solo el administrador o un responsable del cuadrante puede prever órdenes e instrucciones.');
         }
-        $instruccion = $instruccion !== null ? mb_substr(trim($instruccion), 0, 2000) : null;
-        if (! $ordenId && ($instruccion === null || $instruccion === '')) {
-            throw new ErrorNegocio('Elige una orden de servicio o escribe la instrucción.');
+        $ordenIds = array_values(array_unique(array_filter(array_map('intval', $ordenIds))));
+        $instrucciones = array_values(array_unique(array_filter(array_map(fn ($t) => mb_substr(trim((string) $t), 0, 2000), $instrucciones), fn ($t) => $t !== '')));
+        if (! $ordenIds && ! $instrucciones) {
+            throw new ErrorNegocio('Elige al menos una orden de servicio o escribe una instrucción.');
         }
-        if ($ordenId && ! DB::table('ordenes_servicio')->where('id', $ordenId)->exists()) {
-            throw new ErrorNegocio('Esa orden de servicio ya no existe.');
+        if (count($ordenIds) !== DB::table('ordenes_servicio')->whereIn('id', $ordenIds ?: [0])->count()) {
+            throw new ErrorNegocio('Alguna orden de servicio ya no existe. Recarga la página.');
         }
         $claves = [];
         foreach ($turnos as $k) {
@@ -259,20 +263,23 @@ class HojaServicioService
             throw new ErrorNegocio('Marca al menos un turno.');
         }
 
-        return ComoUsuario::autorizado($u, function () use ($u, $claves, $ordenId, $instruccion) {
+        $elementos = [...array_map(fn ($id) => ['orden_id' => $id, 'instruccion' => null], $ordenIds), ...array_map(fn ($t) => ['orden_id' => null, 'instruccion' => $t], $instrucciones)];
+
+        return ComoUsuario::autorizado($u, function () use ($u, $claves, $elementos) {
             $n = 0;
             foreach ($claves as [$f, $turno]) {
-                $igual = DB::table(self::TABLA_PREVISTAS)->where('fecha', $f)->where('turno', $turno)
-                    ->when($ordenId, fn ($q) => $q->where('orden_id', $ordenId), fn ($q) => $q->whereNull('orden_id')->where('instruccion', $instruccion))->exists();
-                if ($igual) {
-                    continue;
+                foreach ($elementos as $e) {
+                    $igual = DB::table(self::TABLA_PREVISTAS)->where('fecha', $f)->where('turno', $turno)
+                        ->when($e['orden_id'], fn ($q) => $q->where('orden_id', $e['orden_id']), fn ($q) => $q->whereNull('orden_id')->where('instruccion', $e['instruccion']))->exists();
+                    if ($igual) {
+                        continue;
+                    }
+                    DB::table(self::TABLA_PREVISTAS)->insert(['fecha' => $f, 'turno' => $turno] + $e + ['creado_en' => now(), 'creado_por_id' => $u->id]);
+                    $n++;
                 }
-                DB::table(self::TABLA_PREVISTAS)->insert(['fecha' => $f, 'turno' => $turno, 'orden_id' => $ordenId ?: null, 'instruccion' => $ordenId ? null : $instruccion,
-                    'creado_en' => now(), 'creado_por_id' => $u->id]);
-                $n++;
             }
 
-            return $n;
+            return ['nuevos' => $n, 'posibles' => count($claves) * count($elementos)];
         });
     }
 
