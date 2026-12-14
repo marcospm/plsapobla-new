@@ -43,7 +43,7 @@
                         <label class="form-label" for="username">Nº de usuario</label>
                         <div class="login-user-field">
                             <input class="form-control login-user-input" type="text" id="username" name="username"
-                                   value="{{ old('username') }}" autocomplete="username" placeholder="Ej: 82" required autofocus>
+                                   value="{{ old('username') }}" autocomplete="username" required autofocus>
                             <span class="login-user-suffix">{{ '@'.$dominio }}</span>
                         </div>
                     </div>
