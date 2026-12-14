@@ -13,6 +13,7 @@
             <div class="form-group">
                 <label class="form-label" for="c-fsol">Tu día</label>
                 <input class="form-control" type="date" id="c-fsol" name="fecha_solicitante" min="{{ $hoy }}" required value="{{ old('fecha_solicitante', $fechaInicial) }}">
+                @include('partials.dias-con-turno', ['dias' => $diasConTurno, 'para' => 'c-fsol'])
             </div>
             <div class="form-group">
                 <label class="form-label" for="c-tsol">Tu turno ese día</label>
@@ -48,7 +49,7 @@
                 <textarea class="form-control" id="c-motivo" name="motivo" rows="2" maxlength="1000">{{ old('motivo') }}</textarea>
             </div>
             <div class="form-actions">
-                <button class="btn btn-primary" type="submit">Enviar propuesta</button>
+                <button class="btn btn-primary" type="submit" id="c-enviar">Enviar propuesta</button>
                 <a href="{{ route('cambios.index') }}" class="btn btn-secondary">Cancelar</a>
             </div>
         </form>
@@ -84,7 +85,9 @@
     var fd = document.getElementById('c-fdest'), td = document.getElementById('c-tdest'), md = document.getElementById('c-tdest-msg'), dest = document.getElementById('c-dest');
     var boton = document.getElementById('cm-sugerir'), box = document.getElementById('cm-sugerencias');
     var sugeridas = [], clave = '';
-    var mio = function () { return cargar(fs, ts, ms, null); }, suyo = function (elegido) { return cargar(fd, td, md, dest, elegido); };
+    var enviar = document.getElementById('c-enviar');
+    // El cambio es turno por turno: si ese día libras no hay nada que ceder y no se puede enviar.
+    var mio = function () { return cargar(fs, ts, ms, null).then(function (info) { enviar.disabled = !!(info && !info.opciones.length); return info; }); }, suyo = function (elegido) { return cargar(fd, td, md, dest, elegido); };
     function invalidar() {
         if (!clave) return;
         if (clave === fs.value + '|' + ts.value) return;

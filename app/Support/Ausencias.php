@@ -37,6 +37,31 @@ class Ausencias
             ->all();
     }
 
+    /**
+     * Próximos días en los que el agente tiene turno de trabajo, para elegirlos en los formularios
+     * de petición (en un día libre no se pide nada).
+     *
+     * @return list<array{fecha: string, corta: string, turnos: string}>
+     */
+    public function proximosDiasConTurno(int $policiaId, string $desde, ?string $hasta = null, int $max = 20): array
+    {
+        $hasta ??= date('Y-m-d', strtotime("{$desde} +90 days"));
+
+        return DB::table('app_cuadrante_dias as d')
+            ->join('app_cuadrantes as c', 'c.id', '=', 'd.cuadrante_id')
+            ->where('c.policia_id', $policiaId)
+            ->whereBetween('d.fecha', [$desde, $hasta])
+            ->where('d.tipo', 'trabajo')
+            ->whereNotNull('d.turno')
+            ->orderBy('d.fecha')
+            ->get(['d.fecha', 'd.turno'])
+            ->groupBy(fn ($d) => substr((string) $d->fecha, 0, 10))
+            ->take($max)
+            ->map(fn ($g, $f) => ['fecha' => $f, 'corta' => mb_substr(Fechas::conDia($f), 0, 3).' '.date('d/m', strtotime($f)),
+                'turnos' => $g->pluck('turno')->map(fn ($t) => CuadranteMensual::codigo((string) $t))->unique()->implode('+')])
+            ->values()->all();
+    }
+
     /** Turno del cuadrante que coincide con el pedido (normalizado), o null. */
     public function turnoTrabajo(int $policiaId, string $fecha, string $turno): ?string
     {

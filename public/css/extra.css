@@ -3751,3 +3751,14 @@ body.plan-panel-abierto { overflow: hidden; }
 @keyframes plan-panel-sube { from { transform: translateY(100%); } to { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .plan-panel[open] { animation: none; } .plan-atajo:hover { transform: none; } }
 @media print { .hoja-tpl-previsto { background: none; } }
+/* Formularios de petición: próximos días con turno (en un día libre no se pide nada) */
+.dias-turno { margin-top: .55rem; }
+.dias-turno-titulo { display: block; font-size: .82rem; font-weight: 700; color: #475569; margin-bottom: .35rem; }
+.dias-turno-lista { display: flex; gap: .4rem; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: thin; padding: .1rem .1rem .35rem; }
+.dias-turno-btn { flex: 0 0 auto; display: inline-flex; flex-direction: column; align-items: center; gap: .05rem; min-width: 4.4rem; padding: .35rem .55rem; border: 1.5px solid #cbd5e1;
+  border-radius: .6rem; background: #fff; color: #1e3a5f; font: inherit; font-size: .82rem; line-height: 1.2; cursor: pointer; transition: border-color .15s, background .15s; }
+.dias-turno-btn strong { font-size: .95rem; color: #0f2d57; }
+.dias-turno-btn:hover, .dias-turno-btn:focus-visible { border-color: #93c5fd; background: #eff6ff; }
+.dias-turno-btn.is-activo { border-color: #1a4480; background: #1a4480; color: #fff; }
+.dias-turno-btn.is-activo strong { color: #f3d775; }
+button[type="submit"]:disabled { opacity: .55; cursor: not-allowed; }

@@ -82,8 +82,11 @@ abstract class AusenciaController extends Controller
         // ?fecha=AAAA-MM-DD (p. ej. desde un día de «Mi cuadrante») deja la fecha puesta.
         $fecha = (string) $request->query('fecha', '');
 
-        return view('ausencias.nueva', ['cfg' => $this->cfg(), 'hoy' => Fechas::hoy(), 's' => null,
-            'fechaInicial' => preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha) ? $fecha : '']);
+        $cfg = $this->cfg();
+
+        return view('ausencias.nueva', ['cfg' => $cfg, 'hoy' => Fechas::hoy(), 's' => null,
+            'fechaInicial' => preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha) ? $fecha : '',
+            'diasConTurno' => app(Ausencias::class)->proximosDiasConTurno((int) $request->user()->id, Fechas::hoy(), $cfg['fechaMax'] ?? null)]);
     }
 
     /** Turnos de trabajo del día y avisos de conflicto (formulario de nueva solicitud). */

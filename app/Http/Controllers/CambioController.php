@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Policia;
 use App\Services\CambioTurnoService;
+use App\Support\Ausencias;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
 use Illuminate\Http\Request;
@@ -77,7 +78,8 @@ class CambioController extends Controller
         $fecha = (string) $request->query('fecha', '');
 
         return view('cambios.nueva', ['agentes' => $agentes, 'hoy' => Fechas::hoy(), 'horas' => $this->cambios->horasAntelacion(),
-            'fechaInicial' => preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha) ? $fecha : '']);
+            'fechaInicial' => preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha) ? $fecha : '',
+            'diasConTurno' => app(Ausencias::class)->proximosDiasConTurno((int) $u->id, Fechas::hoy())]);
     }
 
     /** Asignaciones de un agente en una fecha (yo o el compañero elegido). */

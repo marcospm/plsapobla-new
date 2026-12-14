@@ -32,6 +32,7 @@
                     <label class="form-label" for="f-fecha">Fecha</label>
                     <input class="form-control" type="date" name="fecha" id="f-fecha" required min="{{ $hoy }}" @if (! empty($cfg['fechaMax'])) max="{{ $cfg['fechaMax'] }}" @endif value="{{ old('fecha', $fechaInicial ?? '') }}">
                     <p class="form-help" id="f-fecha-dia"></p>
+                    @unless ($s)@include('partials.dias-con-turno', ['dias' => $diasConTurno ?? [], 'para' => 'f-fecha'])@endunless
                 </div>
                 <div class="form-group">
                     <label class="form-label" for="f-turno">Turno</label>
@@ -53,7 +54,7 @@
             </div>
             @endunless
             <div class="form-actions">
-                <button class="btn btn-primary" type="submit">{{ $s ? 'Guardar' : 'Enviar' }}</button>
+                <button class="btn btn-primary" type="submit" id="f-enviar">{{ $s ? 'Guardar' : 'Enviar' }}</button>
                 <a href="{{ $s ? route($cfg['ruta'].'.show', $s->id) : route($cfg['ruta'].'.index') }}" class="btn btn-secondary">Cancelar</a>
             </div>
         </form>
@@ -67,7 +68,7 @@
     var url = @json(route($cfg['ruta'].'.turnos'));
     var rango = @json($rango);
     var varios = @json($cfg['varios'] ?? '');
-    var conf = document.getElementById('f-conflictos');
+    var conf = document.getElementById('f-conflictos'), enviar = document.getElementById('f-enviar');
     function esc(s) { var d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
     function pintarConflictos(lista) {
         conf.innerHTML = lista.map(function (c) { return '• ' + esc(c); }).join('<br>');
@@ -88,6 +89,8 @@
                 if (mia !== turnoPeticion) return; // llegó tarde: ya hay otra fecha elegida
 
                 pintarConflictos(i.conflictos);
+                // Un periodo sin ningún día con turno no se puede pedir.
+                enviar.disabled = !!(i.periodo && !i.periodo.ok);
                 if (per && i.periodo) {
                     per.style.display = '';
                     per.className = 'form-help' + (i.periodo.ok ? '' : ' turno-hint-warning');
@@ -110,7 +113,9 @@
             sel.innerHTML = info.turnos.length
                 ? info.turnos.map(function (t) { return '<option value="' + esc(t.value) + '"' + (t.value === previo ? ' selected' : '') + '>' + esc(t.label) + ' · ' + esc(info.dia) + '</option>'; }).join('')
                 : '<option value="">—</option>';
-            if (!info.turnos.length) { hint.textContent = 'No tienes turno de trabajo ese día en el cuadrante.'; hint.className = 'form-help turno-hint-warning'; }
+            // En un día libre no se pide nada: sin turno no se puede enviar.
+            enviar.disabled = !info.turnos.length;
+            if (!info.turnos.length) { hint.textContent = 'Ese día no tienes turno (libras): no se puede pedir. Elige uno de tus días con turno.'; hint.className = 'form-help turno-hint-warning'; }
             else if (info.turnos.length > 1) { hint.textContent = info.dia + ': ' + varios; hint.className = 'form-help'; }
             else { hint.textContent = 'Turno en cuadrante: ' + info.turnos[0].label + ' · ' + info.dia; hint.className = 'form-help'; }
             pintarConflictos(info.conflictos);

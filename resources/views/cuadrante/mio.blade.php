@@ -73,8 +73,10 @@
                                 $estilo = 'background: linear-gradient(180deg, '.implode(', ', $stops).');';
                             }
                         @endphp
-                        <td class="{{ implode(' ', $clases) }} mi-cal-tocable" @if ($estilo) style="{{ $estilo }}" @endif @if ($celda) title="{{ $celda['title'] }}" @endif
-                            tabindex="0" role="button" data-fecha="{{ $fecha }}" data-turno="{{ array_intersect($partes, ['dia', 'noche', 'extra']) ? 1 : 0 }}" data-dia="{{ \App\Support\Fechas::conDia($fecha) }}" data-desc="{{ $celda['title'] ?? 'Sin servicio asignado' }}">
+                        @php $conTurno = (bool) array_intersect($partes, ['dia', 'noche', 'extra']); @endphp
+                        {{-- Solo se pulsa un día con turno: en un día libre no hay nada que pedir. --}}
+                        <td class="{{ implode(' ', $clases) }}{{ $conTurno ? ' mi-cal-tocable' : ' mi-cal-sin-turno' }}" @if ($estilo) style="{{ $estilo }}" @endif @if ($celda) title="{{ $celda['title'] }}" @endif
+                            @if ($conTurno) tabindex="0" role="button" @endif data-fecha="{{ $fecha }}" data-dia="{{ \App\Support\Fechas::conDia($fecha) }}" data-desc="{{ $celda['title'] ?? 'Sin servicio asignado' }}">
                             <div class="cal-day-num">{{ $day }}</div>
                             @if ($celda)
                                 <span class="mi-cal-codigos" title="{{ $celda['title'] }}">{{ $celda['codigo'] }}</span>
@@ -100,7 +102,6 @@
                 @endforeach
             </div>
             <p class="text-muted" id="mi-dia-pasado" style="margin:0.5rem 0 0" hidden>Es un día pasado: solo puedes consultarlo.</p>
-            <p class="text-muted" id="mi-dia-sin-turno" style="margin:0.5rem 0 0" hidden>Ese día no tienes turno: no hay nada que pedir. El cambio de turno, el AP, las vacaciones y la compensación se piden sobre días en los que trabajas.</p>
         </div>
     </div>
 
@@ -116,7 +117,7 @@
 @include('cuadrante._pdf')
 
 @push('scripts')
-<style>.mi-cal-tocable { cursor: pointer; } .mi-cal-tocable.mi-cal-elegido { outline: 3px solid #1d4ed8; outline-offset: -3px; }
+<style>.mi-cal-tocable { cursor: pointer; } .mi-cal-sin-turno { cursor: default; } .mi-cal-tocable.mi-cal-elegido { outline: 3px solid #1d4ed8; outline-offset: -3px; }
 #mi-dia-acciones a[hidden] { display: none !important; }
 #mi-dia .card-body > .d-flex:first-child { flex-direction: row !important; flex-wrap: nowrap; }
 #mi-dia-cerrar { width: 2.5rem !important; height: 2.5rem; flex: 0 0 auto; padding: 0; font-size: 1.25rem; line-height: 1; }</style>
@@ -127,18 +128,16 @@
     if (!panel) return;
     var hoy = @json($hoy);
     function abrir(td) {
-        var f = td.getAttribute('data-fecha'), pasado = f < hoy, conTurno = td.getAttribute('data-turno') === '1';
+        var f = td.getAttribute('data-fecha'), pasado = f < hoy;
         document.querySelectorAll('.mi-cal-elegido').forEach(function (x) { x.classList.remove('mi-cal-elegido'); });
         td.classList.add('mi-cal-elegido');
         document.getElementById('mi-dia-titulo').textContent = td.getAttribute('data-dia');
         document.getElementById('mi-dia-desc').textContent = td.getAttribute('data-desc');
         panel.querySelectorAll('[data-url]').forEach(function (a) {
             a.href = a.getAttribute('data-url').replace(/FECHA/g, f).replace('MES', f.slice(0, 7)).replace('DIA', String(Number(f.slice(8, 10))));
-            // Las peticiones (cambio, AP, vacaciones, compensación) solo en días futuros en los que hay turno.
-            a.hidden = (pasado || !conTurno) && a.getAttribute('data-futuro') === '1';
+            a.hidden = pasado && a.getAttribute('data-futuro') === '1';
         });
         document.getElementById('mi-dia-pasado').hidden = !pasado;
-        document.getElementById('mi-dia-sin-turno').hidden = pasado || conTurno;
         panel.hidden = false;
         panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
