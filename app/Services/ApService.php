@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Policia;
 use App\Support\Ausencias;
 use App\Support\CuadranteMensual;
+use App\Support\DestinatariosAvisos;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
 use App\Support\Reglas;
@@ -244,7 +245,7 @@ class ApService extends AusenciaService
         }
         $sol = Policia::find($s->solicitante_id);
         if ($porSolicitante) {
-            $this->avisos->telegramVarios($this->avisos->aprobadores((int) $s->solicitante_id), $this->avisos->texto('ap.cancelada_agente', $this->datosTelegram($s)), 'ap');
+            $this->avisos->telegramVarios(DestinatariosAvisos::filtrar('ap', 'telegram', $this->avisos->aprobadores((int) $s->solicitante_id)), $this->avisos->texto('ap.cancelada_agente', $this->datosTelegram($s)), 'ap');
         } else {
             $this->avisos->campana((int) $s->solicitante_id, 'warning',
                 'Tu AP del '.Fechas::corta($fecha).' ha sido cancelada: '.$s->motivo_cancelacion, "/ap/{$id}", 'ap');

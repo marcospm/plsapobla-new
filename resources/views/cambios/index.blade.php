@@ -110,5 +110,8 @@
         @endif
         @include('partials.paginador', ['p' => $lista])
     </div></div>
+    @unless ($historial)
+        @include('partials.destinatarios-avisos', ['apartado' => 'cambios'])
+    @endunless
 </div>
 @endsection

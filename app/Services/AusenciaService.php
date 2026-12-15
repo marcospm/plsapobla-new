@@ -7,6 +7,7 @@ use App\Support\Ausencias;
 use App\Support\Avisos;
 use App\Support\ComoUsuario;
 use App\Support\CuadranteMensual;
+use App\Support\DestinatariosAvisos;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
 use App\Support\Reglas;
@@ -204,8 +205,11 @@ abstract class AusenciaService
             } catch (ErrorNegocio) {
             }
         }
-        foreach ($this->avisos->aprobadores((int) $sol->id) as $p) {
+        $aprobadores = $this->avisos->aprobadores((int) $sol->id);
+        foreach (DestinatariosAvisos::filtrar($clave, 'app', $aprobadores) as $p) {
             $this->avisos->campana((int) $p->id, 'info', $campana, "/{$clave}/{$id}", $clave);
+        }
+        foreach (DestinatariosAvisos::filtrar($clave, 'telegram', $aprobadores) as $p) {
             $teclado = $prefijoBoton ? ['inline_keyboard' => [[
                 ['text' => '✅ Aprobar', 'callback_data' => "{$prefijoBoton}y|{$id}|{$p->id}"],
                 ['text' => '❌ Rechazar', 'callback_data' => "{$prefijoBoton}n|{$id}|{$p->id}"],

@@ -79,5 +79,6 @@
         </table>
         @include('partials.paginador', ['p' => $lista])
     </div></div>
+    @include('partials.destinatarios-avisos', ['apartado' => $cfg['ruta']])
 </div>
 @endsection

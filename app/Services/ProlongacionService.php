@@ -7,6 +7,7 @@ use App\Support\Ausencias;
 use App\Support\Avisos;
 use App\Support\ComoUsuario;
 use App\Support\CuadranteMensual;
+use App\Support\DestinatariosAvisos;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
 use App\Support\Jornada;
@@ -253,8 +254,10 @@ class ProlongacionService
         $aprobadores = $this->avisos->aprobadores((int) $u->id);
         $texto = $this->avisos->texto('prolongacion.pendiente', ['agente' => $num, 'fecha' => Fechas::conDia($f), 'turno' => CuadranteMensual::labelTurno($turno),
             'duracion' => self::duracion($minutos), 'motivo' => $motivo]);
-        foreach ($aprobadores as $p) {
+        foreach (DestinatariosAvisos::filtrar('prolongacion', 'app', $aprobadores) as $p) {
             $this->avisos->campana((int) $p->id, 'info', "Nueva prolongación de jornada de Nº {$num}: ".self::duracion($minutos).' el '.Fechas::corta($f).'.', "/prolongacion/{$id}", 'prolongacion');
+        }
+        foreach (DestinatariosAvisos::filtrar('prolongacion', 'telegram', $aprobadores) as $p) {
             $this->avisos->telegram($p, $texto, 'prolongacion', ['inline_keyboard' => [
                 [['text' => '✅ OK (no cuenta)', 'callback_data' => "py|0|{$id}|{$p->id}"], ['text' => '✅ OK (cuenta)', 'callback_data' => "py|1|{$id}|{$p->id}"]],
                 [['text' => '❌ Rechazar', 'callback_data' => "pn|{$id}|{$p->id}"]],
@@ -375,7 +378,7 @@ class ProlongacionService
         $s = $this->find($id);
         $num = Policia::whereKey($s->solicitante_id)->value('numero_interno') ?: $s->solicitante_id;
         if ((int) $u->id === (int) $s->solicitante_id) {
-            foreach ($this->avisos->aprobadores((int) $s->solicitante_id) as $p) {
+            foreach (DestinatariosAvisos::filtrar('prolongacion', 'app', $this->avisos->aprobadores((int) $s->solicitante_id)) as $p) {
                 $this->avisos->campana((int) $p->id, 'warning', "Prolongación cancelada por el agente Nº {$num} (".Fechas::corta($s->fecha).').', "/prolongacion/{$id}", 'prolongacion');
             }
         } else {

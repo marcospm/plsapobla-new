@@ -8,6 +8,7 @@ use App\Support\Ausencias;
 use App\Support\Avisos;
 use App\Support\ComoUsuario;
 use App\Support\CuadranteMensual;
+use App\Support\DestinatariosAvisos;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
 use App\Support\Jornada;
@@ -685,9 +686,12 @@ class CambioTurnoService
             'solicitante' => self::num($sol), 'cede_solicitante' => $this->diaLabel($s->fecha_solicitante, $s->turno_solicitante),
             'companero' => self::num($dest), 'cede_companero' => $this->diaLabel($s->fecha_destinatario, $s->turno_destinatario), 'motivo' => $s->motivo,
         ]);
-        foreach ($aprobadores as $p) {
+        // Quién recibe el aviso lo elige el administrador en la pantalla de Cambios de turno (por defecto, todos).
+        foreach (DestinatariosAvisos::filtrar('cambios', 'app', $aprobadores) as $p) {
             $this->avisos->campana((int) $p->id, 'info', 'Cambio de turno pendiente de tu aprobación: Nº '.self::num($sol).' ↔ Nº '.self::num($dest)
                 .' ('.Fechas::corta($s->fecha_solicitante).' ↔ '.Fechas::corta($s->fecha_destinatario).').', "/cambios/{$id}", 'cambios');
+        }
+        foreach (DestinatariosAvisos::filtrar('cambios', 'telegram', $aprobadores) as $p) {
             $this->avisos->telegram($p, $texto, 'cambios', TelegramBotService::tecladoInicial('S', $id, (int) $p->id));
         }
 

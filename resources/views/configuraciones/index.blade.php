@@ -440,6 +440,18 @@
 
                     <div class="card cfg-card" data-cfg-card>
                         <div class="card-body">
+                            <h3 class="cfg-card-titulo">Quién recibe los avisos para aprobar</h3>
+                            <p class="form-help">Se elige en la pantalla de cada apartado, al final («Quién recibe el aviso para aprobar»), por separado para la app y para Telegram. Por defecto los recibe todo el que puede aprobar.</p>
+                            <div class="d-flex gap-2" style="flex-wrap:wrap">
+                                @foreach (\App\Support\DestinatariosAvisos::APARTADOS as $apartadoAv => [$nombreAv, $rutaAv])
+                                    <a class="btn btn-volver btn-sm" href="{{ route($rutaAv) }}#destinatarios-avisos">{{ $nombreAv }}</a>
+                                @endforeach
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card cfg-card" data-cfg-card>
+                        <div class="card-body">
                             <h3 class="cfg-card-titulo">Avisos automáticos del turno</h3>
                             <p class="form-help">Llegan por Telegram a los agentes que trabajan ese turno según el cuadrante. Para decidir si se envían o no, y cambiar el texto, usa sus interruptores en «Textos de los mensajes» → «Avisos automáticos del turno».</p>
                             <div class="cfg-grid-campos">

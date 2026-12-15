@@ -39,5 +39,6 @@
         </table>
         @include('partials.paginador', ['p' => $lista])
     </div></div>
+    @include('partials.destinatarios-avisos', ['apartado' => 'turnos-especificos'])
 </div>
 @endsection

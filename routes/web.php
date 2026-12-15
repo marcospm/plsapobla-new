@@ -11,6 +11,7 @@ use App\Http\Controllers\ConfiguracionController;
 use App\Http\Controllers\CuadranteAdminController;
 use App\Http\Controllers\CuadranteController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DestinatariosAvisosController;
 use App\Http\Controllers\EspecialidadController;
 use App\Http\Controllers\HojaHorasExtraController;
 use App\Http\Controllers\HojaServicioController;
@@ -136,6 +137,9 @@ Route::middleware('auth')->group(function () {
     });
     Route::get('/bajas/{id}/editar', [BajaController::class, 'edit'])->whereNumber('id')->middleware('modulo:bajas')->name('bajas.edit');
     Route::post('/bajas/{id}/editar', [BajaController::class, 'update'])->whereNumber('id')->middleware('modulo:bajas')->name('bajas.update');
+    // Quién recibe los avisos para aprobar de cada apartado (app y Telegram): solo el administrador.
+    Route::post('/destinatarios-avisos/{apartado}', [DestinatariosAvisosController::class, 'guardar'])->middleware('rol:admin')
+        ->where('apartado', '[a-z-]+')->name('destinatarios-avisos.guardar');
     Route::middleware('rol:admin')->group(function () {
         Route::get('/vacaciones/{id}/editar', [VacacionesController::class, 'edit'])->whereNumber('id')->name('vacaciones.edit');
         Route::post('/vacaciones/{id}/editar', [VacacionesController::class, 'update'])->whereNumber('id')->name('vacaciones.update');

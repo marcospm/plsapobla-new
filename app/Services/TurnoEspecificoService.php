@@ -6,6 +6,7 @@ use App\Models\Policia;
 use App\Support\Ausencias;
 use App\Support\Avisos;
 use App\Support\ComoUsuario;
+use App\Support\DestinatariosAvisos;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
 use App\Support\Jornada;
@@ -213,8 +214,11 @@ class TurnoEspecificoService
         $num = $u->numero_interno ?: $u->id;
         $txt = $this->avisos->texto('especifico.pendiente', ['agente' => $num, 'especialidad' => $e->nombre, 'fecha' => Fechas::conDia($f),
             'duracion' => ProlongacionService::duracion($minutos), 'motivo' => trim((string) $motivo)]);
-        foreach ($this->avisos->aprobadores((int) $u->id) as $p) {
+        $aprobadores = $this->avisos->aprobadores((int) $u->id);
+        foreach (DestinatariosAvisos::filtrar('turnos-especificos', 'app', $aprobadores) as $p) {
             $this->avisos->campana((int) $p->id, 'info', "Nuevo turno específico ({$e->nombre}) de Nº {$num}: ".ProlongacionService::duracion($minutos).' el '.Fechas::corta($f).'.', "/turnos-especificos/{$id}", 'turnos-especificos');
+        }
+        foreach (DestinatariosAvisos::filtrar('turnos-especificos', 'telegram', $aprobadores) as $p) {
             $this->avisos->telegram($p, $txt, 'turnos-especificos', ['inline_keyboard' => [
                 [['text' => '✅ OK (no cuenta)', 'callback_data' => "ty|0|{$id}|{$p->id}"], ['text' => '✅ OK (cuenta)', 'callback_data' => "ty|1|{$id}|{$p->id}"]],
                 [['text' => '❌ Rechazar', 'callback_data' => "tn|{$id}|{$p->id}"]],
@@ -311,7 +315,7 @@ class TurnoEspecificoService
         $esp = $this->nombreEsp((int) $s->especialidad_id);
         if ((int) $u->id === (int) $s->solicitante_id) {
             $num = $u->numero_interno ?: $u->id;
-            foreach ($this->avisos->aprobadores((int) $u->id) as $p) {
+            foreach (DestinatariosAvisos::filtrar('turnos-especificos', 'app', $this->avisos->aprobadores((int) $u->id)) as $p) {
                 $this->avisos->campana((int) $p->id, 'warning', "Turno específico ({$esp}) cancelado por el agente Nº {$num} (".Fechas::corta($s->fecha).').', "/turnos-especificos/{$id}", 'turnos-especificos');
             }
         } else {

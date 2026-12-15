@@ -6,6 +6,7 @@ use App\Models\Policia;
 use App\Support\Ausencias;
 use App\Support\ComoUsuario;
 use App\Support\CuadranteMensual;
+use App\Support\DestinatariosAvisos;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
 use App\Support\ResolverAusencia;
@@ -532,7 +533,7 @@ class VacacionesService extends AusenciaService
         $s = $this->find($id);
         $sol = Policia::find($s->solicitante_id);
         if ($porSolicitante) {
-            $this->avisos->telegramVarios($this->avisos->aprobadores((int) $s->solicitante_id), $this->avisos->texto('vacaciones.cancelada_agente', $this->datosTelegram($s)), 'vacaciones');
+            $this->avisos->telegramVarios(DestinatariosAvisos::filtrar('vacaciones', 'telegram', $this->avisos->aprobadores((int) $s->solicitante_id)), $this->avisos->texto('vacaciones.cancelada_agente', $this->datosTelegram($s)), 'vacaciones');
         } else {
             $this->avisos->campana((int) $s->solicitante_id, 'warning', 'Tu solicitud de vacaciones '.$this->textoPeriodo($s).' ha sido cancelada: '.$s->motivo_cancelacion, "/vacaciones/{$id}", 'vacaciones');
             $this->avisos->telegram($sol, $this->avisos->texto('vacaciones.cancelada', $this->datosTelegram($s)), 'vacaciones');
