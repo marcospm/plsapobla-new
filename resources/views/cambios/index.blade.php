@@ -12,7 +12,7 @@
         return 'Nº '.$g($s->num_sol, $s->grupo_sol).' '.e(\App\Support\CuadranteMensual::labelTurno($s->turno_solicitante)).' ('.e(\App\Support\Fechas::conDia($s->fecha_solicitante)).')'
             .' ↔ Nº '.$g($s->num_dest, $s->grupo_dest).' '.e($s->turno_destinatario === 'libre' ? 'Libre' : \App\Support\CuadranteMensual::labelTurno($s->turno_destinatario)).' ('.e(\App\Support\Fechas::conDia($s->fecha_destinatario)).')';
     };
-    $estado = fn ($v) => \App\Services\CambioTurnoService::ESTADOS[$v] ?? [$v, 'badge-secondary'];
+    $estado = fn ($s) => $s->estado === 'cancelada' && ($s->deshecha ?? false) ? ['Deshecho', 'badge-secondary'] : (\App\Services\CambioTurnoService::ESTADOS[$s->estado] ?? [$s->estado, 'badge-secondary']);
 @endphp
 
 @section('content')
@@ -39,7 +39,7 @@
                 @foreach ($pendientes as $s)
                     <tr>
                         <td data-label="Resumen">{!! $resumen($s) !!}</td>
-                        <td data-label="Estado"><span class="badge {{ $estado($s->estado)[1] }}">{{ $estado($s->estado)[0] }}</span></td>
+                        <td data-label="Estado"><span class="badge {{ $estado($s)[1] }}">{{ $estado($s)[0] }}</span></td>
                         <td data-label="" style="white-space:nowrap"><a href="{{ route('cambios.show', $s->id) }}" class="btn btn-sm btn-primary">Ver y responder</a></td>
                     </tr>
                 @endforeach
@@ -83,7 +83,7 @@
                         <td data-label="ID">{{ $s->id }}</td>
                         <td data-label="Agentes">{{ $s->num_sol ?: '—' }} {{ $cob ? '←' : '↔' }} {{ $s->num_dest ?: '—' }}@if ($cob) <em>(cobertura)</em>@endif</td>
                         <td data-label="Fechas">{{ \App\Support\Fechas::conDia($s->fecha_solicitante) }}@unless ($cob) ↔ {{ \App\Support\Fechas::conDia($s->fecha_destinatario) }}@endunless</td>
-                        <td data-label="Estado"><span class="badge {{ $estado($s->estado)[1] }}">{{ $estado($s->estado)[0] }}</span></td>
+                        <td data-label="Estado"><span class="badge {{ $estado($s)[1] }}">{{ $estado($s)[0] }}</span></td>
                         <td data-label=""><a href="{{ route('cambios.show', $s->id) }}" class="btn btn-sm btn-secondary">Ver</a></td>
                     </tr>
                 @empty
@@ -99,7 +99,7 @@
                 @forelse ($lista as $s)
                     <tr>
                         <td data-label="Resumen">{!! $resumen($s) !!}</td>
-                        <td data-label="Estado"><span class="badge {{ $estado($s->estado)[1] }}">{{ $estado($s->estado)[0] }}</span></td>
+                        <td data-label="Estado"><span class="badge {{ $estado($s)[1] }}">{{ $estado($s)[0] }}</span></td>
                         <td data-label="" style="white-space:nowrap"><a href="{{ route('cambios.show', $s->id) }}" class="btn btn-sm btn-secondary">Ver</a></td>
                     </tr>
                 @empty

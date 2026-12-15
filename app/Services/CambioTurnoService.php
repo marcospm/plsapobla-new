@@ -602,16 +602,25 @@ class CambioTurnoService
         return $this->puedeAceptar($s, $u) || $this->puedeAprobar($s, $u);
     }
 
+    /**
+     * Pendiente: la retira quien la pidió, un administrador o un responsable del cuadrante.
+     * Aprobada: la deshacen un administrador, un responsable del cuadrante o cualquiera de los dos
+     * interesados; estos últimos solo mientras no haya llegado ninguno de los dos días.
+     */
     public function puedeCancelar(object $s, Policia $u): bool
     {
         if (! in_array($s->estado, ['pendiente_destinatario', 'pendiente_aprobaciones', 'aprobada'], true)) {
             return false;
         }
-        if ($s->estado === 'aprobada') {
-            return $u->isAdmin();
+        if ($u->isAdmin() || $u->isSupervisor()) {
+            return true;
         }
+        if ($s->estado !== 'aprobada') {
+            return (int) $s->solicitante_id === (int) $u->id;
+        }
+        $interesado = in_array((int) $u->id, [(int) $s->solicitante_id, (int) $s->destinatario_id], true);
 
-        return (int) $s->solicitante_id === (int) $u->id || $u->isAdmin();
+        return $interesado && min(substr((string) $s->fecha_solicitante, 0, 10), substr((string) $s->fecha_destinatario, 0, 10)) > Fechas::hoy();
     }
 
     public function aceptar(Policia $dest, int $id): object
@@ -797,23 +806,23 @@ class CambioTurnoService
         return $s;
     }
 
-    /** Pendiente: la elimina quien la pidió o un administrador. Aprobada: solo un administrador, y se deshace en el cuadrante. */
+    /** Ver puedeCancelar() para quién puede. Si ya estaba aplicada, se deshace en el cuadrante y queda como «deshecha». */
     public function cancelar(Policia $u, int $id): object
     {
         $s = $this->find($id) ?? throw new ErrorNegocio('Solicitud no encontrada.');
-        if (! $this->puedeCancelar($s, $u)) {
-            throw new ErrorNegocio($s->estado === 'aprobada'
-                ? 'Solo un administrador puede deshacer un cambio ya aprobado.'
-                : 'No tienes permiso para eliminar esta solicitud.');
-        }
         if ($s->estado === 'cancelada' || $s->estado === 'rechazada') {
             throw new ErrorNegocio($s->estado === 'cancelada' ? 'Esta solicitud ya está cancelada.' : 'Esta solicitud ya está rechazada; no hace falta cancelarla.');
+        }
+        if (! $this->puedeCancelar($s, $u)) {
+            throw new ErrorNegocio($s->estado === 'aprobada'
+                ? 'Un cambio ya aplicado lo deshacen un administrador, un responsable del cuadrante o los interesados antes de que llegue el primero de los dos días.'
+                : 'No tienes permiso para cancelar esta solicitud.');
         }
         $sol = Policia::find($s->solicitante_id);
         $dest = Policia::find($s->destinatario_id);
         $aplicado = false;
 
-        ComoUsuario::autorizado($u, function () use ($id, $sol, $dest, &$aplicado) {
+        ComoUsuario::autorizado($u, function () use ($id, $u, $sol, $dest, &$aplicado) {
             $s = DB::table(self::TABLA)->where('id', $id)->lockForUpdate()->first();
             if (! $s || in_array($s->estado, ['cancelada', 'rechazada'], true)) {
                 throw new ErrorNegocio('La solicitud ya se ha resuelto. Recarga la página.');
@@ -822,14 +831,17 @@ class CambioTurnoService
             if ($aplicado) {
                 $this->deshacer($s, $sol, $dest);
             }
-            DB::table(self::TABLA)->where('id', $id)->update(['estado' => 'cancelada', 'aplicada_en' => null]);
+            DB::table(self::TABLA)->where('id', $id)->update([
+                'estado' => 'cancelada', 'aplicada_en' => null,
+                'cancelada_en' => now(), 'cancelada_por_id' => $u->id, 'deshecha' => $aplicado,
+            ]);
         });
 
         $s = $this->find($id);
         $quien = self::num($u);
         $aviso = $aplicado
             ? "Nº {$quien} ha deshecho el cambio de turno y el cuadrante ha vuelto a como estaba."
-            : "Nº {$quien} ha eliminado la solicitud de cambio de turno.";
+            : "Nº {$quien} ha cancelado la solicitud de cambio de turno.";
         foreach (array_unique([(int) $sol->id, (int) $dest->id]) as $tid) {
             if ($tid !== (int) $u->id) {
                 $this->avisos->campana($tid, 'info', $aviso, "/cambios/{$id}", 'cambios');
@@ -840,8 +852,14 @@ class CambioTurnoService
             $this->avisos->campana($oficial, 'warning', $aviso, "/cambios/{$id}", 'cambios');
         }
         if ((int) $dest->id !== (int) $u->id) {
-            $this->avisos->telegram($dest, implode("\n", ['🚫 Cambio de turno cancelado', "Nº {$quien} ha cancelado el intercambio.",
+            $this->avisos->telegram($dest, implode("\n", [$aplicado ? '↩️ Cambio de turno deshecho' : '🚫 Cambio de turno cancelado',
+                $aplicado ? "Nº {$quien} ha deshecho el intercambio." : "Nº {$quien} ha cancelado el intercambio.",
                 ...$this->detalle($s, 'destinatario'), $aplicado ? 'El cambio ya estaba en el cuadrante y se ha revertido.' : 'Ya no hace falta que la aceptes ni la rechaces.',
+                '➡️ Cuadrante → Solicitudes / Cambios']), 'cambios');
+        }
+        if ($aplicado && (int) $sol->id !== (int) $u->id) {
+            $this->avisos->telegram($sol, implode("\n", ['↩️ Cambio de turno deshecho', "Nº {$quien} ha deshecho el intercambio.",
+                ...$this->detalle($s, 'solicitante'), 'El cambio ya estaba en el cuadrante y se ha revertido.',
                 '➡️ Cuadrante → Solicitudes / Cambios']), 'cambios');
         }
 

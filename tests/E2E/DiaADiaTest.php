@@ -288,11 +288,55 @@ class DiaADiaTest extends E2ETestCase
         $this->assertTrue($this->tieneAviso(self::AGENTE, 'aprobado y aplicado'));
         $this->rechazado(self::JEFE_EQUIPO, "/cambios/{$c->id}/aprobar");
 
-        // Ya aplicado: solo un administrador lo puede deshacer, y el cuadrante vuelve a como estaba.
-        $this->rechazado(self::AGENTE_DE_JEFE_EQUIPO, "/cambios/{$c->id}/cancelar", ['motivo' => 'Me arrepiento']);
+        // Ya aplicado: quien no es interesado ni administrador ni responsable del cuadrante no lo deshace.
+        foreach ([self::AGENTE_G2, self::JEFE_EQUIPO] as $quien) {
+            $this->rechazado($quien, "/cambios/{$c->id}/cancelar");
+        }
         $this->ok(self::ADMIN, "/cambios/{$c->id}/cancelar", ['motivo' => 'Error']);
+        $this->assertStringContainsString('deshecho', $this->ultimoAviso);
         $this->assertContains('trabajo:'.$tSol, $this->tiposDia(self::AGENTE_DE_JEFE_EQUIPO, $fSol));
         $this->assertNotContains('trabajo:'.$tSol, $this->tiposDia(self::AGENTE, $fSol));
+        $this->puedeVer(self::AGENTE, "/cambios/{$c->id}")->assertSee('Deshecho por Nº admin', false)->assertSee('el cuadrante volvió a como estaba');
+        $this->puedeVer(self::ADMIN, '/cambios/historial')->assertSee('Deshecho');
+    }
+
+    public function test_08c_un_cambio_aplicado_lo_deshacen_los_interesados_o_un_responsable_del_cuadrante(): void
+    {
+        // El compañero que lo aceptó lo deshace antes de que llegue ninguno de los dos días.
+        [$c, $fSol, $tSol, $fDest, $tDest] = $this->pedirCambio(self::AGENTE_G2, self::AGENTE, 100);
+        $this->ok(self::AGENTE, "/cambios/{$c->id}/aceptar");
+        $this->ok(self::SUPERVISOR, "/cambios/{$c->id}/aprobar");
+        $this->puedeVer(self::AGENTE, "/cambios/{$c->id}")->assertSee('Deshacer cambio');
+        $this->ok(self::AGENTE, "/cambios/{$c->id}/cancelar");
+        $fila = DB::table('app_solicitudes_cambio')->find($c->id);
+        $this->assertSame('cancelada', $fila->estado);
+        $this->assertSame(1, (int) $fila->deshecha);
+        $this->assertSame(self::AGENTE, (int) $fila->cancelada_por_id);
+        $this->assertSame(['trabajo:'.$tSol], $this->tiposDia(self::AGENTE_G2, $fSol), 'El cuadrante vuelve a como estaba');
+        $this->assertTrue($this->tieneAviso(self::AGENTE_G2, 'ha deshecho el cambio'));
+        $this->puedeVer(self::AGENTE_G2, "/cambios/{$c->id}")->assertSee('Deshecho por Nº 103', false)->assertDontSee('Deshacer cambio');
+
+        // Un responsable del cuadrante (supervisor) también lo deshace.
+        [$c2, $fSol2, $tSol2] = $this->pedirCambio(self::AGENTE_G2, self::AGENTE, 120);
+        $this->ok(self::AGENTE, "/cambios/{$c2->id}/aceptar");
+        $this->ok(self::SUPERVISOR, "/cambios/{$c2->id}/aprobar");
+        $this->ok(self::SUPERVISOR, "/cambios/{$c2->id}/cancelar");
+        $this->assertSame(['trabajo:'.$tSol2], $this->tiposDia(self::AGENTE_G2, $fSol2));
+
+        // Si ya ha llegado uno de los dos días, los interesados no lo deshacen; un administrador sí podría.
+        [$c3] = $this->pedirCambio(self::AGENTE_G2, self::AGENTE, 140);
+        $this->ok(self::AGENTE, "/cambios/{$c3->id}/aceptar");
+        $this->ok(self::SUPERVISOR, "/cambios/{$c3->id}/aprobar");
+        DB::table('app_solicitudes_cambio')->where('id', $c3->id)->update(['fecha_solicitante' => Fechas::hoy()]);
+        $this->rechazado(self::AGENTE_G2, "/cambios/{$c3->id}/cancelar");
+        $this->rechazado(self::AGENTE, "/cambios/{$c3->id}/cancelar");
+        $this->puedeVer(self::ADMIN, "/cambios/{$c3->id}")->assertSee('Deshacer cambio');
+
+        // Retirada antes de aplicarse: los pasos no dados quedan tachados y consta quién la canceló.
+        [$c4] = $this->pedirCambio(self::AGENTE_G2, self::AGENTE, 160);
+        $this->ok(self::AGENTE_G2, "/cambios/{$c4->id}/cancelar");
+        $this->puedeVer(self::AGENTE, "/cambios/{$c4->id}")->assertSee('Cancelado por Nº 106', false)->assertSee('no se llegó a aplicar')
+            ->assertSee('text-decoration:line-through', false)->assertDontSee('(en curso)');
     }
 
     public function test_07_cambio_pedido_por_un_administrador_y_por_el_jefe(): void

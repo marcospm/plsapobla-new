@@ -132,6 +132,8 @@ class CambioController extends Controller
         return view('cambios.show', [
             's' => $s, 'sol' => Policia::find($s->solicitante_id), 'dest' => Policia::find($s->destinatario_id),
             'aprobador' => $s->aprobacion_supervisor_solicitante_por_id ? Policia::find($s->aprobacion_supervisor_solicitante_por_id) : null,
+            'rechazador' => $s->rechazada_por_id ? Policia::find($s->rechazada_por_id) : null,
+            'cancelador' => ($s->cancelada_por_id ?? null) ? Policia::find($s->cancelada_por_id) : null,
             'puedeAceptar' => $this->cambios->puedeAceptar($s, $u), 'puedeAprobar' => $this->cambios->puedeAprobar($s, $u),
             'puedeRechazar' => $this->cambios->puedeRechazar($s, $u), 'puedeCancelar' => $this->cambios->puedeCancelar($s, $u),
             'requiereResponsable' => $this->cambios->requiereAprobacionResponsable(),
@@ -160,7 +162,12 @@ class CambioController extends Controller
 
     public function cancelar(Request $request, int $id)
     {
-        return $this->accion(fn () => $this->cambios->cancelar($request->user(), $id), $id, 'Cambio cancelado.');
+        $deshecho = false;
+        $r = $this->accion(function () use ($request, $id, &$deshecho) {
+            $deshecho = (bool) $this->cambios->cancelar($request->user(), $id)->deshecha;
+        }, $id, 'Solicitud cancelada.');
+
+        return $deshecho ? $r->with('status', 'Cambio deshecho: el cuadrante ha vuelto a como estaba.') : $r;
     }
 
     private function accion(callable $fn, int $id, string $ok)

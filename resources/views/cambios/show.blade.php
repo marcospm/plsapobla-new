@@ -6,11 +6,20 @@
     use App\Support\CuadranteMensual as CM;
     use App\Support\Fechas as F;
     [$etq, $cls] = \App\Services\CambioTurnoService::ESTADOS[$s->estado] ?? [$s->estado, 'badge-secondary'];
+    $deshecha = $s->estado === 'cancelada' && (bool) ($s->deshecha ?? false);
+    if ($deshecha) {
+        [$etq, $cls] = ['Deshecho', 'badge-secondary'];
+    }
     $lbl = fn ($t) => $t === 'libre' ? 'Libre' : CM::labelTurno($t);
     $paso2 = (bool) $s->aceptada_destinatario_en;
-    $paso3 = $s->estado === 'aprobada';
-    // Sin paso del responsable: así está configurado y la solicitud no quedó esperándolo ni la aprobó nadie.
-    $dosPasos = ! $requiereResponsable && $s->estado !== 'pendiente_aprobaciones' && ! $aprobador;
+    $paso3 = $s->estado === 'aprobada' || $deshecha;
+    // Sin paso del responsable: así está configurado y la solicitud no se quedó esperándolo (aceptada sin aplicar) ni la aprobó nadie.
+    $dosPasos = ! $requiereResponsable && ! $aprobador && ! ($paso2 && ! $paso3);
+    $cerrada = in_array($s->estado, ['cancelada', 'rechazada'], true);
+    // Estilo de un paso: hecho (verde), no llegó a darse por cancelación o rechazo (tachado y gris) o pendiente.
+    $estiloPaso = fn (bool $hecho) => $hecho ? 'color:#166534' : ($cerrada ? 'color:#6b7280;text-decoration:line-through' : '');
+    $marcaPaso = fn (bool $hecho, int $n) => $hecho ? '✓' : ($cerrada ? '–' : "{$n}.");
+    $cuando = fn ($f) => $f ? ' · '.F::conDia(substr((string) $f, 0, 10)).' '.substr((string) $f, 11, 5) : '';
 @endphp
 
 @section('content')
@@ -34,13 +43,20 @@
         <ol class="cambio-pasos" style="margin:1rem 0;padding-left:0;list-style:none;line-height:1.6">
             <li style="color:#166534">✓ Propuesta enviada</li>
             @if ($dosPasos)
-            <li style="{{ $paso3 ? 'color:#166534' : '' }}">{{ $paso3 ? '✓' : '2.' }} El compañero acepta y se aplica en el cuadrante @if ($s->estado === 'pendiente_destinatario')<em>(en curso)</em>@endif</li>
+            <li style="{{ $estiloPaso($paso3) }}">{{ $marcaPaso($paso3, 2) }} El compañero acepta y se aplica en el cuadrante @if ($s->estado === 'pendiente_destinatario')<em>(en curso)</em>@endif</li>
             @else
-            <li style="{{ $paso2 ? 'color:#166534' : '' }}">{{ $paso2 ? '✓' : '2.' }} El compañero acepta @if ($s->estado === 'pendiente_destinatario')<em>(en curso)</em>@endif</li>
-            <li style="{{ $paso3 ? 'color:#166534' : '' }}">{{ $paso3 ? '✓' : '3.' }} El responsable aprueba y se aplica en el cuadrante
+            <li style="{{ $estiloPaso($paso2) }}">{{ $marcaPaso($paso2, 2) }} El compañero acepta @if ($s->estado === 'pendiente_destinatario')<em>(en curso)</em>@endif</li>
+            <li style="{{ $estiloPaso($paso3) }}">{{ $marcaPaso($paso3, 3) }} El responsable aprueba y se aplica en el cuadrante
                 @if ($s->estado === 'pendiente_aprobaciones')<em>(en curso)</em>@endif
                 @if ($aprobador)<span class="text-muted"> · aprobado por Nº {{ $aprobador->numero_interno }}</span>@endif
             </li>
+            @endif
+            @if ($s->estado === 'rechazada')
+            <li style="color:#b91c1c">✗ Rechazado @if ($rechazador)por Nº {{ $rechazador->numero_interno }}@endif<span class="text-muted">{{ $cuando($s->rechazada_en) }}</span></li>
+            @elseif ($deshecha)
+            <li style="color:#b91c1c">↩ Deshecho @if ($cancelador)por Nº {{ $cancelador->numero_interno }}@endif<span class="text-muted">{{ $cuando($s->cancelada_en ?? null) }}</span>: el cuadrante volvió a como estaba</li>
+            @elseif ($s->estado === 'cancelada')
+            <li style="color:#b91c1c">✗ Cancelado @if ($cancelador)por Nº {{ $cancelador->numero_interno }}@endif<span class="text-muted">{{ $cuando($s->cancelada_en ?? null) }}</span>: no se llegó a aplicar</li>
             @endif
         </ol>
         @if ($s->motivo_rechazo)<p><strong>Motivo del rechazo:</strong> {{ $s->motivo_rechazo }}</p>@endif
@@ -70,8 +86,8 @@
             @endif
             @if ($puedeCancelar)
                 <form method="POST" action="{{ route('cambios.cancelar', $s->id) }}"
-                      onsubmit="return confirm(@js($s->estado === 'aprobada' ? '¿Deshacer el cambio? El cuadrante volverá a como estaba.' : '¿Eliminar esta solicitud?'))">
-                    @csrf<button class="btn btn-outline-danger" type="submit">{{ $s->estado === 'aprobada' ? 'Deshacer cambio' : 'Eliminar solicitud' }}</button>
+                      onsubmit="return confirm(@js($s->estado === 'aprobada' ? '¿Deshacer el cambio? El cuadrante volverá a como estaba.' : '¿Cancelar esta solicitud?'))">
+                    @csrf<button class="btn btn-outline-danger" type="submit">{{ $s->estado === 'aprobada' ? 'Deshacer cambio' : 'Cancelar solicitud' }}</button>
                 </form>
             @endif
             <a href="{{ route('cambios.index') }}" class="btn btn-volver">← Volver</a>
