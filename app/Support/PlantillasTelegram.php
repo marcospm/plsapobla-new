@@ -30,7 +30,7 @@ class PlantillasTelegram
         'cambio.aceptado.solicitante' => ['grupo' => 'Cambios de turno', 'titulo' => 'El compañero acepta y falta el responsable · a quien lo pidió',
             'texto' => "👍 Tu compañero ha aceptado el cambio de turno\nNº {companero} ha aceptado tu solicitud.\n📤 Cedes: {cedes}\n📥 Recibes: {recibes}\nEstado: pendiente de que el responsable lo apruebe.\n".self::IR_CAMBIOS,
             'marcadores' => ['companero' => 'Nº del compañero'] + self::CEDES],
-        'cambio.pendiente.responsable' => ['grupo' => 'Cambios de turno', 'titulo' => 'Pendiente de aprobación · al responsable (lleva los botones Aprobar / Rechazar)',
+        'cambio.pendiente.responsable' => ['grupo' => 'Cambios de turno', 'titulo' => 'Pendiente de aprobación · a quien puede aprobarlo: responsables de los dos, administradores y responsables del cuadrante (lleva los botones Aprobar / Rechazar)',
             'texto' => "⏳ Cambio de turno pendiente de aprobación\nNº {solicitante} cede: {cede_solicitante}\nNº {companero} cede: {cede_companero}\nMotivo: {motivo}\nEl compañero ya ha aceptado.\nPulsa ✅ Aprobar o ❌ Rechazar (si rechazas, te pedirá confirmarlo), o hazlo en la app.",
             'marcadores' => ['solicitante' => 'Nº de quien lo pide', 'cede_solicitante' => 'Día y turno que cede quien lo pide', 'companero' => 'Nº del compañero', 'cede_companero' => 'Día y turno que cede el compañero', 'motivo' => 'Motivo escrito al pedirlo']],
         'cambio.aplicado' => ['grupo' => 'Cambios de turno', 'titulo' => 'Cambio aplicado en el cuadrante · a los dos',

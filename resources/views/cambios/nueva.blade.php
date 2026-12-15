@@ -5,7 +5,7 @@
 @section('content')
 <div class="container">
     <h1>Nuevo cambio de turno</h1>
-    <p class="text-muted">Propón a un compañero cambiar un turno de trabajo por otro. Un día libre no se intercambia. {{ $requiereResponsable ? 'Primero lo acepta él y después lo aprueba tu responsable.' : 'En cuanto lo acepta, se aplica en el cuadrante.' }} Antelación mínima: {{ $horas }} h.</p>
+    <p class="text-muted">Propón a un compañero cambiar un turno de trabajo por otro. Un día libre no se intercambia. {{ $requiereResponsable ? 'Primero lo acepta él y después lo aprueba un responsable (el tuyo, el suyo, un administrador o un responsable del cuadrante).' : 'En cuanto lo acepta, se aplica en el cuadrante.' }} Antelación mínima: {{ $horas }} h.</p>
     <div class="card"><div class="card-body">
         <form method="POST" action="{{ route('cambios.store') }}" id="form-cambio">
             @csrf

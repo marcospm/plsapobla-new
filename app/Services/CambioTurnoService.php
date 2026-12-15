@@ -14,6 +14,7 @@ use App\Support\Jornada;
 use App\Support\PlantillasTelegram;
 use App\Support\Reglas;
 use App\Support\Responsable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -486,7 +487,8 @@ class CambioTurnoService
      */
     public function requiereAprobacionResponsable(): bool
     {
-        return (app(AppState::class)->rules()['cambiosTurno']['requiereAprobacionResponsable'] ?? false) === true;
+        // Por defecto, sí: solo se salta si en Configuraciones se ha desactivado expresamente.
+        return (app(AppState::class)->rules()['cambiosTurno']['requiereAprobacionResponsable'] ?? true) !== false;
     }
 
     private function assertAntelacion(string $f, string $t, int $horas, string $etq): void
@@ -571,11 +573,11 @@ class CambioTurnoService
 
     public function puedeVer(Policia $u, object $s): bool
     {
-        if ($u->isAdmin() || $u->isSupervisor() || in_array((int) $u->id, [(int) $s->solicitante_id, (int) $s->destinatario_id], true)) {
+        if ($u->isAdmin() || $u->isSupervisor() || CuadranteAdminService::puedeAjustar($u) || in_array((int) $u->id, [(int) $s->solicitante_id, (int) $s->destinatario_id], true)) {
             return true;
         }
 
-        return (int) Policia::whereKey($s->solicitante_id)->value('depende_de_id') === (int) $u->id;
+        return $this->esResponsable($s, $u);
     }
 
     public function puedeAceptar(object $s, Policia $u): bool
@@ -583,23 +585,40 @@ class CambioTurnoService
         return $s->estado === 'pendiente_destinatario' && (int) $s->destinatario_id === (int) $u->id;
     }
 
+    /** Responsable (depende_de) de cualquiera de los dos agentes del cambio. */
     private function esResponsable(object $s, Policia $u): bool
     {
-        return (int) Policia::whereKey($s->solicitante_id)->value('depende_de_id') === (int) $u->id;
+        return Policia::query()->whereIn('id', [(int) $s->solicitante_id, (int) $s->destinatario_id])
+            ->pluck('depende_de_id')->map(fn ($r) => (int) $r)->contains((int) $u->id);
     }
 
-    /** Responsable del solicitante, admin o supervisor; nunca el propio solicitante. */
+    /**
+     * Aprueban: el responsable de quien lo pide o el de quien lo recibe, un administrador o un responsable
+     * del cuadrante; cualquiera de ellos basta. Nunca uno de los dos agentes del cambio.
+     */
     public function puedeAprobar(object $s, Policia $u): bool
     {
-        if ($s->estado !== 'pendiente_aprobaciones' || ! $s->aceptada_destinatario_en) {
+        if ($s->estado !== 'pendiente_aprobaciones' || ! $s->aceptada_destinatario_en || $u->eliminado) {
             return false;
         }
-        if ((int) $s->solicitante_id === (int) $u->id) {
-            // Nadie se aprueba lo suyo, salvo quien no depende de nadie.
-            return ! Responsable::tiene($u);
+        if (in_array((int) $u->id, [(int) $s->solicitante_id, (int) $s->destinatario_id], true)) {
+            return false;
         }
 
-        return $u->isAdmin() || $u->isSupervisor() || $this->esResponsable($s, $u);
+        return $u->isAdmin() || CuadranteAdminService::puedeAjustar($u) || $this->esResponsable($s, $u);
+    }
+
+    /**
+     * Quién recibe el aviso para aprobar: los responsables de los dos agentes, los administradores
+     * y los responsables del cuadrante (activos y sin contar a los dos interesados).
+     *
+     * @return Collection<int, Policia>
+     */
+    public function aprobadoresCambio(object $s): Collection
+    {
+        return Policia::query()->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))->where('activo', true)
+            ->whereNotIn('id', [(int) $s->solicitante_id, (int) $s->destinatario_id])->get()
+            ->filter(fn (Policia $p) => $this->puedeAprobar($s, $p))->values();
     }
 
     public function puedeRechazar(object $s, Policia $u): bool
@@ -651,21 +670,22 @@ class CambioTurnoService
         if (! $n) {
             throw new ErrorNegocio('La solicitud ha cambiado mientras tanto. Recarga la página.');
         }
-        // Quien pidió el cambio no depende de nadie: queda aprobado (y aplicado) en cuanto el compañero acepta.
-        if (! Responsable::tiene($sol)) {
+        $s = $this->find($id);
+        $aprobadores = $this->aprobadoresCambio($s);
+        // Nadie que pueda aprobarlo (caso extremo): queda aprobado y aplicado en cuanto el compañero acepta.
+        if ($aprobadores->isEmpty()) {
             try {
-                return $this->aprobar($sol, $id);
+                return $this->aplicarAprobacion($dest, $id);
             } catch (ErrorNegocio) {
             }
         }
-        $s = $this->find($id);
         $this->avisos->campana((int) $s->solicitante_id, 'info', 'Nº '.self::num($dest).' ha aceptado tu cambio de turno. Pendiente de aprobación.', "/cambios/{$id}", 'cambios');
         $this->avisos->telegram($sol, $this->textos->render('cambio.aceptado.solicitante', ['companero' => self::num($dest)] + $this->cedesRecibes($s, 'solicitante')), 'cambios');
         $texto = $this->textos->render('cambio.pendiente.responsable', [
             'solicitante' => self::num($sol), 'cede_solicitante' => $this->diaLabel($s->fecha_solicitante, $s->turno_solicitante),
             'companero' => self::num($dest), 'cede_companero' => $this->diaLabel($s->fecha_destinatario, $s->turno_destinatario), 'motivo' => $s->motivo,
         ]);
-        foreach ($this->avisos->aprobadores((int) $s->solicitante_id) as $p) {
+        foreach ($aprobadores as $p) {
             $this->avisos->campana((int) $p->id, 'info', 'Cambio de turno pendiente de tu aprobación: Nº '.self::num($sol).' ↔ Nº '.self::num($dest)
                 .' ('.Fechas::corta($s->fecha_solicitante).' ↔ '.Fechas::corta($s->fecha_destinatario).').', "/cambios/{$id}", 'cambios');
             $this->avisos->telegram($p, $texto, 'cambios', TelegramBotService::tecladoInicial('S', $id, (int) $p->id));
@@ -731,7 +751,7 @@ class CambioTurnoService
         }
     }
 
-    /** Aprobación del responsable / admin / supervisor: valida todo otra vez y aplica en el cuadrante. */
+    /** Aprobación (responsable de uno u otro, admin o responsable del cuadrante): valida todo otra vez y aplica. */
     public function aprobar(Policia $u, int $id): object
     {
         $s = $this->find($id) ?? throw new ErrorNegocio('Solicitud no encontrada.');
@@ -741,12 +761,20 @@ class CambioTurnoService
         if (! $s->aceptada_destinatario_en) {
             throw new ErrorNegocio('El compañero debe aceptar el cambio antes de la aprobación del responsable.');
         }
-        if ((int) $s->solicitante_id === (int) $u->id && Responsable::tiene($u)) {
-            throw new ErrorNegocio('Quien pide el cambio no puede aprobarlo. Tiene que aprobarlo su superior.');
+        if (in_array((int) $u->id, [(int) $s->solicitante_id, (int) $s->destinatario_id], true)) {
+            throw new ErrorNegocio('Un cambio de turno no lo puede aprobar uno de los dos agentes: tiene que aprobarlo un responsable de cualquiera de los dos, un administrador o un responsable del cuadrante.');
         }
         if (! $this->puedeAprobar($s, $u)) {
-            throw new ErrorNegocio('Solo el responsable del solicitante o un administrador o supervisor pueden aprobar esta solicitud.');
+            throw new ErrorNegocio('Solo el responsable de cualquiera de los dos agentes, un administrador o un responsable del cuadrante pueden aprobar este cambio.');
         }
+
+        return $this->aplicarAprobacion($u, $id);
+    }
+
+    /** Aplica un cambio ya aceptado por el compañero (permiso comprobado antes) y avisa a los dos. */
+    private function aplicarAprobacion(Policia $u, int $id): object
+    {
+        $s = $this->find($id) ?? throw new ErrorNegocio('Solicitud no encontrada.');
         $sol = Policia::find($s->solicitante_id);
         $dest = Policia::find($s->destinatario_id);
         if (! $sol || ! $dest) {

@@ -253,9 +253,12 @@ class FlujosTest extends E2ETestCase
             'fecha_destinatario' => $fDest, 'turno_destinatario' => $tDest, 'motivo' => 'Boda de un familiar']);
         $c = $this->ultimo('app_solicitudes_cambio');
         $this->rechazado(4, "/cambios/{$c->id}/aceptar");
-        // Por defecto no hace falta el responsable: al aceptar el compañero ya se aplica.
+        // Por defecto, después de aceptar el compañero falta que lo apruebe un responsable (ninguno de los dos agentes).
         $this->ok(5, "/cambios/{$c->id}/aceptar");
-        $this->rechazado(2, "/cambios/{$c->id}/aprobar");
+        $this->assertSame('pendiente_aprobaciones', DB::table('app_solicitudes_cambio')->where('id', $c->id)->value('estado'));
+        $this->rechazado(3, "/cambios/{$c->id}/aprobar");
+        $this->rechazado(5, "/cambios/{$c->id}/aprobar");
+        $this->ok(1, "/cambios/{$c->id}/aprobar");
         $this->assertSame('aprobada', DB::table('app_solicitudes_cambio')->where('id', $c->id)->value('estado'));
         $this->assertContains('trabajo:'.$tSol, $this->tiposDia(5, $fSol), '104 debe trabajar el día que cede 102');
         $this->assertContains('trabajo:'.$tDest, $this->tiposDia(3, $fDest), '102 debe trabajar el día que cede 104');

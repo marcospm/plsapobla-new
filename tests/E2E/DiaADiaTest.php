@@ -350,13 +350,30 @@ class DiaADiaTest extends E2ETestCase
         $this->ok(self::SUPERVISOR, "/cambios/{$c->id}/aprobar");
         $this->assertSame('aprobada', $this->estado('app_solicitudes_cambio', $c->id));
 
-        // El jefe no depende de nadie: en cuanto el compañero acepta, queda aprobado y aplicado.
+        // El jefe no depende de nadie: lo puede aprobar el responsable de quien lo recibe (aunque no sea el suyo).
         [$c2, $fSol, $tSol, $fDest, $tDest] = $this->pedirCambio(self::JEFE, self::AGENTE_ADMIN_DE_JEFE_EQUIPO, 45);
         $this->ok(self::AGENTE_ADMIN_DE_JEFE_EQUIPO, "/cambios/{$c2->id}/aceptar");
-        $this->assertStringContainsString('aprobado y aplicado', $this->ultimoAviso);
+        $this->assertSame('pendiente_aprobaciones', $this->estado('app_solicitudes_cambio', $c2->id));
+        $this->assertTrue($this->tieneAviso(self::JEFE_EQUIPO, 'pendiente de tu aprobación'), 'Avisado el responsable de quien lo recibe');
+        $this->rechazado(self::JEFE, "/cambios/{$c2->id}/aprobar");
+        $this->rechazado(self::AGENTE_ADMIN_DE_JEFE_EQUIPO, "/cambios/{$c2->id}/aprobar");
+        $this->ok(self::JEFE_EQUIPO, "/cambios/{$c2->id}/aprobar");
         $this->assertSame('aprobada', $this->estado('app_solicitudes_cambio', $c2->id));
         $this->assertContains('trabajo:'.$tDest, $this->tiposDia(self::JEFE, $fDest));
         $this->assertContains('trabajo:'.$tSol, $this->tiposDia(self::AGENTE_ADMIN_DE_JEFE_EQUIPO, $fSol));
+
+        // Un responsable del cuadrante (Configuraciones) puede aprobar cualquiera; un mando sin relación, no.
+        [$c3] = $this->pedirCambio(self::AGENTE_G2, self::AGENTE, 120);
+        $this->ok(self::AGENTE, "/cambios/{$c3->id}/aceptar");
+        $this->rechazado(self::JEFE_EQUIPO, "/cambios/{$c3->id}/aprobar");
+        $this->guardarReglas(['cuadrante' => ['ajustadoresIds' => [self::JEFE_EQUIPO]]]);
+        try {
+            $this->puedeVer(self::JEFE_EQUIPO, "/cambios/{$c3->id}");
+            $this->ok(self::JEFE_EQUIPO, "/cambios/{$c3->id}/aprobar");
+            $this->assertSame('aprobada', $this->estado('app_solicitudes_cambio', $c3->id));
+        } finally {
+            $this->guardarReglas(['cuadrante' => ['ajustadoresIds' => [0]]]);
+        }
     }
 
     public function test_08_cambio_rechazado_o_retirado(): void

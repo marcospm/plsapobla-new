@@ -518,6 +518,9 @@ class TelegramYCorreoTest extends E2ETestCase
 
     public function test_el_companero_acepta_desde_telegram_y_se_comprueba_en_la_base(): void
     {
+        // Con la aprobación del responsable apagada, aceptar ya lo aplica.
+        $this->guardarReglas(['cambiosTurno' => ['requiereAprobacionResponsable' => false]]);
+        $this->beforeApplicationDestroyed(fn () => $this->guardarReglas(['cambiosTurno' => ['requiereAprobacionResponsable' => null]]));
         [$c, $fSol, $tSol] = $this->pedirCambio(30);
         $this->nuevoFake();
 

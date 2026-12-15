@@ -82,22 +82,22 @@ class ConfiguracionReglasTest extends E2ETestCase
 
             return app(CambioTurnoService::class)->requiereAprobacionResponsable();
         };
-        $this->assertFalse($requiere(), 'Por defecto no hace falta el responsable');
+        $this->assertTrue($requiere(), 'Por defecto hace falta la aprobación de un responsable');
 
         $html = $this->como(1)->get('/configuraciones')->assertOk()->getContent();
         $this->assertStringContainsString('name="ct_requiere_responsable"', $html);
         $datos = $this->formulario($html, '/configuraciones');
-        $this->assertArrayNotHasKey('ct_requiere_responsable', $datos, 'Sale apagado');
+        $this->assertSame('1', $datos['ct_requiere_responsable'] ?? null, 'Sale encendido');
 
-        $this->como(1)->post('/configuraciones', $datos + ['ct_requiere_responsable' => '1']);
-        $this->assertSame([], self::errores());
-        $this->assertTrue($requiere());
-
-        $datos = $this->formulario($this->como(1)->get('/configuraciones')->getContent(), '/configuraciones');
-        $this->assertSame('1', $datos['ct_requiere_responsable'] ?? null, 'Sale encendido tras guardarlo');
         unset($datos['ct_requiere_responsable']);
         $this->como(1)->post('/configuraciones', $datos);
-        $this->assertFalse($requiere());
+        $this->assertSame([], self::errores());
+        $this->assertFalse($requiere(), 'Se puede apagar');
+
+        $datos = $this->formulario($this->como(1)->get('/configuraciones')->getContent(), '/configuraciones');
+        $this->assertArrayNotHasKey('ct_requiere_responsable', $datos, 'Sale apagado tras guardarlo');
+        $this->como(1)->post('/configuraciones', $datos + ['ct_requiere_responsable' => '1']);
+        $this->assertTrue($requiere());
     }
 
     public function test_una_cifra_fuera_de_rango_no_se_guarda(): void

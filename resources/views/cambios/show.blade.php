@@ -46,7 +46,7 @@
             <li style="{{ $estiloPaso($paso3) }}">{{ $marcaPaso($paso3, 2) }} El compañero acepta y se aplica en el cuadrante @if ($s->estado === 'pendiente_destinatario')<em>(en curso)</em>@endif</li>
             @else
             <li style="{{ $estiloPaso($paso2) }}">{{ $marcaPaso($paso2, 2) }} El compañero acepta @if ($s->estado === 'pendiente_destinatario')<em>(en curso)</em>@endif</li>
-            <li style="{{ $estiloPaso($paso3) }}">{{ $marcaPaso($paso3, 3) }} El responsable aprueba y se aplica en el cuadrante
+            <li style="{{ $estiloPaso($paso3) }}">{{ $marcaPaso($paso3, 3) }} Un responsable aprueba y se aplica en el cuadrante
                 @if ($s->estado === 'pendiente_aprobaciones')<em>(en curso)</em>@endif
                 @if ($aprobador)<span class="text-muted"> · aprobado por Nº {{ $aprobador->numero_interno }}</span>@endif
             </li>
