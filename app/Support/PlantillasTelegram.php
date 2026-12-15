@@ -223,19 +223,39 @@ class PlantillasTelegram
             'marcadores' => ['fecha' => 'Fecha de la orden', 'titulo' => 'Título', 'descripcion' => 'Descripción']],
     ];
 
-    public function __construct(private AppState $state) {}
+    /** Reglas actuales, leídas en cada uso: quien guarde esta clase (un controlador reutilizado) no se queda con un estado antiguo. */
+    private function rules(): array
+    {
+        return app(AppState::class)->rules();
+    }
 
     /** Texto guardado en Configuraciones o, si no hay, el original. */
     public function texto(string $clave): string
     {
-        $guardado = trim((string) ($this->state->rules()['telegram']['plantillas'][$clave] ?? ''));
+        $guardado = trim((string) ($this->rules()['telegram']['plantillas'][$clave] ?? ''));
 
         return $guardado !== '' ? $guardado : self::CATALOGO[$clave]['texto'];
     }
 
-    /** @param  array<string, string|int|null>  $valores */
+    /**
+     * ¿Se envía este mensaje? Interruptor de cada texto en Configuraciones. El interruptor general
+     * de Telegram manda por encima: si está apagado no sale nada, esté como esté este.
+     */
+    public function activo(string $clave): bool
+    {
+        return ! in_array($clave, (array) ($this->rules()['telegram']['desactivados'] ?? []), true);
+    }
+
+    /**
+     * Texto listo para enviar, o '' si ese mensaje está desactivado (Avisos no envía textos vacíos).
+     *
+     * @param  array<string, string|int|null>  $valores
+     */
     public function render(string $clave, array $valores): string
     {
+        if (! $this->activo($clave)) {
+            return '';
+        }
         // Nunca falla: si el texto guardado da problemas, se usa el original.
         try {
             return self::rellenar($this->texto($clave), $valores);

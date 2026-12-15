@@ -7,11 +7,15 @@ namespace App\Support;
  */
 class Reglas
 {
-    public function __construct(private AppState $state) {}
+    /** Estado actual, pedido en cada uso: quien guarde esta clase (un controlador reutilizado) no se queda con reglas antiguas. */
+    private function state(): AppState
+    {
+        return app(AppState::class);
+    }
 
     public function ap(): array
     {
-        $r = (array) ($this->state->rules()['ap'] ?? []);
+        $r = (array) ($this->state()->rules()['ap'] ?? []);
 
         return [
             'diasApDefecto' => self::nonNegInt($r['diasApDefecto'] ?? null, 5),
@@ -27,7 +31,7 @@ class Reglas
      */
     public function vacaciones(?object $p = null): array
     {
-        $v = (array) ($this->state->rules()['vacaciones'] ?? []);
+        $v = (array) ($this->state()->rules()['vacaciones'] ?? []);
         $dpb = self::nonNegInt($v['diasPorBloque'] ?? null, 2);
         $bloques = self::nonNegInt($v['maxBloquesAnualesDefecto'] ?? null, 5);
         $r = [
@@ -60,7 +64,7 @@ class Reglas
      */
     public function turnosExtra(): array
     {
-        $r = (array) ($this->state->rules()['turnosExtra'] ?? []);
+        $r = (array) ($this->state()->rules()['turnosExtra'] ?? []);
         $ids = fn ($v) => array_values(array_unique(array_filter(array_map('intval', (array) $v), fn ($n) => $n > 0)));
 
         return [
@@ -77,7 +81,7 @@ class Reglas
      */
     public function jornada(): array
     {
-        $r = (array) ($this->state->rules()['jornada'] ?? []);
+        $r = (array) ($this->state()->rules()['jornada'] ?? []);
 
         return [
             'maxHoras' => self::intEnRango($r['maxHoras'] ?? null, 1, 24) ?? 16,
@@ -88,7 +92,7 @@ class Reglas
     /** Policías mínimos de servicio en Día o Noche: por debajo, el cuadrante marca el «!». */
     public function dotacionMinima(): int
     {
-        return self::intEnRango($this->state->rules()['cuadrante']['minPoliciasTurno'] ?? null, 1, 50) ?? 3;
+        return self::intEnRango($this->state()->rules()['cuadrante']['minPoliciasTurno'] ?? null, 1, 50) ?? 3;
     }
 
     /**
@@ -98,7 +102,7 @@ class Reglas
      */
     public function ajustadoresCuadrante(): array
     {
-        $ids = (array) ($this->state->rules()['cuadrante']['ajustadoresIds'] ?? []);
+        $ids = (array) ($this->state()->rules()['cuadrante']['ajustadoresIds'] ?? []);
 
         return array_values(array_unique(array_filter(array_map('intval', $ids), fn ($n) => $n > 0)));
     }
@@ -106,12 +110,12 @@ class Reglas
     /** Minutos sin uso tras los que se cierra la sesión. */
     public function minutosInactividad(): int
     {
-        return self::intEnRango($this->state->rules()['sesion']['minutosInactividad'] ?? null, 1, 480) ?? 5;
+        return self::intEnRango($this->state()->rules()['sesion']['minutosInactividad'] ?? null, 1, 480) ?? 5;
     }
 
     public function turnoEspecifico(): array
     {
-        $r = (array) ($this->state->rules()['turnoEspecifico'] ?? []);
+        $r = (array) ($this->state()->rules()['turnoEspecifico'] ?? []);
 
         return [
             'maxHorasPlazoSolicitud' => self::nonNegInt($r['maxHorasPlazoSolicitud'] ?? null, 6),
@@ -121,14 +125,14 @@ class Reglas
 
     public function prolongacion(): array
     {
-        $r = (array) ($this->state->rules()['prolongacion'] ?? []);
+        $r = (array) ($this->state()->rules()['prolongacion'] ?? []);
 
         return ['maxHorasPlazoSolicitud' => self::nonNegInt($r['maxHorasPlazoSolicitud'] ?? null, 6)];
     }
 
     public function compensacion(): array
     {
-        $r = (array) ($this->state->rules()['compensacion'] ?? []);
+        $r = (array) ($this->state()->rules()['compensacion'] ?? []);
 
         return ['minAgentesEnTurno' => self::nonNegInt($r['minAgentesEnTurno'] ?? null, 1)];
     }
@@ -136,7 +140,7 @@ class Reglas
     /** Festivo oficial o evento de alta asistencia marcado en Configuraciones. */
     public function esDiaEspecial(string $fecha): bool
     {
-        foreach ((array) ($this->state->rules()['diasEspeciales'] ?? []) as $d) {
+        foreach ((array) ($this->state()->rules()['diasEspeciales'] ?? []) as $d) {
             if (substr((string) ($d['fecha'] ?? ''), 0, 10) === substr($fecha, 0, 10)) {
                 return true;
             }
@@ -148,7 +152,7 @@ class Reglas
     /** @return array{inicio:?string, fin:?string} */
     public function santAntoni(): array
     {
-        $sa = (array) ($this->state->rules()['santAntoni'] ?? []);
+        $sa = (array) ($this->state()->rules()['santAntoni'] ?? []);
         $f = fn ($v) => is_string($v) && preg_match('/^\d{4}-\d{2}-\d{2}/', $v) ? substr($v, 0, 10) : null;
 
         return ['inicio' => $f($sa['inicio'] ?? null), 'fin' => $f($sa['fin'] ?? null)];
@@ -156,7 +160,7 @@ class Reglas
 
     public function telegram(): array
     {
-        $tg = (array) ($this->state->rules()['telegram'] ?? []);
+        $tg = (array) ($this->state()->rules()['telegram'] ?? []);
         // Datos del bot: los de Configuraciones; si están vacíos, los de las variables de entorno.
         $dato = fn (string $clave, string $env) => trim((string) ($tg[$clave] ?? '')) !== '' ? trim((string) $tg[$clave]) : trim((string) config("services.telegram.{$env}"));
 
@@ -175,7 +179,7 @@ class Reglas
     /** Preferencias de avisos del agente (meta.notifPrefsByUser). */
     public function prefsAvisos(int $policiaId): array
     {
-        $p = (array) ($this->state->meta()['notifPrefsByUser'][(string) $policiaId] ?? []);
+        $p = (array) ($this->state()->meta()['notifPrefsByUser'][(string) $policiaId] ?? []);
 
         return [
             'appEnabled' => ($p['appEnabled'] ?? true) !== false,
@@ -187,12 +191,12 @@ class Reglas
     /** Copia de seguridad de chat IDs guardada en meta (la usa la app original). */
     public function chatIdRespaldo(int $policiaId): ?string
     {
-        return self::chatId($this->state->meta()['policiasTelegramChatIds'][(string) $policiaId] ?? null);
+        return self::chatId($this->state()->meta()['policiasTelegramChatIds'][(string) $policiaId] ?? null);
     }
 
     public function nextId(string $coleccion): int
     {
-        return (int) ($this->state->payload()['nextIds'][$coleccion] ?? 1);
+        return (int) ($this->state()->payload()['nextIds'][$coleccion] ?? 1);
     }
 
     public static function chatId(mixed $v): ?string

@@ -120,6 +120,9 @@ class OrdenServicioController extends Controller
             throw new ErrorNegocio('Telegram está desactivado o falta el chat del grupo: no se ha enviado nada.');
         }
         [$texto, $teclado] = self::mensajeTelegram($o);
+        if ($texto === '') {
+            throw new ErrorNegocio('El mensaje «Nueva orden de servicio» está desactivado en Configuraciones → Telegram → Textos: no se ha enviado nada.');
+        }
         $ok = $avisos->enviar($chat, $texto, $teclado);
         if (! $ok) {
             throw new ErrorNegocio('Telegram no aceptó el mensaje. Revisa el token y el chat del grupo.');

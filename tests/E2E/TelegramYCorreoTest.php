@@ -302,6 +302,62 @@ class TelegramYCorreoTest extends E2ETestCase
         $this->ok(1, "{$url}/eliminar");
     }
 
+    public function test_cada_mensaje_se_activa_o_desactiva_y_el_interruptor_general_manda(): void
+    {
+        Mail::fake();
+        $this->guardarReglas(['sugerencias' => ['destinatariosIds' => [2]]]);
+        DB::table('policias')->where('id', 2)->update(['telegram_chat_id' => '2002']);
+        $sugerir = function (string $texto): ?array {
+            $this->app->forgetScopedInstances();
+            $this->nuevoFake();
+            $this->ok(3, '/sugerencias', ['mensaje' => $texto, 'firma' => 'anonima']);
+
+            return $this->mensajeA('2002');
+        };
+        $this->assertNotNull($sugerir('Sugerencia antes de tocar nada'), 'Llega con todo encendido');
+        $html = $this->como(1)->get('/configuraciones')->assertOk()->getContent();
+        $this->assertStringContainsString('name="tpl_on[sugerencia.nueva]" value="1" class="tpl-on" checked', $html, 'Encendido por defecto');
+        $datos = $this->formulario($html, '/configuraciones');
+
+        // Apagado: no sale por Telegram, pero el aviso en la app sí.
+        unset($datos['tpl_on']['sugerencia.nueva']);
+        $this->como(1)->post('/configuraciones', $datos);
+        $this->assertSame([], self::errores());
+        $this->app->forgetScopedInstances();
+        $this->assertFalse(app(PlantillasTelegram::class)->activo('sugerencia.nueva'));
+        $this->assertNull($sugerir('Sugerencia con el mensaje apagado'));
+        $this->assertTrue(DB::table('app_notificaciones')->where('user_id', 2)->where('message', 'like', '%sugerencia%')->exists());
+        $this->assertStringContainsString('<span class="badge badge-secondary">desactivado</span>', $this->como(1)->get('/configuraciones')->getContent());
+
+        // Los demás mensajes siguen encendidos.
+        $this->app->forgetScopedInstances();
+        $this->assertTrue(app(PlantillasTelegram::class)->activo('orden.nueva'));
+
+        // Encendido otra vez: vuelve a salir.
+        $todos = $datos + ['tpl_on' => []];
+        $todos['tpl_on']['sugerencia.nueva'] = '1';
+        $this->como(1)->post('/configuraciones', $todos);
+        $this->assertSame([], self::errores());
+        $this->assertNotNull($sugerir('Sugerencia con el mensaje encendido'));
+
+        // El general apagado manda aunque el mensaje esté encendido.
+        $this->guardarReglas(['telegram' => ['enabled' => false]]);
+        $this->assertNull($sugerir('Con Telegram apagado'));
+        $this->guardarReglas(['telegram' => ['enabled' => true]]);
+        $this->assertNotNull($sugerir('Con Telegram encendido otra vez'));
+
+        // Al apagar y volver a encender el general, cada mensaje sigue como estaba (este, apagado).
+        $this->como(1)->post('/configuraciones', $datos);
+        $this->guardarReglas(['telegram' => ['enabled' => false]]);
+        $this->assertNull($sugerir('Apagado general, mensaje apagado'));
+        $this->guardarReglas(['telegram' => ['enabled' => true]]);
+        $this->assertNull($sugerir('Encendido general, mensaje sigue apagado'));
+
+        $this->como(1)->post('/configuraciones', $todos); // todo encendido para las demás pruebas
+        $this->app->forgetScopedInstances();
+        $this->assertSame([], app(AppState::class)->rules()['telegram']['desactivados']);
+    }
+
     public function test_todos_los_textos_de_telegram_se_pueden_editar_y_usan_marcadores_conocidos(): void
     {
         $html = $this->como(1)->get('/configuraciones')->assertOk()->getContent();

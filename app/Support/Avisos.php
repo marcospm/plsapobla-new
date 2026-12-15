@@ -90,6 +90,9 @@ class Avisos
     /** [chat, texto] de un aviso personal, o null si el agente no lo recibe. */
     private function mensajePersonal(Policia $p, string $texto, string $clave, bool $forzar): ?array
     {
+        if (trim($texto) === '') {
+            return null; // mensaje desactivado en Configuraciones
+        }
         $prefs = $this->reglas->prefsAvisos((int) $p->id);
         if (! $forzar && ($prefs['telegramByKey'][$clave] ?? true) === false) {
             return null;
@@ -266,7 +269,8 @@ class Avisos
     {
         $tg = $this->reglas->telegram();
         $token = $this->reglas->telegram()['botToken'];
-        if (! $tg['enabled'] || ! $token) {
+        // Interruptor general primero; un texto vacío es un mensaje desactivado en Configuraciones.
+        if (! $tg['enabled'] || ! $token || trim($texto) === '') {
             return false;
         }
         if ($tg['redirectAll']) {

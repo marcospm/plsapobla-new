@@ -143,7 +143,7 @@ class ConfiguracionController extends Controller
             'modGrupos' => $grupos, 'visible' => fn ($id) => $state->moduloVisible($id),
             'tokenConfigurado' => $reglas->telegram()['botToken'] !== '', 'grupoChat' => (string) $reglas->telegram()['chatGrupo'],
             'tgGuardado' => (array) ($r['telegram'] ?? []), 'webhookListo' => $reglas->telegram()['webhookSecret'] !== '',
-            'plantillas' => collect(PlantillasTelegram::CATALOGO)->map(fn ($d, $k) => $d + ['actual' => app(PlantillasTelegram::class)->texto($k),
+            'plantillas' => collect(PlantillasTelegram::CATALOGO)->map(fn ($d, $k) => $d + ['actual' => app(PlantillasTelegram::class)->texto($k), 'activo' => app(PlantillasTelegram::class)->activo($k),
                 'cambiado' => trim((string) ($r['telegram']['plantillas'][$k] ?? '')) !== ''])->groupBy('grupo', true),
             'apDistinto' => $agentes->filter(fn ($p) => $p->dias_ap_defecto !== null),
             'vacDistinto' => $agentes->filter(fn ($p) => $p->dias_por_bloque !== null || $p->bloques_anuales_defecto !== null),
@@ -277,6 +277,9 @@ class ConfiguracionController extends Controller
                 $plantillas[$clave] = $texto;
             }
             $nuevos['telegram.plantillas'] = $plantillas;
+            // Interruptor de cada mensaje: se guardan los apagados (los nuevos nacen encendidos).
+            $encendidos = array_keys(array_filter((array) ($in['tpl_on'] ?? [])));
+            $nuevos['telegram.desactivados'] = array_values(array_diff(array_keys(PlantillasTelegram::CATALOGO), $encendidos));
         }
         $nuevos['cambiosTurno.requiereAprobacionResponsable'] = ! empty($in['ct_requiere_responsable']);
         // Sant Antoni

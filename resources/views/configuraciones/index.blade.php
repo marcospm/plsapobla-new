@@ -443,13 +443,20 @@
                         <div class="card-body">
                             <h3 class="cfg-card-titulo">Textos de los mensajes</h3>
                             <p class="form-help">Lo que va entre llaves, como <code>{fecha}</code>, se cambia al enviar por el dato real: muévelo donde quieras o pulsa un marcador para ponerlo donde está el cursor. Si un dato viene vacío (por ejemplo, sin motivo), esa línea no se envía. Los botones (Aceptar, Apuntarse…) se añaden solos debajo del texto.</p>
+                            <p class="form-help"><strong>Interruptor de cada mensaje:</strong> apagado, ese mensaje no se envía por Telegram (el aviso dentro de la app sigue llegando). Manda por encima «Avisos de Telegram»: si está apagado no sale ninguno, estén como estén estos; al volver a encenderlo, cada mensaje vuelve a como lo dejaste.</p>
+                            @unless ($tg['enabled'])<p class="alert alert-warning">«Avisos de Telegram» está apagado: ahora mismo no se envía ningún mensaje.</p>@endunless
                             @foreach ($plantillas as $grupoTpl => $lista)
+                                @php $apagados = $lista->where('activo', false)->count(); @endphp
                                 <details class="tpl-grupo" style="margin-top:.75rem">
-                                    <summary><strong>{{ $grupoTpl }}</strong> <span class="form-help" style="margin:0">({{ count($lista) }} mensajes{{ $lista->where('cambiado', true)->count() ? ' · '.$lista->where('cambiado', true)->count().' cambiados' : '' }})</span></summary>
+                                    <summary><strong>{{ $grupoTpl }}</strong> <span class="form-help" style="margin:0">({{ count($lista) }} mensajes{{ $lista->where('cambiado', true)->count() ? ' · '.$lista->where('cambiado', true)->count().' cambiados' : '' }}{{ $apagados ? ' · '.$apagados.' desactivados' : '' }})</span></summary>
                                     @foreach ($lista as $clave => $tpl)
                                         <div class="form-group tpl-item" style="margin-top:.75rem">
-                                            <label class="form-label" for="tpl-{{ Str::slug($clave) }}">{{ $tpl['titulo'] }} @if ($tpl['cambiado'])<span class="badge badge-info">cambiado</span>@endif</label>
-                                            <textarea class="form-control tpl-texto" id="tpl-{{ Str::slug($clave) }}" name="tpl[{{ $clave }}]" rows="{{ min(12, substr_count($tpl['actual'], "\n") + 2) }}" spellcheck="false" data-original="{{ $tpl['texto'] }}">{{ $tpl['actual'] }}</textarea>
+                                            <label class="config-toggle" style="margin-bottom:.35rem">
+                                                <input type="checkbox" name="tpl_on[{{ $clave }}]" value="1" class="tpl-on" @checked($tpl['activo'])>
+                                                <span class="config-toggle-ui" aria-hidden="true"></span>
+                                                <span class="config-toggle-text"><strong>{{ $tpl['titulo'] }}</strong> @if ($tpl['cambiado'])<span class="badge badge-info">cambiado</span>@endif @unless ($tpl['activo'])<span class="badge badge-secondary">desactivado</span>@endunless</span>
+                                            </label>
+                                            <textarea class="form-control tpl-texto" id="tpl-{{ Str::slug($clave) }}" aria-label="Texto: {{ $tpl['titulo'] }}" name="tpl[{{ $clave }}]" rows="{{ min(12, substr_count($tpl['actual'], "\n") + 2) }}" spellcheck="false" data-original="{{ $tpl['texto'] }}">{{ $tpl['actual'] }}</textarea>
                                             <div class="d-flex gap-2" style="flex-wrap:wrap;margin-top:.35rem;align-items:center">
                                                 @foreach ($tpl['marcadores'] as $m => $desc)
                                                     <button type="button" class="btn btn-volver btn-sm tpl-marcador" data-marcador="{{ '{'.$m.'}' }}" title="{{ $desc }}" style="padding:.15rem .5rem;font-family:monospace">{{ '{'.$m.'}' }}</button>
