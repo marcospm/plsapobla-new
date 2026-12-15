@@ -440,6 +440,17 @@
 
                     <div class="card cfg-card" data-cfg-card>
                         <div class="card-body">
+                            <h3 class="cfg-card-titulo">Avisos automáticos del turno</h3>
+                            <p class="form-help">Llegan por Telegram a los agentes que trabajan ese turno según el cuadrante. Para decidir si se envían o no, y cambiar el texto, usa sus interruptores en «Textos de los mensajes» → «Avisos automáticos del turno».</p>
+                            <div class="cfg-grid-campos">
+                                {!! $campo('avisosTurno.minutosAntesInicio', 'at-inicio', 'Órdenes e instrucciones: minutos antes de empezar', 'Por defecto: 10 min. Solo se envía si hay órdenes o instrucciones previstas para ese turno (Hojas de servicio → Planificar).') !!}
+                                {!! $campo('avisosTurno.minutosAntesFin', 'at-fin', 'Parte diario: minutos antes de acabar', 'Por defecto: 60 min. Recuerda rellenar el parte diario de servicio.') !!}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card cfg-card" data-cfg-card>
+                        <div class="card-body">
                             <h3 class="cfg-card-titulo">Textos de los mensajes</h3>
                             <p class="form-help">Lo que va entre llaves, como <code>{fecha}</code>, se cambia al enviar por el dato real: muévelo donde quieras o pulsa un marcador para ponerlo donde está el cursor. Si un dato viene vacío (por ejemplo, sin motivo), esa línea no se envía. Los botones (Aceptar, Apuntarse…) se añaden solos debajo del texto.</p>
                             <p class="form-help"><strong>Interruptor de cada mensaje:</strong> apagado, ese mensaje no se envía por Telegram (el aviso dentro de la app sigue llegando). Manda por encima «Avisos de Telegram»: si está apagado no sale ninguno, estén como estén estos; al volver a encenderlo, cada mensaje vuelve a como lo dejaste.</p>

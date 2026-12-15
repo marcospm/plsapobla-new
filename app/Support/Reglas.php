@@ -106,6 +106,22 @@ class Reglas
         return array_values(array_unique(array_filter(array_map('intval', $ids), fn ($n) => $n > 0)));
     }
 
+    /**
+     * Avisos automáticos de Telegram de cada turno: minutos antes de empezar (órdenes e instrucciones
+     * previstas) y minutos antes de acabar (recordatorio del parte diario).
+     *
+     * @return array{minutosAntesInicio: int, minutosAntesFin: int}
+     */
+    public function avisosTurno(): array
+    {
+        $r = (array) ($this->state()->rules()['avisosTurno'] ?? []);
+
+        return [
+            'minutosAntesInicio' => self::intEnRango($r['minutosAntesInicio'] ?? null, 0, 720) ?? 10,
+            'minutosAntesFin' => self::intEnRango($r['minutosAntesFin'] ?? null, 0, 720) ?? 60,
+        ];
+    }
+
     /** Minutos sin uso tras los que se cierra la sesión. */
     public function minutosInactividad(): int
     {

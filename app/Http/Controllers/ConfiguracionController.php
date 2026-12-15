@@ -41,6 +41,8 @@ class ConfiguracionController extends Controller
         'jornada.maxHoras' => ['Jornada máxima seguida (horas, Art. 1)', 1, 24, 16],
         'jornada.minHorasDescanso' => ['Descanso mínimo entre jornadas (horas)', 0, 24, 11],
         'turnosExtra.minMinutosRango' => ['Duración mínima de un turno extra por horas (minutos)', 0, 720, 30],
+        'avisosTurno.minutosAntesInicio' => ['Aviso de órdenes e instrucciones: minutos antes de empezar el turno', 0, 720, 10],
+        'avisosTurno.minutosAntesFin' => ['Recordatorio del parte diario: minutos antes de acabar el turno', 0, 720, 60],
         'sesion.minutosInactividad' => ['Cierre de sesión por inactividad (minutos)', 1, 480, 5],
     ];
 
