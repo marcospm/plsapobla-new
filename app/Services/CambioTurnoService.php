@@ -131,6 +131,46 @@ class CambioTurnoService
     }
 
     /**
+     * Lo que enseña el formulario: los turnos del cuadrante que además cumplen la antelación.
+     * Un turno que empieza demasiado pronto no se puede ceder ni recibir.
+     *
+     * @return array{opciones: list<array{value: string, label: string, esExtra: bool}>, mensaje?: string, bloqueado?: bool, dia?: string}
+     */
+    public function asignacionesEnPlazo(int $pid, string $f): array
+    {
+        $info = $this->asignaciones($pid, $f);
+        if ($info['opciones'] === []) {
+            return $info;
+        }
+        $limite = $this->limiteAntelacion();
+        $aTiempo = [];
+        $primero = null;
+        foreach ($info['opciones'] as $op) {
+            if ($this->cumpleAntelacion($f, $op['value'], $limite)) {
+                $aTiempo[] = $op;
+
+                continue;
+            }
+            try {
+                $inicio = Fechas::inicioTurno($f, $op['value']);
+                if ($primero === null || $inicio < $primero) {
+                    $primero = $inicio;
+                }
+            } catch (ErrorNegocio) {
+                // Un extra sin hora de inicio no se puede pedir con antelación.
+            }
+        }
+        if ($aTiempo !== []) {
+            $info['opciones'] = $aTiempo;
+
+            return $info;
+        }
+        $cuando = $primero ? ' (inicio del turno: '.Fechas::fechaHora($primero).')' : '';
+
+        return ['opciones' => [], 'mensaje' => 'Hace falta una antelación de '.$this->horasAntelacion()." horas{$cuando}."];
+    }
+
+    /**
      * Intercambios que pasarían las mismas reglas que crear() (cambioTurnoSugerencias.js):
      * mismo año, antelación, sin AP/vacaciones/compensación, sin cambio ya autorizado,
      * extra solo contra extra, día libre para recibir el turno y jornada/descanso válidos.
@@ -176,7 +216,7 @@ class CambioTurnoService
         }
 
         $solExtra = $this->marcadoExtra($idx['extras'], $solId, $fecha, $turno);
-        $limite = (new \DateTimeImmutable('now', Fechas::tz()))->modify("+{$horas} hours");
+        $limite = $this->limiteAntelacion();
         $items = [];
 
         $colegas = Policia::query()->where('id', '!=', $solId)
@@ -469,6 +509,12 @@ class CambioTurnoService
         }
     }
 
+    /** Instante a partir del cual un turno ya cumple la antelación mínima. */
+    public function limiteAntelacion(): \DateTimeImmutable
+    {
+        return (new \DateTimeImmutable('now', Fechas::tz()))->modify('+'.$this->horasAntelacion().' hours');
+    }
+
     public function horasAntelacion(): int
     {
         $ct = (array) (app(AppState::class)->rules()['cambiosTurno'] ?? []);
@@ -498,7 +544,7 @@ class CambioTurnoService
             $t = 'dia'; // un libre se mide desde el inicio del día de servicio
         }
         $inicio = Fechas::inicioTurno($f, $t);
-        if ($inicio < (new \DateTimeImmutable('now', Fechas::tz()))->modify("+{$horas} hours")) {
+        if ($inicio < $this->limiteAntelacion()) {
             throw new ErrorNegocio("El {$etq} debe solicitarse con al menos {$horas} horas de antelación (inicio del turno: ".Fechas::fechaHora($inicio).').');
         }
     }

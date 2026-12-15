@@ -41,9 +41,12 @@ class Ausencias
      * Próximos días en los que el agente tiene turno de trabajo, para elegirlos en los formularios
      * de petición (en un día libre no se pide nada).
      *
+     * Con $inicioMinimo, un turno que empieza antes de ese instante no cuenta: el día solo sale
+     * si queda algún turno que sí llega a tiempo (la antelación de un cambio de turno).
+     *
      * @return list<array{fecha: string, corta: string, turnos: string}>
      */
-    public function proximosDiasConTurno(int $policiaId, string $desde, ?string $hasta = null, int $max = 20): array
+    public function proximosDiasConTurno(int $policiaId, string $desde, ?string $hasta = null, int $max = 20, ?\DateTimeImmutable $inicioMinimo = null): array
     {
         $hasta ??= date('Y-m-d', strtotime("{$desde} +90 days"));
 
@@ -56,10 +59,28 @@ class Ausencias
             ->orderBy('d.fecha')
             ->get(['d.fecha', 'd.turno'])
             ->groupBy(fn ($d) => substr((string) $d->fecha, 0, 10))
+            ->map(function ($g, $f) use ($inicioMinimo) {
+                $turnos = $g->pluck('turno')->unique()->filter(function ($t) use ($f, $inicioMinimo) {
+                    if ($inicioMinimo === null) {
+                        return true;
+                    }
+                    try {
+                        return Fechas::inicioTurno($f, (string) $t) >= $inicioMinimo;
+                    } catch (ErrorNegocio) {
+                        return false;
+                    }
+                })->values();
+                if ($turnos->isEmpty()) {
+                    return null;
+                }
+
+                return ['fecha' => $f, 'corta' => mb_substr(Fechas::conDia($f), 0, 3).' '.date('d/m', strtotime($f)),
+                    'turnos' => $turnos->map(fn ($t) => CuadranteMensual::codigo((string) $t))->unique()->implode('+')];
+            })
+            ->filter()
             ->take($max)
-            ->map(fn ($g, $f) => ['fecha' => $f, 'corta' => mb_substr(Fechas::conDia($f), 0, 3).' '.date('d/m', strtotime($f)),
-                'turnos' => $g->pluck('turno')->map(fn ($t) => CuadranteMensual::codigo((string) $t))->unique()->implode('+')])
-            ->values()->all();
+            ->values()
+            ->all();
     }
 
     /** Turno del cuadrante que coincide con el pedido (normalizado), o null. */

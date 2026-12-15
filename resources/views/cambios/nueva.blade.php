@@ -12,7 +12,7 @@
             <h2 style="font-size:1.05rem;margin:0 0 0.75rem">Lo que cedes</h2>
             <div class="form-group">
                 <label class="form-label" for="c-fsol">Tu día</label>
-                <input class="form-control" type="date" id="c-fsol" name="fecha_solicitante" min="{{ $hoy }}" required value="{{ old('fecha_solicitante', $fechaInicial) }}">
+                <input class="form-control" type="date" id="c-fsol" name="fecha_solicitante" min="{{ $minFecha }}" required value="{{ old('fecha_solicitante', $fechaInicial) }}">
                 @include('partials.dias-con-turno', ['dias' => $diasConTurno, 'para' => 'c-fsol'])
             </div>
             <div class="form-group">
@@ -23,7 +23,7 @@
             <div class="form-actions" style="margin-top:0.75rem">
                 <button class="btn btn-secondary" type="button" id="cm-sugerir">Sugerir cambios</button>
             </div>
-            <p class="form-help">Con el turno de arriba, muestra mes a mes los intercambios que cumplen la antelación, el descanso y el resto de reglas. Al elegir uno se rellenan el compañero y su día. El formulario de abajo sigue igual y puedes rellenarlo a mano.</p>
+            <p class="form-help">Con el turno de arriba, muestra mes a mes los intercambios que cumplen las {{ $horas }} h de antelación, el descanso y el resto de reglas. Un turno que empieza antes no se propone. Al elegir uno se rellenan el compañero y su día. El formulario de abajo sigue igual y puedes rellenarlo a mano.</p>
             <div id="cm-sugerencias" class="cm-sugerencias" aria-live="polite"></div>
             <h2 style="font-size:1.05rem;margin:1.25rem 0 0.75rem">Lo que recibes</h2>
             <div class="form-group">
@@ -37,7 +37,7 @@
             </div>
             <div class="form-group">
                 <label class="form-label" for="c-fdest">Día del compañero</label>
-                <input class="form-control" type="date" id="c-fdest" name="fecha_destinatario" min="{{ $hoy }}" required value="{{ old('fecha_destinatario') }}">
+                <input class="form-control" type="date" id="c-fdest" name="fecha_destinatario" min="{{ $minFecha }}" required value="{{ old('fecha_destinatario') }}">
             </div>
             <div class="form-group">
                 <label class="form-label" for="c-tdest">Turno del compañero ese día</label>
@@ -87,7 +87,7 @@
     var sugeridas = [], clave = '';
     var enviar = document.getElementById('c-enviar');
     // El cambio es turno por turno: si ese día libras no hay nada que ceder y no se puede enviar.
-    var mio = function () { return cargar(fs, ts, ms, null).then(function (info) { enviar.disabled = !!(info && !info.opciones.length); return info; }); }, suyo = function (elegido) { return cargar(fd, td, md, dest, elegido); };
+    var mio = function () { return cargar(fs, ts, ms, null).then(function (info) { var vacio = !!(info && !info.opciones.length); enviar.disabled = vacio; boton.disabled = vacio; return info; }); }, suyo = function (elegido) { return cargar(fd, td, md, dest, elegido); };
     function invalidar() {
         if (!clave) return;
         if (clave === fs.value + '|' + ts.value) return;
@@ -196,7 +196,7 @@
                 box.innerHTML = '<p class="form-help turno-hint-warning">No se han podido calcular los cambios.</p>';
             })
             .finally(function () {
-                boton.disabled = false;
+                boton.disabled = !ts.value;
                 boton.textContent = 'Sugerir cambios';
             });
     });

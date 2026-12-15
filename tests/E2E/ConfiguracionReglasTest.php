@@ -6,7 +6,9 @@ use App\Http\Middleware\Inactividad;
 use App\Services\CambioTurnoService;
 use App\Services\TurnoExtraService;
 use App\Support\ErrorNegocio;
+use App\Support\Fechas;
 use App\Support\Reglas;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Reglas que antes estaban fijas en el código y ahora se cambian en Configuraciones:
@@ -19,7 +21,7 @@ class ConfiguracionReglasTest extends E2ETestCase
         'cuadrante' => ['minPoliciasTurno' => null],
         'turnosExtra' => ['minMinutosRango' => null],
         'sesion' => ['minutosInactividad' => null],
-        'cambiosTurno' => ['requiereAprobacionResponsable' => null],
+        'cambiosTurno' => ['requiereAprobacionResponsable' => null, 'minHorasAntelacion' => null],
     ];
 
     protected function preparar(): void
@@ -133,6 +135,57 @@ class ConfiguracionReglasTest extends E2ETestCase
         $this->como(3)->withSession([Inactividad::CLAVE => time() - 90])->get('/inicio')->assertOk();
         $this->como(3)->withSession([Inactividad::CLAVE => time() - 150])->get('/inicio')->assertRedirect(route('login'));
         $this->assertSame(['La sesión ha expirado por inactividad (más de 2 minutos sin uso).'], self::errores());
+    }
+
+    public function test_las_sugerencias_de_cambio_dejan_fuera_los_turnos_sin_antelacion(): void
+    {
+        $this->guardarReglas(['cambiosTurno' => ['minHorasAntelacion' => 72]]);
+        $limite = (new \DateTimeImmutable('now', Fechas::tz()))->modify('+72 hours');
+        $pronto = null;
+        $valido = null;
+        for ($i = 0; $i < 40 && ($pronto === null || $valido === null); $i++) {
+            [$f, $t] = $this->diaTrabajo(4, $this->dia(0), $i);
+            $inicio = Fechas::inicioTurno($f, $t);
+            if ($inicio < $limite && $pronto === null) {
+                $pronto = [$f, $t];
+            }
+            if ($inicio >= $limite && $valido === null) {
+                $valido = [$f, $t];
+            }
+        }
+        $this->assertNotNull($pronto, 'El cuadrante de prueba no tiene un turno dentro de las 72 h');
+        $this->assertNotNull($valido, 'El cuadrante de prueba no tiene un turno con 72 h de antelación');
+
+        $html = $this->como(4)->get('/cambios/nueva')->assertOk()->getContent();
+        $this->assertStringContainsString('min="'.$limite->format('Y-m-d').'"', $html);
+        $this->assertStringContainsString('data-fecha="'.$valido[0].'"', $html);
+        $turnosPronto = DB::table('app_cuadrante_dias as d')->join('app_cuadrantes as c', 'c.id', '=', 'd.cuadrante_id')
+            ->where('c.policia_id', 4)->where('d.fecha', $pronto[0])->where('d.tipo', 'trabajo')->pluck('d.turno');
+        $algunoATiempo = $turnosPronto->contains(fn ($t) => Fechas::inicioTurno($pronto[0], (string) $t) >= $limite);
+        if (! $algunoATiempo) {
+            $this->assertStringNotContainsString('data-fecha="'.$pronto[0].'"', $html);
+        }
+
+        $cerca = $this->como(4)->get('/cambios/asignaciones?fecha='.$pronto[0])->assertOk()->json();
+        $this->assertNotContains($pronto[1], array_column($cerca['opciones'], 'value'));
+        if (! $algunoATiempo) {
+            $this->assertSame([], $cerca['opciones']);
+            $this->assertStringContainsString('72', $cerca['mensaje']);
+        }
+
+        $rechazada = $this->como(4)->get('/cambios/sugerencias?fecha='.$pronto[0].'&turno='.$pronto[1])->assertOk()->json();
+        $this->assertFalse($rechazada['ok']);
+        $this->assertStringContainsString('72', $rechazada['motivo']);
+
+        // El otro grupo va desfasado: si no, todo el grupo 1 trabaja y libra los mismos días y no hay intercambio.
+        $this->ok(1, '/cuadrantes/generar', ['grupo' => 2, 'desde' => $this->dia(-5), 'hasta' => $this->dia(60), 'fase' => 3]);
+
+        $sug = $this->como(4)->get('/cambios/sugerencias?fecha='.$valido[0].'&turno='.$valido[1])->assertOk()->json();
+        $this->assertTrue($sug['ok'], $sug['motivo'] ?? '');
+        $this->assertGreaterThan(0, $sug['total']);
+        foreach ($sug['items'] as $item) {
+            $this->assertGreaterThanOrEqual($limite->getTimestamp(), Fechas::inicioTurno($item['fecha'], $item['turno'])->getTimestamp());
+        }
     }
 
     private function assertNegocio(string $texto, callable $fn): void

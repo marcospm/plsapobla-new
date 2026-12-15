@@ -76,11 +76,14 @@ class CambioController extends Controller
             ->sortBy(fn ($p) => str_pad((string) $p->numero_interno, 10, '0', STR_PAD_LEFT))->values();
 
         $fecha = (string) $request->query('fecha', '');
+        $limite = $this->cambios->limiteAntelacion();
+        $minFecha = $limite->format('Y-m-d');
 
-        return view('cambios.nueva', ['agentes' => $agentes, 'hoy' => Fechas::hoy(), 'horas' => $this->cambios->horasAntelacion(),
+        return view('cambios.nueva', ['agentes' => $agentes, 'horas' => $this->cambios->horasAntelacion(),
             'requiereResponsable' => $this->cambios->requiereAprobacionResponsable(),
-            'fechaInicial' => preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha) ? $fecha : '',
-            'diasConTurno' => app(Ausencias::class)->proximosDiasConTurno((int) $u->id, Fechas::hoy())]);
+            'minFecha' => $minFecha,
+            'fechaInicial' => preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha) && $fecha >= $minFecha ? $fecha : '',
+            'diasConTurno' => app(Ausencias::class)->proximosDiasConTurno((int) $u->id, Fechas::hoy(), null, 20, $limite)]);
     }
 
     /** Asignaciones de un agente en una fecha (yo o el compañero elegido). */
@@ -89,7 +92,7 @@ class CambioController extends Controller
         $pid = $request->query('policia') ? (int) $request->query('policia') : (int) $request->user()->id;
         $fecha = (string) $request->query('fecha', '');
 
-        return response()->json($this->cambios->asignaciones($pid, $fecha) + ['dia' => Fechas::conDia($fecha)]);
+        return response()->json($this->cambios->asignacionesEnPlazo($pid, $fecha) + ['dia' => Fechas::conDia($fecha)]);
     }
 
     /** Intercambios factibles con el turno que el agente quiere ceder. */
