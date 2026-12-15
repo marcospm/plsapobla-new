@@ -222,6 +222,47 @@ class DiaADiaTest extends E2ETestCase
         DB::table('policias')->where('id', self::AGENTE_G2)->update(['dias_ap_defecto' => null]);
     }
 
+    /** Art. 42 bis.3 del Reglamento: como mucho dos AP unidos, entre sí o con los días de descanso. */
+    public function test_05b_no_se_unen_mas_de_dos_ap(): void
+    {
+        $pid = self::AGENTE_DE_JEFE_EQUIPO;
+        $fechas = DB::table('app_cuadrante_dias as d')->join('app_cuadrantes as c', 'c.id', '=', 'd.cuadrante_id')
+            ->where('c.policia_id', $pid)->where('d.tipo', 'trabajo')->whereBetween('d.fecha', [$this->dia(3), $this->dia(28)])
+            ->orderBy('d.fecha')->get(['d.fecha', 'd.turno'])->map(fn ($d) => [substr($d->fecha, 0, 10), $d->turno])->values();
+        $sig = fn (string $f) => date('Y-m-d', strtotime("{$f} +1 day"));
+        $libre = fn (string $f) => ! DB::table('app_solicitudes_ap')->where('fecha', $f)->whereIn('estado', ['pendiente_aprobacion', 'aprobada'])->exists();
+        $bloque = null;
+        for ($i = 0; $i + 2 < $fechas->count(); $i++) {
+            [$a, $b, $c] = [$fechas[$i], $fechas[$i + 1], $fechas[$i + 2]];
+            if ($b[0] === $sig($a[0]) && $c[0] > $sig($b[0]) && $libre($a[0]) && $libre($b[0]) && $libre($c[0])) {
+                $bloque = [$a, $b, $c];
+                break;
+            }
+        }
+        $this->assertNotNull($bloque, 'Sin dos servicios seguidos y el siguiente para probar');
+        [[$f1, $t1], [$f2, $t2], [$f3, $t3]] = $bloque;
+        DB::table('policias')->where('id', $pid)->update(['dias_ap_defecto' => 30]);
+
+        // Los dos servicios seguidos se pueden pedir: son dos AP unidos.
+        $this->ok($pid, '/ap', ['fecha' => $f1, 'turno' => $t1, 'motivo' => 'Primer servicio']);
+        $ap1 = $this->ultimo('app_solicitudes_ap');
+        $this->ok($pid, '/ap', ['fecha' => $f2, 'turno' => $t2, 'motivo' => 'Segundo servicio']);
+        $ap2 = $this->ultimo('app_solicitudes_ap');
+
+        // El siguiente servicio queda unido a los dos por los días de descanso: sería el tercero.
+        $this->assertStringContainsString('Solo se pueden unir 2 días de AP', $this->rechazado($pid, '/ap', ['fecha' => $f3, 'turno' => $t3, 'motivo' => 'Tercero']));
+
+        // Si se retira uno, ya caben: hay un día de trabajo en medio.
+        $this->ok($pid, "/ap/{$ap2->id}/cancelar", ['motivo' => 'Cambio de planes']);
+        $this->ok($pid, '/ap', ['fecha' => $f3, 'turno' => $t3, 'motivo' => 'Tercero, separado']);
+        $ap3 = $this->ultimo('app_solicitudes_ap');
+
+        foreach ([$ap1, $ap3] as $ap) {
+            $this->ok($pid, "/ap/{$ap->id}/cancelar", ['motivo' => 'Fin de la prueba']);
+        }
+        DB::table('policias')->where('id', $pid)->update(['dias_ap_defecto' => null]);
+    }
+
     // ------------------------------------------------------------------ cambios de turno
 
     /**

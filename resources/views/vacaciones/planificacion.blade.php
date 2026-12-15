@@ -45,7 +45,7 @@
             </div>
             <button class="btn btn-primary" type="submit">Introducir</button>
         </form>
-        <p class="form-help" style="margin:0.5rem 0 0">Al introducirlas solo se mira lo del propio agente (cuadrante, días que le quedan y que no se solapen con otras suyas). Los máximos por grupo y de la plantilla se revisan al comprobar.</p>
+        <p class="form-help" style="margin:0.5rem 0 0">Al introducirlas solo se mira lo del propio agente (cuadrante, días que le quedan y que no se solapen con otras suyas). El máximo por grupo se revisa al comprobar.</p>
     </div></div>
 
     <div class="card"><div class="card-body">

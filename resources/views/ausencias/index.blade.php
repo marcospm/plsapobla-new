@@ -61,7 +61,7 @@
                     @if ($cfg['ruta'] === 'vacaciones')
                         @php $pr = app(\App\Services\VacacionesService::class)->prioridad($s); $a = substr($s->fecha_inicio, 0, 10); $b = substr((string) ($s->fecha_fin ?: $a), 0, 10); @endphp
                         <td data-label="Periodo">{{ \App\Support\Fechas::corta($a) }}@if ($b !== $a) — {{ \App\Support\Fechas::corta($b) }}@endif</td>
-                        <td data-label="Prioridad">{{ $pr ? $pr['rank'].'/'.$pr['total'].($pr['entra'] ? '' : ' (fuera de cupo)') : '—' }}</td>
+                        <td data-label="Prioridad">{{ $pr ? $pr['rank'].'/'.$pr['total'] : '—' }}</td>
                     @elseif ($cfg['modo'] === 'rango')
                         <td data-label="Inicio">{{ \App\Support\Fechas::corta($s->fecha_inicio) }}</td>
                         <td data-label="Fin">{{ \App\Support\Fechas::corta($s->fecha_fin) }}</td>

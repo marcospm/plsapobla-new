@@ -18,8 +18,8 @@ use Illuminate\Support\Facades\Log;
 /**
  * Vacaciones. Mismas reglas que js/services/vacacionesService.js:
  * periodo dentro del año (máx. 62 días), cuenta servicios de trabajo, cupo anual de días,
- * máximo por grupo (Art. 16) y que el grupo no se quede sin nadie de servicio.
- * Mejora: al aprobar se respeta el máximo de la plantilla el mismo día (Art. 17).
+ * máximo por grupo y que el grupo no se quede sin nadie de servicio (Art. 23.10 del Reglamento:
+ * es la única limitación; no hay tope de toda la plantilla).
  */
 class VacacionesService extends AusenciaService
 {
@@ -256,22 +256,6 @@ class VacacionesService extends AusenciaService
         }
     }
 
-    /** Mejora: Art. 17, máximo de la plantilla de vacaciones el mismo día (cuenta las ya aprobadas). */
-    private function assertMaxPlantilla(Policia $sol, string $ini, string $fin, ?int $excluirId): void
-    {
-        $max = $this->reglas->vacaciones()['maxPersonasPlantilla'];
-        $cuadrante = $this->diasCuadrante((int) $sol->id, $ini, $fin);
-        foreach (self::dias($ini, $fin) as $f) {
-            if (! self::turnosTrabajo($cuadrante[$f] ?? [])) {
-                continue;
-            }
-            $aprobados = array_diff($this->ocupantes($f, $excluirId, true), [(int) $sol->id]);
-            if (count($aprobados) >= $max) {
-                throw new ErrorNegocio('El '.Fechas::corta($f)." ya hay {$max} agentes de la plantilla con vacaciones aprobadas (Art. 17).");
-            }
-        }
-    }
-
     private function assertSinSolapes(int $pid, string $ini, string $fin, ?int $excluirId = null): void
     {
         $solapa = DB::table(self::TABLA)->where('solicitante_id', $pid)->whereIn('estado', Ausencias::ACTIVOS)
@@ -292,9 +276,8 @@ class VacacionesService extends AusenciaService
         if ($pos === false) {
             return null;
         }
-        $max = $this->reglas->vacaciones()['maxPersonasPlantilla'];
 
-        return ['rank' => $pos + 1, 'total' => $ranking->count(), 'max' => $max, 'entra' => $pos < $max];
+        return ['rank' => $pos + 1, 'total' => $ranking->count()];
     }
 
     /** Prioridad de vacaciones: fecha de antigüedad más antigua primero; sin fecha o empate, número de agente más bajo. */
@@ -328,7 +311,7 @@ class VacacionesService extends AusenciaService
 
     /**
      * Reglas de Configuraciones para dar la solicitud: cuadrante, Sant Antoni, cuota anual,
-     * máximo por grupo, que el grupo no se quede sin nadie y máximo de la plantilla (Art. 16 y 17).
+     * máximo por grupo y que el grupo no se quede sin nadie (Art. 23.10).
      * Los cupos cuentan las aprobadas y las solicitudes de $cuentan. Devuelve los servicios del periodo.
      *
      * @param  list<int>  $cuentan
@@ -347,7 +330,6 @@ class VacacionesService extends AusenciaService
         $this->cuentanIds = $cuentan;
         try {
             $this->assertCuposGrupo($sol, $ini, $fin, $id);
-            $this->assertMaxPlantilla($sol, $ini, $fin, $id);
         } finally {
             $this->cuentanIds = null;
         }
@@ -407,7 +389,7 @@ class VacacionesService extends AusenciaService
 
     /**
      * El admin o un responsable del cuadrante introduce las vacaciones de un agente en su nombre.
-     * Solo se mira lo del propio agente (cuadrante, cuota, solapes): los cupos de grupo y plantilla
+     * Solo se mira lo del propio agente (cuadrante, cuota, solapes): los cupos de grupo
      * se revisan después con «Comprobar reglas y prioridades». Queda pendiente.
      */
     public function crearEnNombreDe(Policia $autor, int $agenteId, string $ini, string $fin): object

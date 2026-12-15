@@ -67,6 +67,62 @@ class ApService extends AusenciaService
         }
     }
 
+    /** Máximo de AP que se pueden unir, entre sí o con descansos, festivos o vacaciones (Art. 42 bis.3). */
+    public const MAX_AP_UNIDOS = 2;
+
+    /**
+     * Art. 42 bis.3 del Reglamento: se pueden unir como mucho dos días de AP, entre sí o con descansos,
+     * festivos o vacaciones. Se recorre el tramo de días seguidos sin trabajo alrededor del AP pedido
+     * (libres y turnos ya cubiertos por AP, vacaciones, compensación o baja) y se cuentan sus AP.
+     */
+    private function assertMaxApUnidos(Policia $p, string $fecha, string $turno, ?int $excluirId = null): void
+    {
+        $pid = (int) $p->id;
+        $desde = date('Y-m-d', strtotime("{$fecha} -60 days"));
+        $hasta = date('Y-m-d', strtotime("{$fecha} +60 days"));
+        $clave = fn ($f, $t) => substr((string) $f, 0, 10).'|'.CuadranteMensual::normalizar((string) $t);
+
+        $trabajo = DB::table('app_cuadrante_dias as d')->join('app_cuadrantes as c', 'c.id', '=', 'd.cuadrante_id')
+            ->where('c.policia_id', $pid)->whereBetween('d.fecha', [$desde, $hasta])->where('d.tipo', 'trabajo')->whereNotNull('d.turno')
+            ->get(['d.fecha', 'd.turno'])->groupBy(fn ($d) => substr((string) $d->fecha, 0, 10));
+        $aps = DB::table(self::TABLA)->where('solicitante_id', $pid)->whereIn('estado', Ausencias::ACTIVOS)->whereBetween('fecha', [$desde, $hasta])
+            ->when($excluirId, fn ($q) => $q->where('id', '!=', $excluirId))->get(['fecha', 'turno'])
+            ->mapWithKeys(fn ($a) => [$clave($a->fecha, $a->turno) => substr((string) $a->fecha, 0, 10)])->all();
+        $aps[$clave($fecha, $turno)] = $fecha;
+        $comp = DB::table('app_solicitudes_compensacion')->where('solicitante_id', $pid)->whereIn('estado', Ausencias::ACTIVOS)
+            ->whereBetween('fecha', [$desde, $hasta])->get(['fecha', 'turno'])->mapWithKeys(fn ($c) => [$clave($c->fecha, $c->turno) => true])->all();
+        $rangos = collect(['app_solicitudes_vacaciones', 'app_solicitudes_baja'])->flatMap(fn ($t) => DB::table($t)->where('solicitante_id', $pid)
+            ->whereIn('estado', Ausencias::ACTIVOS)->where('fecha_inicio', '<=', $hasta)->where('fecha_fin', '>=', $desde)->get(['fecha_inicio', 'fecha_fin']))
+            ->map(fn ($r) => [substr((string) $r->fecha_inicio, 0, 10), substr((string) $r->fecha_fin, 0, 10)]);
+
+        $trabaja = function (string $f) use ($trabajo, $aps, $comp, $rangos, $clave): bool {
+            if ($rangos->contains(fn ($r) => $r[0] <= $f && $r[1] >= $f)) {
+                return false;
+            }
+            foreach ($trabajo[$f] ?? [] as $d) {
+                $k = $clave($f, $d->turno);
+                if (! isset($aps[$k]) && ! isset($comp[$k])) {
+                    return true;
+                }
+            }
+
+            return false;
+        };
+        $ini = $fecha;
+        while ($ini > $desde && ! $trabaja($prev = date('Y-m-d', strtotime("{$ini} -1 day")))) {
+            $ini = $prev;
+        }
+        $fin = $fecha;
+        while ($fin < $hasta && ! $trabaja($next = date('Y-m-d', strtotime("{$fin} +1 day")))) {
+            $fin = $next;
+        }
+        $unidos = count(array_filter($aps, fn ($f) => $f >= $ini && $f <= $fin));
+        if ($unidos > self::MAX_AP_UNIDOS) {
+            throw new ErrorNegocio('Solo se pueden unir '.self::MAX_AP_UNIDOS.' días de AP, entre sí o con descansos, festivos o vacaciones (Art. 42 bis.3 del Reglamento). '
+                .'Entre el '.Fechas::corta($ini).' y el '.Fechas::corta($fin)." quedarían {$unidos} AP sin ningún día de trabajo en medio.");
+        }
+    }
+
     private function assertCuota(Policia $p, string $fecha, ?int $excluirId = null): void
     {
         $anio = (int) substr($fecha, 0, 4);
@@ -98,6 +154,7 @@ class ApService extends AusenciaService
         $this->ausencias->assertAntelacionVentana($fecha, $turnoCuadrante, $r['minHorasAntelacion'], $r['maxHorasAntelacion'], 'AP');
         $this->assertDotacion($fecha, $turnoCuadrante);
         $this->ausencias->assertSinConflictos('ap', (int) $user->id, $fecha);
+        $this->assertMaxApUnidos($user, $fecha, $turnoCuadrante);
         $this->assertCuota($user, $fecha);
 
         $id = $this->insertar($user, ['fecha' => $fecha, 'turno' => $turnoCuadrante, 'motivo' => $motivo]);
@@ -125,6 +182,7 @@ class ApService extends AusenciaService
         $this->ausencias->assertFueraSantAntoni($fecha, $fecha, 'días de asuntos propios');
         $this->assertDotacion($fecha, $s->turno);
         $this->assertCuota($sol, $fecha, $id);
+        $this->assertMaxApUnidos($sol, $fecha, $s->turno, $id);
         if (! $this->ausencias->turnoTrabajo((int) $sol->id, $fecha, $s->turno)) {
             throw new ErrorNegocio('El turno ya no está asignado en el cuadrante.');
         }

@@ -38,7 +38,6 @@ class Reglas
             'diasPorBloque' => $dpb,
             'maxBloquesAnualesDefecto' => $bloques,
             'maxPersonasPorGrupo' => self::nonNegInt($v['maxPersonasPorGrupo'] ?? null, 2),
-            'maxPersonasPlantilla' => self::posInt($v['maxPersonasPlantilla'] ?? $v['maxPersonasPorBloque'] ?? null, 3),
             'minDotacionPorTurno' => self::nonNegInt($v['minDotacionPorTurno'] ?? null, 3),
             'diasVacacionesDefecto' => self::nonNegInt($v['diasVacacionesDefecto'] ?? null, $bloques * $dpb),
             'cuotaPropia' => false,

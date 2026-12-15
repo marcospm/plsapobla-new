@@ -30,7 +30,6 @@ class ConfiguracionController extends Controller
         'vacaciones.maxBloquesAnualesDefecto' => ['Bloques anuales de vacaciones', 1, 50, 5],
         'vacaciones.diasPorBloque' => ['Días por bloque', 1, 30, 2],
         'vacaciones.maxPersonasPorGrupo' => ['Máx. del mismo grupo de vacaciones el mismo día', 1, 50, 2],
-        'vacaciones.maxPersonasPlantilla' => ['Máx. de la plantilla de vacaciones el mismo día (Art. 17)', 1, 100, 3],
         'vacaciones.minDotacionPorTurno' => ['Dotación mínima del turno con vacaciones', 0, 50, 3],
         'cambiosTurno.minHorasAntelacion' => ['Antelación mínima de un cambio de turno (horas)', 0, 8760, 72],
         'prolongacion.maxHorasPlazoSolicitud' => ['Plazo para comunicar una prolongación (horas tras el turno)', 0, 720, 6],

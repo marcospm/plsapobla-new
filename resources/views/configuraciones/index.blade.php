@@ -177,8 +177,7 @@
                             @endif
                             <p class="cfg-subtitulo">Límites al pedirlas</p>
                             <div class="cfg-grid-campos">
-                                {!! $campo('vacaciones.maxPersonasPorGrupo', 'vac-grupo', 'Máx. del mismo grupo / día', 'Por defecto: 2. Al menos uno del grupo sigue de servicio.') !!}
-                                {!! $campo('vacaciones.maxPersonasPlantilla', 'vac-plantilla', 'Máx. de toda la plantilla / día (Art. 17)') !!}
+                                {!! $campo('vacaciones.maxPersonasPorGrupo', 'vac-grupo', 'Máx. del mismo grupo / día', 'Por defecto: 2. Al menos uno del grupo sigue de servicio. Es el único límite (Art. 23.10 del Reglamento).') !!}
                                 {!! $campo('vacaciones.minDotacionPorTurno', 'vac-dotacion', 'Dotación mínima del turno') !!}
                             </div>
                         </div>
