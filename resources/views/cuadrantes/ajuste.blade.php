@@ -37,9 +37,9 @@
                         @foreach (\App\Services\CuadranteAdminService::MODOS as $k => [$l, $det])
                             <label class="d-flex gap-2" style="align-items:center;border:1px solid #e5e7eb;border-radius:8px;padding:0.4rem 0.6rem"><input type="radio" name="modo" value="{{ $k }}" required @checked(old('modo', $aj['modo'] ?? null) === $k)> <span><strong>{{ $l }}</strong><br><small class="text-muted">{{ $det }}</small></span></label>
                         @endforeach
-                        @unless ($tutor)
+                        @if (! $tutor && $esTutor)
                             <label class="d-flex gap-2" style="align-items:center;border:1px solid #e5e7eb;border-radius:8px;padding:0.4rem 0.6rem"><input type="radio" name="modo" value="tutor" required @checked(old('modo') === 'tutor')> <span><strong>Policía tutor</strong><br><small class="text-muted">Se ve «PT» y el turno deja de contar</small></span></label>
-                        @endunless
+                        @endif
                     </div>
                 </fieldset>
                 <div id="aj-tutor" @if (old('modo') !== 'tutor') hidden @endif>

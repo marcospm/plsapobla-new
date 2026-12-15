@@ -525,6 +525,7 @@ class DiaADiaTest extends E2ETestCase
 
         // Dos de ellos de policía tutor ese día: quedan 2.
         foreach ([self::AGENTE_DE_JEFE_EQUIPO, self::AGENTE_G2] as $pid) {
+            $this->rolTutor($pid);
             $this->ok(self::ADMIN, "/policias/{$pid}/tutor", ['fecha_inicio' => $f, 'fecha_fin' => $f, 'hora_inicio' => '08:00', 'hora_fin' => '15:00']);
         }
         $crear = 'crearFecha='.$f.'&amp;crearTurno=dia&amp;crearPlazas=1';

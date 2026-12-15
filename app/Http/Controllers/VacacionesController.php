@@ -124,6 +124,7 @@ class VacacionesController extends AusenciaController
             'agentes' => Policia::query()
                 ->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))
                 ->where(fn ($q) => $q->whereNull('activo')->orWhere('activo', true))
+                ->whereRaw("lower(coalesce(username,'')) <> 'admin'")
                 ->get()->sortBy(fn ($p) => [is_numeric($p->numero_interno) ? (int) $p->numero_interno : PHP_INT_MAX, (string) $p->nombre])->values(),
             'hoy' => Fechas::hoy(),
         ]);

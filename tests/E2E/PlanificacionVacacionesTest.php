@@ -67,6 +67,9 @@ class PlanificacionVacacionesTest extends E2ETestCase
         }
         $this->assertStringContainsString('solapan', $this->rechazado(1, self::URL, ['policia_id' => 6, 'fecha_inicio' => $f, 'fecha_fin' => $f]));
         $this->assertStringContainsString('pasadas', $this->rechazado(1, self::URL, ['policia_id' => 6, 'fecha_inicio' => $this->dia(-2), 'fecha_fin' => $this->dia(-2)]));
+        // La cuenta técnica «admin» no es un agente: ni sale en la lista ni se le pueden poner vacaciones.
+        $this->assertStringContainsString('no encontrado', $this->rechazado(1, self::URL, ['policia_id' => 1, 'fecha_inicio' => $f, 'fecha_fin' => $f]));
+        $this->assertStringNotContainsString('<option value="1"', $this->como(1)->get(self::URL)->getContent());
 
         // Sin comprobar: lista en orden de prioridad. Al comprobar: propuesta con el motivo.
         $this->puedeVer(1, self::URL."?anio={$anio}")->assertSeeInOrder(['Nº 106', 'Nº 104', 'Nº 105'])->assertDontSee('No cabe');

@@ -75,6 +75,13 @@ abstract class E2ETestCase extends TestCase
         DB::table('policias')->where('id', $id)->update(['roles' => Policia::rolesParaBd(['ROLE_POLICIA', ...$roles])]);
     }
 
+    /** Pone o quita el rol de policía tutor sin tocar los demás roles. */
+    protected function rolTutor(int $id, bool $tiene = true): void
+    {
+        $roles = array_values(array_diff(Policia::find($id)->roles(), ['ROLE_POLICIA_TUTOR']));
+        DB::table('policias')->where('id', $id)->update(['roles' => Policia::rolesParaBd($tiene ? [...$roles, 'ROLE_POLICIA_TUTOR'] : $roles)]);
+    }
+
     /** Fecha Y-m-d a $dias de hoy. */
     protected function dia(int $dias): string
     {

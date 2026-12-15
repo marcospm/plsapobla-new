@@ -416,8 +416,10 @@ class VacacionesService extends AusenciaService
             throw new ErrorNegocio('Solo el administrador o un responsable del cuadrante puede introducir vacaciones de otros agentes.');
         }
         $agente = Policia::query()->whereKey($agenteId)
-            ->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))->first()
-            ?? throw new ErrorNegocio('Agente no encontrado.');
+            ->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))
+            ->where(fn ($q) => $q->whereNull('activo')->orWhere('activo', true))
+            ->whereRaw("lower(coalesce(username,'')) <> 'admin'")->first()
+            ?? throw new ErrorNegocio('Agente no encontrado o inactivo.');
         $num = $agente->numero_interno ?: $agente->username;
         $p = $this->resolverPeriodo($ini, $fin);
         if ($p['inicio'] < Fechas::hoy()) {

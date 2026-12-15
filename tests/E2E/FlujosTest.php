@@ -48,7 +48,16 @@ class FlujosTest extends E2ETestCase
 
         // «Policía tutor» desde el ajuste de un día: crea un periodo de ese día y el turno se conserva.
         [$trabajo, $turno] = $this->diaTrabajo(4, $this->dia(90));
-        $this->ok(1, '/cuadrantes/ajuste', ['policia_id' => 4, 'fecha' => $trabajo, 'modo' => 'tutor', 'hora_inicio' => '08:00', 'hora_fin' => '15:00']);
+        $tutor = ['policia_id' => 4, 'fecha' => $trabajo, 'modo' => 'tutor', 'hora_inicio' => '08:00', 'hora_fin' => '15:00'];
+        // Solo a quien tiene el rol de policía tutor le aparece la opción (y solo a él se le acepta).
+        $this->rolTutor(4, false);
+        $this->como(1)->get("/cuadrantes/ajuste?policia=4&fecha={$trabajo}")->assertOk()->assertDontSee('name="modo" value="tutor"', false);
+        $this->como(1)->post('/cuadrantes/ajuste', $tutor)->assertSessionHasErrors('ajuste');
+        $this->assertFalse(DB::table('app_policia_tutor')->where('policia_id', 4)->exists());
+        $this->assertNotContains('ROLE_POLICIA_TUTOR', Policia::find(4)->roles(), 'No se le pone el rol por su cuenta');
+        $this->rolTutor(4);
+        $this->como(1)->get("/cuadrantes/ajuste?policia=4&fecha={$trabajo}")->assertSee('name="modo" value="tutor"', false);
+        $this->ok(1, '/cuadrantes/ajuste', $tutor);
         $this->assertTrue(DB::table('app_policia_tutor')->where('policia_id', 4)->where('fecha_inicio', $trabajo)->where('fecha_fin', $trabajo)->exists());
         $this->assertSame(["trabajo:{$turno}"], $this->tiposDia(4, $trabajo));
         $this->como(1)->get("/cuadrantes/ajuste?policia=4&fecha={$trabajo}")->assertSee('Policía tutor 08:00–15:00');
@@ -496,6 +505,7 @@ class FlujosTest extends E2ETestCase
         $this->assertStringContainsString('email no es válido', $this->rechazado(1, "/policias/{$p->id}", $ficha + ['email' => 'no-es-un-correo']));
         $this->assertSame('agente107@ejemplo.com', $p->fresh()->email);
 
+        $this->rolTutor(3);
         $this->ok(1, '/policias/3/tutor', ['fecha_inicio' => $this->dia(60), 'fecha_fin' => $this->dia(62), 'hora_inicio' => '08:00', 'hora_fin' => '15:00']);
         $t = $this->ultimo('app_policia_tutor');
         $this->ok(1, "/policias/3/tutor/{$t->id}/quitar");
@@ -644,6 +654,7 @@ class FlujosTest extends E2ETestCase
 
         // Policía tutor que tapa turnos y publica extras para cubrirlos.
         [$ft] = $this->diaTrabajo(3, $this->dia(290));
+        $this->rolTutor(3);
         $this->ok(1, '/policias/3/tutor', ['fecha_inicio' => $ft, 'fecha_fin' => $ft, 'hora_inicio' => '08:00', 'hora_fin' => '15:00', 'publicar_extras' => 1]);
         $this->como(1)->get('/cuadrante?mes='.substr($ft, 0, 7))->assertOk()->assertSee('PT');
 

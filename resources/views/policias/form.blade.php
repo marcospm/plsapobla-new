@@ -133,6 +133,7 @@
                 @endforelse
                 </tbody>
             </table>
+            @if (in_array('ROLE_POLICIA_TUTOR', $p->roles(), true))
             <form method="POST" action="{{ route('policias.tutorCrear', $p->id) }}">
                 @csrf
                 <div class="cuota-limits-grid" style="margin-top:.75rem">
@@ -144,6 +145,7 @@
                 <label class="d-flex gap-2 mb-2" style="align-items:center"><input type="checkbox" name="publicar_extras" value="1"> Si el periodo tapa turnos, crear ahora los turnos extra para cubrirlos</label>
                 <button class="btn btn-secondary" type="submit">Añadir periodo</button>
             </form>
+            @endif
         </div></div>
 
         <div class="card mt-4"><div class="card-body">
