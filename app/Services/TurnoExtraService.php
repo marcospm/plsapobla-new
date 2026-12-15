@@ -700,7 +700,7 @@ class TurnoExtraService
         $propio = (int) $u->id === $pid;
         // El agente no puede renunciar por su cuenta: desasigna el administrador o un responsable.
         if (! $this->puedeAsignar($u)) {
-            throw new ErrorNegocio('No puedes renunciar a un turno extra: pide al administrador o a un responsable que te desasigne.');
+            throw new ErrorNegocio('Póngase en contacto con el responsable del cuadrante para cambios en su turno extra asignado.');
         }
         $g = ComoUsuario::autorizado($u, function () use ($vacanteId, $pid, $propio) {
             $g = $this->grupo($vacanteId, true);

@@ -15,7 +15,7 @@
 
     <div class="actions d-flex gap-2 mb-4" style="flex-wrap:wrap;align-items:flex-start">
         @if ($mia && $mia->estado === 'asignado')
-            <p class="alert alert-info" style="margin:0">Tienes asignado este turno extra. Si no puedes hacerlo, pide al administrador o a un responsable que te desasigne.</p>
+            <p class="alert alert-info" style="margin:0">Póngase en contacto con el responsable del cuadrante para cambios en su turno extra asignado.</p>
         @elseif ($mia && $mia->estado === 'inscrito')
             <form method="POST" action="{{ route('turnos-extra.accion', [$ref, 'desapuntarse']) }}">@csrf<button class="btn btn-secondary" type="submit">Desapuntarme</button></form>
         @elseif ($mia && $mia->estado === 'rechazado')
