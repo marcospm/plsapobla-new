@@ -8,8 +8,10 @@ use App\Support\Avisos;
 use App\Support\ComoUsuario;
 use App\Support\ErrorNegocio;
 use App\Support\Reglas;
+use App\Support\TelegramWebhookRegistro;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Configuraciones (reglas.js): meta.rules en cuadrante_app_state. Solo admin (ruta con rol:admin y,
@@ -138,7 +140,8 @@ class ConfiguracionController extends Controller
             'r' => $r, 'leer' => fn ($ruta, $def = null) => self::leer($r, $ruta, $def), 'agentes' => $agentes, 'todos' => $todos, 'tg' => $reglas->telegram(),
             'dias' => array_values(array_filter((array) ($r['diasEspeciales'] ?? []), 'is_array')),
             'modGrupos' => $grupos, 'visible' => fn ($id) => $state->moduloVisible($id),
-            'tokenConfigurado' => (bool) config('services.telegram.bot_token'), 'grupoChat' => (string) config('services.telegram.chat_id'),
+            'tokenConfigurado' => $reglas->telegram()['botToken'] !== '', 'grupoChat' => (string) $reglas->telegram()['chatGrupo'],
+            'tgGuardado' => (array) ($r['telegram'] ?? []), 'webhookListo' => $reglas->telegram()['webhookSecret'] !== '',
             'apDistinto' => $agentes->filter(fn ($p) => $p->dias_ap_defecto !== null),
             'vacDistinto' => $agentes->filter(fn ($p) => $p->dias_por_bloque !== null || $p->bloques_anuales_defecto !== null),
             'reglas' => $reglas, 'articulos' => ['vestuario' => self::articulos($r, 'vestuario'), 'armamento' => self::articulos($r, 'armamento')],
@@ -223,6 +226,36 @@ class ConfiguracionController extends Controller
         $rp = (int) ($in['tg_redirect_policia'] ?? 0);
         $nuevos['telegram.redirectPoliciaId'] = $redir !== '' && $rp && in_array($rp, $validos, true) ? $rp : null;
         $nuevos['telegram.notifyGrupoProlongacion'] = ! empty($in['tg_grupo_prolongacion']);
+        // Datos del bot. El token y la clave no se muestran: vacío = se deja el que hay.
+        $token = trim((string) ($in['tg_bot_token'] ?? ''));
+        if ($token !== '' && ! preg_match('/^\d{5,}:[A-Za-z0-9_-]{30,}$/', $token)) {
+            throw new ErrorNegocio('El token del bot no tiene el formato de Telegram (número:letras, el que da @BotFather).');
+        }
+        if ($token !== '') {
+            $nuevos['telegram.botToken'] = $token;
+        } elseif (! empty($in['tg_bot_token_borrar'])) {
+            $nuevos['telegram.botToken'] = '';
+        }
+        $usuarioBot = ltrim(trim((string) ($in['tg_bot_username'] ?? '')), '@');
+        if ($usuarioBot !== '' && ! preg_match('/^[A-Za-z0-9_]{5,64}$/', $usuarioBot)) {
+            throw new ErrorNegocio('El usuario del bot no es válido (p. ej. plsapobla_bot).');
+        }
+        $nuevos['telegram.botUsername'] = $usuarioBot;
+        $grupo = trim((string) ($in['tg_chat_grupo'] ?? ''));
+        if ($grupo !== '' && ! Reglas::chatId($grupo)) {
+            throw new ErrorNegocio('El chat del grupo de Telegram no es válido.');
+        }
+        $nuevos['telegram.chatGrupo'] = $grupo;
+        $secreto = trim((string) ($in['tg_webhook_secret'] ?? ''));
+        if ($secreto !== '' && ! preg_match('/^[A-Za-z0-9_-]{16,256}$/', $secreto)) {
+            throw new ErrorNegocio('La clave del webhook debe tener de 16 a 256 caracteres: letras, números, _ o -.');
+        }
+        if ($secreto !== '') {
+            $nuevos['telegram.webhookSecret'] = $secreto;
+        } elseif (trim((string) ($state->rules()['telegram']['webhookSecret'] ?? '')) === '' && trim((string) config('services.telegram.webhook_secret')) === '') {
+            // Sin clave todavía: se crea una al guardar, para poder registrar el webhook con un clic.
+            $nuevos['telegram.webhookSecret'] = Str::random(48);
+        }
         $nuevos['cambiosTurno.requiereAprobacionResponsable'] = ! empty($in['ct_requiere_responsable']);
         // Sant Antoni
         foreach (['inicio', 'fin'] as $k) {
@@ -300,6 +333,14 @@ class ConfiguracionController extends Controller
         });
     }
 
+    /** Registra (o da de baja) el webhook para que funcionen los botones de Telegram. */
+    public function webhookTelegram(Request $request, TelegramWebhookRegistro $registro)
+    {
+        [$ok, $mensaje] = $request->input('accion') === 'quitar' ? $registro->quitar() : ($request->input('accion') === 'ver' ? $registro->estado() : $registro->registrar());
+
+        return $ok ? redirect()->route('configuraciones')->with('status', $mensaje) : redirect()->route('configuraciones')->withErrors(['tg' => $mensaje]);
+    }
+
     public function probarTelegram(Request $request, Avisos $avisos)
     {
         if ($request->filled('chat')) {
@@ -315,6 +356,6 @@ class ConfiguracionController extends Controller
         $ok = $avisos->grupo("🧪 Prueba de avisos de la app del cuadrante.\nEnviada por Nº ".$request->user()->etiqueta().'.');
 
         return $ok ? redirect()->route('configuraciones')->with('status', 'Mensaje de prueba enviado al grupo de Telegram.')
-            : redirect()->route('configuraciones')->withErrors(['tg' => 'No se envió: revisa que Telegram esté activado (y sin modo prueba sin chat) y que TELEGRAM_BOT_TOKEN y TELEGRAM_CHAT_ID estén configurados en Wasmer.']);
+            : redirect()->route('configuraciones')->withErrors(['tg' => 'No se envió: revisa que Telegram esté activado (y sin modo prueba sin chat) y que el token del bot y el chat del grupo estén puestos en Telegram → Bot.']);
     }
 }

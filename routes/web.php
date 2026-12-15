@@ -26,10 +26,14 @@ use App\Http\Controllers\PrioridadController;
 use App\Http\Controllers\ProlongacionController;
 use App\Http\Controllers\ReporteController;
 use App\Http\Controllers\SugerenciaController;
+use App\Http\Controllers\TelegramWebhookController;
 use App\Http\Controllers\TurnoEspecificoController;
 use App\Http\Controllers\TurnoExtraController;
 use App\Http\Controllers\VacacionesController;
 use App\Http\Controllers\WebController;
+use App\Http\Middleware\AgenteActivo;
+use App\Http\Middleware\Inactividad;
+use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Support\Facades\Route;
 
 // «/» lleva al login (o al inicio de la intranet si ya hay sesión). La web pública sigue en /web.
@@ -37,6 +41,10 @@ Route::get('/', fn () => redirect(auth()->check() ? '/inicio' : '/login'));
 Route::get('/web', [WebController::class, 'home'])->name('web.home');
 Route::get('/vista', [CuadranteController::class, 'vista'])->name('vista');
 Route::get('/vista.html', [CuadranteController::class, 'vista']);
+
+// Botones del bot de Telegram (lo llama Telegram, con su clave; sin sesión ni CSRF).
+Route::post('/telegram/webhook', TelegramWebhookController::class)->name('telegram.webhook')->middleware('throttle:120,1')
+    ->withoutMiddleware([ValidateCsrfToken::class, AgenteActivo::class, Inactividad::class]);
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'show'])->name('login');
@@ -298,6 +306,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/configuracion-web', [WebController::class, 'update'])->middleware('pin.config')->name('web.update');
         Route::post('/configuraciones', [ConfiguracionController::class, 'guardar'])->middleware('pin.config')->name('configuraciones.guardar');
         Route::post('/configuraciones/probar-telegram', [ConfiguracionController::class, 'probarTelegram'])->middleware(['throttle:5,1', 'pin.config'])->name('configuraciones.probarTelegram');
+        Route::post('/configuraciones/webhook-telegram', [ConfiguracionController::class, 'webhookTelegram'])->middleware(['throttle:10,1', 'pin.config'])->name('configuraciones.webhookTelegram');
     });
 
     Route::get('/modulo/{modulo}', [DashboardController::class, 'pendiente'])->name('modulo.pendiente');

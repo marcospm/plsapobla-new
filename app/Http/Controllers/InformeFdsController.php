@@ -61,7 +61,7 @@ class InformeFdsController extends Controller
 
         return view('informes-fds.edit', ['i' => $i, 'doc' => S::documento($i), 'turnos' => S::normalizar($i->turnos), 'rango' => S::rango(substr($i->fecha_viernes, 0, 10)),
             'plantel' => $this->plantel(), 'L' => S::I18N[$i->idioma === 'es' ? 'es' : 'ca'], 'puedeEliminar' => $this->svc->puedeEliminar($i, $request->user()),
-            'telegram' => $tg['enabled'] && config('services.telegram.bot_token'), 'destTg' => array_map('intval', (array) (app(AppState::class)->rules()['informeFinDeSemana']['destinatariosTelegramIds'] ?? [])), 'nums' => Policia::pluck('numero_interno', 'id')]);
+            'telegram' => $tg['enabled'] && $tg['botToken'] !== '', 'destTg' => array_map('intval', (array) (app(AppState::class)->rules()['informeFinDeSemana']['destinatariosTelegramIds'] ?? [])), 'nums' => Policia::pluck('numero_interno', 'id')]);
     }
 
     public function update(Request $request, int $id)
@@ -96,7 +96,7 @@ class InformeFdsController extends Controller
         $i = $this->svc->find($id) ?? abort(404);
         $request->validate(['pdf' => ['required', 'file', 'mimes:pdf', 'max:10240'], 'policias' => ['array'], 'policias.*' => ['integer']]);
         $tg = app(Reglas::class)->telegram();
-        if (! $tg['enabled'] || ! config('services.telegram.bot_token')) {
+        if (! $tg['enabled'] || $tg['botToken'] === '') {
             throw new ErrorNegocio('Telegram está desactivado en Configuraciones: no se ha enviado nada.');
         }
         $grupo = $request->boolean('grupo');
@@ -110,7 +110,7 @@ class InformeFdsController extends Controller
         $ok = 0;
         $fallos = [];
         if ($grupo) {
-            $chat = Reglas::chatId(config('services.telegram.chat_id'));
+            $chat = $tg['chatGrupo'];
             $chat && $avisos->enviarDocumento($chat, $ruta, $doc['archivo'].'.pdf', $pie) ? $ok++ : $fallos[] = 'grupo';
         }
         foreach (Policia::whereIn('id', $ids)->get() as $p) {

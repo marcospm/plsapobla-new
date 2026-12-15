@@ -40,6 +40,8 @@ return [
         'bot_token' => env('TELEGRAM_BOT_TOKEN'),
         'bot_username' => env('TELEGRAM_BOT_USERNAME', 'plsapobla_bot'),
         'chat_id' => env('TELEGRAM_CHAT_ID'),
+        // Clave que Telegram manda en cada llamada al webhook (X-Telegram-Bot-Api-Secret-Token). Vacía = webhook cerrado.
+        'webhook_secret' => env('TELEGRAM_WEBHOOK_SECRET'),
     ],
 
     // PIN extra para entrar en Configuraciones y Configuración web (vacío = sin PIN).

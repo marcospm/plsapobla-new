@@ -366,12 +366,48 @@
                     <div class="card cfg-card" data-cfg-card>
                         <div class="card-body">
                             <h3 class="cfg-card-titulo">Avisos</h3>
-                            @unless ($tokenConfigurado)<p class="alert alert-warning">Falta TELEGRAM_BOT_TOKEN en las variables de entorno de Wasmer: no se enviará nada.</p>@endunless
+                            @unless ($tokenConfigurado)<p class="alert alert-warning">Falta el token del bot (más abajo, en «Bot»): no se enviará nada por Telegram.</p>@endunless
                             <div class="cfg-toggles">
                                 <label class="config-toggle"><input type="checkbox" name="tg_enabled" value="1" @checked($tg['enabled'])><span class="config-toggle-ui" aria-hidden="true"></span>
                                     <span class="config-toggle-text"><strong>Avisos de Telegram</strong><span class="form-help" style="margin:0">Apagado no se envía ningún mensaje: ni avisos, ni documentos, ni el informe semanal. Los avisos siguen apareciendo dentro de la app.</span></span></label>
                                 <label class="config-toggle"><input type="checkbox" name="tg_grupo_prolongacion" value="1" @checked($tg['notifyGrupoProlongacion'])><span class="config-toggle-ui" aria-hidden="true"></span>
                                     <span class="config-toggle-text"><strong>Avisar al grupo al solicitar prolongación</strong><span class="form-help" style="margin:0">Cuando un agente pide una prolongación se avisa por Telegram a los demás de su grupo de cuadrante.</span></span></label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card cfg-card" data-cfg-card>
+                        <div class="card-body">
+                            <h3 class="cfg-card-titulo">Bot</h3>
+                            <p class="form-help">Telegram es opcional: quien no lo tenga sigue usándolo todo desde la app. Si un campo se deja vacío se usa el de las variables de entorno del servidor, si lo hay.</p>
+                            <div class="cfg-grid-campos">
+                                <div class="form-group">
+                                    <label class="form-label" for="tg-bot-token">Token del bot</label>
+                                    <input class="form-control" type="password" id="tg-bot-token" name="tg_bot_token" autocomplete="new-password" spellcheck="false"
+                                           placeholder="{{ trim((string) ($tgGuardado['botToken'] ?? '')) !== '' ? 'Guardado (termina en …'.substr((string) $tgGuardado['botToken'], -4).'). Vacío = no cambia' : ($tokenConfigurado ? 'Se usa el del servidor. Vacío = no cambia' : 'El que da @BotFather, p. ej. 123456:ABC…') }}">
+                                    @if (trim((string) ($tgGuardado['botToken'] ?? '')) !== '')
+                                        <label class="form-help" style="display:flex;gap:.4rem;align-items:center;margin-top:.3rem"><input type="checkbox" name="tg_bot_token_borrar" value="1"> Borrar el token guardado</label>
+                                    @endif
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="tg-bot-username">Usuario del bot</label>
+                                    <input class="form-control" type="text" id="tg-bot-username" name="tg_bot_username" autocomplete="off" spellcheck="false" placeholder="{{ $tg['botUsername'] }}" value="{{ $tgGuardado['botUsername'] ?? '' }}">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="tg-chat-grupo">Chat del grupo de la plantilla</label>
+                                    <input class="form-control" type="text" inputmode="numeric" id="tg-chat-grupo" name="tg_chat_grupo" autocomplete="off" spellcheck="false" placeholder="{{ $grupoChat ?: 'Ej. -1001234567890' }}" value="{{ $tgGuardado['chatGrupo'] ?? '' }}">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="tg-webhook-secret">Clave del webhook (botones)</label>
+                                    <input class="form-control" type="password" id="tg-webhook-secret" name="tg_webhook_secret" autocomplete="new-password" spellcheck="false"
+                                           placeholder="{{ $webhookListo ? 'Guardada. Vacío = no cambia' : 'Vacío = se crea una al guardar' }}">
+                                </div>
+                            </div>
+                            <p class="form-help">Para que funcionen los botones de los mensajes (aceptar o rechazar un cambio de turno), guarda y luego pulsa «Registrar webhook». Solo hace falta una vez, o al cambiar el token o la clave.</p>
+                            <div class="cfg-acciones-linea">
+                                <button type="submit" form="form-tg-webhook" name="accion" value="registrar" class="btn btn-volver" @disabled(! $tokenConfigurado || ! $webhookListo)>Registrar webhook</button>
+                                <button type="submit" form="form-tg-webhook" name="accion" value="ver" class="btn btn-volver" @disabled(! $tokenConfigurado)>Ver estado</button>
+                                <button type="submit" form="form-tg-webhook" name="accion" value="quitar" class="btn btn-volver" @disabled(! $tokenConfigurado)>Dar de baja</button>
                             </div>
                         </div>
                     </div>
@@ -398,7 +434,7 @@
                             <div class="cfg-acciones-linea">
                                 <button type="submit" form="form-tg-grupo" class="btn btn-volver">Probar envío al grupo</button>
                                 <button type="submit" form="form-tg-chat" class="btn btn-volver" id="btn-tg-chat">Probar este chat</button>
-                                <span class="form-help" style="margin:0">Chat del grupo: <code>{{ $grupoChat ?: '— (falta TELEGRAM_CHAT_ID)' }}</code></span>
+                                <span class="form-help" style="margin:0">Chat del grupo: <code>{{ $grupoChat ?: '— (sin configurar)' }}</code></span>
                             </div>
                         </div>
                     </div>
@@ -415,6 +451,7 @@
         </div>
     </form>
     <form method="POST" action="{{ route('configuraciones.probarTelegram') }}" id="form-tg-grupo">@csrf</form>
+    <form method="POST" action="{{ route('configuraciones.webhookTelegram') }}" id="form-tg-webhook">@csrf</form>
     <form method="POST" action="{{ route('configuraciones.probarTelegram') }}" id="form-tg-chat">@csrf<input type="hidden" name="chat" id="tg-chat-probar"></form>
 </div>
 @endsection

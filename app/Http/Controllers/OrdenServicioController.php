@@ -79,8 +79,30 @@ class OrdenServicioController extends Controller
             throw $e;
         }
         $avisos->campanaPlantel('info', 'Nueva orden de servicio: '.trim($d['titulo']).'.', '/ordenes-servicio', 'ordenes-servicio', (int) $u->id);
+        // Telegram a cada agente que lo tenga (si Telegram está desactivado en Configuraciones, no sale nada).
+        $o = DB::table('ordenes_servicio')->where('storage_path', $path)->first();
+        if ($o) {
+            [$texto, $teclado] = self::mensajeTelegram($o);
+            $avisos->telegramMasivo($avisos->plantel((int) $u->id)->map(fn (Policia $p) => [$p, $texto, $teclado])->all(), 'ordenes-servicio');
+        }
 
         return redirect()->route('ordenes.index')->with('status', 'Orden de servicio publicada.');
+    }
+
+    /**
+     * Texto y botón del aviso de una orden de servicio.
+     *
+     * @return array{0: string, 1: array<string, mixed>}
+     */
+    private static function mensajeTelegram(object $o): array
+    {
+        $lineas = ['📋 Nueva orden de servicio', '📅 '.Fechas::conDia($o->fecha), '📌 '.(trim((string) $o->titulo) ?: 'Sin título')];
+        if (trim((string) $o->descripcion) !== '') {
+            $lineas[] = '📝 '.trim($o->descripcion);
+        }
+        $lineas[] = 'Pulsa el botón para abrir el PDF (o entra en Cuadrante → Órdenes de servicio).';
+
+        return [implode("\n", $lineas), ['inline_keyboard' => [[['text' => '📄 Abrir orden de servicio', 'url' => self::urlPublica($o)]]]]];
     }
 
     /** Aviso al grupo de Telegram con el botón para abrir el PDF (notifyOrdenServicio). */
@@ -90,17 +112,13 @@ class OrdenServicioController extends Controller
             throw new ErrorNegocio('No tienes permiso para avisar de órdenes.');
         }
         $o = DB::table('ordenes_servicio')->where('id', $id)->first() ?? abort(404);
-        $chat = Reglas::chatId(config('services.telegram.chat_id'));
-        if (! app(Reglas::class)->telegram()['enabled'] || ! $chat) {
+        $tg = app(Reglas::class)->telegram();
+        $chat = $tg['chatGrupo'];
+        if (! $tg['enabled'] || ! $chat) {
             throw new ErrorNegocio('Telegram está desactivado o falta el chat del grupo: no se ha enviado nada.');
         }
-        $url = self::urlPublica($o);
-        $lineas = ['📋 Nueva orden de servicio', '📅 '.Fechas::conDia($o->fecha), '📌 '.(trim((string) $o->titulo) ?: 'Sin título')];
-        if (trim((string) $o->descripcion) !== '') {
-            $lineas[] = '📝 '.trim($o->descripcion);
-        }
-        $lineas[] = $url ? 'Pulsa el botón para abrir el PDF.' : '➡️ Entra en Cuadrante → Órdenes de servicio para ver el PDF.';
-        $ok = $avisos->enviar($chat, implode("\n", $lineas), $url ? ['inline_keyboard' => [[['text' => '📄 Abrir orden de servicio', 'url' => $url]]]] : null);
+        [$texto, $teclado] = self::mensajeTelegram($o);
+        $ok = $avisos->enviar($chat, $texto, $teclado);
         if (! $ok) {
             throw new ErrorNegocio('Telegram no aceptó el mensaje. Revisa el token y el chat del grupo.');
         }

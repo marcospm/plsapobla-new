@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Policia;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -69,7 +70,7 @@ class Avisos
     /** Mensaje al grupo de Telegram de la plantilla. */
     public function grupo(string $texto): bool
     {
-        $chat = Reglas::chatId(config('services.telegram.chat_id'));
+        $chat = $this->reglas->telegram()['chatGrupo'];
 
         return $chat ? $this->enviar($chat, $texto) : false;
     }
@@ -81,7 +82,7 @@ class Avisos
     public function telegramMasivo(array $lista, string $clave, bool $forzar = false): int
     {
         $tg = $this->reglas->telegram();
-        $token = config('services.telegram.bot_token');
+        $token = $this->reglas->telegram()['botToken'];
         if (! $tg['enabled'] || ! $token || ($tg['redirectAll'] && ! $tg['redirectChatId'])) {
             return 0;
         }
@@ -121,18 +122,26 @@ class Avisos
         return $ok;
     }
 
-    /** Aviso en la campana a todo el plantel activo (notifyPlantel). */
-    public function campanaPlantel(string $tipo, string $mensaje, ?string $hash, ?string $clave, ?int $excluir = null): void
+    /**
+     * Plantel activo, sin la cuenta «admin» y sin $excluir.
+     *
+     * @return Collection<int, Policia>
+     */
+    public function plantel(?int $excluir = null): Collection
     {
-        $ids = DB::table('policias')
+        return Policia::query()
             ->where(fn ($q) => $q->whereNull('activo')->orWhere('activo', true))
             ->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))
             ->whereRaw("lower(coalesce(username, '')) <> 'admin' and lower(coalesce(nombre, '')) <> 'admin'")
-            ->pluck('id');
-        foreach ($ids as $id) {
-            if ((int) $id !== $excluir) {
-                $this->campana((int) $id, $tipo, $mensaje, $hash, $clave);
-            }
+            ->when($excluir !== null, fn ($q) => $q->whereKeyNot($excluir))
+            ->get();
+    }
+
+    /** Aviso en la campana a todo el plantel activo (notifyPlantel). */
+    public function campanaPlantel(string $tipo, string $mensaje, ?string $hash, ?string $clave, ?int $excluir = null): void
+    {
+        foreach ($this->plantel($excluir) as $p) {
+            $this->campana((int) $p->id, $tipo, $mensaje, $hash, $clave);
         }
     }
 
@@ -148,7 +157,7 @@ class Avisos
     public function enviarDocumento(string $chat, string $ruta, string $nombre, string $pie = ''): bool
     {
         $tg = $this->reglas->telegram();
-        $token = config('services.telegram.bot_token');
+        $token = $this->reglas->telegram()['botToken'];
         if (! $tg['enabled'] || ! $token) {
             return false;
         }
@@ -176,10 +185,39 @@ class Avisos
         }
     }
 
+    /**
+     * Llamada directa al bot (answerCallbackQuery, editMessageText…) sobre un mensaje que ya existe:
+     * no pasa por el modo prueba porque el chat es el del propio mensaje. Respeta el interruptor.
+     *
+     * @param  array<string, mixed>  $datos
+     */
+    public function api(string $metodo, array $datos): bool
+    {
+        $token = $this->reglas->telegram()['botToken'];
+        if (! $this->reglas->telegram()['enabled'] || ! $token) {
+            return false;
+        }
+        if (isset($datos['reply_markup']) && is_array($datos['reply_markup'])) {
+            $datos['reply_markup'] = json_encode($datos['reply_markup']);
+        }
+        try {
+            $res = Http::asForm()->timeout(8)->post("https://api.telegram.org/bot{$token}/{$metodo}", $datos);
+            if (! $res->successful()) {
+                Log::warning("Telegram rechazó {$metodo}", ['respuesta' => $res->json('description')]);
+            }
+
+            return $res->successful();
+        } catch (Throwable $e) {
+            Log::warning("No se pudo llamar a Telegram ({$metodo})", ['error' => $e->getMessage()]);
+
+            return false;
+        }
+    }
+
     public function enviar(string $chat, string $texto, ?array $teclado = null): bool
     {
         $tg = $this->reglas->telegram();
-        $token = config('services.telegram.bot_token');
+        $token = $this->reglas->telegram()['botToken'];
         if (! $tg['enabled'] || ! $token) {
             return false;
         }

@@ -26,7 +26,7 @@ class PerfilController extends Controller
         return view('perfil', [
             'user' => $user,
             'roles' => $roles ? implode(' · ', $roles) : 'Usuario',
-            'botTelegram' => config('services.telegram.bot_username'),
+            'botTelegram' => app(Reglas::class)->telegram()['botUsername'],
         ]);
     }
 
@@ -62,9 +62,9 @@ class PerfilController extends Controller
     public function probarTelegram(Request $request)
     {
         $user = $request->user();
-        $token = config('services.telegram.bot_token');
+        $token = app(Reglas::class)->telegram()['botToken'];
         if (! $token) {
-            return back()->withErrors(['telegram' => 'El bot de Telegram no está configurado en esta versión (falta TELEGRAM_BOT_TOKEN).']);
+            return back()->withErrors(['telegram' => 'El bot de Telegram no está configurado en esta versión (falta el token del bot en Configuraciones → Telegram).']);
         }
         if (! $user->telegram_chat_id) {
             return back()->withErrors(['telegram' => 'Guarda primero tu chat ID.']);

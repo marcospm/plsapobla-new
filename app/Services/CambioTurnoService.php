@@ -554,12 +554,9 @@ class CambioTurnoService
         ]), 'cambios');
         $this->avisos->telegram($dest, implode("\n", [
             '📨 Te han solicitado un cambio de turno', 'Nº '.self::num($sol).' te propone intercambiar turnos.',
-            ...$this->detalle($s, 'destinatario'), 'Pulsa un botón para aceptar o rechazar:',
-            'Si rechazas, el bot te pedirá escribir el motivo y confirmar.',
-        ]), 'cambios', ['inline_keyboard' => [[
-            ['text' => '✅ Aceptar', 'callback_data' => "cy|D|{$id}|{$dest->id}"],
-            ['text' => '❌ Rechazar', 'callback_data' => "cn|D|{$id}|{$dest->id}"],
-        ]]]);
+            ...$this->detalle($s, 'destinatario'), 'Pulsa un botón para aceptar o rechazar (si rechazas, te pedirá confirmarlo).',
+            'También puedes hacerlo en la app: Cuadrante → Solicitudes / Cambios',
+        ]), 'cambios', TelegramBotService::tecladoInicial('D', $id, (int) $dest->id));
 
         return $s;
     }
@@ -665,14 +662,11 @@ class CambioTurnoService
         if (trim((string) $s->motivo) !== '') {
             $lineas[] = 'Motivo: '.trim($s->motivo);
         }
-        array_push($lineas, 'El compañero ya ha aceptado.', 'Pulsa ✅ OK o ❌ Rechazar.', 'Si rechazas, el bot te pedirá escribir el motivo y confirmar.');
+        array_push($lineas, 'El compañero ya ha aceptado.', 'Pulsa ✅ Aprobar o ❌ Rechazar (si rechazas, te pedirá confirmarlo), o hazlo en la app.');
         foreach ($this->avisos->aprobadores((int) $s->solicitante_id) as $p) {
             $this->avisos->campana((int) $p->id, 'info', 'Cambio de turno pendiente de tu aprobación: Nº '.self::num($sol).' ↔ Nº '.self::num($dest)
                 .' ('.Fechas::corta($s->fecha_solicitante).' ↔ '.Fechas::corta($s->fecha_destinatario).').', "/cambios/{$id}", 'cambios');
-            $this->avisos->telegram($p, implode("\n", $lineas), 'cambios', ['inline_keyboard' => [[
-                ['text' => '✅ OK', 'callback_data' => "cy|S|{$id}|{$p->id}"],
-                ['text' => '❌ Rechazar', 'callback_data' => "cn|S|{$id}|{$p->id}"],
-            ]]]);
+            $this->avisos->telegram($p, implode("\n", $lineas), 'cambios', TelegramBotService::tecladoInicial('S', $id, (int) $p->id));
         }
 
         return $s;

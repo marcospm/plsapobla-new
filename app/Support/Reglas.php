@@ -157,12 +157,18 @@ class Reglas
     public function telegram(): array
     {
         $tg = (array) ($this->state->rules()['telegram'] ?? []);
+        // Datos del bot: los de Configuraciones; si están vacíos, los de las variables de entorno.
+        $dato = fn (string $clave, string $env) => trim((string) ($tg[$clave] ?? '')) !== '' ? trim((string) $tg[$clave]) : trim((string) config("services.telegram.{$env}"));
 
         return [
             'enabled' => is_bool($tg['enabled'] ?? null) ? $tg['enabled'] : true,
             'redirectAll' => ($tg['redirectAll'] ?? false) === true,
             'redirectChatId' => self::chatId($tg['redirectChatId'] ?? null),
             'notifyGrupoProlongacion' => ($tg['notifyGrupoProlongacion'] ?? false) === true,
+            'botToken' => $dato('botToken', 'bot_token'),
+            'botUsername' => ltrim($dato('botUsername', 'bot_username'), '@') ?: 'plsapobla_bot',
+            'chatGrupo' => self::chatId($dato('chatGrupo', 'chat_id')),
+            'webhookSecret' => $dato('webhookSecret', 'webhook_secret'),
         ];
     }
 
