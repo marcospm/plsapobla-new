@@ -32,6 +32,16 @@ class Avisos
         }
     }
 
+    /**
+     * Texto de un mensaje de Telegram (editable en Configuraciones → Telegram → Textos de los mensajes).
+     *
+     * @param  array<string, string|int|null>  $valores
+     */
+    public function texto(string $clave, array $valores): string
+    {
+        return app(PlantillasTelegram::class)->render($clave, $valores);
+    }
+
     /** ¿Se envía algo por Telegram? (interruptor de Configuraciones y token puesto). */
     public function telegramActivo(): bool
     {

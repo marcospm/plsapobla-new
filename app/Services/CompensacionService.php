@@ -107,14 +107,7 @@ class CompensacionService extends AusenciaService
             $user,
             $id,
             "Nº {$num} pide un día de compensación el ".Fechas::corta($s->fecha).' ('.CuadranteMensual::labelTurno($s->turno).').',
-            implode("\n", array_filter([
-                '⏳ Nuevo día de compensación pendiente',
-                "Agente: Nº {$num}",
-                '📅 '.Fechas::conDia($s->fecha),
-                '🕒 '.CuadranteMensual::labelTurno($s->turno),
-                $this->lineaMotivo($s),
-                '➡️ Cuadrante → Solicitudes / Compensación',
-            ])),
+            $this->avisos->texto('compensacion.pendiente', $this->datosTelegram($s)),
             'compensacion',
         );
 

@@ -6,7 +6,9 @@ use App\Models\Policia;
 use App\Support\Ausencias;
 use App\Support\Avisos;
 use App\Support\ComoUsuario;
+use App\Support\CuadranteMensual;
 use App\Support\ErrorNegocio;
+use App\Support\Fechas;
 use App\Support\Reglas;
 use App\Support\ResolverAusencia;
 use App\Support\Responsable;
@@ -158,6 +160,25 @@ abstract class AusenciaService
                 $despues();
             }
         });
+    }
+
+    /**
+     * Datos de la solicitud para los textos de Telegram: agente, fecha(s), turno y motivos.
+     *
+     * @return array<string, string|null>
+     */
+    protected function datosTelegram(object $s): array
+    {
+        $sol = Policia::find($s->solicitante_id);
+        $fechas = isset($s->fecha_inicio) && $s->fecha_inicio
+            ? Fechas::corta($s->fecha_inicio).' – '.Fechas::corta($s->fecha_fin)
+            : (isset($s->fecha) && $s->fecha ? Fechas::conDia(substr($s->fecha, 0, 10)) : '');
+
+        return [
+            'agente' => (string) ($sol?->numero_interno ?: $sol?->username), 'fecha' => $fechas, 'fechas' => $fechas,
+            'turno' => isset($s->turno) && $s->turno ? CuadranteMensual::labelTurno($s->turno) : '',
+            'motivo' => $s->motivo ?? null, 'motivo_rechazo' => $s->motivo_rechazo ?? null, 'motivo_cancelacion' => $s->motivo_cancelacion ?? null,
+        ];
     }
 
     protected function lineaMotivo(object $s): ?string

@@ -251,8 +251,8 @@ class ProlongacionService
             }
         }
         $aprobadores = $this->avisos->aprobadores((int) $u->id);
-        $texto = "⏳ Nueva prolongación de jornada pendiente\nAgente: Nº {$num}\n📅 ".Fechas::conDia($f).' · '.CuadranteMensual::labelTurno($turno)
-            ."\n⏱️ ".self::duracion($minutos)."\n📝 Motivo: {$motivo}\n➡️ Cuadrante → Prolongación de jornada";
+        $texto = $this->avisos->texto('prolongacion.pendiente', ['agente' => $num, 'fecha' => Fechas::conDia($f), 'turno' => CuadranteMensual::labelTurno($turno),
+            'duracion' => self::duracion($minutos), 'motivo' => $motivo]);
         foreach ($aprobadores as $p) {
             $this->avisos->campana((int) $p->id, 'info', "Nueva prolongación de jornada de Nº {$num}: ".self::duracion($minutos).' el '.Fechas::corta($f).'.', "/prolongacion/{$id}", 'prolongacion');
             $this->avisos->telegram($p, $texto, 'prolongacion', ['inline_keyboard' => [
@@ -269,7 +269,7 @@ class ProlongacionService
             foreach ($comp as $p) {
                 $this->avisos->campana((int) $p->id, 'info', "Tu compañero de grupo Nº {$num} ha solicitado una prolongación de jornada (".self::duracion($minutos).') el '.Fechas::corta($f).'.', "/prolongacion/{$id}", 'prolongacion');
                 if ($this->reglas->telegram()['notifyGrupoProlongacion']) {
-                    $this->avisos->telegram($p, "ℹ️ Prolongación de jornada en tu grupo\nNº {$num} · ".Fechas::conDia($f).' · '.self::duracion($minutos), 'prolongacion');
+                    $this->avisos->telegram($p, $this->avisos->texto('prolongacion.grupo', ['agente' => $num, 'fecha' => Fechas::conDia($f), 'duracion' => self::duracion($minutos)]), 'prolongacion');
                 }
             }
         }
@@ -306,8 +306,8 @@ class ProlongacionService
             'aprobada_en' => now(), 'aprobada_por_id' => $u->id, 'aplicada_en' => now(),
         ]));
         $this->avisos->campana($pid, 'info', 'Se te ha asignado una prolongación de jornada de '.self::duracion($minutos).' el '.Fechas::corta($f).'.', "/prolongacion/{$id}", 'prolongacion');
-        $this->avisos->telegram($p, "📌 Se te ha asignado una prolongación de jornada\n📅 ".Fechas::conDia($f).' · '.CuadranteMensual::labelTurno($turno)
-            ."\n⏱️ ".self::duracion($minutos)."\n📝 Motivo: {$motivo}\n➡️ Cuadrante → Prolongación de jornada", 'prolongacion');
+        $this->avisos->telegram($p, $this->avisos->texto('prolongacion.asignada', ['fecha' => Fechas::conDia($f), 'turno' => CuadranteMensual::labelTurno($turno),
+            'duracion' => self::duracion($minutos), 'motivo' => $motivo]), 'prolongacion');
 
         return $this->find($id);
     }
@@ -336,7 +336,7 @@ class ProlongacionService
         $s = $this->find($id);
         $this->avisos->campana((int) $s->solicitante_id, 'success', 'Tu prolongación de jornada del '.Fechas::corta($s->fecha).' ('.self::duracion((int) $s->minutos).') ha sido aprobada.', "/prolongacion/{$id}", 'prolongacion');
         if ((int) $u->id !== (int) $s->solicitante_id) {
-            $this->avisos->telegram(Policia::find($s->solicitante_id), "✅ Tu prolongación de jornada ha sido aprobada\n📅 ".Fechas::conDia($s->fecha).' · '.self::duracion((int) $s->minutos)."\n➡️ Cuadrante → Prolongación de jornada", 'prolongacion');
+            $this->avisos->telegram(Policia::find($s->solicitante_id), $this->avisos->texto('prolongacion.aprobada', ['fecha' => Fechas::conDia($s->fecha), 'duracion' => self::duracion((int) $s->minutos)]), 'prolongacion');
         }
 
         return $s;
@@ -357,7 +357,7 @@ class ProlongacionService
         $this->actualizar($u, $id, 'pendiente_aprobacion', ['estado' => 'rechazada', 'rechazada_en' => now(), 'rechazada_por_id' => $u->id, 'motivo_rechazo' => trim($motivo)]);
         $s = $this->find($id);
         $this->avisos->campana((int) $s->solicitante_id, 'warning', 'Tu prolongación de jornada del '.Fechas::corta($s->fecha).' ha sido rechazada. Motivo: '.trim($motivo), "/prolongacion/{$id}", 'prolongacion');
-        $this->avisos->telegram(Policia::find($s->solicitante_id), "❌ Tu prolongación de jornada ha sido rechazada\n📅 ".Fechas::conDia($s->fecha)."\nMotivo rechazo: ".trim($motivo)."\n➡️ Cuadrante → Prolongación de jornada", 'prolongacion');
+        $this->avisos->telegram(Policia::find($s->solicitante_id), $this->avisos->texto('prolongacion.rechazada', ['fecha' => Fechas::conDia($s->fecha), 'motivo_rechazo' => trim($motivo)]), 'prolongacion');
 
         return $s;
     }
@@ -380,7 +380,7 @@ class ProlongacionService
             }
         } else {
             $this->avisos->campana((int) $s->solicitante_id, 'warning', 'Tu prolongación de jornada del '.Fechas::corta($s->fecha).' ha sido cancelada.', "/prolongacion/{$id}", 'prolongacion');
-            $this->avisos->telegram(Policia::find($s->solicitante_id), "🚫 Tu prolongación de jornada ha sido cancelada\n📅 ".Fechas::conDia($s->fecha)."\nMotivo: ".trim($motivo), 'prolongacion');
+            $this->avisos->telegram(Policia::find($s->solicitante_id), $this->avisos->texto('prolongacion.cancelada', ['fecha' => Fechas::conDia($s->fecha), 'motivo_cancelacion' => trim($motivo)]), 'prolongacion');
         }
 
         return $s;

@@ -230,11 +230,12 @@ class TurnoMunicipalService
         });
         $t = $this->find($id);
         $this->avisos->campanaPlantel('info', "Turno extra actualizado ({$municipio}): ".Fechas::corta($ini).($fin !== $ini ? '–'.Fechas::corta($fin) : '')." · {$hi}–{$hf}.", "/turnos-extra/mun-{$id}", 'turnos-extra', (int) $u->id);
-        $this->avisos->grupo("✏️ Turno extra actualizado · {$municipio}\n📅 ".$this->fechas($t)."\n🕒 {$hi} – {$hf}\n👥 ".($plazas === null ? 'Sin límite de plazas' : "{$plazas} plaza".($plazas > 1 ? 's' : ''))."\n📝 {$detalle}\n➡️ Revisa Cuadrante → Turnos extra.");
+        $this->avisos->grupo($this->textos->render('extra_mun.actualizado.grupo', ['municipio' => $municipio, 'fechas' => $this->fechas($t), 'horario' => "{$hi} – {$hf}",
+            'plazas' => $plazas === null ? 'Sin límite de plazas' : "{$plazas} plaza".($plazas > 1 ? 's' : ''), 'detalle' => $detalle]));
         if ($antes) {
             foreach ($asignados as $i) {
                 $this->avisos->campana((int) $i->policia_id, 'info', "Han actualizado tu turno extra asignado en {$municipio}: ".Fechas::corta($ini)." {$hi}–{$hf}.", "/turnos-extra/mun-{$id}", 'turnos-extra');
-                $this->avisos->telegram(Policia::find($i->policia_id), "✏️ Han modificado tu turno extra asignado\n📍 {$municipio}\n📅 ".Fechas::conDia($ini)."\n🕒 {$hi} – {$hf}\nRevisa el nuevo horario en la app.\n➡️ Cuadrante → Turnos extra", 'turnos-extra');
+                $this->avisos->telegram(Policia::find($i->policia_id), $this->textos->render('extra_mun.modificado.asignado', ['municipio' => $municipio, 'fecha' => Fechas::conDia($ini), 'horario' => "{$hi} – {$hf}"]), 'turnos-extra');
             }
         }
     }
@@ -258,7 +259,7 @@ class TurnoMunicipalService
 
             return $t;
         });
-        $this->avisos->grupo("🔒 Convocatoria cerrada · {$t->municipio}\n📅 ".$this->fechas($t)."\n🕒 {$t->hora_inicio} – {$t->hora_fin}".($t->detalle ? "\n📝 {$t->detalle}" : '')."\nYa no se admiten más inscripciones.");
+        $this->avisos->grupo($this->textos->render('extra_mun.cerrado.grupo', ['municipio' => $t->municipio, 'fechas' => $this->fechas($t), 'horario' => "{$t->hora_inicio} – {$t->hora_fin}", 'detalle' => $t->detalle]));
     }
 
     private function snapshot(object $t, ?array $stats = null): array
@@ -441,13 +442,13 @@ class TurnoMunicipalService
     private function avisarAsignado(object $t, Policia $p, bool $urgencia): void
     {
         $this->avisos->campana((int) $p->id, 'success', ($urgencia ? 'Te han asignado por urgencia el turno extra en ' : 'Te han asignado el turno extra en otro municipio de ')."{$t->municipio} (".Fechas::corta($t->fecha_inicio).').', "/turnos-extra/mun-{$t->id}", 'turnos-extra');
-        $this->avisos->telegram($p, "✅ Te han asignado un turno extra\n📍 {$t->municipio}\n📅 ".Fechas::conDia($t->fecha_inicio)."\n🕒 {$t->hora_inicio} – {$t->hora_fin}\n➡️ Cuadrante → Turnos extra", 'turnos-extra');
+        $this->avisos->telegram($p, $this->textos->render('extra_mun.asignado', ['municipio' => $t->municipio, 'fecha' => Fechas::conDia($t->fecha_inicio), 'horario' => "{$t->hora_inicio} – {$t->hora_fin}"]), 'turnos-extra');
     }
 
     private function avisarCubierto(object $t, Collection $insc): void
     {
         $nums = $insc->where('estado', 'asignado')->map(fn ($i) => Policia::whereKey($i->policia_id)->value('numero_interno') ?: "#{$i->policia_id}")->implode(', ');
-        $this->avisos->grupo("✅ Turno extra cubierto · {$t->municipio}\n📅 ".$this->fechas($t)."\n🕒 {$t->hora_inicio} – {$t->hora_fin}\n👮 Asignados: {$nums}");
+        $this->avisos->grupo($this->textos->render('extra_mun.cubierto.grupo', ['municipio' => $t->municipio, 'fechas' => $this->fechas($t), 'horario' => "{$t->hora_inicio} – {$t->hora_fin}", 'asignados' => $nums]));
     }
 
     /** Convocatoria sin número de plazas: se da por cubierta a mano. */
@@ -501,7 +502,7 @@ class TurnoMunicipalService
         });
         if (! $propio && ($p = Policia::find($ins->policia_id))) {
             $this->avisos->campana((int) $p->id, 'warning', "Te han desasignado del turno extra en otro municipio de {$t->municipio} (".Fechas::corta($t->fecha_inicio).').', "/turnos-extra/mun-{$t->id}", 'turnos-extra');
-            $this->avisos->telegram($p, "↩️ Te han desasignado de un turno extra\n📍 {$t->municipio}\n📅 ".Fechas::conDia($t->fecha_inicio)."\n🕒 {$t->hora_inicio} – {$t->hora_fin}\n➡️ Cuadrante → Turnos extra", 'turnos-extra');
+            $this->avisos->telegram($p, $this->textos->render('extra_mun.desasignado', ['municipio' => $t->municipio, 'fecha' => Fechas::conDia($t->fecha_inicio), 'horario' => "{$t->hora_inicio} – {$t->hora_fin}"]), 'turnos-extra');
         }
         // No se vuelve a avisar a la plantilla: la plaza queda libre y el responsable decide si reanunciarla.
     }
@@ -546,6 +547,6 @@ class TurnoMunicipalService
         ComoUsuario::autorizado($u, fn () => DB::table(self::I)->where('id', $inscripcionId)->where('estado', 'inscrito')->update(['estado' => 'rechazado']));
         $t = $this->find((int) $ins->turno_municipal_id);
         $this->avisos->campana((int) $ins->policia_id, 'warning', "Tu inscripción al turno extra en otro municipio de {$t->municipio} ha sido rechazada.", "/turnos-extra/mun-{$t->id}", 'turnos-extra');
-        $this->avisos->telegram(Policia::find($ins->policia_id), "❌ Inscripción a turno extra rechazada\n📍 {$t->municipio}\n📅 ".$this->fechas($t)."\n🕒 {$t->hora_inicio} – {$t->hora_fin}\nTu inscripción no ha sido seleccionada.\n➡️ Cuadrante → Turnos extra", 'turnos-extra');
+        $this->avisos->telegram(Policia::find($ins->policia_id), $this->textos->render('extra_mun.rechazada', ['municipio' => $t->municipio, 'fechas' => $this->fechas($t), 'horario' => "{$t->hora_inicio} – {$t->hora_fin}"]), 'turnos-extra');
     }
 }

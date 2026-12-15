@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Policia;
+use App\Support\Ausencias;
 use App\Support\Avisos;
 use App\Support\ErrorNegocio;
 use App\Support\RegistroErrores;
@@ -16,6 +17,7 @@ use Throwable;
  *  Cambios de turno: cy|D|id|pid aceptar (compañero) · cy|S|id|pid aprobar (responsable)
  *    cn|…  pide confirmar el rechazo · cr|… rechaza · cb|… vuelve a los botones del principio.
  *  Turnos extra: y|L|vacante|pid apuntarse · n|L|… no apuntarse (M = otro municipio).
+ *  Vestuario / armamento (V / A): my|V|id|pid aprobar · mn|… pide confirmar el rechazo · mr|… rechaza · mb|… vuelve.
  *
  * Antes de actuar se relee la solicitud en la base y, si ya no está pendiente de esa persona, no se toca.
  * Después se vuelve a leer y solo se da por hecho lo que de verdad ha quedado guardado.
@@ -24,8 +26,11 @@ class TelegramBotService
 {
     private const PENDIENTE = ['D' => 'pendiente_destinatario', 'S' => 'pendiente_aprobaciones'];
 
+    /** Letra del botón ↔ tipo de material. */
+    private const MATERIAL = ['V' => 'vestuario', 'A' => 'armamento'];
+
     public function __construct(private CambioTurnoService $cambios, private TurnoExtraService $extras, private TurnoMunicipalService $municipales,
-        private Avisos $avisos, private Reglas $reglas) {}
+        private MaterialService $material, private Avisos $avisos, private Reglas $reglas) {}
 
     /**
      * Cualquier fallo inesperado también se cuenta en Telegram (si no, el botón se queda pensando)
@@ -55,7 +60,8 @@ class TelegramBotService
         $partes = explode('|', (string) $cq['data']);
         $esCambio = count($partes) === 4 && in_array($partes[0], ['cy', 'cn', 'cr', 'cb'], true) && isset(self::PENDIENTE[$partes[1]]);
         $esExtra = count($partes) === 4 && in_array($partes[0], ['y', 'n'], true) && in_array($partes[1], ['L', 'M'], true);
-        if (! $esCambio && ! $esExtra) {
+        $esMaterial = count($partes) === 4 && in_array($partes[0], ['my', 'mn', 'mr', 'mb'], true) && isset(self::MATERIAL[$partes[1]]);
+        if (! $esCambio && ! $esExtra && ! $esMaterial) {
             $this->responder($cq, 'Este botón todavía no funciona desde Telegram. Hazlo desde la app.', true);
 
             return;
@@ -72,6 +78,11 @@ class TelegramBotService
         Auth::setUser($p);
         if ($esExtra) {
             $this->turnoExtra($cq, $accion === 'y', $papel, $id, $p);
+
+            return;
+        }
+        if ($esMaterial) {
+            $this->material($cq, $accion, $papel, $id, $p);
 
             return;
         }
@@ -141,6 +152,69 @@ class TelegramBotService
         }
         $this->responder($cq, 'Rechazado.');
         $this->cerrar($cq, '❌ Rechazado desde Telegram · comprobado: '.$this->etiqueta($s).'.');
+    }
+
+    /** Botones de una petición de vestuario o armamento para el responsable. */
+    public static function tecladoMaterial(string $tipo, int $id, int $pid): array
+    {
+        $l = array_search($tipo, self::MATERIAL, true);
+
+        return ['inline_keyboard' => [[
+            ['text' => '✅ Aprobar', 'callback_data' => "my|{$l}|{$id}|{$pid}"],
+            ['text' => '❌ Rechazar', 'callback_data' => "mn|{$l}|{$id}|{$pid}"],
+        ]]];
+    }
+
+    /**
+     * Aprobar o rechazar una petición de material. Antes se mira en la base si sigue pendiente de esta persona
+     * (puede haberla cancelado quien la pidió); después se relee y solo se confirma lo guardado.
+     */
+    private function material(array $cq, string $accion, string $letra, int $id, Policia $p): void
+    {
+        $tipo = self::MATERIAL[$letra];
+        $s = $this->material->find($tipo, $id);
+        if (! $s || ! $this->material->puedeResolver($tipo, $s, $p)) {
+            $estado = $s ? mb_strtolower(Ausencias::ESTADOS[$s->estado][0] ?? $s->estado) : 'ya no existe';
+            $this->responder($cq, "Esta petición ya no está pendiente de ti ({$estado}). No se ha hecho nada.", true);
+            $this->cerrar($cq, "ℹ️ Ya no estaba pendiente de ti: {$estado}. No se ha hecho nada.");
+
+            return;
+        }
+        if ($accion === 'mn') {
+            $this->responder($cq, '¿Seguro que quieres rechazarla?');
+            $this->botones($cq, ['inline_keyboard' => [[
+                ['text' => '❌ Sí, rechazar', 'callback_data' => "mr|{$letra}|{$id}|{$p->id}"],
+                ['text' => '↩️ No, volver', 'callback_data' => "mb|{$letra}|{$id}|{$p->id}"],
+            ]]]);
+
+            return;
+        }
+        if ($accion === 'mb') {
+            $this->botones($cq, self::tecladoMaterial($tipo, $id, (int) $p->id));
+
+            return;
+        }
+        $aprobar = $accion === 'my';
+        try {
+            $this->material->resolver($tipo, $p, $id, $aprobar, $aprobar ? null : 'Rechazada desde Telegram.');
+        } catch (ErrorNegocio $e) {
+            $this->responder($cq, 'No se ha podido: '.$e->getMessage(), true);
+            $this->cerrar($cq, '⛔ No se ha podido: '.$e->getMessage());
+
+            return;
+        }
+        $s = $this->material->find($tipo, $id);
+        $hecho = $s && ($aprobar ? $s->estado === 'aprobada' && (int) $s->aprobada_por_id === (int) $p->id
+            : $s->estado === 'rechazada' && (int) $s->rechazada_por_id === (int) $p->id);
+        if (! $hecho) {
+            Log::warning('Telegram: resolver una petición de material no quedó guardado', ['tipo' => $tipo, 'id' => $id, 'agente' => $p->id, 'estado' => $s?->estado]);
+            $this->responder($cq, 'No se ha podido confirmar. Revísalo en la app.', true);
+            $this->cerrar($cq, '⚠️ No se ha podido confirmar. Revísalo en la app.');
+
+            return;
+        }
+        $this->responder($cq, $aprobar ? 'Aprobada.' : 'Rechazada.');
+        $this->cerrar($cq, ($aprobar ? '✅ Aprobada' : '❌ Rechazada').' desde Telegram · comprobado.');
     }
 
     /** Botones del anuncio de un turno extra. $origen: L (Sa Pobla) o M (otro municipio). */

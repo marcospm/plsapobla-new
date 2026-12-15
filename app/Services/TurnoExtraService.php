@@ -596,10 +596,10 @@ class TurnoExtraService
         $g = $res['g'];
         $label = CuadranteMensual::labelTurno($g['turno']);
         $this->avisos->campana($pid, 'success', ($manual ? 'Te han asignado por urgencia un turno extra: ' : 'Te han asignado un turno extra: ')."{$label} el ".Fechas::corta($g['fecha']).'.', "/turnos-extra/local-{$vacanteId}", 'turnos-extra');
-        $this->avisos->telegram($p, "✅ Te han asignado un turno extra\n📅 ".Fechas::conDia($g['fecha'])."\n🕒 {$label}\n➡️ Cuadrante → Turnos extra", 'turnos-extra');
+        $this->avisos->telegram($p, $this->textos->render('extra.asignado', ['fecha' => Fechas::conDia($g['fecha']), 'turno' => $label]), 'turnos-extra');
         if ($res['cubierto']) {
             $nums = $g['asignadas']->map(fn ($v) => self::num(Policia::find($v->policia_asignado_id) ?? (object) ['numero_interno' => null, 'username' => null, 'id' => $v->policia_asignado_id]))->implode(', ');
-            $this->avisos->grupo("✅ Turno extra cubierto · Sa Pobla\n📅 ".Fechas::conDia($g['fecha'])."\n🕒 {$label}\n👮 Asignados: {$nums}");
+            $this->avisos->grupo($this->textos->render('extra.cubierto.grupo', ['fecha' => Fechas::conDia($g['fecha']), 'turno' => $label, 'asignados' => $nums]));
         }
     }
 
@@ -685,7 +685,7 @@ class TurnoExtraService
         });
         $nums = $g['asignadas']->map(fn ($v) => self::num(Policia::find($v->policia_asignado_id)))->implode(', ');
         if ($nums !== '') {
-            $this->avisos->grupo("✅ Turno extra cubierto · Sa Pobla\n📅 ".Fechas::conDia($g['fecha'])."\n🕒 ".CuadranteMensual::labelTurno($g['turno'])."\n👮 Asignados: {$nums}");
+            $this->avisos->grupo($this->textos->render('extra.cubierto.grupo', ['fecha' => Fechas::conDia($g['fecha']), 'turno' => CuadranteMensual::labelTurno($g['turno']), 'asignados' => $nums]));
         }
     }
 
@@ -738,7 +738,7 @@ class TurnoExtraService
         $label = CuadranteMensual::labelTurno($g['turno']);
         if (! $propio && ($p = Policia::find($pid))) {
             $this->avisos->campana($pid, 'warning', "Te han desasignado del turno extra {$label} del ".Fechas::corta($g['fecha']).'.', '/turnos-extra', 'turnos-extra');
-            $this->avisos->telegram($p, "↩️ Te han desasignado de un turno extra\n📅 ".Fechas::conDia($g['fecha'])."\n🕒 {$label}\nEse servicio ya no figura en tu cuadrante.\n➡️ Cuadrante → Turnos extra", 'turnos-extra');
+            $this->avisos->telegram($p, $this->textos->render('extra.desasignado', ['fecha' => Fechas::conDia($g['fecha']), 'turno' => $label]), 'turnos-extra');
         }
         // No se vuelve a avisar a la plantilla: la plaza queda libre y el responsable decide si reanunciarla.
     }
@@ -780,10 +780,10 @@ class TurnoExtraService
         $label = CuadranteMensual::labelTurno($g['turno']);
         foreach ($g['asignadas'] as $v) {
             $this->avisos->campana((int) $v->policia_asignado_id, 'warning', "Se ha eliminado el turno extra {$label} del ".Fechas::corta($g['fecha']).' (estabas asignado).', '/turnos-extra', 'turnos-extra');
-            $this->avisos->telegram(Policia::find($v->policia_asignado_id), "↩️ Te han desasignado de un turno extra\n📅 ".Fechas::conDia($g['fecha'])."\n🕒 {$label}\nEse servicio ya no figura en tu cuadrante.\n➡️ Cuadrante → Turnos extra", 'turnos-extra');
+            $this->avisos->telegram(Policia::find($v->policia_asignado_id), $this->textos->render('extra.desasignado', ['fecha' => Fechas::conDia($g['fecha']), 'turno' => $label]), 'turnos-extra');
         }
         $this->avisos->campanaPlantel('warning', "Se ha eliminado el turno extra {$label} del ".Fechas::corta($g['fecha']).'.'.($g['asignadas']->count() ? " ({$g['asignadas']->count()} asignación(es) anulada(s))." : ''), '/turnos-extra', 'turnos-extra', (int) $u->id);
-        $this->avisos->grupo("🚫 Turno extra cancelado · Sa Pobla\n📅 ".Fechas::conDia($g['fecha'])."\n🕒 {$label}".($g['motivo'] ? "\n📝 {$g['motivo']}" : '')."\nLa convocatoria ha quedado anulada.");
+        $this->avisos->grupo($this->textos->render('extra.eliminado.grupo', ['fecha' => Fechas::conDia($g['fecha']), 'turno' => $label, 'motivo' => $g['motivo']]));
 
         return ['eliminadas' => $g['vacantes']->count(), 'desasignados' => $g['asignadas']->count()];
     }
@@ -862,11 +862,11 @@ class TurnoExtraService
         $label = CuadranteMensual::labelTurno($g['turno']);
         $plz = $g['sinLimite'] ? 'sin límite de plazas' : $g['plazasTotales'].' plaza'.($g['plazasTotales'] > 1 ? 's' : '');
         $this->avisos->campanaPlantel('info', "Turno extra actualizado: {$label} el ".Fechas::corta($g['fecha'])." ({$plz}).", "/turnos-extra/local-{$rep}", 'turnos-extra', (int) $u->id);
-        $this->avisos->grupo("✏️ Turno extra actualizado · Sa Pobla\n📅 ".Fechas::conDia($g['fecha'])."\n🕒 {$label}\n👥 ".ucfirst($plz)."\n📝 {$g['motivo']}\n➡️ Revisa Cuadrante → Turnos extra.");
+        $this->avisos->grupo($this->textos->render('extra.actualizado.grupo', ['fecha' => Fechas::conDia($g['fecha']), 'turno' => $label, 'plazas' => ucfirst($plz), 'motivo' => $g['motivo']]));
         if ($cambioHorario) {
             foreach ($g['asignadas'] as $v) {
                 $this->avisos->campana((int) $v->policia_asignado_id, 'info', 'Han actualizado tu turno extra asignado al '.Fechas::corta($g['fecha'])." ({$label}).", '/turnos-extra', 'turnos-extra');
-                $this->avisos->telegram(Policia::find($v->policia_asignado_id), "✏️ Han modificado tu turno extra asignado\n📅 ".Fechas::conDia($g['fecha'])."\n🕒 {$label}\nRevisa el nuevo horario en la app.\n➡️ Cuadrante → Turnos extra", 'turnos-extra');
+                $this->avisos->telegram(Policia::find($v->policia_asignado_id), $this->textos->render('extra.modificado.asignado', ['fecha' => Fechas::conDia($g['fecha']), 'turno' => $label]), 'turnos-extra');
             }
         }
 
@@ -959,7 +959,7 @@ class TurnoExtraService
             $antes = Fechas::conDia($fAntes).' · '.CuadranteMensual::labelTurno($tAntes);
             $desp = Fechas::conDia($fDesp).' · '.CuadranteMensual::labelTurno($tDesp);
             $this->avisos->campana((int) $p->id, 'info', 'Se ha intercambiado tu turno extra del '.Fechas::corta($fAntes).' por el del '.Fechas::corta($fDesp).' (Art. 13).', '/turnos-extra', 'turnos-extra');
-            $this->avisos->telegram($p, "🔄 Intercambio de turno extra (Art. 13)\nSe ha intercambiado tu servicio extraordinario.\n• Antes: {$antes}\n• Ahora: {$desp}\n➡️ Cuadrante → Turnos extra", 'turnos-extra');
+            $this->avisos->telegram($p, $this->textos->render('extra.intercambio', ['antes' => $antes, 'ahora' => $desp]), 'turnos-extra');
         }
     }
 

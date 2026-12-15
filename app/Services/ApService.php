@@ -107,17 +107,8 @@ class ApService extends AusenciaService
             $user,
             $id,
             "Nº {$num} solicita un AP el ".Fechas::corta($s->fecha).' ('.CuadranteMensual::labelTurno($s->turno).').',
-            implode("\n", array_filter([
-                '⏳ Nueva solicitud de AP pendiente',
-                "Agente: Nº {$num}",
-                '📅 '.Fechas::conDia($s->fecha),
-                '🕒 '.CuadranteMensual::labelTurno($s->turno),
-                $this->lineaMotivo($s),
-                'Pulsa ✅ Aprobar o ❌ Rechazar.',
-                'Si rechazas, el bot te pedirá escribir el motivo y confirmar.',
-            ])),
+            $this->avisos->texto('ap.pendiente', ['agente' => $num, 'fecha' => Fechas::conDia($s->fecha), 'turno' => CuadranteMensual::labelTurno($s->turno), 'motivo' => $s->motivo]),
             'ap',
-            'a',
         );
 
         return $this->find($id);
@@ -144,12 +135,7 @@ class ApService extends AusenciaService
         $this->avisos->campana((int) $s->solicitante_id, 'success',
             'Tu AP del '.Fechas::corta($fecha).' ('.CuadranteMensual::labelTurno($s->turno).') ha sido aprobada.', "/ap/{$id}", 'ap');
         if ((int) $user->id !== (int) $s->solicitante_id) {
-            $this->avisos->telegram($sol, implode("\n", array_filter([
-                '✅ Tu AP ha sido aprobada',
-                '📅 '.Fechas::conDia($fecha).' · '.CuadranteMensual::labelTurno($s->turno),
-                $this->lineaMotivo($s),
-                '➡️ Cuadrante → Solicitudes / AP',
-            ])), 'ap');
+            $this->avisos->telegram($sol, $this->avisos->texto('ap.aprobada', $this->datosTelegram($s)), 'ap');
         }
 
         return $s;
@@ -181,13 +167,7 @@ class ApService extends AusenciaService
 
         $this->avisos->campana((int) $s->solicitante_id, 'warning',
             'Tu solicitud de AP del '.Fechas::corta($fecha).' ha sido rechazada. Motivo: '.trim((string) $s->motivo_rechazo), "/ap/{$id}", 'ap');
-        $this->avisos->telegram(Policia::find($s->solicitante_id), implode("\n", array_filter([
-            '❌ Tu solicitud de AP ha sido rechazada',
-            '📅 '.Fechas::conDia($fecha).' · '.CuadranteMensual::labelTurno($s->turno),
-            $this->lineaMotivo($s),
-            $s->motivo_rechazo ? 'Motivo rechazo: '.trim($s->motivo_rechazo) : null,
-            '➡️ Cuadrante → Solicitudes / AP',
-        ])), 'ap');
+        $this->avisos->telegram(Policia::find($s->solicitante_id), $this->avisos->texto('ap.rechazada', $this->datosTelegram($s)), 'ap');
 
         return $s;
     }
@@ -205,21 +185,12 @@ class ApService extends AusenciaService
             app(TurnoExtraService::class)->retirarCoberturas($user, 'ap', (int) $s->solicitante_id, [[$fecha, (string) CuadranteMensual::normalizar($s->turno)]]);
         }
         $sol = Policia::find($s->solicitante_id);
-        $lineas = fn (string $titulo, bool $conAgente) => implode("\n", array_filter([
-            $titulo,
-            $conAgente ? 'Agente: Nº '.($sol?->numero_interno ?: $sol?->username) : null,
-            '📅 '.Fechas::conDia($fecha).' · '.CuadranteMensual::labelTurno($s->turno),
-            $this->lineaMotivo($s),
-            $s->motivo_cancelacion ? 'Motivo cancelación: '.trim($s->motivo_cancelacion) : null,
-            '➡️ Cuadrante → Solicitudes / AP',
-        ]));
-
         if ($porSolicitante) {
-            $this->avisos->telegramVarios($this->avisos->aprobadores((int) $s->solicitante_id), $lineas('🚫 AP cancelada por el agente', true), 'ap');
+            $this->avisos->telegramVarios($this->avisos->aprobadores((int) $s->solicitante_id), $this->avisos->texto('ap.cancelada_agente', $this->datosTelegram($s)), 'ap');
         } else {
             $this->avisos->campana((int) $s->solicitante_id, 'warning',
                 'Tu AP del '.Fechas::corta($fecha).' ha sido cancelada: '.$s->motivo_cancelacion, "/ap/{$id}", 'ap');
-            $this->avisos->telegram($sol, $lineas('🚫 Tu solicitud de AP ha sido cancelada', false), 'ap');
+            $this->avisos->telegram($sol, $this->avisos->texto('ap.cancelada', $this->datosTelegram($s)), 'ap');
         }
 
         return $s;

@@ -315,12 +315,7 @@ class VacacionesService extends AusenciaService
             $user,
             $id,
             "Nº {$num} solicita vacaciones ".$this->rango($s)." ({$dias}).",
-            implode("\n", [
-                '⏳ Nueva solicitud de vacaciones pendiente',
-                "Agente: Nº {$num}",
-                '📅 '.$this->rango($s)." ({$dias})",
-                '➡️ Cuadrante → Solicitudes / Vacaciones',
-            ]),
+            $this->avisos->texto('vacaciones.pendiente', ['dias' => $dias] + $this->datosTelegram($s)),
             'vacaciones',
         );
 
@@ -351,7 +346,7 @@ class VacacionesService extends AusenciaService
         $s = $this->find($id);
         $this->avisos->campana((int) $s->solicitante_id, 'success', 'Tus vacaciones '.$this->textoPeriodo($s).' han sido aprobadas.', "/vacaciones/{$id}", 'vacaciones');
         if ((int) $user->id !== (int) $s->solicitante_id) {
-            $this->avisos->telegram($sol, "✅ Tus vacaciones han sido aprobadas\n📅 ".$this->rango($s)."\n➡️ Cuadrante → Solicitudes / Vacaciones", 'vacaciones');
+            $this->avisos->telegram($sol, $this->avisos->texto('vacaciones.aprobada', $this->datosTelegram($s)), 'vacaciones');
         }
 
         return $s;
@@ -366,8 +361,7 @@ class VacacionesService extends AusenciaService
         $this->resolver($user, $id, 'rechazar', $motivo);
         $s = $this->find($id);
         $this->avisos->campana((int) $s->solicitante_id, 'warning', 'Tu solicitud de vacaciones '.$this->textoPeriodo($s).' ha sido rechazada. Motivo: '.trim((string) $s->motivo_rechazo), "/vacaciones/{$id}", 'vacaciones');
-        $this->avisos->telegram(Policia::find($s->solicitante_id), "❌ Tu solicitud de vacaciones ha sido rechazada\n📅 ".$this->rango($s)
-            ."\nMotivo rechazo: ".trim((string) $s->motivo_rechazo)."\n➡️ Cuadrante → Solicitudes / Vacaciones", 'vacaciones');
+        $this->avisos->telegram(Policia::find($s->solicitante_id), $this->avisos->texto('vacaciones.rechazada', $this->datosTelegram($s)), 'vacaciones');
 
         return $s;
     }
@@ -397,15 +391,11 @@ class VacacionesService extends AusenciaService
         }
         $s = $this->find($id);
         $sol = Policia::find($s->solicitante_id);
-        $motivoTxt = 'Motivo cancelación: '.trim((string) $s->motivo_cancelacion);
         if ($porSolicitante) {
-            $this->avisos->telegramVarios($this->avisos->aprobadores((int) $s->solicitante_id), implode("\n", [
-                '🚫 Vacaciones canceladas por el agente', 'Agente: Nº '.($sol?->numero_interno ?: $sol?->username),
-                '📅 '.$this->rango($s), $motivoTxt, '➡️ Cuadrante → Solicitudes / Vacaciones',
-            ]), 'vacaciones');
+            $this->avisos->telegramVarios($this->avisos->aprobadores((int) $s->solicitante_id), $this->avisos->texto('vacaciones.cancelada_agente', $this->datosTelegram($s)), 'vacaciones');
         } else {
             $this->avisos->campana((int) $s->solicitante_id, 'warning', 'Tu solicitud de vacaciones '.$this->textoPeriodo($s).' ha sido cancelada: '.$s->motivo_cancelacion, "/vacaciones/{$id}", 'vacaciones');
-            $this->avisos->telegram($sol, "🚫 Tu solicitud de vacaciones ha sido cancelada\n📅 ".$this->rango($s)."\n{$motivoTxt}\n➡️ Cuadrante → Solicitudes / Vacaciones", 'vacaciones');
+            $this->avisos->telegram($sol, $this->avisos->texto('vacaciones.cancelada', $this->datosTelegram($s)), 'vacaciones');
         }
 
         return $s;

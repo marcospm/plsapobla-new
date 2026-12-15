@@ -3,6 +3,7 @@
 namespace Tests\E2E;
 
 use App\Mail\NuevaSugerencia;
+use App\Services\MaterialService;
 use App\Services\TurnoExtraService;
 use App\Support\AppState;
 use App\Support\Ausencias;
@@ -224,6 +225,66 @@ class TelegramYCorreoTest extends E2ETestCase
         $this->rechazado(self::DEST, "/turnos-extra/mun-{$m->id}/desapuntarse");
         $this->rechazado(self::DEST, "/turnos-extra/mun-{$m->id}/desasignar", ['inscripcion_id' => $ins]);
         $this->assertSame('asignado', DB::table('turnos_municipales_inscripciones')->where('id', $ins)->value('estado'));
+    }
+
+    public function test_peticion_de_vestuario_por_telegram_aprobar_y_cancelar_avisando_al_responsable(): void
+    {
+        $this->guardarReglas(['vestuario' => ['destinatariosIds' => [self::DEST]]]);
+        $cat = array_key_first(app(MaterialService::class)->catalogo('vestuario'));
+        $pedir = function (int $dia) use ($cat) {
+            $this->ok(self::SOL, '/vestuario', ['fecha' => $this->dia($dia), 'lineas' => [['articulo' => $cat, 'cantidad' => 2, 'talla' => 'L', 'detalle' => 'Polo']], 'observaciones' => 'Para verano', 'firma' => 1]);
+
+            return $this->ultimo('app_solicitudes_vestuario');
+        };
+
+        // Nueva petición: el responsable la recibe con botones.
+        $this->nuevoFake();
+        $v = $pedir(20);
+        $m = $this->mensajeA('6006');
+        $this->assertStringContainsString('📦 Nueva petición de vestuario', $m['text']);
+        $this->assertStringContainsString('• 2 × ', $m['text']);
+        $this->assertStringContainsString('📝 Observaciones: Para verano', $m['text']);
+        $this->assertStringContainsString("my|V|{$v->id}|".self::DEST, $m['reply_markup']);
+
+        // Rechazar pide confirmación y no toca nada; Aprobar se guarda y se comprueba.
+        $this->nuevoFake();
+        $this->pulsar("mn|V|{$v->id}|".self::DEST)->assertOk();
+        $this->assertSame('pendiente_aprobacion', DB::table('app_solicitudes_vestuario')->where('id', $v->id)->value('estado'));
+        $this->nuevoFake();
+        $this->pulsar("my|V|{$v->id}|".self::DEST)->assertOk();
+        $this->assertSame('aprobada', DB::table('app_solicitudes_vestuario')->where('id', $v->id)->value('estado'));
+        $this->assertStringContainsString('Aprobada desde Telegram · comprobado', collect($this->llamadasTelegram())->firstWhere('metodo', 'editMessageText')['datos']['text']);
+        $this->assertStringContainsString('✅ Tu petición de vestuario ha sido aprobada', $this->mensajeA('4004')['text']);
+
+        // Quien la pide la cancela: el responsable lo recibe en la app y en Telegram.
+        $v2 = $pedir(21);
+        $this->como(self::SOL)->get("/vestuario/{$v2->id}")->assertSee('Cancelar petición');
+        $this->nuevoFake();
+        $this->ok(self::SOL, "/vestuario/{$v2->id}/cancelar");
+        $this->assertSame('cancelada', DB::table('app_solicitudes_vestuario')->where('id', $v2->id)->value('estado'));
+        $this->assertStringContainsString('🚫 Petición de vestuario anulada', $this->mensajeA('6006')['text']);
+        $this->assertStringContainsString('la ha cancelado', $this->mensajeA('6006')['text']);
+        $this->assertTrue(DB::table('app_notificaciones')->where('user_id', self::DEST)->where('message', 'like', '%ha cancelado la petición de vestuario%')->exists());
+
+        // El botón de la petición ya cancelada no hace nada.
+        $this->nuevoFake();
+        $this->pulsar("my|V|{$v2->id}|".self::DEST)->assertOk();
+        $this->assertSame('cancelada', DB::table('app_solicitudes_vestuario')->where('id', $v2->id)->value('estado'));
+        $this->assertStringContainsString('Ya no estaba pendiente de ti: cancelada', collect($this->llamadasTelegram())->firstWhere('metodo', 'editMessageText')['datos']['text']);
+    }
+
+    public function test_todos_los_textos_de_telegram_se_pueden_editar_y_usan_marcadores_conocidos(): void
+    {
+        $html = $this->como(1)->get('/configuraciones')->assertOk()->getContent();
+        foreach (PlantillasTelegram::CATALOGO as $clave => $tpl) {
+            $this->assertStringContainsString('name="tpl['.$clave.']"', $html, "Falta el texto {$clave} en Configuraciones");
+            $this->assertSame([], PlantillasTelegram::marcadoresDesconocidos($clave, $tpl['texto']), "Marcador sin describir en {$clave}");
+        }
+        $codigo = collect(glob(app_path('{Services,Support,Http/Controllers}/*.php'), GLOB_BRACE))->map(fn ($f) => file_get_contents($f))->implode("\n");
+        preg_match_all("/(?:texto|render)\('([a-z_.]+)'/", $codigo, $m);
+        foreach (array_unique($m[1]) as $clave) {
+            $this->assertArrayHasKey($clave, PlantillasTelegram::CATALOGO, "El código usa el texto {$clave}, que no está en el catálogo");
+        }
     }
 
     public function test_con_telegram_caido_la_app_funciona_igual(): void

@@ -117,12 +117,40 @@ class MaterialService
             return $id;
         });
         $num = $u->etiqueta();
+        $s = $this->cargar($tipo, $id);
+        $texto = $this->avisos->texto('material.nueva', self::datosTelegram($tipo, $s) + ['agente' => $num, 'observaciones' => $s->observaciones]);
         foreach ($this->responsables($tipo)->reject(fn ($p) => (int) $p->id === (int) $u->id) as $r) {
             $this->avisos->campana((int) $r->id, 'info', "Nueva petición de {$c['nombre']} de Nº {$num} (".Fechas::corta($fecha).').', "/{$tipo}/{$id}", $tipo);
-            $this->avisos->telegram($r, "📦 Nueva petición de {$c['nombre']}\nAgente: Nº {$num}\n📅 ".Fechas::conDia($fecha)."\n".collect($lineas)->map(fn ($l) => "• {$l['cantidad']} × {$l['label']}".($l['talla'] ? " ({$l['talla']})" : '').($l['detalle'] ? " – {$l['detalle']}" : ''))->implode("\n")."\n➡️ Cuadrante → ".ucfirst($c['nombre']), $tipo);
+            $this->avisos->telegram($r, $texto, $tipo, TelegramBotService::tecladoMaterial($tipo, $id, (int) $r->id));
         }
 
         return $id;
+    }
+
+    /**
+     * Datos comunes de los textos de Telegram de una petición.
+     *
+     * @return array{material: string, seccion: string, fecha: string, articulos: string}
+     */
+    private static function datosTelegram(string $tipo, object $s): array
+    {
+        return [
+            'material' => self::cfg($tipo)['nombre'], 'seccion' => ucfirst(self::cfg($tipo)['nombre']), 'fecha' => Fechas::conDia(substr((string) $s->fecha, 0, 10)),
+            'articulos' => collect(self::lineas($s))->map(fn ($l) => "• {$l['cantidad']} × {$l['label']}".(! empty($l['talla']) ? " ({$l['talla']})" : '').(! empty($l['detalle']) ? " – {$l['detalle']}" : ''))->implode("\n"),
+        ];
+    }
+
+    /** La petición tal como está ahora en la base (para el bot de Telegram). */
+    public function find(string $tipo, int $id): ?object
+    {
+        return DB::table(self::cfg($tipo)['tabla'])->where('id', $id)->first();
+    }
+
+    /** ¿Puede esta persona aprobar o rechazar ahora esta petición? */
+    public function puedeResolver(string $tipo, object $s, Policia $u): bool
+    {
+        return $s->estado === 'pendiente_aprobacion' && $this->esResponsable($tipo, $u)
+            && ! ((int) $s->solicitante_id === (int) $u->id && $this->responsables($tipo)->contains(fn ($p) => (int) $p->id !== (int) $u->id));
     }
 
     private function cargar(string $tipo, int $id): object
@@ -153,7 +181,8 @@ class MaterialService
             || throw new ErrorNegocio('La solicitud ha cambiado mientras tanto. Recarga la página.');
         $txt = $aprobar ? 'aprobada' : 'rechazada';
         $this->avisos->campana((int) $s->solicitante_id, $aprobar ? 'success' : 'warning', "Tu petición de {$c['nombre']} del ".Fechas::corta($s->fecha)." ha sido {$txt}.".($aprobar ? '' : ' Motivo: '.trim((string) $motivo)), "/{$tipo}/{$id}", $tipo);
-        $this->avisos->telegram(Policia::find($s->solicitante_id), ($aprobar ? '✅' : '❌')." Tu petición de {$c['nombre']} ha sido {$txt}\n📅 ".Fechas::conDia($s->fecha).($aprobar ? '' : "\nMotivo: ".trim($motivo))."\n➡️ Cuadrante → ".ucfirst($c['nombre']), $tipo);
+        $this->avisos->telegram(Policia::find($s->solicitante_id), $this->avisos->texto($aprobar ? 'material.aprobada' : 'material.rechazada',
+            self::datosTelegram($tipo, $s) + ['motivo_rechazo' => trim((string) $motivo)]), $tipo);
     }
 
     public function cancelar(string $tipo, Policia $u, int $id): void
@@ -169,12 +198,17 @@ class MaterialService
         } elseif (! $pendiente || (! $suya && ! $u->isAdmin())) {
             throw new ErrorNegocio('Solo se puede eliminar una petición que todavía está solicitada.');
         }
-        ComoUsuario::autorizado($u, fn () => DB::table($c['tabla'])->where('id', $id)->where('estado', $s->estado)->update(['estado' => 'cancelada']));
+        ComoUsuario::autorizado($u, fn () => DB::table($c['tabla'])->where('id', $id)->where('estado', $s->estado)->update(['estado' => 'cancelada']))
+            || throw new ErrorNegocio('La solicitud ha cambiado mientras tanto. Recarga la página.');
+        $deshecha = $s->estado === 'aprobada';
+        $datos = self::datosTelegram($tipo, $s) + ['quien' => $u->etiqueta(), 'agente' => Policia::find($s->solicitante_id)?->etiqueta() ?? (string) $s->solicitante_id];
         if ((int) $s->solicitante_id !== (int) $u->id) {
-            $this->avisos->campana((int) $s->solicitante_id, 'warning', 'Tu petición de '.$c['nombre'].' del '.Fechas::corta($s->fecha).' ha sido '.($s->estado === 'aprobada' ? 'deshecha' : 'eliminada').'.', "/{$tipo}/{$id}", $tipo);
+            $this->avisos->campana((int) $s->solicitante_id, 'warning', 'Tu petición de '.$c['nombre'].' del '.Fechas::corta($s->fecha).' ha sido '.($deshecha ? 'deshecha' : 'cancelada').'.', "/{$tipo}/{$id}", $tipo);
+            $this->avisos->telegram(Policia::find($s->solicitante_id), $this->avisos->texto('material.cancelada.agente', $datos + ['como' => $deshecha ? 'deshecha' : 'cancelada']), $tipo);
         }
         foreach ($this->responsables($tipo)->reject(fn ($p) => (int) $p->id === (int) $u->id) as $r) {
-            $this->avisos->campana((int) $r->id, 'warning', 'Nº '.$u->etiqueta().' ha '.($s->estado === 'aprobada' ? 'deshecho' : 'eliminado')." la petición de {$c['nombre']} del ".Fechas::corta($s->fecha).'.', "/{$tipo}/{$id}", $tipo);
+            $this->avisos->campana((int) $r->id, 'warning', 'Nº '.$u->etiqueta().' ha '.($deshecha ? 'deshecho' : 'cancelado')." la petición de {$c['nombre']} del ".Fechas::corta($s->fecha).'.', "/{$tipo}/{$id}", $tipo);
+            $this->avisos->telegram($r, $this->avisos->texto('material.cancelada.responsable', $datos + ['como' => $deshecha ? 'deshecho' : 'cancelado']), $tipo);
         }
     }
 }
