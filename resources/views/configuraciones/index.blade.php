@@ -312,9 +312,9 @@
 
                     <div class="card cfg-card" data-cfg-card>
                         <div class="card-body">
-                            <h3 class="cfg-card-titulo">Informe de fin de semana (Telegram)</h3>
-                            <p class="form-help">Quién recibe el PDF del comunicado. Al pulsar «Enviar por Telegram» salen preseleccionados (solo les llega si tienen Telegram vinculado).</p>
-                            @include('configuraciones._personas', ['ruta' => 'informeFinDeSemana.destinatariosTelegramIds', 'label' => 'Destinatarios del PDF', 'lista' => $agentes, 'extra' => fn ($p) => $R::chatId($p->telegram_chat_id) ? '' : ' · sin Telegram'])
+                            <h3 class="cfg-card-titulo">Informe semanal</h3>
+                            <p class="form-help">Quién recibe el informe semanal. Cuando quien lo hace pulsa «Notificar», les llega el aviso en la app y, si Telegram está activado y lo tienen vinculado, también por Telegram. Al «Enviar por Telegram» el PDF salen preseleccionados.</p>
+                            @include('configuraciones._personas', ['ruta' => 'informeFinDeSemana.destinatariosTelegramIds', 'label' => 'Destinatarios del informe semanal', 'lista' => $agentes, 'extra' => fn ($p) => $R::chatId($p->telegram_chat_id) ? '' : ' · sin Telegram'])
                         </div>
                     </div>
                 </section>

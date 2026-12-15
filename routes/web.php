@@ -239,6 +239,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/{id}/importar', 'importar')->whereNumber('id')->name('importar');
         Route::get('/{id}/word', 'word')->whereNumber('id')->name('word');
         Route::post('/{id}/telegram', 'telegram')->whereNumber('id')->name('telegram');
+        Route::post('/{id}/notificar', 'notificar')->whereNumber('id')->name('notificar');
         Route::post('/{id}/eliminar', 'destroy')->whereNumber('id')->name('destroy');
     });
 

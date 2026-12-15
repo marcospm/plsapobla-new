@@ -61,6 +61,8 @@ class InformeFdsController extends Controller
 
         return view('informes-fds.edit', ['i' => $i, 'doc' => S::documento($i), 'turnos' => S::normalizar($i->turnos), 'rango' => S::rango(substr($i->fecha_viernes, 0, 10)),
             'plantel' => $this->plantel(), 'L' => S::I18N[$i->idioma === 'es' ? 'es' : 'ca'], 'puedeEliminar' => $this->svc->puedeEliminar($i, $request->user()),
+            'puedeNotificar' => $this->svc->puedeNotificar($i, $request->user()), 'destinatarios' => $this->svc->destinatarios(),
+            'notificadoPor' => $i->notificado_por_id ? Policia::find($i->notificado_por_id) : null,
             'telegram' => $tg['enabled'] && $tg['botToken'] !== '', 'destTg' => array_map('intval', (array) (app(AppState::class)->rules()['informeFinDeSemana']['destinatariosTelegramIds'] ?? [])), 'nums' => Policia::pluck('numero_interno', 'id')]);
     }
 
@@ -123,6 +125,14 @@ class InformeFdsController extends Controller
         }
 
         return back()->with('status', "PDF enviado a {$ok} destinatario(s).".($fallos ? ' Sin enviar: '.implode(', ', $fallos).'.' : ''));
+    }
+
+    /** Avisa a los destinatarios del informe semanal (app y, de apoyo, Telegram). */
+    public function notificar(Request $request, int $id)
+    {
+        $n = $this->svc->notificar($request->user(), $id);
+
+        return redirect()->route('informes-fds.edit', $id)->with('status', "Informe notificado a {$n} persona(s) en la app".(app(Avisos::class)->telegramActivo() ? ' y por Telegram.' : '.'));
     }
 
     public function destroy(Request $request, int $id)

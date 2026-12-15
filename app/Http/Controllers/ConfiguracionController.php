@@ -53,7 +53,7 @@ class ConfiguracionController extends Controller
         'cuadrante.ajustadoresIds' => 'Pueden ajustar días del cuadrante a mano (además del admin)',
         'ordenesServicio.gestoresIds' => 'Gestionan órdenes de servicio',
         'sugerencias.destinatariosIds' => 'Reciben las sugerencias del buzón',
-        'informeFinDeSemana.destinatariosTelegramIds' => 'Reciben por Telegram el informe semanal',
+        'informeFinDeSemana.destinatariosTelegramIds' => 'Reciben el aviso del informe semanal (app y Telegram)',
         'vestuario.destinatariosIds' => 'Reciben las peticiones de vestuario',
         'armamento.destinatariosIds' => 'Reciben las peticiones de armamento',
     ];

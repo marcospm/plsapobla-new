@@ -88,6 +88,24 @@
         </div>
 
         <div>
+            @if ($puedeNotificar)
+                <div class="card mb-3"><div class="card-body d-flex gap-2" style="flex-wrap:wrap;align-items:center;justify-content:space-between">
+                    <div>
+                        <strong>¿Has terminado el informe?</strong>
+                        <p class="form-help" style="margin:.2rem 0 0">
+                            @if ($destinatarios->isEmpty())
+                                Nadie configurado para recibirlo (Configuraciones → Informe semanal).
+                            @else
+                                Avisa a {{ $destinatarios->map(fn ($p) => 'Nº '.($p->numero_interno ?: $p->username))->implode(', ') }} en la app{{ $telegram ? ' y por Telegram' : '' }}.
+                            @endif
+                            @if ($i->notificado_en)<br>Ya notificado el {{ (new DateTimeImmutable($i->notificado_en))->setTimezone(\App\Support\Fechas::tz())->format('d/m/Y H:i') }}{{ $notificadoPor ? ' por Nº '.($notificadoPor->numero_interno ?: $notificadoPor->username) : '' }}.@endif
+                        </p>
+                    </div>
+                    <form method="POST" action="{{ route('informes-fds.notificar', $i->id) }}" id="fds-notificar">@csrf
+                        <button class="btn btn-primary" type="submit" @disabled($destinatarios->isEmpty())>{{ $i->notificado_en ? 'Notificar otra vez' : 'Notificar' }}</button>
+                    </form>
+                </div></div>
+            @endif
             <div class="fds-toolbar d-flex gap-2 mb-2" style="flex-wrap:wrap">
                 <button type="button" class="btn btn-primary" id="fds-pdf">Descargar PDF</button>
                 <a class="btn btn-secondary" href="{{ route('informes-fds.word', $i->id) }}">Word</a>
@@ -167,6 +185,13 @@
     form.addEventListener('input', pintar); form.addEventListener('change', pintar);
     var archivo = @json($doc['archivo'] . '.pdf');
     var sucio = false; form.addEventListener('input', function () { sucio = true; });
+    var notificar = document.getElementById('fds-notificar');
+    if (notificar) {
+        notificar.addEventListener('submit', function (e) {
+            if (sucio) { e.preventDefault(); aviso('Guarda antes de notificar: los destinatarios verán lo guardado.', false); return; }
+            if (!confirm('¿Avisar a los destinatarios de que el informe está listo?')) { e.preventDefault(); }
+        });
+    }
     function pdf() {
         if (typeof window.html2pdf !== 'function') return Promise.reject(new Error('No está cargado el generador de PDF. Recarga la página.'));
         return window.html2pdf().set({ margin: [18, 16, 20, 16], filename: archivo, image: { type: 'jpeg', quality: 0.98 }, html2canvas: { scale: 2, backgroundColor: '#ffffff' }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }, pagebreak: { mode: ['css', 'legacy'], avoid: ['.fds-preview-bloque'] } })

@@ -273,6 +273,35 @@ class TelegramYCorreoTest extends E2ETestCase
         $this->assertStringContainsString('Ya no estaba pendiente de ti: cancelada', collect($this->llamadasTelegram())->firstWhere('metodo', 'editMessageText')['datos']['text']);
     }
 
+    public function test_quien_hace_el_informe_semanal_lo_notifica_en_la_app_y_por_telegram(): void
+    {
+        $this->guardarReglas(['informeFinDeSemana' => ['destinatariosTelegramIds' => [self::DEST]]]);
+        $this->ok(self::SOL, '/informes-fin-de-semana', ['fecha_ref' => $this->dia(-21), 'idioma' => 'es']);
+        $i = $this->ultimo('app_informes_fin_de_semana');
+        $url = "/informes-fin-de-semana/{$i->id}";
+        $this->como(self::SOL)->get($url)->assertOk()->assertSee('¿Has terminado el informe?')->assertSee('id="fds-notificar"', false);
+        $this->como(3)->get($url)->assertOk()->assertDontSee('id="fds-notificar"', false);
+        $this->rechazado(3, "{$url}/notificar");
+
+        $this->nuevoFake();
+        $this->ok(self::SOL, "{$url}/notificar");
+        $this->assertTrue(DB::table('app_notificaciones')->where('user_id', self::DEST)->where('message', 'like', '%ha terminado el informe semanal%')->exists(), 'Aviso en la app');
+        $m = $this->mensajeA('6006');
+        $this->assertStringContainsString('📑 Informe semanal listo', $m['text']);
+        $this->assertStringContainsString('Abrir el informe', $m['reply_markup']);
+        $this->assertNotNull(DB::table('app_informes_fin_de_semana')->where('id', $i->id)->value('notificado_en'));
+        $this->como(self::SOL)->get($url)->assertSee('Ya notificado el')->assertSee('Notificar otra vez');
+
+        // Con Telegram apagado el aviso en la app sigue llegando.
+        $this->guardarReglas(['telegram' => ['enabled' => false]]);
+        DB::table('app_notificaciones')->where('user_id', self::DEST)->delete();
+        $this->nuevoFake();
+        $this->ok(self::SOL, "{$url}/notificar");
+        $this->assertTrue(DB::table('app_notificaciones')->where('user_id', self::DEST)->where('message', 'like', '%ha terminado el informe semanal%')->exists());
+        $this->assertSame([], collect($this->llamadasTelegram())->where('metodo', 'sendMessage')->all());
+        $this->ok(1, "{$url}/eliminar");
+    }
+
     public function test_todos_los_textos_de_telegram_se_pueden_editar_y_usan_marcadores_conocidos(): void
     {
         $html = $this->como(1)->get('/configuraciones')->assertOk()->getContent();

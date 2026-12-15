@@ -3,12 +3,15 @@
 namespace App\Services;
 
 use App\Models\Policia;
+use App\Support\AppState;
 use App\Support\Ausencias;
+use App\Support\Avisos;
 use App\Support\Bloqueo;
 use App\Support\ComoUsuario;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
 use DateTimeImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -202,6 +205,59 @@ class InformeFdsService
     public function puedeEliminar(object $i, Policia $u): bool
     {
         return $u->isAdmin() || $u->isSupervisor() || (int) $i->creado_por_id === (int) $u->id;
+    }
+
+    /** Quien lo hizo (lo creó o figura como redactor), o un mando, avisa de que está listo. */
+    public function puedeNotificar(object $i, Policia $u): bool
+    {
+        return $this->puedeEliminar($i, $u) || (int) $i->redactor_id === (int) $u->id;
+    }
+
+    /**
+     * Destinatarios del aviso del informe semanal (Configuraciones), activos.
+     *
+     * @return Collection<int, Policia>
+     */
+    public function destinatarios(): Collection
+    {
+        $ids = array_map('intval', (array) (app(AppState::class)->rules()['informeFinDeSemana']['destinatariosTelegramIds'] ?? []));
+
+        return Policia::query()->whereIn('id', $ids)->get()->filter(fn ($p) => ! $p->eliminado && (bool) $p->activo)->values();
+    }
+
+    /**
+     * Avisa a los destinatarios de Configuraciones de que el informe está hecho: en la app siempre
+     * (lo principal) y por Telegram si está activado (apoyo: un fallo ahí no afecta a nada).
+     *
+     * @return int a cuántos se ha avisado en la app
+     */
+    public function notificar(Policia $u, int $id): int
+    {
+        $i = $this->find($id) ?? throw new ErrorNegocio('Informe de fin de semana no encontrado.');
+        if (! $this->puedeNotificar($i, $u)) {
+            throw new ErrorNegocio('Solo quien ha hecho el informe o un mando puede notificarlo.');
+        }
+        $dest = $this->destinatarios()->reject(fn ($p) => (int) $p->id === (int) $u->id);
+        if ($dest->isEmpty()) {
+            throw new ErrorNegocio('No hay nadie configurado para recibir el informe semanal (Configuraciones → Informe semanal). No se ha avisado a nadie.');
+        }
+        ComoUsuario::autorizado($u, fn () => DB::table(self::TABLA)->where('id', $id)->update(['notificado_en' => now(), 'notificado_por_id' => $u->id]));
+
+        $doc = self::documento($i);
+        $periodo = $doc['f1'].' – '.$doc['f2'];
+        $avisos = app(Avisos::class);
+        foreach ($dest as $p) {
+            $avisos->campana((int) $p->id, 'info', "Nº {$u->etiqueta()} ha terminado el informe semanal ({$periodo}).", "/informes-fin-de-semana/{$id}", 'informes-fds');
+        }
+        if ($avisos->telegramActivo()) {
+            $avisos->sinFallar('informe semanal', function () use ($avisos, $dest, $u, $doc, $periodo, $i, $id) {
+                $texto = $avisos->texto('informe.notificado', ['quien' => $u->etiqueta(), 'titulo' => $doc['titulo'], 'periodo' => $periodo, 'nombre' => $i->nombre]);
+                $teclado = ['inline_keyboard' => [[['text' => '📄 Abrir el informe', 'url' => route('informes-fds.edit', $id)]]]];
+                $avisos->telegramMasivo($dest->map(fn ($p) => [$p, $texto, $teclado])->all(), 'informes-fds');
+            });
+        }
+
+        return $dest->count();
     }
 
     public function eliminar(Policia $u, int $id): void
