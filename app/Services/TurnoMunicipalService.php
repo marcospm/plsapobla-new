@@ -9,6 +9,7 @@ use App\Support\ComoUsuario;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
 use App\Support\Jornada;
+use App\Support\PlantillasTelegram;
 use App\Support\Prioridad;
 use DateTimeImmutable;
 use Illuminate\Support\Collection;
@@ -25,7 +26,7 @@ class TurnoMunicipalService
 
     public const I = 'turnos_municipales_inscripciones';
 
-    public function __construct(private TurnoExtraService $local, private Avisos $avisos) {}
+    public function __construct(private TurnoExtraService $local, private Avisos $avisos, private PlantillasTelegram $textos) {}
 
     public function puedeCrear(?Policia $u): bool
     {
@@ -168,20 +169,22 @@ class TurnoMunicipalService
         foreach ($plantel as $p) {
             $this->avisos->campana((int) $p->id, $urg ? 'warning' : 'info', "{$base} Tu turno ese día: ".TurnoExtraService::resumenDia((int) $p->id, $f).'. '.($urg ? 'Se necesita cobertura lo antes posible. Apúntate si puedes.' : 'Apúntate si puedes cubrirlo.'), "/turnos-extra/mun-{$t->id}", 'turnos-extra');
         }
-        $lineas = [($urg ? '🚨 URGENTE · ' : '📢 ').($reabierto ? 'Plaza libre · ' : 'Nuevo turno extra · ').$t->municipio];
-        if ($urg) {
-            $lineas[] = '⚠️ Cobertura urgente: se necesita respuesta lo antes posible.';
-        }
-        array_push($lineas, '📅 '.$this->fechas($t), "🕒 {$t->hora_inicio} – {$t->hora_fin}", '👥 '.ucfirst($plz));
-        if ($t->detalle) {
-            $lineas[] = "📝 {$t->detalle}";
-        }
-        if ($t->inscripcion_hasta) {
-            $lineas[] = '⏳ Apúntate hasta: '.(new DateTimeImmutable($t->inscripcion_hasta))->setTimezone(Fechas::tz())->format('d/m/Y H:i');
-        }
-        $this->avisos->grupo(implode("\n", [...$lineas, '➡️ Entra en Cuadrante → Turnos extra para apuntarte.']));
-        $this->avisos->telegramMasivo($plantel->map(fn ($p) => [$p, implode("\n", [...$lineas, '📋 Tu turno ese día: '.TurnoExtraService::resumenDia((int) $p->id, $f), 'Pulsa un botón para apuntarte o declinar:']),
-            ['inline_keyboard' => [[['text' => '✅ Apuntarse', 'callback_data' => "y|M|{$t->id}|{$p->id}"], ['text' => '❌ No apuntarse', 'callback_data' => "n|M|{$t->id}|{$p->id}"]]]]])->all(), 'turnos-extra', true);
+        $comun = [
+            'aviso' => $urg ? 'URGENTE · Nuevo turno extra' : ($reabierto ? 'Plaza libre' : 'Nuevo turno extra'), 'municipio' => $t->municipio,
+            'urgente' => $urg ? '⚠️ Cobertura urgente: se necesita respuesta lo antes posible.' : '',
+            'fechas' => $this->fechas($t), 'horario' => "{$t->hora_inicio} – {$t->hora_fin}", 'plazas' => ucfirst($plz), 'detalle' => $t->detalle,
+            'limite' => $t->inscripcion_hasta ? (new DateTimeImmutable($t->inscripcion_hasta))->setTimezone(Fechas::tz())->format('d/m/Y H:i') : '',
+        ];
+        $this->avisos->grupo($this->textos->render('extra_mun.nuevo.grupo', $comun));
+        // A todos: quien puede apuntarse recibe los botones; quien no, la razón (la misma que ve en la web).
+        $this->avisos->telegramMasivo($plantel->map(function ($p) use ($comun, $t, $f) {
+            $vars = $comun + ['tu_turno' => TurnoExtraService::resumenDia((int) $p->id, $f)];
+            if ($motivo = $this->motivoNoPuedeApuntarse($t, $p)) {
+                return [$p, $this->textos->render('extra_mun.nuevo.no_puede', $vars + ['razon' => rtrim(preg_replace('/^No puedes apuntarte a este turno extra:\s*/u', '', $motivo), '.')]), null];
+            }
+
+            return [$p, $this->textos->render('extra_mun.nuevo.puede', $vars), TelegramBotService::tecladoExtra('M', (int) $t->id, (int) $p->id)];
+        })->all(), 'turnos-extra', true);
     }
 
     public function actualizar(Policia $u, int $id, array $d): void

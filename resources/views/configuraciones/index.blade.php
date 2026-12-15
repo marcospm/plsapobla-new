@@ -438,6 +438,30 @@
                             </div>
                         </div>
                     </div>
+
+                    <div class="card cfg-card" data-cfg-card>
+                        <div class="card-body">
+                            <h3 class="cfg-card-titulo">Textos de los mensajes</h3>
+                            <p class="form-help">Lo que va entre llaves, como <code>{fecha}</code>, se cambia al enviar por el dato real: muévelo donde quieras o pulsa un marcador para ponerlo donde está el cursor. Si un dato viene vacío (por ejemplo, sin motivo), esa línea no se envía. Los botones (Aceptar, Apuntarse…) se añaden solos debajo del texto.</p>
+                            @foreach ($plantillas as $grupoTpl => $lista)
+                                <details class="tpl-grupo" style="margin-top:.75rem">
+                                    <summary><strong>{{ $grupoTpl }}</strong> <span class="form-help" style="margin:0">({{ count($lista) }} mensajes{{ $lista->where('cambiado', true)->count() ? ' · '.$lista->where('cambiado', true)->count().' cambiados' : '' }})</span></summary>
+                                    @foreach ($lista as $clave => $tpl)
+                                        <div class="form-group tpl-item" style="margin-top:.75rem">
+                                            <label class="form-label" for="tpl-{{ Str::slug($clave) }}">{{ $tpl['titulo'] }} @if ($tpl['cambiado'])<span class="badge badge-info">cambiado</span>@endif</label>
+                                            <textarea class="form-control tpl-texto" id="tpl-{{ Str::slug($clave) }}" name="tpl[{{ $clave }}]" rows="{{ min(12, substr_count($tpl['actual'], "\n") + 2) }}" spellcheck="false" data-original="{{ $tpl['texto'] }}">{{ $tpl['actual'] }}</textarea>
+                                            <div class="d-flex gap-2" style="flex-wrap:wrap;margin-top:.35rem;align-items:center">
+                                                @foreach ($tpl['marcadores'] as $m => $desc)
+                                                    <button type="button" class="btn btn-volver btn-sm tpl-marcador" data-marcador="{{ '{'.$m.'}' }}" title="{{ $desc }}" style="padding:.15rem .5rem;font-family:monospace">{{ '{'.$m.'}' }}</button>
+                                                @endforeach
+                                                <button type="button" class="btn btn-outline-danger btn-sm tpl-original" style="padding:.15rem .5rem;margin-left:auto">Volver al original</button>
+                                            </div>
+                                        </div>
+                                    @endforeach
+                                </details>
+                            @endforeach
+                        </div>
+                    </div>
                 </section>
             </div>
         </div>
@@ -551,6 +575,26 @@
     document.getElementById('form-tg-chat').addEventListener('submit', function (e) {
         if (!chat.value.trim()) { e.preventDefault(); alert('Escribe o elige primero un chat de prueba.'); return; }
         document.getElementById('tg-chat-probar').value = chat.value.trim();
+    });
+
+    // Textos de Telegram: el marcador pulsado se pone donde está el cursor; «Volver al original» repone el texto.
+    var ultimoTpl = null;
+    document.querySelectorAll('.tpl-texto').forEach(function (ta) { ta.addEventListener('focus', function () { ultimoTpl = ta; }); });
+    document.querySelectorAll('.tpl-marcador').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var ta = btn.closest('.tpl-item').querySelector('.tpl-texto');
+            var ini = ultimoTpl === ta ? ta.selectionStart : ta.value.length, fin = ultimoTpl === ta ? ta.selectionEnd : ta.value.length;
+            ta.value = ta.value.slice(0, ini) + btn.dataset.marcador + ta.value.slice(fin);
+            ta.focus(); ta.selectionStart = ta.selectionEnd = ini + btn.dataset.marcador.length;
+            ta.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+    });
+    document.querySelectorAll('.tpl-original').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var ta = btn.closest('.tpl-item').querySelector('.tpl-texto');
+            if (ta.value !== ta.dataset.original && !confirm('¿Volver al texto original de este mensaje? Después hay que pulsar Guardar.')) return;
+            ta.value = ta.dataset.original; ta.dispatchEvent(new Event('input', { bubbles: true }));
+        });
     });
 
     // Festivos y eventos

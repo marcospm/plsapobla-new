@@ -9,6 +9,7 @@ use App\Support\Ausencias;
 use App\Support\Avisos;
 use App\Support\ComoUsuario;
 use App\Support\ErrorNegocio;
+use App\Support\PlantillasTelegram;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -20,7 +21,7 @@ class SugerenciaService
 {
     public const TABLA = 'app_sugerencias';
 
-    public function __construct(private AppState $state, private Ausencias $ausencias, private Avisos $avisos) {}
+    public function __construct(private AppState $state, private Ausencias $ausencias, private Avisos $avisos, private PlantillasTelegram $textos) {}
 
     public static function json(mixed $v): array
     {
@@ -106,7 +107,7 @@ class SugerenciaService
         $preview = mb_strlen($mensaje) > 600 ? mb_substr($mensaje, 0, 600).'…' : $mensaje;
         foreach ($dest as $p) {
             $this->avisos->campana((int) $p->id, 'info', $anonima ? 'Nueva sugerencia de servicio anónima.' : "Nueva sugerencia de servicio de {$de}.", "/sugerencias/{$id}", 'sugerencias');
-            $this->avisos->telegram($p, "📬 Nueva sugerencia de servicio\nDe: {$de}\n📝 {$preview}\nPara marcarla como leída, entra en la app.\n➡️ Cuadrante → Buzón de sugerencias", 'sugerencias');
+            $this->avisos->telegram($p, $this->textos->render('sugerencia.nueva', ['de' => $de, 'mensaje' => $preview]), 'sugerencias');
             $this->enviarCorreo($p, $de, $mensaje, $id);
         }
 

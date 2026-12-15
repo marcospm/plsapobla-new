@@ -8,6 +8,7 @@ use App\Support\Avisos;
 use App\Support\ComoUsuario;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
+use App\Support\PlantillasTelegram;
 use App\Support\Reglas;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -96,13 +97,10 @@ class OrdenServicioController extends Controller
      */
     private static function mensajeTelegram(object $o): array
     {
-        $lineas = ['📋 Nueva orden de servicio', '📅 '.Fechas::conDia($o->fecha), '📌 '.(trim((string) $o->titulo) ?: 'Sin título')];
-        if (trim((string) $o->descripcion) !== '') {
-            $lineas[] = '📝 '.trim($o->descripcion);
-        }
-        $lineas[] = 'Pulsa el botón para abrir el PDF (o entra en Cuadrante → Órdenes de servicio).';
+        $texto = app(PlantillasTelegram::class)->render('orden.nueva', [
+            'fecha' => Fechas::conDia($o->fecha), 'titulo' => trim((string) $o->titulo) ?: 'Sin título', 'descripcion' => $o->descripcion]);
 
-        return [implode("\n", $lineas), ['inline_keyboard' => [[['text' => '📄 Abrir orden de servicio', 'url' => self::urlPublica($o)]]]]];
+        return [$texto, ['inline_keyboard' => [[['text' => '📄 Abrir orden de servicio', 'url' => self::urlPublica($o)]]]]];
     }
 
     /** Aviso al grupo de Telegram con el botón para abrir el PDF (notifyOrdenServicio). */

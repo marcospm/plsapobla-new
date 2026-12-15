@@ -3,6 +3,11 @@
 namespace Tests\E2E;
 
 use App\Mail\NuevaSugerencia;
+use App\Services\TurnoExtraService;
+use App\Support\AppState;
+use App\Support\Ausencias;
+use App\Support\Avisos;
+use App\Support\PlantillasTelegram;
 use App\Support\Reglas;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Http\Client\Factory;
@@ -110,6 +115,114 @@ class TelegramYCorreoTest extends E2ETestCase
         $this->assertSame($token, app(Reglas::class)->telegram()['botToken']);
 
         $this->rechazado(1, '/configuraciones', ['tg_bot_token' => 'no-es-un-token'] + $this->formulario($html, '/configuraciones'));
+    }
+
+    /** Día en que SOL trabaja de día y DEST libra con el día anterior y el siguiente también libres. */
+    private function diaParaExtra(): string
+    {
+        for ($i = 10; $i < 100; $i++) {
+            $f = $this->dia($i);
+            if ($this->tiposDia(self::SOL, $f) === ['trabajo:dia'] && $this->tiposDia(self::DEST, $f) === ['libre']
+                && $this->tiposDia(self::DEST, $this->dia($i - 1)) === ['libre'] && $this->tiposDia(self::DEST, $this->dia($i + 1)) === ['libre']) {
+                return $f;
+            }
+        }
+        $this->fail('Sin día para el turno extra');
+    }
+
+    /** @return array<string, mixed>|null el sendMessage enviado a ese chat */
+    private function mensajeA(string $chat): ?array
+    {
+        return collect($this->llamadasTelegram())->where('metodo', 'sendMessage')->firstWhere('datos.chat_id', $chat)['datos'] ?? null;
+    }
+
+    public function test_el_turno_extra_llega_a_todos_y_a_quien_no_puede_se_le_explica_por_que(): void
+    {
+        $f = $this->diaParaExtra();
+        $this->nuevoFake();
+        $this->ok(1, '/turnos-extra', ['municipio' => 'Sa Pobla', 'modalidad' => 'turno12', 'fecha' => $f, 'turno' => 'dia', 'plazas' => 1, 'motivo' => 'Feria']);
+        $v = $this->ultimo('app_vacantes');
+
+        $puede = $this->mensajeA('6006');
+        $this->assertNotNull($puede);
+        $this->assertStringContainsString('Nuevo turno extra · Sa Pobla', $puede['text']);
+        $this->assertStringContainsString('📝 Feria', $puede['text']);
+        $this->assertStringContainsString("y|L|{$v->id}|".self::DEST, $puede['reply_markup']);
+
+        $noPuede = $this->mensajeA('4004');
+        $this->assertNotNull($noPuede, 'También le llega a quien no puede apuntarse');
+        $this->assertStringContainsString('⛔ No puedes apuntarte: ', $noPuede['text']);
+        $this->assertStringContainsString('ya tiene', $noPuede['text'], 'Con la razón (ese día ya trabaja)');
+        $this->assertArrayNotHasKey('reply_markup', $noPuede, 'Sin botones');
+
+        // Apuntarse desde Telegram: se guarda y se comprueba.
+        $this->nuevoFake();
+        $this->pulsar("y|L|{$v->id}|".self::DEST)->assertOk();
+        $svc = app(TurnoExtraService::class);
+        $this->assertTrue($svc->estaInscrito($svc->grupo($v->id), self::DEST));
+        $this->assertStringContainsString('Te has apuntado desde Telegram · comprobado', collect($this->llamadasTelegram())->firstWhere('metodo', 'editMessageText')['datos']['text']);
+
+        // Otra vez: ya estaba apuntado, no se duplica.
+        $this->nuevoFake();
+        $this->pulsar("y|L|{$v->id}|".self::DEST)->assertOk();
+        $this->assertStringContainsString('Ya estabas apuntado', collect($this->llamadasTelegram())->firstWhere('metodo', 'editMessageText')['datos']['text']);
+        $this->assertCount(1, collect(TurnoExtraService::inscripciones(DB::table('app_vacantes')->find($v->id)))->where('policiaId', self::DEST));
+
+        // Quien no puede, aunque pulse un botón antiguo, no queda apuntado.
+        $this->pulsar("y|L|{$v->id}|".self::SOL, '4004')->assertOk();
+        $this->assertFalse($svc->estaInscrito($svc->grupo($v->id), self::SOL));
+    }
+
+    public function test_si_algo_falla_al_apuntarse_telegram_lo_dice_y_no_da_nada_por_hecho(): void
+    {
+        $f = $this->diaLibreHolgado(self::DEST, $this->dia(100));
+        $this->ok(1, '/turnos-extra', ['municipio' => 'Sa Pobla', 'modalidad' => 'turno12', 'fecha' => $f, 'turno' => 'dia', 'plazas' => 1, 'motivo' => 'Prueba de fallo']);
+        $v = $this->ultimo('app_vacantes');
+        $roto = \Mockery::mock(TurnoExtraService::class, [app(Reglas::class), app(Ausencias::class), app(Avisos::class), app(PlantillasTelegram::class)])->makePartial();
+        $roto->shouldReceive('inscribirse')->andThrow(new \RuntimeException('Fallo de prueba'));
+        $this->app->instance(TurnoExtraService::class, $roto);
+        $this->nuevoFake();
+
+        $this->pulsar("y|L|{$v->id}|".self::DEST)->assertOk();
+
+        $this->assertFalse(app(TurnoExtraService::class)->estaInscrito(app(TurnoExtraService::class)->grupo($v->id), self::DEST));
+        $respuesta = collect($this->llamadasTelegram())->firstWhere('metodo', 'answerCallbackQuery');
+        $this->assertNotNull($respuesta, 'Telegram recibe respuesta: el botón no se queda pensando');
+        $this->assertStringContainsString('Error: no se ha podido hacer', $respuesta['datos']['text']);
+        $this->assertStringContainsString('No se da nada por hecho', collect($this->llamadasTelegram())->firstWhere('metodo', 'editMessageText')['datos']['text']);
+    }
+
+    public function test_los_textos_de_telegram_se_editan_en_configuraciones_con_sus_marcadores(): void
+    {
+        $html = $this->como(1)->get('/configuraciones')->assertOk()->getContent();
+        $this->assertStringContainsString('name="tpl[sugerencia.nueva]"', $html);
+        $this->assertStringContainsString('data-marcador="{mensaje}"', $html);
+        $datos = $this->formulario($html, '/configuraciones');
+
+        $datos['tpl']['sugerencia.nueva'] = "Buzón: {mensaje}\nEnviada por {de}\nMotivo: {motivo}";
+        $this->rechazado(1, '/configuraciones', $datos);
+
+        $datos['tpl']['sugerencia.nueva'] = "📮 Buzón\n{mensaje}\n— {de}";
+        $this->como(1)->post('/configuraciones', $datos);
+        $this->assertSame([], self::errores());
+
+        Mail::fake();
+        $this->guardarReglas(['sugerencias' => ['destinatariosIds' => [2]]]);
+        DB::table('policias')->where('id', 2)->update(['telegram_chat_id' => '2002']);
+        $this->nuevoFake();
+        $this->ok(3, '/sugerencias', ['mensaje' => 'Texto de la sugerencia de prueba', 'firma' => 'anonima']);
+        $this->assertStringEndsWith("📮 Buzón\nTexto de la sugerencia de prueba\n— Anónimo", $this->mensajeA('2002')['text']);
+
+        // Volver al original: el texto igual al original no se guarda.
+        $datos['tpl']['sugerencia.nueva'] = PlantillasTelegram::CATALOGO['sugerencia.nueva']['texto'];
+        $this->como(1)->post('/configuraciones', $datos);
+        $this->assertSame([], (array) (app(AppState::class)->rules()['telegram']['plantillas'] ?? []));
+    }
+
+    public function test_una_linea_con_un_dato_vacio_no_se_envia(): void
+    {
+        $this->assertSame("A\nC", PlantillasTelegram::rellenar("A\n📝 {motivo}\nC", ['motivo' => '']));
+        $this->assertSame("A\n📝 Feria\nC", PlantillasTelegram::rellenar("A\n📝 {motivo}\nC", ['motivo' => 'Feria']));
     }
 
     public function test_la_sugerencia_llega_por_correo_y_telegram_a_quien_recibe_el_buzon(): void

@@ -5,14 +5,17 @@ namespace App\Services;
 use App\Models\Policia;
 use App\Support\Avisos;
 use App\Support\ErrorNegocio;
+use App\Support\RegistroErrores;
 use App\Support\Reglas;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 /**
- * Botones de los mensajes de Telegram (webhook). De momento atiende los cambios de turno:
- *  cy|D|id|pid aceptar (compañero) · cy|S|id|pid aprobar (responsable)
- *  cn|…  pide confirmar el rechazo · cr|… rechaza · cb|… vuelve a los botones del principio.
+ * Botones de los mensajes de Telegram (webhook):
+ *  Cambios de turno: cy|D|id|pid aceptar (compañero) · cy|S|id|pid aprobar (responsable)
+ *    cn|…  pide confirmar el rechazo · cr|… rechaza · cb|… vuelve a los botones del principio.
+ *  Turnos extra: y|L|vacante|pid apuntarse · n|L|… no apuntarse (M = otro municipio).
  *
  * Antes de actuar se relee la solicitud en la base y, si ya no está pendiente de esa persona, no se toca.
  * Después se vuelve a leer y solo se da por hecho lo que de verdad ha quedado guardado.
@@ -21,17 +24,38 @@ class TelegramBotService
 {
     private const PENDIENTE = ['D' => 'pendiente_destinatario', 'S' => 'pendiente_aprobaciones'];
 
-    public function __construct(private CambioTurnoService $cambios, private Avisos $avisos, private Reglas $reglas) {}
+    public function __construct(private CambioTurnoService $cambios, private TurnoExtraService $extras, private TurnoMunicipalService $municipales,
+        private Avisos $avisos, private Reglas $reglas) {}
 
-    /** @param  array<string, mixed>  $update */
+    /**
+     * Cualquier fallo inesperado también se cuenta en Telegram (si no, el botón se queda pensando)
+     * y no se da nada por hecho: se pide revisarlo en la app.
+     *
+     * @param  array<string, mixed>  $update
+     */
     public function procesar(array $update): void
     {
         $cq = $update['callback_query'] ?? null;
         if (! is_array($cq) || ! isset($cq['id'], $cq['data'])) {
             return;
         }
+        try {
+            $this->atender($cq);
+        } catch (Throwable $e) {
+            report($e);
+            $ref = RegistroErrores::ref();
+            $this->responder($cq, "⚠️ Error: no se ha podido hacer (ref. {$ref}). Revísalo en la app.", true);
+            $this->cerrar($cq, "⚠️ Error: no se ha podido hacer (ref. {$ref}). No se da nada por hecho: revísalo en la app.");
+        }
+    }
+
+    /** @param  array<string, mixed>  $cq */
+    private function atender(array $cq): void
+    {
         $partes = explode('|', (string) $cq['data']);
-        if (count($partes) !== 4 || ! in_array($partes[0], ['cy', 'cn', 'cr', 'cb'], true) || ! isset(self::PENDIENTE[$partes[1]])) {
+        $esCambio = count($partes) === 4 && in_array($partes[0], ['cy', 'cn', 'cr', 'cb'], true) && isset(self::PENDIENTE[$partes[1]]);
+        $esExtra = count($partes) === 4 && in_array($partes[0], ['y', 'n'], true) && in_array($partes[1], ['L', 'M'], true);
+        if (! $esCambio && ! $esExtra) {
             $this->responder($cq, 'Este botón todavía no funciona desde Telegram. Hazlo desde la app.', true);
 
             return;
@@ -46,6 +70,11 @@ class TelegramBotService
             return;
         }
         Auth::setUser($p);
+        if ($esExtra) {
+            $this->turnoExtra($cq, $accion === 'y', $papel, $id, $p);
+
+            return;
+        }
 
         // Comprobación previa en la base: ¿sigue pendiente de esta persona?
         $s = $this->cambios->find($id);
@@ -112,6 +141,95 @@ class TelegramBotService
         }
         $this->responder($cq, 'Rechazado.');
         $this->cerrar($cq, '❌ Rechazado desde Telegram · comprobado: '.$this->etiqueta($s).'.');
+    }
+
+    /** Botones del anuncio de un turno extra. $origen: L (Sa Pobla) o M (otro municipio). */
+    public static function tecladoExtra(string $origen, int $id, int $pid): array
+    {
+        return ['inline_keyboard' => [[
+            ['text' => '✅ Apuntarse', 'callback_data' => "y|{$origen}|{$id}|{$pid}"],
+            ['text' => '❌ No apuntarse', 'callback_data' => "n|{$origen}|{$id}|{$pid}"],
+        ]]];
+    }
+
+    /**
+     * Apuntarse o declinar un turno extra. Antes se mira en la base si sigue abierto y si ya estaba apuntado;
+     * después se vuelve a leer y solo se confirma si la inscripción ha quedado guardada.
+     */
+    private function turnoExtra(array $cq, bool $apuntarse, string $origen, int $id, Policia $p): void
+    {
+        $estado = $this->estadoExtra($origen, $id, $p);
+        if ($estado === null) {
+            $this->responder($cq, 'Este turno extra ya no existe.', true);
+            $this->cerrar($cq, 'ℹ️ Este turno extra ya no existe. No se ha hecho nada.');
+
+            return;
+        }
+        if ($estado['apuntado']) {
+            $this->responder($cq, 'Ya estás apuntado. Para borrarte, entra en la app.', true);
+            $this->cerrar($cq, '✅ Ya estabas apuntado (comprobado). Para borrarte, entra en la app.');
+
+            return;
+        }
+        if (! $apuntarse) {
+            $this->responder($cq, 'De acuerdo, no te apuntas.');
+            $this->cerrar($cq, '❌ No te has apuntado. Si cambias de idea, entra en la app.');
+
+            return;
+        }
+        if ($estado['cerrado']) {
+            $this->responder($cq, "No te puedes apuntar: {$estado['cerrado']}.", true);
+            $this->cerrar($cq, "ℹ️ No te has apuntado: {$estado['cerrado']}.");
+
+            return;
+        }
+        try {
+            $origen === 'L' ? $this->extras->inscribirse($p, $id) : $this->municipales->inscribirse($p, $id);
+        } catch (ErrorNegocio $e) {
+            $this->responder($cq, $e->getMessage(), true);
+            $this->cerrar($cq, '⛔ '.$e->getMessage());
+
+            return;
+        }
+
+        if (! ($this->estadoExtra($origen, $id, $p)['apuntado'] ?? false)) {
+            Log::warning('Telegram: la inscripción a un turno extra no quedó guardada', ['origen' => $origen, 'id' => $id, 'agente' => $p->id]);
+            $this->responder($cq, 'No se ha podido confirmar la inscripción. Revísalo en la app.', true);
+            $this->cerrar($cq, '⚠️ No se ha podido confirmar la inscripción. Revísalo en la app.');
+
+            return;
+        }
+        $this->responder($cq, 'Apuntado.');
+        $this->cerrar($cq, '✅ Te has apuntado desde Telegram · comprobado. La asignación se hace por prioridad; te avisaremos.');
+    }
+
+    /**
+     * Lo que hay ahora en la base: ¿está apuntado? ¿está cerrado y por qué? null si no existe.
+     *
+     * @return array{apuntado: bool, cerrado: ?string}|null
+     */
+    private function estadoExtra(string $origen, int $id, Policia $p): ?array
+    {
+        if ($origen === 'L') {
+            $g = $this->extras->grupo($id);
+            if (! $g) {
+                return null;
+            }
+            $asignado = $g['asignadas']->contains(fn ($v) => (int) $v->policia_asignado_id === (int) $p->id);
+
+            return ['apuntado' => $asignado || $this->extras->estaInscrito($g, (int) $p->id),
+                'cerrado' => $g['estado'] === 'cubierto' ? 'ya está cubierto' : (! TurnoExtraService::plazoAbierto($g['limite']) ? 'el plazo ha terminado' : null)];
+        }
+        $t = $this->municipales->find($id);
+        if (! $t) {
+            return null;
+        }
+        $insc = $this->municipales->inscripciones($id);
+        $mia = $insc->firstWhere('policia_id', $p->id);
+        $estado = TurnoMunicipalService::estado($t, $insc);
+
+        return ['apuntado' => $mia && in_array($mia->estado, ['inscrito', 'asignado'], true),
+            'cerrado' => $estado === 'cerrado' ? 'ya no está disponible' : ($estado === 'cubierto' ? 'ya está cubierto' : (! TurnoExtraService::plazoAbierto($t->inscripcion_hasta) ? 'el plazo ha terminado' : null))];
     }
 
     private function pedirConfirmacion(array $cq, string $papel, int $id, int $pid): void

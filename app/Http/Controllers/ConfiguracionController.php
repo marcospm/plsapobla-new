@@ -7,6 +7,7 @@ use App\Support\AppState;
 use App\Support\Avisos;
 use App\Support\ComoUsuario;
 use App\Support\ErrorNegocio;
+use App\Support\PlantillasTelegram;
 use App\Support\Reglas;
 use App\Support\TelegramWebhookRegistro;
 use Illuminate\Http\Request;
@@ -142,6 +143,8 @@ class ConfiguracionController extends Controller
             'modGrupos' => $grupos, 'visible' => fn ($id) => $state->moduloVisible($id),
             'tokenConfigurado' => $reglas->telegram()['botToken'] !== '', 'grupoChat' => (string) $reglas->telegram()['chatGrupo'],
             'tgGuardado' => (array) ($r['telegram'] ?? []), 'webhookListo' => $reglas->telegram()['webhookSecret'] !== '',
+            'plantillas' => collect(PlantillasTelegram::CATALOGO)->map(fn ($d, $k) => $d + ['actual' => app(PlantillasTelegram::class)->texto($k),
+                'cambiado' => trim((string) ($r['telegram']['plantillas'][$k] ?? '')) !== ''])->groupBy('grupo', true),
             'apDistinto' => $agentes->filter(fn ($p) => $p->dias_ap_defecto !== null),
             'vacDistinto' => $agentes->filter(fn ($p) => $p->dias_por_bloque !== null || $p->bloques_anuales_defecto !== null),
             'reglas' => $reglas, 'articulos' => ['vestuario' => self::articulos($r, 'vestuario'), 'armamento' => self::articulos($r, 'armamento')],
@@ -255,6 +258,25 @@ class ConfiguracionController extends Controller
         } elseif (trim((string) ($state->rules()['telegram']['webhookSecret'] ?? '')) === '' && trim((string) config('services.telegram.webhook_secret')) === '') {
             // Sin clave todavía: se crea una al guardar, para poder registrar el webhook con un clic.
             $nuevos['telegram.webhookSecret'] = Str::random(48);
+        }
+        // Textos de los mensajes de Telegram (vacío o igual al original = el original).
+        if (isset($in['tpl']) && is_array($in['tpl'])) {
+            $plantillas = [];
+            foreach (PlantillasTelegram::CATALOGO as $clave => $def) {
+                $texto = trim(str_replace("\r\n", "\n", (string) ($in['tpl'][$clave] ?? '')));
+                if ($texto === '' || $texto === $def['texto']) {
+                    continue;
+                }
+                if (mb_strlen($texto) > 3500) {
+                    throw new ErrorNegocio("Texto de Telegram «{$def['titulo']}»: no puede pasar de 3500 caracteres.");
+                }
+                if ($malos = PlantillasTelegram::marcadoresDesconocidos($clave, $texto)) {
+                    throw new ErrorNegocio("Texto de Telegram «{$def['titulo']}»: no existe ".implode(', ', array_map(fn ($m) => "{{$m}}", $malos))
+                        .'. Puedes usar: '.implode(' ', array_map(fn ($m) => "{{$m}}", array_keys($def['marcadores']))).'.');
+                }
+                $plantillas[$clave] = $texto;
+            }
+            $nuevos['telegram.plantillas'] = $plantillas;
         }
         $nuevos['cambiosTurno.requiereAprobacionResponsable'] = ! empty($in['ct_requiere_responsable']);
         // Sant Antoni
