@@ -505,11 +505,41 @@ class TurnoMunicipalService
             $this->avisos->campana((int) $p->id, 'warning', "Te han desasignado del turno extra en otro municipio de {$t->municipio} (".Fechas::corta($t->fecha_inicio).').', "/turnos-extra/mun-{$t->id}", 'turnos-extra');
             $this->avisos->telegram($p, "↩️ Te han desasignado de un turno extra\n📍 {$t->municipio}\n📅 ".Fechas::conDia($t->fecha_inicio)."\n🕒 {$t->hora_inicio} – {$t->hora_fin}\n➡️ Cuadrante → Turnos extra", 'turnos-extra');
         }
-        $insc = $this->inscripciones((int) $t->id);
-        $libres = $t->plazas === null ? null : max(0, (int) $t->plazas - $insc->where('estado', 'asignado')->count());
-        if ($t->activo && ($libres === null || $libres > 0) && new DateTimeImmutable(substr($t->fecha_inicio, 0, 10)." {$t->hora_inicio}", Fechas::tz()) > new DateTimeImmutable('now', Fechas::tz())) {
-            $this->anunciar($t, $libres, (int) $u->id, true);
+        // No se vuelve a avisar a la plantilla: la plaza queda libre y un responsable decide si reanunciarla.
+        if ($propio && $this->sePuedeReanunciar($t)) {
+            $texto = "Nº {$u->numero_interno} ha renunciado al turno extra en {$t->municipio} (".Fechas::corta($t->fecha_inicio).'). La plaza ha quedado libre: decide si avisar de nuevo a la plantilla.';
+            Policia::query()->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))->get()
+                ->filter(fn ($p) => (int) $p->id !== (int) $u->id && $this->puedeAsignar($p))
+                ->each(fn ($p) => $this->avisos->campana((int) $p->id, 'warning', $texto, "/turnos-extra/mun-{$t->id}", 'turnos-extra'));
         }
+    }
+
+    /** Plazas libres que quedan (null = sin límite). */
+    public function plazasLibres(object $t): ?int
+    {
+        return $t->plazas === null ? null : max(0, (int) $t->plazas - $this->inscripciones((int) $t->id)->where('estado', 'asignado')->count());
+    }
+
+    /** ¿Activo, con plazas libres y sin empezar? Entonces se puede volver a avisar a la plantilla. */
+    public function sePuedeReanunciar(object $t): bool
+    {
+        $libres = $this->plazasLibres($t);
+
+        return (bool) $t->activo && $t->cubierto_en === null && ($libres === null || $libres > 0)
+            && new DateTimeImmutable(substr($t->fecha_inicio, 0, 10)." {$t->hora_inicio}", Fechas::tz()) > new DateTimeImmutable('now', Fechas::tz());
+    }
+
+    /** Un responsable decide volver a avisar a toda la plantilla de las plazas libres. */
+    public function reanunciar(Policia $u, int $id): void
+    {
+        if (! $this->puedeAsignar($u)) {
+            throw new ErrorNegocio('Solo el administrador o un responsable de turnos extra pueden volver a avisar a la plantilla.');
+        }
+        $t = $this->find($id) ?? throw new ErrorNegocio('Turno no encontrado.');
+        if (! $this->sePuedeReanunciar($t)) {
+            throw new ErrorNegocio('No hay plazas libres o el turno ya ha empezado: no se ha avisado a nadie.');
+        }
+        $this->anunciar($t, $this->plazasLibres($t), (int) $u->id, true);
     }
 
     public function rechazar(Policia $u, int $inscripcionId): void

@@ -220,6 +220,7 @@ class TurnoExtraController extends Controller
                 'g' => $g, 'item' => $this->itemLocal($g, (int) $u->id), 'candidatos' => $this->local->candidatos($g, $stats), 'stats' => $stats,
                 'miValidacion' => $this->local->validar($g['fecha'], $g['turno'], $u), 'empezado' => $empezado,
                 'plazoAbierto' => TurnoExtraService::plazoAbierto($g['limite']), 'otrosAsignados' => $otros,
+                'puedeReanunciar' => $base['puedeAsignar'] && $this->local->sePuedeReanunciar($g), 'plazasLibres' => $g['sinLimite'] ? null : $g['pendientes']->count(),
                 'nums' => self::nums($g['asignadas']->pluck('policia_asignado_id')->merge($otros->pluck('policia_asignado_id'))->push($g['creadoPorId'])),
             ]);
         }
@@ -234,6 +235,7 @@ class TurnoExtraController extends Controller
             'miBloqueo' => $this->mun->motivoNoPuedeApuntarse($t, $u),
             'empezado' => new \DateTimeImmutable(substr($t->fecha_inicio, 0, 10)." {$t->hora_inicio}", Fechas::tz()) <= new \DateTimeImmutable('now', Fechas::tz()),
             'plazoAbierto' => TurnoExtraService::plazoAbierto($t->inscripcion_hasta),
+            'puedeReanunciar' => $this->mun->puedeAsignar($u) && $this->mun->sePuedeReanunciar($t), 'plazasLibres' => $this->mun->plazasLibres($t),
             'nums' => self::nums($insc->pluck('policia_id')->push($t->creado_por_id)),
             'snapshot' => is_string($t->prioridad_snapshot) ? json_decode($t->prioridad_snapshot, true) : $t->prioridad_snapshot,
         ]);
@@ -279,6 +281,8 @@ class TurnoExtraController extends Controller
         return redirect()->route('turnos-extra.show', $ref)->with('status', 'Turno extra actualizado.');
     }
 
+    private const ANULADA = 'Asignación anulada. La plaza ha quedado libre y no se ha avisado a nadie: si quieres que la plantilla se apunte, pulsa «Avisar de nuevo a la plantilla».';
+
     /** Acciones POST sobre una convocatoria; los errores de negocio vuelven al detalle. */
     public function accion(Request $request, string $ref, string $accion)
     {
@@ -289,7 +293,8 @@ class TurnoExtraController extends Controller
             'apuntarse' => [fn () => $this->local->inscribirse($u, $id), 'Te has apuntado. Se asignará por prioridad entre los apuntados.'],
             'desapuntarse' => [fn () => $this->local->cancelarInscripcion($u, $id), 'Ya no estás apuntado a este turno.'],
             'asignar' => [fn () => $this->local->asignar($u, $id, $pid, $request->boolean('manual'), $request->boolean('forzar')), 'Plaza asignada.'],
-            'desasignar' => [fn () => $this->local->desasignar($u, $this->plazaDe($id, (int) $request->input('vacante_id'))), 'Asignación anulada.'],
+            'desasignar' => [fn () => $this->local->desasignar($u, $this->plazaDe($id, (int) $request->input('vacante_id'))), self::ANULADA],
+            'reanunciar' => [fn () => $this->local->reanunciar($u, $id), 'Se ha avisado de nuevo a la plantilla para que se apunte.'],
             'cubrir' => [fn () => $this->local->cubrir($u, $id), 'Turno extra marcado como cubierto.'],
             'intercambiar' => [fn () => $this->local->intercambiar($u, $this->plazaDe($id, (int) $request->input('vacante_id')), (int) $request->input('otra_id')), 'Intercambio realizado (Art. 13).'],
             'eliminar' => [fn () => $this->local->eliminar($u, $id), null],
@@ -299,7 +304,8 @@ class TurnoExtraController extends Controller
             'asignar' => [fn () => $request->boolean('manual')
                 ? $this->mun->asignarManual($u, $id, $pid, $request->boolean('forzar'))
                 : $this->mun->asignar($u, $this->inscripcionDe($id, (int) $request->input('inscripcion_id'))), 'Plaza asignada.'],
-            'desasignar' => [fn () => $this->mun->desasignar($u, $this->inscripcionDe($id, (int) $request->input('inscripcion_id'))), 'Asignación anulada.'],
+            'desasignar' => [fn () => $this->mun->desasignar($u, $this->inscripcionDe($id, (int) $request->input('inscripcion_id'))), self::ANULADA],
+            'reanunciar' => [fn () => $this->mun->reanunciar($u, $id), 'Se ha avisado de nuevo a la plantilla para que se apunte.'],
             'rechazar' => [fn () => $this->mun->rechazar($u, $this->inscripcionDe($id, (int) $request->input('inscripcion_id'))), 'Inscripción rechazada.'],
             'cubrir' => [fn () => $this->mun->cubrir($u, $id), 'Turno extra marcado como cubierto.'],
             'cerrar' => [fn () => $this->mun->cerrar($u, $id), 'Convocatoria cerrada.'],

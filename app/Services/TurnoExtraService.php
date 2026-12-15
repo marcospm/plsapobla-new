@@ -742,9 +742,37 @@ class TurnoExtraService
             $this->avisos->campana($pid, 'warning', "Te han desasignado del turno extra {$label} del ".Fechas::corta($g['fecha']).'.', '/turnos-extra', 'turnos-extra');
             $this->avisos->telegram($p, "↩️ Te han desasignado de un turno extra\n📅 ".Fechas::conDia($g['fecha'])."\n🕒 {$label}\nEse servicio ya no figura en tu cuadrante.\n➡️ Cuadrante → Turnos extra", 'turnos-extra');
         }
-        if ($g['pendientes']->isNotEmpty() && Fechas::inicioTurno($g['fecha'], $g['turno']) > new DateTimeImmutable('now', Fechas::tz())) {
-            $this->anunciar($g['fecha'], $g['turno'], $g['sinLimite'] ? null : $g['pendientes']->count(), $g['motivo'], $g['limite'], $g['urgente'], (int) $g['pendientes']->first()->id, (int) $u->id, true);
+        // No se vuelve a avisar a la plantilla: la plaza queda libre y un responsable decide si reanunciarla.
+        if ($propio && $g['pendientes']->isNotEmpty()) {
+            $this->avisarResponsables($u, "Nº {$u->numero_interno} ha renunciado al turno extra {$label} del ".Fechas::corta($g['fecha']).'. La plaza ha quedado libre: decide si avisar de nuevo a la plantilla.', '/turnos-extra/local-'.$g['pendientes']->first()->id);
         }
+    }
+
+    /** ¿Tiene plazas libres y aún no ha empezado? Entonces se puede volver a avisar a la plantilla. */
+    public function sePuedeReanunciar(array $g): bool
+    {
+        return ! $g['cubiertoManual'] && $g['pendientes']->isNotEmpty() && Fechas::inicioTurno($g['fecha'], $g['turno']) > new DateTimeImmutable('now', Fechas::tz());
+    }
+
+    /** Un responsable decide volver a avisar a toda la plantilla de las plazas libres. */
+    public function reanunciar(Policia $u, int $vacanteId): void
+    {
+        if (! $this->puedeAsignar($u)) {
+            throw new ErrorNegocio('Solo el administrador o un responsable de turnos extra pueden volver a avisar a la plantilla.');
+        }
+        $g = $this->grupo($vacanteId) ?? throw new ErrorNegocio('Turno extra no encontrado.');
+        if (! $this->sePuedeReanunciar($g)) {
+            throw new ErrorNegocio('No hay plazas libres o el turno ya ha empezado: no se ha avisado a nadie.');
+        }
+        $this->anunciar($g['fecha'], $g['turno'], $g['sinLimite'] ? null : $g['pendientes']->count(), $g['motivo'], $g['limite'], $g['urgente'], (int) $g['pendientes']->first()->id, (int) $u->id, true);
+    }
+
+    /** Campana a quienes pueden asignar turnos extra (menos quien lo provoca). */
+    private function avisarResponsables(Policia $u, string $texto, string $url): void
+    {
+        Policia::query()->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))->get()
+            ->filter(fn ($p) => (int) $p->id !== (int) $u->id && $this->puedeAsignar($p))
+            ->each(fn ($p) => $this->avisos->campana((int) $p->id, 'warning', $texto, $url, 'turnos-extra'));
     }
 
     /** Elimina toda la convocatoria (desasigna y quita los días del cuadrante). */

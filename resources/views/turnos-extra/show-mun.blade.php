@@ -11,12 +11,13 @@
 @section('content')
 <div class="container">
     @include('turnos-extra._cabecera')
+    @include('turnos-extra._reanunciar')
 
     <div class="actions d-flex gap-2 mb-4" style="flex-wrap:wrap;align-items:flex-start">
         @if ($mia && $mia->estado === 'asignado')
             @if (! $empezado || $puedeAsignar)
                 <form method="POST" action="{{ route('turnos-extra.accion', [$ref, 'desapuntarse']) }}">@csrf
-                    <button class="btn btn-danger" type="submit" onclick="return confirm('¿Renunciar a este turno extra? Se volverá a anunciar.')">Renunciar al turno</button>
+                    <button class="btn btn-danger" type="submit" onclick="return confirm('¿Renunciar a este turno extra? La plaza quedará libre.')">Renunciar al turno</button>
                 </form>
             @endif
         @elseif ($mia && $mia->estado === 'inscrito')

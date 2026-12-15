@@ -123,7 +123,8 @@ class TelegramYCorreoTest extends E2ETestCase
     {
         for ($i = 10; $i < 100; $i++) {
             $f = $this->dia($i);
-            if ($this->tiposDia(self::SOL, $f) === ['trabajo:dia'] && $this->tiposDia(self::DEST, $f) === ['libre']
+            if (! DB::table('app_vacantes')->where('fecha', $f)->exists()
+                && $this->tiposDia(self::SOL, $f) === ['trabajo:dia'] && $this->tiposDia(self::DEST, $f) === ['libre']
                 && $this->tiposDia(self::DEST, $this->dia($i - 1)) === ['libre'] && $this->tiposDia(self::DEST, $this->dia($i + 1)) === ['libre']) {
                 return $f;
             }
@@ -172,6 +173,40 @@ class TelegramYCorreoTest extends E2ETestCase
         // Quien no puede, aunque pulse un botón antiguo, no queda apuntado.
         $this->pulsar("y|L|{$v->id}|".self::SOL, '4004')->assertOk();
         $this->assertFalse($svc->estaInscrito($svc->grupo($v->id), self::SOL));
+    }
+
+    public function test_al_desasignar_solo_se_avisa_al_desasignado_y_el_responsable_decide_si_reanunciar(): void
+    {
+        $f = $this->diaParaExtra();
+        $this->ok(1, '/turnos-extra', ['municipio' => 'Sa Pobla', 'modalidad' => 'turno12', 'fecha' => $f, 'turno' => 'dia', 'plazas' => 1, 'motivo' => 'Feria de plaza libre']);
+        $v = $this->ultimo('app_vacantes');
+        $ref = "local-{$v->id}";
+        $this->ok(self::DEST, "/turnos-extra/{$ref}/apuntarse");
+        $this->ok(1, "/turnos-extra/{$ref}/asignar", ['policia_id' => self::DEST]);
+        $avisosAntes = DB::table('app_notificaciones')->where('message', 'like', '%Plaza libre%')->count();
+
+        $this->nuevoFake();
+        $this->ok(1, "/turnos-extra/{$ref}/desasignar", ['vacante_id' => $v->id]);
+        $enviados = collect($this->llamadasTelegram())->where('metodo', 'sendMessage');
+        $this->assertSame(['6006'], $enviados->pluck('datos.chat_id')->values()->all(), 'Telegram solo al desasignado');
+        $this->assertStringContainsString('Te han desasignado', $enviados->first()['datos']['text']);
+        $this->assertTrue(DB::table('app_notificaciones')->where('user_id', self::DEST)->where('message', 'like', '%Te han desasignado%')->exists());
+        $this->assertSame($avisosAntes, DB::table('app_notificaciones')->where('message', 'like', '%Plaza libre%')->count(), 'La plantilla no recibe otra vez el aviso');
+        $this->assertNull(DB::table('app_vacantes')->where('id', $v->id)->value('policia_asignado_id'), 'La plaza queda libre');
+
+        // El responsable ve el botón y decide reanunciar.
+        $this->como(1)->get("/turnos-extra/{$ref}")->assertOk()->assertSee('Avisar de nuevo a la plantilla');
+        $this->como(self::SOL)->get("/turnos-extra/{$ref}")->assertOk()->assertDontSee('Avisar de nuevo a la plantilla');
+        $this->rechazado(self::SOL, "/turnos-extra/{$ref}/reanunciar");
+        $this->nuevoFake();
+        $this->ok(1, "/turnos-extra/{$ref}/reanunciar");
+        $this->assertGreaterThan($avisosAntes, DB::table('app_notificaciones')->where('message', 'like', '%Plaza libre%')->count());
+        $this->assertStringContainsString("y|L|{$v->id}|".self::DEST, $this->mensajeA('6006')['reply_markup'], 'Vuelve a llegar con el botón Apuntarse');
+
+        // Con la plaza ocupada ya no se puede reanunciar.
+        $this->ok(1, "/turnos-extra/{$ref}/asignar", ['policia_id' => self::DEST]);
+        $this->como(1)->get("/turnos-extra/{$ref}")->assertDontSee('Avisar de nuevo a la plantilla');
+        $this->rechazado(1, "/turnos-extra/{$ref}/reanunciar");
     }
 
     public function test_con_telegram_caido_la_app_funciona_igual(): void
