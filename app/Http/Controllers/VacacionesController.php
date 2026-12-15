@@ -9,6 +9,7 @@ use App\Support\Ausencias;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class VacacionesController extends AusenciaController
@@ -99,6 +100,80 @@ class VacacionesController extends AusenciaController
         }
 
         return redirect()->route('vacaciones.show', $id)->with('status', 'Solicitud actualizada.');
+    }
+
+    /**
+     * Planificación: el admin o un responsable del cuadrante introduce las vacaciones de todos,
+     * las comprueba contra las reglas por orden de prioridad y las resuelve una a una.
+     */
+    public function planificacion(Request $request)
+    {
+        $user = $request->user();
+        if (! VacacionesService::puedePlanificar($user)) {
+            return redirect()->route('vacaciones.index')->withErrors(['solicitud' => 'Solo el administrador o un responsable del cuadrante puede planificar las vacaciones de todos.']);
+        }
+        $anio = (int) $request->query('anio', VacacionesService::anioPlanificacion());
+        $anio = $anio >= 2000 && $anio <= 2100 ? $anio : VacacionesService::anioPlanificacion();
+        $comprobar = $request->boolean('comprobar');
+
+        return view('vacaciones.planificacion', [
+            'anio' => $anio,
+            'comprobar' => $comprobar,
+            'filas' => $this->vac->planificar($anio, $comprobar),
+            'aprobadas' => DB::table(VacacionesService::TABLA)->where('anio', $anio)->where('estado', 'aprobada')->count(),
+            'agentes' => Policia::query()
+                ->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))
+                ->where(fn ($q) => $q->whereNull('activo')->orWhere('activo', true))
+                ->get()->sortBy(fn ($p) => [is_numeric($p->numero_interno) ? (int) $p->numero_interno : PHP_INT_MAX, (string) $p->nombre])->values(),
+            'hoy' => Fechas::hoy(),
+        ]);
+    }
+
+    public function planificacionStore(Request $request)
+    {
+        $data = $request->validate([
+            'policia_id' => ['required', 'integer'],
+            'fecha_inicio' => ['required', 'date_format:Y-m-d'],
+            'fecha_fin' => ['required', 'date_format:Y-m-d'],
+        ], ['policia_id.required' => 'Elige el agente.']);
+        try {
+            $s = $this->vac->crearEnNombreDe($request->user(), (int) $data['policia_id'], $data['fecha_inicio'], $data['fecha_fin']);
+        } catch (ErrorNegocio $e) {
+            return back()->withInput()->withErrors(['solicitud' => $e->getMessage()]);
+        }
+
+        return redirect()->route('vacaciones.planificacion', ['anio' => $s->anio])
+            ->with('status', 'Vacaciones introducidas. Quedan pendientes hasta comprobar reglas y prioridades.')
+            ->withInput($request->only('policia_id'));
+    }
+
+    public function planificacionAprobar(Request $request, int $id)
+    {
+        return $this->resolverPlanificacion($request, $id, fn () => $this->vac->aprobar($request->user(), $id), 'Vacaciones aprobadas y aplicadas.');
+    }
+
+    public function planificacionRechazar(Request $request, int $id)
+    {
+        $motivo = (string) $request->input('motivo', '');
+
+        return $this->resolverPlanificacion($request, $id, fn () => $this->vac->rechazar($request->user(), $id, $motivo), 'Solicitud rechazada. Se ha avisado al agente para que introduzca otras fechas.');
+    }
+
+    /** Resuelve una solicitud desde la planificación y vuelve a la propuesta recalculada. */
+    private function resolverPlanificacion(Request $request, int $id, callable $fn, string $ok)
+    {
+        $s = $this->vac->find($id) ?? abort(404);
+        $volver = redirect()->route('vacaciones.planificacion', ['anio' => $s->anio, 'comprobar' => 1]);
+        if (! VacacionesService::puedePlanificar($request->user())) {
+            return $volver->withErrors(['solicitud' => 'Solo el administrador o un responsable del cuadrante puede planificar las vacaciones de todos.']);
+        }
+        try {
+            $fn();
+        } catch (ErrorNegocio $e) {
+            return $volver->withErrors(['solicitud' => $e->getMessage()]);
+        }
+
+        return $volver->with('status', $ok);
     }
 
     public function destroy(Request $request, int $id)

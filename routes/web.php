@@ -127,6 +127,13 @@ Route::middleware('auth')->group(function () {
             Route::post('/{id}/cancelar', 'cancelar')->whereNumber('id')->name('cancelar');
         });
     }
+    // Planificar las vacaciones de todos: admin y responsables del cuadrante (lo comprueba el servicio).
+    Route::prefix('vacaciones/planificacion')->middleware('modulo:vacaciones')->name('vacaciones.')->controller(VacacionesController::class)->group(function () {
+        Route::get('/', 'planificacion')->name('planificacion');
+        Route::post('/', 'planificacionStore')->name('planificacion.store');
+        Route::post('/{id}/aprobar', 'planificacionAprobar')->whereNumber('id')->name('planificacion.aprobar');
+        Route::post('/{id}/rechazar', 'planificacionRechazar')->whereNumber('id')->name('planificacion.rechazar');
+    });
     Route::get('/bajas/{id}/editar', [BajaController::class, 'edit'])->whereNumber('id')->middleware('modulo:bajas')->name('bajas.edit');
     Route::post('/bajas/{id}/editar', [BajaController::class, 'update'])->whereNumber('id')->middleware('modulo:bajas')->name('bajas.update');
     Route::middleware('rol:admin')->group(function () {

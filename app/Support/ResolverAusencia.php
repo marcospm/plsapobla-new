@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Policia;
+use App\Services\VacacionesService;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -42,7 +43,9 @@ class ResolverAusencia
         // de nadie resuelve lo suyo (se aprueba al enviarlo).
         $esMando = $actor->isAdmin() || $actor->isSupervisor();
         $esResponsable = $solicitante && ((int) $solicitante->depende_de_id === (int) $actor->id
-            || ((int) $solicitante->id === (int) $actor->id && ! Responsable::tiene($solicitante)));
+            || ((int) $solicitante->id === (int) $actor->id && ! Responsable::tiene($solicitante))
+            // Las vacaciones de los demás también las resuelve quien las planifica (admin o responsable del cuadrante).
+            || ($kind === 'vacaciones' && (int) $solicitante->id !== (int) $actor->id && VacacionesService::puedePlanificar($actor)));
 
         if (in_array($accion, ['aprobar', 'rechazar'], true) && ! $esMando && ! $esResponsable) {
             throw new ErrorNegocio('No tienes permiso para esta acción.');

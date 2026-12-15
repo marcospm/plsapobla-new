@@ -181,11 +181,24 @@ class VacacionesService extends AusenciaService
         }
     }
 
+    /**
+     * Con una lista, los cupos solo cuentan las vacaciones aprobadas y estas solicitudes
+     * (al aprobar y en la propuesta por prioridad, las demás pendientes no ocupan sitio).
+     *
+     * @var list<int>|null
+     */
+    private ?array $cuentanIds = null;
+
     /** Agentes con vacaciones activas (pendientes o aprobadas) que cubren la fecha. */
     private function ocupantes(string $fecha, ?int $excluirId = null, bool $soloAprobadas = false): array
     {
+        $cuentan = $this->cuentanIds;
+
         return DB::table(self::TABLA)
-            ->whereIn('estado', $soloAprobadas ? ['aprobada'] : Ausencias::ACTIVOS)
+            ->when($cuentan !== null,
+                fn ($q) => $q->where(fn ($w) => $w->where('estado', 'aprobada')
+                    ->orWhere(fn ($p) => $p->whereIn('estado', Ausencias::ACTIVOS)->whereIn('id', $cuentan ?: [0]))),
+                fn ($q) => $q->whereIn('estado', $soloAprobadas ? ['aprobada'] : Ausencias::ACTIVOS))
             ->where('fecha_inicio', '<=', $fecha)->where('fecha_fin', '>=', $fecha)
             ->when($excluirId, fn ($q) => $q->where('id', '!=', $excluirId))
             ->distinct()->pluck('solicitante_id')->map(fn ($v) => (int) $v)->all();
@@ -274,14 +287,7 @@ class VacacionesService extends AusenciaService
     {
         $ids = DB::table(self::TABLA)->whereIn('estado', Ausencias::ACTIVOS)
             ->where('fecha_inicio', $s->fecha_inicio)->where('fecha_fin', $s->fecha_fin)->pluck('solicitante_id')->unique();
-        $ranking = Policia::query()->whereIn('id', $ids)->get()->sort(function ($a, $b) {
-            $rank = fn ($p) => preg_match('/^\d{4}-\d{2}-\d{2}/', (string) $p->fecha_antiguedad)
-                ? substr($p->fecha_antiguedad, 0, 10)
-                : '9999-12-31#'.str_pad((string) (is_numeric($p->numero_interno) ? (int) $p->numero_interno : PHP_INT_MAX), 20, '0', STR_PAD_LEFT);
-            $num = fn ($p) => is_numeric($p->numero_interno) ? (int) $p->numero_interno : PHP_INT_MAX;
-
-            return [$rank($a), $num($a)] <=> [$rank($b), $num($b)];
-        })->values();
+        $ranking = Policia::query()->whereIn('id', $ids)->get()->sort(fn ($a, $b) => self::compararAntiguedad($a, $b))->values();
         $pos = $ranking->search(fn ($p) => (int) $p->id === (int) $s->solicitante_id);
         if ($pos === false) {
             return null;
@@ -289,6 +295,161 @@ class VacacionesService extends AusenciaService
         $max = $this->reglas->vacaciones()['maxPersonasPlantilla'];
 
         return ['rank' => $pos + 1, 'total' => $ranking->count(), 'max' => $max, 'entra' => $pos < $max];
+    }
+
+    /** Prioridad de vacaciones: fecha de antigüedad más antigua primero; sin fecha o empate, número de agente más bajo. */
+    public static function compararAntiguedad(object $a, object $b): int
+    {
+        $num = fn ($p) => is_numeric($p->numero_interno) ? (int) $p->numero_interno : PHP_INT_MAX;
+        $rank = fn ($p) => preg_match('/^\d{4}-\d{2}-\d{2}/', (string) $p->fecha_antiguedad)
+            ? substr($p->fecha_antiguedad, 0, 10)
+            : '9999-12-31#'.str_pad((string) $num($p), 20, '0', STR_PAD_LEFT);
+
+        return [$rank($a), $num($a)] <=> [$rank($b), $num($b)];
+    }
+
+    /** Introducir vacaciones de otros y resolverlas por prioridad: el admin y los «Responsables del cuadrante». */
+    public static function puedePlanificar(?Policia $user): bool
+    {
+        return CuadranteAdminService::puedeAjustar($user);
+    }
+
+    public function puedeVer(Policia $user, int $solicitanteId): bool
+    {
+        return parent::puedeVer($user, $solicitanteId) || self::puedePlanificar($user);
+    }
+
+    /** Además del responsable, quien planifica las vacaciones resuelve las de los demás (nunca las suyas). */
+    public function puedeAprobar(object $s, Policia $user): bool
+    {
+        return parent::puedeAprobar($s, $user)
+            || ($s->estado === 'pendiente_aprobacion' && (int) $s->solicitante_id !== (int) $user->id && self::puedePlanificar($user));
+    }
+
+    /**
+     * Reglas de Configuraciones para dar la solicitud: cuadrante, Sant Antoni, cuota anual,
+     * máximo por grupo, que el grupo no se quede sin nadie y máximo de la plantilla (Art. 16 y 17).
+     * Los cupos cuentan las aprobadas y las solicitudes de $cuentan. Devuelve los servicios del periodo.
+     *
+     * @param  list<int>  $cuentan
+     */
+    private function comprobarReglas(Policia $sol, object $s, array $cuentan = []): int
+    {
+        if (! $s->fecha_inicio || ! $s->fecha_fin || ! $s->anio) {
+            throw new ErrorNegocio('La solicitud no tiene datos completos.');
+        }
+        $id = (int) $s->id;
+        $ini = substr($s->fecha_inicio, 0, 10);
+        $fin = substr($s->fecha_fin, 0, 10);
+        $servicios = $this->contarServicios((int) $sol->id, $ini, $fin);
+        $this->ausencias->assertFueraSantAntoni($ini, $fin, 'vacaciones');
+        $this->assertCuotaDias($sol, (int) $s->anio, $servicios, $id);
+        $this->cuentanIds = $cuentan;
+        try {
+            $this->assertCuposGrupo($sol, $ini, $fin, $id);
+            $this->assertMaxPlantilla($sol, $ini, $fin, $id);
+        } finally {
+            $this->cuentanIds = null;
+        }
+
+        return $servicios;
+    }
+
+    /** Año que se planifica por defecto: a partir de octubre, el siguiente. */
+    public static function anioPlanificacion(): int
+    {
+        $anio = (int) substr(Fechas::hoy(), 0, 4);
+
+        return (int) substr(Fechas::hoy(), 5, 2) >= 10 ? $anio + 1 : $anio;
+    }
+
+    /**
+     * Solicitudes pendientes del año en orden de prioridad (antigüedad; a igualdad, la que empieza antes y la más antigua).
+     * Con $comprobar, propuesta en ese orden: cada una se mira contra las reglas contando las aprobadas
+     * y las que van delante y caben; si no cabe, el motivo.
+     *
+     * @return list<array{s: object, agente: ?Policia, orden: int, cabe: ?bool, motivo: ?string}>
+     */
+    public function planificar(int $anio, bool $comprobar = false): array
+    {
+        $pendientes = DB::table(self::TABLA)->where('anio', $anio)->where('estado', 'pendiente_aprobacion')->orderBy('id')->get();
+        $agentes = Policia::query()->whereIn('id', $pendientes->pluck('solicitante_id')->unique())->get()->keyBy('id');
+        $sinAgente = (object) ['numero_interno' => null, 'fecha_antiguedad' => null];
+        $orden = $pendientes->sort(fn ($a, $b) => self::compararAntiguedad($agentes[$a->solicitante_id] ?? $sinAgente, $agentes[$b->solicitante_id] ?? $sinAgente)
+            ?: [$a->fecha_inicio, (int) $a->id] <=> [$b->fecha_inicio, (int) $b->id])->values();
+
+        $caben = [];
+        $filas = [];
+        foreach ($orden as $i => $s) {
+            $sol = $agentes[$s->solicitante_id] ?? null;
+            $fila = ['s' => $s, 'agente' => $sol, 'orden' => $i + 1, 'cabe' => null, 'motivo' => null];
+            if ($comprobar) {
+                try {
+                    if (! $sol) {
+                        throw new ErrorNegocio('El agente ya no existe.');
+                    }
+                    if (substr($s->fecha_inicio, 0, 10) < Fechas::hoy()) {
+                        throw new ErrorNegocio('El periodo ya ha empezado.');
+                    }
+                    $this->comprobarReglas($sol, $s, $caben);
+                    $caben[] = (int) $s->id;
+                    $fila['cabe'] = true;
+                } catch (ErrorNegocio $e) {
+                    $fila['cabe'] = false;
+                    $fila['motivo'] = $e->getMessage();
+                }
+            }
+            $filas[] = $fila;
+        }
+
+        return $filas;
+    }
+
+    /**
+     * El admin o un responsable del cuadrante introduce las vacaciones de un agente en su nombre.
+     * Solo se mira lo del propio agente (cuadrante, cuota, solapes): los cupos de grupo y plantilla
+     * se revisan después con «Comprobar reglas y prioridades». Queda pendiente.
+     */
+    public function crearEnNombreDe(Policia $autor, int $agenteId, string $ini, string $fin): object
+    {
+        if (! self::puedePlanificar($autor)) {
+            throw new ErrorNegocio('Solo el administrador o un responsable del cuadrante puede introducir vacaciones de otros agentes.');
+        }
+        $agente = Policia::query()->whereKey($agenteId)
+            ->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))->first()
+            ?? throw new ErrorNegocio('Agente no encontrado.');
+        $num = $agente->numero_interno ?: $agente->username;
+        $p = $this->resolverPeriodo($ini, $fin);
+        if ($p['inicio'] < Fechas::hoy()) {
+            throw new ErrorNegocio('No se pueden introducir vacaciones para fechas pasadas.');
+        }
+        try {
+            $servicios = $this->contarServicios((int) $agente->id, $p['inicio'], $p['fin']);
+        } catch (ErrorNegocio $e) {
+            throw new ErrorNegocio("Nº {$num}: ".str_replace('No tienes cuadrante', 'no tiene cuadrante', $e->getMessage()));
+        }
+        $this->ausencias->assertFueraSantAntoni($p['inicio'], $p['fin'], 'vacaciones');
+        $max = $this->maxDiasAnuales($agente, $p['anio']);
+        $usados = $this->diasUsados((int) $agente->id, $p['anio']);
+        if ($usados + $servicios > $max) {
+            throw new ErrorNegocio("A Nº {$num} no le quedan días suficientes para {$p['anio']} (quedan ".max(0, $max - $usados)." de {$max}; se introducen {$servicios}).");
+        }
+        $solapa = DB::table(self::TABLA)->where('solicitante_id', $agente->id)->whereIn('estado', Ausencias::ACTIVOS)
+            ->where('fecha_inicio', '<=', $p['fin'])->where('fecha_fin', '>=', $p['inicio'])->exists();
+        if ($solapa) {
+            throw new ErrorNegocio("Nº {$num} ya tiene vacaciones que solapan con esas fechas.");
+        }
+        $this->ausencias->assertSinConflictos('vacaciones', (int) $agente->id, $p['inicio'], $p['fin']);
+
+        $id = $this->insertar($agente, [
+            'anio' => $p['anio'], 'mes' => $p['mes'], 'decena' => null,
+            'fecha_inicio' => $p['inicio'], 'fecha_fin' => $p['fin'], 'dias_bloque' => $servicios,
+        ]);
+        $s = $this->find($id);
+        $dias = "{$servicios} día".($servicios === 1 ? '' : 's');
+        $this->avisos->campana((int) $agente->id, 'info', 'Se han introducido en tu nombre tus vacaciones '.$this->textoPeriodo($s)." ({$dias}). Quedan pendientes hasta que se revisen por prioridad.", "/vacaciones/{$id}", 'vacaciones');
+
+        return $s;
     }
 
     public function crear(Policia $user, string $ini, string $fin): object
@@ -326,16 +487,11 @@ class VacacionesService extends AusenciaService
     {
         $s = $this->cargarPendiente($id, $user, 'aprobar');
         $sol = Policia::find($s->solicitante_id);
-        if (! $sol || ! $s->fecha_inicio || ! $s->fecha_fin || ! $s->anio) {
+        if (! $sol) {
             throw new ErrorNegocio('La solicitud no tiene datos completos.');
         }
-        $ini = substr($s->fecha_inicio, 0, 10);
-        $fin = substr($s->fecha_fin, 0, 10);
-        $servicios = $this->contarServicios((int) $sol->id, $ini, $fin);
-        $this->ausencias->assertFueraSantAntoni($ini, $fin, 'vacaciones');
-        $this->assertCuotaDias($sol, (int) $s->anio, $servicios, $id);
-        $this->assertCuposGrupo($sol, $ini, $fin, $id);
-        $this->assertMaxPlantilla($sol, $ini, $fin, $id);
+        // Al aprobar, los cupos cuentan solo lo ya aprobado: otras pendientes aún no ocupan sitio.
+        $servicios = $this->comprobarReglas($sol, $s);
 
         // Días reales del periodo (por si el cuadrante cambió) y aprobación en la misma transacción.
         ComoUsuario::run($user, function () use ($user, $id, $servicios) {
@@ -360,7 +516,7 @@ class VacacionesService extends AusenciaService
         }
         $this->resolver($user, $id, 'rechazar', $motivo);
         $s = $this->find($id);
-        $this->avisos->campana((int) $s->solicitante_id, 'warning', 'Tu solicitud de vacaciones '.$this->textoPeriodo($s).' ha sido rechazada. Motivo: '.trim((string) $s->motivo_rechazo), "/vacaciones/{$id}", 'vacaciones');
+        $this->avisos->campana((int) $s->solicitante_id, 'warning', 'Tu solicitud de vacaciones '.$this->textoPeriodo($s).' ha sido rechazada. Motivo: '.rtrim(trim((string) $s->motivo_rechazo), '.').'. Puedes volver a solicitarlas con otras fechas.', "/vacaciones/{$id}", 'vacaciones');
         $this->avisos->telegram(Policia::find($s->solicitante_id), $this->avisos->texto('vacaciones.rechazada', $this->datosTelegram($s)), 'vacaciones');
 
         return $s;
