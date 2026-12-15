@@ -482,13 +482,11 @@ class TurnoMunicipalService
             throw new ErrorNegocio('Esta plaza no tiene agente asignado.');
         }
         $propio = (int) $u->id === (int) $ins->policia_id;
-        if (! $propio && ! $this->puedeAsignar($u)) {
-            throw new ErrorNegocio('No tienes permiso para desasignar turnos extra.');
+        // El agente no puede renunciar por su cuenta: desasigna el administrador o un responsable.
+        if (! $this->puedeAsignar($u)) {
+            throw new ErrorNegocio('No puedes renunciar a un turno extra: pide al administrador o a un responsable que te desasigne.');
         }
         $t = $this->find((int) $ins->turno_municipal_id) ?? throw new ErrorNegocio('Turno no encontrado.');
-        if ($propio && ! $this->puedeAsignar($u) && new DateTimeImmutable(substr($t->fecha_inicio, 0, 10)." {$t->hora_inicio}", Fechas::tz()) <= new DateTimeImmutable('now', Fechas::tz())) {
-            throw new ErrorNegocio('El turno ya ha empezado: pide a un responsable que te desasigne.');
-        }
         $t = ComoUsuario::autorizado($u, function () use ($inscripcionId, $propio, $t) {
             $t = $this->find((int) $t->id, true);
             DB::table(self::I)->where('id', $inscripcionId)->where('estado', 'asignado')->update(['estado' => $propio ? 'cancelado' : 'inscrito', 'asignado_por_id' => null, 'asignado_en' => null])
@@ -505,13 +503,7 @@ class TurnoMunicipalService
             $this->avisos->campana((int) $p->id, 'warning', "Te han desasignado del turno extra en otro municipio de {$t->municipio} (".Fechas::corta($t->fecha_inicio).').', "/turnos-extra/mun-{$t->id}", 'turnos-extra');
             $this->avisos->telegram($p, "↩️ Te han desasignado de un turno extra\n📍 {$t->municipio}\n📅 ".Fechas::conDia($t->fecha_inicio)."\n🕒 {$t->hora_inicio} – {$t->hora_fin}\n➡️ Cuadrante → Turnos extra", 'turnos-extra');
         }
-        // No se vuelve a avisar a la plantilla: la plaza queda libre y un responsable decide si reanunciarla.
-        if ($propio && $this->sePuedeReanunciar($t)) {
-            $texto = "Nº {$u->numero_interno} ha renunciado al turno extra en {$t->municipio} (".Fechas::corta($t->fecha_inicio).'). La plaza ha quedado libre: decide si avisar de nuevo a la plantilla.';
-            Policia::query()->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))->get()
-                ->filter(fn ($p) => (int) $p->id !== (int) $u->id && $this->puedeAsignar($p))
-                ->each(fn ($p) => $this->avisos->campana((int) $p->id, 'warning', $texto, "/turnos-extra/mun-{$t->id}", 'turnos-extra'));
-        }
+        // No se vuelve a avisar a la plantilla: la plaza queda libre y el responsable decide si reanunciarla.
     }
 
     /** Plazas libres que quedan (null = sin límite). */

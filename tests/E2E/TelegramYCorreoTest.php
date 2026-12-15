@@ -185,6 +185,11 @@ class TelegramYCorreoTest extends E2ETestCase
         $this->ok(1, "/turnos-extra/{$ref}/asignar", ['policia_id' => self::DEST]);
         $avisosAntes = DB::table('app_notificaciones')->where('message', 'like', '%Plaza libre%')->count();
 
+        // El agente no puede renunciar por su cuenta: ni botón ni petición directa.
+        $this->como(self::DEST)->get("/turnos-extra/{$ref}")->assertOk()->assertDontSee('Renunciar')->assertSee('pide al administrador o a un responsable');
+        $this->rechazado(self::DEST, "/turnos-extra/{$ref}/desasignar", ['vacante_id' => $v->id]);
+        $this->assertSame(self::DEST, (int) DB::table('app_vacantes')->where('id', $v->id)->value('policia_asignado_id'));
+
         $this->nuevoFake();
         $this->ok(1, "/turnos-extra/{$ref}/desasignar", ['vacante_id' => $v->id]);
         $enviados = collect($this->llamadasTelegram())->where('metodo', 'sendMessage');
@@ -207,6 +212,18 @@ class TelegramYCorreoTest extends E2ETestCase
         $this->ok(1, "/turnos-extra/{$ref}/asignar", ['policia_id' => self::DEST]);
         $this->como(1)->get("/turnos-extra/{$ref}")->assertDontSee('Avisar de nuevo a la plantilla');
         $this->rechazado(1, "/turnos-extra/{$ref}/reanunciar");
+
+        // Otros municipios: tampoco por «desapuntarse».
+        $fm = $this->diaLibreHolgado(self::DEST, $this->dia(40));
+        $this->ok(1, '/turnos-extra', ['municipio' => 'Muro', 'modalidad' => 'rango', 'fecha' => $fm, 'fecha_fin' => $fm, 'hora_inicio' => '10:00', 'hora_fin' => '14:00', 'plazas' => 1, 'motivo' => 'Fira']);
+        $m = $this->ultimo('turnos_municipales');
+        $this->ok(self::DEST, "/turnos-extra/mun-{$m->id}/apuntarse");
+        $ins = DB::table('turnos_municipales_inscripciones')->where('turno_municipal_id', $m->id)->where('policia_id', self::DEST)->value('id');
+        $this->ok(1, "/turnos-extra/mun-{$m->id}/asignar", ['inscripcion_id' => $ins]);
+        $this->como(self::DEST)->get("/turnos-extra/mun-{$m->id}")->assertOk()->assertDontSee('Renunciar');
+        $this->rechazado(self::DEST, "/turnos-extra/mun-{$m->id}/desapuntarse");
+        $this->rechazado(self::DEST, "/turnos-extra/mun-{$m->id}/desasignar", ['inscripcion_id' => $ins]);
+        $this->assertSame('asignado', DB::table('turnos_municipales_inscripciones')->where('id', $ins)->value('estado'));
     }
 
     public function test_con_telegram_caido_la_app_funciona_igual(): void

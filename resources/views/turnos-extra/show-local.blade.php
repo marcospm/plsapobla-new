@@ -15,13 +15,7 @@
     {{-- Acciones del propio agente --}}
     <div class="actions d-flex gap-2 mb-4" style="flex-wrap:wrap;align-items:flex-start">
         @if ($item['yoAsignado'])
-            @php $miPlaza = $g['asignadas']->first(fn ($v) => (int) $v->policia_asignado_id === (int) auth()->id()); @endphp
-            @if (! $empezado || $puedeAsignar)
-                <form method="POST" action="{{ route('turnos-extra.accion', [$ref, 'desasignar']) }}">@csrf {!! $oculto !!}
-                    <input type="hidden" name="vacante_id" value="{{ $miPlaza->id }}">
-                    <button class="btn btn-danger" type="submit" onclick="return confirm('¿Renunciar a este turno extra? Se quitará de tu cuadrante y la plaza quedará libre.')">Renunciar al turno</button>
-                </form>
-            @endif
+            <p class="alert alert-info" style="margin:0">Tienes asignado este turno extra. Si no puedes hacerlo, pide al administrador o a un responsable que te desasigne.</p>
         @elseif ($item['yoInscrito'])
             <form method="POST" action="{{ route('turnos-extra.accion', [$ref, 'desapuntarse']) }}">@csrf {!! $oculto !!}<button class="btn btn-secondary" type="submit">Desapuntarme</button></form>
         @elseif ($item['estado'] === 'abierto' && ! $empezado)

@@ -15,11 +15,7 @@
 
     <div class="actions d-flex gap-2 mb-4" style="flex-wrap:wrap;align-items:flex-start">
         @if ($mia && $mia->estado === 'asignado')
-            @if (! $empezado || $puedeAsignar)
-                <form method="POST" action="{{ route('turnos-extra.accion', [$ref, 'desapuntarse']) }}">@csrf
-                    <button class="btn btn-danger" type="submit" onclick="return confirm('¿Renunciar a este turno extra? La plaza quedará libre.')">Renunciar al turno</button>
-                </form>
-            @endif
+            <p class="alert alert-info" style="margin:0">Tienes asignado este turno extra. Si no puedes hacerlo, pide al administrador o a un responsable que te desasigne.</p>
         @elseif ($mia && $mia->estado === 'inscrito')
             <form method="POST" action="{{ route('turnos-extra.accion', [$ref, 'desapuntarse']) }}">@csrf<button class="btn btn-secondary" type="submit">Desapuntarme</button></form>
         @elseif ($mia && $mia->estado === 'rechazado')
