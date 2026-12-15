@@ -52,7 +52,7 @@
                                     <td data-label="Extras publicados">{{ $t['publicadas'] ?: '—' }}</td>
                                     <td data-label="">
                                         @if ($t['faltan'] > 0)
-                                            <a class="btn btn-sm btn-primary" href="{{ route('turnos-extra.index', ['crearFecha' => $t['fecha'], 'crearTurno' => $t['turno'], 'crearPlazas' => $t['faltan']]) }}#card-publicar-extra">Crear turno extra ({{ $t['faltan'] }} {{ $t['faltan'] === 1 ? 'plaza' : 'plazas' }})</a>
+                                            <a class="btn btn-sm btn-primary" href="{{ route('turnos-extra.index', ['crearFecha' => $t['fecha'], 'crearTurno' => $t['turno'], 'crearPlazas' => $t['faltan'], 'crearMotivo' => $t['motivo']]) }}#card-publicar-extra" title="{{ $t['motivo'] }}">Crear turno extra ({{ $t['faltan'] }} {{ $t['faltan'] === 1 ? 'plaza' : 'plazas' }})</a>
                                         @else
                                             <span class="badge badge-secondary">Convocado, falta asignar</span>
                                         @endif
@@ -131,10 +131,10 @@
         <details class="card te-plegable mb-4" id="card-publicar-extra" @if ($crearFecha) open @endif>
             <summary><span>Publicar turno extra</span><span class="text-muted te-plegable-meta">Día suelto o convocatoria</span></summary>
             <div class="te-plegable-body">
-                @if ($crearFecha)<p class="aviso-dotacion-nota">Vienes del aviso de dotación. La fecha ya está puesta: revisa día o noche y publica el turno extra.</p>@endif
+                @if ($crearFecha)<p class="aviso-dotacion-nota">Vienes del aviso de dotación. La fecha y el motivo ya están puestos: revisa día o noche y el motivo, y publica el turno extra.</p>@endif
                 <form method="POST" action="{{ route('turnos-extra.store') }}" id="te-form" autocomplete="off" @if (! $crearFecha) data-vaciar="1" @endif>
                     @csrf
-                    @include('turnos-extra._campos', ['modo' => 'nuevo', 'd' => array_filter(['fecha' => $crearFecha, 'turno' => $crearTurno ?? null, 'plazas' => $crearFecha ? $crearPlazas : null]), 'origen' => 'local', 'ref' => null])
+                    @include('turnos-extra._campos', ['modo' => 'nuevo', 'd' => array_filter(['fecha' => $crearFecha, 'turno' => $crearTurno ?? null, 'plazas' => $crearFecha ? $crearPlazas : null, 'motivo' => $crearFecha ? $crearMotivo : null]), 'origen' => 'local', 'ref' => null])
                     <div class="form-actions"><button class="btn btn-primary" type="submit">Publicar</button></div>
                 </form>
             </div>

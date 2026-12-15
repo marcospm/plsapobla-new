@@ -1018,8 +1018,32 @@ class TurnoExtraService
      * cuadrante mensual: no cuentan AP, vacaciones, compensación, baja ni policía tutor).
      * Faltan: los que hay que convocar descontando las plazas ya publicadas sin asignar.
      *
-     * @return list<array{fecha:string,turno:string,disponibles:int,minimo:int,publicadas:int,faltan:int}>
+     * @return list<array{fecha:string,turno:string,disponibles:int,minimo:int,motivo:string,publicadas:int,faltan:int}>
      */
+    /**
+     * Motivo propuesto para el turno extra: lo que realmente se cubre (baja, AP, vacaciones…) y de quién.
+     * Ej.: «Cubrir baja (Nº 12) · Cubrir AP (Nº 34)». Si nadie falta, la dotación mínima.
+     *
+     * @param  list<array{policiaId:int, tipo:string}>  $ausentes
+     */
+    public static function motivoCobertura(array $ausentes, int $disponibles, int $minimo): string
+    {
+        $nombres = ['baja' => 'baja', 'ap' => 'AP', 'vacaciones' => 'vacaciones', 'compensacion' => 'compensación', 'tutor' => 'policía tutor'];
+        $nums = Policia::query()->whereIn('id', array_column($ausentes, 'policiaId'))->pluck('numero_interno', 'id');
+        $porTipo = [];
+        foreach ($ausentes as $a) {
+            $porTipo[$a['tipo']][] = 'Nº '.($nums[$a['policiaId']] ?? $a['policiaId']);
+        }
+        $partes = [];
+        foreach ($nombres as $tipo => $nombre) {
+            if (isset($porTipo[$tipo])) {
+                $partes[] = "Cubrir {$nombre} (".implode(', ', array_unique($porTipo[$tipo])).')';
+            }
+        }
+
+        return $partes ? implode(' · ', $partes) : "Cubrir dotación mínima ({$disponibles} de {$minimo} policías)";
+    }
+
     public function turnosConPocosAgentes(int $meses = 3): array
     {
         $ahora = new DateTimeImmutable('now', Fechas::tz());
@@ -1032,7 +1056,8 @@ class TurnoExtraService
             foreach ($vista['columnas'] as $col) {
                 foreach ($col['dotacion']['partes'] ?? [] as $p) {
                     if ($col['fecha'] >= $hoy && Fechas::inicioTurno($col['fecha'], $p['turno']) > $ahora) {
-                        $out[] = ['fecha' => $col['fecha'], 'turno' => $p['turno'], 'disponibles' => (int) $p['disponibles'], 'minimo' => (int) $p['minimo']];
+                        $out[] = ['fecha' => $col['fecha'], 'turno' => $p['turno'], 'disponibles' => (int) $p['disponibles'], 'minimo' => (int) $p['minimo'],
+                            'motivo' => self::motivoCobertura($p['ausentes'] ?? [], (int) $p['disponibles'], (int) $p['minimo'])];
                     }
                 }
             }

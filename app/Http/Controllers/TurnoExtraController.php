@@ -137,6 +137,7 @@ class TurnoExtraController extends Controller
             'crearFecha' => $fecha($request->query('crearFecha')),
             'crearTurno' => in_array($request->query('crearTurno'), ['dia', 'noche'], true) ? $request->query('crearTurno') : null,
             'crearPlazas' => max(1, min(50, (int) $request->query('crearPlazas', 1))),
+            'crearMotivo' => mb_substr(trim((string) $request->query('crearMotivo', '')), 0, 500) ?: null,
             'puedeRevisar' => $this->local->puedeEnlaceDotacion($u),
             'ausencias' => $this->local->puedeEnlaceDotacion($u) ? $this->local->ausenciasPorCubrir() : [],
             'pocosAgentes' => $this->local->puedeEnlaceDotacion($u) ? $this->local->turnosConPocosAgentes() : [],

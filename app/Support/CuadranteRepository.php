@@ -248,7 +248,7 @@ class CuadranteRepository
             $d = max($desde, $ini);
             $end = min($hasta, $fin);
             for ($guard = 0; $d <= $end && $guard < 40; $guard++) {
-                $overlay[(int) $a['policia_id'].'|'.$d] = true;
+                $overlay[(int) $a['policia_id'].'|'.$d] = $a['tipo'];
                 $d = (new \DateTimeImmutable($d))->modify('+1 day')->format('Y-m-d');
             }
         }
@@ -285,6 +285,14 @@ class CuadranteRepository
                 || (isset($overlay["{$pid}|{$fecha}"]) && ! in_array($dia['tipo'] ?? '', ['ap', 'compensacion'], true));
             if (! $ausente && ($dia['tipo'] ?? '') === 'trabajo' && ! $esTutor($pid, $fecha)) {
                 $conteo[$fecha][$turno]['disponibles'] = ($conteo[$fecha][$turno]['disponibles'] ?? 0) + 1;
+            } else {
+                // Por qué no cuenta: es lo que habría que cubrir (para el motivo del turno extra).
+                $tipo = $dia['tipo'] ?? '';
+                $por = in_array($tipo, ['ap', 'vacaciones', 'baja', 'compensacion'], true) ? $tipo
+                    : ($overlay["{$pid}|{$fecha}"] ?? ($tipo === 'trabajo' && $esTutor($pid, $fecha) ? 'tutor' : null));
+                if ($por) {
+                    $conteo[$fecha][$turno]['ausentes'][] = ['policiaId' => $pid, 'tipo' => $por];
+                }
             }
         }
 
@@ -298,7 +306,7 @@ class CuadranteRepository
                 }
                 $disponibles = $info['disponibles'] ?? 0;
                 if ($disponibles < $minimo) {
-                    $partes[] = ['turno' => $turno, 'label' => $label, 'disponibles' => $disponibles, 'minimo' => $minimo];
+                    $partes[] = ['turno' => $turno, 'label' => $label, 'disponibles' => $disponibles, 'minimo' => $minimo, 'ausentes' => $info['ausentes'] ?? []];
                 }
             }
             $col['dotacion'] = [

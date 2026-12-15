@@ -2,6 +2,7 @@
 
 namespace Tests\E2E;
 
+use App\Services\TurnoExtraService;
 use App\Support\Fechas;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -534,6 +535,19 @@ class DiaADiaTest extends E2ETestCase
             $this->assertStringContainsString('<strong>2</strong> de 3', $caja);
             $this->assertStringContainsString($crear, $caja);
         }
+        // El motivo viene con lo que se cubre y de quién.
+        $nums = DB::table('policias')->whereIn('id', [self::AGENTE_DE_JEFE_EQUIPO, self::AGENTE_G2])->orderBy('id')->pluck('numero_interno', 'id');
+        $motivo = 'Cubrir policía tutor (Nº '.$nums[self::AGENTE_DE_JEFE_EQUIPO].', Nº '.$nums[self::AGENTE_G2].')';
+        $nums = collect([self::AGENTE_DE_JEFE_EQUIPO, self::AGENTE_G2])->map(fn ($id) => 'Nº '.$nums[$id]);
+        $this->assertStringContainsString('Cubrir policía tutor (', $this->cajaPocosAgentes(self::ADMIN));
+        foreach ($nums as $n) {
+            $this->assertStringContainsString($n, Str::of($this->cajaPocosAgentes(self::ADMIN))->after('Cubrir policía tutor (')->before(')'));
+        }
+        $this->puedeVer(self::ADMIN, "/turnos-extra?crearFecha={$f}&crearTurno=dia&crearPlazas=1&crearMotivo=".urlencode($motivo))
+            ->assertSee('name="motivo" rows="2" required maxlength="500">'.e($motivo).'</textarea>', false);
+        $this->assertSame('Cubrir dotación mínima (2 de 3 policías)', TurnoExtraService::motivoCobertura([], 2, 3), 'Si nadie falta, la dotación mínima');
+        $this->assertSame("Cubrir baja ({$nums[0]}) · Cubrir AP ({$nums[1]})", TurnoExtraService::motivoCobertura(
+            [['policiaId' => self::AGENTE_G2, 'tipo' => 'ap'], ['policiaId' => self::AGENTE_DE_JEFE_EQUIPO, 'tipo' => 'baja']], 2, 3), 'Baja antes que AP');
         // Un agente sin permiso para crear turnos extra no ve el aviso.
         $this->puedeVer(self::AGENTE, '/turnos-extra')->assertDontSee('Turnos con menos de 3 policías');
 
