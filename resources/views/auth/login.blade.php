@@ -12,7 +12,7 @@
                 @if ($segundoPaso)
                     Verificación: escribe el número de agente de cualquier compañero en activo.
                 @else
-                    Escribe tu número de usuario y tu contraseña.
+                    Escribe tu número de CP interno y tu contraseña.
                 @endif
             </p>
         </div>
@@ -40,9 +40,9 @@
                 <form method="POST" action="{{ url('/login') }}">
                     @csrf
                     <div class="form-group">
-                        <label class="form-label" for="username">Nº de usuario</label>
+                        <label class="form-label" for="username">Número de CP interno</label>
                         <input class="form-control" type="text" id="username" name="username"
-                               value="{{ old('username') }}" autocomplete="username" placeholder="Ej.: 82" required autofocus>
+                               value="{{ old('username') }}" autocomplete="username" required autofocus>
                     </div>
                     <div class="form-group">
                         <label class="form-label" for="password">Contraseña</label>

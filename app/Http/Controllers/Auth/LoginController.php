@@ -182,7 +182,7 @@ class LoginController extends Controller
     private function credencialesIncorrectas(): ValidationException
     {
         return ValidationException::withMessages([
-            'username' => 'Usuario o contraseña incorrectos.',
+            'username' => 'Número de CP interno o contraseña incorrectos.',
         ]);
     }
 }
