@@ -143,9 +143,21 @@ class HojaServicioService
         });
     }
 
+    /** Quitar agentes de una hoja (salen los del cuadrante): solo el admin y los «Responsables del cuadrante». */
+    public static function puedeQuitarAgentes(?Policia $u): bool
+    {
+        return CuadranteAdminService::puedeAjustar($u);
+    }
+
     /** Añadir (o quitar) un agente; «sincronizar» añade los de turno que falten conservando las firmas. */
     public function agentes(Policia $u, int $id, string $accion, ?int $pid = null): void
     {
+        if ($u->eliminado || ! $u->activo) {
+            throw new ErrorNegocio('Usuario no válido.');
+        }
+        if ($accion === 'quitar' && ! self::puedeQuitarAgentes($u)) {
+            throw new ErrorNegocio('Los agentes de la hoja son los del cuadrante. Solo el administrador o un responsable del cuadrante puede quitar a alguien.');
+        }
         ComoUsuario::autorizado($u, function () use ($id, $accion, $pid) {
             $h = DB::table(self::TABLA)->where('id', $id)->lockForUpdate()->first() ?? throw new ErrorNegocio('Hoja de servicio no encontrada.');
             $ag = collect(self::json($h->agentes))->keyBy('policiaId');

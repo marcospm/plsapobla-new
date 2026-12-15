@@ -395,7 +395,11 @@ class FlujosTest extends E2ETestCase
         $this->ok(2, '/hojas-servicio', ['fecha' => $this->dia(-7), 'turno' => 'dia']);
         $h = $this->ultimo('app_hojas_servicio');
         $this->ok(2, "/hojas-servicio/{$h->id}/agentes", ['accion' => 'anadir', 'policia_id' => 7]);
-        $this->ok(2, "/hojas-servicio/{$h->id}/agentes", ['accion' => 'quitar', 'policia_id' => 7]);
+        // Quitar agentes: solo el admin o un responsable del cuadrante (aquí el 2 es supervisor, no responsable).
+        $this->como(2)->get("/hojas-servicio/{$h->id}/editar")->assertOk()->assertDontSee("value='quitar'", false);
+        $this->assertStringContainsString('responsable del cuadrante', $this->rechazado(2, "/hojas-servicio/{$h->id}/agentes", ['accion' => 'quitar', 'policia_id' => 7]));
+        $this->como(1)->get("/hojas-servicio/{$h->id}/editar")->assertSee("value='quitar'", false);
+        $this->ok(1, "/hojas-servicio/{$h->id}/agentes", ['accion' => 'quitar', 'policia_id' => 7]);
         $this->ok(2, "/hojas-servicio/{$h->id}", ['notas' => 'Turno tranquilo', 'servicios' => [], 'ordenes' => []]);
         $this->como(2)->get("/hojas-servicio/{$h->id}")->assertOk();
 

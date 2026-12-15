@@ -64,7 +64,7 @@
                                 <span class="hoja-firma-print">{{ $ok ? 'Signat' : '' }}</span>
                             </td>
                             @if ($editar)
-                                <td class="no-print">@unless ($ok)<button type="submit" form="form-agentes" name="policia_id" value="{{ $a['policiaId'] }}" class="btn btn-sm btn-secondary" onclick="document.getElementById('agentes-accion').value='quitar'">Quitar</button>@endunless</td>
+                                <td class="no-print">@if (! $ok && \App\Services\HojaServicioService::puedeQuitarAgentes(auth()->user()))<button type="submit" form="form-agentes" name="policia_id" value="{{ $a['policiaId'] }}" class="btn btn-sm btn-secondary" onclick="document.getElementById('agentes-accion').value='quitar'">Quitar</button>@endif</td>
                             @endif
                         </tr>
                     @endforeach
@@ -89,7 +89,7 @@
                         <button type="submit" form="form-agentes" class="btn btn-secondary" @disabled($candidatos->isEmpty()) onclick="document.getElementById('agentes-accion').value='anadir'">Añadir</button>
                         @if ($faltan)<button type="submit" form="form-agentes" class="btn btn-secondary" onclick="document.getElementById('agentes-accion').value='sincronizar'">Incorporar {{ $faltan }} del cuadrante</button>@endif
                     </div>
-                    <p class="text-muted" style="font-size:.85rem">Añadir o quitar agentes guarda al momento; guarda antes lo que hayas escrito.</p>
+                    <p class="text-muted" style="font-size:.85rem">Añadir{{ \App\Services\HojaServicioService::puedeQuitarAgentes(auth()->user()) ? ' o quitar' : '' }} agentes guarda al momento; guarda antes lo que hayas escrito.@unless (\App\Services\HojaServicioService::puedeQuitarAgentes(auth()->user())) Para quitar a alguien, pídeselo a un responsable del cuadrante.@endunless</p>
                 </div>
             @endif
         </section>
