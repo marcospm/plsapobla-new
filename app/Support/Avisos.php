@@ -19,6 +19,27 @@ class Avisos
 {
     public function __construct(private Reglas $reglas) {}
 
+    /**
+     * Prepara y envía avisos sin que un fallo afecte a la app: Telegram es solo un apoyo.
+     * Lo que haya hecho la app (ya guardado) sigue igual; el fallo queda en el log.
+     */
+    public function sinFallar(string $que, callable $fn): void
+    {
+        try {
+            $fn();
+        } catch (Throwable $e) {
+            Log::warning("No se pudo avisar por Telegram ({$que})", ['error' => $e->getMessage()]);
+        }
+    }
+
+    /** ¿Se envía algo por Telegram? (interruptor de Configuraciones y token puesto). */
+    public function telegramActivo(): bool
+    {
+        $tg = $this->reglas->telegram();
+
+        return $tg['enabled'] && $tg['botToken'] !== '';
+    }
+
     /** Aviso en la campana. $clave: ap, bajas, vacaciones, cambios… (NOTIF_MENU_KEYS). */
     public function campana(int $policiaId, string $tipo, string $mensaje, ?string $hash, ?string $clave): void
     {
@@ -45,9 +66,15 @@ class Avisos
     /** Mensaje de Telegram a un agente ("👤 Para: …" + texto). */
     public function telegram(?Policia $p, string $texto, string $clave, ?array $teclado = null, bool $forzar = false): bool
     {
-        $m = $p ? $this->mensajePersonal($p, $texto, $clave, $forzar) : null;
+        try {
+            $m = $p ? $this->mensajePersonal($p, $texto, $clave, $forzar) : null;
 
-        return $m ? $this->enviar($m[0], $m[1], $teclado) : false;
+            return $m ? $this->enviar($m[0], $m[1], $teclado) : false;
+        } catch (Throwable $e) {
+            Log::warning('No se pudo preparar el aviso de Telegram', ['error' => $e->getMessage()]);
+
+            return false;
+        }
     }
 
     /** [chat, texto] de un aviso personal, o null si el agente no lo recibe. */
@@ -80,6 +107,17 @@ class Avisos
      * para no dejar la página esperando. $lista = [[Policia, texto, teclado|null], ...]
      */
     public function telegramMasivo(array $lista, string $clave, bool $forzar = false): int
+    {
+        try {
+            return $this->enviarMasivo($lista, $clave, $forzar);
+        } catch (Throwable $e) {
+            Log::warning('Fallo al preparar el envío masivo a Telegram', ['error' => $e->getMessage()]);
+
+            return 0;
+        }
+    }
+
+    private function enviarMasivo(array $lista, string $clave, bool $forzar): int
     {
         $tg = $this->reglas->telegram();
         $token = $this->reglas->telegram()['botToken'];

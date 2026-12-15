@@ -81,10 +81,14 @@ class OrdenServicioController extends Controller
         }
         $avisos->campanaPlantel('info', 'Nueva orden de servicio: '.trim($d['titulo']).'.', '/ordenes-servicio', 'ordenes-servicio', (int) $u->id);
         // Telegram a cada agente que lo tenga (si Telegram está desactivado en Configuraciones, no sale nada).
-        $o = DB::table('ordenes_servicio')->where('storage_path', $path)->first();
-        if ($o) {
-            [$texto, $teclado] = self::mensajeTelegram($o);
-            $avisos->telegramMasivo($avisos->plantel((int) $u->id)->map(fn (Policia $p) => [$p, $texto, $teclado])->all(), 'ordenes-servicio');
+        if ($avisos->telegramActivo()) {
+            $avisos->sinFallar('orden de servicio', function () use ($avisos, $path, $u) {
+                $o = DB::table('ordenes_servicio')->where('storage_path', $path)->first();
+                if ($o) {
+                    [$texto, $teclado] = self::mensajeTelegram($o);
+                    $avisos->telegramMasivo($avisos->plantel((int) $u->id)->map(fn (Policia $p) => [$p, $texto, $teclado])->all(), 'ordenes-servicio');
+                }
+            });
         }
 
         return redirect()->route('ordenes.index')->with('status', 'Orden de servicio publicada.');

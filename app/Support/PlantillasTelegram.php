@@ -86,7 +86,14 @@ class PlantillasTelegram
     /** @param  array<string, string|int|null>  $valores */
     public function render(string $clave, array $valores): string
     {
-        return self::rellenar($this->texto($clave), $valores);
+        // Nunca falla: si el texto guardado da problemas, se usa el original.
+        try {
+            return self::rellenar($this->texto($clave), $valores);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return self::rellenar(self::CATALOGO[$clave]['texto'], $valores);
+        }
     }
 
     /**

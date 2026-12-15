@@ -10,6 +10,7 @@ use App\Support\Avisos;
 use App\Support\PlantillasTelegram;
 use App\Support\Reglas;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request as PeticionHttp;
 use Illuminate\Http\UploadedFile;
@@ -171,6 +172,24 @@ class TelegramYCorreoTest extends E2ETestCase
         // Quien no puede, aunque pulse un botón antiguo, no queda apuntado.
         $this->pulsar("y|L|{$v->id}|".self::SOL, '4004')->assertOk();
         $this->assertFalse($svc->estaInscrito($svc->grupo($v->id), self::SOL));
+    }
+
+    public function test_con_telegram_caido_la_app_funciona_igual(): void
+    {
+        Mail::fake();
+        Http::swap(new Factory);
+        Http::fake(fn () => throw new ConnectionException('Telegram caído'));
+        $this->guardarReglas(['sugerencias' => ['destinatariosIds' => [2]]]);
+
+        $f = $this->diaLibreHolgado(self::DEST, $this->dia(80));
+        $this->ok(1, '/turnos-extra', ['municipio' => 'Sa Pobla', 'modalidad' => 'turno12', 'fecha' => $f, 'turno' => 'dia', 'plazas' => 1, 'motivo' => 'Con Telegram caído']);
+        $this->assertSame('Con Telegram caído', $this->ultimo('app_vacantes')->motivo);
+        [$c] = $this->pedirCambio(90);
+        $this->assertSame('pendiente_destinatario', $c->estado);
+        $this->ok(self::DEST, "/cambios/{$c->id}/aceptar");
+        $this->ok(3, '/sugerencias', ['mensaje' => 'Sugerencia con Telegram caído', 'firma' => 'anonima']);
+        $this->ok(1, '/ordenes-servicio', ['titulo' => 'Orden con Telegram caído', 'fecha' => $this->dia(9),
+            'pdf' => UploadedFile::fake()->createWithContent('orden.pdf', "%PDF-1.4\n%prueba\n")]);
     }
 
     public function test_si_algo_falla_al_apuntarse_telegram_lo_dice_y_no_da_nada_por_hecho(): void
