@@ -4,6 +4,7 @@ namespace Tests\E2E;
 
 use App\Mail\NuevaSugerencia;
 use App\Support\Reglas;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request as PeticionHttp;
 use Illuminate\Http\UploadedFile;
@@ -169,6 +170,20 @@ class TelegramYCorreoTest extends E2ETestCase
         $this->assertSame('pendiente_destinatario', DB::table('app_solicitudes_cambio')->where('id', $c->id)->value('estado'));
 
         $this->ok(self::SOL, "/cambios/{$c->id}/cancelar");
+    }
+
+    public function test_el_webhook_no_pide_el_token_de_formulario_aunque_la_proteccion_este_activa(): void
+    {
+        // En las pruebas Laravel se salta la protección CSRF; aquí se fuerza como en producción (allí daba 419).
+        $this->app->bind(PreventRequestForgery::class, fn ($app) => new class($app, $app['encrypter']) extends PreventRequestForgery
+        {
+            protected function runningUnitTests()
+            {
+                return false;
+            }
+        });
+        $this->postJson('/telegram/webhook', ['update_id' => 2], ['X-Telegram-Bot-Api-Secret-Token' => self::CLAVE])->assertOk();
+        $this->assertSame(419, $this->como(self::SOL)->post('/cambios', [])->getStatusCode(), 'El resto de formularios sí la exige');
     }
 
     public function test_el_companero_acepta_desde_telegram_y_se_comprueba_en_la_base(): void

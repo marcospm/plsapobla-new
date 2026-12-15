@@ -1,11 +1,18 @@
 <?php
 
+use App\Http\Middleware\AgenteActivo;
+use App\Http\Middleware\Inactividad;
+use App\Http\Middleware\ModuloActivo;
+use App\Http\Middleware\PinConfiguracion;
+use App\Http\Middleware\Rol;
 use App\Support\ErrorNegocio;
+use App\Support\RegistroErrores;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Illuminate\Session\TokenMismatchException;
+use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -17,11 +24,13 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->redirectGuestsTo('/login');
         $middleware->redirectUsersTo('/inicio');
+        // Lo llama Telegram (sin sesión ni token de formulario); se protege con su propia clave.
+        $middleware->preventRequestForgery(except: ['telegram/webhook']);
         // Wasmer sirve la app detrás de un proxy HTTPS.
         $middleware->trustProxies(at: '*');
-        $middleware->alias(['rol' => \App\Http\Middleware\Rol::class, 'pin.config' => \App\Http\Middleware\PinConfiguracion::class, 'modulo' => \App\Http\Middleware\ModuloActivo::class]);
-        $middleware->appendToGroup('web', \App\Http\Middleware\AgenteActivo::class);
-        $middleware->appendToGroup('web', \App\Http\Middleware\Inactividad::class);
+        $middleware->alias(['rol' => Rol::class, 'pin.config' => PinConfiguracion::class, 'modulo' => ModuloActivo::class]);
+        $middleware->appendToGroup('web', AgenteActivo::class);
+        $middleware->appendToGroup('web', Inactividad::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
@@ -30,19 +39,19 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Contexto en todos los logs: quién, dónde y una referencia que también ve el usuario.
         $exceptions->context(fn () => [
-            'ref' => \App\Support\RegistroErrores::ref(),
+            'ref' => RegistroErrores::ref(),
             'usuario' => rescue(fn () => auth()->id(), null, false),
             'url' => rescue(fn () => request()->method().' '.request()->fullUrl(), null, false),
         ]);
         // Además del log, los errores inesperados quedan en Auditoría (persistente y visible para el admin).
         $exceptions->reportable(function (Throwable $e) {
-            \App\Support\RegistroErrores::guardar($e);
+            RegistroErrores::guardar($e);
         });
 
         // Regla de negocio incumplida: se vuelve al formulario con el mensaje, sin perder lo escrito.
         $exceptions->dontReport(ErrorNegocio::class);
         $exceptions->render(function (ErrorNegocio $e, Request $request) {
-            \Illuminate\Support\Facades\Log::info('Acción rechazada por una regla', ['motivo' => $e->getMessage(), 'usuario' => $request->user()?->id, 'url' => $request->path()]);
+            Log::info('Acción rechazada por una regla', ['motivo' => $e->getMessage(), 'usuario' => $request->user()?->id, 'url' => $request->path()]);
             if ($request->expectsJson()) {
                 return response()->json(['message' => $e->getMessage()], 422);
             }

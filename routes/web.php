@@ -33,7 +33,7 @@ use App\Http\Controllers\VacacionesController;
 use App\Http\Controllers\WebController;
 use App\Http\Middleware\AgenteActivo;
 use App\Http\Middleware\Inactividad;
-use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Support\Facades\Route;
 
 // «/» lleva al login (o al inicio de la intranet si ya hay sesión). La web pública sigue en /web.
@@ -44,7 +44,7 @@ Route::get('/vista.html', [CuadranteController::class, 'vista']);
 
 // Botones del bot de Telegram (lo llama Telegram, con su clave; sin sesión ni CSRF).
 Route::post('/telegram/webhook', TelegramWebhookController::class)->name('telegram.webhook')->middleware('throttle:120,1')
-    ->withoutMiddleware([ValidateCsrfToken::class, AgenteActivo::class, Inactividad::class]);
+    ->withoutMiddleware([PreventRequestForgery::class, AgenteActivo::class, Inactividad::class]);
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'show'])->name('login');
