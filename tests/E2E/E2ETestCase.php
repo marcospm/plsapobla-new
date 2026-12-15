@@ -6,6 +6,7 @@ use App\Models\Policia;
 use App\Support\AppState;
 use App\Support\CuadranteMensual;
 use App\Support\Fechas;
+use App\Support\PlantillasTelegram;
 use App\Support\Reglas;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -51,9 +52,24 @@ abstract class E2ETestCase extends TestCase
             Artisan::call('db:seed', ['--class' => 'DesarrolloSeeder', '--force' => true]);
             DB::table('policias')->whereIn('id', [5, 6, 7])->update(['depende_de_id' => 2]);
             $this->guardarReglas(['dashboard' => ['modulos' => array_fill_keys(array_keys(AppState::MODULOS), true)]]);
+            // Los mensajes de Telegram nacen apagados; las pruebas recorren los flujos con todos encendidos.
+            $this->mensajesTelegram();
             $this->preparar();
             self::$preparadas = [static::class => true];
         }
+    }
+
+    /**
+     * Mensajes de Telegram encendidos en Configuraciones: todos ($claves null) o solo los indicados.
+     *
+     * @param  list<string>|null  $claves
+     */
+    protected function mensajesTelegram(?array $claves = null): void
+    {
+        $pl = json_decode((string) DB::table('cuadrante_app_state')->where('id', 1)->value('payload'), true) ?: [];
+        $pl['meta']['rules']['telegram']['activados'] = $claves ?? array_keys(PlantillasTelegram::CATALOGO);
+        DB::table('cuadrante_app_state')->where('id', 1)->update(['payload' => json_encode($pl)]);
+        $this->app->forgetScopedInstances();
     }
 
     /** Datos propios de cada clase, tras rehacer la base. */

@@ -453,7 +453,7 @@
                         <div class="card-body">
                             <h3 class="cfg-card-titulo">Textos de los mensajes</h3>
                             <p class="form-help">Lo que va entre llaves, como <code>{fecha}</code>, se cambia al enviar por el dato real: muévelo donde quieras o pulsa un marcador para ponerlo donde está el cursor. Si un dato viene vacío (por ejemplo, sin motivo), esa línea no se envía. Los botones (Aceptar, Apuntarse…) se añaden solos debajo del texto.</p>
-                            <p class="form-help"><strong>Interruptor de cada mensaje:</strong> apagado, ese mensaje no se envía por Telegram (el aviso dentro de la app sigue llegando). Manda por encima «Avisos de Telegram»: si está apagado no sale ninguno, estén como estén estos; al volver a encenderlo, cada mensaje vuelve a como lo dejaste.</p>
+                            <p class="form-help"><strong>Interruptor de cada mensaje:</strong> todos empiezan apagados; solo se envía por Telegram el que enciendas. Apagado, el aviso dentro de la app sigue llegando. Manda por encima «Avisos de Telegram»: si está apagado no sale ninguno, estén como estén estos; al volver a encenderlo, cada mensaje vuelve a como lo dejaste.</p>
                             @unless ($tg['enabled'])<p class="alert alert-warning">«Avisos de Telegram» está apagado: ahora mismo no se envía ningún mensaje.</p>@endunless
                             @foreach ($plantillas as $grupoTpl => $lista)
                                 @php $apagados = $lista->where('activo', false)->count(); @endphp

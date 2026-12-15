@@ -278,9 +278,9 @@ class ConfiguracionController extends Controller
                 $plantillas[$clave] = $texto;
             }
             $nuevos['telegram.plantillas'] = $plantillas;
-            // Interruptor de cada mensaje: se guardan los apagados (los nuevos nacen encendidos).
+            // Interruptor de cada mensaje: se guardan los encendidos (todos nacen apagados).
             $encendidos = array_keys(array_filter((array) ($in['tpl_on'] ?? [])));
-            $nuevos['telegram.desactivados'] = array_values(array_diff(array_keys(PlantillasTelegram::CATALOGO), $encendidos));
+            $nuevos['telegram.activados'] = array_values(array_intersect(array_keys(PlantillasTelegram::CATALOGO), $encendidos));
         }
         $nuevos['cambiosTurno.requiereAprobacionResponsable'] = ! empty($in['ct_requiere_responsable']);
         // Sant Antoni

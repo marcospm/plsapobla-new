@@ -314,9 +314,16 @@ class TelegramYCorreoTest extends E2ETestCase
 
             return $this->mensajeA('2002');
         };
+        // Sin tocar nada, todos los mensajes están apagados: no sale ninguno.
+        $this->mensajesTelegram([]);
+        $this->assertNull($sugerir('Sugerencia con todo por defecto'), 'Por defecto no se envía');
+        $this->assertFalse(app(PlantillasTelegram::class)->activo('orden.nueva'));
+        $this->assertStringNotContainsString('name="tpl_on[sugerencia.nueva]" value="1" class="tpl-on" checked', $this->como(1)->get('/configuraciones')->getContent(), 'Apagado por defecto');
+
+        $this->mensajesTelegram();
         $this->assertNotNull($sugerir('Sugerencia antes de tocar nada'), 'Llega con todo encendido');
         $html = $this->como(1)->get('/configuraciones')->assertOk()->getContent();
-        $this->assertStringContainsString('name="tpl_on[sugerencia.nueva]" value="1" class="tpl-on" checked', $html, 'Encendido por defecto');
+        $this->assertStringContainsString('name="tpl_on[sugerencia.nueva]" value="1" class="tpl-on" checked', $html, 'Encendido tras activarlo');
         $datos = $this->formulario($html, '/configuraciones');
 
         // Apagado: no sale por Telegram, pero el aviso en la app sí.
@@ -355,7 +362,7 @@ class TelegramYCorreoTest extends E2ETestCase
 
         $this->como(1)->post('/configuraciones', $todos); // todo encendido para las demás pruebas
         $this->app->forgetScopedInstances();
-        $this->assertSame([], app(AppState::class)->rules()['telegram']['desactivados']);
+        $this->assertCount(count(PlantillasTelegram::CATALOGO), app(AppState::class)->rules()['telegram']['activados']);
     }
 
     public function test_todos_los_textos_de_telegram_se_pueden_editar_y_usan_marcadores_conocidos(): void

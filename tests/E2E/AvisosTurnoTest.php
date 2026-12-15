@@ -5,6 +5,7 @@ namespace Tests\E2E;
 use App\Services\AvisosTurnoService;
 use App\Services\HojaServicioService;
 use App\Support\Fechas;
+use App\Support\PlantillasTelegram;
 use App\Support\Reglas;
 use DateTimeImmutable;
 use Illuminate\Http\Client\Factory;
@@ -36,17 +37,9 @@ class AvisosTurnoTest extends E2ETestCase
         config(['services.telegram.bot_token' => null]);
         $this->guardarReglas(['telegram' => ['enabled' => true, 'redirectAll' => false, 'botToken' => '123456:'.str_repeat('A', 35)],
             'avisosTurno' => ['minutosAntesInicio' => null, 'minutosAntesFin' => null]]);
-        $this->apagados([]);
+        $this->mensajesTelegram();
         Http::swap(new Factory);
         Http::fake();
-    }
-
-    /** Mensajes de Telegram apagados en Configuraciones (sustituye la lista entera). */
-    private function apagados(array $claves): void
-    {
-        $pl = json_decode((string) DB::table('cuadrante_app_state')->where('id', 1)->value('payload'), true) ?: [];
-        $pl['meta']['rules']['telegram']['desactivados'] = $claves;
-        DB::table('cuadrante_app_state')->where('id', 1)->update(['payload' => json_encode($pl)]);
     }
 
     /** Envía el formulario de Configuraciones tal cual sale, cambiando solo las cifras indicadas. */
@@ -157,9 +150,9 @@ class AvisosTurnoTest extends E2ETestCase
         $this->assertSame([], $this->enviar("{$f} 17:44"));
 
         // Mensaje apagado: no sale, y si se vuelve a encender a tiempo, sí.
-        $this->apagados(['turno.parte']);
+        $this->mensajesTelegram(array_values(array_diff(array_keys(PlantillasTelegram::CATALOGO), ['turno.parte'])));
         $this->assertSame([], $this->enviar("{$f} 17:45"));
-        $this->apagados([]);
+        $this->mensajesTelegram();
         $this->assertSame('parte', $this->enviar("{$f} 17:46")[0]['tipo']);
 
         // Con Telegram apagado no sale nada.

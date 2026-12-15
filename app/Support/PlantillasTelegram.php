@@ -248,10 +248,11 @@ class PlantillasTelegram
     /**
      * ¿Se envía este mensaje? Interruptor de cada texto en Configuraciones. El interruptor general
      * de Telegram manda por encima: si está apagado no sale nada, esté como esté este.
+     * Todos nacen apagados: solo sale el que el administrador encienda (meta.rules.telegram.activados).
      */
     public function activo(string $clave): bool
     {
-        return ! in_array($clave, (array) ($this->rules()['telegram']['desactivados'] ?? []), true);
+        return in_array($clave, (array) ($this->rules()['telegram']['activados'] ?? []), true);
     }
 
     /**
