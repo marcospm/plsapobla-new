@@ -203,7 +203,7 @@
                                     <input type="checkbox" name="ct_requiere_responsable" value="1" @checked($leer('cambiosTurno.requiereAprobacionResponsable') !== false)>
                                     <span class="config-toggle-ui" aria-hidden="true"></span>
                                     <span class="config-toggle-text"><strong>Un responsable tiene que aprobarlo</strong>
-                                        <span class="form-help" style="margin:0">Encendido (por defecto): después de aceptar el compañero, falta una aprobación. Basta con una de estas: el responsable de quien lo pide, el responsable de quien lo recibe, un administrador o un responsable del cuadrante. Ninguno de los dos agentes puede aprobar su propio cambio. Apagado: el cambio se aplica en el cuadrante en cuanto el compañero acepta.</span>
+                                        <span class="form-help" style="margin:0">Encendido (por defecto): después de aceptar el compañero, falta una aprobación. Basta con una de estas: el responsable de quien lo pide, el responsable de quien lo recibe, un administrador, un supervisor o un responsable del cuadrante. Ninguno de los dos agentes puede aprobar su propio cambio. Apagado: el cambio se aplica en el cuadrante en cuanto el compañero acepta.</span>
                                     </span>
                                 </label>
                             </div>

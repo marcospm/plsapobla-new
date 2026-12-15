@@ -593,7 +593,7 @@ class CambioTurnoService
     }
 
     /**
-     * Aprueban: el responsable de quien lo pide o el de quien lo recibe, un administrador o un responsable
+     * Aprueban: el responsable de quien lo pide o el de quien lo recibe, un administrador, un supervisor o un responsable
      * del cuadrante; cualquiera de ellos basta. Nunca uno de los dos agentes del cambio.
      */
     public function puedeAprobar(object $s, Policia $u): bool
@@ -605,11 +605,11 @@ class CambioTurnoService
             return false;
         }
 
-        return $u->isAdmin() || CuadranteAdminService::puedeAjustar($u) || $this->esResponsable($s, $u);
+        return $u->isAdmin() || $u->isSupervisor() || CuadranteAdminService::puedeAjustar($u) || $this->esResponsable($s, $u);
     }
 
     /**
-     * Quién recibe el aviso para aprobar: los responsables de los dos agentes, los administradores
+     * Quién recibe el aviso para aprobar: los responsables de los dos agentes, los administradores, los supervisores
      * y los responsables del cuadrante (activos y sin contar a los dos interesados).
      *
      * @return Collection<int, Policia>
@@ -751,7 +751,7 @@ class CambioTurnoService
         }
     }
 
-    /** Aprobación (responsable de uno u otro, admin o responsable del cuadrante): valida todo otra vez y aplica. */
+    /** Aprobación (responsable de uno u otro, admin, supervisor o responsable del cuadrante): valida todo otra vez y aplica. */
     public function aprobar(Policia $u, int $id): object
     {
         $s = $this->find($id) ?? throw new ErrorNegocio('Solicitud no encontrada.');
@@ -762,10 +762,10 @@ class CambioTurnoService
             throw new ErrorNegocio('El compañero debe aceptar el cambio antes de la aprobación del responsable.');
         }
         if (in_array((int) $u->id, [(int) $s->solicitante_id, (int) $s->destinatario_id], true)) {
-            throw new ErrorNegocio('Un cambio de turno no lo puede aprobar uno de los dos agentes: tiene que aprobarlo un responsable de cualquiera de los dos, un administrador o un responsable del cuadrante.');
+            throw new ErrorNegocio('Un cambio de turno no lo puede aprobar uno de los dos agentes: tiene que aprobarlo un responsable de cualquiera de los dos, un administrador, un supervisor o un responsable del cuadrante.');
         }
         if (! $this->puedeAprobar($s, $u)) {
-            throw new ErrorNegocio('Solo el responsable de cualquiera de los dos agentes, un administrador o un responsable del cuadrante pueden aprobar este cambio.');
+            throw new ErrorNegocio('Solo el responsable de cualquiera de los dos agentes, un administrador, un supervisor o un responsable del cuadrante pueden aprobar este cambio.');
         }
 
         return $this->aplicarAprobacion($u, $id);
