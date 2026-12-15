@@ -41,11 +41,8 @@
                     @csrf
                     <div class="form-group">
                         <label class="form-label" for="username">Nº de usuario</label>
-                        <div class="login-user-field">
-                            <input class="form-control login-user-input" type="text" id="username" name="username"
-                                   value="{{ old('username') }}" autocomplete="username" required autofocus>
-                            <span class="login-user-suffix">{{ '@'.$dominio }}</span>
-                        </div>
+                        <input class="form-control" type="text" id="username" name="username"
+                               value="{{ old('username') }}" autocomplete="username" placeholder="Ej.: 82" required autofocus>
                     </div>
                     <div class="form-group">
                         <label class="form-label" for="password">Contraseña</label>

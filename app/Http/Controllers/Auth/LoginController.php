@@ -36,7 +36,6 @@ class LoginController extends Controller
         }
 
         return view('auth.login', [
-            'dominio' => config('cuadrante.auth_email_domain'),
             'segundoPaso' => $this->pendiente($request) !== null,
         ]);
     }

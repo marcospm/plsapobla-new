@@ -639,39 +639,6 @@ code {
   border-top: 1px solid var(--color-border, #e5e7eb);
 }
 
-.login-user-field {
-  display: flex;
-  align-items: stretch;
-  width: 100%;
-}
-
-.login-user-input {
-  flex: 0 0 auto;
-  width: 5.5rem;
-  min-width: 4rem;
-  border-top-right-radius: 0;
-  border-bottom-right-radius: 0;
-  border-right: 0;
-  text-align: center;
-}
-
-.login-user-suffix {
-  display: flex;
-  align-items: center;
-  flex: 1;
-  min-width: 0;
-  padding: 0 0.75rem;
-  font-size: 0.95rem;
-  color: var(--color-muted, #64748b);
-  background: #f8fafc;
-  border: 1px solid var(--color-border, #d1d5db);
-  border-left: 0;
-  border-radius: 0 var(--radius, 6px) var(--radius, 6px) 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 @media print {
   .navbar,
   .notificaciones-bar,
