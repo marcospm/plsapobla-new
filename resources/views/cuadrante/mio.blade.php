@@ -34,7 +34,7 @@
             <h1>Mi cuadrante · {{ $user->etiqueta() }}</h1>
         </div>
         <div class="cuadrante-mensual-actions d-flex gap-2 no-print">
-            <a href="{{ route('cuadrante', ['mes' => $vista['mes']]) }}" class="btn btn-primary" title="Ver el cuadrante de todo el plantel">Ver plantel</a>
+            <a href="{{ route('cuadrante', ['mes' => $vista['mes']]) }}" class="btn btn-primary" title="Ver el cuadrante de toda la plantilla">Ver cuadrante completo</a>
             <button type="button" class="btn btn-secondary" id="cuad-pdf" data-orientacion="portrait" data-archivo="Cuadrante {{ $user->etiqueta() }} {{ $vista['mes'] }}.pdf">Descargar PDF</button>
         </div>
     </div>

@@ -62,7 +62,7 @@ class RevisionManualTest extends E2ETestCase
         $inicio = $this->como(4)->get('/inicio')->assertOk()->getContent();
         $grandes = substr($inicio, strpos($inicio, 'inicio-principales'), 1500);
         $grandes = substr($grandes, 0, strpos($grandes, '</nav>'));
-        foreach (['Mi cuadrante', 'Ver plantel', 'Cambios de turno'] as $acceso) {
+        foreach (['Mi cuadrante', 'Ver cuadrante completo', 'Cambios de turno'] as $acceso) {
             $this->assertStringContainsString($acceso, $grandes);
             $this->assertSame(1, substr_count($inicio, ">{$acceso}"), "«{$acceso}» sale una sola vez");
         }

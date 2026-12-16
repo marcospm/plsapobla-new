@@ -80,7 +80,7 @@ class DashboardController extends Controller
         // Accesos grandes: lo que se usa casi a diario. No se repiten abajo, en su grupo.
         $principales = array_values(array_filter([
             $boton('miCuadrante', 'btn-primary'),
-            $boton('cuadrante', 'btn-secondary', 'Ver plantel'),
+            $boton('cuadrante', 'btn-secondary', 'Ver cuadrante completo'),
             $boton('cambios'),
         ]));
 
