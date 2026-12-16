@@ -3195,6 +3195,54 @@ tr.extra-prioridad-primero > td {
     margin: 1.25rem 0 0.5rem;
 }
 
+/* Pestañas «Mis turnos extra» / «Gestión» */
+.te-pestanas { display: flex; gap: 0.35rem; border-bottom: 2px solid #e5e7eb; margin-bottom: 1.25rem; }
+.te-pestana { appearance: none; border: 0; background: none; padding: 0.65rem 1.1rem; margin-bottom: -2px; font: inherit; font-weight: 600; color: #6b7280; border-bottom: 3px solid transparent; cursor: pointer; display: inline-flex; align-items: center; gap: 0.45rem; border-radius: 8px 8px 0 0; }
+.te-pestana:hover { color: #111827; background: #f9fafb; }
+.te-pestana[aria-selected="true"] { color: var(--color-primary); border-bottom-color: var(--color-primary); background: #fff; }
+.te-pestana-gestion[aria-selected="true"] { color: var(--gestion, #6d28d9); border-bottom-color: var(--gestion, #6d28d9); }
+.te-pestana-num { min-width: 1.35rem; padding: 0 0.4rem; border-radius: 999px; background: #dc2626; color: #fff; font-size: 0.75rem; line-height: 1.35rem; text-align: center; }
+
+/* Agente: los tres pasos */
+.te-pasos { list-style: none; padding: 0; margin: 0 0 0.75rem; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; counter-reset: none; }
+.te-paso a { display: flex; gap: 0.65rem; align-items: center; height: 100%; padding: 0.75rem 0.9rem; border: 1px solid #e5e7eb; border-radius: 10px; background: #fff; color: inherit; text-decoration: none; }
+.te-paso a:hover { border-color: #93c5fd; }
+.te-paso-activo a { border-color: var(--color-primary); background: #eff6ff; box-shadow: 0 0 0 1px var(--color-primary); }
+.te-paso-texto { display: flex; flex-direction: column; line-height: 1.25; }
+.te-paso-texto small { color: #6b7280; margin-top: 0.15rem; }
+.te-paso-num { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 1.7rem; height: 1.7rem; border-radius: 50%; background: #e5e7eb; color: #374151; font-weight: 700; font-size: 0.9rem; }
+.te-paso-activo .te-paso-num, .te-tarjeta-titulo .te-paso-num { background: var(--color-primary); color: #fff; }
+.te-tarjeta-titulo { font-size: 1.1rem; margin: 0 0 0.75rem; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.te-tarjeta-titulo small { font-weight: 400; font-size: 0.9rem; }
+.te-como { margin-top: 0; }
+.te-como summary { cursor: pointer; color: var(--color-primary); font-weight: 600; font-size: 0.92rem; }
+.te-como p { margin: 0.5rem 0 0; color: #4b5563; font-size: 0.92rem; }
+.te-proximos { border-left: 4px solid #16a34a; }
+.te-proximos-lista { list-style: none; padding: 0; margin: 0 0 0.75rem; }
+.te-proximos-lista li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.5rem 0; border-top: 1px solid #f3f4f6; }
+.te-proximos-lista li:first-child { border-top: 0; }
+.te-proximos-lista li > .btn { margin-left: auto; }
+.te-proximos-lista li.te-fila-no { color: #9ca3af; }
+.te-proximos-fecha { font-weight: 600; min-width: 9.5rem; }
+.te-enlaces-agente { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+
+/* Gestión: resumen en cifras */
+.te-gestion-cabecera { display: flex; align-items: center; gap: 0.5rem; margin: 0 0 0.75rem; color: #6b7280; font-size: 0.9rem; }
+.te-resumen { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.6rem; margin-bottom: 1rem; }
+.te-resumen-caja { display: flex; flex-direction: column; padding: 0.75rem 0.9rem; border: 1px solid #e5e7eb; border-radius: 10px; background: #fff; color: inherit; text-decoration: none; }
+.te-resumen-caja:hover { border-color: var(--gestion, #6d28d9); }
+.te-resumen-num { font-size: 1.6rem; font-weight: 700; line-height: 1.1; color: #374151; }
+.te-resumen-texto { color: #4b5563; }
+.te-resumen-pie { margin-top: 0.35rem; font-size: 0.8rem; color: var(--gestion, #6d28d9); font-weight: 600; }
+.te-resumen-aviso { border-color: #f59e0b; background: #fffbeb; }
+.te-resumen-aviso .te-resumen-num { color: #b45309; }
+
+@media (max-width: 640px) {
+    .te-pasos { grid-template-columns: 1fr; }
+    .te-pestana { padding: 0.6rem 0.7rem; flex: 1; justify-content: center; }
+    .te-proximos-fecha { min-width: 0; }
+}
+
 .te-fila-no td {
     color: #9ca3af;
     background: #f9fafb;

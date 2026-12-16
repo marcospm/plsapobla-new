@@ -12,19 +12,59 @@
     // Turnos a los que se acaba de apuntar: la página baja a «Mi orden de preferencia» y salen resaltados.
     $recien = array_map('intval', (array) session('recienApuntados', []));
     $nRecien = $lista->filter(fn ($x) => in_array((int) $x['g']['rep'], $recien, true))->count();
+    // Los tres pasos: lo que tiene pendiente el agente sale resaltado.
+    $nParaMi = $abiertos->where('apuntado', false)->where('puede', true)->count() + $abiertosOtros->filter(fn ($it) => ! $it['yoInscrito'] && ! $it['bloqueo'])->count();
+    $nSinOrden = $lista->whereNull('orden')->count();
+    $nEnPlazo = $lista->where('plazoTerminado', false)->count();
+    $pasoActivo = $nSinOrden ? 2 : ($nParaMi ? 1 : ($lista->isNotEmpty() ? 3 : 0));
 @endphp
-<details class="card te-plegable mb-4" id="mis-turnos" @if ($abiertos->isNotEmpty() || $lista->isNotEmpty()) open @endif>
-    <summary>
-        <span>Apúntate y ordena tus turnos extra</span>
-        <span class="text-muted te-plegable-meta">{{ $abiertos->where('apuntado', false)->where('puede', true)->count() }} abierto(s) para ti · {{ $lista->count() }} en tu lista</span>
-    </summary>
-    <div class="te-plegable-body">
-        <p class="text-muted" style="margin-top:0">Apúntate a los turnos que quieras y ordénalos por preferencia (1 = el que más te interesa). Cuando termina el plazo se reparten por vueltas: primero el turno preferido de cada agente, en orden de prioridad (menos horas, más antigüedad, número de agente y, por último, quien no está en prácticas); después el siguiente de cada uno, y así. Mantener tu orden al día es cosa tuya: los turnos sin ordenar van al final de tu lista.</p>
+<div id="mis-turnos">
+    <ol class="te-pasos" aria-label="Cómo funciona">
+        <li class="te-paso {{ $pasoActivo === 1 ? 'te-paso-activo' : '' }}">
+            <a href="#te-abiertos"><span class="te-paso-num">1</span>
+                <span class="te-paso-texto"><strong>Apúntate</strong>
+                    <small>{{ $nParaMi ? ($nParaMi === 1 ? '1 turno abierto para ti' : "{$nParaMi} turnos abiertos para ti") : 'Nada nuevo abierto para ti' }}</small></span></a>
+        </li>
+        <li class="te-paso {{ $pasoActivo === 2 ? 'te-paso-activo' : '' }}">
+            <a href="#mi-orden"><span class="te-paso-num">2</span>
+                <span class="te-paso-texto"><strong>Ordena por preferencia</strong>
+                    <small>@if ($lista->isEmpty())Aún no tienes turnos en tu lista @elseif ($nSinOrden){{ $nSinOrden }} sin ordenar de {{ $lista->count() }} @else ✓ {{ $lista->count() }} en tu lista, ordenados @endif</small></span></a>
+        </li>
+        <li class="te-paso {{ $pasoActivo === 3 ? 'te-paso-activo' : '' }}">
+            <a href="{{ $misProximos->isNotEmpty() ? '#te-proximos' : '#mi-orden' }}"><span class="te-paso-num">3</span>
+                <span class="te-paso-texto"><strong>Reparto</strong>
+                    <small>@if ($nEnPlazo){{ $nEnPlazo }} en plazo; al terminar se reparten y te avisamos @else Al terminar el plazo se reparten y te avisamos @endif</small></span></a>
+        </li>
+    </ol>
 
-        <h3 class="te-sub">Turnos abiertos</h3>
+    <details class="te-como mb-4">
+        <summary>¿Cómo se reparten los turnos extra?</summary>
+        <p>Cuando termina el plazo se reparten por vueltas: primero el turno preferido de cada agente, en orden de prioridad (menos horas, más antigüedad, número de agente y, por último, quien no está en prácticas); después el siguiente de cada uno, y así. Mantener tu orden al día es cosa tuya: los turnos sin ordenar van al final de tu lista. Puedes ver tu puesto en <a href="{{ route('prioridad.index') }}">Prioridad horas extra</a>.</p>
+    </details>
+
+    @if ($misProximos->isNotEmpty())
+        <div class="card mb-4 te-proximos" id="te-proximos"><div class="card-body">
+            <h2 class="te-tarjeta-titulo">Tus próximos turnos extra</h2>
+            <ul class="te-proximos-lista">
+                @foreach ($misProximos as $it)
+                    <li>
+                        <span class="te-proximos-fecha">@if ($it['fechaFin'] === $it['fecha']){{ $F::conDia($it['fecha']) }}@else{{ $F::corta($it['fecha']) }} – {{ $F::corta($it['fechaFin']) }}@endif</span>
+                        @if ($it['origen'] === 'local')<span class="turno-badge turno-{{ $CM::normalizar($it['turno']) }}">{{ $it['horario'] }}</span>@else<span class="badge badge-secondary">{{ $it['horario'] }}</span>@endif
+                        <span class="text-muted">{{ $it['municipio'] }}{{ $it['motivo'] ? ' · '.$it['motivo'] : '' }}</span>
+                        <a href="{{ route('turnos-extra.show', $it['ref']) }}" class="btn btn-sm btn-secondary">Ver</a>
+                    </li>
+                @endforeach
+            </ul>
+            <p class="form-help" style="margin-bottom:0">Después de hacerlo, entrega la hoja en <a href="{{ route('hojas.index') }}">Mis hojas de horas extra</a>.</p>
+        </div></div>
+    @endif
+
+    <div class="card mb-4" id="te-abiertos"><div class="card-body">
+        <h2 class="te-tarjeta-titulo"><span class="te-paso-num">1</span> Turnos abiertos para apuntarte</h2>
         @if ($abiertos->isEmpty())
             <p class="text-muted">Ahora no hay turnos extra de Sa Pobla abiertos para apuntarse.</p>
         @else
+            <p class="form-help" style="margin-top:0">Marca los que te interesen y pulsa «Apuntarme a los marcados». Después, ordénalos en el paso 2.</p>
             <div class="d-flex gap-2 mb-2" style="flex-wrap:wrap" role="group" aria-label="Filtrar por mes">
                 <button type="button" class="btn btn-sm btn-primary js-mis-filtro" data-mes="">Todos</button>
                 @foreach ($mis['meses'] as $ym => $nombre)
@@ -35,7 +75,7 @@
                 @csrf
                 <div class="table-responsive">
                     <table class="table table-stack-mobile">
-                        <thead><tr><th><span class="sr-only">Marcar</span></th><th>Fecha</th><th>Turno</th><th>Motivo</th><th>Plazas libres</th><th>Apuntarse hasta</th><th></th></tr></thead>
+                        <thead><tr><th><span class="sr-only">Marcar</span></th><th>Fecha</th><th>Turno</th><th>Plazas libres</th><th>Apuntarse hasta</th><th></th></tr></thead>
                         <tbody>
                         @foreach ($abiertos as $a)
                             @php $g = $a['g']; @endphp
@@ -47,9 +87,9 @@
                                         <input type="checkbox" name="turnos[]" value="{{ $g['rep'] }}" class="js-mis-casilla" data-mes="{{ $a['mes'] }}" @disabled(! $a['puede']) aria-label="Apuntarme al {{ $F::corta($g['fecha']) }} {{ $CM::labelTurno($g['turno']) }}">
                                     @endif
                                 </td>
-                                <td data-label="Fecha">{{ $F::conDia($g['fecha']) }}</td>
+                                <td data-label="Fecha"><strong>{{ $F::conDia($g['fecha']) }}</strong>
+                                    @if ($motivo = \App\Services\TurnoExtraService::motivoVisible($g['motivo']))<small class="text-muted d-block">{{ $motivo }}</small>@endif</td>
                                 <td data-label="Turno"><span class="turno-badge turno-{{ $CM::normalizar($g['turno']) }}">{{ $CM::labelTurno($g['turno']) }}</span></td>
-                                <td data-label="Motivo">{{ \App\Services\TurnoExtraService::motivoVisible($g['motivo']) }}</td>
                                 <td data-label="Plazas libres">{{ $g['sinLimite'] ? 'Sin límite' : $g['pendientes']->count() }}</td>
                                 <td data-label="Hasta">{{ $hasta($g['limite']) }}</td>
                                 <td data-label="">
@@ -72,7 +112,25 @@
             </form>
         @endif
 
-        <h3 class="te-sub" id="mi-orden">Mi orden de preferencia</h3>
+        @if ($abiertosOtros->isNotEmpty())
+            <h3 class="te-sub">De otros municipios</h3>
+            <p class="form-help" style="margin-top:0">Estos van aparte: ábrelos para apuntarte.</p>
+            <ul class="te-proximos-lista">
+                @foreach ($abiertosOtros as $it)
+                    <li class="{{ $it['bloqueo'] ? 'te-fila-no' : '' }}">
+                        <span class="te-proximos-fecha">@if ($it['fechaFin'] === $it['fecha']){{ $F::conDia($it['fecha']) }}@else{{ $F::corta($it['fecha']) }} – {{ $F::corta($it['fechaFin']) }}@endif</span>
+                        <span class="badge badge-secondary">{{ $it['horario'] }}</span>
+                        <span><strong>{{ $it['municipio'] }}</strong><span class="text-muted">{{ $it['motivo'] ? ' · '.$it['motivo'] : '' }} · hasta {{ $hasta($it['limite']) }}</span></span>
+                        @if ($it['yoInscrito'])<span class="badge badge-warning">Apuntado</span>@elseif ($it['bloqueo'])<small class="te-motivo-no">No puedes: {{ \Illuminate\Support\Str::after($it['bloqueo'], ': ') }}</small>@endif
+                        <a href="{{ route('turnos-extra.show', $it['ref']) }}" class="btn btn-sm {{ $it['yoInscrito'] || $it['bloqueo'] ? 'btn-secondary' : 'btn-primary' }}">{{ $it['yoInscrito'] || $it['bloqueo'] ? 'Ver' : 'Ver y apuntarme' }}</a>
+                    </li>
+                @endforeach
+            </ul>
+        @endif
+    </div></div>
+
+    <div class="card mb-4"><div class="card-body">
+        <h2 class="te-tarjeta-titulo" id="mi-orden"><span class="te-paso-num">2</span> Tu orden de preferencia <small class="text-muted">· Sa Pobla</small></h2>
         @if ($nRecien)
             <div class="te-recien" id="te-recien" role="status">
                 <strong>{{ $nRecien === 1 ? 'Te has apuntado a 1 turno.' : "Te has apuntado a {$nRecien} turnos." }}</strong>
@@ -134,8 +192,13 @@
                 </div>
             </form>
         @endif
-    </div>
-</details>
+    </div></div>
+
+    <p class="te-enlaces-agente">
+        <a href="{{ route('hojas.index') }}" class="btn btn-secondary btn-sm">Mis hojas de horas extra</a>
+        <a href="{{ route('prioridad.index') }}" class="btn btn-secondary btn-sm">Prioridad horas extra</a>
+    </p>
+</div>
 
 @push('scripts')
 <script>
@@ -158,7 +221,6 @@
     // Recién apuntado: abre la sección y baja con suavidad al aviso, junto al mes de los nuevos.
     var recien = document.getElementById('te-recien');
     if (recien) {
-        var caja = document.getElementById('mis-turnos'); if (caja) caja.open = true;
         if (history.replaceState) history.replaceState(null, '', location.pathname + location.search);
         window.scrollTo(0, 0);
         setTimeout(function () { recien.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 150);

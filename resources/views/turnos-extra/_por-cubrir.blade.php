@@ -21,9 +21,9 @@
     $porMes = $lista->groupBy('mes');
     $minimo = app(\App\Support\Reglas::class)->dotacionMinima();
 @endphp
-<details class="card card-gestion te-plegable mb-4" id="card-por-cubrir" @if ($porPublicar || $plazoMarcados || $errorPlazo) open @endif>
+<details class="card card-gestion te-plegable mb-4" id="card-por-cubrir" @if ($plazoMarcados || $errorPlazo) open @endif>
     <summary>
-        <span><span class="etiqueta-gestion">Gestión</span> Turnos por cubrir</span>
+        <span>Turnos por cubrir</span>
         <span class="text-muted te-plegable-meta">{{ $porPublicar }} por publicar @if ($convocados) · {{ $convocados }} convocado(s) sin asignar @endif</span>
     </summary>
     <div class="te-plegable-body">

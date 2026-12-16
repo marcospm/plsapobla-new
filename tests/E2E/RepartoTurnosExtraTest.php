@@ -107,7 +107,7 @@ class RepartoTurnosExtraTest extends E2ETestCase
         $this->assertStringContainsString('Te has apuntado a 2 turnos', $html);
         $this->assertSame(2, substr_count($html, 'te-orden-nuevo'));
         $this->assertStringContainsString('te-destacar', $html);
-        $this->puedeVer($a, '/turnos-extra')->assertSee('Mi orden de preferencia')->assertSee('Sin ordenar')->assertSee('te-orden-item', false)->assertSee('Guardar orden');
+        $this->puedeVer($a, '/turnos-extra')->assertSee('Tu orden de preferencia')->assertSee('Sin ordenar')->assertSee('te-orden-item', false)->assertSee('Guardar orden');
 
         // A prefiere el segundo; el orden se guarda como 1, 2.
         $this->ok($a, '/turnos-extra/mi-orden', ['orden' => [$t1['rep'] => '5', $t2['rep'] => '2']]);

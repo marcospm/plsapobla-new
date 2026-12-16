@@ -108,6 +108,7 @@ class TurnoExtraController extends Controller
             $items[] = $this->itemMun($t, $insc[$t->id] ?? collect(), $yo);
         }
         $todos = count($items);
+        $vigentes = collect($items)->filter(fn ($it) => $it['fechaFin'] >= Fechas::hoy())->sortBy(fn ($it) => $it['fecha'].' '.$it['horario'])->values();
         $nums = self::nums(collect($items)->flatMap(fn ($it) => array_merge($it['asignados'], $it['inscritos'])));
         $items = collect($items)->filter(function ($it) use ($q, $nums) {
             if ($q['estado'] !== 'all' && $it['estado'] !== $q['estado']) {
@@ -142,7 +143,12 @@ class TurnoExtraController extends Controller
             'puedeRevisar' => $this->local->puedeEnlaceDotacion($u),
             'porCubrir' => $this->local->puedeEnlaceDotacion($u) ? $this->local->turnosPorCubrir() : [],
             'puedeRepartir' => $this->local->puedeAsignar($u),
+            'porRepartir' => $this->local->puedeAsignar($u) ? (int) collect($this->reparto->meses())->sum('repartibles') : 0,
             'mis' => strtolower((string) $u->username) === 'admin' ? null : $this->reparto->misTurnos($u),
+            'misProximos' => $vigentes->where('yoAsignado', true)->values(),
+            'abiertosOtros' => $vigentes->filter(fn ($it) => $it['origen'] !== 'local' && $it['estado'] === 'abierto' && ! $it['yoAsignado'] && TurnoExtraService::plazoAbierto($it['limite']))
+                ->map(fn ($it) => $it + ['bloqueo' => $this->bloqueo($it, $u)])->values(),
+            'conFiltros' => $q !== ['estado' => 'all', 'desde' => '', 'hasta' => '', 'agente' => 'all', 'texto' => ''] || $request->has('page'),
         ]);
     }
 

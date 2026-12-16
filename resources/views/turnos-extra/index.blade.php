@@ -3,10 +3,14 @@
 @section('title', 'Turnos extra · Policía Local de Sa Pobla')
 
 @php
-    $badge = ['abierto' => ['Abierto', 'badge-success'], 'cubierto' => ['Cubierto', 'badge-secondary'], 'cerrado' => ['Cerrado', 'badge-secondary']];
-    $F = \App\Support\Fechas::class;
-    $CM = \App\Support\CuadranteMensual::class;
-    $url = fn ($p) => route('turnos-extra.index', array_filter($q, fn ($v) => $v !== '' && $v !== 'all') + ['page' => $p]);
+    // Quien gestiona y además hace turnos ve dos pestañas: lo suyo como agente y la gestión, por separado.
+    $esGestor = $puedeRevisar || $puedeCrear || $puedeRepartir;
+    $esAgente = $mis !== null;
+    $pestanas = $esGestor && $esAgente;
+    // Se abre en «Gestión» si se viene de una acción de gestión (filtros, aviso de dotación o un formulario con errores).
+    $inicial = $esAgente && ! ($pestanas && ($conFiltros || $crearFecha || old('plazo_turnos') || $errors->has('plazo'))) ? 'agente' : 'gestion';
+    $avisoGestion = $esGestor ? collect($porCubrir)->where('pendientes', '>', 0)->count() + $porRepartir + $hojasPendientes : 0;
+    $avisoAgente = $esAgente ? collect($mis['lista'])->whereNull('orden')->count() : 0;
 @endphp
 
 @section('content')
@@ -15,88 +19,79 @@
     <div class="d-flex justify-content-between mb-4 page-actions">
         <div>
             <h1>Turnos extra</h1>
-            <p class="text-muted">@if ($puedeRevisar)Arriba, en «Turnos por cubrir», está todo lo pendiente en una sola lista: márcalo, por ejemplo un mes entero, y publícalo a la vez con el mismo plazo.@elseif ($puedeCrear)Arriba está el formulario para publicar. Debajo, los turnos ya convocados, del más reciente al más antiguo.@else Apúntate a los turnos extra abiertos y ordénalos por preferencia. Debajo, todos los turnos convocados.@endif</p>
+            <p class="text-muted">@if ($pestanas)En «Mis turnos extra», lo tuyo como agente: apuntarte, ordenar y tus turnos. En «Gestión», publicar, repartir y las hojas.@elseif ($esGestor)Publica lo que falta por cubrir, reparte cuando termina el plazo y procesa las hojas.@else Apúntate a los turnos abiertos, ordénalos por preferencia y, al terminar el plazo, se reparten.@endif</p>
         </div>
-        <div class="d-flex gap-2" style="flex-wrap:wrap">
-            <a href="{{ route('hojas.index') }}" class="btn btn-secondary">Mis hojas de horas extra</a>
-            <a href="{{ route('prioridad.index') }}" class="btn btn-secondary">Prioridad horas extra</a>
-            @if ($puedeRepartir)<a href="{{ route('turnos-extra.reparto') }}" class="btn btn-gestion" title="Solo administración y mandos">Repartir turnos extra</a>@endif
-            @if ($puedeCrear)<a href="{{ route('hojas.pendientes') }}" class="btn btn-gestion" title="Solo administración y mandos">Hojas pendientes{{ $hojasPendientes ? " ({$hojasPendientes})" : '' }}</a>@endif
-            <a href="{{ route('dashboard') }}" class="btn btn-volver">← Volver</a>
-        </div>
+        <a href="{{ route('dashboard') }}" class="btn btn-volver">← Volver</a>
     </div>
 
-    @if ($puedeRevisar)
-        @include('turnos-extra._por-cubrir')
-    @endif
-
-    @if ($mis !== null)
-        @include('turnos-extra._mis-turnos')
-    @endif
-
-    @if ($puedeCrear)
-        <details class="card card-gestion te-plegable mb-4" id="card-publicar-extra" @if ($crearFecha) open @endif>
-            <summary><span><span class="etiqueta-gestion">Gestión</span> Publicar un turno extra a mano</span><span class="text-muted te-plegable-meta">Un día suelto, con su plazo</span></summary>
-            <div class="te-plegable-body">
-                @if ($crearFecha)<p class="aviso-dotacion-nota">Vienes del aviso de dotación. La fecha y el motivo ya están puestos: revisa día o noche y el motivo, y publica el turno extra.</p>@endif
-                <form method="POST" action="{{ route('turnos-extra.store') }}" id="te-form" autocomplete="off" @if (! $crearFecha) data-vaciar="1" @endif>
-                    @csrf
-                    @include('turnos-extra._campos', ['modo' => 'nuevo', 'd' => array_filter(['fecha' => $crearFecha, 'turno' => $crearTurno ?? null, 'plazas' => $crearFecha ? $crearPlazas : null, 'motivo' => $crearFecha ? $crearMotivo : null]), 'origen' => 'local', 'ref' => null])
-                    <div class="form-actions"><button class="btn btn-primary" type="submit">Publicar</button></div>
-                </form>
-            </div>
-        </details>
-    @endif
-
-    <form method="GET" class="card mb-3"><div class="card-body"><div class="balance-toolbar">
-        <div class="balance-toolbar-field"><label class="form-label" for="te-estado">Estado</label>
-            <select class="form-control" id="te-estado" name="estado" onchange="this.form.submit()"><option value="all">Todos</option>@foreach ($badge as $k => [$l])<option value="{{ $k }}" @selected($q['estado'] === $k)>{{ $l }}</option>@endforeach</select></div>
-        <div class="balance-toolbar-field"><label class="form-label" for="te-desde">Desde</label><input class="form-control" type="date" id="te-desde" name="desde" value="{{ $q['desde'] }}" onchange="this.form.submit()"></div>
-        <div class="balance-toolbar-field"><label class="form-label" for="te-hasta">Hasta</label><input class="form-control" type="date" id="te-hasta" name="hasta" value="{{ $q['hasta'] }}" onchange="this.form.submit()"></div>
-        <div class="balance-toolbar-field"><label class="form-label" for="te-agente">Agente</label>
-            <select class="form-control" id="te-agente" name="agente" onchange="this.form.submit()"><option value="all">Todos</option>
-                @foreach ($agentes as $a)<option value="{{ $a->id }}" @selected((string) $q['agente'] === (string) $a->id)>{{ $a->numero_interno ?: $a->username }}{{ $a->nombre ? ' · '.$a->nombre : '' }}</option>@endforeach</select></div>
-        <div class="balance-toolbar-field balance-toolbar-search"><label class="form-label" for="te-texto">Buscar</label><input class="form-control" type="search" id="te-texto" name="texto" value="{{ $q['texto'] }}" placeholder="Municipio, motivo, agente…"></div>
-    </div></div></form>
-
-    <div class="card"><div class="card-body">
-        <h2 class="turnos-extra-h2">Turnos extra ({{ $total }}{{ $total !== $todos ? " de {$todos}" : '' }})</h2>
-        <div class="table-responsive">
-            <table class="table table-vacantes table-stack-mobile">
-                <thead><tr><th>Municipio</th><th>Fecha</th><th>Horario</th><th>Plazas</th><th>Asignados</th><th>Estado</th><th></th></tr></thead>
-                <tbody>
-                @forelse ($items as $it)
-                    @php $libres = $it['plazas'] !== null ? max(0, $it['plazas'] - count($it['asignados'])) : 0; @endphp
-                    <tr>
-                        <td data-label="Municipio"><strong>{{ $it['municipio'] }}</strong>
-                            <div class="text-muted" style="font-size:0.8rem">{{ $it['origen'] === 'local' ? 'Local' : 'Otro municipio' }}{{ $it['motivo'] ? ' · '.$it['motivo'] : '' }}</div></td>
-                        <td data-label="Fecha">@if ($it['fechaFin'] === $it['fecha']){{ $F::conDia($it['fecha']) }}@else{{ $F::corta($it['fecha']) }} – {{ $F::corta($it['fechaFin']) }}@endif</td>
-                        <td data-label="Horario">@if ($it['origen'] === 'local')<span class="turno-badge turno-{{ $CM::normalizar($it['turno']) }}">{{ $it['horario'] }}</span>@else{{ $it['horario'] }}@endif</td>
-                        <td data-label="Plazas">@if ($it['plazas'] === null){{ count($it['asignados']) }} asignado(s) · sin límite @else{{ count($it['asignados']) }}/{{ $it['plazas'] }}{{ $libres ? " · {$libres} libre(s)" : '' }}@endif</td>
-                        <td data-label="Asignados">{{ collect($it['asignados'])->map(fn ($i) => $nums[$i] ?? $i)->implode(', ') ?: '—' }}</td>
-                        <td data-label="Estado"><span class="badge {{ $badge[$it['estado']][1] }}">{{ $badge[$it['estado']][0] }}</span>@if ($it['urgente']) <span class="badge badge-danger" title="Convocatoria urgente">Urgente</span>@endif
-                            @if ($it['yoAsignado']) <span class="badge badge-success">Tú: asignado</span>@elseif ($it['yoInscrito']) <span class="badge badge-warning">Tú: apuntado</span>@elseif ($it['bloqueo']) <span class="badge badge-secondary" title="{{ $it['bloqueo'] }}">Tú: no puedes</span><small class="text-muted d-block">{{ \Illuminate\Support\Str::after($it['bloqueo'], ': ') }}</small>@endif</td>
-                        <td data-label=""><a href="{{ route('turnos-extra.show', $it['ref']) }}" class="btn btn-sm btn-primary">Ver</a></td>
-                    </tr>
-                @empty
-                    <tr><td colspan="7" class="text-muted" style="text-align:center;padding:1.5rem">No hay turnos en esta vista.</td></tr>
-                @endforelse
-                </tbody>
-            </table>
+    @if ($pestanas)
+        <div class="te-pestanas" role="tablist" aria-label="Turnos extra">
+            <button type="button" role="tab" class="te-pestana" id="te-tab-agente" data-te-pestana="agente" aria-controls="te-panel-agente" aria-selected="{{ $inicial === 'agente' ? 'true' : 'false' }}">
+                Mis turnos extra @if ($avisoAgente)<span class="te-pestana-num" title="Sin ordenar">{{ $avisoAgente }}</span>@endif
+            </button>
+            <button type="button" role="tab" class="te-pestana te-pestana-gestion" id="te-tab-gestion" data-te-pestana="gestion" aria-controls="te-panel-gestion" aria-selected="{{ $inicial === 'gestion' ? 'true' : 'false' }}">
+                <span class="etiqueta-gestion">Gestión</span> @if ($avisoGestion)<span class="te-pestana-num" title="Por publicar, por repartir y hojas por procesar">{{ $avisoGestion }}</span>@endif
+            </button>
         </div>
-        @if ($total > 10)
-            <div class="pager">
-                @if ($pagina > 1)<a class="btn btn-sm btn-secondary" href="{{ $url($pagina - 1) }}">Anterior</a>@else<button type="button" class="btn btn-sm btn-secondary" disabled>Anterior</button>@endif
-                <span class="pager-meta">{{ ($pagina - 1) * 10 + 1 }}–{{ min($pagina * 10, $total) }} de {{ $total }} · pág. {{ $pagina }}/{{ $paginas }}</span>
-                @if ($pagina < $paginas)<a class="btn btn-sm btn-secondary" href="{{ $url($pagina + 1) }}">Siguiente</a>@else<button type="button" class="btn btn-sm btn-secondary" disabled>Siguiente</button>@endif
-            </div>
-        @elseif ($total)
-            <p class="pager-meta text-muted">{{ $total }} resultado(s)</p>
-        @endif
-    </div></div>
+    @endif
+
+    @if ($esAgente)
+        <section id="te-panel-agente" class="te-panel" data-te-panel="agente" @if ($pestanas) role="tabpanel" aria-labelledby="te-tab-agente" @endif @if ($inicial !== 'agente') hidden @endif>
+            @include('turnos-extra._mis-turnos')
+            @unless ($esGestor)
+                @include('turnos-extra._lista', ['gestion' => false])
+            @endunless
+        </section>
+    @endif
+
+    @if ($esGestor)
+        <section id="te-panel-gestion" class="te-panel te-panel-gestion" data-te-panel="gestion" @if ($pestanas) role="tabpanel" aria-labelledby="te-tab-gestion" @endif @if ($inicial !== 'gestion') hidden @endif>
+            @unless ($pestanas)<p class="te-gestion-cabecera"><span class="etiqueta-gestion">Gestión</span> Solo administración y responsables</p>@endunless
+            @include('turnos-extra._gestion')
+        </section>
+    @elseif (! $esAgente)
+        @include('turnos-extra._lista', ['gestion' => false])
+    @endif
 </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+(function () {
+    // Pestañas «Mis turnos extra» / «Gestión». Un enlace con #ancla a algo de la otra pestaña la abre;
+    // las cajas plegadas a las que se salta («Turnos por cubrir», «Publicar a mano»…) se despliegan.
+    var paneles = document.querySelectorAll('[data-te-panel]');
+    function mostrar(nombre) {
+        if (!document.querySelector('[data-te-pestana]')) return;
+        paneles.forEach(function (p) { p.hidden = p.getAttribute('data-te-panel') !== nombre; });
+        document.querySelectorAll('[data-te-pestana]').forEach(function (b) { b.setAttribute('aria-selected', b.getAttribute('data-te-pestana') === nombre ? 'true' : 'false'); });
+        try { sessionStorage.setItem('te-pestana', nombre); } catch (e) {}
+    }
+    window.teMostrarPestana = mostrar;
+    function irA(id) {
+        var el = id && document.getElementById(id);
+        if (!el) return false;
+        var panel = el.closest('[data-te-panel]');
+        if (panel && panel.hidden) mostrar(panel.getAttribute('data-te-panel'));
+        for (var d = el.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) d.open = true;
+        setTimeout(function () { el.scrollIntoView({ block: 'start' }); }, 0);
+        return true;
+    }
+    document.querySelectorAll('[data-te-pestana]').forEach(function (b) {
+        b.addEventListener('click', function () { mostrar(b.getAttribute('data-te-pestana')); });
+    });
+    document.querySelectorAll('[data-te-abrir]').forEach(function (a) {
+        a.addEventListener('click', function () { irA(a.getAttribute('data-te-abrir')); });
+    });
+    // Al entrar: el #ancla manda; si no, la última pestaña usada en esta sesión (salvo que el servidor haya abierto «Gestión»).
+    if (!irA(location.hash.slice(1)) && @js($inicial) === 'agente' && !document.getElementById('te-recien')) {
+        var ultima = null; try { ultima = sessionStorage.getItem('te-pestana'); } catch (e) {}
+        if (ultima === 'gestion') mostrar('gestion');
+    }
+})();
+</script>
+@endpush
 
 @if ($puedeCrear)
 @push('scripts')
