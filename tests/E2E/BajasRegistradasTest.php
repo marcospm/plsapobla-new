@@ -197,6 +197,19 @@ class BajasRegistradasTest extends E2ETestCase
         $this->ok(4, '/turnos-extra/lote', ['turnos' => [$valor], 'inscripcion_hasta' => $this->dia(90).'T10:00']);
         $this->assertTrue(DB::table('app_vacantes')->where('fecha', $f)->where('motivo', 'like', 'Cobertura por baja%')->exists());
         $this->puedeVer(7, '/turnos-extra')->assertSee('Cobertura por baja');
+
+        // Las que abrieron solas bajas de antes: se quitan las libres; las asignadas y las publicadas por alguien se quedan.
+        $baja = (int) $this->ultimaBaja(5)->id;
+        $id = (int) DB::table('app_vacantes')->max('id');
+        $vieja = fn (int $i, array $extra = []) => DB::table('app_vacantes')->insert($extra + ['id' => $i, 'fecha' => $f, 'turno' => $t, 'solicitud_baja_id' => $baja, 'creado_en' => now()]);
+        $vieja($id + 1);
+        $vieja($id + 2, ['policia_asignado_id' => 7]);
+        $vieja($id + 3, ['creado_por_id' => 1]);
+        (require database_path('migrations/2026_12_16_102845_quitar_turnos_extra_abiertos_solos_por_bajas.php'))->up();
+        $this->assertFalse(DB::table('app_vacantes')->where('id', $id + 1)->exists());
+        $this->assertTrue(DB::table('app_vacantes')->where('id', $id + 2)->exists());
+        $this->assertTrue(DB::table('app_vacantes')->where('id', $id + 3)->exists());
+        $this->assertTrue(DB::table('app_vacantes')->where('motivo', 'like', 'Cobertura por baja%')->exists(), 'La publicada a mano se queda');
     }
 
     public function test_03_un_agente_no_crea_bajas_de_otros(): void
