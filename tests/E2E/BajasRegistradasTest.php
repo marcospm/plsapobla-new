@@ -125,6 +125,80 @@ class BajasRegistradasTest extends E2ETestCase
         $this->assertContains('trabajo:extra@08:00-14:00', $this->tiposDia(7, $f));
     }
 
+    /** @return list<string> tipos del día (sin el turno) */
+    private function tipos(int $pid, string $fecha): array
+    {
+        return array_map(fn ($t) => explode(':', $t)[0], $this->tiposDia($pid, $fecha));
+    }
+
+    /** El admin o un responsable del cuadrante edita cualquier baja: también las aprobadas, que se vuelven a aplicar en el cuadrante. */
+    public function test_05_admin_y_responsable_editan_cualquier_baja(): void
+    {
+        [$f1] = $this->diaTrabajo(6, $this->dia(70));
+        [$f2] = $this->diaTrabajo(6, $this->dia(70), 1);
+        $this->ok(1, '/bajas', ['policia_id' => 6, 'fecha_inicio' => $f1, 'fecha_fin' => $f1, 'motivo' => 'Baja médica']);
+        $b = $this->ultimaBaja(6);
+        $this->assertSame('aprobada', $b->estado);
+
+        // El agente no edita su baja aprobada.
+        $this->assertStringContainsString('No puedes editar', $this->rechazado(6, "/bajas/{$b->id}/editar", ['fecha_inicio' => $f2, 'fecha_fin' => $f2, 'motivo' => 'Baja médica']));
+
+        // El admin la mueve: el día que sale vuelve a ser de trabajo, el nuevo queda de baja y se avisa al agente.
+        $this->puedeVer(1, "/bajas/{$b->id}")->assertSee(route('bajas.edit', $b->id), false);
+        $this->puedeVer(1, "/bajas/{$b->id}/editar")->assertSee('aviso-aprobada', false);
+        $this->ok(1, "/bajas/{$b->id}/editar", ['fecha_inicio' => $f2, 'fecha_fin' => $f2, 'motivo' => 'Baja médica revisada']);
+        $b = $this->ultimaBaja(6);
+        $this->assertSame('aprobada', $b->estado);
+        $this->assertSame([$f2, $f2, 'Baja médica revisada'], [substr($b->fecha_inicio, 0, 10), substr($b->fecha_fin, 0, 10), $b->motivo]);
+        $this->assertContains('trabajo', $this->tipos(6, $f1));
+        $this->assertNotContains('baja', $this->tipos(6, $f1));
+        $this->assertContains('baja', $this->tipos(6, $f2));
+        $this->assertSame(1, $this->avisos(6, 'Se ha modificado tu baja'));
+
+        // Un responsable del cuadrante también: la amplía a los dos días.
+        $this->guardarReglas(['cuadrante' => ['ajustadoresIds' => [4]]]);
+        $this->puedeVer(4, "/bajas/{$b->id}")->assertSee(route('bajas.edit', $b->id), false);
+        $this->ok(4, "/bajas/{$b->id}/editar", ['fecha_inicio' => $f1, 'fecha_fin' => $f2, 'motivo' => 'Baja médica revisada']);
+        $this->assertContains('baja', $this->tipos(6, $f1));
+        $this->assertContains('baja', $this->tipos(6, $f2));
+        $this->assertSame(2, $this->avisos(6, 'Se ha modificado tu baja'));
+
+        // La que pidió el propio agente (pendiente) también la edita el admin, y sigue pendiente.
+        [$f7] = $this->diaTrabajo(7, $this->dia(80));
+        $this->ok(7, '/bajas', ['fecha_inicio' => $f7, 'fecha_fin' => $f7, 'motivo' => 'Gripe']);
+        $b7 = $this->ultimaBaja(7);
+        $this->ok(1, "/bajas/{$b7->id}/editar", ['fecha_inicio' => $f7, 'fecha_fin' => $f7, 'motivo' => 'Gripe fuerte']);
+        $b7 = $this->ultimaBaja(7);
+        $this->assertSame(['pendiente_aprobacion', 'Gripe fuerte'], [$b7->estado, $b7->motivo]);
+    }
+
+    /**
+     * Una baja no abre turnos extra por su cuenta: la plantilla no ve nada hasta que el admin o un responsable
+     * del cuadrante lo publica desde «Ausencias aprobadas por cubrir».
+     */
+    public function test_06_la_baja_no_abre_turnos_extra_sola(): void
+    {
+        // Nº 103 (id 4) crea turnos extra: es quien ve los turnos por cubrir y los publica.
+        $this->guardarReglas(['turnosExtra' => ['creadoresIds' => [4]]]);
+        [$f, $t] = $this->diaTrabajo(5, $this->dia(95));
+        // Grupo 2 = 5, 6 y 7 en el mismo turno: con 6 y 5 de baja solo queda 7 (menos de 2).
+        $this->ok(1, '/bajas', ['policia_id' => 6, 'fecha_inicio' => $f, 'fecha_fin' => $f, 'motivo' => 'Baja médica']);
+        $this->ok(1, '/bajas', ['policia_id' => 5, 'fecha_inicio' => $f, 'fecha_fin' => $f, 'motivo' => 'Baja médica']);
+
+        $this->assertFalse(DB::table('app_vacantes')->where('fecha', $f)->exists(), 'La baja no debía abrir turnos extra');
+        $this->assertSame(0, $this->avisos(7, 'turno(s) extra disponible(s)'));
+        $this->assertSame(1, $this->avisos(4, 'Baja de Nº 104: quedan menos de 2 policías'));
+        $this->puedeVer(7, '/turnos-extra')->assertDontSee('Cobertura por baja');
+
+        // Quien gestiona la ve por cubrir y la publica con su plazo; entonces sí la ve la plantilla.
+        $valor = "aus|baja|{$f}|{$t}|5";
+        $this->puedeVer(4, '/turnos-extra')->assertSee($valor, false);
+        $this->puedeVer(7, '/turnos-extra')->assertDontSee($valor, false);
+        $this->ok(4, '/turnos-extra/lote', ['turnos' => [$valor], 'inscripcion_hasta' => $this->dia(90).'T10:00']);
+        $this->assertTrue(DB::table('app_vacantes')->where('fecha', $f)->where('motivo', 'like', 'Cobertura por baja%')->exists());
+        $this->puedeVer(7, '/turnos-extra')->assertSee('Cobertura por baja');
+    }
+
     public function test_03_un_agente_no_crea_bajas_de_otros(): void
     {
         [$f] = $this->diaTrabajo(6, $this->dia(90));

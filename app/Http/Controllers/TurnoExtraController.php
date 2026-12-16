@@ -464,7 +464,7 @@ class TurnoExtraController extends Controller
     public function publicarCobertura(Request $request)
     {
         $d = $request->validate([
-            'tipo' => ['required', 'in:vacaciones,ap,compensacion'],
+            'tipo' => ['required', 'in:vacaciones,ap,compensacion,baja'],
             'fecha' => ['required', 'date_format:Y-m-d'],
             'turno' => ['required', 'in:dia,noche'],
             'policia_id' => ['required', 'integer'],

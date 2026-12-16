@@ -1189,6 +1189,7 @@ class TurnoExtraService
             'vacaciones' => $v->solicitud_vacaciones_id !== null || str_starts_with($motivo, 'Cobertura por vacaciones'),
             'ap' => $v->solicitud_ap_id !== null || str_starts_with($motivo, 'Cobertura por AP'),
             'compensacion' => str_starts_with($motivo, 'Cobertura por compensación') || str_starts_with($motivo, 'Cobertura por compensacion'),
+            'baja' => $v->solicitud_baja_id !== null || str_starts_with($motivo, 'Cobertura por baja'),
             default => false,
         };
     }
@@ -1258,7 +1259,7 @@ class TurnoExtraService
     }
 
     /**
-     * Vacaciones, AP y compensación ya aplicadas en el cuadrante, de hoy en adelante.
+     * Vacaciones, AP, compensación y bajas ya aplicadas en el cuadrante, de hoy en adelante.
      * Cubierto: ya hay un turno extra publicado para ese agente, día y turno.
      *
      * @return list<array{tipo:string,etiqueta:string,fecha:string,turno:string,agente:object,cubierto:bool,pasado:bool}>
@@ -1267,7 +1268,7 @@ class TurnoExtraService
     {
         $hoy = Fechas::hoy();
         $ahora = new DateTimeImmutable('now', Fechas::tz());
-        $tipos = ['vacaciones' => 'Vacaciones', 'ap' => 'AP', 'compensacion' => 'Compensación'];
+        $tipos = ['vacaciones' => 'Vacaciones', 'ap' => 'AP', 'compensacion' => 'Compensación', 'baja' => 'Baja'];
         $dias = DB::table('app_cuadrante_dias as d')
             ->join('app_cuadrantes as c', 'c.id', '=', 'd.cuadrante_id')
             ->join('policias as p', 'p.id', '=', 'c.policia_id')
@@ -1444,6 +1445,7 @@ class TurnoExtraService
             'vacaciones' => ['dia' => 'vacaciones', 'falta' => 'vacaciones aprobadas', 'motivo' => 'Cobertura por vacaciones'],
             'ap' => ['dia' => 'ap', 'falta' => 'un AP aprobado', 'motivo' => 'Cobertura por AP'],
             'compensacion' => ['dia' => 'compensacion', 'falta' => 'compensación aprobada', 'motivo' => 'Cobertura por compensación'],
+            'baja' => ['dia' => 'baja', 'falta' => 'una baja aprobada', 'motivo' => 'Cobertura por baja'],
         ];
         $cfg = $tipos[$tipo] ?? throw new ErrorNegocio('El turno sugerido no es válido.');
         if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha) || ! in_array($turno, ['dia', 'noche'], true)) {

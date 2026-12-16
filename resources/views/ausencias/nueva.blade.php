@@ -7,7 +7,9 @@
 @section('content')
 <div class="container">
     <h1>{{ $cfg['nueva'] }}</h1>
-    @if ($cfg['flujoAprobacion'] ?? false)
+    @if ($s && $s->estado === 'aprobada')
+        <p class="alert alert-info" id="aviso-aprobada">Esta baja ya está aprobada y aplicada en el cuadrante. Al guardar se vuelve a aplicar con las fechas nuevas: los días que salgan vuelven a ser de trabajo y se avisa al agente.</p>
+    @elseif (($cfg['flujoAprobacion'] ?? false) && (! $s || (int) $s->solicitante_id === (int) auth()->id()))
         <p class="text-muted">Queda pendiente hasta que la apruebe tu responsable, un supervisor o un administrador. No hace falta que la acepte un compañero, y tú no puedes aprobar la tuya.</p>
     @endif
     @if (! $s && ! empty($cfg['plazo']))

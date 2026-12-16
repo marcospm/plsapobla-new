@@ -131,17 +131,21 @@ class BajaService extends AusenciaService
         return DB::transaction(function () use ($autor, $agente, $ini, $fin, $motivo) {
             $id = $this->insertar($agente, ['fecha_inicio' => $ini, 'fecha_fin' => $fin, 'motivo' => trim($motivo)]);
 
-            return $this->aprobarYAplicar($autor, $id, true);
+            return $this->aprobarYAplicar($autor, $id, 'registrada');
         });
     }
 
+    /**
+     * El admin edita cualquier baja (también la suya y las aprobadas). Un responsable del cuadrante, las
+     * activas de los demás, aprobadas incluidas. El agente, la suya mientras está pendiente.
+     */
     public function puedeEditar(object $s, Policia $user): bool
     {
-        if ($s->estado === 'aprobada') {
-            return false;
-        }
         if ($user->isAdmin()) {
             return true;
+        }
+        if (self::puedeRegistrarDeOtros($user) && (int) $s->solicitante_id !== (int) $user->id) {
+            return in_array($s->estado, Ausencias::ACTIVOS, true);
         }
 
         return (int) $s->solicitante_id === (int) $user->id && $s->estado === 'pendiente_aprobacion';
@@ -154,6 +158,9 @@ class BajaService extends AusenciaService
             throw new ErrorNegocio('No puedes editar esta solicitud.');
         }
         $this->validarDatos($ini, $fin, $motivo);
+        if ($s->estado === 'aprobada') {
+            return $this->editarAprobada($user, $s, $ini, $fin, $motivo);
+        }
         ComoUsuario::run($user, fn () => DB::table(self::TABLA)->where('id', $id)->update([
             'fecha_inicio' => $ini, 'fecha_fin' => $fin, 'motivo' => trim($motivo),
         ]));
@@ -161,15 +168,57 @@ class BajaService extends AusenciaService
         return $this->find($id);
     }
 
-    public function aprobar(Policia $user, int $id): object
+    /**
+     * Baja ya aplicada: se deshace en el cuadrante (como al cancelarla, sin avisos) y se vuelve a aplicar
+     * con las fechas nuevas (Art. 10, 23 y 25). Si algo no cuadra, no cambia nada.
+     */
+    private function editarAprobada(Policia $user, object $s, string $ini, string $fin, string $motivo): object
     {
-        return $this->aprobarYAplicar($user, $id, false);
+        $id = (int) $s->id;
+        $pid = (int) $s->solicitante_id;
+        $iniAnt = substr((string) $s->fecha_inicio, 0, 10);
+        $finAnt = substr((string) $s->fecha_fin, 0, 10);
+        if ($ini < Fechas::hoy() && $ini < $iniAnt) {
+            throw new ErrorNegocio('No se pueden añadir a la baja días ya pasados.');
+        }
+        $solapa = DB::table(self::TABLA)->where('solicitante_id', $pid)->where('id', '!=', $id)->whereIn('estado', Ausencias::ACTIVOS)
+            ->where('fecha_inicio', '<=', $fin)->where('fecha_fin', '>=', $ini)->exists();
+        if ($solapa) {
+            throw new ErrorNegocio('Hay otra baja que solapa con esas fechas.');
+        }
+        $this->ausencias->assertSinConflictos('baja', $pid, $ini, $fin, ['bajaId' => $id]);
+
+        return DB::transaction(function () use ($user, $id, $pid, $iniAnt, $finAnt, $ini, $fin, $motivo) {
+            ComoUsuario::autorizado($user, function () use ($id, $pid, $iniAnt, $finAnt, $ini, $fin, $motivo) {
+                DB::table('app_cuadrante_dias')
+                    ->whereIn('cuadrante_id', DB::table('app_cuadrantes')->select('id')->where('policia_id', $pid))
+                    ->whereBetween('fecha', [$iniAnt, $finAnt])->where('tipo', 'baja')
+                    ->update(['tipo' => DB::raw("coalesce(tipo_anterior, 'trabajo')"), 'tipo_anterior' => null, 'actualizado_en' => now()]);
+                // Las plazas sin cubrir se vuelven a calcular; las ya cubiertas fuera del nuevo periodo dejan de ser de esta baja.
+                DB::table('app_vacantes')->where('solicitud_baja_id', $id)->whereNull('policia_asignado_id')->delete();
+                DB::table('app_vacantes')->where('solicitud_baja_id', $id)->where(fn ($q) => $q->where('fecha', '<', $ini)->orWhere('fecha', '>', $fin))
+                    ->update(['solicitud_baja_id' => null]);
+                DB::table(self::TABLA)->where('id', $id)->update([
+                    'fecha_inicio' => $ini, 'fecha_fin' => $fin, 'motivo' => trim($motivo), 'estado' => 'pendiente_aprobacion',
+                ]);
+            });
+
+            return $this->aprobarYAplicar($user, $id, 'modificada');
+        });
     }
 
-    /** $registrada: la ha registrado un mando para el agente (el aviso al agente lo dice así). */
-    private function aprobarYAplicar(Policia $user, int $id, bool $registrada): object
+    public function aprobar(Policia $user, int $id): object
     {
-        $s = $this->cargarPendiente($id, $user, 'aprobar');
+        return $this->aprobarYAplicar($user, $id, 'aprobada');
+    }
+
+    /**
+     * $modo: 'aprobada' (la aprueba un mando), 'registrada' (la registra un mando para el agente) o
+     * 'modificada' (un mando cambia una ya aprobada; el permiso ya se ha comprobado en editar()).
+     */
+    private function aprobarYAplicar(Policia $user, int $id, string $modo): object
+    {
+        $s = $modo === 'modificada' ? $this->find($id) : $this->cargarPendiente($id, $user, 'aprobar');
         $sol = Policia::find($s->solicitante_id);
         if (! $sol || ! $s->fecha_inicio || ! $s->fecha_fin) {
             throw new ErrorNegocio('La solicitud no tiene datos completos.');
@@ -185,42 +234,62 @@ class BajaService extends AusenciaService
             ->where('d.tipo', 'baja')->whereNotNull('d.turno')
             ->orderBy('d.fecha')->orderBy('d.id')->get(['d.fecha', 'd.turno']);
 
-        $vacantes = 0;
+        $porCubrir = [];
         try {
             // Efectos de una aprobación ya autorizada (también si aprueba el responsable directo).
-            $vacantes = ComoUsuario::autorizado($user, fn () => $this->efectosAprobacion($user, $sol, $id, $diasBaja));
+            $porCubrir = ComoUsuario::autorizado($user, fn () => $this->efectosAprobacion($user, $sol, $id, $diasBaja));
         } catch (ErrorNegocio $e) {
             // Igual que en la app original: la baja ya está aprobada aunque falle algún efecto.
             Log::warning('Baja aprobada, pero no se aplicaron sus efectos', ['baja' => $id, 'error' => $e->getMessage()]);
         }
 
-        if ($vacantes === 0 && $diasBaja->isEmpty()) {
+        if ($diasBaja->isEmpty()) {
             throw new ErrorNegocio('No hay turnos de trabajo que marcar como baja en ese periodo.');
         }
 
         $s = $this->find($id);
         $autor = $user->numero_interno ? "Nº {$user->numero_interno}" : 'el administrador';
-        $this->avisos->campana((int) $s->solicitante_id, $registrada ? 'info' : 'success', $registrada
-            ? 'Se te ha registrado una baja del '.Fechas::corta($ini).' al '.Fechas::corta($fin)." (la ha registrado {$autor})."
-            : 'Tu baja del '.Fechas::corta($ini).' al '.Fechas::corta($fin).' ha sido aprobada.', "/bajas/{$id}", 'bajas');
-        if ($vacantes > 0) {
-            $this->avisos->campanaPlantel('info',
-                "{$vacantes} turno(s) extra disponible(s) por cobertura de baja (".Fechas::corta($ini).'–'.Fechas::corta($fin).'). Apúntate si puedes cubrirlos.',
-                '/turnos-extra', 'turnos-extra', (int) $s->solicitante_id);
+        $propia = (int) $user->id === (int) $s->solicitante_id;
+        if (! ($modo === 'modificada' && $propia)) {
+            $this->avisos->campana((int) $s->solicitante_id, $modo === 'aprobada' ? 'success' : 'info', match ($modo) {
+                'registrada' => 'Se te ha registrado una baja del '.Fechas::corta($ini).' al '.Fechas::corta($fin)." (la ha registrado {$autor}).",
+                'modificada' => 'Se ha modificado tu baja: ahora es del '.Fechas::corta($ini).' al '.Fechas::corta($fin)." (la ha modificado {$autor}).",
+                default => 'Tu baja del '.Fechas::corta($ini).' al '.Fechas::corta($fin).' ha sido aprobada.',
+            }, "/bajas/{$id}", 'bajas');
         }
-        if ((int) $user->id !== (int) $s->solicitante_id) {
-            $this->avisos->telegram($sol, $this->avisos->texto($registrada ? 'baja.registrada' : 'baja.aprobada', $this->datosTelegram($s)), 'bajas');
+        if ($porCubrir) {
+            // Solo a quien crea turnos extra (admin y creadores): la plantilla no ve nada hasta que se publique.
+            $num = $sol->numero_interno ?: $sol->username;
+            $te = app(TurnoExtraService::class);
+            $gestores = Policia::query()->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))->get()
+                ->filter(fn ($p) => $te->puedeEnlaceDotacion($p) && (int) $p->id !== (int) $user->id && (int) $p->id !== (int) $sol->id);
+            foreach ($gestores as $g) {
+                $this->avisos->campana((int) $g->id, 'warning',
+                    "Baja de Nº {$num}: quedan menos de 2 policías en ".implode(', ', $porCubrir).'. Si hace falta, publícalo como turno extra en «Ausencias aprobadas por cubrir».',
+                    '/turnos-extra', 'turnos-extra');
+            }
+        }
+        if (! $propia) {
+            $texto = match ($modo) {
+                'registrada' => $this->avisos->texto('baja.registrada', $this->datosTelegram($s)),
+                'modificada' => $this->avisos->texto('baja.modificada', $this->datosTelegram($s)),
+                default => $this->avisos->texto('baja.aprobada', $this->datosTelegram($s)),
+            };
+            $this->avisos->telegram($sol, $texto, 'bajas');
         }
 
         return $s;
     }
 
-    /** Art. 10, 23 y 25. Devuelve cuántas vacantes de turno extra ha creado. */
-    private function efectosAprobacion(Policia $user, Policia $sol, int $bajaId, $diasBaja): int
+    /**
+     * Art. 10, 23 y 25.
+     *
+     * @return list<string> turnos que quedan con menos de 2 agentes («12/03 Día»)
+     */
+    private function efectosAprobacion(Policia $user, Policia $sol, int $bajaId, $diasBaja): array
     {
         $ap = app(ApService::class);
-        $creadas = [];
-        $total = 0;
+        $porCubrir = [];
         $num = $sol->numero_interno ?: $sol->id;
 
         foreach ($diasBaja as $d) {
@@ -260,24 +329,15 @@ class BajaService extends AusenciaService
                 }
             }
 
-            // Art. 25: solo se crean turnos extra si quedan menos de 2 agentes.
+            // Art. 25: si quedan menos de 2 agentes, el turno queda por cubrir. No se abre ningún turno extra:
+            // lo publica el admin o un responsable del cuadrante desde «Ausencias aprobadas por cubrir».
             $clave = "{$fecha}|{$turno}";
-            $restantes = count($this->ausencias->agentesEnTurno($fecha, $turno, [(int) $sol->id]));
-            $faltan = max(0, 2 - $restantes) - ($creadas[$clave] ?? 0);
-            for ($i = 0; $i < $faltan; $i++) {
-                DB::table('app_vacantes')->insert([
-                    'id' => $this->ausencias->siguienteId('app_vacantes', 'vacantes'),
-                    'fecha' => $fecha,
-                    'turno' => $turno,
-                    'solicitud_baja_id' => $bajaId,
-                    'creado_en' => now(),
-                ]);
-                $creadas[$clave] = ($creadas[$clave] ?? 0) + 1;
-                $total++;
+            if (! isset($porCubrir[$clave]) && count($this->ausencias->agentesEnTurno($fecha, $turno, [(int) $sol->id])) < 2) {
+                $porCubrir[$clave] = Fechas::corta($fecha).' '.CuadranteMensual::labelTurno($turno);
             }
         }
 
-        return $total;
+        return array_values($porCubrir);
     }
 
     /** Agente con quien se hizo un cambio aprobado que dejó este turno al solicitante. */
