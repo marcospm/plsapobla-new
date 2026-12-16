@@ -1342,13 +1342,15 @@ class TurnoExtraService
      * equivocó al publicar): marca las filas «Convocado, falta asignar» de «Turnos por cubrir» y les pone un plazo nuevo.
      * Los marcados se agrupan por el día en que termina su plazo actual y cada grupo puede llevar su propio plazo nuevo
      * ($plazosPorDia, clave 'Y-m-d' del plazo actual o 'sin' si no tenía); a los grupos sin plazo propio se les pone $plazo.
+     * Con $soloGrupo se aplica solo a los marcados de ese grupo (el botón «Aplicar» de su fila).
+     * El nuevo plazo puede haber pasado ya (cierra las inscripciones), pero no puede ser posterior al inicio del turno.
      * No se avisa a nadie. Lo que no se puede cambiar se devuelve con su motivo.
      *
      * @param  list<string>  $elementos  'tur|fecha|turno'
      * @param  array<string, string|null>  $plazosPorDia
      * @return array{cambiados: int, errores: list<string>}
      */
-    public function cambiarPlazoLote(Policia $u, array $elementos, ?string $plazo, array $plazosPorDia = []): array
+    public function cambiarPlazoLote(Policia $u, array $elementos, ?string $plazo, array $plazosPorDia = [], ?string $soloGrupo = null): array
     {
         if (! $this->puedeEnlaceDotacion($u)) {
             throw new ErrorNegocio('No tienes permiso para cambiar turnos extra.');
@@ -1362,24 +1364,15 @@ class TurnoExtraService
         if ($plazo === '' && ! $plazosPorDia) {
             throw new ErrorNegocio('Indica el nuevo plazo para apuntarse (fecha y hora).');
         }
-        // Un plazo que ya ha pasado se rechaza entero, antes de tocar nada: un solo motivo, y ningún turno a medias.
-        $ahora = new DateTimeImmutable('now', Fechas::tz());
-        foreach (['' => $plazo] + $plazosPorDia as $dia => $p) {
-            if ($p === '') {
-                continue;
-            }
+        if ($soloGrupo !== null && ($plazosPorDia[$soloGrupo] ?? $plazo) === '') {
+            throw new ErrorNegocio('Indica el nuevo plazo de ese grupo (fecha y hora).');
+        }
+        // Una fecha que no se entiende se rechaza entera, antes de tocar nada: un solo motivo, y ningún turno a medias.
+        foreach (array_filter([$plazo, ...array_values($plazosPorDia)], fn ($p) => $p !== '') as $p) {
             try {
-                $d = new DateTimeImmutable($p, Fechas::tz());
+                new DateTimeImmutable($p, Fechas::tz());
             } catch (\Exception) {
                 throw new ErrorNegocio('El nuevo plazo para apuntarse no es una fecha válida.');
-            }
-            if ($d <= $ahora) {
-                $de = match ($dia) {
-                    '' => 'para el resto de marcados',
-                    'sin' => 'de los que no tenían plazo',
-                    default => 'de los que terminan el '.Fechas::corta((string) $dia),
-                };
-                throw new ErrorNegocio("El nuevo plazo {$de} ({$d->format('d/m/Y H:i')}) ya ha pasado. Pon una fecha y hora posteriores a ahora.");
             }
         }
         $cambiados = 0;
@@ -1398,15 +1391,20 @@ class TurnoExtraService
                 if ($ids->isEmpty()) {
                     throw new ErrorNegocio('no tiene plazas publicadas sin asignar');
                 }
+                $grupo = self::diaDelPlazo($plazas->whereNotNull('inscripcion_hasta')->min('inscripcion_hasta'));
+                if ($soloGrupo !== null && $grupo !== $soloGrupo) {
+                    continue;
+                }
                 $inicio = Fechas::inicioTurno($fecha, $turno);
                 if ($inicio <= new DateTimeImmutable('now', Fechas::tz())) {
                     throw new ErrorNegocio('el turno ya ha empezado');
                 }
-                $nuevo = $plazosPorDia[self::diaDelPlazo($plazas->whereNotNull('inscripcion_hasta')->min('inscripcion_hasta'))] ?? $plazo;
+                $nuevo = $plazosPorDia[$grupo] ?? $plazo;
                 if ($nuevo === '') {
                     throw new ErrorNegocio('falta el nuevo plazo de su grupo');
                 }
-                $limite = self::limite($nuevo, $inicio, true, true);
+                // Puede ser una fecha ya pasada: así se cierran las inscripciones y el turno queda listo para repartir.
+                $limite = self::limite($nuevo, $inicio, false, true);
                 DB::table(self::TABLA)->whereIn('id', $ids)->update(['inscripcion_hasta' => $limite, 'actualizado_en' => now()]);
                 $cambiados++;
             } catch (ErrorNegocio $e) {

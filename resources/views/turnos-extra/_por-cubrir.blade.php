@@ -92,7 +92,7 @@
             @if ($nConPlazo)
                 <div class="acciones-gestion te-lote" id="card-plazo" style="margin-top:1rem">
                     <p class="acciones-gestion-titulo">Cambiar el plazo de los convocados marcados</p>
-                    <p class="text-muted" style="margin-top:0">Para corregir el plazo de turnos ya publicados que siguen sin asignar: márcalos («Convocado, falta asignar»), un mes entero o todos los que terminan el mismo día, y ponles el nuevo plazo. Puedes poner uno para todos o uno distinto a cada grupo (el del grupo manda). Los apuntados siguen apuntados y no se avisa a nadie.</p>
+                    <p class="text-muted" style="margin-top:0">Para corregir el plazo de turnos ya publicados que siguen sin asignar. Lo rápido: en la fila del día en que terminan, pon el nuevo plazo y pulsa «Aplicar» (a los marcados de ese día o, si no has marcado ninguno, a todos los de ese día). También puedes marcarlos a mano o por meses y cambiarlos todos de una vez abajo. Si pones una fecha y hora que ya han pasado, las inscripciones quedan cerradas y el turno pasa a «Repartir turnos extra». Los apuntados siguen apuntados y no se avisa a nadie.</p>
                     <form method="POST" action="{{ route('turnos-extra.cambiarPlazoLote') }}" id="te-plazo">
                         @csrf
                         @if ($errorPlazo)<div class="alert alert-danger" role="alert" style="white-space:pre-line">{{ $errorPlazo }}</div>@endif
@@ -100,15 +100,18 @@
                             <p class="form-label" style="margin-bottom:0.25rem">Por día en que termina el plazo actual</p>
                             <div class="table-responsive">
                                 <table class="table table-stack-mobile" style="margin-bottom:0">
-                                    <thead><tr><th>Plazo actual</th><th>Marcados</th><th></th><th>Nuevo plazo: apuntarse hasta</th></tr></thead>
+                                    <thead><tr><th>Plazo actual</th><th>Marcados</th><th>Nuevo plazo: apuntarse hasta</th><th></th></tr></thead>
                                     <tbody>
                                     @foreach ($gruposPlazo as $dia => $delGrupo)
                                         @php $horas = $delGrupo->pluck('limite')->filter()->map(fn ($l) => (new DateTimeImmutable($l))->setTimezone($F::tz())->format('H:i'))->unique()->sort()->values(); @endphp
                                         <tr class="js-plazo-grupo" data-grupo="{{ $dia }}">
                                             <td data-label="Plazo actual">@if ($dia === 'sin')<span class="text-muted">Sin plazo</span>@else<strong>Terminan el {{ $F::conDia($dia) }}</strong>@if ($horas->isNotEmpty()) <span class="text-muted">a las {{ $horas->implode(', ') }}</span>@endif @endif</td>
                                             <td data-label="Marcados"><span class="js-plazo-grupo-cuenta">0</span> de {{ $delGrupo->count() }}</td>
-                                            <td data-label=""><button type="button" class="btn btn-sm btn-secondary js-plazo-grupo-marcar" data-grupo="{{ $dia }}">Marcar {{ $delGrupo->count() === 1 ? 'este' : 'estos '.$delGrupo->count() }}</button></td>
-                                            <td data-label="Nuevo plazo"><input class="form-control" type="datetime-local" name="plazo_grupo[{{ $dia }}]" value="{{ old('plazo_grupo.'.$dia) }}" aria-label="Nuevo plazo de los que {{ $dia === 'sin' ? 'no tienen plazo' : 'terminan el '.$F::corta($dia) }}" disabled></td>
+                                            <td data-label="Nuevo plazo"><input class="form-control" type="datetime-local" name="plazo_grupo[{{ $dia }}]" value="{{ old('plazo_grupo.'.$dia) }}" aria-label="Nuevo plazo de los que {{ $dia === 'sin' ? 'no tienen plazo' : 'terminan el '.$F::corta($dia) }}"></td>
+                                            <td data-label="" style="white-space:nowrap">
+                                                <button type="submit" class="btn btn-sm btn-primary js-plazo-grupo-aplicar" name="aplicar_grupo" value="{{ $dia }}" data-total="{{ $delGrupo->count() }}">Aplicar</button>
+                                                <button type="button" class="btn btn-sm btn-secondary js-plazo-grupo-marcar" data-grupo="{{ $dia }}">Marcar {{ $delGrupo->count() === 1 ? 'este' : 'estos '.$delGrupo->count() }}</button>
+                                            </td>
                                         </tr>
                                     @endforeach
                                     </tbody>
@@ -158,11 +161,25 @@
         cp.textContent = n === 0 ? 'Ningún convocado marcado.' : (n === 1 ? '1 convocado marcado.' : n + ' convocados marcados.');
         grupos().forEach(function (fila) {
             var m = marcadasDe(fila.getAttribute('data-grupo'));
+            var aplicar = fila.querySelector('.js-plazo-grupo-aplicar'), total = +aplicar.getAttribute('data-total');
             fila.querySelector('.js-plazo-grupo-cuenta').textContent = m;
-            fila.querySelector('input[type="datetime-local"]').disabled = m === 0;
-            fila.classList.toggle('te-fila-no', m === 0);
+            // Sin marcados en el grupo, «Aplicar» va a todos los de ese día.
+            aplicar.textContent = m > 0 ? (m === 1 ? 'Aplicar al marcado' : 'Aplicar a los ' + m + ' marcados') : (total === 1 ? 'Aplicar' : 'Aplicar a los ' + total);
         });
     }
+    function filaDe(boton) { return boton.closest('.js-plazo-grupo'); }
+    function campoDe(fila) { return fila.querySelector('input[type="datetime-local"]'); }
+    // Intro en una fecha: aplica su fila (o el botón de abajo), no el primer botón del formulario.
+    fp.querySelectorAll('input[type="datetime-local"]').forEach(function (c) {
+        c.addEventListener('keydown', function (e) {
+            if (e.key !== 'Enter') return;
+            e.preventDefault();
+            var fila = c.closest('.js-plazo-grupo');
+            (fila ? fila.querySelector('.js-plazo-grupo-aplicar') : bp).click();
+        });
+    });
+    function pasado(valor) { return valor && new Date(valor) <= new Date(); }
+    var avisoPasado = '\n\nEsa fecha ya ha pasado: las inscripciones quedarán cerradas y el turno pasará a «Repartir turnos extra».';
     fp.querySelectorAll('.js-plazo-grupo-marcar').forEach(function (b) {
         b.addEventListener('click', function () {
             casillas().forEach(function (c) { if (c.getAttribute('data-grupo') === b.getAttribute('data-grupo')) c.checked = true; });
@@ -181,25 +198,33 @@
     fp.querySelector('.js-plazo-ninguno').addEventListener('click', function () { casillas().forEach(function (c) { c.checked = false; }); actualizar(); });
     document.addEventListener('change', function (e) { if (e.target.classList && e.target.classList.contains('js-plazo')) actualizar(); });
     fp.addEventListener('submit', function (e) {
-        var n = marcadas();
-        var ahora = new Date();
-        var pasado = Array.prototype.slice.call(fp.querySelectorAll('input[type="datetime-local"]')).filter(function (c) {
-            return !c.disabled && c.value && new Date(c.value) <= ahora;
-        })[0];
-        if (pasado) {
-            e.preventDefault();
-            alert('Ese plazo ya ha pasado. Pon una fecha y hora posteriores a ahora.');
-            pasado.focus();
+        var boton = e.submitter;
+        if (boton && boton.classList.contains('js-plazo-grupo-aplicar')) {
+            // «Aplicar» de una fila: solo ese día; sin marcados en él, todos los de ese día.
+            var fila = filaDe(boton), g = fila.getAttribute('data-grupo'), valor = campoDe(fila).value || global.value;
+            if (!valor) {
+                e.preventDefault();
+                alert('Pon el nuevo plazo (fecha y hora) en esta fila antes de aplicarlo.');
+                campoDe(fila).focus();
+                return;
+            }
+            var delGrupo = casillas().filter(function (c) { return c.getAttribute('data-grupo') === g; });
+            var marcadosGrupo = delGrupo.filter(function (c) { return c.checked; });
+            var aplicarA = marcadosGrupo.length ? marcadosGrupo : delGrupo;
+            if (!confirm((aplicarA.length === 1 ? '¿Cambiar el plazo para apuntarse de este turno?' : '¿Cambiar el plazo para apuntarse de estos ' + aplicarA.length + ' turnos?') + (pasado(valor) ? avisoPasado : ''))) { e.preventDefault(); return; }
+            aplicarA.forEach(function (c) { c.checked = true; });
             return;
         }
+        var n = marcadas();
         var faltan = gruposSinPlazo();
         if (faltan.length) {
             e.preventDefault();
             alert('Falta el nuevo plazo: ponlo en cada grupo marcado o en «Mismo plazo para el resto de marcados».');
-            faltan[0].querySelector('input[type="datetime-local"]').focus();
+            campoDe(faltan[0]).focus();
             return;
         }
-        if (!confirm(n === 1 ? '¿Cambiar el plazo para apuntarse de este turno?' : '¿Cambiar el plazo para apuntarse de ' + n + ' turnos?')) { e.preventDefault(); return; }
+        var algunoPasado = grupos().some(function (fila) { return marcadasDe(fila.getAttribute('data-grupo')) > 0 && pasado(campoDe(fila).value || global.value); });
+        if (!confirm((n === 1 ? '¿Cambiar el plazo para apuntarse de este turno?' : '¿Cambiar el plazo para apuntarse de ' + n + ' turnos?') + (algunoPasado ? avisoPasado : ''))) { e.preventDefault(); return; }
         bp.disabled = true;
     });
     actualizar();

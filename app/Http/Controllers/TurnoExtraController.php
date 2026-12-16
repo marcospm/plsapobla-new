@@ -198,7 +198,7 @@ class TurnoExtraController extends Controller
     {
         $volver = redirect()->to(route('turnos-extra.index').'#card-plazo');
         try {
-            $r = $this->local->cambiarPlazoLote($request->user(), (array) $request->input('plazo_turnos', []), $request->input('nuevo_plazo'), (array) $request->input('plazo_grupo', []));
+            $r = $this->local->cambiarPlazoLote($request->user(), (array) $request->input('plazo_turnos', []), $request->input('nuevo_plazo'), (array) $request->input('plazo_grupo', []), $request->filled('aplicar_grupo') ? (string) $request->input('aplicar_grupo') : null);
         } catch (ErrorNegocio $e) {
             return $volver->withErrors(['plazo' => $e->getMessage()])->withInput();
         }

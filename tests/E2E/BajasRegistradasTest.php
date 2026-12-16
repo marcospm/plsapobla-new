@@ -216,7 +216,9 @@ class BajasRegistradasTest extends E2ETestCase
         $antes = (string) DB::table('app_vacantes')->where('fecha', $f)->value('inscripcion_hasta');
         $this->rechazado(7, '/turnos-extra/lote/plazo', ['plazo_turnos' => [$valor], 'nuevo_plazo' => $this->dia(42).'T09:00']);
         $this->assertStringContainsString('después de que empiece', $this->rechazado(4, '/turnos-extra/lote/plazo', ['plazo_turnos' => [$valor], 'nuevo_plazo' => $this->dia(60).'T09:00']));
-        $this->assertStringContainsString('ya ha pasado', $this->rechazado(4, '/turnos-extra/lote/plazo', ['plazo_turnos' => [$valor], 'nuevo_plazo' => $this->dia(-1).'T09:00']));
+        // Una fecha ya pasada vale: cierra las inscripciones (luego se vuelve a abrir con otro plazo).
+        $this->ok(4, '/turnos-extra/lote/plazo', ['plazo_turnos' => [$valor], 'nuevo_plazo' => $this->dia(-1).'T09:00']);
+        $this->assertStringStartsWith($this->dia(-1), (string) DB::table('app_vacantes')->where('fecha', $f)->value('inscripcion_hasta'));
         $this->ok(4, '/turnos-extra/lote/plazo', ['plazo_turnos' => [$valor], 'nuevo_plazo' => $this->dia(42).'T09:00']);
         $this->assertStringContainsString('Plazo para apuntarse cambiado en 1 turno', $this->ultimoAviso);
         $limites = DB::table('app_vacantes')->where('fecha', $f)->pluck('inscripcion_hasta')->unique();
