@@ -57,7 +57,7 @@
     <div class="card mb-4"><div class="card-body">
         <h2 style="font-size:1.05rem;margin:0 0 0.5rem">Apuntados (orden de prioridad)</h2>
         @if ($puedeAsignar && $estado === 'abierto')
-            <p class="form-help extra-prioridad-ayuda">Prioridad: menos <strong>horas</strong> de cobertura en <strong>{{ $anioP }}</strong> (extra, otro municipio, prolongaciones y específicos que cuentan). Si empatan, más antigüedad. Si horas y antigüedad siguen empatadas, quien no está en prácticas.</p>
+            <p class="form-help extra-prioridad-ayuda">Prioridad: menos <strong>horas</strong> de cobertura en <strong>{{ $anioP }}</strong> (extra, otro municipio, prolongaciones y específicos que cuentan). Si empatan, más antigüedad; si la fecha coincide, número de agente más bajo; y si aún empatan, quien no está en prácticas.</p>
             @if ($primero)
                 <p class="extra-prioridad-resumen">Ahora le correspondería a Nº {{ $primero->policia->numero_interno }}{{ $primero->policia->nombre ? ' · '.$primero->policia->nombre : '' }}
                     con <strong>{{ $fmt($primero->stats['total']) }} h</strong> en {{ $anioP }}

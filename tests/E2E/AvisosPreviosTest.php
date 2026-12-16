@@ -26,7 +26,7 @@ class AvisosPreviosTest extends E2ETestCase
         while ($this->tiposDia(3, $f) !== ['trabajo:dia']) {
             [$f] = $this->diaTrabajo(3, date('Y-m-d', strtotime($f.' +1 day')));
         }
-        $this->ok(1, '/turnos-extra', ['municipio' => 'Sa Pobla', 'modalidad' => 'turno12', 'fecha' => $f, 'turno' => 'dia', 'plazas' => 1, 'motivo' => 'Feria']);
+        $this->ok(1, '/turnos-extra', ['municipio' => 'Sa Pobla', 'inscripcion_hasta' => $this->plazo(), 'modalidad' => 'turno12', 'fecha' => $f, 'turno' => 'dia', 'plazas' => 1, 'motivo' => 'Feria']);
         $ref = 'local-'.$this->ultimo('app_vacantes')->id;
 
         $this->puedeVer(3, '/turnos-extra')->assertSee('Tú: no puedes')->assertSee('ya tienes Día');

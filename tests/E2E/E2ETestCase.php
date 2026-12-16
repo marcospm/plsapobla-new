@@ -8,10 +8,12 @@ use App\Support\CuadranteMensual;
 use App\Support\Fechas;
 use App\Support\PlantillasTelegram;
 use App\Support\Reglas;
+use DateTimeImmutable;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\MessageBag;
+use Illuminate\Support\Str;
 use Illuminate\Support\ViewErrorBag;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
@@ -102,6 +104,20 @@ abstract class E2ETestCase extends TestCase
     protected function dia(int $dias): string
     {
         return date('Y-m-d', strtotime(Fechas::hoy()." {$dias} days"));
+    }
+
+    /** Plazo para apuntarse a un turno extra (obligatorio en Sa Pobla): mañana a esta hora. */
+    protected function plazo(): string
+    {
+        return (new DateTimeImmutable('+1 day', Fechas::tz()))->format('Y-m-d\TH:i');
+    }
+
+    /** Da por terminado el plazo para apuntarse a un turno extra de Sa Pobla («local-ID»), para poder repartirlo. */
+    protected function terminarPlazo(string $ref): void
+    {
+        $v = DB::table('app_vacantes')->where('id', (int) Str::after($ref, 'local-'))->first();
+        DB::table('app_vacantes')->where('fecha', $v->fecha)->where('turno', $v->turno)
+            ->update(['inscripcion_hasta' => gmdate('Y-m-d H:i:s', time() - 3 * 3600)]);
     }
 
     /** Mes Y-m de la fecha a $dias de hoy. */

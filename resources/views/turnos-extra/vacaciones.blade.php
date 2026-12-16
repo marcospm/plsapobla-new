@@ -20,6 +20,7 @@
     @if ($sinIdentificar)<p class="alert alert-warning">Hay {{ $sinIdentificar }} plaza(s) de cobertura ya publicada(s) en este tramo que no indican el agente. No las marco como publicadas: revísalas en Turnos extra antes de duplicar.</p>@endif
     <div class="card"><div class="card-body">
         @php $pend = collect($sugerencias)->where('publicado', false)->count(); @endphp
+        <div class="form-group" style="max-width:22rem"><label class="form-label" for="plazo-vac">Apuntarse hasta</label><input class="form-control" type="datetime-local" id="plazo-vac" value="{{ old('inscripcion_hasta') }}"><p class="form-help">Obligatorio. Vale para el turno que publiques.</p></div>
         <p class="text-muted">{{ count($sugerencias) }} turno(s) sugerido(s) · {{ $pend }} por publicar.</p>
         <table class="table table-stack-mobile">
             <thead><tr><th>Fecha</th><th>Turno</th><th>Cubre a</th><th></th></tr></thead>
@@ -35,7 +36,7 @@
                         @else
                             <form method="POST" action="{{ route('turnos-extra.publicarVacacion') }}">@csrf
                                 <input type="hidden" name="fecha" value="{{ $s['fecha'] }}"><input type="hidden" name="turno" value="{{ $s['turno'] }}"><input type="hidden" name="policia_id" value="{{ $s['agente']->id }}">
-                                <input type="hidden" name="desde" value="{{ $desde }}"><input type="hidden" name="hasta" value="{{ $hasta }}">
+                                <input type="hidden" name="desde" value="{{ $desde }}"><input type="hidden" name="hasta" value="{{ $hasta }}"><input type="hidden" name="inscripcion_hasta" class="js-plazo">
                                 <button class="btn btn-sm btn-primary" type="submit" onclick="return confirm('¿Publicar el turno extra para cubrir al Nº {{ $s['agente']->numero }}? Se avisará a la plantilla.')">Publicar</button>
                             </form>
                         @endif
@@ -49,3 +50,11 @@
     </div></div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+document.querySelectorAll('form .js-plazo').forEach(function (h) {
+    h.form.addEventListener('submit', function () { h.value = document.getElementById('plazo-vac').value; });
+});
+</script>
+@endpush

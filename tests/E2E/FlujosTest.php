@@ -126,7 +126,7 @@ class FlujosTest extends E2ETestCase
         $this->assertSame(['ap:'.$t], $this->tiposDia(3, $f));
 
         // Cobertura: se publica un turno extra para cubrir el AP.
-        $this->ok(1, '/turnos-extra/cobertura', ['tipo' => 'ap', 'fecha' => $f, 'turno' => $t, 'policia_id' => 3]);
+        $this->ok(1, '/turnos-extra/cobertura', ['tipo' => 'ap', 'fecha' => $f, 'turno' => $t, 'policia_id' => 3, 'inscripcion_hasta' => $this->plazo()]);
         $this->assertTrue(DB::table('app_vacantes')->where('fecha', $f)->where('turno', $t)->exists(), 'No se creó la plaza de cobertura del AP');
 
         // El agente no puede cancelar un AP aprobado; el admin sí, y el día vuelve a trabajo.
@@ -204,7 +204,7 @@ class FlujosTest extends E2ETestCase
         [$fT, $tT] = [$ini, $tIni];
         $this->assertSame(['vacaciones:'.$tT], $this->tiposDia(6, $fT), 'Los días de trabajo de las vacaciones aprobadas deben marcarse');
         $this->como(1)->get('/turnos-extra/vacaciones?desde='.$this->dia(160).'&hasta='.$this->dia(200))->assertOk();
-        $this->ok(1, '/turnos-extra/vacaciones', ['fecha' => $fT, 'turno' => $tT, 'policia_id' => 6, 'desde' => $this->dia(160), 'hasta' => $this->dia(200)]);
+        $this->ok(1, '/turnos-extra/vacaciones', ['fecha' => $fT, 'turno' => $tT, 'policia_id' => 6, 'inscripcion_hasta' => $this->plazo(), 'desde' => $this->dia(160), 'hasta' => $this->dia(200)]);
         $this->assertTrue(DB::table('app_vacantes')->where('fecha', $fT)->where('turno', $tT)->exists());
 
         $this->ok(1, "/vacaciones/{$v->id}/cancelar", ['motivo' => 'Cambio de fechas']);
@@ -271,11 +271,12 @@ class FlujosTest extends E2ETestCase
     public function test_07_turnos_extra_sa_pobla_y_municipio(): void
     {
         $f = $this->diaLibreHolgado(3, $this->dia(140));
-        $this->ok(1, '/turnos-extra', ['municipio' => 'Sa Pobla', 'modalidad' => 'turno12', 'fecha' => $f, 'turno' => 'dia', 'plazas' => 1, 'motivo' => 'Fiestas patronales']);
+        $this->ok(1, '/turnos-extra', ['municipio' => 'Sa Pobla', 'inscripcion_hasta' => $this->plazo(), 'modalidad' => 'turno12', 'fecha' => $f, 'turno' => 'dia', 'plazas' => 1, 'motivo' => 'Fiestas patronales']);
         $v = $this->ultimo('app_vacantes');
         $ref = 'local-'.$v->id;
         $this->como(3)->get("/turnos-extra/{$ref}")->assertOk();
         $this->ok(3, "/turnos-extra/{$ref}/apuntarse");
+        $this->terminarPlazo($ref);
         $this->ok(1, "/turnos-extra/{$ref}/asignar", ['policia_id' => 3]);
         $this->assertSame(3, (int) DB::table('app_vacantes')->where('id', $v->id)->value('policia_asignado_id'));
         $this->assertContains('trabajo:dia', $this->tiposDia(3, $f), 'El extra asignado en Sa Pobla debe entrar en el cuadrante');
@@ -632,9 +633,9 @@ class FlujosTest extends E2ETestCase
 
         // Turno extra de Sa Pobla: editar, cubrir y eliminar.
         $f = $this->diaLibreHolgado(5, $this->dia(230));
-        $this->ok(1, '/turnos-extra', ['municipio' => 'Sa Pobla', 'modalidad' => 'turno12', 'fecha' => $f, 'turno' => 'noche', 'motivo' => 'Refuerzo']);
+        $this->ok(1, '/turnos-extra', ['municipio' => 'Sa Pobla', 'inscripcion_hasta' => $this->plazo(), 'modalidad' => 'turno12', 'fecha' => $f, 'turno' => 'noche', 'motivo' => 'Refuerzo']);
         $ref = 'local-'.$this->ultimo('app_vacantes')->id;
-        $this->ok(1, "/turnos-extra/{$ref}/editar", ['municipio' => 'Sa Pobla', 'modalidad' => 'turno12', 'fecha' => $f, 'turno' => 'noche', 'motivo' => 'Refuerzo nocturno']);
+        $this->ok(1, "/turnos-extra/{$ref}/editar", ['municipio' => 'Sa Pobla', 'inscripcion_hasta' => $this->plazo(), 'modalidad' => 'turno12', 'fecha' => $f, 'turno' => 'noche', 'motivo' => 'Refuerzo nocturno']);
         $ref = 'local-'.$this->ultimo('app_vacantes')->id;
         $this->ok(1, "/turnos-extra/{$ref}/cubrir");
         $this->ok(1, "/turnos-extra/{$ref}/eliminar");

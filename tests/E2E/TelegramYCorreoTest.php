@@ -143,7 +143,7 @@ class TelegramYCorreoTest extends E2ETestCase
     {
         $f = $this->diaParaExtra();
         $this->nuevoFake();
-        $this->ok(1, '/turnos-extra', ['municipio' => 'Sa Pobla', 'modalidad' => 'turno12', 'fecha' => $f, 'turno' => 'dia', 'plazas' => 1, 'motivo' => 'Feria']);
+        $this->ok(1, '/turnos-extra', ['municipio' => 'Sa Pobla', 'inscripcion_hasta' => $this->plazo(), 'modalidad' => 'turno12', 'fecha' => $f, 'turno' => 'dia', 'plazas' => 1, 'motivo' => 'Feria']);
         $v = $this->ultimo('app_vacantes');
 
         $puede = $this->mensajeA('6006');
@@ -179,10 +179,11 @@ class TelegramYCorreoTest extends E2ETestCase
     public function test_al_desasignar_solo_se_avisa_al_desasignado_y_el_responsable_decide_si_reanunciar(): void
     {
         $f = $this->diaParaExtra();
-        $this->ok(1, '/turnos-extra', ['municipio' => 'Sa Pobla', 'modalidad' => 'turno12', 'fecha' => $f, 'turno' => 'dia', 'plazas' => 1, 'motivo' => 'Feria de plaza libre']);
+        $this->ok(1, '/turnos-extra', ['municipio' => 'Sa Pobla', 'inscripcion_hasta' => $this->plazo(), 'modalidad' => 'turno12', 'fecha' => $f, 'turno' => 'dia', 'plazas' => 1, 'motivo' => 'Feria de plaza libre']);
         $v = $this->ultimo('app_vacantes');
         $ref = "local-{$v->id}";
         $this->ok(self::DEST, "/turnos-extra/{$ref}/apuntarse");
+        $this->terminarPlazo($ref);
         $this->ok(1, "/turnos-extra/{$ref}/asignar", ['policia_id' => self::DEST]);
         $avisosAntes = DB::table('app_notificaciones')->where('message', 'like', '%Plaza libre%')->count();
 
@@ -205,11 +206,14 @@ class TelegramYCorreoTest extends E2ETestCase
         $this->como(self::SOL)->get("/turnos-extra/{$ref}")->assertOk()->assertDontSee('Avisar de nuevo a la plantilla');
         $this->rechazado(self::SOL, "/turnos-extra/{$ref}/reanunciar");
         $this->nuevoFake();
-        $this->ok(1, "/turnos-extra/{$ref}/reanunciar");
+        // El plazo ya terminó: para volver a publicarla hace falta uno nuevo.
+        $this->rechazado(1, "/turnos-extra/{$ref}/reanunciar");
+        $this->ok(1, "/turnos-extra/{$ref}/reanunciar", ['inscripcion_hasta' => $this->plazo()]);
         $this->assertGreaterThan($avisosAntes, DB::table('app_notificaciones')->where('message', 'like', '%Plaza libre%')->count());
         $this->assertStringContainsString("y|L|{$v->id}|".self::DEST, $this->mensajeA('6006')['reply_markup'], 'Vuelve a llegar con el botón Apuntarse');
 
         // Con la plaza ocupada ya no se puede reanunciar.
+        $this->terminarPlazo($ref);
         $this->ok(1, "/turnos-extra/{$ref}/asignar", ['policia_id' => self::DEST]);
         $this->como(1)->get("/turnos-extra/{$ref}")->assertDontSee('Avisar de nuevo a la plantilla');
         $this->rechazado(1, "/turnos-extra/{$ref}/reanunciar");
@@ -387,7 +391,7 @@ class TelegramYCorreoTest extends E2ETestCase
         $this->guardarReglas(['sugerencias' => ['destinatariosIds' => [2]]]);
 
         $f = $this->diaLibreHolgado(self::DEST, $this->dia(80));
-        $this->ok(1, '/turnos-extra', ['municipio' => 'Sa Pobla', 'modalidad' => 'turno12', 'fecha' => $f, 'turno' => 'dia', 'plazas' => 1, 'motivo' => 'Con Telegram caído']);
+        $this->ok(1, '/turnos-extra', ['municipio' => 'Sa Pobla', 'inscripcion_hasta' => $this->plazo(), 'modalidad' => 'turno12', 'fecha' => $f, 'turno' => 'dia', 'plazas' => 1, 'motivo' => 'Con Telegram caído']);
         $this->assertSame('Con Telegram caído', $this->ultimo('app_vacantes')->motivo);
         [$c] = $this->pedirCambio(90);
         $this->assertSame('pendiente_destinatario', $c->estado);
@@ -400,7 +404,7 @@ class TelegramYCorreoTest extends E2ETestCase
     public function test_si_algo_falla_al_apuntarse_telegram_lo_dice_y_no_da_nada_por_hecho(): void
     {
         $f = $this->diaLibreHolgado(self::DEST, $this->dia(100));
-        $this->ok(1, '/turnos-extra', ['municipio' => 'Sa Pobla', 'modalidad' => 'turno12', 'fecha' => $f, 'turno' => 'dia', 'plazas' => 1, 'motivo' => 'Prueba de fallo']);
+        $this->ok(1, '/turnos-extra', ['municipio' => 'Sa Pobla', 'inscripcion_hasta' => $this->plazo(), 'modalidad' => 'turno12', 'fecha' => $f, 'turno' => 'dia', 'plazas' => 1, 'motivo' => 'Prueba de fallo']);
         $v = $this->ultimo('app_vacantes');
         $roto = \Mockery::mock(TurnoExtraService::class, [app(Reglas::class), app(Ausencias::class), app(Avisos::class), app(PlantillasTelegram::class)])->makePartial();
         $roto->shouldReceive('inscribirse')->andThrow(new \RuntimeException('Fallo de prueba'));

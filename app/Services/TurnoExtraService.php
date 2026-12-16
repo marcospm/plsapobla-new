@@ -104,7 +104,8 @@ class TurnoExtraService
         return $todas->isEmpty() ? null : $this->armar($todas);
     }
 
-    private function armar(Collection $todas): array
+    /** Convocatoria a partir de todas sus plazas (mismo día y turno). */
+    public function armar(Collection $todas): array
     {
         $pend = $todas->filter(fn ($v) => $v->policia_asignado_id === null && ! self::bool($v->cubierto_manual))->values();
         $asig = $todas->filter(fn ($v) => $v->policia_asignado_id !== null)->values();
@@ -302,6 +303,7 @@ class TurnoExtraService
                 throw new ErrorNegocio('No estás apuntado a este turno.');
             }
             $this->marcarCancelado($g['pendientes'], (int) $u->id);
+            DB::table(RepartoExtraService::PREFERENCIAS)->where('policia_id', $u->id)->where('fecha', $g['fecha'])->where('turno', $g['turno'])->delete();
         });
     }
 
@@ -370,11 +372,18 @@ class TurnoExtraService
         return (int) $v;
     }
 
-    /** Plazo de inscripción (datetime-local en hora de Madrid) → ISO, validado contra el inicio del turno. */
-    public static function limite(?string $v, DateTimeImmutable $inicio, bool $nuevo = true): ?string
+    /**
+     * Plazo de inscripción (datetime-local en hora de Madrid) → ISO, validado contra el inicio del turno.
+     * En Sa Pobla es obligatorio: el reparto se hace cuando termina.
+     */
+    public static function limite(?string $v, DateTimeImmutable $inicio, bool $nuevo = true, bool $obligatorio = false): ?string
     {
         $v = trim((string) $v);
         if ($v === '') {
+            if ($obligatorio) {
+                throw new ErrorNegocio('Indica hasta cuándo se pueden apuntar (fecha y hora). El reparto se hace cuando termina ese plazo.');
+            }
+
             return null;
         }
         try {
@@ -389,11 +398,26 @@ class TurnoExtraService
             throw new ErrorNegocio('El plazo para apuntarse ya habría terminado.');
         }
 
-        return $d->format(DATE_ATOM);
+        // En UTC: aunque la columna no guarde la zona horaria, se lee igual (la app trabaja en UTC).
+        return $d->setTimezone(new \DateTimeZone('UTC'))->format(DATE_ATOM);
     }
 
     /** @return int id de la plaza representativa */
     public function crear(Policia $u, array $d): int
+    {
+        $r = $this->crearSinAviso($u, $d);
+        $this->anunciar($r['fecha'], $r['turno'], $r['plazas'], $r['motivo'], $r['limite'], false, $r['id'], (int) $u->id);
+
+        return $r['id'];
+    }
+
+    /**
+     * Crea la convocatoria sin avisar a nadie (el aviso lo da quien llama: uno por turno o uno por lote).
+     * Sin «urgente»: un turno con prisa es un turno normal con un plazo corto.
+     *
+     * @return array{id: int, fecha: string, turno: string, plazas: ?int, motivo: string, limite: string}
+     */
+    private function crearSinAviso(Policia $u, array $d): array
     {
         if (! $this->puedeGestionar($u)) {
             throw new ErrorNegocio('No tienes permiso para crear turnos extra.');
@@ -412,25 +436,111 @@ class TurnoExtraService
         if ($motivo === '') {
             throw new ErrorNegocio('Indica el motivo o detalle del turno extra.');
         }
-        $limite = self::limite($d['inscripcion_hasta'] ?? null, $inicio);
-        $urgente = (bool) ($d['urgente'] ?? false);
+        $limite = self::limite($d['inscripcion_hasta'] ?? null, $inicio, true, true);
 
-        $ids = ComoUsuario::autorizado($u, function () use ($u, $fecha, $turno, $plazas, $motivo, $limite, $urgente) {
+        $ids = ComoUsuario::autorizado($u, function () use ($u, $fecha, $turno, $plazas, $motivo, $limite) {
             Bloqueo::tomar("vacantes|{$fecha}|{$turno}");
             if (DB::table(self::TABLA)->where('fecha', $fecha)->where('turno', $turno)->exists()) {
                 throw new ErrorNegocio('Ya existe una convocatoria de '.CuadranteMensual::labelTurno($turno).' el '.Fechas::corta($fecha).'. Edítala para cambiar las plazas.');
             }
             $ids = [];
             for ($i = 0; $i < ($plazas ?? 1); $i++) {
-                $ids[] = $this->insertarPlaza($fecha, $turno, $motivo, (int) $u->id, $limite, $plazas === null, $urgente);
+                $ids[] = $this->insertarPlaza($fecha, $turno, $motivo, (int) $u->id, $limite, $plazas === null, false);
             }
 
             return $ids;
         });
 
-        $this->anunciar($fecha, $turno, $plazas, $motivo, $limite, $urgente, $ids[0], (int) $u->id);
+        return ['id' => $ids[0], 'fecha' => $fecha, 'turno' => $turno, 'plazas' => $plazas, 'motivo' => $motivo, 'limite' => $limite];
+    }
 
-        return $ids[0];
+    /**
+     * Publica varios turnos a la vez con el mismo plazo. Si sale más de uno, la plantilla recibe un único
+     * aviso (app y Telegram); si sale uno solo, el aviso normal de ese turno.
+     *
+     * Cada elemento es 'dot|fecha|turno' (turno con menos policías del mínimo) o 'aus|tipo|fecha|turno|agente'
+     * (vacaciones, AP o compensación por cubrir). Lo que no se puede publicar se devuelve con su motivo.
+     *
+     * @param  list<string>  $elementos
+     * @return array{publicados: list<array{fecha: string, turno: string}>, errores: list<string>}
+     */
+    public function publicarLote(Policia $u, array $elementos, ?string $plazo): array
+    {
+        if (! $this->puedeEnlaceDotacion($u)) {
+            throw new ErrorNegocio('No tienes permiso para crear turnos extra.');
+        }
+        $elementos = array_values(array_unique(array_filter(array_map('strval', $elementos))));
+        if (! $elementos) {
+            throw new ErrorNegocio('Marca al menos un turno para publicar.');
+        }
+        if (trim((string) $plazo) === '') {
+            throw new ErrorNegocio('Indica hasta cuándo se pueden apuntar (fecha y hora). Es el mismo plazo para todos los turnos que publiques.');
+        }
+        // Los de dotación primero: una cobertura del mismo día y turno se suma después a esa convocatoria.
+        usort($elementos, fn ($a, $b) => [str_starts_with($a, 'aus|'), $a] <=> [str_starts_with($b, 'aus|'), $b]);
+        $dotacion = null;
+        $hechos = [];
+        $errores = [];
+        foreach ($elementos as $el) {
+            $partes = explode('|', $el);
+            try {
+                if ($partes[0] === 'dot' && count($partes) === 3) {
+                    [, $fecha, $turno] = $partes;
+                    $dotacion ??= collect($this->turnosConPocosAgentes())->keyBy(fn ($t) => $t['fecha'].'|'.$t['turno']);
+                    $t = $dotacion[$fecha.'|'.$turno] ?? null;
+                    if (! $t || $t['faltan'] < 1) {
+                        throw new ErrorNegocio('ya no le faltan policías o ya tiene turnos extra publicados');
+                    }
+                    $r = $this->crearSinAviso($u, ['fecha' => $fecha, 'modalidad' => 'turno12', 'turno' => $turno, 'plazas' => $t['faltan'], 'motivo' => $t['motivo'], 'inscripcion_hasta' => $plazo]);
+                    $hechos[] = $r + ['cobertura' => false];
+                } elseif ($partes[0] === 'aus' && count($partes) === 5) {
+                    [, $tipo, $fecha, $turno, $pid] = $partes;
+                    $hechos[] = $this->crearCobertura($u, $tipo, $fecha, $turno, (int) $pid, $plazo, false) + ['cobertura' => true];
+                } else {
+                    throw new ErrorNegocio('el turno marcado no es válido');
+                }
+            } catch (ErrorNegocio $e) {
+                $fechaTxt = isset($partes[1], $partes[2]) ? ($partes[0] === 'aus' ? Fechas::corta($partes[2] ?? '').' '.CuadranteMensual::labelTurno($partes[3] ?? '') : Fechas::corta($partes[1]).' '.CuadranteMensual::labelTurno($partes[2])) : $el;
+                $errores[] = $fechaTxt.': '.rtrim($e->getMessage(), '.');
+            }
+        }
+        if (count($hechos) === 1) {
+            $r = $hechos[0];
+            $this->anunciar($r['fecha'], $r['turno'], $r['plazas'], $r['motivo'], $r['limite'], false, $r['id'], (int) $u->id);
+        } elseif ($hechos) {
+            $this->anunciarLote($hechos, $hechos[0]['limite'], (int) $u->id);
+        }
+
+        return ['publicados' => array_map(fn ($r) => ['fecha' => $r['fecha'], 'turno' => $r['turno']], $hechos), 'errores' => $errores];
+    }
+
+    /** Aviso único de un lote: campana a toda la plantilla y Telegram al grupo y a cada agente (sin botones). */
+    private function anunciarLote(array $hechos, string $limite, int $excluir): void
+    {
+        $dias = collect($hechos)->unique(fn ($r) => $r['fecha'].'|'.$r['turno'])->sortBy(fn ($r) => $r['fecha'].'|'.Fechas::inicioTurno($r['fecha'], $r['turno'])->format('H:i'))->values();
+        $meses = $dias->map(fn ($r) => CuadranteMensual::MESES[(int) substr($r['fecha'], 5, 2)].' '.substr($r['fecha'], 0, 4))->unique()->implode(', ');
+        $hasta = (new DateTimeImmutable($limite))->setTimezone(Fechas::tz())->format('d/m/Y H:i');
+        $n = $dias->count();
+        $plazas = collect($hechos)->sum(fn ($r) => $r['plazas'] ?? 1);
+        $texto = "Se han publicado {$n} turnos extra ({$meses}). Apúntate y ordénalos por preferencia antes del {$hasta}.";
+        $this->avisos->campanaPlantel('info', $texto, '/turnos-extra#mis-turnos', 'turnos-extra', $excluir);
+
+        if (! $this->avisos->telegramActivo()) {
+            return;
+        }
+        $this->avisos->sinFallar('turnos extra publicados a la vez', function () use ($dias, $meses, $hasta, $n, $plazas, $excluir) {
+            $vars = [
+                'cantidad' => (string) $n, 'plazas' => (string) $plazas, 'meses' => $meses, 'limite' => $hasta,
+                'lista' => $dias->map(fn ($r) => '• '.Fechas::conDia($r['fecha']).' · '.CuadranteMensual::labelTurno($r['turno']))->implode("\n"),
+            ];
+            $this->avisos->grupo($this->textos->render('extra.lote.grupo', $vars));
+            $plantel = Policia::query()->where(fn ($q) => $q->whereNull('activo')->orWhere('activo', true))
+                ->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))
+                ->whereRaw("lower(coalesce(username,'')) <> 'admin'")->get()
+                ->reject(fn ($p) => (int) $p->id === $excluir);
+            $texto = $this->textos->render('extra.lote', $vars);
+            $this->avisos->telegramMasivo($plantel->map(fn ($p) => [$p, $texto, null])->all(), 'turnos-extra', true);
+        });
     }
 
     private function insertarPlaza(string $fecha, string $turno, ?string $motivo, ?int $creador, ?string $limite, bool $sinLimite, bool $urgente, array $inscripciones = []): int
@@ -521,11 +631,12 @@ class TurnoExtraService
                 if (! $this->estaInscrito($g, (int) $p->id)) {
                     throw new ErrorNegocio('Solo se puede asignar a alguien que se haya apuntado. Para otro agente usa «Asignar por urgencia».');
                 }
-                $candidatos = $this->candidatos($g, $stats);
-                $primero = $candidatos->first(fn ($c) => $c->ok) ?? throw new ErrorNegocio('No hay inscritos elegibles para este turno.');
-                if ((int) $primero->policia->id !== (int) $p->id) {
-                    throw new ErrorNegocio('Por prioridad debe asignarse primero a Nº '.self::num($primero->policia).' (menos horas; si empatan, más antigüedad; si siguen empatados, quien no está en prácticas).');
+                if ($g['limite'] !== null && self::plazoAbierto($g['limite'])) {
+                    throw new ErrorNegocio('El plazo para apuntarse todavía no ha terminado (hasta el '.(new DateTimeImmutable($g['limite']))->setTimezone(Fechas::tz())->format('d/m/Y H:i').'). Se reparte cuando termine.');
                 }
+                // Reparto del mes: por vueltas, en el orden de prioridad y según la preferencia de cada agente.
+                app(RepartoExtraService::class)->assertEsElSiguiente($g, $p);
+                $candidatos = $this->candidatos($g, $stats);
                 $val = $this->validar($g['fecha'], $g['turno'], $p);
                 if (! $val['ok']) {
                     throw new ErrorNegocio($val['error']);
@@ -749,8 +860,11 @@ class TurnoExtraService
         return ! $g['cubiertoManual'] && $g['pendientes']->isNotEmpty() && Fechas::inicioTurno($g['fecha'], $g['turno']) > new DateTimeImmutable('now', Fechas::tz());
     }
 
-    /** Un responsable decide volver a avisar a toda la plantilla de las plazas libres. */
-    public function reanunciar(Policia $u, int $vacanteId): void
+    /**
+     * Un responsable decide volver a avisar a toda la plantilla de las plazas libres. Si el plazo para apuntarse
+     * ya terminó, hay que poner uno nuevo (la plaza se vuelve a publicar).
+     */
+    public function reanunciar(Policia $u, int $vacanteId, ?string $plazo = null): void
     {
         if (! $this->puedeAsignar($u)) {
             throw new ErrorNegocio('Solo el administrador o un responsable de turnos extra pueden volver a avisar a la plantilla.');
@@ -759,7 +873,12 @@ class TurnoExtraService
         if (! $this->sePuedeReanunciar($g)) {
             throw new ErrorNegocio('No hay plazas libres o el turno ya ha empezado: no se ha avisado a nadie.');
         }
-        $this->anunciar($g['fecha'], $g['turno'], $g['sinLimite'] ? null : $g['pendientes']->count(), $g['motivo'], $g['limite'], $g['urgente'], (int) $g['pendientes']->first()->id, (int) $u->id, true);
+        $limite = $g['limite'];
+        if (trim((string) $plazo) !== '' || ! self::plazoAbierto($limite)) {
+            $limite = self::limite($plazo, Fechas::inicioTurno($g['fecha'], $g['turno']), true, true);
+            DB::table(self::TABLA)->whereIn('id', $g['vacantes']->pluck('id'))->update(['inscripcion_hasta' => $limite, 'actualizado_en' => now()]);
+        }
+        $this->anunciar($g['fecha'], $g['turno'], $g['sinLimite'] ? null : $g['pendientes']->count(), $g['motivo'], $limite, false, (int) $g['pendientes']->first()->id, (int) $u->id, true);
     }
 
     /** Elimina toda la convocatoria (desasigna y quita los días del cuadrante). */
@@ -774,6 +893,7 @@ class TurnoExtraService
                 $this->quitarDeCuadrante((int) $v->policia_asignado_id, $g['fecha'], $g['turno']);
             }
             DB::table(self::TABLA)->whereIn('id', $g['vacantes']->pluck('id'))->delete();
+            DB::table(RepartoExtraService::PREFERENCIAS)->where('fecha', $g['fecha'])->where('turno', $g['turno'])->delete();
 
             return $g;
         });
@@ -804,8 +924,8 @@ class TurnoExtraService
         if ($motivo === '') {
             throw new ErrorNegocio('Indica el motivo o detalle del turno extra.');
         }
-        $limite = self::limite($d['inscripcion_hasta'] ?? null, Fechas::inicioTurno($fecha, $turno), false);
-        $urgente = (bool) ($d['urgente'] ?? false);
+        $limite = self::limite($d['inscripcion_hasta'] ?? null, Fechas::inicioTurno($fecha, $turno), false, true);
+        $urgente = false;
 
         [$g, $rep, $cambioHorario] = ComoUsuario::autorizado($u, function () use ($u, $vacanteId, $fecha, $turno, $plazas, $motivo, $limite, $urgente) {
             $g = $this->grupo($vacanteId, true) ?? throw new ErrorNegocio('Turno extra no encontrado.');
@@ -837,6 +957,8 @@ class TurnoExtraService
                 'sin_limite_plazas' => $plazas === null, 'urgente' => $urgente, 'actualizado_en' => now(),
             ] + ($plazas !== null ? ['cubierto_manual' => false] : []));
             if ($cambio) {
+                // El orden de preferencia de los apuntados sigue al turno.
+                DB::table(RepartoExtraService::PREFERENCIAS)->where('fecha', $g['fecha'])->where('turno', $g['turno'])->update(['fecha' => $fecha, 'turno' => $turno]);
                 foreach ($g['asignadas'] as $v) {
                     $pid = (int) $v->policia_asignado_id;
                     $this->quitarDeCuadrante($pid, $g['fecha'], $g['turno']);
@@ -1196,13 +1318,13 @@ class TurnoExtraService
     }
 
     /** Publica la plaza que cubre una vacación, un AP o un día de compensación ya aprobado. */
-    public function publicarCobertura(Policia $u, string $tipo, string $fecha, string $turno, int $pid): int
+    public function publicarCobertura(Policia $u, string $tipo, string $fecha, string $turno, int $pid, ?string $plazo): int
     {
         if (! $this->puedeEnlaceDotacion($u)) {
             throw new ErrorNegocio('No tienes permiso para crear turnos extra.');
         }
 
-        return $this->crearCobertura($u, $tipo, $fecha, $turno, $pid);
+        return $this->crearCobertura($u, $tipo, $fecha, $turno, $pid, $plazo)['id'];
     }
 
     /** Un turno sugerido por cada servicio de vacaciones aprobado en el periodo (no crea nada). */
@@ -1243,17 +1365,22 @@ class TurnoExtraService
     }
 
     /** Publica una plaza para cubrir a un agente de vacaciones (se suma a la convocatoria de ese día y turno si ya existe). */
-    public function publicarVacacion(Policia $u, string $fecha, string $turno, int $pid): int
+    public function publicarVacacion(Policia $u, string $fecha, string $turno, int $pid, ?string $plazo): int
     {
         if (! $this->puedeGestionar($u)) {
             throw new ErrorNegocio('No tienes permiso para crear turnos extra.');
         }
 
-        return $this->crearCobertura($u, 'vacaciones', $fecha, $turno, $pid);
+        return $this->crearCobertura($u, 'vacaciones', $fecha, $turno, $pid, $plazo)['id'];
     }
 
-    /** Crea la plaza de cobertura y avisa a la plantilla. */
-    private function crearCobertura(Policia $u, string $tipo, string $fecha, string $turno, int $pid): int
+    /**
+     * Crea la plaza de cobertura (y avisa a la plantilla salvo que se publique dentro de un lote).
+     * El plazo vale para toda la convocatoria de ese día y turno.
+     *
+     * @return array{id: int, fecha: string, turno: string, plazas: int, motivo: string, limite: string}
+     */
+    private function crearCobertura(Policia $u, string $tipo, string $fecha, string $turno, int $pid, ?string $plazo, bool $avisar = true): array
     {
         $tipos = [
             'vacaciones' => ['dia' => 'vacaciones', 'falta' => 'vacaciones aprobadas', 'motivo' => 'Cobertura por vacaciones'],
@@ -1267,9 +1394,10 @@ class TurnoExtraService
         if (Fechas::inicioTurno($fecha, $turno) <= new DateTimeImmutable('now', Fechas::tz())) {
             throw new ErrorNegocio('Ese turno ya ha empezado.');
         }
+        $limite = self::limite($plazo, Fechas::inicioTurno($fecha, $turno), true, true);
         $p = Policia::find($pid);
         $agente = (object) ['id' => $pid, 'numero' => (string) ($p?->numero_interno ?: $pid)];
-        [$id, $plazas, $motivo] = ComoUsuario::autorizado($u, function () use ($u, $fecha, $turno, $agente, $tipo, $cfg) {
+        [$id, $plazas, $motivo] = ComoUsuario::autorizado($u, function () use ($u, $fecha, $turno, $agente, $tipo, $cfg, $limite) {
             Bloqueo::tomar("vacantes|{$fecha}|{$turno}");
             $tiene = DB::table('app_cuadrante_dias as d')->join('app_cuadrantes as c', 'c.id', '=', 'd.cuadrante_id')
                 ->where('c.policia_id', $agente->id)->where('d.fecha', $fecha)->where('d.tipo', $cfg['dia'])->where('d.turno', $turno)->exists();
@@ -1284,16 +1412,34 @@ class TurnoExtraService
             if (mb_strlen($motivo) > 180) {
                 $motivo = "{$cfg['motivo']} · id {$agente->id}";
             }
-            $id = $this->insertarPlaza($fecha, $turno, $motivo, (int) $u->id, $g['limite'] ?? null, false, false, $g ? $this->inscritosActivosDe($g['vacantes']) : []);
+            $id = $this->insertarPlaza($fecha, $turno, $motivo, (int) $u->id, $limite, false, false, $g ? $this->inscritosActivosDe($g['vacantes']) : []);
             if ($g) {
-                DB::table(self::TABLA)->whereIn('id', $g['vacantes']->pluck('id'))->update(['sin_limite_plazas' => false, 'cubierto_manual' => false, 'prioridad_snapshot' => null]);
+                DB::table(self::TABLA)->whereIn('id', $g['vacantes']->pluck('id'))->update(['sin_limite_plazas' => false, 'cubierto_manual' => false, 'prioridad_snapshot' => null, 'inscripcion_hasta' => $limite]);
             }
 
             return [$id, $g ? $g['vacantes']->count() + 1 : 1, $motivo];
         });
-        $this->anunciar($fecha, $turno, $plazas, $motivo, null, false, $id, (int) $u->id);
+        if ($avisar) {
+            $this->anunciar($fecha, $turno, $plazas, $motivo, $limite, false, $id, (int) $u->id);
+        }
 
-        return $id;
+        return ['id' => $id, 'fecha' => $fecha, 'turno' => $turno, 'plazas' => $plazas, 'motivo' => $motivo, 'limite' => $limite];
+    }
+
+    /**
+     * Plazo de una plaza que se publica sola (cobertura de policía tutor): hasta 24 h antes de empezar el turno;
+     * si ya queda menos, la mitad del tiempo que falta (para que haya tiempo de apuntarse y de repartir).
+     */
+    public static function plazoPorDefecto(string $fecha, string $turno): string
+    {
+        $inicio = Fechas::inicioTurno($fecha, $turno);
+        $ahora = new DateTimeImmutable('now', Fechas::tz());
+        $plazo = $inicio->modify('-24 hours');
+        if ($plazo <= $ahora) {
+            $plazo = $ahora->modify('+'.max(1, intdiv($inicio->getTimestamp() - $ahora->getTimestamp(), 2)).' seconds');
+        }
+
+        return $plazo->setTimezone(new \DateTimeZone('UTC'))->format(DATE_ATOM);
     }
 
     /** Plaza para cubrir los turnos que tapa un periodo de policía tutor (marca [[PT:id]] para no duplicar). */
@@ -1311,17 +1457,18 @@ class TurnoExtraService
                 return null;
             }
             $motivo = "Cobertura por policía tutor · Nº {$num} {$marca}";
-            $id = $this->insertarPlaza($fecha, $turno, $motivo, (int) $u->id, $g['limite'] ?? null, false, false, $g ? $this->inscritosActivosDe($g['vacantes']) : []);
+            $limite = $g['limite'] ?? self::plazoPorDefecto($fecha, $turno);
+            $id = $this->insertarPlaza($fecha, $turno, $motivo, (int) $u->id, $limite, false, false, $g ? $this->inscritosActivosDe($g['vacantes']) : []);
             if ($g) {
                 DB::table(self::TABLA)->whereIn('id', $g['vacantes']->pluck('id'))->update(['sin_limite_plazas' => false, 'cubierto_manual' => false, 'prioridad_snapshot' => null]);
             }
 
-            return [$id, $g ? $g['vacantes']->count() + 1 : 1, $motivo];
+            return [$id, $g ? $g['vacantes']->count() + 1 : 1, $motivo, $limite];
         });
         if (! $r) {
             return null;
         }
-        $this->anunciar($fecha, $turno, $r[1], $r[2], null, false, $r[0], (int) $u->id);
+        $this->anunciar($fecha, $turno, $r[1], $r[2], $r[3], false, $r[0], (int) $u->id);
 
         return $r[0];
     }

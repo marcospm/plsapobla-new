@@ -8,7 +8,7 @@ use Throwable;
 
 /**
  * Prioridad para horas extra (policiaPrioridadService.js, Art. 12): menos horas de cobertura en el año;
- * empate → mayor antigüedad; después, quien no está en prácticas; después, menor número.
+ * empate → mayor antigüedad (fecha más antigua); después, menor número de agente; después, quien no está en prácticas.
  */
 class Prioridad
 {
@@ -159,18 +159,23 @@ class Prioridad
 
             return $fa ? -1 : 1;
         }
+        $na = self::numero($a);
+        $nb = self::numero($b);
+        if ($na !== $nb) {
+            return $na <=> $nb;
+        }
         $pa = (bool) ($a->en_practicas ?? false);
         $pb = (bool) ($b->en_practicas ?? false);
         if ($pa !== $pb) {
             return $pa ? 1 : -1;
         }
 
-        return self::numero($a) <=> self::numero($b);
+        return (int) $a->id <=> (int) $b->id;
     }
 
     /**
      * Por qué $este va detrás de $delante (o por qué va primero, si $delante es null).
-     * Misma regla que comparar(): horas, antigüedad, prácticas y número.
+     * Misma regla que comparar(): horas, antigüedad, número y prácticas.
      */
     public static function motivoFrenteA(?object $delante, object $este, array $stats, int $anio): string
     {
@@ -193,11 +198,14 @@ class Prioridad
 
             return "Empata en horas con Nº {$num} ({$h} h) y va detrás por antigüedad ({$ea} frente a {$eb}).";
         }
+        if (self::numero($este) !== self::numero($delante)) {
+            return "Empata en horas y antigüedad con Nº {$num}; va detrás por el número de agente.";
+        }
         if ((bool) ($este->en_practicas ?? false) !== (bool) ($delante->en_practicas ?? false)) {
-            return "Empata en horas y antigüedad con Nº {$num}; va detrás porque está en prácticas.";
+            return "Empata en horas, antigüedad y número con Nº {$num}; va detrás porque está en prácticas.";
         }
 
-        return "Empata en horas, antigüedad y prácticas con Nº {$num}; va detrás por el número de agente.";
+        return "Empata en horas, antigüedad, número y prácticas con Nº {$num}.";
     }
 
     /**

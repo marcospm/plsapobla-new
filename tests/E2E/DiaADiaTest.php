@@ -488,7 +488,7 @@ class DiaADiaTest extends E2ETestCase
             }
         }
         $this->assertNotNull($f);
-        $this->ok(self::SUPERVISOR, '/turnos-extra', ['municipio' => 'Sa Pobla', 'modalidad' => 'turno12', 'fecha' => $f, 'turno' => 'dia', 'plazas' => 1, 'motivo' => 'Mercado medieval']);
+        $this->ok(self::SUPERVISOR, '/turnos-extra', ['municipio' => 'Sa Pobla', 'inscripcion_hasta' => $this->plazo(), 'modalidad' => 'turno12', 'fecha' => $f, 'turno' => 'dia', 'plazas' => 1, 'motivo' => 'Mercado medieval']);
         $v = $this->ultimo('app_vacantes');
         $ref = "local-{$v->id}";
 
@@ -498,7 +498,9 @@ class DiaADiaTest extends E2ETestCase
         $this->rechazado(self::AGENTE_DE_JEFE_EQUIPO, "/turnos-extra/{$ref}/apuntarse");
         $this->puedeVer(self::SUPERVISOR, "/turnos-extra/{$ref}")->assertSee('Agente 105')->assertSee('Agente 106');
 
-        // Se asigna a uno: entra en su cuadrante y el turno queda cubierto.
+        // Con el plazo abierto todavía no se reparte; al terminar, se asigna a uno: entra en su cuadrante y el turno queda cubierto.
+        $this->rechazado(self::SUPERVISOR, "/turnos-extra/{$ref}/asignar", ['policia_id' => self::AGENTE_DE_JEFE_EQUIPO]);
+        $this->terminarPlazo($ref);
         $this->ok(self::SUPERVISOR, "/turnos-extra/{$ref}/asignar", ['policia_id' => self::AGENTE_DE_JEFE_EQUIPO]);
         $this->assertSame(self::AGENTE_DE_JEFE_EQUIPO, (int) DB::table('app_vacantes')->where('id', $v->id)->value('policia_asignado_id'));
         $this->assertContains('trabajo:dia', $this->tiposDia(self::AGENTE_DE_JEFE_EQUIPO, $f));
@@ -615,7 +617,7 @@ class DiaADiaTest extends E2ETestCase
             ->assertSee('value="'.$f.'"', false)->assertSee('id="te-plazas" name="plazas" value="1"', false);
 
         // Se publica la plaza: el turno sigue con 2, pero ya está convocado.
-        $this->ok(self::JEFE_EQUIPO, '/turnos-extra', ['municipio' => 'Sa Pobla', 'modalidad' => 'turno12', 'fecha' => $f, 'turno' => 'dia', 'plazas' => 1, 'motivo' => 'Cobertura policía tutor']);
+        $this->ok(self::JEFE_EQUIPO, '/turnos-extra', ['municipio' => 'Sa Pobla', 'inscripcion_hasta' => $this->plazo(), 'modalidad' => 'turno12', 'fecha' => $f, 'turno' => 'dia', 'plazas' => 1, 'motivo' => 'Cobertura policía tutor']);
         $v = $this->ultimo('app_vacantes');
         $caja = $this->cajaPocosAgentes(self::ADMIN);
         $this->assertStringContainsString($fila, $caja);
@@ -623,6 +625,7 @@ class DiaADiaTest extends E2ETestCase
 
         // Se asigna: ya son 3 y el día desaparece del aviso.
         $this->ok(self::AGENTE, "/turnos-extra/local-{$v->id}/apuntarse");
+        $this->terminarPlazo("local-{$v->id}");
         $this->ok(self::SUPERVISOR, "/turnos-extra/local-{$v->id}/asignar", ['policia_id' => self::AGENTE]);
         $this->assertStringNotContainsString($fila, $this->cajaPocosAgentes(self::ADMIN), 'Con el extra asignado ya son 3');
     }

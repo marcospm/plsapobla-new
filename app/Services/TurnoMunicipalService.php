@@ -353,7 +353,7 @@ class TurnoMunicipalService
             $stats = Prioridad::stats((int) substr($t->fecha_inicio, 0, 4));
             $mejor = $this->candidatos($t, $insc, $stats)->first(fn ($c) => $c->ok);
             if ($mejor && (int) $mejor->policia->id !== (int) $p->id) {
-                throw new ErrorNegocio('Por prioridad debe asignarse primero a Nº '.($mejor->policia->numero_interno ?: $mejor->policia->id).' (menos horas; si empatan, más antigüedad; si siguen empatados, quien no está en prácticas).');
+                throw new ErrorNegocio('Por prioridad debe asignarse primero a Nº '.($mejor->policia->numero_interno ?: $mejor->policia->id).' (menos horas; si empatan, más antigüedad; después, número de agente más bajo; después, quien no está en prácticas).');
             }
             DB::table(self::I)->where('id', $inscripcionId)->where('estado', 'inscrito')->update(['estado' => 'asignado', 'asignado_por_id' => $u->id, 'asignado_en' => now()])
                 || throw new ErrorNegocio('La inscripción ha cambiado mientras tanto. Recarga la página.');

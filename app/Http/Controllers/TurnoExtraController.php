@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Policia;
+use App\Services\RepartoExtraService;
 use App\Services\TurnoExtraService;
 use App\Services\TurnoMunicipalService;
 use App\Support\CuadranteMensual;
@@ -18,7 +19,7 @@ use Illuminate\Support\Facades\DB;
  */
 class TurnoExtraController extends Controller
 {
-    public function __construct(private TurnoExtraService $local, private TurnoMunicipalService $mun) {}
+    public function __construct(private TurnoExtraService $local, private TurnoMunicipalService $mun, private RepartoExtraService $reparto) {}
 
     private static function ref(string $ref): array
     {
@@ -141,7 +142,91 @@ class TurnoExtraController extends Controller
             'puedeRevisar' => $this->local->puedeEnlaceDotacion($u),
             'ausencias' => $this->local->puedeEnlaceDotacion($u) ? $this->local->ausenciasPorCubrir() : [],
             'pocosAgentes' => $this->local->puedeEnlaceDotacion($u) ? $this->local->turnosConPocosAgentes() : [],
+            'puedeRepartir' => $this->local->puedeAsignar($u),
+            'mis' => strtolower((string) $u->username) === 'admin' ? null : $this->reparto->misTurnos($u),
         ]);
+    }
+
+    /** El agente se apunta a varios turnos de una vez (van al final de su lista de preferencia). */
+    public function apuntarme(Request $request)
+    {
+        $volver = redirect()->to(route('turnos-extra.index').'#mis-turnos');
+        try {
+            $r = $this->reparto->apuntarseVarios($request->user(), (array) $request->input('turnos', []));
+        } catch (ErrorNegocio $e) {
+            return $volver->withErrors(['mis' => $e->getMessage()]);
+        }
+        $volver = $r['apuntados']
+            ? $volver->with('status', $r['apuntados'] === 1 ? 'Te has apuntado a 1 turno. Ordénalo en «Mi orden de preferencia».' : "Te has apuntado a {$r['apuntados']} turnos. Ordénalos en «Mi orden de preferencia».")
+            : $volver;
+
+        return $r['errores'] ? $volver->withErrors(['mis' => "No te has podido apuntar a:\n".implode("\n", $r['errores'])]) : $volver;
+    }
+
+    /** El agente guarda el orden de preferencia de sus turnos. */
+    public function guardarOrden(Request $request)
+    {
+        $volver = redirect()->to(route('turnos-extra.index').'#mi-orden');
+        try {
+            $this->reparto->guardarOrden($request->user(), (array) $request->input('orden', []));
+        } catch (ErrorNegocio $e) {
+            return $volver->withErrors(['mis' => $e->getMessage()]);
+        }
+
+        return $volver->with('status', 'Orden de preferencia guardado.');
+    }
+
+    /** Publica a la vez los turnos marcados en las listas de turnos por cubrir, con el mismo plazo. */
+    public function publicarLote(Request $request)
+    {
+        $volver = redirect()->to(route('turnos-extra.index').'#card-pocos-agentes');
+        try {
+            $r = $this->local->publicarLote($request->user(), (array) $request->input('turnos', []), $request->input('inscripcion_hasta'));
+        } catch (ErrorNegocio $e) {
+            return $volver->withErrors(['lote' => $e->getMessage()])->withInput();
+        }
+        $n = count($r['publicados']);
+        $volver = $n
+            ? $volver->with('status', $n === 1 ? 'Turno extra publicado. Se ha avisado a la plantilla.' : "Se han publicado {$n} turnos extra. La plantilla ha recibido un único aviso para apuntarse y ordenarlos.")
+            : $volver;
+
+        return $r['errores'] ? $volver->withErrors(['lote' => "No se han podido publicar:\n".implode("\n", $r['errores'])]) : $volver;
+    }
+
+    /** Reparto por meses de los turnos con el plazo terminado. */
+    public function reparto(Request $request)
+    {
+        $u = $request->user();
+        if (! $this->local->puedeAsignar($u)) {
+            return redirect()->route('turnos-extra.index')->withErrors(['permiso' => 'Solo el administrador o un responsable de turnos extra pueden repartir.']);
+        }
+        $meses = $this->reparto->meses();
+        $mes = (string) $request->query('mes', '');
+        if (! isset($meses[$mes])) {
+            $mes = collect($meses)->filter(fn ($m) => $m['repartibles'] > 0)->keys()->first() ?? array_key_first($meses) ?? '';
+        }
+
+        return view('turnos-extra.reparto', [
+            'meses' => $meses, 'mes' => $mes, 'estado' => $mes !== '' ? $this->reparto->estado($mes) : null,
+        ]);
+    }
+
+    /** Asigna la siguiente del reparto (la app comprueba que sea esa). */
+    public function repartoAsignar(Request $request)
+    {
+        $d = $request->validate(['mes' => ['required', 'regex:/^\d{4}-\d{2}$/'], 'vacante_id' => ['required', 'integer'], 'policia_id' => ['required', 'integer']]);
+        $volver = redirect()->route('turnos-extra.reparto', ['mes' => $d['mes']]);
+        try {
+            $this->local->asignar($request->user(), (int) $d['vacante_id'], (int) $d['policia_id']);
+        } catch (ErrorNegocio $e) {
+            return $volver->withErrors(['reparto' => $e->getMessage()]);
+        }
+        $p = Policia::find($d['policia_id']);
+        $turno = (string) DB::table(TurnoExtraService::TABLA)->where('id', (int) $d['vacante_id'])->value('turno');
+        $total = Prioridad::stats((int) substr($d['mes'], 0, 4))[(int) $d['policia_id']]['total'] ?? 0;
+
+        return $volver->with('status', 'Asignado a Nº '.($p?->numero_interno ?: $d['policia_id']).': suma '.Prioridad::formatoHoras(Prioridad::horasExtraLocal($turno))
+            .' h y ahora lleva '.Prioridad::formatoHoras($total).' h este año. Se le ha avisado y la lista se ha reordenado.');
     }
 
     public function create(Request $request)
@@ -217,7 +302,11 @@ class TurnoExtraController extends Controller
             $otros = $base['puedeAsignar'] ? DB::table(TurnoExtraService::TABLA)->whereNotNull('policia_asignado_id')->where('fecha', '>=', Fechas::hoy())
                 ->whereNotIn('id', $g['asignadas']->pluck('id'))->orderBy('fecha')->limit(60)->get() : collect();
 
+            $plazoTerminado = RepartoExtraService::plazoTerminado($g);
+            $siguiente = $base['puedeAsignar'] && $plazoTerminado && $g['estado'] === 'abierto' && ! $empezado ? $this->reparto->estado(substr($g['fecha'], 0, 7))['siguiente'] : null;
+
             return view('turnos-extra.show-local', $base + [
+                'plazoTerminado' => $plazoTerminado, 'repartoSiguiente' => $siguiente, 'mesReparto' => substr($g['fecha'], 0, 7),
                 'g' => $g, 'item' => $this->itemLocal($g, (int) $u->id), 'candidatos' => $this->local->candidatos($g, $stats), 'stats' => $stats,
                 'miValidacion' => $this->local->validar($g['fecha'], $g['turno'], $u), 'empezado' => $empezado,
                 'plazoAbierto' => TurnoExtraService::plazoAbierto($g['limite']), 'otrosAsignados' => $otros,
@@ -295,7 +384,7 @@ class TurnoExtraController extends Controller
             'desapuntarse' => [fn () => $this->local->cancelarInscripcion($u, $id), 'Ya no estás apuntado a este turno.'],
             'asignar' => [fn () => $this->local->asignar($u, $id, $pid, $request->boolean('manual'), $request->boolean('forzar')), 'Plaza asignada.'],
             'desasignar' => [fn () => $this->local->desasignar($u, $this->plazaDe($id, (int) $request->input('vacante_id'))), self::ANULADA],
-            'reanunciar' => [fn () => $this->local->reanunciar($u, $id), 'Se ha avisado de nuevo a la plantilla para que se apunte.'],
+            'reanunciar' => [fn () => $this->local->reanunciar($u, $id, $request->input('inscripcion_hasta')), 'Se ha avisado de nuevo a la plantilla para que se apunte.'],
             'cubrir' => [fn () => $this->local->cubrir($u, $id), 'Turno extra marcado como cubierto.'],
             'intercambiar' => [fn () => $this->local->intercambiar($u, $this->plazaDe($id, (int) $request->input('vacante_id')), (int) $request->input('otra_id')), 'Intercambio realizado (Art. 13).'],
             'eliminar' => [fn () => $this->local->eliminar($u, $id), null],
@@ -381,7 +470,7 @@ class TurnoExtraController extends Controller
             'policia_id' => ['required', 'integer'],
         ]);
         try {
-            $this->local->publicarCobertura($request->user(), $d['tipo'], $d['fecha'], $d['turno'], (int) $d['policia_id']);
+            $this->local->publicarCobertura($request->user(), $d['tipo'], $d['fecha'], $d['turno'], (int) $d['policia_id'], $request->input('inscripcion_hasta'));
         } catch (ErrorNegocio $e) {
             return redirect()->route('turnos-extra.index')->withErrors(['cobertura' => $e->getMessage()]);
         }
@@ -395,7 +484,7 @@ class TurnoExtraController extends Controller
         $d = $request->validate(['fecha' => ['required', 'date_format:Y-m-d'], 'turno' => ['required', 'in:dia,noche'], 'policia_id' => ['required', 'integer']]);
         $volver = redirect()->route('turnos-extra.vacaciones', $request->only('desde', 'hasta'));
         try {
-            $this->local->publicarVacacion($request->user(), $d['fecha'], $d['turno'], (int) $d['policia_id']);
+            $this->local->publicarVacacion($request->user(), $d['fecha'], $d['turno'], (int) $d['policia_id'], $request->input('inscripcion_hasta'));
         } catch (ErrorNegocio $e) {
             return $volver->withErrors(['vac' => $e->getMessage()]);
         }

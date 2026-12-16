@@ -10,7 +10,7 @@
 @section('content')
 <div class="container">
     @include('turnos-extra._cabecera')
-    @include('turnos-extra._reanunciar', ['hidden' => $oculto])
+    @include('turnos-extra._reanunciar', ['hidden' => $oculto, 'conPlazo' => true])
 
     {{-- Acciones del propio agente --}}
     <div class="actions d-flex gap-2 mb-4" style="flex-wrap:wrap;align-items:flex-start">
@@ -66,16 +66,18 @@
         $anioP = (int) substr($g['fecha'], 0, 4);
         $elegibles = $candidatos->where('ok', true)->values();
         $fmt = fn ($h) => \App\Support\Prioridad::formatoHoras($h);
+        $esAqui = $repartoSiguiente && $repartoSiguiente['g']['fecha'] === $g['fecha'] && $repartoSiguiente['g']['turno'] === $g['turno'];
     @endphp
     <div class="card mb-4"><div class="card-body">
         <h2 style="font-size:1.05rem;margin:0 0 0.5rem">Apuntados (orden de prioridad)</h2>
         @if ($puedeAsignar && $item['estado'] === 'abierto')
-            <p class="form-help extra-prioridad-ayuda">Prioridad: menos <strong>horas</strong> de cobertura en <strong>{{ $anioP }}</strong> (extra, otro municipio, prolongaciones y específicos que cuentan). Si empatan, más antigüedad. Si horas y antigüedad siguen empatadas, quien no está en prácticas.</p>
-            @if ($primero)
-                <p class="extra-prioridad-resumen">Ahora le correspondería a Nº {{ $primero->policia->numero_interno }}{{ $primero->policia->nombre ? ' · '.$primero->policia->nombre : '' }}
-                    con <strong>{{ $fmt($primero->stats['total']) }} h</strong> en {{ $anioP }}
-                    (extra {{ $fmt($primero->stats['extra']) }} · otro mun. {{ $fmt($primero->stats['mun']) }} · prol. {{ $fmt($primero->stats['prol']) }} · esp. {{ $fmt($primero->stats['esp']) }};
-                    antigüedad {{ $primero->policia->fecha_antiguedad ? \App\Support\Fechas::corta($primero->policia->fecha_antiguedad) : '—' }}{{ $primero->policia->en_practicas ? ' · en prácticas' : '' }}).</p>
+            <p class="form-help extra-prioridad-ayuda">Prioridad: menos <strong>horas</strong> de cobertura en <strong>{{ $anioP }}</strong> (extra, otro municipio, prolongaciones y específicos que cuentan). Si empatan, más antigüedad; si la fecha coincide, número de agente más bajo; y si aún empatan, quien no está en prácticas.</p>
+            @if (! $plazoTerminado)
+                <p class="extra-prioridad-resumen">Se reparte cuando termine el plazo para apuntarse, en <a href="{{ route('turnos-extra.reparto', ['mes' => $mesReparto]) }}">Repartir turnos extra</a> ({{ \App\Services\RepartoExtraService::nombreMes($mesReparto) }}).</p>
+            @elseif ($repartoSiguiente)
+                <p class="extra-prioridad-resumen">Este turno se reparte con todos los de {{ \App\Services\RepartoExtraService::nombreMes($mesReparto) }}, por vueltas y según el orden de preferencia de cada agente.
+                    @if ($esAqui)Ahora toca asignarlo a Nº {{ $repartoSiguiente['policia']->numero_interno }}.@else La siguiente asignación del reparto es para Nº {{ $repartoSiguiente['policia']->numero_interno }} ({{ \App\Support\Fechas::corta($repartoSiguiente['g']['fecha']) }} · {{ \App\Support\CuadranteMensual::labelTurno($repartoSiguiente['g']['turno']) }}).@endif
+                    <a href="{{ route('turnos-extra.reparto', ['mes' => $mesReparto]) }}">Ir al reparto</a>.</p>
             @endif
         @endif
         <table class="table table-stack-mobile">
@@ -105,13 +107,13 @@
                         @if (! $c->ok)
                             <span class="badge badge-secondary">No: {{ $c->motivo }}</span>
                         @elseif ($puedeAsignar && $item['estado'] === 'abierto')
-                            @if ($primero && $primero->policia->id === $c->policia->id)
+                            @if ($esAqui && (int) $repartoSiguiente['policia']->id === (int) $c->policia->id)
                                 <form method="POST" action="{{ route('turnos-extra.accion', [$ref, 'asignar']) }}">@csrf {!! $oculto !!}
                                     <input type="hidden" name="policia_id" value="{{ $c->policia->id }}">
                                     <button class="btn btn-sm btn-primary" type="submit">Asignar</button>
                                 </form>
                             @else
-                                <span class="text-muted" title="Por prioridad, primero Nº {{ $primero?->policia->numero_interno }}">En espera</span>
+                                <span class="text-muted">{{ $plazoTerminado ? 'Según el reparto' : 'Plazo abierto' }}</span>
                             @endif
                         @endif
                     </td>

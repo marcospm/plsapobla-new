@@ -66,7 +66,7 @@
                 <p class="form-help" id="pol-grupo-help">Los agentes del mismo grupo coinciden en el ciclo (misma fase y turno día/noche). El Subinspector no entra en grupos.</p></div>
             <div class="form-group"><label class="form-label" for="f-ant">Fecha antigüedad</label><input class="form-control" type="date" id="f-ant" name="fecha_antiguedad" value="{{ substr((string) $v('fecha_antiguedad'), 0, 10) }}"></div>
             <div class="form-group"><label><input type="hidden" name="en_practicas" value="0"><input type="checkbox" name="en_practicas" value="1" @checked((bool) $v('en_practicas', false))> En prácticas</label>
-                <p class="form-help">Si empatan las horas extra y la antigüedad, tiene prioridad quien no está en prácticas.</p></div>
+                <p class="form-help">Si empatan las horas extra, la antigüedad y el número de agente, tiene prioridad quien no está en prácticas.</p></div>
             <div class="form-group"><label class="form-label" for="f-comp">Días de compensación / año</label><input class="form-control" type="number" min="0" max="366" step="1" id="f-comp" name="dias_compensacion" value="{{ $v('dias_compensacion', 0) ?? 0 }}">
                 <p class="form-help">Saldo anual que puede pedir el agente. Lo fija el administrador; la app no lo calcula.</p></div>
             <div class="form-group"><label class="form-label" for="f-tg">Telegram chat ID</label><input class="form-control" id="f-tg" name="telegram_chat_id" inputmode="numeric" value="{{ $v('telegram_chat_id') }}" placeholder="ej. 401628454 o -5404252759">

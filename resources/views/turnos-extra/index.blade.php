@@ -15,10 +15,11 @@
     <div class="d-flex justify-content-between mb-4 page-actions">
         <div>
             <h1>Turnos extra</h1>
-            <p class="text-muted">@if ($puedeRevisar)Arriba están los turnos con menos de {{ app(\App\Support\Reglas::class)->dotacionMinima() }} policías, las ausencias aprobadas y el formulario para publicar.@elseif ($puedeCrear)Arriba está el formulario para publicar. Debajo, los turnos ya convocados, del más reciente al más antiguo.@else Los turnos ya convocados, del más reciente al más antiguo.@endif</p>
+            <p class="text-muted">@if ($puedeRevisar)Arriba están los turnos por cubrir (menos de {{ app(\App\Support\Reglas::class)->dotacionMinima() }} policías y ausencias aprobadas): márcalos, por ejemplo todo un mes, y publícalos a la vez con el mismo plazo.@elseif ($puedeCrear)Arriba está el formulario para publicar. Debajo, los turnos ya convocados, del más reciente al más antiguo.@else Apúntate a los turnos extra abiertos y ordénalos por preferencia. Debajo, todos los turnos convocados.@endif</p>
         </div>
         <div class="d-flex gap-2" style="flex-wrap:wrap">
             <a href="{{ route('hojas.index') }}" class="btn btn-secondary">Mis hojas de horas extra</a>
+            @if ($puedeRepartir)<a href="{{ route('turnos-extra.reparto') }}" class="btn btn-primary">Repartir turnos extra</a>@endif
             @if ($puedeCrear)<a href="{{ route('hojas.pendientes') }}" class="btn btn-primary">Hojas pendientes{{ $hojasPendientes ? " ({$hojasPendientes})" : '' }}</a>@endif
             <a href="{{ route('prioridad.index') }}" class="btn btn-secondary">Prioridad horas extra</a>
             <a href="{{ route('dashboard') }}" class="btn btn-volver">← Volver</a>
@@ -42,17 +43,20 @@
                 @else
                     <div class="table-responsive">
                         <table class="table table-stack-mobile">
-                            <thead><tr><th>Fecha</th><th>Turno</th><th>Policías</th><th>Extras publicados sin asignar</th><th></th></tr></thead>
+                            <thead><tr><th><span class="sr-only">Marcar</span></th><th>Fecha</th><th>Turno</th><th>Policías</th><th>Extras publicados sin asignar</th><th></th></tr></thead>
                             <tbody>
                             @foreach ($pocos as $t)
+                                @php $valor = "dot|{$t['fecha']}|{$t['turno']}"; @endphp
                                 <tr>
+                                    <td data-label="Marcar">@if ($t['faltan'] > 0)<input type="checkbox" class="js-lote" form="te-lote" name="turnos[]" value="{{ $valor }}" data-mes="{{ substr($t['fecha'], 0, 7) }}" aria-label="Marcar {{ $F::corta($t['fecha']) }} {{ $CM::labelTurno($t['turno']) }}" @checked(in_array($valor, (array) old('turnos', []), true))>@endif</td>
                                     <td data-label="Fecha">{{ $F::conDia($t['fecha']) }}</td>
                                     <td data-label="Turno"><span class="turno-badge turno-{{ $t['turno'] }}">{{ $CM::labelTurno($t['turno']) }}</span></td>
                                     <td data-label="Policías"><strong>{{ $t['disponibles'] }}</strong> de {{ $t['minimo'] }}</td>
                                     <td data-label="Extras publicados">{{ $t['publicadas'] ?: '—' }}</td>
                                     <td data-label="">
                                         @if ($t['faltan'] > 0)
-                                            <a class="btn btn-sm btn-primary" href="{{ route('turnos-extra.index', ['crearFecha' => $t['fecha'], 'crearTurno' => $t['turno'], 'crearPlazas' => $t['faltan'], 'crearMotivo' => $t['motivo']]) }}#card-publicar-extra" title="{{ $t['motivo'] }}">Crear turno extra ({{ $t['faltan'] }} {{ $t['faltan'] === 1 ? 'plaza' : 'plazas' }})</a>
+                                            <span class="text-muted" style="font-size:0.85rem">{{ $t['faltan'] }} {{ $t['faltan'] === 1 ? 'plaza' : 'plazas' }} · {{ $t['motivo'] }}</span>
+                                            <a class="btn btn-sm btn-secondary" href="{{ route('turnos-extra.index', ['crearFecha' => $t['fecha'], 'crearTurno' => $t['turno'], 'crearPlazas' => $t['faltan'], 'crearMotivo' => $t['motivo']]) }}#card-publicar-extra" title="Abrir el formulario con estos datos para cambiarlos antes de publicar">Crear a mano</a>
                                         @else
                                             <span class="badge badge-secondary">Convocado, falta asignar</span>
                                         @endif
@@ -78,7 +82,7 @@
                 <span class="text-muted te-plegable-meta">{{ $pendientesAus }} pendiente(s)@if ($cubiertasAus) · {{ $cubiertasAus }} cubierta(s)@endif</span>
             </summary>
             <div class="te-plegable-body">
-                <p class="text-muted" style="margin-top:0">Vacaciones, asuntos propios y días de compensación ya aplicados, de hoy en adelante. Creas el turno extra solo si hace falta. Cuando está publicado, la fila queda cubierta.</p>
+                <p class="text-muted" style="margin-top:0">Vacaciones, asuntos propios y días de compensación ya aplicados, de hoy en adelante. Marca los que haga falta cubrir y publícalos abajo con «Publicar los turnos marcados». Cuando está publicado, la fila queda cubierta.</p>
                 @if ($listaAus->isEmpty())
                     <p class="text-muted" style="margin-bottom:0">No hay ninguna a partir de hoy.</p>
                 @else
@@ -91,10 +95,12 @@
                             <summary>{{ ucfirst($meses[$m] ?? $ym) }} {{ $y }} <span class="text-muted">· {{ $nPend }} pendiente(s)</span></summary>
                             <div class="table-responsive">
                                 <table class="table table-stack-mobile">
-                                    <thead><tr><th>Tipo</th><th>Agente</th><th>Fecha</th><th>Turno</th><th>Estado</th><th></th></tr></thead>
+                                    <thead><tr><th><span class="sr-only">Marcar</span></th><th>Tipo</th><th>Agente</th><th>Fecha</th><th>Turno</th><th>Estado</th></tr></thead>
                                     <tbody>
                                     @foreach ($filas as $a)
+                                        @php $valor = "aus|{$a['tipo']}|{$a['fecha']}|{$a['turno']}|{$a['agente']->id}"; @endphp
                                         <tr>
+                                            <td data-label="Marcar">@if (! $a['cubierto'] && ! $a['pasado'])<input type="checkbox" class="js-lote" form="te-lote" name="turnos[]" value="{{ $valor }}" data-mes="{{ substr($a['fecha'], 0, 7) }}" aria-label="Marcar {{ $a['etiqueta'] }} Nº {{ $a['agente']->numero }} {{ $F::corta($a['fecha']) }}" @checked(in_array($valor, (array) old('turnos', []), true))>@endif</td>
                                             <td data-label="Tipo">{{ $a['etiqueta'] }}</td>
                                             <td data-label="Agente">Nº {{ $a['agente']->numero }}@if ($a['agente']->nombre) · {{ $a['agente']->nombre }}@endif</td>
                                             <td data-label="Fecha">{{ $F::conDia($a['fecha']) }}</td>
@@ -103,17 +109,6 @@
                                                 @if ($a['cubierto'])<span class="badge badge-secondary">Cubierto</span>
                                                 @elseif ($a['pasado'])<span class="badge badge-secondary">Pasado</span>
                                                 @else<span class="badge badge-warning">Pendiente</span>@endif
-                                            </td>
-                                            <td data-label="">
-                                                @if (! $a['cubierto'] && ! $a['pasado'])
-                                                    <form method="POST" action="{{ route('turnos-extra.publicarCobertura') }}">@csrf
-                                                        <input type="hidden" name="tipo" value="{{ $a['tipo'] }}">
-                                                        <input type="hidden" name="fecha" value="{{ $a['fecha'] }}">
-                                                        <input type="hidden" name="turno" value="{{ $a['turno'] }}">
-                                                        <input type="hidden" name="policia_id" value="{{ $a['agente']->id }}">
-                                                        <button class="btn btn-sm btn-primary" type="submit" onclick="return confirm('¿Crear el turno extra {{ $CM::labelTurno($a['turno']) }} del {{ $F::corta($a['fecha']) }} para cubrir {{ $a['etiqueta'] === 'AP' ? 'el AP' : ($a['etiqueta'] === 'Vacaciones' ? 'las vacaciones' : 'la compensación') }} del Nº {{ $a['agente']->numero }}? Se avisará a la plantilla.')">Crear turno extra</button>
-                                                    </form>
-                                                @endif
                                             </td>
                                         </tr>
                                     @endforeach
@@ -125,11 +120,16 @@
                 @endif
             </div>
         </details>
+        @include('turnos-extra._lote')
+    @endif
+
+    @if ($mis !== null)
+        @include('turnos-extra._mis-turnos')
     @endif
 
     @if ($puedeCrear)
         <details class="card te-plegable mb-4" id="card-publicar-extra" @if ($crearFecha) open @endif>
-            <summary><span>Publicar turno extra</span><span class="text-muted te-plegable-meta">Día suelto o convocatoria</span></summary>
+            <summary><span>Publicar un turno extra a mano</span><span class="text-muted te-plegable-meta">Un día suelto, con su plazo</span></summary>
             <div class="te-plegable-body">
                 @if ($crearFecha)<p class="aviso-dotacion-nota">Vienes del aviso de dotación. La fecha y el motivo ya están puestos: revisa día o noche y el motivo, y publica el turno extra.</p>@endif
                 <form method="POST" action="{{ route('turnos-extra.store') }}" id="te-form" autocomplete="off" @if (! $crearFecha) data-vaciar="1" @endif>

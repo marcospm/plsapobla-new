@@ -159,7 +159,7 @@ class RolesTest extends E2ETestCase
     public function test_05_crear_turnos_extra(): void
     {
         $f = $this->diaLibreHolgado(self::AGENTE_DE_SUPERVISOR, $this->dia(30));
-        $datos = ['municipio' => 'Sa Pobla', 'modalidad' => 'turno12', 'fecha' => $f, 'turno' => 'dia', 'plazas' => 1, 'motivo' => 'Mercado'];
+        $datos = ['municipio' => 'Sa Pobla', 'inscripcion_hasta' => $this->plazo(), 'modalidad' => 'turno12', 'fecha' => $f, 'turno' => 'dia', 'plazas' => 1, 'motivo' => 'Mercado'];
         $antes = DB::table('app_vacantes')->count();
         foreach ([self::RASO, self::ASIGNADOR_EXTRAS, self::VESTUARIO, self::ASIGNADOR_ESPECIFICOS] as $sinPermiso) {
             $this->rechazado($sinPermiso, '/turnos-extra', $datos);
@@ -187,6 +187,7 @@ class RolesTest extends E2ETestCase
         $this->assertNotNull($v);
         $ref = "local-{$v->id}";
         $this->ok(self::AGENTE_DE_SUPERVISOR, "/turnos-extra/{$ref}/apuntarse");
+        $this->terminarPlazo($ref);
 
         // Ni quien lo creó, ni el jefe de equipo, ni un agente pueden asignar.
         foreach ([self::CREADOR_EXTRAS, self::JEFE_EQUIPO, self::RASO, self::AGENTE_DE_SUPERVISOR] as $sinPermiso) {

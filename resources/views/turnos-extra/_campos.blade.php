@@ -53,8 +53,10 @@
                 <label class="form-label" for="te-motivo">Motivo / detalle</label>
                 <textarea class="form-control" id="te-motivo" name="motivo" rows="2" required maxlength="500">{{ $v('motivo') }}</textarea>
             </div>
-            <div class="form-group" style="max-width:16rem">
-                <label class="form-label" for="te-limite">Apuntarse hasta (opcional)</label>
-                <input class="form-control" type="datetime-local" id="te-limite" name="inscripcion_hasta" value="{{ $v('inscripcion_hasta') }}">
+            <div class="form-group" style="max-width:22rem">
+                <label class="form-label" for="te-limite">Apuntarse hasta</label>
+                <input class="form-control" type="datetime-local" id="te-limite" name="inscripcion_hasta" value="{{ $v('inscripcion_hasta') }}" @if ($esLocal && $modo !== 'nuevo') required @endif>
+                <p class="form-help" data-solo-mun="0">Obligatorio en Sa Pobla. Cuando termina el plazo se reparte en «Repartir turnos extra», respetando la prioridad y el orden de preferencia de cada agente. Si corre prisa, pon un plazo corto (por ejemplo, unas horas).</p>
+                <p class="form-help" data-solo-mun="1">En otro municipio es opcional.</p>
             </div>
-            <label class="d-flex gap-2" style="align-items:center;margin-bottom:1rem"><input type="checkbox" name="urgente" value="1" @checked($v('urgente'))> Urgente</label>
+            <label class="d-flex gap-2" style="align-items:center;margin-bottom:1rem" data-solo-mun="1"><input type="checkbox" name="urgente" value="1" @checked($v('urgente'))> Urgente</label>
