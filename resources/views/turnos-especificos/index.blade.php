@@ -19,7 +19,7 @@
     @include('partials.filtros-solicitudes', ['placeholder' => 'Nº agente, especialidad, motivo…'])
     <div class="card"><div class="card-body">
         <table class="table table-stack-mobile">
-            <thead><tr><th>Agente</th><th>Especialidad</th><th>Fecha</th><th>Duración</th><th>Motivo</th><th>Cuenta horas extra</th><th>Estado</th><th></th></tr></thead>
+            <thead><tr><th>Agente</th><th>Especialidad</th><th>Fecha</th><th>Duración</th><th>Motivo</th><th>Estado</th><th></th></tr></thead>
             <tbody>
             @forelse ($lista as $s)
                 <tr>
@@ -28,7 +28,6 @@
                     <td data-label="Fecha">{{ \App\Support\Fechas::conDia($s->fecha) }}</td>
                     <td data-label="Duración">{{ \App\Services\ProlongacionService::duracion((int) $s->minutos) }}</td>
                     <td data-label="Motivo">@if (trim((string) $s->motivo) !== '')<span title="{{ $s->motivo }}">{{ \Illuminate\Support\Str::limit(trim($s->motivo), 80, '…') }}</span>@else—@endif</td>
-                    <td data-label="Cuenta horas extra">{{ $s->estado === 'aprobada' ? (! $s->cuenta_para_prioridad ? 'No' : 'Sí') : '—' }}</td>
                     <td data-label="Estado">@include('partials.estado', ['estado' => $s->estado])</td>
                     <td data-label=""><a href="{{ route('turnos-especificos.show', $s->id) }}" class="btn btn-sm btn-secondary">Ver</a></td>
                 </tr>

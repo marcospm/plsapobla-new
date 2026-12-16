@@ -19,7 +19,7 @@
     </div>
 
     <div class="alert alert-info prio-regla-box" role="note">
-        <strong>Cómo se ordena ({{ $anio }}):</strong> primero quien tiene <strong>menos horas de cobertura en este año natural</strong> (turnos extra, otro municipio, prolongaciones y específicos que cuentan).
+        <strong>Cómo se ordena ({{ $anio }}):</strong> primero quien tiene <strong>menos horas de cobertura en este año natural</strong> (turnos extra, otro municipio, prolongaciones y turnos específicos).
         Si empatan, gana quien tiene <strong>más antigüedad</strong>. Si la fecha de antigüedad coincide, va antes el <strong>número de agente más bajo</strong>. Si aún empatan, quien <strong>no está en prácticas</strong>.
         El contador <strong>se reinicia a 0 cada 1 de enero</strong> (p. ej. en 2027 todos empiezan de cero; no se arrastran horas de {{ $anio === $actual ? $anio - 1 : 'años anteriores' }}).
         El <strong>administrador</strong> y la categoría <strong>subinspector</strong> no cuentan en este ranking.

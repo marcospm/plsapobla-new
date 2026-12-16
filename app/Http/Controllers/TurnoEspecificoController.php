@@ -69,7 +69,6 @@ class TurnoEspecificoController extends Controller
             'fecha' => ['required', 'date_format:Y-m-d'], 'especialidad_id' => ['required', 'integer'],
             'horas' => ['nullable', 'string', 'max:5'], 'minutos' => ['nullable', 'string', 'max:5'],
             'motivo' => ['nullable', 'string', 'max:1000'], 'policia_id' => ['nullable', 'integer'],
-            'motivo_no_prioridad' => ['nullable', 'string', 'max:500'],
         ], ['especialidad_id.required' => 'Selecciona la especialidad.']);
     }
 
@@ -84,7 +83,7 @@ class TurnoEspecificoController extends Controller
     public function asignar(Request $request)
     {
         $d = $this->datos($request);
-        $s = $this->svc->asignar($request->user(), (int) ($d['policia_id'] ?? 0), $d['fecha'], (int) $d['especialidad_id'], $d['horas'] ?? '', $d['minutos'] ?? '', $d['motivo'] ?? '', $request->boolean('cuenta_para_prioridad'), $d['motivo_no_prioridad'] ?? null);
+        $s = $this->svc->asignar($request->user(), (int) ($d['policia_id'] ?? 0), $d['fecha'], (int) $d['especialidad_id'], $d['horas'] ?? '', $d['minutos'] ?? '', $d['motivo'] ?? '');
 
         return redirect()->route('turnos-especificos.show', $s->id)->with('status', 'Turno específico asignado.');
     }
@@ -111,14 +110,14 @@ class TurnoEspecificoController extends Controller
     public function update(Request $request, int $id)
     {
         $d = $this->datos($request);
-        $this->svc->editar($request->user(), $id, $d['fecha'], (int) $d['especialidad_id'], $d['horas'] ?? '', $d['minutos'] ?? '', $d['motivo'] ?? '', $request->boolean('cuenta_para_prioridad'), $d['motivo_no_prioridad'] ?? null);
+        $this->svc->editar($request->user(), $id, $d['fecha'], (int) $d['especialidad_id'], $d['horas'] ?? '', $d['minutos'] ?? '', $d['motivo'] ?? '');
 
         return redirect()->route('turnos-especificos.show', $id)->with('status', 'Turno específico actualizado.');
     }
 
     public function aprobar(Request $request, int $id)
     {
-        return $this->accion(fn () => $this->svc->aprobar($request->user(), $id, $request->boolean('cuenta_para_prioridad'), $request->input('motivo_no_prioridad')), $id, 'Turno específico aprobado.');
+        return $this->accion(fn () => $this->svc->aprobar($request->user(), $id), $id, 'Turno específico aprobado.');
     }
 
     public function rechazar(Request $request, int $id)

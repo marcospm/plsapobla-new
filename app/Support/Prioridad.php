@@ -79,7 +79,7 @@ class Prioridad
     /**
      * Horas de cobertura por agente en el año.
      *
-     * @return array<int, array{extra: float, mun: float, prol: float, prolSin: float, esp: float, espSin: float, total: float}>
+     * @return array<int, array{extra: float, mun: float, prol: float, esp: float, total: float}>
      */
     public static function stats(int $anio): array
     {
@@ -91,7 +91,7 @@ class Prioridad
     {
         $out = [];
         $sumar = function (int $pid, string $k, float $h) use (&$out) {
-            $out[$pid] ??= ['extra' => 0.0, 'mun' => 0.0, 'prol' => 0.0, 'prolSin' => 0.0, 'esp' => 0.0, 'espSin' => 0.0, 'total' => 0.0];
+            $out[$pid] ??= ['extra' => 0.0, 'mun' => 0.0, 'prol' => 0.0, 'esp' => 0.0, 'total' => 0.0];
             $out[$pid][$k] += $h;
         };
 
@@ -110,8 +110,8 @@ class Prioridad
             if (! self::existe($tabla)) {
                 continue;
             }
-            foreach (DB::table($tabla)->where('estado', 'aprobada')->whereBetween('fecha', [$ini, $fin])->get(['solicitante_id', 'minutos', 'cuenta_para_prioridad']) as $s) {
-                $sumar((int) $s->solicitante_id, ! $s->cuenta_para_prioridad ? "{$k}Sin" : $k, self::redondear(((int) $s->minutos) / 60));
+            foreach (DB::table($tabla)->where('estado', 'aprobada')->whereBetween('fecha', [$ini, $fin])->get(['solicitante_id', 'minutos']) as $s) {
+                $sumar((int) $s->solicitante_id, $k, self::redondear(((int) $s->minutos) / 60));
             }
         }
         foreach ($out as &$st) {
@@ -126,7 +126,7 @@ class Prioridad
 
     public static function vacio(): array
     {
-        return ['extra' => 0.0, 'mun' => 0.0, 'prol' => 0.0, 'prolSin' => 0.0, 'esp' => 0.0, 'espSin' => 0.0, 'total' => 0.0];
+        return ['extra' => 0.0, 'mun' => 0.0, 'prol' => 0.0, 'esp' => 0.0, 'total' => 0.0];
     }
 
     private static function fechaAnt(object $p): ?string

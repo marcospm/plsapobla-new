@@ -4,7 +4,6 @@
     $titulo = ['nuevo' => 'Reportar horas de especialidad', 'asignar' => 'Asignar turno específico', 'editar' => 'Editar turno específico'][$modo];
     $accion = ['nuevo' => route('turnos-especificos.store'), 'asignar' => route('turnos-especificos.asignar'), 'editar' => $s ? route('turnos-especificos.update', $s->id) : ''][$modo];
     $min = $s ? (int) $s->minutos : null;
-    $cuenta = old('cuenta_para_prioridad', $s ? (bool) $s->cuenta_para_prioridad : true);
 @endphp
 
 @section('title', $titulo.' · Policía Local de Sa Pobla')
@@ -55,13 +54,6 @@
                 <label class="form-label" for="ts-motivo">Detalle (opcional)</label>
                 <textarea class="form-control" id="ts-motivo" name="motivo" rows="2" maxlength="1000">{{ old('motivo', $s->motivo ?? '') }}</textarea>
             </div>
-            @if ($modo !== 'nuevo')
-                <label class="d-flex gap-2" style="align-items:center;margin-bottom:0.5rem"><input type="checkbox" id="ts-cuenta" name="cuenta_para_prioridad" value="1" @checked($cuenta)> Cuenta para la prioridad de horas extra</label>
-                <div class="form-group" id="ts-motivo-no">
-                    <label class="form-label" for="ts-mnp">Motivo por el que no cuenta</label>
-                    <input class="form-control" id="ts-mnp" name="motivo_no_prioridad" maxlength="500" value="{{ old('motivo_no_prioridad', $s->motivo_no_prioridad ?? '') }}">
-                </div>
-            @endif
             <div class="form-actions">
                 <button class="btn btn-primary" type="submit">Guardar</button>
                 <a href="{{ $s ? route('turnos-especificos.show', $s->id) : route('turnos-especificos.index') }}" class="btn btn-secondary">Cancelar</a>
@@ -74,8 +66,6 @@
 @push('scripts')
 <script>
 (function () {
-    var c = document.getElementById('ts-cuenta'), b = document.getElementById('ts-motivo-no');
-    if (c && b) { var f = function () { b.style.display = c.checked ? 'none' : ''; }; c.addEventListener('change', f); f(); }
     var ag = document.getElementById('ts-agente'), esp = document.getElementById('ts-esp'), mapa = @json($mapa);
     if (ag && esp) {
         var f2 = function () {

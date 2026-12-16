@@ -17,33 +17,29 @@ class RevisionManualTest extends E2ETestCase
         $this->guardarReglas(['prolongacion' => ['maxHorasPlazoSolicitud' => 720]]);
     }
 
-    public function test_aprobar_prolongacion_con_la_casilla_desmarcada_no_cuenta_para_horas_extra(): void
+    /** Ya no hay horas que «no cuentan»: toda prolongación aprobada suma para la prioridad de horas extra. */
+    public function test_toda_prolongacion_aprobada_cuenta_para_horas_extra(): void
     {
         [$fecha, $turno] = $this->diaTrabajo(3, $this->dia(-20));
         $this->ok(3, '/prolongacion', ['fecha' => $fecha, 'turno' => $turno, 'horas' => '2', 'minutos' => '0', 'motivo' => 'Detenido al final del turno']);
         $p = $this->ultimo('app_solicitudes_prolongacion');
         $this->assertSame('pendiente_aprobacion', $p->estado);
+        $this->puedeVer(2, "/prolongacion/{$p->id}")->assertDontSee('cuenta_para_prioridad', false)->assertDontSee('Cuenta para horas extra');
 
-        // El navegador no envía una casilla desmarcada.
+        // Aunque llegue la casilla antigua desmarcada (no se envía), cuenta igual.
         $this->ok(2, "/prolongacion/{$p->id}/aprobar");
-
         $p = $this->ultimo('app_solicitudes_prolongacion');
         $this->assertSame('aprobada', $p->estado);
-        $this->assertFalse((bool) $p->cuenta_para_prioridad);
-        $stats = Prioridad::stats((int) substr($fecha, 0, 4))[3];
-        $this->assertEquals(0, $stats['prol']);
-        $this->assertEquals(2, $stats['prolSin']);
-    }
+        $this->assertTrue((bool) $p->cuenta_para_prioridad);
+        $anio = (int) substr($fecha, 0, 4);
+        $this->assertEquals(2, Prioridad::stats($anio)[3]['prol']);
+        $this->assertArrayNotHasKey('prolSin', Prioridad::stats($anio)[3]);
 
-    public function test_aprobar_prolongacion_con_la_casilla_marcada_cuenta_para_horas_extra(): void
-    {
-        [$fecha, $turno] = $this->diaTrabajo(3, $this->dia(-20), 1);
-        $this->ok(3, '/prolongacion', ['fecha' => $fecha, 'turno' => $turno, 'horas' => '1', 'minutos' => '0', 'motivo' => 'Accidente al final del turno']);
-        $p = $this->ultimo('app_solicitudes_prolongacion');
-
-        $this->ok(2, "/prolongacion/{$p->id}/aprobar", ['cuenta_para_prioridad' => 1]);
-
+        // Una antigua marcada como «no cuenta» pasa a contar con la migración.
+        DB::table('app_solicitudes_prolongacion')->where('id', $p->id)->update(['cuenta_para_prioridad' => false]);
+        (require database_path('migrations/2026_12_16_103207_todas_las_horas_cuentan_para_prioridad.php'))->up();
         $this->assertTrue((bool) DB::table('app_solicitudes_prolongacion')->where('id', $p->id)->value('cuenta_para_prioridad'));
+        $this->puedeVer(1, "/prioridad/3?anio={$anio}")->assertDontSee('No cuenta')->assertDontSee('no cuentan');
     }
 
     public function test_historial_de_cambios_apagado_se_oculta_al_supervisor_pero_no_al_admin(): void

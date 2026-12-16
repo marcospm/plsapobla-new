@@ -247,7 +247,7 @@ class ProlongacionService
         $num = $u->numero_interno ?: $u->id;
         if (! Responsable::tiene($u)) {
             try {
-                return $this->aprobar($u, $id, true);
+                return $this->aprobar($u, $id);
             } catch (ErrorNegocio) {
             }
         }
@@ -259,7 +259,7 @@ class ProlongacionService
         }
         foreach (DestinatariosAvisos::filtrar('prolongacion', 'telegram', $aprobadores) as $p) {
             $this->avisos->telegram($p, $texto, 'prolongacion', ['inline_keyboard' => [
-                [['text' => '✅ OK (no cuenta)', 'callback_data' => "py|0|{$id}|{$p->id}"], ['text' => '✅ OK (cuenta)', 'callback_data' => "py|1|{$id}|{$p->id}"]],
+                [['text' => '✅ Aprobar', 'callback_data' => "py|1|{$id}|{$p->id}"]],
                 [['text' => '❌ Rechazar', 'callback_data' => "pn|{$id}|{$p->id}"]],
             ]]);
         }
@@ -281,7 +281,7 @@ class ProlongacionService
     }
 
     /** Mando o responsable asigna directamente (queda aprobada). */
-    public function asignar(Policia $u, int $pid, string $f, string $turno, mixed $horas, mixed $min, string $motivo, bool $cuenta = true): object
+    public function asignar(Policia $u, int $pid, string $f, string $turno, mixed $horas, mixed $min, string $motivo): object
     {
         if (! $this->puedeAsignar($u)) {
             throw new ErrorNegocio('No tienes permiso para asignar prolongaciones de jornada.');
@@ -305,7 +305,7 @@ class ProlongacionService
         // Permiso comprobado arriba (también el responsable de equipo, que RLS no contempla).
         $id = ComoUsuario::autorizado($u, fn () => $this->insertar([
             'solicitante_id' => $pid, 'creado_por_id' => $u->id, 'fecha' => $f, 'turno' => $turno, 'minutos' => $minutos,
-            'motivo' => $motivo, 'cuenta_para_prioridad' => $cuenta, 'origen' => 'asignacion', 'estado' => 'aprobada',
+            'motivo' => $motivo, 'cuenta_para_prioridad' => true, 'origen' => 'asignacion', 'estado' => 'aprobada',
             'aprobada_en' => now(), 'aprobada_por_id' => $u->id, 'aplicada_en' => now(),
         ]));
         $this->avisos->campana($pid, 'info', 'Se te ha asignado una prolongación de jornada de '.self::duracion($minutos).' el '.Fechas::corta($f).'.', "/prolongacion/{$id}", 'prolongacion');
@@ -323,7 +323,7 @@ class ProlongacionService
         return $id;
     }
 
-    public function aprobar(Policia $u, int $id, bool $cuenta = true): object
+    public function aprobar(Policia $u, int $id): object
     {
         $s = $this->find($id) ?? throw new ErrorNegocio('Solicitud no encontrada.');
         if ($s->estado !== 'pendiente_aprobacion') {
@@ -334,7 +334,7 @@ class ProlongacionService
         }
         $this->assertSinDuplicado((int) $s->solicitante_id, substr($s->fecha, 0, 10), CuadranteMensual::normalizar($s->turno), $id);
         $this->actualizar($u, $id, 'pendiente_aprobacion', [
-            'estado' => 'aprobada', 'aprobada_en' => now(), 'aprobada_por_id' => $u->id, 'aplicada_en' => now(), 'cuenta_para_prioridad' => $cuenta,
+            'estado' => 'aprobada', 'aprobada_en' => now(), 'aprobada_por_id' => $u->id, 'aplicada_en' => now(), 'cuenta_para_prioridad' => true,
         ]);
         $s = $this->find($id);
         $this->avisos->campana((int) $s->solicitante_id, 'success', 'Tu prolongación de jornada del '.Fechas::corta($s->fecha).' ('.self::duracion((int) $s->minutos).') ha sido aprobada.', "/prolongacion/{$id}", 'prolongacion');
@@ -389,7 +389,7 @@ class ProlongacionService
         return $s;
     }
 
-    public function editar(Policia $u, int $id, string $f, string $turno, mixed $horas, mixed $min, string $motivo, bool $cuenta): object
+    public function editar(Policia $u, int $id, string $f, string $turno, mixed $horas, mixed $min, string $motivo): object
     {
         $s = $this->find($id) ?? throw new ErrorNegocio('Solicitud no encontrada.');
         if (! $this->puedeEditar($s, $u)) {
@@ -403,7 +403,7 @@ class ProlongacionService
         $motivo = self::motivo($motivo);
         $this->assertMax16((int) $s->solicitante_id, $f, $turno, $minutos);
         $this->assertSinDuplicado((int) $s->solicitante_id, $f, $turno, $id);
-        $this->actualizar($u, $id, 'aprobada', ['fecha' => $f, 'turno' => $turno, 'minutos' => $minutos, 'motivo' => $motivo, 'cuenta_para_prioridad' => $cuenta]);
+        $this->actualizar($u, $id, 'aprobada', ['fecha' => $f, 'turno' => $turno, 'minutos' => $minutos, 'motivo' => $motivo, 'cuenta_para_prioridad' => true]);
         $s = $this->find($id);
         $this->avisos->campana((int) $s->solicitante_id, 'info', 'Han actualizado tu prolongación del '.Fechas::corta($f).' ('.self::duracion($minutos).').', "/prolongacion/{$id}", 'prolongacion');
 

@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Policia;
 use App\Services\ReporteService;
+use App\Support\Fechas;
 use Illuminate\Http\Request;
 
 class ReporteController extends Controller
@@ -24,21 +26,20 @@ class ReporteController extends Controller
         abort_unless(isset(ReporteService::TIPOS[$tipo]), 404);
         $desde = self::fecha($request->query('desde'));
         $hasta = self::fecha($request->query('hasta'));
-        $prioridad = in_array($request->query('prioridad'), ['si', 'no'], true) ? $request->query('prioridad') : '';
-        $partidas = $this->svc->partidas($tipo, $desde, $hasta, ['prioridad' => $prioridad]);
+        $partidas = $this->svc->partidas($tipo, $desde, $hasta);
         $resumen = null;
         $sel = null;
         if ($request->has('generar')) {
             $sel = array_map('strval', (array) $request->query('sel', []));
             $elegidas = array_values(array_filter($partidas, fn ($p) => in_array($p['id'], $sel, true)));
             if (! $elegidas) {
-                return redirect()->route('reportes.ver', [$tipo] + $request->only('desde', 'hasta', 'prioridad'))->withErrors(['sel' => 'Selecciona al menos una línea para generar el reporte.']);
+                return redirect()->route('reportes.ver', [$tipo] + $request->only('desde', 'hasta'))->withErrors(['sel' => 'Selecciona al menos una línea para generar el reporte.']);
             }
             $resumen = $this->svc->resumen($elegidas);
         }
 
         return view('reportes.ver', ['tipo' => $tipo, 'titulo' => ReporteService::TIPOS[$tipo][0], 'partidas' => $partidas, 'resumen' => $resumen,
-            'sel' => $sel, 'desde' => $desde, 'hasta' => $hasta, 'prioridad' => $prioridad, 'nums' => \App\Models\Policia::pluck('numero_interno', 'id')]);
+            'sel' => $sel, 'desde' => $desde, 'hasta' => $hasta, 'nums' => Policia::pluck('numero_interno', 'id')]);
     }
 
     public function balance(Request $request)
@@ -47,7 +48,7 @@ class ReporteController extends Controller
         $cat = in_array($request->query('cat'), ['Policía', 'Oficial'], true) ? $request->query('cat') : 'all';
         $q = trim((string) $request->query('q'));
         // Año natural (la prioridad se cuenta por año). Por defecto, el actual; se puede elegir el siguiente o el anterior.
-        $actual = (int) substr(\App\Support\Fechas::hoy(), 0, 4);
+        $actual = (int) substr(Fechas::hoy(), 0, 4);
         $anios = [$actual - 1, $actual, $actual + 1];
         $anio = in_array((int) $request->query('anio'), $anios, true) ? (int) $request->query('anio') : $actual;
         if ($mes) {

@@ -116,16 +116,6 @@ class TurnoEspecificoService
         return $f;
     }
 
-    private static function motivoNo(bool $cuenta, ?string $m): ?string
-    {
-        $m = trim((string) $m);
-        if (! $cuenta && $m === '') {
-            throw new ErrorNegocio('Debes indicar el motivo por el que no cuenta para horas extra.');
-        }
-
-        return $cuenta ? null : $m;
-    }
-
     /**
      * Días de trabajo de los que el agente aún puede reportar horas de especialidad.
      *
@@ -220,7 +210,7 @@ class TurnoEspecificoService
         }
         foreach (DestinatariosAvisos::filtrar('turnos-especificos', 'telegram', $aprobadores) as $p) {
             $this->avisos->telegram($p, $txt, 'turnos-especificos', ['inline_keyboard' => [
-                [['text' => '✅ OK (no cuenta)', 'callback_data' => "ty|0|{$id}|{$p->id}"], ['text' => '✅ OK (cuenta)', 'callback_data' => "ty|1|{$id}|{$p->id}"]],
+                [['text' => '✅ Aprobar', 'callback_data' => "ty|1|{$id}|{$p->id}"]],
                 [['text' => '❌ Rechazar', 'callback_data' => "tn|{$id}|{$p->id}"]],
             ]]);
         }
@@ -229,7 +219,7 @@ class TurnoEspecificoService
     }
 
     /** El responsable asigna horas directamente (aprobadas). */
-    public function asignar(Policia $u, int $pid, string $f, int $espId, mixed $horas, mixed $min, ?string $motivo, bool $cuenta, ?string $motivoNo): object
+    public function asignar(Policia $u, int $pid, string $f, int $espId, mixed $horas, mixed $min, ?string $motivo): object
     {
         if (! $this->puedeAsignar($u)) {
             throw new ErrorNegocio('No tienes permiso para asignar turnos específicos.');
@@ -244,20 +234,19 @@ class TurnoEspecificoService
         $f = self::fecha($f);
         $e = $this->assertEsp($pid, $espId, false);
         $minutos = ProlongacionService::minutos($horas, $min);
-        $motivoNo = self::motivoNo($cuenta, $motivoNo);
         $id = ComoUsuario::autorizado($u, fn () => $this->insertar([
             'especialidad_id' => $espId, 'solicitante_id' => $pid, 'creado_por_id' => $u->id, 'fecha' => $f, 'minutos' => $minutos,
-            'motivo' => trim((string) $motivo), 'cuenta_para_prioridad' => $cuenta, 'motivo_no_prioridad' => $motivoNo, 'origen' => 'asignacion',
+            'motivo' => trim((string) $motivo), 'cuenta_para_prioridad' => true, 'origen' => 'asignacion',
             'estado' => 'aprobada', 'aprobada_en' => now(), 'aprobada_por_id' => $u->id, 'aplicada_en' => now(),
         ]));
         $this->avisos->campana($pid, 'info', 'Se te han asignado '.ProlongacionService::duracion($minutos)." de {$e->nombre} el ".Fechas::corta($f).'.', "/turnos-especificos/{$id}", 'turnos-especificos');
         $this->avisos->telegram($p, $this->avisos->texto('especifico.asignado', ['especialidad' => $e->nombre, 'fecha' => Fechas::conDia($f),
-            'duracion' => ProlongacionService::duracion($minutos), 'cuenta' => $cuenta ? 'Sí' : 'No']), 'turnos-especificos');
+            'duracion' => ProlongacionService::duracion($minutos)]), 'turnos-especificos');
 
         return $this->find($id);
     }
 
-    public function aprobar(Policia $u, int $id, bool $cuenta, ?string $motivoNo): object
+    public function aprobar(Policia $u, int $id): object
     {
         $s = $this->find($id) ?? throw new ErrorNegocio('Solicitud no encontrada.');
         if ($s->estado !== 'pendiente_aprobacion') {
@@ -266,15 +255,14 @@ class TurnoEspecificoService
         if (! $this->puedeAprobar($s, $u)) {
             throw new ErrorNegocio('No tienes permiso para aprobar esta solicitud.');
         }
-        $motivoNo = self::motivoNo($cuenta, $motivoNo);
         $this->actualizar($u, $id, 'pendiente_aprobacion', ['estado' => 'aprobada', 'aprobada_en' => now(), 'aprobada_por_id' => $u->id, 'aplicada_en' => now(),
-            'cuenta_para_prioridad' => $cuenta, 'motivo_no_prioridad' => $motivoNo]);
+            'cuenta_para_prioridad' => true]);
         $s = $this->find($id);
         $esp = $this->nombreEsp((int) $s->especialidad_id);
         $this->avisos->campana((int) $s->solicitante_id, 'success', "Tu turno específico ({$esp}) del ".Fechas::corta($s->fecha).' ha sido aprobado.', "/turnos-especificos/{$id}", 'turnos-especificos');
         if ((int) $u->id !== (int) $s->solicitante_id) {
             $this->avisos->telegram(Policia::find($s->solicitante_id), $this->avisos->texto('especifico.aprobado', ['especialidad' => $esp, 'fecha' => Fechas::conDia($s->fecha),
-                'duracion' => ProlongacionService::duracion((int) $s->minutos), 'cuenta' => $cuenta ? 'Sí' : 'No']), 'turnos-especificos');
+                'duracion' => ProlongacionService::duracion((int) $s->minutos)]), 'turnos-especificos');
         }
 
         return $s;
@@ -326,7 +314,7 @@ class TurnoEspecificoService
         return $s;
     }
 
-    public function editar(Policia $u, int $id, string $f, int $espId, mixed $horas, mixed $min, ?string $motivo, bool $cuenta, ?string $motivoNo): object
+    public function editar(Policia $u, int $id, string $f, int $espId, mixed $horas, mixed $min, ?string $motivo): object
     {
         $s = $this->find($id) ?? throw new ErrorNegocio('Solicitud no encontrada.');
         if (! $this->puedeEditar($s, $u)) {
@@ -335,9 +323,8 @@ class TurnoEspecificoService
         $f = self::fecha($f);
         $this->assertEsp((int) $s->solicitante_id, $espId, false);
         $minutos = ProlongacionService::minutos($horas, $min);
-        $motivoNo = self::motivoNo($cuenta, $motivoNo);
         $this->actualizar($u, $id, 'aprobada', ['fecha' => $f, 'especialidad_id' => $espId, 'minutos' => $minutos, 'motivo' => trim((string) $motivo),
-            'cuenta_para_prioridad' => $cuenta, 'motivo_no_prioridad' => $motivoNo]);
+            'cuenta_para_prioridad' => true]);
         $this->avisos->campana((int) $s->solicitante_id, 'info', 'Han actualizado tu turno específico del '.Fechas::corta($f).' ('.ProlongacionService::duracion($minutos).').', "/turnos-especificos/{$id}", 'turnos-especificos');
 
         return $this->find($id);

@@ -10,7 +10,6 @@
         <p><strong>Duración:</strong> {{ \App\Services\ProlongacionService::duracion((int) $s->minutos) }}</p>
         <p><strong>Motivo:</strong> {{ $s->motivo }}</p>
         <p><strong>Origen:</strong> {{ $s->origen === 'asignacion' ? 'Asignada por Nº '.($creador?->numero_interno ?: '—') : 'Comunicada por el agente' }}</p>
-        <p><strong>Cuenta para horas extra:</strong> {{ ! $s->cuenta_para_prioridad ? 'No' : 'Sí' }}</p>
         <p><strong>Estado:</strong> @include('partials.estado', ['estado' => $s->estado])</p>
         @if ($s->estado === 'pendiente_aprobacion' && ! $puedeAprobar)
             <p class="text-muted">Pendiente de que la apruebe tu responsable. Tú no puedes aprobar la tuya.</p>
@@ -23,7 +22,6 @@
             @if ($puedeAprobar)
                 <form method="POST" action="{{ route('prolongacion.aprobar', $s->id) }}" class="d-flex gap-2" style="align-items:center;flex-wrap:wrap">
                     @csrf
-                    <label class="d-flex gap-2" style="align-items:center"><input type="checkbox" name="cuenta_para_prioridad" value="1" checked> Cuenta para horas extra</label>
                     <button class="btn btn-primary" type="submit">Aprobar</button>
                 </form>
                 <details class="accion-motivo">

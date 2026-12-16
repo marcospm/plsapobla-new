@@ -14,9 +14,9 @@
     <div class="card mb-4"><div class="card-body">
         <h1>Coberturas · {{ $p->numero_interno ?: $p->username }}{{ $p->nombre ? ' · '.$p->nombre : '' }}</h1>
         <p class="text-muted">Detalle de turnos extra, otros municipios, prolongaciones y turnos específicos en {{ $anio }}.</p>
-        <p><strong>{{ $h($st['total']) }} h</strong> que cuentan · extra {{ $h($st['extra']) }} h · otro mun. {{ $h($st['mun']) }} h ·
-            prol. {{ $h($st['prol']) }} h{{ $st['prolSin'] > 0 ? ' (+'.$h($st['prolSin']).' h no cuentan)' : '' }} ·
-            esp. {{ $h($st['esp']) }} h{{ $st['espSin'] > 0 ? ' (+'.$h($st['espSin']).' h no cuentan)' : '' }}
+        <p><strong>{{ $h($st['total']) }} h</strong> · extra {{ $h($st['extra']) }} h · otro mun. {{ $h($st['mun']) }} h ·
+            prol. {{ $h($st['prol']) }} h ·
+            esp. {{ $h($st['esp']) }} h
             · antigüedad {{ preg_match('/^\d{4}-\d{2}-\d{2}/', (string) $p->fecha_antiguedad) ? \App\Support\Fechas::corta($p->fecha_antiguedad) : '—' }}</p>
     </div></div>
 
@@ -25,8 +25,6 @@
             <select class="form-control" id="cob-anio" name="anio" onchange="this.form.submit()">@for ($y = max($actual + 1, $anio); $y >= min($actual - 5, $anio); $y--)<option value="{{ $y }}" @selected($y === $anio)>{{ $y }}</option>@endfor</select></div>
         <div class="balance-toolbar-field"><label class="form-label" for="cob-tipo">Tipo</label>
             <select class="form-control" id="cob-tipo" name="tipo" onchange="this.form.submit()">@foreach ($T as $k => $l)<option value="{{ $k }}" @selected($q['tipo'] === $k)>{{ $l }}</option>@endforeach</select></div>
-        <div class="balance-toolbar-field"><label class="form-label" for="cob-cuenta">¿Cuenta prioridad?</label>
-            <select class="form-control" id="cob-cuenta" name="cuenta" onchange="this.form.submit()"><option value="all">Todas</option><option value="si" @selected($q['cuenta'] === 'si')>Sí cuentan</option><option value="no" @selected($q['cuenta'] === 'no')>No cuentan</option></select></div>
         <div class="balance-toolbar-field"><label class="form-label" for="cob-desde">Desde</label><input class="form-control" type="date" id="cob-desde" name="desde" value="{{ $q['desde'] }}" onchange="this.form.submit()"></div>
         <div class="balance-toolbar-field"><label class="form-label" for="cob-hasta">Hasta</label><input class="form-control" type="date" id="cob-hasta" name="hasta" value="{{ $q['hasta'] }}" onchange="this.form.submit()"></div>
         <div class="balance-toolbar-field balance-toolbar-search"><label class="form-label" for="cob-texto">Buscar</label><input class="form-control" type="search" id="cob-texto" name="texto" value="{{ $q['texto'] }}" placeholder="Municipio, motivo, horario…"></div>
@@ -36,7 +34,7 @@
         <h2 class="turnos-extra-h2">Registros ({{ $total }}{{ $total !== $todas ? " de {$todas}" : '' }})</h2>
         <div class="table-responsive">
             <table class="table table-stack-mobile">
-                <thead><tr><th>Fecha</th><th>Tipo</th><th>Lugar / especialidad</th><th>Horario</th><th>Duración</th><th>Detalle</th><th>Prioridad</th></tr></thead>
+                <thead><tr><th>Fecha</th><th>Tipo</th><th>Lugar / especialidad</th><th>Horario</th><th>Duración</th><th>Detalle</th></tr></thead>
                 <tbody>
                 @forelse ($filas as $r)
                     <tr>
@@ -46,10 +44,9 @@
                         <td data-label="Horario">{{ $r['horario'] }}</td>
                         <td data-label="Duración">{{ $r['duracion'] ?: '—' }}</td>
                         <td data-label="Detalle">{{ $r['detalle'] ?: '—' }}</td>
-                        <td data-label="Prioridad">@if ($r['cuenta'])<span class="badge badge-success">Cuenta</span>@else<span class="badge badge-secondary">No cuenta</span>@endif</td>
                     </tr>
                 @empty
-                    <tr><td colspan="7" class="text-muted" style="text-align:center;padding:1.5rem">Sin registros con estos filtros.</td></tr>
+                    <tr><td colspan="6" class="text-muted" style="text-align:center;padding:1.5rem">Sin registros con estos filtros.</td></tr>
                 @endforelse
                 </tbody>
             </table>

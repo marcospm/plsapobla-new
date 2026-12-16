@@ -38,8 +38,8 @@
                     <td>{{ $r['p']->categoria }}</td>
                     <td class="num">{{ $P::formatoHoras($r['s']['extra']) }}</td>
                     <td class="num">{{ $P::formatoHoras($r['s']['mun']) }}</td>
-                    <td class="num">{{ $P::formatoHoras($r['s']['prol']) }}@if ($r['s']['prolSin'] > 0)<small class="text-muted"> (+{{ $P::formatoHoras($r['s']['prolSin']) }})</small>@endif</td>
-                    <td class="num">{{ $P::formatoHoras($r['s']['esp']) }}@if ($r['s']['espSin'] > 0)<small class="text-muted"> (+{{ $P::formatoHoras($r['s']['espSin']) }})</small>@endif</td>
+                    <td class="num">{{ $P::formatoHoras($r['s']['prol']) }}</td>
+                    <td class="num">{{ $P::formatoHoras($r['s']['esp']) }}</td>
                     <td class="num"><b>{{ $P::formatoHoras($r['s']['total']) }} h</b></td>
                 </tr>
             @empty
@@ -47,7 +47,6 @@
             @endforelse
             </tbody>
         </table></div>
-        <p class="text-muted" style="font-size:.8rem;margin-top:.5rem">Entre paréntesis: horas aprobadas que no cuentan para la prioridad.</p>
     </div></div>
 </div>
 @endsection

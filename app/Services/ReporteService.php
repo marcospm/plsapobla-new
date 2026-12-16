@@ -19,7 +19,7 @@ class ReporteService
 {
     public const TIPOS = [
         'turnos-extra' => ['Turnos extra', 'Extras locales y de otro municipio en estado Cubierto. Filtra por fechas y selecciona turnos.'],
-        'prolongacion' => ['Prolongación de jornada', 'Prolongaciones aprobadas. Filtra por fechas y prioridad.'],
+        'prolongacion' => ['Prolongación de jornada', 'Prolongaciones aprobadas. Filtra por fechas.'],
         'turnos-especificos' => ['Turnos específicos', 'Horas de especialidades (VIOGEN, etc.) aprobadas.'],
         'policia-tutor' => ['Policía tutor', 'Horas de policía tutor. Filtra por fechas, selecciona periodos y genera el resumen.'],
     ];
@@ -48,7 +48,7 @@ class ReporteService
         return $p->nombre ? "{$num} · {$p->nombre}" : (string) $num;
     }
 
-    public function partidas(string $tipo, ?string $desde, ?string $hasta, array $f = []): array
+    public function partidas(string $tipo, ?string $desde, ?string $hasta): array
     {
         if ($desde && $hasta && $hasta < $desde) {
             return [];
@@ -56,7 +56,7 @@ class ReporteService
 
         return match ($tipo) {
             'turnos-extra' => $this->turnosExtra($desde, $hasta),
-            'prolongacion' => $this->prolongaciones($desde, $hasta, $f['prioridad'] ?? ''),
+            'prolongacion' => $this->prolongaciones($desde, $hasta),
             'turnos-especificos' => $this->especificos($desde, $hasta),
             'policia-tutor' => $this->tutor($desde, $hasta),
             default => [],
@@ -101,16 +101,14 @@ class ReporteService
         return $out;
     }
 
-    private function prolongaciones(?string $desde, ?string $hasta, string $prioridad): array
+    private function prolongaciones(?string $desde, ?string $hasta): array
     {
         if (! self::existe('app_solicitudes_prolongacion')) {
             return [];
         }
-        $q = DB::table('app_solicitudes_prolongacion')->where('estado', 'aprobada')->when($desde, fn ($q) => $q->where('fecha', '>=', $desde))->when($hasta, fn ($q) => $q->where('fecha', '<=', $hasta))
-            ->when($prioridad === 'si', fn ($q) => $q->where(fn ($w) => $w->where('cuenta_para_prioridad', true)->orWhereNull('cuenta_para_prioridad')))
-            ->when($prioridad === 'no', fn ($q) => $q->where('cuenta_para_prioridad', false))->orderByDesc('fecha')->orderByDesc('id');
+        $q = DB::table('app_solicitudes_prolongacion')->where('estado', 'aprobada')->when($desde, fn ($q) => $q->where('fecha', '>=', $desde))->when($hasta, fn ($q) => $q->where('fecha', '<=', $hasta))->orderByDesc('fecha')->orderByDesc('id');
 
-        return $q->get()->map(fn ($s) => ['id' => 'P'.$s->id, 'lugar' => 'Prolongación', 'detalle' => trim(($s->motivo ?: '').(! $s->cuenta_para_prioridad ? ' · No cuenta para prioridad' : ''), ' ·'),
+        return $q->get()->map(fn ($s) => ['id' => 'P'.$s->id, 'lugar' => 'Prolongación', 'detalle' => trim((string) $s->motivo),
             'fecha' => Fechas::corta($s->fecha), 'horario' => CuadranteMensual::labelTurno($s->turno), 'horas' => Prioridad::redondear(((int) $s->minutos) / 60), 'agentes' => [(int) $s->solicitante_id]])->all();
     }
 
@@ -122,7 +120,7 @@ class ReporteService
         $esp = DB::table('app_especialidades')->pluck('nombre', 'id');
         $q = DB::table('app_solicitudes_turno_especifico')->where('estado', 'aprobada')->when($desde, fn ($q) => $q->where('fecha', '>=', $desde))->when($hasta, fn ($q) => $q->where('fecha', '<=', $hasta))->orderByDesc('fecha')->orderByDesc('id');
 
-        return $q->get()->map(fn ($s) => ['id' => 'E'.$s->id, 'lugar' => $esp[$s->especialidad_id] ?? 'Especialidad', 'detalle' => trim(($s->motivo ?: '').(! $s->cuenta_para_prioridad ? ' · No cuenta para prioridad' : ''), ' ·'),
+        return $q->get()->map(fn ($s) => ['id' => 'E'.$s->id, 'lugar' => $esp[$s->especialidad_id] ?? 'Especialidad', 'detalle' => trim((string) $s->motivo),
             'fecha' => Fechas::corta($s->fecha), 'horario' => Prioridad::formatoHoras(((int) $s->minutos) / 60).' h', 'horas' => Prioridad::redondear(((int) $s->minutos) / 60), 'agentes' => [(int) $s->solicitante_id]])->all();
     }
 

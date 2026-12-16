@@ -91,7 +91,6 @@ class ProlongacionController extends Controller
             'minutos' => ['nullable', 'string', 'max:5'],
             'motivo' => ['required', 'string', 'max:1000'],
             'policia_id' => ['nullable', 'integer'],
-            'cuenta_para_prioridad' => ['nullable'],
         ], ['turno.required' => 'Debes indicar el turno que se prolonga (día o noche).']);
     }
 
@@ -106,7 +105,7 @@ class ProlongacionController extends Controller
     public function asignar(Request $request)
     {
         $d = $this->datos($request);
-        $s = $this->pro->asignar($request->user(), (int) ($d['policia_id'] ?? 0), $d['fecha'], $d['turno'], $d['horas'] ?? '', $d['minutos'] ?? '', $d['motivo'], $request->boolean('cuenta_para_prioridad'));
+        $s = $this->pro->asignar($request->user(), (int) ($d['policia_id'] ?? 0), $d['fecha'], $d['turno'], $d['horas'] ?? '', $d['minutos'] ?? '', $d['motivo']);
 
         return redirect()->route('prolongacion.show', $s->id)->with('status', 'Prolongación asignada.');
     }
@@ -136,14 +135,14 @@ class ProlongacionController extends Controller
     public function update(Request $request, int $id)
     {
         $d = $this->datos($request);
-        $this->pro->editar($request->user(), $id, $d['fecha'], $d['turno'], $d['horas'] ?? '', $d['minutos'] ?? '', $d['motivo'], $request->boolean('cuenta_para_prioridad'));
+        $this->pro->editar($request->user(), $id, $d['fecha'], $d['turno'], $d['horas'] ?? '', $d['minutos'] ?? '', $d['motivo']);
 
         return redirect()->route('prolongacion.show', $id)->with('status', 'Prolongación actualizada.');
     }
 
     public function aprobar(Request $request, int $id)
     {
-        return $this->accion(fn () => $this->pro->aprobar($request->user(), $id, $request->boolean('cuenta_para_prioridad')), $id, 'Prolongación aprobada.');
+        return $this->accion(fn () => $this->pro->aprobar($request->user(), $id), $id, 'Prolongación aprobada.');
     }
 
     public function rechazar(Request $request, int $id)

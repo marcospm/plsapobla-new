@@ -18,12 +18,8 @@
         <form method="GET" class="d-flex gap-2" style="flex-wrap:wrap;align-items:flex-end">
             <div class="form-group" style="margin:0"><label for="r-desde">Desde</label><input id="r-desde" class="form-control" type="date" name="desde" value="{{ $desde }}"></div>
             <div class="form-group" style="margin:0"><label for="r-hasta">Hasta</label><input id="r-hasta" class="form-control" type="date" name="hasta" value="{{ $hasta }}"></div>
-            @if ($tipo === 'prolongacion')
-                <div class="form-group" style="margin:0"><label for="r-pri">Prioridad</label>
-                    <select id="r-pri" name="prioridad" class="form-control"><option value="">Todas</option><option value="si" @selected($prioridad === 'si')>Cuentan para prioridad</option><option value="no" @selected($prioridad === 'no')>No cuentan</option></select></div>
-            @endif
             <button class="btn btn-secondary">Filtrar</button>
-            @if ($desde || $hasta || $prioridad)<a href="{{ route('reportes.ver', $tipo) }}" class="btn btn-secondary">Quitar filtro</a>@endif
+            @if ($desde || $hasta)<a href="{{ route('reportes.ver', $tipo) }}" class="btn btn-secondary">Quitar filtro</a>@endif
         </form>
     </div></div>
 
@@ -56,7 +52,6 @@
         <input type="hidden" name="generar" value="1">
         @if ($desde)<input type="hidden" name="desde" value="{{ $desde }}">@endif
         @if ($hasta)<input type="hidden" name="hasta" value="{{ $hasta }}">@endif
-        @if ($prioridad)<input type="hidden" name="prioridad" value="{{ $prioridad }}">@endif
         <div class="card-body">
             <div class="d-flex justify-content-between mb-3" style="flex-wrap:wrap;gap:.5rem;align-items:center">
                 <h2 style="margin:0;font-size:1.15rem">{{ $tipo === 'turnos-extra' ? 'Turnos cubiertos' : ($tutor ? 'Periodos' : 'Aprobadas') }} ({{ count($partidas) }})</h2>

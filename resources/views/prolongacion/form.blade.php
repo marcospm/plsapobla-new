@@ -61,12 +61,6 @@
                 <label class="form-label" for="p-motivo">Motivo</label>
                 <textarea class="form-control" id="p-motivo" name="motivo" rows="2" required minlength="5">{{ old('motivo', $s->motivo ?? '') }}</textarea>
             </div>
-            @if ($modo !== 'nueva')
-                <label class="d-flex gap-2" style="align-items:center;margin-bottom:1rem">
-                    <input type="checkbox" name="cuenta_para_prioridad" value="1" @checked(old('cuenta_para_prioridad', $s ? (bool) $s->cuenta_para_prioridad : true))>
-                    Cuenta para la prioridad de horas extra
-                </label>
-            @endif
             <div class="form-actions">
                 <button class="btn btn-primary" type="submit">Guardar</button>
                 <a href="{{ $s ? route('prolongacion.show', $s->id) : route('prolongacion.index') }}" class="btn btn-secondary">Cancelar</a>
