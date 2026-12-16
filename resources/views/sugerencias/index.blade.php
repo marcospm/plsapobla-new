@@ -18,9 +18,9 @@
 @section('content')
 <div class="container">
     <div class="d-flex gap-2 mb-3 page-actions" style="flex-wrap:wrap">
-        @if ($buzon)<a href="{{ route('sugerencias.index', ['vista' => 'recibidas']) }}" class="btn btn-sm {{ $vista === 'recibidas' ? 'btn-primary' : 'btn-secondary' }}">Recibidas{{ $sinLeer ? " ({$sinLeer})" : '' }}</a>@endif
         <a href="{{ route('sugerencias.index', ['vista' => 'enviadas']) }}" class="btn btn-sm {{ $vista === 'enviadas' ? 'btn-primary' : 'btn-secondary' }}">Enviadas</a>
         <a href="{{ route('sugerencias.index', ['vista' => 'nueva']) }}" class="btn btn-sm {{ $vista === 'nueva' ? 'btn-primary' : 'btn-secondary' }}">Nueva sugerencia</a>
+        @if ($buzon)<a href="{{ route('sugerencias.index', ['vista' => 'recibidas']) }}" class="btn btn-sm btn-gestion {{ $vista === 'recibidas' ? 'btn-gestion-activo' : '' }}" title="Solo quien recibe el buzón">Recibidas{{ $sinLeer ? " ({$sinLeer})" : '' }}</a>@endif
         <a href="{{ route('dashboard') }}" class="btn btn-sm btn-volver">← Volver</a>
     </div>
 

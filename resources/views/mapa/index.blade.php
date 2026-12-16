@@ -14,6 +14,7 @@
         <div class="d-flex gap-2" style="flex-wrap:wrap">
             <a href="{{ route('mapa.create') }}" class="btn btn-primary">Nuevo apunte</a>
             <a href="{{ route('mapa.tipos') }}" class="btn btn-secondary">Gestionar tipos</a>
+            <a href="{{ route('dashboard') }}" class="btn btn-volver">← Volver</a>
         </div>
     </div>
 

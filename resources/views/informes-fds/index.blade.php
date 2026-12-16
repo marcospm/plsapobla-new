@@ -13,6 +13,7 @@
         <div class="d-flex gap-2" style="flex-wrap:wrap">
             <a href="{{ route('informes-fds.create') }}" class="btn btn-primary">Nuevo informe</a>
             <a href="{{ route('hojas-servicio.index') }}" class="btn btn-secondary">Hojas de servicio</a>
+            <a href="{{ route('dashboard') }}" class="btn btn-volver">← Volver</a>
         </div>
     </div>
     <div class="card"><div class="card-body">

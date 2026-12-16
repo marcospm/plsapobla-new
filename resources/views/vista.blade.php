@@ -20,7 +20,7 @@
         <div class="cuadrante-mensual-actions d-flex gap-2 no-print">
             <a href="{{ route('vista', ['mes' => $vista['prevMonth']]) }}" class="btn btn-secondary" aria-label="Mes anterior">←</a>
             <a href="{{ route('vista', ['mes' => $vista['nextMonth']]) }}" class="btn btn-secondary" aria-label="Mes siguiente">→</a>
-            <a href="{{ route('login') }}" class="btn btn-secondary">Gestión (login)</a>
+            @auth<a href="{{ route('dashboard') }}" class="btn btn-secondary">Ir a la app</a>@else<a href="{{ route('login') }}" class="btn btn-secondary">Entrar en la app</a>@endauth
             <button type="button" class="btn btn-primary" onclick="window.print()">Imprimir / PDF</button>
         </div>
     </div>

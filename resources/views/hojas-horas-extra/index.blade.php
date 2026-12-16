@@ -10,8 +10,9 @@
             <p class="text-muted">Una hoja por cada turno extra que tienes asignado. Al enviarla queda en PDF para quien crea los turnos extra.</p>
         </div>
         <div class="d-flex gap-2" style="flex-wrap:wrap">
-            @if ($gestor)<a href="{{ route('hojas.pendientes') }}" class="btn btn-gestion" title="Solo quien procesa las hojas">Hojas enviadas{{ $pendientes ? " ({$pendientes})" : '' }}</a>@endif
             <a href="{{ route('turnos-extra.index') }}" class="btn btn-secondary">Turnos extra</a>
+            @if ($gestor)<a href="{{ route('hojas.pendientes') }}" class="btn btn-gestion" title="Solo quien procesa las hojas">Hojas enviadas{{ $pendientes ? " ({$pendientes})" : '' }}</a>@endif
+            <a href="{{ route('dashboard') }}" class="btn btn-volver">← Volver</a>
         </div>
     </div>
     <div class="card"><div class="card-body">
