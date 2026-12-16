@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Policia;
+use App\Services\CuadranteAdminService;
 use App\Support\AppState;
 use App\Support\Avisos;
 use App\Support\ComoUsuario;
@@ -137,6 +138,9 @@ class ConfiguracionController extends Controller
                 $grupos[$grupo][$id] = [$label, $solo];
             }
         }
+        // Suma sencilla para confirmar «Restablecer para pruebas»: el servidor guarda el resultado y lo comprueba.
+        $suma = [random_int(2, 9), random_int(2, 9)];
+        session(['restablecer_suma' => $suma[0] + $suma[1]]);
 
         return view('configuraciones.index', [
             'r' => $r, 'leer' => fn ($ruta, $def = null) => self::leer($r, $ruta, $def), 'agentes' => $agentes, 'todos' => $todos, 'tg' => $reglas->telegram(),
@@ -148,7 +152,7 @@ class ConfiguracionController extends Controller
                 'cambiado' => trim((string) ($r['telegram']['plantillas'][$k] ?? '')) !== ''])->groupBy('grupo', true),
             'apDistinto' => $agentes->filter(fn ($p) => $p->dias_ap_defecto !== null),
             'vacDistinto' => $agentes->filter(fn ($p) => $p->dias_por_bloque !== null || $p->bloques_anuales_defecto !== null),
-            'reglas' => $reglas, 'articulos' => ['vestuario' => self::articulos($r, 'vestuario'), 'armamento' => self::articulos($r, 'armamento')],
+            'reglas' => $reglas, 'suma' => $suma, 'articulos' => ['vestuario' => self::articulos($r, 'vestuario'), 'armamento' => self::articulos($r, 'armamento')],
             'conTelegram' => $agentes->filter(fn ($p) => Reglas::chatId($p->telegram_chat_id)),
             'responsables' => collect(['vestuario' => 'ROLE_RESPONSABLE_VESTUARIO', 'armamento' => 'ROLE_RESPONSABLE_ARMAMENTO'])->map(function ($rol, $tipo) use ($r, $todos) {
                 // Como idsResponsableMaterial: la lista de Configuraciones o, si está vacía, quien tenga el rol.
@@ -357,6 +361,25 @@ class ConfiguracionController extends Controller
                 }
             }
         });
+    }
+
+    /**
+     * Restablecer para pruebas: el cuadrante vuelve a como se generó, sin cambios de turno, bajas, vacaciones, AP,
+     * compensaciones, turnos extra ni ajustes a mano. Hay que responder la suma que se enseñó al abrir Configuraciones.
+     */
+    public function restablecer(Request $request, CuadranteAdminService $cuadrantes)
+    {
+        $volver = redirect()->to(route('configuraciones').'#cfg-pruebas');
+        $esperada = $request->session()->pull('restablecer_suma');
+        $respuesta = trim((string) $request->input('suma'));
+        if ($esperada === null || $respuesta === '' || ! ctype_digit($respuesta) || (int) $respuesta !== (int) $esperada) {
+            return $volver->withErrors(['restablecer' => 'La suma no es correcta: no se ha restablecido nada. Prueba otra vez con la nueva suma.']);
+        }
+        $n = $cuadrantes->restablecerParaPruebas($request->user());
+        $borrado = collect($n)->except(['cuadrantes', 'dias'])->filter()->map(fn ($v, $k) => "{$v} {$k}")->implode(', ');
+
+        return $volver->with('status', "Cuadrante restablecido: {$n['cuadrantes']} cuadrantes rehechos desde el ciclo."
+            .($borrado !== '' ? " Borrado: {$borrado}." : ' No había cambios que borrar.'));
     }
 
     /** Registra (o da de baja) el webhook para que funcionen los botones de Telegram. */

@@ -12,6 +12,7 @@ use App\Support\Reglas;
 use DateTimeImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Cuadrantes (cuadranteService.js + ajusteManualService.js), solo administrador:
@@ -270,6 +271,87 @@ class CuadranteAdminService
             "Eliminar cuadrante de {$etq} · ".count($pids).' agentes', "Días borrados: {$dias}. Las solicitudes no se han modificado.");
 
         return ['agentes' => count($pids), 'dias' => $dias];
+    }
+
+    /**
+     * Restablecer para pruebas (Configuraciones): el cuadrante vuelve al ciclo tal como se generó y se borran todos los
+     * cambios de turno, bajas, vacaciones, AP, compensaciones, turnos extra (Sa Pobla y otro municipio, con apuntados,
+     * orden de preferencia y hojas de horas extra) y los ajustes a mano. Agentes, grupos y configuración no se tocan.
+     * La fase de cada cuadrante se deduce de sus propios días: la del ciclo con la que más coinciden.
+     *
+     * @return array<string, int> lo borrado o rehecho, por concepto
+     */
+    public function restablecerParaPruebas(Policia $u): array
+    {
+        $this->assertAdmin($u);
+        $n = [];
+        ComoUsuario::run($u, function () use (&$n) {
+            Bloqueo::tomar('cuadrante-generar');
+
+            $n['cuadrantes'] = 0;
+            $n['dias'] = 0;
+            $id = $this->ausencias->siguienteId('app_cuadrante_dias', 'cuadranteDias');
+            foreach (DB::table('app_cuadrantes')->orderBy('id')->get() as $c) {
+                $ini = substr((string) $c->fecha_inicio, 0, 10);
+                $fin = substr((string) $c->fecha_fin, 0, 10);
+                $fase = self::faseDeSusDias((int) $c->id, $ini, (int) $c->fase_offset);
+                DB::table('app_cuadrante_dias')->where('cuadrante_id', $c->id)->delete();
+                $filas = [];
+                $d = new DateTimeImmutable($ini);
+                for ($i = 0; $d->format('Y-m-d') <= $fin; $i++, $d = $d->modify('+1 day')) {
+                    [$tipo, $turno] = self::CICLO[($i + $fase) % 6];
+                    $filas[] = ['id' => $id++, 'cuadrante_id' => $c->id, 'fecha' => $d->format('Y-m-d'), 'tipo' => $tipo, 'turno' => $turno, 'actualizado_en' => now()];
+                }
+                foreach (array_chunk($filas, 500) as $lote) {
+                    DB::table('app_cuadrante_dias')->insert($lote);
+                }
+                DB::table('app_cuadrantes')->where('id', $c->id)->update(['fase_offset' => $fase]);
+                $n['cuadrantes']++;
+                $n['dias'] += count($filas);
+            }
+            $n['cambios de turno'] = DB::table('app_solicitudes_cambio')->delete();
+            $n['bajas'] = DB::table('app_solicitudes_baja')->delete();
+            $n['vacaciones'] = DB::table('app_solicitudes_vacaciones')->delete();
+            $n['AP'] = DB::table('app_solicitudes_ap')->delete();
+            $n['compensaciones'] = DB::table('app_solicitudes_compensacion')->delete();
+            $n['hojas de horas extra'] = DB::table('app_hojas_horas_extra')->whereIn('origen', ['local', 'municipal'])->delete();
+            $n['preferencias de turnos extra'] = DB::table(RepartoExtraService::PREFERENCIAS)->delete();
+            $n['plazas de turnos extra'] = DB::table(TurnoExtraService::TABLA)->delete();
+            $n['apuntados a otro municipio'] = DB::table('turnos_municipales_inscripciones')->delete();
+            $n['turnos de otro municipio'] = DB::table('turnos_municipales')->delete();
+
+        });
+        $this->state->actualizar($u, function (array &$pl) use (&$n) {
+            $n['ajustes a mano'] = count($pl['meta']['ajustesManuales'] ?? []);
+            $pl['meta']['ajustesManuales'] = [];
+            $pl['meta']['cuadranteUpdatedAt'] = date(DATE_ATOM);
+        });
+        $detalle = collect($n)->map(fn ($v, $k) => "{$k}: {$v}")->implode(', ');
+        Log::info('Restablecer para pruebas', $n + ['por' => $u->id]);
+        $this->auditar($u, 'restablecer_pruebas', null, null, 'Restablecer el cuadrante para pruebas', $detalle.'.');
+
+        return $n;
+    }
+
+    /** Fase del ciclo con la que más coinciden los días de trabajo y libres que tiene el cuadrante (sin días, la guardada). */
+    private static function faseDeSusDias(int $cuadranteId, string $ini, int $porDefecto): int
+    {
+        $base = new DateTimeImmutable($ini);
+        $votos = array_fill(0, 6, 0);
+        foreach (DB::table('app_cuadrante_dias')->where('cuadrante_id', $cuadranteId)->whereIn('tipo', ['trabajo', 'libre'])->get(['fecha', 'tipo', 'turno']) as $d) {
+            $i = (int) $base->diff(new DateTimeImmutable(substr((string) $d->fecha, 0, 10)))->format('%r%a');
+            foreach (array_keys($votos) as $fase) {
+                [$tipo, $turno] = self::CICLO[((($i + $fase) % 6) + 6) % 6];
+                if ($d->tipo === $tipo && ($tipo === 'libre' || $d->turno === $turno)) {
+                    $votos[$fase]++;
+                }
+            }
+        }
+        if (max($votos) === 0) {
+            return (($porDefecto % 6) + 6) % 6;
+        }
+
+        return (int) array_search(max($votos), $votos, true);
     }
 
     private function auditar(Policia $u, string $accion, ?int $objId, ?string $objLabel, string $resumen, string $detalle): void

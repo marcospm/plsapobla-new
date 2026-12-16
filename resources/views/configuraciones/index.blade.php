@@ -23,6 +23,7 @@
         'responsables' => ['Responsables', 'Quién gestiona y quién recibe'],
         'material' => ['Vestuario y armamento', 'Artículos y responsables'],
         'telegram' => ['Telegram', 'Avisos y modo prueba'],
+        'pruebas' => ['Pruebas', 'Restablecer el cuadrante'],
     ];
 @endphp
 
@@ -492,6 +493,35 @@
                         </div>
                     </div>
                 </section>
+
+                {{-- ============ PRUEBAS ============ --}}
+                <section class="cfg-panel" id="cfg-pruebas" data-cfg-panel="pruebas" role="tabpanel">
+                    <h2 class="cfg-panel-titulo">Pruebas</h2>
+
+                    <div class="card cfg-card cfg-restablecer" data-cfg-card>
+                        <div class="card-body">
+                            <h3 class="cfg-card-titulo">Restablecer el cuadrante</h3>
+                            <p class="form-help">Deja el cuadrante como se generó, con el ciclo Día → Noche → 4 libres de cada grupo, para poder hacer pruebas desde cero.</p>
+                            <ul class="form-help" style="margin:0 0 0.75rem 1.1rem">
+                                <li><strong>Se borran:</strong> cambios de turno, bajas, vacaciones, AP, compensaciones, turnos extra (Sa Pobla y otro municipio, con apuntados, orden de preferencia y hojas de horas extra) y los ajustes a mano del cuadrante.</li>
+                                <li><strong>No se tocan:</strong> policías, grupos, esta configuración, prolongaciones, turnos específicos, hojas de servicio, órdenes ni avisos.</li>
+                            </ul>
+                            @error('restablecer')<div class="alert alert-danger" role="alert">{{ $message }}</div>@enderror
+                            <button type="button" class="btn btn-outline-danger" id="btn-restablecer" aria-expanded="false" aria-controls="restablecer-confirmar">Restablecer el cuadrante…</button>
+                            <div id="restablecer-confirmar" class="cfg-restablecer-confirmar" style="margin-top:0.85rem" @unless ($errors->has('restablecer')) hidden @endunless>
+                                <p style="margin:0 0 0.5rem"><strong>No se puede deshacer.</strong> Para confirmarlo, resuelve esta suma:</p>
+                                <div class="d-flex gap-2" style="flex-wrap:wrap;align-items:flex-end">
+                                    <div class="form-group" style="margin:0">
+                                        <label class="form-label" for="restablecer-suma">¿Cuánto es {{ $suma[0] }} + {{ $suma[1] }}?</label>
+                                        <input class="form-control" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" id="restablecer-suma" name="suma" form="form-restablecer" autocomplete="off" required style="max-width:8rem">
+                                    </div>
+                                    <button type="submit" class="btn btn-danger" form="form-restablecer">Restablecer ahora</button>
+                                    <button type="button" class="btn btn-volver" id="btn-restablecer-cancelar">Cancelar</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
             </div>
         </div>
 
@@ -506,6 +536,7 @@
     <form method="POST" action="{{ route('configuraciones.probarTelegram') }}" id="form-tg-grupo">@csrf</form>
     <form method="POST" action="{{ route('configuraciones.webhookTelegram') }}" id="form-tg-webhook">@csrf</form>
     <form method="POST" action="{{ route('configuraciones.probarTelegram') }}" id="form-tg-chat">@csrf<input type="hidden" name="chat" id="tg-chat-probar"></form>
+    <form method="POST" action="{{ route('configuraciones.restablecer') }}" id="form-restablecer">@csrf</form>
 </div>
 @endsection
 
@@ -573,6 +604,20 @@
     var estado = document.getElementById('cfg-estado');
     form.addEventListener('input', function () { estado.textContent = 'Cambios sin guardar'; estado.classList.add('is-sucio'); });
     form.addEventListener('change', function (e) { if (e.target !== buscar && !e.target.classList.contains('cfg-list-filter')) { estado.textContent = 'Cambios sin guardar'; estado.classList.add('is-sucio'); } });
+
+    // Restablecer para pruebas: el botón enseña la suma; escribirla no cuenta como «cambios sin guardar».
+    var rConf = document.getElementById('restablecer-confirmar'), rBtn = document.getElementById('btn-restablecer');
+    rBtn.addEventListener('click', function () {
+        rConf.hidden = false; rBtn.setAttribute('aria-expanded', 'true');
+        document.getElementById('restablecer-suma').focus();
+    });
+    document.getElementById('btn-restablecer-cancelar').addEventListener('click', function () {
+        rConf.hidden = true; rBtn.setAttribute('aria-expanded', 'false'); document.getElementById('restablecer-suma').value = '';
+    });
+    ['input', 'change'].forEach(function (ev) { rConf.addEventListener(ev, function (e) { e.stopPropagation(); }); });
+    document.getElementById('restablecer-suma').addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); document.getElementById('form-restablecer').requestSubmit(); }
+    });
 
     // Total de vacaciones
     var b = document.getElementById('vac-bloques'), d = document.getElementById('vac-dias'), t = document.getElementById('vac-total');

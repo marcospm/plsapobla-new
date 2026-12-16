@@ -324,6 +324,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/configuracion-web', [WebController::class, 'update'])->middleware('pin.config')->name('web.update');
         Route::post('/configuraciones', [ConfiguracionController::class, 'guardar'])->middleware('pin.config')->name('configuraciones.guardar');
         Route::post('/configuraciones/probar-telegram', [ConfiguracionController::class, 'probarTelegram'])->middleware(['throttle:5,1', 'pin.config'])->name('configuraciones.probarTelegram');
+        Route::post('/configuraciones/restablecer', [ConfiguracionController::class, 'restablecer'])->middleware(['throttle:5,1', 'pin.config'])->name('configuraciones.restablecer');
         Route::post('/configuraciones/webhook-telegram', [ConfiguracionController::class, 'webhookTelegram'])->middleware(['throttle:10,1', 'pin.config'])->name('configuraciones.webhookTelegram');
     });
 
