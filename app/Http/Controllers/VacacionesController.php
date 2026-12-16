@@ -144,7 +144,7 @@ class VacacionesController extends AusenciaController
         }
 
         return redirect()->route('vacaciones.planificacion', ['anio' => $s->anio])
-            ->with('status', 'Vacaciones introducidas. Quedan pendientes hasta comprobar reglas y prioridades.')
+            ->with('status', $s->estado === 'aprobada' ? 'Vacaciones introducidas, aprobadas y aplicadas en el cuadrante. Se ha avisado al agente.' : 'Vacaciones introducidas. Las tuyas quedan pendientes de que las apruebe otro.')
             ->withInput($request->only('policia_id'));
     }
 

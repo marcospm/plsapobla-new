@@ -11,9 +11,9 @@
     <div class="d-flex justify-content-between mb-4 page-actions">
         <div>
             <h1>Planificar vacaciones {{ $anio }}</h1>
-            <p class="text-muted">Introduce las vacaciones de cada agente en su nombre. Cuando estén todas, pulsa «Comprobar reglas y prioridades»:
-                se revisan contra las reglas de vacaciones de Configuraciones en orden de prioridad (fecha de antigüedad; sin fecha o si empatan, número de agente más bajo)
-                y se resuelven una a una. Al rechazar una, el agente recibe el aviso para introducir otras fechas.</p>
+            <p class="text-muted">Las vacaciones que introduces en nombre de un agente quedan aprobadas y aplicadas al guardarlas. Las que piden los agentes quedan pendientes: pulsa «Comprobar reglas y prioridades»
+                y se revisan contra las reglas de vacaciones de Configuraciones en orden de prioridad (fecha de antigüedad; sin fecha o si empatan, número de agente más bajo)
+                para resolverlas una a una. Al rechazar una, el agente recibe el aviso para introducir otras fechas.</p>
         </div>
         <div class="d-flex gap-2" style="flex-wrap:wrap">
             <a href="{{ route('vacaciones.planificacion', ['anio' => $anio - 1]) }}" class="btn btn-secondary">← {{ $anio - 1 }}</a>
@@ -45,7 +45,7 @@
             </div>
             <button class="btn btn-primary" type="submit">Introducir</button>
         </form>
-        <p class="form-help" style="margin:0.5rem 0 0">Al introducirlas solo se mira lo del propio agente (cuadrante, días que le quedan y que no se solapen con otras suyas). El máximo por grupo se revisa al comprobar.</p>
+        <p class="form-help" style="margin:0.5rem 0 0">Quedan aprobadas al momento y se avisa al agente. Antes se comprueban las reglas: cuadrante, días que le quedan, que no se solapen con otras suyas y el máximo por grupo (contando las ya aprobadas). Si no caben, no se guardan.</p>
     </div></div>
 
     <div class="card"><div class="card-body">

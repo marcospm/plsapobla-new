@@ -6,8 +6,8 @@ use App\Services\VacacionesService;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Planificar las vacaciones de todos: el admin (o un responsable del cuadrante) las introduce en nombre
- * de cada agente, las comprueba contra las reglas por orden de prioridad y las resuelve una a una.
+ * Planificar las vacaciones de todos: lo que el admin (o un responsable del cuadrante) introduce en nombre de un agente
+ * queda aprobado si cumple las reglas; lo que piden los agentes se comprueba por orden de prioridad y se resuelve una a una.
  *
  * Grupo 2 = ids 5, 6, 7 (Nº 104, 105, 106), con máximo 2 por grupo. Antigüedad: 7 la más antigua,
  * después 5; 6 no tiene fecha y va detrás.
@@ -35,7 +35,7 @@ class PlanificacionVacacionesTest extends E2ETestCase
         $this->fail('Sin día de trabajo del agente {$pid} fuera de enero');
     }
 
-    private function solicitud(int $agente, string $fecha): object
+    private function solicitud(int $agente, string $fecha): ?object
     {
         return DB::table(VacacionesService::TABLA)->where('solicitante_id', $agente)->where('fecha_inicio', $fecha)->orderByDesc('id')->first();
     }
@@ -56,64 +56,57 @@ class PlanificacionVacacionesTest extends E2ETestCase
         $this->puedeVer(1, '/vacaciones')->assertSee('Planificar vacaciones de todos');
         $this->como(3)->get('/vacaciones')->assertDontSee('Planificar vacaciones de todos');
 
-        // El admin introduce las tres el mismo día, aunque el grupo solo admite 2: se decidirá por prioridad.
-        foreach ([6, 5, 7] as $pid) {
+        // Introducidas por el admin en nombre de cada agente: aprobadas y aplicadas al guardarlas, con el aviso al agente.
+        foreach ([6, 5] as $pid) {
             $this->ok(1, self::URL, ['policia_id' => $pid, 'fecha_inicio' => $f, 'fecha_fin' => $f]);
+            $this->assertSame('aprobada', $this->solicitud($pid, $f)->estado);
+            $this->assertSame('vacaciones', explode(':', $this->tiposDia($pid, $f)[0])[0]);
+            $this->assertTrue(DB::table('app_notificaciones')->where('user_id', $pid)->where('message', 'like', '%han sido aprobadas%')->exists(), "El agente {$pid} debía recibir el aviso");
         }
-        foreach ([5, 6, 7] as $pid) {
-            $s = $this->solicitud($pid, $f);
-            $this->assertSame('pendiente_aprobacion', $s->estado);
-            $this->assertTrue(DB::table('app_notificaciones')->where('user_id', $pid)->where('message', 'like', '%introducido en tu nombre%')->exists(), "El agente {$pid} debía recibir el aviso");
-        }
+        // La tercera no cabe (máximo 2 por grupo): no se guarda y se dice por qué.
+        $this->assertStringContainsString('grupo 2', $this->rechazado(1, self::URL, ['policia_id' => 7, 'fecha_inicio' => $f, 'fecha_fin' => $f]));
+        $this->assertNull($this->solicitud(7, $f));
         $this->assertStringContainsString('solapan', $this->rechazado(1, self::URL, ['policia_id' => 6, 'fecha_inicio' => $f, 'fecha_fin' => $f]));
         $this->assertStringContainsString('pasadas', $this->rechazado(1, self::URL, ['policia_id' => 6, 'fecha_inicio' => $this->dia(-2), 'fecha_fin' => $this->dia(-2)]));
         // La cuenta técnica «admin» no es un agente: ni sale en la lista ni se le pueden poner vacaciones.
         $this->assertStringContainsString('no encontrado', $this->rechazado(1, self::URL, ['policia_id' => 1, 'fecha_inicio' => $f, 'fecha_fin' => $f]));
         $this->assertStringNotContainsString('<option value="1"', $this->como(1)->get(self::URL)->getContent());
+        $this->assertSame([], app(VacacionesService::class)->planificar($anio, true), 'Las introducidas por el admin no quedan pendientes');
 
-        // Sin comprobar: lista en orden de prioridad. Al comprobar: propuesta con el motivo.
-        $this->puedeVer(1, self::URL."?anio={$anio}")->assertSeeInOrder(['Nº 106', 'Nº 104', 'Nº 105'])->assertDontSee('No cabe');
-        $this->puedeVer(1, self::URL."?anio={$anio}&comprobar=1")
-            ->assertSeeInOrder(['Nº 106', 'Cabe: aceptar', 'Nº 104', 'Cabe: aceptar', 'Nº 105', 'No cabe: rechazar', 'En el grupo 2 ya hay 2']);
-        $propuesta = app(VacacionesService::class)->planificar($anio, true);
-        $this->assertSame([7, 5, 6], array_map(fn ($r) => (int) $r['s']->solicitante_id, $propuesta));
-        $this->assertSame([true, true, false], array_column($propuesta, 'cabe'));
-
-        // Se resuelven en ese orden: las dos primeras se aceptan; la tercera no cabe al aprobar y se rechaza.
-        $v7 = $this->solicitud(7, $f);
-        $v5 = $this->solicitud(5, $f);
-        $v6 = $this->solicitud(6, $f);
-        $this->ok(1, self::URL."/{$v7->id}/aprobar");
-        $this->ok(1, self::URL."/{$v5->id}/aprobar");
-        $this->assertSame('aprobada', $this->solicitud(5, $f)->estado);
-        $this->assertStringContainsString('grupo 2', $this->rechazado(1, self::URL."/{$v6->id}/aprobar"));
-        $this->assertStringContainsString('motivo', $this->rechazado(1, self::URL."/{$v6->id}/rechazar", ['motivo' => '']));
-        $this->ok(1, self::URL."/{$v6->id}/rechazar", ['motivo' => 'En el grupo 2 ya hay 2 agentes de vacaciones.']);
-        $this->assertSame('rechazada', $this->solicitud(6, $f)->estado);
-        $this->assertTrue(DB::table('app_notificaciones')->where('user_id', 6)->where('message', 'like', '%rechazada%volver a solicitarlas%')->exists());
-        $this->assertSame([], app(VacacionesService::class)->planificar($anio, true));
-
-        // El agente vuelve a introducirlas con otra fecha y se vuelven a validar.
+        // Las que pide el agente sí quedan pendientes y se resuelven por prioridad.
         $f2 = $this->diaFueraDeEnero(5, 3);
+        $this->ok(7, '/vacaciones', ['fecha_inicio' => $f2, 'fecha_fin' => $f2]);
         $this->ok(6, '/vacaciones', ['fecha_inicio' => $f2, 'fecha_fin' => $f2]);
-        $nueva = $this->solicitud(6, $f2);
-        $this->assertSame('pendiente_aprobacion', $nueva->estado);
-        $propuesta = app(VacacionesService::class)->planificar((int) $nueva->anio, true);
-        $this->assertSame([[(int) $nueva->id, true]], array_map(fn ($r) => [(int) $r['s']->id, $r['cabe']], $propuesta));
+        $v7 = $this->solicitud(7, $f2);
+        $v6 = $this->solicitud(6, $f2);
+        $this->assertSame('pendiente_aprobacion', $v6->estado);
+        $this->puedeVer(1, self::URL."?anio={$v6->anio}")->assertSeeInOrder(['Nº 106', 'Nº 105'])->assertDontSee('No cabe');
+        $propuesta = app(VacacionesService::class)->planificar((int) $v6->anio, true);
+        $this->assertSame([[(int) $v7->id, true], [(int) $v6->id, true]], array_map(fn ($r) => [(int) $r['s']->id, $r['cabe']], $propuesta));
+        $this->ok(1, self::URL."/{$v7->id}/aprobar");
+        $this->assertStringContainsString('motivo', $this->rechazado(1, self::URL."/{$v6->id}/rechazar", ['motivo' => '']));
+        $this->ok(1, self::URL."/{$v6->id}/rechazar", ['motivo' => 'Prefiero otra fecha para el grupo.']);
+        $this->assertSame('rechazada', $this->solicitud(6, $f2)->estado);
+        $this->assertTrue(DB::table('app_notificaciones')->where('user_id', 6)->where('message', 'like', '%rechazada%volver a solicitarlas%')->exists());
 
-        // Un «Responsable del cuadrante» de Configuraciones también planifica y resuelve (aunque 6 no dependa de él).
+        // Un «Responsable del cuadrante» de Configuraciones también las introduce aprobadas y resuelve las pendientes.
         $this->guardarReglas(['cuadrante' => ['ajustadoresIds' => [3]]]);
+        $f4 = $this->diaFueraDeEnero(5, 6);
+        $this->ok(6, '/vacaciones', ['fecha_inicio' => $f4, 'fecha_fin' => $f4]);
+        $nueva = $this->solicitud(6, $f4);
         $this->puedeVer(3, self::URL."?anio={$nueva->anio}&comprobar=1")->assertSee('Comprobar reglas y prioridades');
         $this->puedeVer(3, "/vacaciones/{$nueva->id}");
         $this->ok(3, self::URL."/{$nueva->id}/aprobar");
-        $this->assertSame('aprobada', $this->solicitud(6, $f2)->estado);
-        $this->assertSame(['vacaciones:'.explode(':', $this->tiposDia(5, $f2)[0])[1]], $this->tiposDia(6, $f2));
-        // Sus propias vacaciones no se las aprueba.
+        $this->assertSame('aprobada', $this->solicitud(6, $f4)->estado);
+        $f5 = $this->diaFueraDeEnero(5, 9);
+        $this->ok(3, self::URL, ['policia_id' => 7, 'fecha_inicio' => $f5, 'fecha_fin' => $f5]);
+        $this->assertSame('aprobada', $this->solicitud(7, $f5)->estado);
+        // Las suyas propias quedan pendientes y no se las aprueba él.
         $f3 = $this->diaFueraDeEnero(3, 2);
-        $this->ok(1, self::URL, ['policia_id' => 3, 'fecha_inicio' => $f3, 'fecha_fin' => $f3]);
+        $this->ok(3, self::URL, ['policia_id' => 3, 'fecha_inicio' => $f3, 'fecha_fin' => $f3]);
+        $this->assertSame('pendiente_aprobacion', $this->solicitud(3, $f3)->estado);
         $this->rechazado(3, self::URL.'/'.$this->solicitud(3, $f3)->id.'/aprobar');
         $this->guardarReglas(['cuadrante' => ['ajustadoresIds' => null]]);
-
         $this->assertSame([], $this->erroresDelLog());
     }
 }

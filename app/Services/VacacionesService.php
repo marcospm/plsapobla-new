@@ -393,9 +393,9 @@ class VacacionesService extends AusenciaService
     }
 
     /**
-     * El admin o un responsable del cuadrante introduce las vacaciones de un agente en su nombre.
-     * Solo se mira lo del propio agente (cuadrante, cuota, solapes): los cupos de grupo
-     * se revisan después con «Comprobar reglas y prioridades». Queda pendiente.
+     * El admin o un responsable del cuadrante introduce las vacaciones de un agente en su nombre: quedan aprobadas y aplicadas
+     * en el cuadrante al guardarlas, si cumplen todas las reglas (también el máximo por grupo); si no, no se guardan.
+     * Las suyas propias van como cualquier solicitud y esperan a que las apruebe otro.
      */
     public function crearEnNombreDe(Policia $autor, int $agenteId, string $ini, string $fin): object
     {
@@ -407,10 +407,18 @@ class VacacionesService extends AusenciaService
             ->where(fn ($q) => $q->whereNull('activo')->orWhere('activo', true))
             ->whereRaw("lower(coalesce(username,'')) <> 'admin'")->first()
             ?? throw new ErrorNegocio('Agente no encontrado o inactivo.');
+        if ((int) $agente->id === (int) $autor->id) {
+            return $this->crear($autor, $ini, $fin);
+        }
         $num = $agente->numero_interno ?: $agente->username;
         $p = $this->resolverPeriodo($ini, $fin);
         if ($p['inicio'] < Fechas::hoy()) {
             throw new ErrorNegocio('No se pueden introducir vacaciones para fechas pasadas.');
+        }
+        $solapa = DB::table(self::TABLA)->where('solicitante_id', $agente->id)->whereIn('estado', Ausencias::ACTIVOS)
+            ->where('fecha_inicio', '<=', $p['fin'])->where('fecha_fin', '>=', $p['inicio'])->exists();
+        if ($solapa) {
+            throw new ErrorNegocio("Nº {$num} ya tiene vacaciones que solapan con esas fechas.");
         }
         try {
             $servicios = $this->contarServicios((int) $agente->id, $p['inicio'], $p['fin']);
@@ -423,22 +431,17 @@ class VacacionesService extends AusenciaService
         if ($usados + $servicios > $max) {
             throw new ErrorNegocio("A Nº {$num} no le quedan días suficientes para {$p['anio']} (quedan ".max(0, $max - $usados)." de {$max}; se introducen {$servicios}).");
         }
-        $solapa = DB::table(self::TABLA)->where('solicitante_id', $agente->id)->whereIn('estado', Ausencias::ACTIVOS)
-            ->where('fecha_inicio', '<=', $p['fin'])->where('fecha_fin', '>=', $p['inicio'])->exists();
-        if ($solapa) {
-            throw new ErrorNegocio("Nº {$num} ya tiene vacaciones que solapan con esas fechas.");
-        }
         $this->ausencias->assertSinConflictos('vacaciones', (int) $agente->id, $p['inicio'], $p['fin']);
 
-        $id = $this->insertar($agente, [
-            'anio' => $p['anio'], 'mes' => $p['mes'], 'decena' => null,
-            'fecha_inicio' => $p['inicio'], 'fecha_fin' => $p['fin'], 'dias_bloque' => $servicios,
-        ]);
-        $s = $this->find($id);
-        $dias = "{$servicios} día".($servicios === 1 ? '' : 's');
-        $this->avisos->campana((int) $agente->id, 'info', 'Se han introducido en tu nombre tus vacaciones '.$this->textoPeriodo($s)." ({$dias}). Quedan pendientes hasta que se revisen por prioridad.", "/vacaciones/{$id}", 'vacaciones');
+        // Aprobadas al guardarlas (el aviso de aprobadas le llega al agente); si no caben, no se guarda nada.
+        return DB::transaction(function () use ($autor, $agente, $p, $servicios) {
+            $id = $this->insertar($agente, [
+                'anio' => $p['anio'], 'mes' => $p['mes'], 'decena' => null,
+                'fecha_inicio' => $p['inicio'], 'fecha_fin' => $p['fin'], 'dias_bloque' => $servicios,
+            ]);
 
-        return $s;
+            return $this->aprobar($autor, $id);
+        });
     }
 
     public function crear(Policia $user, string $ini, string $fin): object
