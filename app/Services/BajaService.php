@@ -76,6 +76,65 @@ class BajaService extends AusenciaService
         return $this->find($id);
     }
 
+    /** Registrar bajas de otros agentes (quedan aprobadas al guardarlas): el admin y los «Responsables del cuadrante». */
+    public static function puedeRegistrarDeOtros(?Policia $user): bool
+    {
+        return CuadranteAdminService::puedeAjustar($user);
+    }
+
+    public function puedeVer(Policia $user, int $solicitanteId): bool
+    {
+        return parent::puedeVer($user, $solicitanteId) || self::puedeRegistrarDeOtros($user);
+    }
+
+    /** Quien puede registrar bajas de otros también resuelve las que piden los demás (nunca la suya). */
+    public function puedeAprobar(object $s, Policia $user): bool
+    {
+        return parent::puedeAprobar($s, $user)
+            || ($s->estado === 'pendiente_aprobacion' && (int) $s->solicitante_id !== (int) $user->id && self::puedeRegistrarDeOtros($user));
+    }
+
+    /**
+     * El admin o un responsable del cuadrante registra la baja de otro agente: queda aprobada y aplicada
+     * al momento (cuadrante, Art. 10, 23 y 25) y se avisa al agente. No hay aviso de «pendiente de aprobar».
+     * Si no se puede aplicar, no se guarda nada.
+     */
+    public function registrarDeOtro(Policia $autor, int $agenteId, string $ini, string $fin, string $motivo): object
+    {
+        if (! self::puedeRegistrarDeOtros($autor)) {
+            throw new ErrorNegocio('Solo el administrador o un responsable del cuadrante puede registrar bajas de otros agentes.');
+        }
+        if ($agenteId === (int) $autor->id) {
+            return $this->crear($autor, $ini, $fin, $motivo);
+        }
+        $agente = Policia::query()->whereKey($agenteId)
+            ->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))
+            ->where(fn ($q) => $q->whereNull('activo')->orWhere('activo', true))
+            ->whereRaw("lower(coalesce(username,'')) <> 'admin'")->first()
+            ?? throw new ErrorNegocio('Agente no encontrado o inactivo.');
+        $num = $agente->numero_interno ?: $agente->username;
+
+        $this->validarDatos($ini, $fin, $motivo);
+        if ($ini < Fechas::hoy()) {
+            throw new ErrorNegocio('No se pueden registrar bajas para fechas pasadas.');
+        }
+        $solapa = DB::table(self::TABLA)->where('solicitante_id', $agente->id)->whereIn('estado', Ausencias::ACTIVOS)
+            ->where('fecha_inicio', '<=', $fin)->where('fecha_fin', '>=', $ini)->exists();
+        if ($solapa) {
+            throw new ErrorNegocio("Nº {$num} ya tiene una baja que solapa con esas fechas.");
+        }
+        if (! $this->diasTrabajoEnRango((int) $agente->id, $ini, $fin)) {
+            throw new ErrorNegocio("Nº {$num} no tiene turnos de trabajo asignados en ese periodo.");
+        }
+        $this->ausencias->assertSinConflictos('baja', (int) $agente->id, $ini, $fin);
+
+        return DB::transaction(function () use ($autor, $agente, $ini, $fin, $motivo) {
+            $id = $this->insertar($agente, ['fecha_inicio' => $ini, 'fecha_fin' => $fin, 'motivo' => trim($motivo)]);
+
+            return $this->aprobarYAplicar($autor, $id, true);
+        });
+    }
+
     public function puedeEditar(object $s, Policia $user): bool
     {
         if ($s->estado === 'aprobada') {
@@ -103,6 +162,12 @@ class BajaService extends AusenciaService
     }
 
     public function aprobar(Policia $user, int $id): object
+    {
+        return $this->aprobarYAplicar($user, $id, false);
+    }
+
+    /** $registrada: la ha registrado un mando para el agente (el aviso al agente lo dice así). */
+    private function aprobarYAplicar(Policia $user, int $id, bool $registrada): object
     {
         $s = $this->cargarPendiente($id, $user, 'aprobar');
         $sol = Policia::find($s->solicitante_id);
@@ -134,15 +199,17 @@ class BajaService extends AusenciaService
         }
 
         $s = $this->find($id);
-        $this->avisos->campana((int) $s->solicitante_id, 'success',
-            'Tu baja del '.Fechas::corta($ini).' al '.Fechas::corta($fin).' ha sido aprobada.', "/bajas/{$id}", 'bajas');
+        $autor = $user->numero_interno ? "Nº {$user->numero_interno}" : 'el administrador';
+        $this->avisos->campana((int) $s->solicitante_id, $registrada ? 'info' : 'success', $registrada
+            ? 'Se te ha registrado una baja del '.Fechas::corta($ini).' al '.Fechas::corta($fin)." (la ha registrado {$autor})."
+            : 'Tu baja del '.Fechas::corta($ini).' al '.Fechas::corta($fin).' ha sido aprobada.', "/bajas/{$id}", 'bajas');
         if ($vacantes > 0) {
             $this->avisos->campanaPlantel('info',
                 "{$vacantes} turno(s) extra disponible(s) por cobertura de baja (".Fechas::corta($ini).'–'.Fechas::corta($fin).'). Apúntate si puedes cubrirlos.',
                 '/turnos-extra', 'turnos-extra', (int) $s->solicitante_id);
         }
         if ((int) $user->id !== (int) $s->solicitante_id) {
-            $this->avisos->telegram($sol, $this->avisos->texto('baja.aprobada', $this->datosTelegram($s)), 'bajas');
+            $this->avisos->telegram($sol, $this->avisos->texto($registrada ? 'baja.registrada' : 'baja.aprobada', $this->datosTelegram($s)), 'bajas');
         }
 
         return $s;

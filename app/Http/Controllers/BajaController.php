@@ -27,13 +27,31 @@ class BajaController extends AusenciaController
             'flujoAprobacion' => true,
             'creada' => 'Solicitud de baja creada. Queda pendiente hasta que la apruebe tu responsable.',
             'creadaAprobada' => 'Baja creada y aprobada.',
+            'eligeAgente' => 'Si eliges a otro agente, la baja queda aprobada y aplicada al guardarla (sin paso de aprobación) y se le avisa.',
             'aprobada' => 'Baja aprobada y aplicada.', 'confirmarAprobar' => '¿Aprobar y aplicar esta baja?',
             'confirmarCancelarAprobada' => '¿Cancelar la baja aprobada? Se restaurarán los turnos de trabajo.',
         ];
     }
 
+    /** Admin y responsables del cuadrante registran bajas de otros (quedan aprobadas al guardarlas). */
+    protected function puedeElegirAgente(Policia $user): bool
+    {
+        return BajaService::puedeRegistrarDeOtros($user);
+    }
+
+    protected function veTodas(Policia $user): bool
+    {
+        return parent::veTodas($user) || BajaService::puedeRegistrarDeOtros($user);
+    }
+
+    /** Con policia_id de otro agente, solo si quien envía puede registrar bajas de otros (lo comprueba el servicio). */
     protected function crear(Policia $user, array $data): object
     {
+        $agenteId = (int) ($data['policia_id'] ?? 0);
+        if ($agenteId > 0 && $agenteId !== (int) $user->id) {
+            return $this->bajas->registrarDeOtro($user, $agenteId, $data['fecha_inicio'], $data['fecha_fin'], $data['motivo']);
+        }
+
         return $this->bajas->crear($user, $data['fecha_inicio'], $data['fecha_fin'], $data['motivo']);
     }
 

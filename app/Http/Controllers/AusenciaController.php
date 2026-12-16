@@ -33,6 +33,28 @@ abstract class AusenciaController extends Controller
         return null;
     }
 
+    /** Puede elegir el agente en «Nueva» (solicitud en nombre de otro). Por defecto, nadie. */
+    protected function puedeElegirAgente(Policia $user): bool
+    {
+        return false;
+    }
+
+    /** Ve en el listado las solicitudes de todos. */
+    protected function veTodas(Policia $user): bool
+    {
+        return $user->isAdmin() || $user->isSupervisor();
+    }
+
+    /** Agentes activos de la plantilla, sin la cuenta técnica «admin», por número. */
+    protected function plantilla()
+    {
+        return Policia::query()
+            ->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))
+            ->where(fn ($q) => $q->whereNull('activo')->orWhere('activo', true))
+            ->whereRaw("lower(coalesce(username,'')) <> 'admin'")
+            ->get()->sortBy(fn ($p) => [is_numeric($p->numero_interno) ? (int) $p->numero_interno : PHP_INT_MAX, (string) $p->nombre])->values();
+    }
+
     public function index(Request $request)
     {
         $user = $request->user();
@@ -50,7 +72,7 @@ abstract class AusenciaController extends Controller
         $qBase = DB::table($svc::TABLA.' as s')
             ->leftJoin('policias as p', 'p.id', '=', 's.solicitante_id')
             ->select('s.*', 'p.numero_interno', 'p.nombre')
-            ->when(! $user->isAdmin() && ! $user->isSupervisor(), fn ($w) => $w->where(fn ($w) => $w
+            ->when(! $this->veTodas($user), fn ($w) => $w->where(fn ($w) => $w
                 ->where('s.solicitante_id', $user->id)->orWhere('p.depende_de_id', $user->id)))
             ->when($q['estado'] !== 'all' && isset(Ausencias::ESTADOS[$q['estado']]), fn ($w) => $w->where('s.estado', $q['estado']))
             ->when($fecha($q['desde']), fn ($w) => $w->where($rango ? 's.fecha_fin' : 's.fecha', '>=', $q['desde']))
@@ -86,6 +108,7 @@ abstract class AusenciaController extends Controller
 
         return view('ausencias.nueva', ['cfg' => $cfg, 'hoy' => Fechas::hoy(), 's' => null,
             'fechaInicial' => preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha) ? $fecha : '',
+            'agentes' => $this->puedeElegirAgente($request->user()) ? $this->plantilla() : null,
             'diasConTurno' => app(Ausencias::class)->proximosDiasConTurno((int) $request->user()->id, Fechas::hoy(), $cfg['fechaMax'] ?? null)]);
     }
 
@@ -97,6 +120,9 @@ abstract class AusenciaController extends Controller
             return response()->json(['turnos' => [], 'dia' => '', 'conflictos' => []]);
         }
         $uid = (int) $request->user()->id;
+        if ((int) $request->query('policia_id') > 0 && $this->puedeElegirAgente($request->user())) {
+            $uid = (int) $request->query('policia_id');
+        }
         $hasta = (string) $request->query('hasta', '');
         $hasta = preg_match('/^\d{4}-\d{2}-\d{2}$/', $hasta) && $hasta >= $fecha ? $hasta : null;
 
@@ -110,7 +136,7 @@ abstract class AusenciaController extends Controller
     public function store(Request $request)
     {
         $rango = $this->cfg()['modo'] === 'rango';
-        $data = $request->validate($rango ? [
+        $data = $request->validate(['policia_id' => ['nullable', 'integer']] + ($rango ? [
             'fecha_inicio' => ['required', 'date_format:Y-m-d'],
             'fecha_fin' => ['required', 'date_format:Y-m-d'],
             'motivo' => [($this->cfg()['sinMotivo'] ?? false) ? 'nullable' : 'required', 'string', 'max:1000'],
@@ -118,7 +144,7 @@ abstract class AusenciaController extends Controller
             'fecha' => ['required', 'date_format:Y-m-d'],
             'turno' => ['required', 'string', 'max:40'],
             'motivo' => [$this->cfg()['motivoObligatorio'] ?? true ? 'required' : 'nullable', 'string', 'max:1000'],
-        ], ['turno.required' => 'Indica un día y turno de trabajo válidos.']);
+        ]), ['turno.required' => 'Indica un día y turno de trabajo válidos.']);
 
         try {
             $s = $this->crear($request->user(), $data);

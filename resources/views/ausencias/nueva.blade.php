@@ -16,6 +16,21 @@
     <div class="card"><div class="card-body">
         <form method="POST" action="{{ $s ? route($cfg['ruta'].'.update', $s->id) : route($cfg['ruta'].'.store') }}" id="form-ausencia">
             @csrf
+            @if (! $s && ! empty($agentes))
+                <div class="form-group">
+                    <label class="form-label" for="f-agente">Agente</label>
+                    <select class="form-control" name="policia_id" id="f-agente">
+                        <option value="">— Yo ({{ auth()->user()->numero_interno ? 'Nº '.auth()->user()->numero_interno : auth()->user()->username }}) —</option>
+                        @foreach ($agentes as $a)
+                            @continue((int) $a->id === (int) auth()->id())
+                            <option value="{{ $a->id }}" @selected((string) old('policia_id') === (string) $a->id)>Nº {{ $a->numero_interno ?: $a->username }}{{ $a->nombre ? ' · '.$a->nombre : '' }}</option>
+                        @endforeach
+                    </select>
+                    @if (! empty($cfg['eligeAgente']))
+                        <p class="form-help">{{ $cfg['eligeAgente'] }}</p>
+                    @endif
+                </div>
+            @endif
             @if ($rango)
                 <div class="form-group">
                     <label class="form-label" for="f-inicio">Fecha de inicio</label>
@@ -74,8 +89,9 @@
         conf.innerHTML = lista.map(function (c) { return '• ' + esc(c); }).join('<br>');
         conf.className = lista.length ? 'form-help turno-hint-warning' : 'form-help';
     }
+    var agente = document.getElementById('f-agente');
     function pedir(desde, hasta, cb) {
-        fetch(url + '?fecha=' + encodeURIComponent(desde) + (hasta ? '&hasta=' + encodeURIComponent(hasta) : ''), { headers: { 'Accept': 'application/json' } })
+        fetch(url + '?fecha=' + encodeURIComponent(desde) + (hasta ? '&hasta=' + encodeURIComponent(hasta) : '') + (agente && agente.value ? '&policia_id=' + encodeURIComponent(agente.value) : ''), { headers: { 'Accept': 'application/json' } })
             .then(function (r) { return r.json(); }).then(cb);
     }
     if (rango) {
@@ -100,6 +116,7 @@
         };
         ini.addEventListener('change', function () { if (!fin.value || fin.value < ini.value) fin.value = ini.value; fin.min = ini.value; act(); });
         fin.addEventListener('change', act);
+        if (agente) agente.addEventListener('change', act);
         act();
         return;
     }
