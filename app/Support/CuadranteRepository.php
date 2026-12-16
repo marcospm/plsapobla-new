@@ -215,7 +215,6 @@ class CuadranteRepository
                 $turno = $c['codigo'] === 'D' ? 'dia' : ($c['codigo'] === 'N' ? 'noche' : null);
                 if ($turno && isset($turnos[$turno])) {
                     $c['codigo'] .= '*';
-                    $c['clase'] = trim(($c['clase'] ?? '').' celda-marca-srv');
                     $c['title'] = ($c['title'] ?? '').' (servicio extraordinario)';
                 }
                 unset($c);

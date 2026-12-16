@@ -1790,9 +1790,6 @@ a.notif-row:hover {
     background: var(--cuad-compensacion-bg);
     color: var(--cuad-compensacion-text);
 }
-.cuadrante-mensual-grid .col-celda.celda-marca-srv {
-    box-shadow: inset 0 0 0 2px var(--cuad-extra-border);
-}
 .cuadrante-mensual-grid .celda-ap {
     background: var(--cuad-ap-bg);
     color: var(--cuad-ap-text);

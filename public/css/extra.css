@@ -115,11 +115,6 @@
   color: var(--cuad-compensacion-text);
 }
 
-.is-mine-calendar .mi-cal-table td.mi-cal-marca-srv {
-  outline: 2px solid var(--cuad-extra-border);
-  outline-offset: -3px;
-}
-
 .cuadrante-cal-table td.cal-bg-dia { background: var(--cuad-manana-bg); color: var(--cuad-manana-text); }
 .cuadrante-cal-table td.cal-bg-noche { background: var(--cuad-noche-bg); color: var(--cuad-noche-text); }
 .cuadrante-cal-table td.cal-bg-extra { background: var(--cuad-extra-bg); color: var(--cuad-extra-text); }
@@ -129,10 +124,6 @@
 .cuadrante-cal-table td.cal-bg-ap { background: var(--cuad-ap-bg); color: var(--cuad-ap-text); }
 .cuadrante-cal-table td.cal-bg-compensacion { background: var(--cuad-compensacion-bg); color: var(--cuad-compensacion-text); }
 .cuadrante-cal-table td.cal-bg-baja { background: var(--cuad-baja-bg); color: var(--cuad-baja-text); }
-.cuadrante-cal-table td.cal-marca-srv {
-  outline: 2px solid var(--cuad-extra-border);
-  outline-offset: -3px;
-}
 
 .is-mine-calendar .mi-cal-table td.mi-cal-bg-baja {
   background: var(--cuad-baja-bg);
