@@ -8,7 +8,7 @@
                 <div><label class="form-label" for="te-replazo" style="margin:0">{{ $plazoAbierto ? 'Nuevo plazo (opcional)' : 'Nuevo plazo para apuntarse' }}</label>
                     <input class="form-control" type="datetime-local" id="te-replazo" name="inscripcion_hasta" @unless ($plazoAbierto) required @endunless></div>
             @endif
-            <button class="btn btn-primary" type="submit" onclick="return confirm('¿Avisar de nuevo a toda la plantilla (app y Telegram) para que se apunte?')">Avisar de nuevo a la plantilla</button>
+            <button class="btn btn-primary con-escudo" type="submit" onclick="return confirm('¿Avisar de nuevo a toda la plantilla (app y Telegram) para que se apunte?')">Avisar de nuevo a la plantilla</button>
         </form>
     </div>
 @endif

@@ -2,9 +2,9 @@
 @php($DA = \App\Support\DestinatariosAvisos::class)
 @if ($DA::puedeConfigurar(auth()->user()) && isset($DA::APARTADOS[$apartado]))
     @php($candidatos = $DA::candidatos($apartado))
-    <div class="card mt-4" id="destinatarios-avisos"><div class="card-body">
+    <div class="card card-gestion mt-4" id="destinatarios-avisos"><div class="card-body">
         <details @if (session('destinatarios_guardados') === $apartado) open @endif>
-            <summary><strong>Quién recibe el aviso para aprobar</strong> <span class="form-help" style="margin:0">(solo lo ve el administrador)</span></summary>
+            <summary><span class="etiqueta-gestion">Administración</span> <strong>Quién recibe el aviso para aprobar</strong> <span class="form-help" style="margin:0">(solo lo ve el administrador)</span></summary>
             <p class="form-help" style="margin-top:.5rem">Personas que, por su rol o responsabilidad, pueden aprobar en «{{ $DA::APARTADOS[$apartado][0] }}». Por defecto todas reciben el aviso; desmarca a quien no quieras avisar. Solo cambia a quién se avisa, no quién puede aprobar.
                 Si desmarcas a todos en una columna, por ese canal no se avisa a nadie. Si hay marcados pero en una solicitud no puede aprobar ninguno de ellos (por ejemplo, solo su responsable directo y no lo has marcado), se avisa a todos los que pueden, para que nunca se quede sin aviso. Telegram además depende de los interruptores de Configuraciones → Telegram.</p>
             @if ($candidatos->isEmpty())

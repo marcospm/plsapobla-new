@@ -19,9 +19,9 @@
         </div>
         <div class="d-flex gap-2" style="flex-wrap:wrap">
             <a href="{{ route('hojas.index') }}" class="btn btn-secondary">Mis hojas de horas extra</a>
-            @if ($puedeRepartir)<a href="{{ route('turnos-extra.reparto') }}" class="btn btn-primary">Repartir turnos extra</a>@endif
-            @if ($puedeCrear)<a href="{{ route('hojas.pendientes') }}" class="btn btn-primary">Hojas pendientes{{ $hojasPendientes ? " ({$hojasPendientes})" : '' }}</a>@endif
             <a href="{{ route('prioridad.index') }}" class="btn btn-secondary">Prioridad horas extra</a>
+            @if ($puedeRepartir)<a href="{{ route('turnos-extra.reparto') }}" class="btn btn-gestion" title="Solo administración y mandos">Repartir turnos extra</a>@endif
+            @if ($puedeCrear)<a href="{{ route('hojas.pendientes') }}" class="btn btn-gestion" title="Solo administración y mandos">Hojas pendientes{{ $hojasPendientes ? " ({$hojasPendientes})" : '' }}</a>@endif
             <a href="{{ route('dashboard') }}" class="btn btn-volver">← Volver</a>
         </div>
     </div>
@@ -31,9 +31,9 @@
             $pocos = collect($pocosAgentes);
             $porCrear = $pocos->where('faltan', '>', 0)->count();
         @endphp
-        <details class="card te-plegable mb-4" id="card-pocos-agentes" @if ($porCrear) open @endif>
+        <details class="card card-gestion te-plegable mb-4" id="card-pocos-agentes" @if ($porCrear) open @endif>
             <summary>
-                <span>Turnos con menos de {{ app(\App\Support\Reglas::class)->dotacionMinima() }} policías</span>
+                <span><span class="etiqueta-gestion">Gestión</span> Turnos con menos de {{ app(\App\Support\Reglas::class)->dotacionMinima() }} policías</span>
                 <span class="text-muted te-plegable-meta">{{ $porCrear }} por convocar @if ($pocos->count() > $porCrear) · {{ $pocos->count() - $porCrear }} con extras ya publicados @endif</span>
             </summary>
             <div class="te-plegable-body">
@@ -76,9 +76,9 @@
             $porMes = $listaAus->groupBy(fn ($a) => substr($a['fecha'], 0, 7));
             $meses = \App\Support\CuadranteMensual::MESES;
         @endphp
-        <details class="card te-plegable mb-4" @if ($pendientesAus) open @endif>
+        <details class="card card-gestion te-plegable mb-4" @if ($pendientesAus) open @endif>
             <summary>
-                <span>Ausencias aprobadas por cubrir</span>
+                <span><span class="etiqueta-gestion">Gestión</span> Ausencias aprobadas por cubrir</span>
                 <span class="text-muted te-plegable-meta">{{ $pendientesAus }} pendiente(s)@if ($cubiertasAus) · {{ $cubiertasAus }} cubierta(s)@endif</span>
             </summary>
             <div class="te-plegable-body">
@@ -128,8 +128,8 @@
     @endif
 
     @if ($puedeCrear)
-        <details class="card te-plegable mb-4" id="card-publicar-extra" @if ($crearFecha) open @endif>
-            <summary><span>Publicar un turno extra a mano</span><span class="text-muted te-plegable-meta">Un día suelto, con su plazo</span></summary>
+        <details class="card card-gestion te-plegable mb-4" id="card-publicar-extra" @if ($crearFecha) open @endif>
+            <summary><span><span class="etiqueta-gestion">Gestión</span> Publicar un turno extra a mano</span><span class="text-muted te-plegable-meta">Un día suelto, con su plazo</span></summary>
             <div class="te-plegable-body">
                 @if ($crearFecha)<p class="aviso-dotacion-nota">Vienes del aviso de dotación. La fecha y el motivo ya están puestos: revisa día o noche y el motivo, y publica el turno extra.</p>@endif
                 <form method="POST" action="{{ route('turnos-extra.store') }}" id="te-form" autocomplete="off" @if (! $crearFecha) data-vaciar="1" @endif>

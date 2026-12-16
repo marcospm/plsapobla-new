@@ -64,7 +64,7 @@
                                 <span class="hoja-firma-print">{{ $ok ? 'Signat' : '' }}</span>
                             </td>
                             @if ($editar)
-                                <td class="no-print">@if (! $ok && \App\Services\HojaServicioService::puedeQuitarAgentes(auth()->user()))<button type="submit" form="form-agentes" name="policia_id" value="{{ $a['policiaId'] }}" class="btn btn-sm btn-secondary" onclick="document.getElementById('agentes-accion').value='quitar'">Quitar</button>@endif</td>
+                                <td class="no-print">@if (! $ok && \App\Services\HojaServicioService::puedeQuitarAgentes(auth()->user()))<button type="submit" form="form-agentes" name="policia_id" value="{{ $a['policiaId'] }}" class="btn btn-sm btn-gestion" title="Solo administración y responsables del cuadrante" onclick="document.getElementById('agentes-accion').value='quitar'">Quitar</button>@endif</td>
                             @endif
                         </tr>
                     @endforeach
@@ -178,7 +178,7 @@
     @endif
     @if ($puedeEliminar)
         <form method="POST" action="{{ route('hojas-servicio.destroy', $h->id) }}" class="mt-4 no-print" onsubmit="return confirm('¿Eliminar esta hoja de servicio? Esta acción no se puede deshacer.')">
-            @csrf<button class="btn btn-danger btn-sm">Eliminar hoja</button>
+            @csrf<button @class(['btn btn-danger btn-sm', 'con-escudo' => (int) $h->creado_por_id !== (int) auth()->id()])>Eliminar hoja</button>
         </form>
     @endif
 </div>

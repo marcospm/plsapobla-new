@@ -151,7 +151,7 @@
 
     @if ($puedeEliminar)
         <form method="POST" action="{{ route('informes-fds.destroy', $i->id) }}" class="mt-4" onsubmit="return confirm('¿Eliminar este informe de fin de semana? Esta acción no se puede deshacer.')">
-            @csrf<button class="btn btn-danger btn-sm">Eliminar informe</button>
+            @csrf<button @class(['btn btn-danger btn-sm', 'con-escudo' => (int) $i->creado_por_id !== (int) auth()->id()])>Eliminar informe</button>
         </form>
     @endif
 </div>

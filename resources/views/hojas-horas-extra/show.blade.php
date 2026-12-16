@@ -24,7 +24,7 @@
             <button class="btn btn-secondary" type="button" onclick="window.print()">Imprimir</button>
             <button class="btn btn-primary" type="button" id="hx-pdf">Descargar PDF</button>
             @if ($gestor && $h->estado === 'enviada')
-                <form method="POST" action="{{ route('hojas.procesar', $h->id) }}">@csrf<button class="btn btn-secondary" type="submit">Marcar procesada</button></form>
+                <form method="POST" action="{{ route('hojas.procesar', $h->id) }}">@csrf<button class="btn btn-gestion" type="submit" title="Solo quien procesa las hojas">Marcar procesada</button></form>
             @endif
             @if ((int) $h->policia_id === (int) auth()->id())<a class="btn btn-secondary" href="{{ route('hojas.form', [$h->origen, $h->referencia_id]) }}">Corregir</a>@endif
             <a class="btn btn-volver" href="{{ $gestor && (int) $h->policia_id !== (int) auth()->id() ? route('hojas.pendientes') : route('hojas.index') }}">← Volver</a>

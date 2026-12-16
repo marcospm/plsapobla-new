@@ -66,29 +66,25 @@
             </div>
         @endif
 
+        @php
+            // Uno de los dos agentes actúa como agente; cualquier otro (responsable, admin…) gestiona.
+            $interesado = in_array((int) auth()->id(), [(int) $s->solicitante_id, (int) $s->destinatario_id], true);
+        @endphp
+        <x-gestion>
+            @if ($puedeAprobar)
+                <form method="POST" action="{{ route('cambios.aprobar', $s->id) }}" onsubmit="return confirm('¿Aprobar el cambio? Se aplicará en el cuadrante.')">@csrf<button class="btn btn-primary" type="submit">Aprobar y aplicar</button></form>
+            @endif
+            @unless ($interesado)
+                @include('cambios._rechazar-cancelar')
+            @endunless
+        </x-gestion>
+
         <div class="actions d-flex gap-2" style="margin-top:1rem;flex-wrap:wrap;align-items:flex-start">
             @if ($puedeAceptar)
                 <form method="POST" action="{{ route('cambios.aceptar', $s->id) }}" onsubmit="return confirm(@js($dosPasos ? '¿Aceptar el intercambio? Se aplicará en el cuadrante.' : '¿Aceptar el intercambio?'))">@csrf<button class="btn btn-primary" type="submit">Aceptar</button></form>
             @endif
-            @if ($puedeAprobar)
-                <form method="POST" action="{{ route('cambios.aprobar', $s->id) }}" onsubmit="return confirm('¿Aprobar el cambio? Se aplicará en el cuadrante.')">@csrf<button class="btn btn-primary" type="submit">Aprobar y aplicar</button></form>
-            @endif
-            @if ($puedeRechazar)
-                <details class="accion-motivo">
-                    <summary class="btn btn-danger">Rechazar</summary>
-                    <form method="POST" action="{{ route('cambios.rechazar', $s->id) }}" class="card" style="margin-top:0.5rem"><div class="card-body">
-                        @csrf
-                        <label class="form-label" for="motivo-rechazo">Motivo del rechazo</label>
-                        <textarea class="form-control" id="motivo-rechazo" name="motivo" rows="2" required></textarea>
-                        <button class="btn btn-danger" type="submit" style="margin-top:0.5rem">Confirmar rechazo</button>
-                    </div></form>
-                </details>
-            @endif
-            @if ($puedeCancelar)
-                <form method="POST" action="{{ route('cambios.cancelar', $s->id) }}"
-                      onsubmit="return confirm(@js($s->estado === 'aprobada' ? '¿Deshacer el cambio? El cuadrante volverá a como estaba.' : '¿Cancelar esta solicitud?'))">
-                    @csrf<button class="btn btn-outline-danger" type="submit">{{ $s->estado === 'aprobada' ? 'Deshacer cambio' : 'Cancelar solicitud' }}</button>
-                </form>
+            @if ($interesado)
+                @include('cambios._rechazar-cancelar')
             @endif
             <a href="{{ route('cambios.index') }}" class="btn btn-volver">← Volver</a>
         </div>

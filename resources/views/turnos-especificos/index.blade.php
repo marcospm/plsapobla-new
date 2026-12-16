@@ -11,8 +11,8 @@
         </div>
         <div class="d-flex gap-2" style="flex-wrap:wrap">
             @if ($puedeReportar)<a href="{{ route('turnos-especificos.create') }}" class="btn btn-primary">Reportar horas</a>@endif
-            @if ($puedeAsignar)<a href="{{ route('turnos-especificos.asignarForm') }}" class="btn btn-secondary">Asignar</a>@endif
-            @if ($puedeAdminEsp)<a href="{{ route('especialidades.index') }}" class="btn btn-secondary">Especialidades</a>@endif
+            @if ($puedeAsignar)<a href="{{ route('turnos-especificos.asignarForm') }}" class="btn btn-gestion" title="Solo administración y mandos">Asignar</a>@endif
+            @if ($puedeAdminEsp)<a href="{{ route('especialidades.index') }}" class="btn btn-gestion" title="Solo administración y mandos">Especialidades</a>@endif
             <a href="{{ route('dashboard') }}" class="btn btn-volver">← Volver</a>
         </div>
     </div>

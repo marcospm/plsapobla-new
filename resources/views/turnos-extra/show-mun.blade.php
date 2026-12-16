@@ -40,7 +40,7 @@
                 @if ($puedeAsignar)
                     <form method="POST" action="{{ route('turnos-extra.accion', [$ref, 'desasignar']) }}">@csrf
                         <input type="hidden" name="inscripcion_id" value="{{ $i->id }}">
-                        <button class="btn btn-sm btn-secondary" type="submit" onclick="return confirm('¿Desasignar a este agente?')">Desasignar</button>
+                        <button class="btn btn-sm btn-gestion" type="submit" onclick="return confirm('¿Desasignar a este agente?')">Desasignar</button>
                     </form>
                 @endif
             </div>
@@ -94,14 +94,14 @@
                             @if ($c->ok && $primero && $primero->policia->id === $c->policia->id)
                                 <form method="POST" action="{{ route('turnos-extra.accion', [$ref, 'asignar']) }}">@csrf
                                     <input type="hidden" name="inscripcion_id" value="{{ $c->inscripcion->id }}">
-                                    <button class="btn btn-sm btn-primary" type="submit">Asignar</button>
+                                    <button class="btn btn-sm btn-primary con-escudo" type="submit">Asignar</button>
                                 </form>
                             @elseif ($c->ok)
                                 <span class="text-muted">En espera</span>
                             @endif
                             <form method="POST" action="{{ route('turnos-extra.accion', [$ref, 'rechazar']) }}">@csrf
                                 <input type="hidden" name="inscripcion_id" value="{{ $c->inscripcion->id }}">
-                                <button class="btn btn-sm btn-secondary" type="submit" onclick="return confirm('¿Rechazar esta inscripción?')">Rechazar</button>
+                                <button class="btn btn-sm btn-gestion" type="submit" onclick="return confirm('¿Rechazar esta inscripción?')">Rechazar</button>
                             </form>
                         @endif
                     </td>
@@ -119,8 +119,8 @@
     @endif
 
     @if ($puedeAsignar || $puedeEditar)
-        <div class="card"><div class="card-body">
-            <h2 style="font-size:1.05rem;margin:0 0 0.75rem">Gestión</h2>
+        <div class="card card-gestion"><div class="card-body">
+            <h2 style="font-size:1.05rem;margin:0 0 0.75rem;color:var(--gestion-oscuro)"><span class="etiqueta-gestion">Gestión</span> Administración y mandos</h2>
             <div class="actions d-flex gap-2" style="flex-wrap:wrap;align-items:flex-start">
                 @if ($puedeAsignar && $t->activo)
                     @include('turnos-extra._urgencia')

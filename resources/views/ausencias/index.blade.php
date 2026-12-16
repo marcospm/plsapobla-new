@@ -15,15 +15,15 @@
         <div class="d-flex gap-2" style="flex-wrap:wrap">
             <a href="{{ route($cfg['ruta'].'.create') }}" class="btn btn-primary">{{ $cfg['boton'] }}</a>
             @if ($cfg['ruta'] === 'vacaciones' && \App\Services\VacacionesService::puedePlanificar(auth()->user()))
-                <a href="{{ route('vacaciones.planificacion') }}" class="btn btn-secondary">Planificar vacaciones de todos</a>
+                <a href="{{ route('vacaciones.planificacion') }}" class="btn btn-gestion" title="Solo administración y responsables del cuadrante">Planificar vacaciones de todos</a>
             @endif
             <a href="{{ route('dashboard') }}" class="btn btn-volver">← Volver</a>
         </div>
     </div>
 
     @if (($pendientes ?? collect())->count())
-        <div class="card mb-4" style="border-color:#bfdbfe;background:#eff6ff"><div class="card-body">
-            <h2 style="margin:0 0 0.75rem;font-size:1.05rem;color:#1e40af">Pendientes de tu aprobación</h2>
+        <div class="card card-gestion mb-4"><div class="card-body">
+            <h2 style="margin:0 0 0.75rem;font-size:1.05rem;color:var(--gestion-oscuro)"><span class="etiqueta-gestion">Gestión</span> Pendientes de tu aprobación</h2>
             <table class="table table-stack-mobile">
                 <thead><tr><th>Agente</th><th>Cuándo</th><th></th></tr></thead>
                 <tbody>

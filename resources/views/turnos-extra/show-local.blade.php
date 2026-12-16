@@ -40,10 +40,10 @@
                 @if ($puedeAsignar)
                     <form method="POST" action="{{ route('turnos-extra.accion', [$ref, 'desasignar']) }}">@csrf {!! $oculto !!}
                         <input type="hidden" name="vacante_id" value="{{ $v->id }}">
-                        <button class="btn btn-sm btn-secondary" type="submit" onclick="return confirm('¿Desasignar a este agente? Se quitará de su cuadrante.')">Desasignar</button>
+                        <button class="btn btn-sm btn-gestion" type="submit" onclick="return confirm('¿Desasignar a este agente? Se quitará de su cuadrante.')">Desasignar</button>
                     </form>
                     @if ($otrosAsignados->isNotEmpty())
-                        <details class="accion-motivo"><summary class="btn btn-sm btn-secondary">Intercambiar (Art. 13)</summary>
+                        <details class="accion-motivo"><summary class="btn btn-sm btn-gestion">Intercambiar (Art. 13)</summary>
                             <form method="POST" action="{{ route('turnos-extra.accion', [$ref, 'intercambiar']) }}" class="card" style="margin-top:0.5rem"><div class="card-body">
                                 @csrf {!! $oculto !!}<input type="hidden" name="vacante_id" value="{{ $v->id }}">
                                 <label class="form-label">Con el extra de</label>
@@ -110,7 +110,7 @@
                             @if ($esAqui && (int) $repartoSiguiente['policia']->id === (int) $c->policia->id)
                                 <form method="POST" action="{{ route('turnos-extra.accion', [$ref, 'asignar']) }}">@csrf {!! $oculto !!}
                                     <input type="hidden" name="policia_id" value="{{ $c->policia->id }}">
-                                    <button class="btn btn-sm btn-primary" type="submit">Asignar</button>
+                                    <button class="btn btn-sm btn-primary con-escudo" type="submit">Asignar</button>
                                 </form>
                             @else
                                 <span class="text-muted">{{ $plazoTerminado ? 'Según el reparto' : 'Plazo abierto' }}</span>
@@ -130,8 +130,8 @@
     @endif
 
     @if ($puedeAsignar || $puedeEditar)
-        <div class="card"><div class="card-body">
-            <h2 style="font-size:1.05rem;margin:0 0 0.75rem">Gestión</h2>
+        <div class="card card-gestion"><div class="card-body">
+            <h2 style="font-size:1.05rem;margin:0 0 0.75rem;color:var(--gestion-oscuro)"><span class="etiqueta-gestion">Gestión</span> Administración y mandos</h2>
             <div class="actions d-flex gap-2" style="flex-wrap:wrap;align-items:flex-start">
                 @if ($puedeAsignar)
                     @include('turnos-extra._urgencia', ['hidden' => $oculto])

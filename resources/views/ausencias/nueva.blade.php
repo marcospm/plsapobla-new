@@ -17,8 +17,8 @@
         <form method="POST" action="{{ $s ? route($cfg['ruta'].'.update', $s->id) : route($cfg['ruta'].'.store') }}" id="form-ausencia">
             @csrf
             @if (! $s && ! empty($agentes))
-                <div class="form-group">
-                    <label class="form-label" for="f-agente">Agente</label>
+                <div class="form-group acciones-gestion" style="margin-top:0">
+                    <label class="form-label" for="f-agente"><span class="etiqueta-gestion">Gestión</span> Agente</label>
                     <select class="form-control" name="policia_id" id="f-agente">
                         <option value="">— Yo ({{ auth()->user()->numero_interno ? 'Nº '.auth()->user()->numero_interno : auth()->user()->username }}) —</option>
                         @foreach ($agentes as $a)

@@ -7,9 +7,9 @@
         ->merge(collect($ausencias)->where('cubierto', false)->where('pasado', false)->pluck('fecha'))
         ->map(fn ($f) => substr($f, 0, 7))->unique()->sort()->values();
 @endphp
-<div class="card mb-4 te-lote" id="card-lote">
+<div class="card card-gestion mb-4 te-lote" id="card-lote">
     <div class="card-body">
-        <h2 class="turnos-extra-h2" style="margin-top:0">Publicar los turnos marcados</h2>
+        <h2 class="turnos-extra-h2" style="margin-top:0"><span class="etiqueta-gestion">Gestión</span> Publicar los turnos marcados</h2>
         @if ($mesesLote->isEmpty())
             <p class="text-muted" style="margin:0">No hay turnos por cubrir pendientes de publicar.</p>
         @else
