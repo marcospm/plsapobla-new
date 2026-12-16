@@ -1193,6 +1193,25 @@ class TurnoExtraService
         return false;
     }
 
+    /**
+     * Plaza que cubre una ausencia de un agente: la cobertura propia («Cobertura por baja · Nº 64 · id 9») o un turno de
+     * dotación publicado cuando faltaba esa gente, que lo nombra en su motivo («Cubrir baja (Nº 64, Nº 12)», motivoCobertura()).
+     */
+    private static function cubreAusencia(object $v, string $tipo, object $agente): bool
+    {
+        if (self::esCoberturaDe($v, $tipo) && self::cubreA($v, $agente)) {
+            return true;
+        }
+        $nombre = ['baja' => 'baja', 'ap' => 'AP', 'vacaciones' => 'vacaciones', 'compensacion' => 'compensación'][$tipo] ?? null;
+        if ($nombre === null || (self::bool($v->cubierto_manual) && $v->policia_asignado_id === null)
+            || ! preg_match('/Cubrir '.preg_quote($nombre, '/').' \(([^)]*)\)/iu', (string) $v->motivo, $m)) {
+            return false;
+        }
+        $nums = array_map(fn ($x) => trim((string) preg_replace('/^nº\s*/iu', '', trim($x))), explode(',', $m[1]));
+
+        return in_array((string) $agente->numero, $nums, true);
+    }
+
     private static function esCoberturaVacaciones(object $v): bool
     {
         return self::esCoberturaDe($v, 'vacaciones');
@@ -1462,7 +1481,7 @@ class TurnoExtraService
                 'nombre' => (string) ($d->nombre ?? ''),
             ];
             $cubierto = collect($vac[$fecha.'|'.$turno] ?? [])->contains(
-                fn ($v) => self::esCoberturaDe($v, $tipo) && self::cubreA($v, $agente)
+                fn ($v) => self::cubreAusencia($v, $tipo, $agente)
             );
             $out[] = [
                 'tipo' => $tipo,
@@ -1628,7 +1647,7 @@ class TurnoExtraService
                 throw new ErrorNegocio("El Nº {$agente->numero} no tiene {$cfg['falta']} de ".CuadranteMensual::labelTurno($turno).' el '.Fechas::corta($fecha).'.');
             }
             $g = $this->grupoDe($fecha, $turno, true);
-            if ($g && $g['vacantes']->contains(fn ($v) => self::esCoberturaDe($v, $tipo) && self::cubreA($v, $agente))) {
+            if ($g && $g['vacantes']->contains(fn ($v) => self::cubreAusencia($v, $tipo, $agente))) {
                 throw new ErrorNegocio("El turno extra del Nº {$agente->numero} el ".Fechas::corta($fecha).' ya está publicado.');
             }
             $motivo = "{$cfg['motivo']} · Nº {$agente->numero} · id {$agente->id}";
