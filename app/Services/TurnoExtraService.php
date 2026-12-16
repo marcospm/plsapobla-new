@@ -1362,6 +1362,26 @@ class TurnoExtraService
         if ($plazo === '' && ! $plazosPorDia) {
             throw new ErrorNegocio('Indica el nuevo plazo para apuntarse (fecha y hora).');
         }
+        // Un plazo que ya ha pasado se rechaza entero, antes de tocar nada: un solo motivo, y ningún turno a medias.
+        $ahora = new DateTimeImmutable('now', Fechas::tz());
+        foreach (['' => $plazo] + $plazosPorDia as $dia => $p) {
+            if ($p === '') {
+                continue;
+            }
+            try {
+                $d = new DateTimeImmutable($p, Fechas::tz());
+            } catch (\Exception) {
+                throw new ErrorNegocio('El nuevo plazo para apuntarse no es una fecha válida.');
+            }
+            if ($d <= $ahora) {
+                $de = match ($dia) {
+                    '' => 'para el resto de marcados',
+                    'sin' => 'de los que no tenían plazo',
+                    default => 'de los que terminan el '.Fechas::corta((string) $dia),
+                };
+                throw new ErrorNegocio("El nuevo plazo {$de} ({$d->format('d/m/Y H:i')}) ya ha pasado. Pon una fecha y hora posteriores a ahora.");
+            }
+        }
         $cambiados = 0;
         $errores = [];
         foreach ($elementos as $el) {

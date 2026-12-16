@@ -196,7 +196,7 @@ class TurnoExtraController extends Controller
     /** Nuevo plazo para apuntarse a los turnos convocados marcados en «Turnos por cubrir». */
     public function cambiarPlazoLote(Request $request)
     {
-        $volver = redirect()->to(route('turnos-extra.index').'#card-por-cubrir');
+        $volver = redirect()->to(route('turnos-extra.index').'#card-plazo');
         try {
             $r = $this->local->cambiarPlazoLote($request->user(), (array) $request->input('plazo_turnos', []), $request->input('nuevo_plazo'), (array) $request->input('plazo_grupo', []));
         } catch (ErrorNegocio $e) {
@@ -205,7 +205,7 @@ class TurnoExtraController extends Controller
         $n = $r['cambiados'];
         $volver = $n ? $volver->with('status', $n === 1 ? 'Plazo para apuntarse cambiado en 1 turno.' : "Plazo para apuntarse cambiado en {$n} turnos.") : $volver;
 
-        return $r['errores'] ? $volver->withErrors(['plazo' => "No se ha podido cambiar el plazo de:\n".implode("\n", $r['errores'])]) : $volver;
+        return $r['errores'] ? $volver->withErrors(['plazo' => "No se ha podido cambiar el plazo de:\n".implode("\n", $r['errores'])])->withInput() : $volver;
     }
 
     /** Reparto por meses de los turnos con el plazo terminado. */

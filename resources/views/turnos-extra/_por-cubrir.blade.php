@@ -14,11 +14,14 @@
     // Los convocados, agrupados por el día en que termina su plazo actual: cada grupo puede llevar su propio plazo nuevo.
     $diaPlazo = fn ($t) => \App\Services\TurnoExtraService::diaDelPlazo($t['limite']);
     $gruposPlazo = $lista->filter($conPlazo)->groupBy($diaPlazo)->sortKeys();
+    // Al volver de un cambio de plazo que no ha ido bien: la tarjeta y los meses con lo marcado, abiertos.
+    $plazoMarcados = (array) old('plazo_turnos', []);
+    $errorPlazo = $errors->first('plazo');
     $hasta = fn ($l) => $l ? (new DateTimeImmutable($l))->setTimezone($F::tz())->format('d/m/Y H:i') : null;
     $porMes = $lista->groupBy('mes');
     $minimo = app(\App\Support\Reglas::class)->dotacionMinima();
 @endphp
-<details class="card card-gestion te-plegable mb-4" id="card-por-cubrir" @if ($porPublicar) open @endif>
+<details class="card card-gestion te-plegable mb-4" id="card-por-cubrir" @if ($porPublicar || $plazoMarcados || $errorPlazo) open @endif>
     <summary>
         <span><span class="etiqueta-gestion">Gestión</span> Turnos por cubrir</span>
         <span class="text-muted te-plegable-meta">{{ $porPublicar }} por publicar @if ($convocados) · {{ $convocados }} convocado(s) sin asignar @endif</span>
@@ -30,7 +33,7 @@
         @else
             @foreach ($porMes as $ym => $filas)
                 @php $nPend = $filas->where('pendientes', '>', 0)->count(); $nConv = $filas->filter($conPlazo)->count(); @endphp
-                <details class="te-mes" @if ($nPend) open @endif>
+                <details class="te-mes" @if ($nPend || $filas->pluck('valor')->intersect($plazoMarcados)->isNotEmpty()) open @endif>
                     <summary>{{ ucfirst(\App\Services\RepartoExtraService::nombreMes($ym)) }} <span class="text-muted">· {{ $nPend }} por publicar @if ($nConv) · {{ $nConv }} convocado(s)@endif</span></summary>
                     @if ($nPend || $nConv)
                         <div class="mb-2 d-flex gap-2" style="flex-wrap:wrap">
@@ -92,6 +95,7 @@
                     <p class="text-muted" style="margin-top:0">Para corregir el plazo de turnos ya publicados que siguen sin asignar: márcalos («Convocado, falta asignar»), un mes entero o todos los que terminan el mismo día, y ponles el nuevo plazo. Puedes poner uno para todos o uno distinto a cada grupo (el del grupo manda). Los apuntados siguen apuntados y no se avisa a nadie.</p>
                     <form method="POST" action="{{ route('turnos-extra.cambiarPlazoLote') }}" id="te-plazo">
                         @csrf
+                        @if ($errorPlazo)<div class="alert alert-danger" role="alert" style="white-space:pre-line">{{ $errorPlazo }}</div>@endif
                         <div class="te-plazo-grupos" style="margin-bottom:0.75rem">
                             <p class="form-label" style="margin-bottom:0.25rem">Por día en que termina el plazo actual</p>
                             <div class="table-responsive">
@@ -178,6 +182,16 @@
     document.addEventListener('change', function (e) { if (e.target.classList && e.target.classList.contains('js-plazo')) actualizar(); });
     fp.addEventListener('submit', function (e) {
         var n = marcadas();
+        var ahora = new Date();
+        var pasado = Array.prototype.slice.call(fp.querySelectorAll('input[type="datetime-local"]')).filter(function (c) {
+            return !c.disabled && c.value && new Date(c.value) <= ahora;
+        })[0];
+        if (pasado) {
+            e.preventDefault();
+            alert('Ese plazo ya ha pasado. Pon una fecha y hora posteriores a ahora.');
+            pasado.focus();
+            return;
+        }
         var faltan = gruposSinPlazo();
         if (faltan.length) {
             e.preventDefault();
