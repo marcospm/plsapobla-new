@@ -155,9 +155,10 @@ class TurnoExtraController extends Controller
         } catch (ErrorNegocio $e) {
             return $volver->withErrors(['mis' => $e->getMessage()]);
         }
-        $volver = $r['apuntados']
-            ? $volver->with('status', $r['apuntados'] === 1 ? 'Te has apuntado a 1 turno. Ordénalo en «Mi orden de preferencia».' : "Te has apuntado a {$r['apuntados']} turnos. Ordénalos en «Mi orden de preferencia».")
-            : $volver;
+        // Recién apuntado: directo a «Mi orden de preferencia», con los nuevos resaltados, para ordenarlos.
+        if ($r['apuntados']) {
+            $volver = redirect()->to(route('turnos-extra.index').'#mi-orden')->with('recienApuntados', $r['ids']);
+        }
 
         return $r['errores'] ? $volver->withErrors(['mis' => "No te has podido apuntar a:\n".implode("\n", $r['errores'])]) : $volver;
     }
@@ -178,7 +179,7 @@ class TurnoExtraController extends Controller
     /** Publica a la vez los turnos marcados en las listas de turnos por cubrir, con el mismo plazo. */
     public function publicarLote(Request $request)
     {
-        $volver = redirect()->to(route('turnos-extra.index').'#card-pocos-agentes');
+        $volver = redirect()->to(route('turnos-extra.index').'#card-por-cubrir');
         try {
             $r = $this->local->publicarLote($request->user(), (array) $request->input('turnos', []), $request->input('inscripcion_hasta'));
         } catch (ErrorNegocio $e) {
@@ -190,6 +191,21 @@ class TurnoExtraController extends Controller
             : $volver;
 
         return $r['errores'] ? $volver->withErrors(['lote' => "No se han podido publicar:\n".implode("\n", $r['errores'])]) : $volver;
+    }
+
+    /** Nuevo plazo para apuntarse a los turnos convocados marcados en «Turnos por cubrir». */
+    public function cambiarPlazoLote(Request $request)
+    {
+        $volver = redirect()->to(route('turnos-extra.index').'#card-por-cubrir');
+        try {
+            $r = $this->local->cambiarPlazoLote($request->user(), (array) $request->input('plazo_turnos', []), $request->input('nuevo_plazo'));
+        } catch (ErrorNegocio $e) {
+            return $volver->withErrors(['plazo' => $e->getMessage()])->withInput();
+        }
+        $n = $r['cambiados'];
+        $volver = $n ? $volver->with('status', $n === 1 ? 'Plazo para apuntarse cambiado en 1 turno.' : "Plazo para apuntarse cambiado en {$n} turnos.") : $volver;
+
+        return $r['errores'] ? $volver->withErrors(['plazo' => "No se ha podido cambiar el plazo de:\n".implode("\n", $r['errores'])]) : $volver;
     }
 
     /** Reparto por meses de los turnos con el plazo terminado. */

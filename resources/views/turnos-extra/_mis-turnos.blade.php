@@ -9,6 +9,9 @@
     $abiertos = collect($mis['abiertos']);
     $lista = collect($mis['lista']);
     $hayGris = $abiertos->contains(fn ($a) => ! $a['puede']);
+    // Turnos a los que se acaba de apuntar: la página baja a «Mi orden de preferencia» y salen resaltados.
+    $recien = array_map('intval', (array) session('recienApuntados', []));
+    $nRecien = $lista->filter(fn ($x) => in_array((int) $x['g']['rep'], $recien, true))->count();
 @endphp
 <details class="card te-plegable mb-4" id="mis-turnos" @if ($abiertos->isNotEmpty() || $lista->isNotEmpty()) open @endif>
     <summary>
@@ -70,6 +73,13 @@
         @endif
 
         <h3 class="te-sub" id="mi-orden">Mi orden de preferencia</h3>
+        @if ($nRecien)
+            <div class="te-recien" id="te-recien" role="status">
+                <strong>{{ $nRecien === 1 ? 'Te has apuntado a 1 turno.' : "Te has apuntado a {$nRecien} turnos." }}</strong>
+                {{ $nRecien === 1 ? 'Ya está en tu lista, marcado como «Nuevo».' : 'Ahora ordénalos: el 1 es el que más te interesa. Lo más rápido es «Ordenar desde cero» y tocarlos en el orden que prefieras; después, «Guardar orden».' }}
+                @if ($errors->has('mis'))<span class="te-recien-error">{{ $errors->first('mis') }}</span>@endif
+            </div>
+        @endif
         @if ($lista->isEmpty())
             <p class="text-muted" style="margin-bottom:0">Todavía no estás apuntado a ningún turno extra de Sa Pobla pendiente de repartir.</p>
         @else
@@ -77,12 +87,13 @@
             <form method="POST" action="{{ route('turnos-extra.guardarOrden') }}" id="te-orden">
                 @csrf
                 @foreach ($lista->groupBy(fn ($x) => substr($x['g']['fecha'], 0, 7)) as $ym => $delMes)
-                    <section class="te-orden-mes js-orden-mes">
+                    @php $nuevosMes = $delMes->filter(fn ($x) => in_array((int) $x['g']['rep'], $recien, true))->count(); @endphp
+                    <section class="te-orden-mes js-orden-mes @if ($nuevosMes) te-orden-mes-nuevo @endif">
                         <div class="te-orden-cabecera">
                             <h4>{{ ucfirst(\App\Services\RepartoExtraService::nombreMes($ym)) }} <small class="text-muted">· {{ $delMes->count() }} turno(s)</small></h4>
                             @if ($delMes->count() > 1)
                                 <span class="d-flex gap-2">
-                                    <button type="button" class="btn btn-sm btn-secondary js-desde-cero">Ordenar desde cero</button>
+                                    <button type="button" class="btn btn-sm js-desde-cero {{ $nuevosMes > 1 ? 'btn-primary te-destacar' : 'btn-secondary' }}">Ordenar desde cero</button>
                                     <button type="button" class="btn btn-sm btn-primary js-listo" hidden>Listo</button>
                                 </span>
                             @endif
@@ -91,12 +102,14 @@
                         <ol class="te-orden-lista js-orden-lista">
                             @foreach ($delMes as $x)
                                 @php $g = $x['g']; $nombre = $F::corta($g['fecha']).' '.$CM::labelTurno($g['turno']); @endphp
-                                <li class="te-orden-item js-orden-item" data-orden="{{ $x['orden'] }}">
+                                @php $esNuevo = in_array((int) $g['rep'], $recien, true); @endphp
+                                <li class="te-orden-item js-orden-item @if ($esNuevo) te-orden-nuevo @endif" data-orden="{{ $x['orden'] }}">
                                     <input class="te-orden-pos js-pos" type="number" min="1" max="999" inputmode="numeric" name="orden[{{ $g['rep'] }}]" value="{{ $x['orden'] }}" placeholder="—" aria-label="Orden del {{ $nombre }}">
                                     <div class="te-orden-datos">
                                         <strong>{{ $F::conDia($g['fecha']) }}</strong>
                                         <span class="turno-badge turno-{{ $CM::normalizar($g['turno']) }}">{{ $CM::labelTurno($g['turno']) }}</span>
                                         <div class="te-orden-meta">
+                                            @if ($esNuevo)<span class="badge badge-success">Nuevo</span>@endif
                                             @if ($x['orden'] === null)<span class="badge badge-secondary js-sin-orden">Sin ordenar</span>@endif
                                             @if ($x['plazoTerminado'])<span class="badge badge-info">Pendiente de reparto</span>@else Apuntarse hasta {{ $hasta($g['limite']) }}@endif
                                         </div>
@@ -142,6 +155,14 @@
             document.querySelectorAll('.js-mis-casilla').forEach(function (c) { if (!c.disabled && (!mes || c.getAttribute('data-mes') === mes)) c.checked = true; });
         });
     });
+    // Recién apuntado: abre la sección y baja con suavidad al aviso, junto al mes de los nuevos.
+    var recien = document.getElementById('te-recien');
+    if (recien) {
+        var caja = document.getElementById('mis-turnos'); if (caja) caja.open = true;
+        if (history.replaceState) history.replaceState(null, '', location.pathname + location.search);
+        window.scrollTo(0, 0);
+        setTimeout(function () { recien.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 150);
+    }
     // Orden de preferencia, mes a mes: flechas, «Ordenar desde cero» tocando los turnos, y «Deshacer cambios».
     var form = document.getElementById('te-orden');
     if (!form) return;
@@ -176,6 +197,7 @@
         if (e.target.closest('.js-subir') && item.previousElementSibling) { lista.insertBefore(item, item.previousElementSibling); numerar(lista); return; }
         if (e.target.closest('.js-bajar') && item.nextElementSibling) { lista.insertBefore(item.nextElementSibling, item); numerar(lista); return; }
         if (e.target.closest('.js-desde-cero')) {
+            e.target.closest('.js-desde-cero').classList.remove('te-destacar');
             mes.classList.add('te-modo-cero');
             mes.querySelector('.js-ayuda-cero').hidden = false;
             mes.querySelector('.js-listo').hidden = false;

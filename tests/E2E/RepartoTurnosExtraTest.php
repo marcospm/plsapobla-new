@@ -99,8 +99,14 @@ class RepartoTurnosExtraTest extends E2ETestCase
         }
 
         [$t1, $t2] = [$puede[$a][0], $puede[$a][1]];
-        $this->ok($a, '/turnos-extra/apuntarme', ['turnos' => [$t1['rep'], $t2['rep']]]);
-        $this->assertStringContainsString('Te has apuntado a 2 turnos', $this->ultimoAviso);
+        // Al apuntarse, la página va directa a «Mi orden de preferencia» con los nuevos resaltados.
+        $r = $this->ok($a, '/turnos-extra/apuntarme', ['turnos' => [$t1['rep'], $t2['rep']]]);
+        $this->assertStringEndsWith('#mi-orden', (string) $r->headers->get('Location'));
+        $recien = [(int) $t1['rep'], (int) $t2['rep']];
+        $html = $this->como($a)->withSession(['recienApuntados' => $recien])->get('/turnos-extra')->assertOk()->getContent();
+        $this->assertStringContainsString('Te has apuntado a 2 turnos', $html);
+        $this->assertSame(2, substr_count($html, 'te-orden-nuevo'));
+        $this->assertStringContainsString('te-destacar', $html);
         $this->puedeVer($a, '/turnos-extra')->assertSee('Mi orden de preferencia')->assertSee('Sin ordenar')->assertSee('te-orden-item', false)->assertSee('Guardar orden');
 
         // A prefiere el segundo; el orden se guarda como 1, 2.

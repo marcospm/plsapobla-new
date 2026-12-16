@@ -184,6 +184,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/vacaciones', 'publicarVacacion')->middleware('throttle:60,1')->name('publicarVacacion');
         Route::post('/cobertura', 'publicarCobertura')->middleware('throttle:60,1')->name('publicarCobertura');
         Route::post('/lote', 'publicarLote')->middleware('throttle:20,1')->name('publicarLote');
+        Route::post('/lote/plazo', 'cambiarPlazoLote')->middleware('throttle:20,1')->name('cambiarPlazoLote');
         Route::post('/apuntarme', 'apuntarme')->middleware('throttle:30,1')->name('apuntarme');
         Route::post('/mi-orden', 'guardarOrden')->middleware('throttle:60,1')->name('guardarOrden');
         Route::get('/reparto', 'reparto')->name('reparto');

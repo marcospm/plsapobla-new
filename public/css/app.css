@@ -3411,3 +3411,20 @@ tr.extra-prioridad-primero > td {
 .te-orden-guardar [hidden] {
     display: none !important;
 }
+
+/* Recién apuntado a turnos extra: aviso junto a «Mi orden de preferencia» y los nuevos resaltados. */
+#mi-orden, .te-recien { scroll-margin-top: 5rem; }
+.te-recien {
+    margin: 0 0 0.75rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid #86efac;
+    border-left: 4px solid #16a34a;
+    border-radius: 8px;
+    background: #f0fdf4;
+    color: #14532d;
+}
+.te-recien-error { display: block; margin-top: 0.4rem; color: #b91c1c; white-space: pre-line; }
+.te-orden-item.te-orden-nuevo { border-color: #86efac; background: #f0fdf4; animation: te-nuevo 1.6s ease-out 2; }
+@keyframes te-nuevo { 0% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.45); } 100% { box-shadow: 0 0 0 8px rgba(22, 163, 74, 0); } }
+.btn.te-destacar { animation: te-nuevo 1.6s ease-out 3; }
+@media (prefers-reduced-motion: reduce) { .te-orden-item.te-orden-nuevo, .btn.te-destacar { animation: none; } }

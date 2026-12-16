@@ -145,7 +145,7 @@ class RepartoExtraService
      * Se apunta a varios turnos de una vez. Los nuevos van al final de su lista, sin ordenar.
      *
      * @param  list<int>  $ids  plaza representativa de cada turno
-     * @return array{apuntados: int, errores: list<string>}
+     * @return array{apuntados: int, ids: list<int>, errores: list<string>}
      */
     public function apuntarseVarios(Policia $u, array $ids): array
     {
@@ -153,19 +153,19 @@ class RepartoExtraService
         if (! $ids) {
             throw new ErrorNegocio('Marca al menos un turno para apuntarte.');
         }
-        $ok = 0;
+        $ok = [];
         $errores = [];
         foreach ($ids as $id) {
             try {
                 $this->te->inscribirse($u, $id);
-                $ok++;
+                $ok[] = $id;
             } catch (ErrorNegocio $e) {
                 $g = $this->te->grupo($id);
                 $errores[] = ($g ? Fechas::corta($g['fecha']).' '.CuadranteMensual::labelTurno($g['turno']).': ' : '').$e->getMessage();
             }
         }
 
-        return ['apuntados' => $ok, 'errores' => $errores];
+        return ['apuntados' => count($ok), 'ids' => $ok, 'errores' => $errores];
     }
 
     /**

@@ -3,6 +3,7 @@
 namespace Tests\E2E;
 
 use App\Services\BajaService;
+use App\Support\Fechas;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -204,9 +205,27 @@ class BajasRegistradasTest extends E2ETestCase
         $this->assertTrue(DB::table('app_vacantes')->where('fecha', $f)->where('motivo', 'like', 'Cubrir baja%')->exists());
         $this->puedeVer(7, '/turnos-extra')->assertSee('Cubrir baja (');
         $lista = (string) str($this->puedeVer(4, '/turnos-extra')->getContent())->after('id="card-por-cubrir"')->before('<!-- fin turnos por cubrir -->');
-        $this->assertStringNotContainsString('value="'.$valor.'"', $lista, 'Ya publicado: no se puede volver a marcar');
+        $this->assertStringNotContainsString('name="turnos[]" value="'.$valor.'"', $lista, 'Ya publicado: no se puede volver a publicar');
         $this->assertStringContainsString('Convocado, falta asignar', $lista);
 
+        // Se equivocó de plazo: lo marca de nuevo (como convocado) y le pone otro, sin volver a publicarlo.
+        $this->assertStringContainsString('class="js-plazo" form="te-plazo" name="plazo_turnos[]" value="'.$valor.'"', $lista);
+        $this->assertStringContainsString('Apuntarse hasta', $lista);
+        $this->assertStringContainsString('Marcar convocados de', $lista);
+        $plazas = DB::table('app_vacantes')->where('fecha', $f)->count();
+        $antes = (string) DB::table('app_vacantes')->where('fecha', $f)->value('inscripcion_hasta');
+        $this->rechazado(7, '/turnos-extra/lote/plazo', ['plazo_turnos' => [$valor], 'nuevo_plazo' => $this->dia(42).'T09:00']);
+        $this->assertStringContainsString('después de que empiece', $this->rechazado(4, '/turnos-extra/lote/plazo', ['plazo_turnos' => [$valor], 'nuevo_plazo' => $this->dia(60).'T09:00']));
+        $this->assertStringContainsString('ya habría terminado', $this->rechazado(4, '/turnos-extra/lote/plazo', ['plazo_turnos' => [$valor], 'nuevo_plazo' => $this->dia(-1).'T09:00']));
+        $this->ok(4, '/turnos-extra/lote/plazo', ['plazo_turnos' => [$valor], 'nuevo_plazo' => $this->dia(42).'T09:00']);
+        $this->assertStringContainsString('Plazo para apuntarse cambiado en 1 turno', $this->ultimoAviso);
+        $limites = DB::table('app_vacantes')->where('fecha', $f)->pluck('inscripcion_hasta')->unique();
+        $this->assertCount(1, $limites);
+        $nuevo = (string) $limites->first();
+        $this->assertNotSame($antes, $nuevo);
+        $this->assertStringStartsWith($this->dia(42), $nuevo);
+        $this->puedeVer(4, '/turnos-extra')->assertSee('Apuntarse hasta '.(new \DateTimeImmutable($nuevo))->setTimezone(Fechas::tz())->format('d/m/Y H:i'));
+        $this->assertSame($plazas, DB::table('app_vacantes')->where('fecha', $f)->count(), 'No se publica nada nuevo');
         // Las que abrieron solas bajas de antes: se quitan las libres; las asignadas y las publicadas por alguien se quedan.
         $baja = (int) $this->ultimaBaja(5)->id;
         $id = (int) DB::table('app_vacantes')->max('id');

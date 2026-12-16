@@ -1,6 +1,6 @@
 {{--
     Gestión: una sola lista de lo que queda por cubrir (turnos por debajo del mínimo y ausencias aprobadas),
-    una fila por día y turno, y abajo el botón para publicar lo marcado con el mismo plazo.
+    una fila por día y turno, y abajo el botón para publicar lo marcado con el mismo plazo y otro para cambiar el plazo de lo ya convocado.
 --}}
 @php
     $F = \App\Support\Fechas::class;
@@ -8,6 +8,10 @@
     $lista = collect($porCubrir);
     $porPublicar = $lista->where('pendientes', '>', 0)->count();
     $convocados = $lista->where('pendientes', 0)->count();
+    // Ya publicados sin asignar: se les puede cambiar el plazo para apuntarse (marcándolos, también un mes entero).
+    $conPlazo = fn ($t) => $t['pendientes'] === 0 && $t['publicadas'] > 0;
+    $nConPlazo = $lista->filter($conPlazo)->count();
+    $hasta = fn ($l) => $l ? (new DateTimeImmutable($l))->setTimezone($F::tz())->format('d/m/Y H:i') : null;
     $porMes = $lista->groupBy('mes');
     $minimo = app(\App\Support\Reglas::class)->dotacionMinima();
 @endphp
@@ -22,11 +26,14 @@
             <p class="text-muted" style="margin-bottom:0">No hay nada por cubrir: todos los turnos tienen al menos {{ $minimo }} policías y no hay ausencias sin cubrir.</p>
         @else
             @foreach ($porMes as $ym => $filas)
-                @php $nPend = $filas->where('pendientes', '>', 0)->count(); @endphp
+                @php $nPend = $filas->where('pendientes', '>', 0)->count(); $nConv = $filas->filter($conPlazo)->count(); @endphp
                 <details class="te-mes" @if ($nPend) open @endif>
-                    <summary>{{ ucfirst(\App\Services\RepartoExtraService::nombreMes($ym)) }} <span class="text-muted">· {{ $nPend }} por publicar</span></summary>
-                    @if ($nPend)
-                        <div class="mb-2"><button type="button" class="btn btn-sm btn-secondary js-lote-mes" data-mes="{{ $ym }}">Marcar todo {{ \App\Services\RepartoExtraService::nombreMes($ym) }}</button></div>
+                    <summary>{{ ucfirst(\App\Services\RepartoExtraService::nombreMes($ym)) }} <span class="text-muted">· {{ $nPend }} por publicar @if ($nConv) · {{ $nConv }} convocado(s)@endif</span></summary>
+                    @if ($nPend || $nConv)
+                        <div class="mb-2 d-flex gap-2" style="flex-wrap:wrap">
+                            @if ($nPend)<button type="button" class="btn btn-sm btn-secondary js-lote-mes" data-mes="{{ $ym }}">Marcar todo {{ \App\Services\RepartoExtraService::nombreMes($ym) }}</button>@endif
+                            @if ($nConv)<button type="button" class="btn btn-sm btn-secondary js-plazo-mes" data-mes="{{ $ym }}">Marcar convocados de {{ \App\Services\RepartoExtraService::nombreMes($ym) }} (cambiar plazo)</button>@endif
+                        </div>
                     @endif
                     <div class="table-responsive">
                         <table class="table table-stack-mobile">
@@ -34,7 +41,7 @@
                             <tbody>
                             @foreach ($filas as $t)
                                 <tr @class(['te-fila-no' => $t['pendientes'] === 0])>
-                                    <td data-label="Marcar">@if ($t['pendientes'] > 0)<input type="checkbox" class="js-lote" form="te-lote" name="turnos[]" value="{{ $t['valor'] }}" data-mes="{{ $ym }}" aria-label="Marcar {{ $F::corta($t['fecha']) }} {{ $CM::labelTurno($t['turno']) }}" @checked(in_array($t['valor'], (array) old('turnos', []), true))>@endif</td>
+                                    <td data-label="Marcar">@if ($t['pendientes'] > 0)<input type="checkbox" class="js-lote" form="te-lote" name="turnos[]" value="{{ $t['valor'] }}" data-mes="{{ $ym }}" aria-label="Marcar {{ $F::corta($t['fecha']) }} {{ $CM::labelTurno($t['turno']) }}" @checked(in_array($t['valor'], (array) old('turnos', []), true))>@elseif ($conPlazo($t))<input type="checkbox" class="js-plazo" form="te-plazo" name="plazo_turnos[]" value="{{ $t['valor'] }}" data-mes="{{ $ym }}" aria-label="Cambiar el plazo del {{ $F::corta($t['fecha']) }} {{ $CM::labelTurno($t['turno']) }}" @checked(in_array($t['valor'], (array) old('plazo_turnos', []), true))>@endif</td>
                                     <td data-label="Fecha">{{ $F::conDia($t['fecha']) }}</td>
                                     <td data-label="Turno"><span class="turno-badge turno-{{ $t['turno'] }}">{{ $CM::labelTurno($t['turno']) }}</span></td>
                                     <td data-label="Policías"><strong>{{ $t['disponibles'] }}</strong> de {{ $t['minimo'] }}@if ($t['bajo']) <span class="badge badge-danger">Bajo mínimo</span>@endif</td>
@@ -48,6 +55,7 @@
                                             <a class="btn btn-sm btn-secondary" href="{{ route('turnos-extra.index', ['crearFecha' => $t['fecha'], 'crearTurno' => $t['turno'], 'crearPlazas' => $t['pendientes'], 'crearMotivo' => $t['motivo']]) }}#card-publicar-extra" title="Abrir el formulario con estos datos para cambiarlos antes de publicar">Crear a mano</a>
                                         @else
                                             <span class="badge badge-secondary">Convocado, falta asignar</span>
+                                            @if ($hasta($t['limite']))<div class="text-muted" style="font-size:0.85rem;margin-top:0.25rem">Apuntarse hasta {{ $hasta($t['limite']) }}</div>@endif
                                         @endif
                                     </td>
                                 </tr>
@@ -74,6 +82,23 @@
                     </form>
                 </div>
             @endif
+
+            @if ($nConPlazo)
+                <div class="acciones-gestion te-lote" id="card-plazo" style="margin-top:1rem">
+                    <p class="acciones-gestion-titulo">Cambiar el plazo de los convocados marcados</p>
+                    <p class="text-muted" style="margin-top:0">Para corregir el plazo de turnos ya publicados que siguen sin asignar: márcalos («Convocado, falta asignar»), o un mes entero, y ponles el nuevo plazo. Los apuntados siguen apuntados y no se avisa a nadie.</p>
+                    <form method="POST" action="{{ route('turnos-extra.cambiarPlazoLote') }}" id="te-plazo" class="d-flex gap-2" style="flex-wrap:wrap;align-items:flex-end">
+                        @csrf
+                        <div class="form-group" style="margin:0;max-width:16rem">
+                            <label class="form-label" for="te-plazo-nuevo">Nuevo plazo: apuntarse hasta</label>
+                            <input class="form-control" type="datetime-local" id="te-plazo-nuevo" name="nuevo_plazo" value="{{ old('nuevo_plazo') }}" required>
+                        </div>
+                        <button class="btn btn-primary" type="submit" id="te-plazo-boton" disabled>Cambiar el plazo</button>
+                        <button type="button" class="btn btn-volver js-plazo-ninguno">Quitar la selección</button>
+                        <span class="text-muted" id="te-plazo-cuenta" aria-live="polite">Ningún convocado marcado.</span>
+                    </form>
+                </div>
+            @endif
         @endif
     </div>
 </details>
@@ -81,6 +106,35 @@
 
 @push('scripts')
 <script>
+(function () {
+    // Cambiar el plazo de los convocados marcados.
+    var fp = document.getElementById('te-plazo');
+    if (!fp) return;
+    var bp = document.getElementById('te-plazo-boton'), cp = document.getElementById('te-plazo-cuenta');
+    function casillas() { return Array.prototype.slice.call(document.querySelectorAll('input.js-plazo')); }
+    function marcadas() { return casillas().filter(function (c) { return c.checked; }).length; }
+    function actualizar() {
+        var n = marcadas();
+        bp.disabled = n === 0;
+        bp.textContent = n === 0 ? 'Cambiar el plazo' : (n === 1 ? 'Cambiar el plazo de 1 turno' : 'Cambiar el plazo de ' + n + ' turnos');
+        cp.textContent = n === 0 ? 'Ningún convocado marcado.' : (n === 1 ? '1 convocado marcado.' : n + ' convocados marcados.');
+    }
+    document.querySelectorAll('.js-plazo-mes').forEach(function (b) {
+        b.addEventListener('click', function () {
+            casillas().forEach(function (c) { if (c.getAttribute('data-mes') === b.getAttribute('data-mes')) c.checked = true; });
+            actualizar();
+            document.getElementById('card-plazo').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        });
+    });
+    fp.querySelector('.js-plazo-ninguno').addEventListener('click', function () { casillas().forEach(function (c) { c.checked = false; }); actualizar(); });
+    document.addEventListener('change', function (e) { if (e.target.classList && e.target.classList.contains('js-plazo')) actualizar(); });
+    fp.addEventListener('submit', function (e) {
+        var n = marcadas();
+        if (!confirm(n === 1 ? '¿Cambiar el plazo para apuntarse de este turno?' : '¿Cambiar el plazo para apuntarse de ' + n + ' turnos?')) { e.preventDefault(); return; }
+        bp.disabled = true;
+    });
+    actualizar();
+})();
 (function () {
     var form = document.getElementById('te-lote');
     if (!form) return;

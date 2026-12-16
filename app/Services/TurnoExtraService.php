@@ -1327,7 +1327,64 @@ class TurnoExtraService
         $filas = array_values($filas);
         usort($filas, fn ($a, $b) => [$a['fecha'], $a['turno'] === 'dia' ? 0 : 1] <=> [$b['fecha'], $b['turno'] === 'dia' ? 0 : 1]);
 
-        return array_map(fn ($f) => $f + ['valor' => "tur|{$f['fecha']}|{$f['turno']}", 'mes' => substr($f['fecha'], 0, 7)], $filas);
+        // Plazo para apuntarse de lo ya publicado sin asignar (el más temprano, si hubiera varios).
+        $plazos = DB::table(self::TABLA)->where('fecha', '>=', Fechas::hoy())->whereNull('policia_asignado_id')->whereNotNull('inscripcion_hasta')->get()
+            ->reject(fn ($v) => self::bool($v->cubierto_manual))
+            ->groupBy(fn ($v) => substr($v->fecha, 0, 10).'|'.CuadranteMensual::normalizar($v->turno))
+            ->map(fn ($vs) => $vs->min('inscripcion_hasta'));
+
+        return array_map(fn ($f) => $f + ['valor' => "tur|{$f['fecha']}|{$f['turno']}", 'mes' => substr($f['fecha'], 0, 7),
+            'limite' => $f['publicadas'] > 0 ? ($plazos[$f['fecha'].'|'.$f['turno']] ?? null) : null], $filas);
+    }
+
+    /**
+     * Quien gestiona cambia el plazo para apuntarse de turnos ya publicados que siguen sin asignar (por ejemplo, si se
+     * equivocó al publicar): marca las filas «Convocado, falta asignar» de «Turnos por cubrir» y les pone el mismo plazo.
+     * No se avisa a nadie. Lo que no se puede cambiar se devuelve con su motivo.
+     *
+     * @param  list<string>  $elementos  'tur|fecha|turno'
+     * @return array{cambiados: int, errores: list<string>}
+     */
+    public function cambiarPlazoLote(Policia $u, array $elementos, ?string $plazo): array
+    {
+        if (! $this->puedeEnlaceDotacion($u)) {
+            throw new ErrorNegocio('No tienes permiso para cambiar turnos extra.');
+        }
+        $elementos = array_values(array_unique(array_filter(array_map('strval', $elementos))));
+        if (! $elementos) {
+            throw new ErrorNegocio('Marca al menos un turno convocado para cambiarle el plazo.');
+        }
+        if (trim((string) $plazo) === '') {
+            throw new ErrorNegocio('Indica el nuevo plazo para apuntarse (fecha y hora).');
+        }
+        $cambiados = 0;
+        $errores = [];
+        foreach ($elementos as $el) {
+            $partes = explode('|', $el);
+            $txt = isset($partes[1], $partes[2]) ? Fechas::corta($partes[1]).' '.CuadranteMensual::labelTurno($partes[2]) : $el;
+            try {
+                if (count($partes) !== 3 || $partes[0] !== 'tur' || ! preg_match('/^\d{4}-\d{2}-\d{2}$/', $partes[1])) {
+                    throw new ErrorNegocio('el turno marcado no es válido');
+                }
+                [, $fecha, $turno] = $partes;
+                $ids = DB::table(self::TABLA)->where('fecha', $fecha)->whereNull('policia_asignado_id')->get()
+                    ->filter(fn ($v) => CuadranteMensual::normalizar($v->turno) === $turno && ! self::bool($v->cubierto_manual))->pluck('id');
+                if ($ids->isEmpty()) {
+                    throw new ErrorNegocio('no tiene plazas publicadas sin asignar');
+                }
+                $inicio = Fechas::inicioTurno($fecha, $turno);
+                if ($inicio <= new DateTimeImmutable('now', Fechas::tz())) {
+                    throw new ErrorNegocio('el turno ya ha empezado');
+                }
+                $limite = self::limite($plazo, $inicio, true, true);
+                DB::table(self::TABLA)->whereIn('id', $ids)->update(['inscripcion_hasta' => $limite, 'actualizado_en' => now()]);
+                $cambiados++;
+            } catch (ErrorNegocio $e) {
+                $errores[] = $txt.': '.rtrim($e->getMessage(), '.');
+            }
+        }
+
+        return ['cambiados' => $cambiados, 'errores' => $errores];
     }
 
     /**
