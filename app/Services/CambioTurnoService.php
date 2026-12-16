@@ -98,7 +98,7 @@ class CambioTurnoService
             ->contains(fn ($v) => CuadranteMensual::normalizar($v->turno) === $n);
     }
 
-    /** Opciones de asignación del agente en una fecha (para el formulario). */
+    /** Opciones de asignación del agente en una fecha (para el formulario). Un turno extra no se puede cambiar: no sale. */
     public function asignaciones(int $pid, string $f): array
     {
         if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $f)) {
@@ -116,12 +116,20 @@ class CambioTurnoService
         $turnos = $dias->where('tipo', 'trabajo')->whereNotNull('turno')->pluck('turno')->all();
         usort($turnos, fn ($a, $b) => Fechas::inicioTurno($f, $a) <=> Fechas::inicioTurno($f, $b));
         $op = [];
+        $hayExtra = false;
         foreach ($turnos as $t) {
-            $extra = $this->esExtra($pid, $f, $t);
-            $op[] = ['value' => $t, 'label' => CuadranteMensual::labelTurno($t).($extra && CuadranteMensual::normalizar($t) !== 'extra' ? ' (extra)' : ''), 'esExtra' => $extra];
+            if ($this->esExtra($pid, $f, $t)) {
+                $hayExtra = true;
+
+                continue;
+            }
+            $op[] = ['value' => $t, 'label' => CuadranteMensual::labelTurno($t), 'esExtra' => false];
         }
         if ($op) {
             return ['opciones' => $op];
+        }
+        if ($hayExtra) {
+            return ['opciones' => [], 'mensaje' => 'El '.Fechas::corta($f).' es un turno extra. Los turnos extra no se pueden cambiar: solo los turnos normales del cuadrante.'];
         }
         if ($dias->contains('tipo', 'libre')) {
             return ['opciones' => [], 'mensaje' => 'Ese día es libre ('.Fechas::corta($f).'). El cambio es turno por turno: no se puede ceder ni recibir un día libre.'];
@@ -173,7 +181,7 @@ class CambioTurnoService
     /**
      * Intercambios que pasarían las mismas reglas que crear() (cambioTurnoSugerencias.js):
      * mismo año, antelación, sin AP/vacaciones/compensación, sin cambio ya autorizado,
-     * extra solo contra extra, día libre para recibir el turno y jornada/descanso válidos.
+     * sin turnos extra (ni el propio ni el del compañero), día libre para recibir el turno y jornada/descanso válidos.
      *
      * @return array{ok: bool, motivo?: string, anio?: int, fecha?: string, turno?: string, turnoLabel?: string, fechaLabel?: string, esExtra?: bool, total?: int, items?: list<array{destinatarioId: int, fecha: string, turno: string, persona: string, fechaLabel: string, turnoLabel: string}>}
      */
@@ -215,7 +223,9 @@ class CambioTurnoService
             return ['ok' => false, 'motivo' => 'Ya existe un cambio autorizado que afecta al '.Fechas::corta($fecha).' para este agente (Art. 9).'];
         }
 
-        $solExtra = $this->marcadoExtra($idx['extras'], $solId, $fecha, $turno);
+        if ($this->marcadoExtra($idx['extras'], $solId, $fecha, $turno)) {
+            return ['ok' => false, 'motivo' => 'El '.Fechas::corta($fecha).' es un turno extra. Los turnos extra no se pueden cambiar.'];
+        }
         $limite = $this->limiteAntelacion();
         $items = [];
 
@@ -241,7 +251,7 @@ class CambioTurnoService
                     if ($turnoDest === 'libre' || ($dia['fecha'] === $fecha && $turnoDest === $turno)) {
                         continue;
                     }
-                    if ($solExtra !== $this->marcadoExtra($idx['extras'], $destId, $dia['fecha'], $turnoDest)) {
+                    if ($this->marcadoExtra($idx['extras'], $destId, $dia['fecha'], $turnoDest)) {
                         continue;
                     }
                     if (! $this->cumpleAntelacion($dia['fecha'], $turnoDest, $limite)) {
@@ -278,7 +288,7 @@ class CambioTurnoService
             'turno' => $turno,
             'turnoLabel' => CuadranteMensual::labelTurno($turno),
             'fechaLabel' => Fechas::conDia($fecha),
-            'esExtra' => $solExtra,
+            'esExtra' => false,
             'total' => count($items),
             'items' => $items,
         ];
@@ -480,17 +490,17 @@ class CambioTurnoService
         }
     }
 
-    /** Art. 13: un extraordinario solo se cambia por otro extraordinario. */
+    /** Un turno extra no se cambia: ni el del que pide ni el del compañero. Solo los turnos normales del cuadrante. */
     private function assertExtrasEmparejados(object $sol, string $fSol, string $tSol, object $dest, string $fDest, string $tDest): void
     {
         $mio = $this->esExtra((int) $sol->id, $fSol, $tSol);
         $suyo = $this->esExtra((int) $dest->id, $fDest, $tDest);
-        if ($mio === $suyo) {
+        if (! $mio && ! $suyo) {
             return;
         }
         throw new ErrorNegocio($mio
-            ? 'El '.Fechas::corta($fSol).' es un servicio extraordinario. Solo puedes cambiarlo por otro turno que también sea extraordinario (Art. 13).'
-            : 'El turno del compañero el '.Fechas::corta($fDest).' es un servicio extraordinario. Solo puede cambiarse por otro extraordinario (Art. 13).');
+            ? 'El '.Fechas::corta($fSol).' es un turno extra. Los turnos extra no se pueden cambiar: solo tus turnos normales del cuadrante.'
+            : 'El '.Fechas::corta($fDest).' tu compañero tiene un turno extra. Los turnos extra no se pueden cambiar.');
     }
 
     /**
@@ -564,6 +574,8 @@ class CambioTurnoService
         $this->assertTurnoPorTurno($tSol, $tDest);
         // Primero las ausencias: dan el mensaje más claro (AP, compensación o vacaciones).
         $this->assertSinAusencias($sol, $dest, $fSol, $fDest);
+        // Antes que el cuadrante: un turno extra no sale entre las opciones, y así el mensaje es claro.
+        $this->assertExtrasEmparejados($sol, $fSol, $tSol, $dest, $fDest, $tDest);
         // Lo propuesto tiene que coincidir con lo que hay en el cuadrante (mejora de integridad).
         if (! in_array($tSol, array_column($this->asignaciones((int) $sol->id, $fSol)['opciones'], 'value'), true)) {
             throw new ErrorNegocio('No tienes '.CuadranteMensual::labelTurno($tSol).' el '.Fechas::corta($fSol).' en el cuadrante.');
@@ -583,7 +595,6 @@ class CambioTurnoService
                 $this->assertFechaSinCambioPrevio((int) $p->id, $f);
             }
         }
-        $this->assertExtrasEmparejados($sol, $fSol, $tSol, $dest, $fDest, $tDest);
         $this->assertLibreDiaQueRecibe($sol, $dest, $fSol, $fDest);
         if (substr($fSol, 0, 4) !== substr($fDest, 0, 4)) {
             throw new ErrorNegocio('El intercambio de un servicio por otro tiene que quedar dentro del mismo año natural.');
@@ -678,20 +689,27 @@ class CambioTurnoService
      * Aprobada: la deshacen un administrador, un responsable del cuadrante o cualquiera de los dos
      * interesados; estos últimos solo mientras no haya llegado ninguno de los dos días.
      */
+    /**
+     * Mientras falta la aprobación del supervisor, los dos agentes pueden echarse atrás (el compañero, una vez
+     * lo ha aceptado). Aprobado del todo, ya no: solo lo deshace el administrador o un responsable del cuadrante,
+     * y el cuadrante vuelve a como estaba.
+     */
     public function puedeCancelar(object $s, Policia $u): bool
     {
         if (! in_array($s->estado, ['pendiente_destinatario', 'pendiente_aprobaciones', 'aprobada'], true)) {
             return false;
         }
-        if ($u->isAdmin() || $u->isSupervisor()) {
+        if ($s->estado === 'aprobada') {
+            return CuadranteAdminService::puedeAjustar($u);
+        }
+        if ($u->isAdmin() || $u->isSupervisor() || CuadranteAdminService::puedeAjustar($u)) {
             return true;
         }
-        if ($s->estado !== 'aprobada') {
-            return (int) $s->solicitante_id === (int) $u->id;
+        if ($s->estado === 'pendiente_destinatario') {
+            return (int) $s->solicitante_id === (int) $u->id; // el compañero todavía puede rechazarlo
         }
-        $interesado = in_array((int) $u->id, [(int) $s->solicitante_id, (int) $s->destinatario_id], true);
 
-        return $interesado && min(substr((string) $s->fecha_solicitante, 0, 10), substr((string) $s->fecha_destinatario, 0, 10)) > Fechas::hoy();
+        return in_array((int) $u->id, [(int) $s->solicitante_id, (int) $s->destinatario_id], true);
     }
 
     public function aceptar(Policia $dest, int $id): object
@@ -889,7 +907,7 @@ class CambioTurnoService
         }
         if (! $this->puedeCancelar($s, $u)) {
             throw new ErrorNegocio($s->estado === 'aprobada'
-                ? 'Un cambio ya aplicado lo deshacen un administrador, un responsable del cuadrante o los interesados antes de que llegue el primero de los dos días.'
+                ? 'Este cambio ya está aprobado. Para deshacerlo, ponte en contacto con el administrador o un responsable del cuadrante.'
                 : 'No tienes permiso para cancelar esta solicitud.');
         }
         $sol = Policia::find($s->solicitante_id);

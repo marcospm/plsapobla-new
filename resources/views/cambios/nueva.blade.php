@@ -139,7 +139,7 @@
             abierto = true;
         }
         clave = fs.value + '|' + ts.value;
-        box.innerHTML = '<p class="form-help"><strong>' + result.total + '</strong> cambios factibles en ' + esc(result.anio) + ' para cambiar tu ' + esc(result.turnoLabel) + ' del ' + esc(result.fechaLabel) + '.' + (result.esExtra ? ' Es un servicio extraordinario: solo se proponen otros extraordinarios.' : '') + ' Elige un compañero para rellenar la solicitud.</p>'
+        box.innerHTML = '<p class="form-help"><strong>' + result.total + '</strong> cambios factibles en ' + esc(result.anio) + ' para cambiar tu ' + esc(result.turnoLabel) + ' del ' + esc(result.fechaLabel) + '.' + ' Elige un compañero para rellenar la solicitud.</p>'
             + bloques.join('')
             + (vacios.length ? '<p class="form-help">Sin cambios factibles en ' + esc(vacios.join(', ')) + '.</p>' : '')
             + '<p class="form-help" id="cm-sug-estado"></p>';

@@ -88,6 +88,9 @@
             @endif
             <a href="{{ route('cambios.index') }}" class="btn btn-volver">← Volver</a>
         </div>
+        @if ($interesado && $s->estado === 'aprobada' && ! $puedeCancelar)
+            <p class="text-muted" id="aviso-deshacer" style="margin:0.75rem 0 0">Este cambio ya está aprobado y aplicado. Si os arrepentís, pedid al administrador o a un responsable del cuadrante que lo deshaga.</p>
+        @endif
     </div></div>
 </div>
 @endsection

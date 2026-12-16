@@ -342,43 +342,84 @@ class DiaADiaTest extends E2ETestCase
         $this->puedeVer(self::ADMIN, '/cambios/historial')->assertSee('Deshecho');
     }
 
-    public function test_08c_un_cambio_aplicado_lo_deshacen_los_interesados_o_un_responsable_del_cuadrante(): void
+    public function test_08c_antes_de_aprobarse_lo_deshacen_los_agentes_y_despues_solo_la_gestion(): void
     {
-        // El compañero que lo aceptó lo deshace antes de que llegue ninguno de los dos días.
-        [$c, $fSol, $tSol, $fDest, $tDest] = $this->pedirCambio(self::AGENTE_G2, self::AGENTE, 100);
+        // Aceptado por el compañero y sin aprobar todavía: cualquiera de los dos se echa atrás.
+        [$c0] = $this->pedirCambio(self::AGENTE_G2, self::AGENTE, 95);
+        $this->ok(self::AGENTE, "/cambios/{$c0->id}/aceptar");
+        $this->assertSame('pendiente_aprobaciones', $this->estado('app_solicitudes_cambio', $c0->id));
+        $this->puedeVer(self::AGENTE, "/cambios/{$c0->id}")->assertSee('Cancelar solicitud');
+        $this->ok(self::AGENTE, "/cambios/{$c0->id}/cancelar");
+        $this->assertSame('cancelada', $this->estado('app_solicitudes_cambio', $c0->id));
+        [$c1] = $this->pedirCambio(self::AGENTE_G2, self::AGENTE, 97);
+        $this->ok(self::AGENTE, "/cambios/{$c1->id}/aceptar");
+        $this->ok(self::AGENTE_G2, "/cambios/{$c1->id}/cancelar");
+        $this->assertSame('cancelada', $this->estado('app_solicitudes_cambio', $c1->id));
+
+        // Aprobado del todo: ningún agente lo deshace, ni el supervisor que lo aprobó; se les dice a quién acudir.
+        [$c, $fSol, $tSol] = $this->pedirCambio(self::AGENTE_G2, self::AGENTE, 100);
         $this->ok(self::AGENTE, "/cambios/{$c->id}/aceptar");
         $this->ok(self::SUPERVISOR, "/cambios/{$c->id}/aprobar");
-        $this->puedeVer(self::AGENTE, "/cambios/{$c->id}")->assertSee('Deshacer cambio');
-        $this->ok(self::AGENTE, "/cambios/{$c->id}/cancelar");
+        foreach ([self::AGENTE, self::AGENTE_G2, self::SUPERVISOR] as $quien) {
+            $this->rechazado($quien, "/cambios/{$c->id}/cancelar");
+        }
+        $this->puedeVer(self::AGENTE, "/cambios/{$c->id}")->assertDontSee('Deshacer cambio')->assertSee('id="aviso-deshacer"', false);
+        $this->assertNotContains('trabajo:'.$tSol, $this->tiposDia(self::AGENTE_G2, $fSol));
+
+        // Un responsable del cuadrante lo deshace y el cuadrante vuelve a como estaba.
+        $this->guardarReglas(['cuadrante' => ['ajustadoresIds' => [self::JEFE_EQUIPO]]]);
+        try {
+            $this->puedeVer(self::JEFE_EQUIPO, "/cambios/{$c->id}")->assertSee('Deshacer cambio');
+            $this->ok(self::JEFE_EQUIPO, "/cambios/{$c->id}/cancelar");
+        } finally {
+            $this->guardarReglas(['cuadrante' => ['ajustadoresIds' => [0]]]);
+        }
         $fila = DB::table('app_solicitudes_cambio')->find($c->id);
         $this->assertSame('cancelada', $fila->estado);
         $this->assertSame(1, (int) $fila->deshecha);
-        $this->assertSame(self::AGENTE, (int) $fila->cancelada_por_id);
+        $this->assertSame(self::JEFE_EQUIPO, (int) $fila->cancelada_por_id);
         $this->assertSame(['trabajo:'.$tSol], $this->tiposDia(self::AGENTE_G2, $fSol), 'El cuadrante vuelve a como estaba');
         $this->assertTrue($this->tieneAviso(self::AGENTE_G2, 'ha deshecho el cambio'));
-        $this->puedeVer(self::AGENTE_G2, "/cambios/{$c->id}")->assertSee('Deshecho por Nº 103', false)->assertDontSee('Deshacer cambio');
+        $this->puedeVer(self::AGENTE_G2, "/cambios/{$c->id}")->assertSee('Deshecho por Nº', false)->assertDontSee('Deshacer cambio');
 
-        // Un responsable del cuadrante (supervisor) también lo deshace.
-        [$c2, $fSol2, $tSol2] = $this->pedirCambio(self::AGENTE_G2, self::AGENTE, 120);
-        $this->ok(self::AGENTE, "/cambios/{$c2->id}/aceptar");
-        $this->ok(self::SUPERVISOR, "/cambios/{$c2->id}/aprobar");
-        $this->ok(self::SUPERVISOR, "/cambios/{$c2->id}/cancelar");
-        $this->assertSame(['trabajo:'.$tSol2], $this->tiposDia(self::AGENTE_G2, $fSol2));
-
-        // Si ya ha llegado uno de los dos días, los interesados no lo deshacen; un administrador sí podría.
+        // El administrador también, aunque ya haya llegado uno de los dos días.
         [$c3] = $this->pedirCambio(self::AGENTE_G2, self::AGENTE, 140);
         $this->ok(self::AGENTE, "/cambios/{$c3->id}/aceptar");
         $this->ok(self::SUPERVISOR, "/cambios/{$c3->id}/aprobar");
         DB::table('app_solicitudes_cambio')->where('id', $c3->id)->update(['fecha_solicitante' => Fechas::hoy()]);
-        $this->rechazado(self::AGENTE_G2, "/cambios/{$c3->id}/cancelar");
-        $this->rechazado(self::AGENTE, "/cambios/{$c3->id}/cancelar");
         $this->puedeVer(self::ADMIN, "/cambios/{$c3->id}")->assertSee('Deshacer cambio');
 
         // Retirada antes de aplicarse: los pasos no dados quedan tachados y consta quién la canceló.
         [$c4] = $this->pedirCambio(self::AGENTE_G2, self::AGENTE, 160);
+        $this->rechazado(self::AGENTE, "/cambios/{$c4->id}/cancelar"); // sin aceptar aún: el compañero lo rechaza, no lo cancela
         $this->ok(self::AGENTE_G2, "/cambios/{$c4->id}/cancelar");
         $this->puedeVer(self::AGENTE, "/cambios/{$c4->id}")->assertSee('Cancelado por Nº 106', false)->assertSee('no se llegó a aplicar')
             ->assertSee('text-decoration:line-through', false)->assertDontSee('(en curso)');
+    }
+
+    public function test_08d_un_turno_extra_no_se_usa_para_un_cambio_de_turno(): void
+    {
+        [$fSol, $tSol, $fDest, $tDest] = $this->parCambio(self::AGENTE_G2, self::AGENTE, 110);
+        $datos = ['destinatario_id' => self::AGENTE, 'fecha_solicitante' => $fSol, 'turno_solicitante' => $tSol,
+            'fecha_destinatario' => $fDest, 'turno_destinatario' => $tDest, 'motivo' => 'Cambio de prueba'];
+        $extra = fn (int $pid, string $f, string $t) => DB::table('app_vacantes')->insertGetId(['fecha' => $f, 'turno' => $t, 'policia_asignado_id' => $pid, 'creado_en' => now()]);
+
+        // Mi turno ese día es un turno extra que me dieron: no sale para cambiar ni se puede pedir.
+        $v = $extra(self::AGENTE_G2, $fSol, $tSol);
+        $asig = $this->como(self::AGENTE_G2)->get('/cambios/asignaciones?fecha='.$fSol)->assertOk()->json();
+        $this->assertSame([], $asig['opciones']);
+        $this->assertStringContainsString('turno extra', $asig['mensaje']);
+        $this->assertFalse($this->como(self::AGENTE_G2)->get('/cambios/sugerencias?fecha='.$fSol.'&turno='.$tSol)->assertOk()->json('ok'));
+        $this->assertStringContainsString('turno extra', $this->rechazado(self::AGENTE_G2, '/cambios', $datos));
+        DB::table('app_vacantes')->where('id', $v)->delete();
+
+        // El del compañero es un turno extra: no se me ofrece y tampoco se puede pedir.
+        $sug = fn () => collect($this->como(self::AGENTE_G2)->get('/cambios/sugerencias?fecha='.$fSol.'&turno='.$tSol)->assertOk()->json('items'))
+            ->contains(fn ($i) => (int) $i['destinatarioId'] === self::AGENTE && $i['fecha'] === $fDest && $i['turno'] === $tDest);
+        $this->assertTrue($sug(), 'Sin el extra, el día del compañero sí se propone');
+        $extra(self::AGENTE, $fDest, $tDest);
+        $this->assertFalse($sug(), 'Un turno extra del compañero no se propone');
+        $this->assertStringContainsString('turno extra', $this->rechazado(self::AGENTE_G2, '/cambios', $datos));
     }
 
     public function test_07_cambio_pedido_por_un_administrador_y_por_el_jefe(): void
