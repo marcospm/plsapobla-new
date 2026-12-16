@@ -265,7 +265,7 @@ class BajaService extends AusenciaService
                 ->filter(fn ($p) => $te->puedeEnlaceDotacion($p) && (int) $p->id !== (int) $user->id && (int) $p->id !== (int) $sol->id);
             foreach ($gestores as $g) {
                 $this->avisos->campana((int) $g->id, 'warning',
-                    "Baja de Nº {$num}: quedan menos de 2 policías en ".implode(', ', $porCubrir).'. Si hace falta, publícalo como turno extra en «Ausencias aprobadas por cubrir».',
+                    "Baja de Nº {$num}: quedan menos de 2 policías en ".implode(', ', $porCubrir).'. Si hace falta, publícalo como turno extra en «Turnos por cubrir».',
                     '/turnos-extra', 'turnos-extra');
             }
         }
@@ -330,7 +330,7 @@ class BajaService extends AusenciaService
             }
 
             // Art. 25: si quedan menos de 2 agentes, el turno queda por cubrir. No se abre ningún turno extra:
-            // lo publica el admin o un responsable del cuadrante desde «Ausencias aprobadas por cubrir».
+            // lo publica el admin o un responsable del cuadrante desde «Turnos por cubrir».
             $clave = "{$fecha}|{$turno}";
             if (! isset($porCubrir[$clave]) && count($this->ausencias->agentesEnTurno($fecha, $turno, [(int) $sol->id])) < 2) {
                 $porCubrir[$clave] = Fechas::corta($fecha).' '.CuadranteMensual::labelTurno($turno);

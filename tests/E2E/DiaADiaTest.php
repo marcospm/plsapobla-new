@@ -591,7 +591,7 @@ class DiaADiaTest extends E2ETestCase
         $crear = 'crearFecha='.$f.'&amp;crearTurno=dia&amp;crearPlazas=1';
         foreach ([self::ADMIN, self::JEFE, self::JEFE_EQUIPO] as $quien) {
             $html = $this->puedeVer($quien, '/turnos-extra')->getContent();
-            $caja = (string) Str::of($html)->after('id="card-pocos-agentes"')->before('</details>');
+            $caja = (string) Str::of($html)->after('id="card-por-cubrir"')->before('<!-- fin turnos por cubrir -->');
             $this->assertStringContainsString($fila, $caja, "Como {$quien}: falta el día en el aviso. Caja: ".mb_substr(strip_tags($caja), 0, 600));
             $this->assertStringContainsString('<strong>2</strong> de 3', $caja);
             $this->assertStringContainsString($crear, $caja);
@@ -610,7 +610,7 @@ class DiaADiaTest extends E2ETestCase
         $this->assertSame("Cubrir baja ({$nums[0]}) · Cubrir AP ({$nums[1]})", TurnoExtraService::motivoCobertura(
             [['policiaId' => self::AGENTE_G2, 'tipo' => 'ap'], ['policiaId' => self::AGENTE_DE_JEFE_EQUIPO, 'tipo' => 'baja']], 2, 3), 'Baja antes que AP');
         // Un agente sin permiso para crear turnos extra no ve el aviso.
-        $this->puedeVer(self::AGENTE, '/turnos-extra')->assertDontSee('Turnos con menos de 3 policías');
+        $this->puedeVer(self::AGENTE, '/turnos-extra')->assertDontSee('id="card-por-cubrir"', false);
 
         // El enlace deja el formulario con fecha, turno y plazas puestos.
         $this->puedeVer(self::ADMIN, "/turnos-extra?crearFecha={$f}&crearTurno=dia&crearPlazas=1")
@@ -632,7 +632,7 @@ class DiaADiaTest extends E2ETestCase
 
     private function cajaPocosAgentes(int $pid): string
     {
-        return (string) Str::of($this->puedeVer($pid, '/turnos-extra')->getContent())->after('id="card-pocos-agentes"')->before('</details>');
+        return (string) Str::of($this->puedeVer($pid, '/turnos-extra')->getContent())->after('id="card-por-cubrir"')->before('<!-- fin turnos por cubrir -->');
     }
 
     public function test_11_ningun_error_en_el_log(): void

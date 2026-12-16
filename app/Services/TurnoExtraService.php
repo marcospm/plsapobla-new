@@ -476,11 +476,32 @@ class TurnoExtraService
         if (trim((string) $plazo) === '') {
             throw new ErrorNegocio('Indica hasta cuándo se pueden apuntar (fecha y hora). Es el mismo plazo para todos los turnos que publiques.');
         }
+        // Una fila de «Turnos por cubrir» (tur|fecha|turno) se publica como lo que le falta: las plazas de dotación
+        // o una plaza por cada ausencia sin cubrir.
+        $porCubrir = null;
+        $errores = [];
+        $sueltos = [];
+        foreach ($elementos as $el) {
+            if (! str_starts_with($el, 'tur|')) {
+                $sueltos[] = $el;
+
+                continue;
+            }
+            $porCubrir ??= collect($this->turnosPorCubrir())->keyBy('valor');
+            $fila = $porCubrir[$el] ?? null;
+            if (! $fila || ! $fila['elementos']) {
+                $partes = explode('|', $el);
+                $errores[] = (isset($partes[1], $partes[2]) ? Fechas::corta($partes[1]).' '.CuadranteMensual::labelTurno($partes[2]).': ' : '').'ya no le falta nadie o ya está publicado';
+
+                continue;
+            }
+            array_push($sueltos, ...$fila['elementos']);
+        }
+        $elementos = array_values(array_unique($sueltos));
         // Los de dotación primero: una cobertura del mismo día y turno se suma después a esa convocatoria.
         usort($elementos, fn ($a, $b) => [str_starts_with($a, 'aus|'), $a] <=> [str_starts_with($b, 'aus|'), $b]);
         $dotacion = null;
         $hechos = [];
-        $errores = [];
         foreach ($elementos as $el) {
             $partes = explode('|', $el);
             try {
@@ -1256,6 +1277,57 @@ class TurnoExtraService
 
             return $t;
         }, $out);
+    }
+
+    /**
+     * Una sola lista de lo que queda por cubrir, una fila por día y turno: los turnos por debajo del mínimo de
+     * policías y los que tienen ausencias aprobadas (vacaciones, AP, compensación, baja) sin turno extra publicado.
+     * En un turno bajo mínimo manda la dotación (las plazas que faltan); si no, una plaza por ausencia sin cubrir.
+     * La fila desaparece cuando el turno ya tiene a su gente (con los extras asignados).
+     *
+     * @return list<array{valor:string, fecha:string, turno:string, mes:string, disponibles:int, minimo:int, bajo:bool,
+     *     ausentes:list<string>, motivo:string, pendientes:int, publicadas:int, elementos:list<string>}>
+     */
+    public function turnosPorCubrir(): array
+    {
+        $minimo = $this->reglas->dotacionMinima();
+        $filas = [];
+        foreach ($this->turnosConPocosAgentes() as $t) {
+            $filas[$t['fecha'].'|'.$t['turno']] = ['fecha' => $t['fecha'], 'turno' => $t['turno'], 'disponibles' => $t['disponibles'], 'minimo' => $t['minimo'],
+                'bajo' => true, 'ausentes' => [], 'motivo' => $t['motivo'], 'pendientes' => $t['faltan'], 'publicadas' => $t['publicadas'],
+                'elementos' => $t['faltan'] > 0 ? ["dot|{$t['fecha']}|{$t['turno']}"] : []];
+        }
+
+        $ausencias = collect($this->ausenciasPorCubrir())->reject(fn ($a) => $a['pasado'])->groupBy(fn ($a) => $a['fecha'].'|'.$a['turno']);
+        $libres = null;
+        foreach ($ausencias as $clave => $lista) {
+            $nombres = $lista->map(fn ($a) => "Nº {$a['agente']->numero} · {$a['etiqueta']}")->unique()->values()->all();
+            if (isset($filas[$clave])) {
+                $filas[$clave]['ausentes'] = $nombres;
+
+                continue;
+            }
+            $sinCubrir = $lista->where('cubierto', false)->values();
+            [$fecha, $turno] = explode('|', $clave);
+            $libres ??= DB::table(self::TABLA)->where('fecha', '>=', Fechas::hoy())->whereNull('policia_asignado_id')->get()
+                ->reject(fn ($v) => self::bool($v->cubierto_manual))
+                ->countBy(fn ($v) => substr($v->fecha, 0, 10).'|'.CuadranteMensual::normalizar($v->turno));
+            $publicadas = (int) ($libres[$clave] ?? 0);
+            if ($sinCubrir->isEmpty() && $publicadas === 0) {
+                continue; // cubierto y asignado: ya no hay nada que hacer
+            }
+            $disponibles = count($this->ausencias->agentesEnTurno($fecha, $turno));
+            $filas[$clave] = ['fecha' => $fecha, 'turno' => $turno, 'disponibles' => $disponibles, 'minimo' => $minimo,
+                'bajo' => $disponibles < $minimo, 'ausentes' => $nombres,
+                'motivo' => self::motivoCobertura($sinCubrir->map(fn ($a) => ['policiaId' => (int) $a['agente']->id, 'tipo' => $a['tipo']])->all(), 0, $minimo),
+                'pendientes' => $sinCubrir->count(), 'publicadas' => $publicadas,
+                'elementos' => $sinCubrir->map(fn ($a) => "aus|{$a['tipo']}|{$a['fecha']}|{$a['turno']}|{$a['agente']->id}")->all()];
+        }
+
+        $filas = array_values($filas);
+        usort($filas, fn ($a, $b) => [$a['fecha'], $a['turno'] === 'dia' ? 0 : 1] <=> [$b['fecha'], $b['turno'] === 'dia' ? 0 : 1]);
+
+        return array_map(fn ($f) => $f + ['valor' => "tur|{$f['fecha']}|{$f['turno']}", 'mes' => substr($f['fecha'], 0, 7)], $filas);
     }
 
     /**

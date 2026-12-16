@@ -174,13 +174,14 @@ class BajasRegistradasTest extends E2ETestCase
 
     /**
      * Una baja no abre turnos extra por su cuenta: la plantilla no ve nada hasta que el admin o un responsable
-     * del cuadrante lo publica desde «Ausencias aprobadas por cubrir».
+     * del cuadrante lo publica desde «Turnos por cubrir».
      */
     public function test_06_la_baja_no_abre_turnos_extra_sola(): void
     {
         // Nº 103 (id 4) crea turnos extra: es quien ve los turnos por cubrir y los publica.
         $this->guardarReglas(['turnosExtra' => ['creadoresIds' => [4]]]);
-        [$f, $t] = $this->diaTrabajo(5, $this->dia(95));
+        // Dentro de los tres meses que mira la dotación mínima.
+        [$f, $t] = $this->diaTrabajo(5, $this->dia(45));
         // Grupo 2 = 5, 6 y 7 en el mismo turno: con 6 y 5 de baja solo queda 7 (menos de 2).
         $this->ok(1, '/bajas', ['policia_id' => 6, 'fecha_inicio' => $f, 'fecha_fin' => $f, 'motivo' => 'Baja médica']);
         $this->ok(1, '/bajas', ['policia_id' => 5, 'fecha_inicio' => $f, 'fecha_fin' => $f, 'motivo' => 'Baja médica']);
@@ -188,15 +189,23 @@ class BajasRegistradasTest extends E2ETestCase
         $this->assertFalse(DB::table('app_vacantes')->where('fecha', $f)->exists(), 'La baja no debía abrir turnos extra');
         $this->assertSame(0, $this->avisos(7, 'turno(s) extra disponible(s)'));
         $this->assertSame(1, $this->avisos(4, 'Baja de Nº 104: quedan menos de 2 policías'));
-        $this->puedeVer(7, '/turnos-extra')->assertDontSee('Cobertura por baja');
+        $this->puedeVer(7, '/turnos-extra')->assertDontSee('Cubrir baja (');
 
         // Quien gestiona la ve por cubrir y la publica con su plazo; entonces sí la ve la plantilla.
-        $valor = "aus|baja|{$f}|{$t}|5";
-        $this->puedeVer(4, '/turnos-extra')->assertSee($valor, false);
+        $valor = "tur|{$f}|{$t}";
+        $lista = (string) str($this->puedeVer(4, '/turnos-extra')->getContent())->after('id="card-por-cubrir"')->before('<!-- fin turnos por cubrir -->');
+        $fila = (string) str($lista)->after('value="'.$valor.'"')->before('</tr>');
+        $this->assertSame(1, substr_count($lista, 'value="'.$valor.'"'), 'El día y turno sale una sola vez, no en dos listas');
+        $this->assertStringContainsString('Nº 104 · Baja', $fila);
+        $this->assertStringContainsString('Nº 105 · Baja', $fila);
+        $this->assertStringContainsString('Bajo mínimo', $fila);
         $this->puedeVer(7, '/turnos-extra')->assertDontSee($valor, false);
-        $this->ok(4, '/turnos-extra/lote', ['turnos' => [$valor], 'inscripcion_hasta' => $this->dia(90).'T10:00']);
-        $this->assertTrue(DB::table('app_vacantes')->where('fecha', $f)->where('motivo', 'like', 'Cobertura por baja%')->exists());
-        $this->puedeVer(7, '/turnos-extra')->assertSee('Cobertura por baja');
+        $this->ok(4, '/turnos-extra/lote', ['turnos' => [$valor], 'inscripcion_hasta' => $this->dia(40).'T10:00']);
+        $this->assertTrue(DB::table('app_vacantes')->where('fecha', $f)->where('motivo', 'like', 'Cubrir baja%')->exists());
+        $this->puedeVer(7, '/turnos-extra')->assertSee('Cubrir baja (');
+        $lista = (string) str($this->puedeVer(4, '/turnos-extra')->getContent())->after('id="card-por-cubrir"')->before('<!-- fin turnos por cubrir -->');
+        $this->assertStringNotContainsString('value="'.$valor.'"', $lista, 'Ya publicado: no se puede volver a marcar');
+        $this->assertStringContainsString('Convocado, falta asignar', $lista);
 
         // Las que abrieron solas bajas de antes: se quitan las libres; las asignadas y las publicadas por alguien se quedan.
         $baja = (int) $this->ultimaBaja(5)->id;
@@ -209,7 +218,7 @@ class BajasRegistradasTest extends E2ETestCase
         $this->assertFalse(DB::table('app_vacantes')->where('id', $id + 1)->exists());
         $this->assertTrue(DB::table('app_vacantes')->where('id', $id + 2)->exists());
         $this->assertTrue(DB::table('app_vacantes')->where('id', $id + 3)->exists());
-        $this->assertTrue(DB::table('app_vacantes')->where('motivo', 'like', 'Cobertura por baja%')->exists(), 'La publicada a mano se queda');
+        $this->assertTrue(DB::table('app_vacantes')->where('motivo', 'like', 'Cubrir baja%')->exists(), 'La publicada por quien gestiona se queda');
     }
 
     public function test_03_un_agente_no_crea_bajas_de_otros(): void

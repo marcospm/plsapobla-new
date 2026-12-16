@@ -54,7 +54,7 @@ class RepartoTurnosExtraTest extends E2ETestCase
         $marcados = $porCubrir->map(fn ($t) => "dot|{$t['fecha']}|{$t['turno']}")->all();
 
         // El administrador ve la selección por meses.
-        $this->puedeVer(1, '/turnos-extra')->assertSee('Publicar los turnos marcados')->assertSee('Seleccionar ');
+        $this->puedeVer(1, '/turnos-extra')->assertSee('Publicar los turnos marcados')->assertSee('Marcar todo ');
 
         // Sin plazo no se publica; un agente no puede publicar.
         $this->rechazado(1, '/turnos-extra/lote', ['turnos' => $marcados]);

@@ -15,7 +15,7 @@
     <div class="d-flex justify-content-between mb-4 page-actions">
         <div>
             <h1>Turnos extra</h1>
-            <p class="text-muted">@if ($puedeRevisar)Arriba están los turnos por cubrir (menos de {{ app(\App\Support\Reglas::class)->dotacionMinima() }} policías y ausencias aprobadas): márcalos, por ejemplo todo un mes, y publícalos a la vez con el mismo plazo.@elseif ($puedeCrear)Arriba está el formulario para publicar. Debajo, los turnos ya convocados, del más reciente al más antiguo.@else Apúntate a los turnos extra abiertos y ordénalos por preferencia. Debajo, todos los turnos convocados.@endif</p>
+            <p class="text-muted">@if ($puedeRevisar)Arriba, en «Turnos por cubrir», está todo lo pendiente en una sola lista: márcalo, por ejemplo un mes entero, y publícalo a la vez con el mismo plazo.@elseif ($puedeCrear)Arriba está el formulario para publicar. Debajo, los turnos ya convocados, del más reciente al más antiguo.@else Apúntate a los turnos extra abiertos y ordénalos por preferencia. Debajo, todos los turnos convocados.@endif</p>
         </div>
         <div class="d-flex gap-2" style="flex-wrap:wrap">
             <a href="{{ route('hojas.index') }}" class="btn btn-secondary">Mis hojas de horas extra</a>
@@ -27,100 +27,7 @@
     </div>
 
     @if ($puedeRevisar)
-        @php
-            $pocos = collect($pocosAgentes);
-            $porCrear = $pocos->where('faltan', '>', 0)->count();
-        @endphp
-        <details class="card card-gestion te-plegable mb-4" id="card-pocos-agentes" @if ($porCrear) open @endif>
-            <summary>
-                <span><span class="etiqueta-gestion">Gestión</span> Turnos con menos de {{ app(\App\Support\Reglas::class)->dotacionMinima() }} policías</span>
-                <span class="text-muted te-plegable-meta">{{ $porCrear }} por convocar @if ($pocos->count() > $porCrear) · {{ $pocos->count() - $porCrear }} con extras ya publicados @endif</span>
-            </summary>
-            <div class="te-plegable-body">
-                <p class="text-muted" style="margin-top:0">Próximos tres meses. No cuentan quienes están de AP, vacaciones, compensación, baja o policía tutor. Quien ya tiene asignado un turno extra ese día sí cuenta.</p>
-                @if ($pocos->isEmpty())
-                    <p class="text-muted" style="margin-bottom:0">Todos los turnos tienen al menos {{ app(\App\Support\Reglas::class)->dotacionMinima() }} policías.</p>
-                @else
-                    <div class="table-responsive">
-                        <table class="table table-stack-mobile">
-                            <thead><tr><th><span class="sr-only">Marcar</span></th><th>Fecha</th><th>Turno</th><th>Policías</th><th>Extras publicados sin asignar</th><th></th></tr></thead>
-                            <tbody>
-                            @foreach ($pocos as $t)
-                                @php $valor = "dot|{$t['fecha']}|{$t['turno']}"; @endphp
-                                <tr>
-                                    <td data-label="Marcar">@if ($t['faltan'] > 0)<input type="checkbox" class="js-lote" form="te-lote" name="turnos[]" value="{{ $valor }}" data-mes="{{ substr($t['fecha'], 0, 7) }}" aria-label="Marcar {{ $F::corta($t['fecha']) }} {{ $CM::labelTurno($t['turno']) }}" @checked(in_array($valor, (array) old('turnos', []), true))>@endif</td>
-                                    <td data-label="Fecha">{{ $F::conDia($t['fecha']) }}</td>
-                                    <td data-label="Turno"><span class="turno-badge turno-{{ $t['turno'] }}">{{ $CM::labelTurno($t['turno']) }}</span></td>
-                                    <td data-label="Policías"><strong>{{ $t['disponibles'] }}</strong> de {{ $t['minimo'] }}</td>
-                                    <td data-label="Extras publicados">{{ $t['publicadas'] ?: '—' }}</td>
-                                    <td data-label="">
-                                        @if ($t['faltan'] > 0)
-                                            <span class="text-muted" style="font-size:0.85rem">{{ $t['faltan'] }} {{ $t['faltan'] === 1 ? 'plaza' : 'plazas' }} · {{ $t['motivo'] }}</span>
-                                            <a class="btn btn-sm btn-secondary" href="{{ route('turnos-extra.index', ['crearFecha' => $t['fecha'], 'crearTurno' => $t['turno'], 'crearPlazas' => $t['faltan'], 'crearMotivo' => $t['motivo']]) }}#card-publicar-extra" title="Abrir el formulario con estos datos para cambiarlos antes de publicar">Crear a mano</a>
-                                        @else
-                                            <span class="badge badge-secondary">Convocado, falta asignar</span>
-                                        @endif
-                                    </td>
-                                </tr>
-                            @endforeach
-                            </tbody>
-                        </table>
-                    </div>
-                @endif
-            </div>
-        </details>
-        @php
-            $listaAus = collect($ausencias);
-            $pendientesAus = $listaAus->where('cubierto', false)->where('pasado', false)->count();
-            $cubiertasAus = $listaAus->where('cubierto', true)->count();
-            $porMes = $listaAus->groupBy(fn ($a) => substr($a['fecha'], 0, 7));
-            $meses = \App\Support\CuadranteMensual::MESES;
-        @endphp
-        <details class="card card-gestion te-plegable mb-4" @if ($pendientesAus) open @endif>
-            <summary>
-                <span><span class="etiqueta-gestion">Gestión</span> Ausencias aprobadas por cubrir</span>
-                <span class="text-muted te-plegable-meta">{{ $pendientesAus }} pendiente(s)@if ($cubiertasAus) · {{ $cubiertasAus }} cubierta(s)@endif</span>
-            </summary>
-            <div class="te-plegable-body">
-                <p class="text-muted" style="margin-top:0">Vacaciones, asuntos propios y días de compensación ya aplicados, de hoy en adelante. Marca los que haga falta cubrir y publícalos abajo con «Publicar los turnos marcados». Cuando está publicado, la fila queda cubierta.</p>
-                @if ($listaAus->isEmpty())
-                    <p class="text-muted" style="margin-bottom:0">No hay ninguna a partir de hoy.</p>
-                @else
-                    @foreach ($porMes as $ym => $filas)
-                        @php
-                            $nPend = $filas->where('cubierto', false)->where('pasado', false)->count();
-                            [$y, $m] = array_map('intval', explode('-', $ym));
-                        @endphp
-                        <details class="te-mes" @if ($nPend) open @endif>
-                            <summary>{{ ucfirst($meses[$m] ?? $ym) }} {{ $y }} <span class="text-muted">· {{ $nPend }} pendiente(s)</span></summary>
-                            <div class="table-responsive">
-                                <table class="table table-stack-mobile">
-                                    <thead><tr><th><span class="sr-only">Marcar</span></th><th>Tipo</th><th>Agente</th><th>Fecha</th><th>Turno</th><th>Estado</th></tr></thead>
-                                    <tbody>
-                                    @foreach ($filas as $a)
-                                        @php $valor = "aus|{$a['tipo']}|{$a['fecha']}|{$a['turno']}|{$a['agente']->id}"; @endphp
-                                        <tr>
-                                            <td data-label="Marcar">@if (! $a['cubierto'] && ! $a['pasado'])<input type="checkbox" class="js-lote" form="te-lote" name="turnos[]" value="{{ $valor }}" data-mes="{{ substr($a['fecha'], 0, 7) }}" aria-label="Marcar {{ $a['etiqueta'] }} Nº {{ $a['agente']->numero }} {{ $F::corta($a['fecha']) }}" @checked(in_array($valor, (array) old('turnos', []), true))>@endif</td>
-                                            <td data-label="Tipo">{{ $a['etiqueta'] }}</td>
-                                            <td data-label="Agente">Nº {{ $a['agente']->numero }}@if ($a['agente']->nombre) · {{ $a['agente']->nombre }}@endif</td>
-                                            <td data-label="Fecha">{{ $F::conDia($a['fecha']) }}</td>
-                                            <td data-label="Turno"><span class="turno-badge turno-{{ $CM::normalizar($a['turno']) }}">{{ $CM::labelTurno($a['turno']) }}</span></td>
-                                            <td data-label="Estado">
-                                                @if ($a['cubierto'])<span class="badge badge-secondary">Cubierto</span>
-                                                @elseif ($a['pasado'])<span class="badge badge-secondary">Pasado</span>
-                                                @else<span class="badge badge-warning">Pendiente</span>@endif
-                                            </td>
-                                        </tr>
-                                    @endforeach
-                                    </tbody>
-                                </table>
-                            </div>
-                        </details>
-                    @endforeach
-                @endif
-            </div>
-        </details>
-        @include('turnos-extra._lote')
+        @include('turnos-extra._por-cubrir')
     @endif
 
     @if ($mis !== null)
