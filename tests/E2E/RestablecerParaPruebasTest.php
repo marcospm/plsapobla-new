@@ -5,18 +5,16 @@ namespace Tests\E2E;
 use App\Models\Policia;
 use App\Services\CuadranteAdminService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * «Restablecer el cuadrante» (Configuraciones → Pruebas): con una suma sencilla, el cuadrante vuelve a como se generó
- * y se borran cambios de turno, bajas, vacaciones, AP, compensaciones, turnos extra y ajustes a mano.
+ * y se borra todo lo demás; solo se quedan la configuración, los cuadrantes y las fichas de policía.
  */
 class RestablecerParaPruebasTest extends E2ETestCase
 {
     /** @var array<string, string> 'policia|fecha' => días tal como se generaron */
     private static array $original = [];
-
-    private const TABLAS = ['app_solicitudes_cambio', 'app_solicitudes_baja', 'app_solicitudes_vacaciones', 'app_solicitudes_ap', 'app_solicitudes_compensacion',
-        'app_vacantes', 'app_turnos_extra_preferencias', 'turnos_municipales', 'turnos_municipales_inscripciones'];
 
     protected function preparar(): void
     {
@@ -73,6 +71,20 @@ class RestablecerParaPruebasTest extends E2ETestCase
         app(CuadranteAdminService::class)->aplicarAjuste(Policia::find(1), 2, $fAjuste, 'doble', 'Prueba', true);
         $this->assertNotEquals(self::$original, $this->foto(), 'El cuadrante tiene cambios');
 
+        // Lo demás que también se borra: orden de servicio con su PDF, hoja de servicio, sugerencia y aviso.
+        Storage::fake('uploads');
+        Storage::disk('uploads')->put('ordenes/'.$this->dia(10).'/orden.pdf', '%PDF-prueba');
+        DB::table('ordenes_servicio')->insert(['titulo' => 'Orden de prueba', 'fecha' => $this->dia(10), 'archivo_nombre' => 'orden.pdf', 'storage_path' => $this->dia(10).'/orden.pdf']);
+        DB::table('app_hojas_servicio')->insert(['fecha' => $this->dia(10), 'turno' => 'dia']);
+        DB::table('app_sugerencias')->insert(['autor_id' => 3, 'mensaje' => 'Sugerencia de prueba']);
+        DB::table('app_notificaciones')->insert(['id' => 900001, 'user_id' => 3, 'message' => 'Aviso de prueba']);
+
+        // Lo que se queda: fichas (cuota y tutor) y configuración.
+        DB::table('app_cuotas')->insert(['id' => 900001, 'policia_id' => 3, 'anio' => 2027, 'dias_ap' => 4]);
+        DB::table('app_policia_tutor')->insert(['id' => 900001, 'policia_id' => 4, 'fecha_inicio' => $this->dia(1), 'fecha_fin' => $this->dia(30), 'hora_inicio' => '07:00', 'hora_fin' => '15:00']);
+        $policias = DB::table('policias')->count();
+        $reglas = json_decode((string) DB::table('cuadrante_app_state')->value('payload'), true)['meta']['rules'];
+
         // Con la suma mal no se toca nada.
         $this->suma();
         $this->assertStringContainsString('La suma no es correcta', $this->rechazado(1, '/configuraciones/restablecer', ['suma' => '999']));
@@ -86,11 +98,15 @@ class RestablecerParaPruebasTest extends E2ETestCase
         $r = $this->ok(1, '/configuraciones/restablecer', ['suma' => (string) $this->suma()]);
         $this->assertStringEndsWith('#cfg-pruebas', (string) $r->headers->get('Location'));
         $this->assertStringContainsString('Cuadrante restablecido', $this->ultimoAviso);
-        foreach (self::TABLAS as $tabla) {
+        foreach (array_keys(CuadranteAdminService::TABLAS_RESTABLECER) as $tabla) {
             $this->assertSame(0, DB::table($tabla)->count(), "{$tabla} debía quedar vacía");
         }
-        $this->assertSame(0, DB::table('app_hojas_horas_extra')->whereIn('origen', ['local', 'municipal'])->count());
+        Storage::disk('uploads')->assertMissing('ordenes/'.$this->dia(10).'/orden.pdf');
         $this->assertSame(self::$original, $this->foto(), 'El cuadrante vuelve a ser exactamente el generado');
+        $this->assertSame($policias, DB::table('policias')->count(), 'Las fichas de policía se quedan');
+        $this->assertSame(1, DB::table('app_cuotas')->where('policia_id', 3)->count(), 'La cuota se queda');
+        $this->assertSame(1, DB::table('app_policia_tutor')->where('policia_id', 4)->count(), 'El periodo de tutor se queda');
+        $this->assertSame($reglas, json_decode((string) DB::table('cuadrante_app_state')->value('payload'), true)['meta']['rules'], 'La configuración no cambia');
         $this->assertNull(app(CuadranteAdminService::class)->ajuste(2, $fAjuste), 'Sin ajustes a mano');
         $this->assertTrue(DB::table('app_auditoria')->where('accion', 'restablecer_pruebas')->exists(), 'Queda en la auditoría');
 

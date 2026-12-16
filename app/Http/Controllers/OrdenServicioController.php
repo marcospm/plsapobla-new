@@ -18,7 +18,7 @@ use Throwable;
 /** Órdenes de servicio en PDF, guardadas en el disco «uploads» (ordenes/…). */
 class OrdenServicioController extends Controller
 {
-    private const CARPETA = 'ordenes';
+    public const CARPETA = 'ordenes';
 
     private static function puedeGestionar(Policia $u, AppState $s): bool
     {

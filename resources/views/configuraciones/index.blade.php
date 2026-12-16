@@ -503,8 +503,8 @@
                             <h3 class="cfg-card-titulo">Restablecer el cuadrante</h3>
                             <p class="form-help">Deja el cuadrante como se generó, con el ciclo Día → Noche → 4 libres de cada grupo, para poder hacer pruebas desde cero.</p>
                             <ul class="form-help" style="margin:0 0 0.75rem 1.1rem">
-                                <li><strong>Se borran:</strong> cambios de turno, bajas, vacaciones, AP, compensaciones, turnos extra (Sa Pobla y otro municipio, con apuntados, orden de preferencia y hojas de horas extra) y los ajustes a mano del cuadrante.</li>
-                                <li><strong>No se tocan:</strong> policías, grupos, esta configuración, prolongaciones, turnos específicos, hojas de servicio, órdenes ni avisos.</li>
+                                <li><strong>Se queda:</strong> esta configuración (con grupos, festivos y especialidades), los cuadrantes de los agentes (rehechos desde el ciclo), las fichas de policía (con cuota, especialidades y periodos de tutor), los puntos del mapa y la auditoría.</li>
+                                <li><strong>Se borra todo lo demás:</strong> cambios de turno, bajas, vacaciones, AP, compensaciones, prolongaciones, turnos específicos, armamento y vestuario, turnos extra (Sa Pobla y otro municipio, con apuntados, preferencias y hojas de horas extra), hojas de servicio, órdenes de servicio (con sus PDF), informes de fin de semana, sugerencias, avisos y los ajustes a mano del cuadrante.</li>
                             </ul>
                             @error('restablecer')<div class="alert alert-danger" role="alert">{{ $message }}</div>@enderror
                             <button type="button" class="btn btn-outline-danger" id="btn-restablecer" aria-expanded="false" aria-controls="restablecer-confirmar">Restablecer el cuadrante…</button>

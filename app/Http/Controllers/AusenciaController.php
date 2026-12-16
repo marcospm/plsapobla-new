@@ -8,6 +8,7 @@ use App\Support\Ausencias;
 use App\Support\CuadranteMensual;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
+use App\Support\Reglas;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -172,6 +173,14 @@ abstract class AusenciaController extends Controller
         $puedeAprobar = $svc->puedeAprobar($s, $user);
         $rango = $cfg['modo'] === 'rango';
         $excluir = [$cfg['excluir'] => $id];
+        $avisos = $puedeAprobar
+            ? $ausencias->conflictos($cfg['clave'], (int) $s->solicitante_id,
+                substr($rango ? $s->fecha_inicio : $s->fecha, 0, 10), $rango ? substr($s->fecha_fin, 0, 10) : null, $excluir)
+            : [];
+        $diaEspecial = $puedeAprobar && $cfg['clave'] === 'ap' ? app(Reglas::class)->etiquetaDiaEspecial((string) $s->fecha) : null;
+        if ($diaEspecial) {
+            array_unshift($avisos, app(Reglas::class)->avisoDiaEspecial((string) $s->fecha));
+        }
 
         return view('ausencias.show', [
             's' => $s,
@@ -180,10 +189,8 @@ abstract class AusenciaController extends Controller
             'puedeAprobar' => $puedeAprobar,
             'puedeCancelar' => $svc->puedeCancelar($s, $user),
             'puedeEditar' => method_exists($svc, 'puedeEditar') && $svc->puedeEditar($s, $user),
-            'avisos' => $puedeAprobar
-                ? $ausencias->conflictos($cfg['clave'], (int) $s->solicitante_id,
-                    substr($rango ? $s->fecha_inicio : $s->fecha, 0, 10), $rango ? substr($s->fecha_fin, 0, 10) : null, $excluir)
-                : [],
+            'avisos' => $avisos,
+            'diaEspecial' => $diaEspecial,
         ]);
     }
 

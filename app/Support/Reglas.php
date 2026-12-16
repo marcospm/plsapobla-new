@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use Illuminate\Support\Str;
+
 /**
  * Reglas de Configuraciones (meta.rules) con los mismos valores por defecto que rulesService.js.
  */
@@ -155,13 +157,40 @@ class Reglas
     /** Festivo oficial o evento de alta asistencia marcado en Configuraciones. */
     public function esDiaEspecial(string $fecha): bool
     {
+        return $this->diasEspeciales($fecha) !== [];
+    }
+
+    /**
+     * Festivos y eventos de Configuraciones que caen ese día (puede haber uno de cada).
+     *
+     * @return list<array{fecha: string, tipo: 'festivo'|'evento', etiqueta: string}>
+     */
+    public function diasEspeciales(string $fecha): array
+    {
+        $out = [];
         foreach ((array) ($this->state()->rules()['diasEspeciales'] ?? []) as $d) {
-            if (substr((string) ($d['fecha'] ?? ''), 0, 10) === substr($fecha, 0, 10)) {
-                return true;
+            if (is_array($d) && substr((string) ($d['fecha'] ?? ''), 0, 10) === substr($fecha, 0, 10)) {
+                $out[] = ['fecha' => substr($fecha, 0, 10), 'tipo' => ($d['tipo'] ?? '') === 'evento' ? 'evento' : 'festivo', 'etiqueta' => trim((string) ($d['etiqueta'] ?? ''))];
             }
         }
 
-        return false;
+        return $out;
+    }
+
+    /** «Festivo: Navidad» (o «Festivo: … y evento: …»), o null si ese día no es festivo ni evento. */
+    public function etiquetaDiaEspecial(string $fecha): ?string
+    {
+        $partes = array_map(fn (array $d) => $d['tipo'].($d['etiqueta'] !== '' ? ': '.$d['etiqueta'] : ''), $this->diasEspeciales($fecha));
+
+        return $partes ? Str::ucfirst(implode(' y ', $partes)) : null;
+    }
+
+    /** Aviso para quien aprueba («Cae en festivo: Navidad (…).»), o null si ese día no es festivo ni evento. */
+    public function avisoDiaEspecial(string $fecha): ?string
+    {
+        $etiqueta = $this->etiquetaDiaEspecial($fecha);
+
+        return $etiqueta ? 'Cae en '.Str::lcfirst($etiqueta).' (Configuraciones → Festivos y eventos).' : null;
     }
 
     /** @return array{inicio:?string, fin:?string} */

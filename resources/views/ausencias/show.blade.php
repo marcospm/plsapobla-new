@@ -17,7 +17,9 @@
             <p><strong>Desde:</strong> {{ \App\Support\Fechas::conDia($s->fecha_inicio) }}</p>
             <p><strong>Hasta:</strong> {{ \App\Support\Fechas::conDia($s->fecha_fin) }}</p>
         @else
-            <p><strong>Fecha:</strong> {{ \App\Support\Fechas::conDia($s->fecha) }}</p>
+            <p><strong>Fecha:</strong> {{ \App\Support\Fechas::conDia($s->fecha) }}
+                @if (!empty($diaEspecial))<span class="badge-dia-especial" title="Marcado en Configuraciones → Festivos y eventos">★ {{ $diaEspecial }}</span>@endif
+            </p>
             <p><strong>Turno:</strong> {{ \App\Support\CuadranteMensual::labelTurno($s->turno) }}</p>
         @endif
         @if (isset($s->dias_bloque) && $s->dias_bloque)<p><strong>Servicios:</strong> {{ $s->dias_bloque }}</p>@endif

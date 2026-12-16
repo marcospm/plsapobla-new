@@ -27,7 +27,9 @@
             @foreach ($g['items'] as $p)
                 <div class="pend-fila" style="padding:0.6rem 0;border-top:1px solid #e5e7eb">
                     <div class="d-flex justify-content-between" style="gap:0.5rem;flex-wrap:wrap;align-items:center">
-                        <a href="{{ $p['url'] }}" style="color:inherit;text-decoration:none"><strong>{{ $p['titulo'] }}</strong> <span class="text-muted">{{ $p['detalle'] }}</span></a>
+                        <a href="{{ $p['url'] }}" style="color:inherit;text-decoration:none"><strong>{{ $p['titulo'] }}</strong> <span class="text-muted">{{ $p['detalle'] }}</span>
+                            @if (!empty($p['diaEspecial']))<span class="badge-dia-especial" title="Marcado en Configuraciones → Festivos y eventos">★ {{ $p['diaEspecial'] }}</span>@endif
+                        </a>
                         <div class="d-flex gap-2" style="flex-wrap:wrap;align-items:center">
                             @foreach ($p['acciones'] ?? [] as $accion)
                                 @if ($accion === 'rechazar')
@@ -40,7 +42,7 @@
                                     </details>
                                 @else
                                     <form method="POST" action="{{ route('pendientes.resolver', [$tipo, $p['id'], $accion]) }}">@csrf
-                                        <button class="btn btn-sm btn-primary" type="submit" data-pregunta="¿{{ $etiqueta[$accion] }}: {{ $p['titulo'] }} ({{ $p['detalle'] }})?" onclick="return confirm(this.dataset.pregunta)">{{ $etiqueta[$accion] }}</button>
+                                        <button class="btn btn-sm btn-primary" type="submit" data-pregunta="¿{{ $etiqueta[$accion] }}: {{ $p['titulo'] }} ({{ $p['detalle'] }})?{{ !empty($p['diaEspecial']) ? "\n\nAviso: ese día es ".\Illuminate\Support\Str::lcfirst($p['diaEspecial']).'.' : '' }}" onclick="return confirm(this.dataset.pregunta)">{{ $etiqueta[$accion] }}</button>
                                     </form>
                                 @endif
                             @endforeach

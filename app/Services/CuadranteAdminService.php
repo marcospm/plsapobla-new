@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Http\Controllers\OrdenServicioController;
 use App\Models\Policia;
 use App\Support\AppState;
 use App\Support\Ausencias;
@@ -13,6 +14,7 @@ use DateTimeImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Cuadrantes (cuadranteService.js + ajusteManualService.js), solo administrador:
@@ -24,6 +26,37 @@ class CuadranteAdminService
     public const CICLO = [['trabajo', 'dia'], ['trabajo', 'noche'], ['libre', null], ['libre', null], ['libre', null], ['libre', null]];
 
     public const REFERENCIA = '2027-01-01';
+
+    /**
+     * Lo que «Restablecer el cuadrante» vacía entero: todo lo que no es configuración, cuadrante ni ficha de policía.
+     * Se queda: policías (con su cuota, especialidades y periodos de tutor), grupos, configuración, puntos del mapa,
+     * cuadrantes (rehechos desde el ciclo) y la auditoría.
+     *
+     * @var array<string, string> tabla => concepto
+     */
+    public const TABLAS_RESTABLECER = [
+        'app_solicitudes_cambio' => 'cambios de turno',
+        'app_solicitudes_baja' => 'bajas',
+        'app_solicitudes_vacaciones' => 'vacaciones',
+        'app_solicitudes_ap' => 'AP',
+        'app_solicitudes_compensacion' => 'compensaciones',
+        'app_solicitudes_prolongacion' => 'prolongaciones',
+        'app_solicitudes_turno_especifico' => 'turnos específicos',
+        'app_solicitudes_armamento' => 'solicitudes de armamento',
+        'app_solicitudes_vestuario' => 'solicitudes de vestuario',
+        'app_hojas_horas_extra' => 'hojas de horas extra',
+        RepartoExtraService::PREFERENCIAS => 'preferencias de turnos extra',
+        TurnoExtraService::TABLA => 'plazas de turnos extra',
+        'turnos_municipales_inscripciones' => 'apuntados a otro municipio',
+        'turnos_municipales' => 'turnos de otro municipio',
+        'app_hojas_servicio' => 'hojas de servicio',
+        'app_hojas_servicio_previstas' => 'instrucciones de hojas de servicio',
+        'ordenes_servicio' => 'órdenes de servicio',
+        'app_informes_fin_de_semana' => 'informes de fin de semana',
+        'app_sugerencias' => 'sugerencias',
+        'app_notificaciones' => 'avisos',
+        'app_avisos_turno' => 'avisos de turno enviados',
+    ];
 
     public const MODOS = [
         'dia' => ['Día', 'Cambio de turno · 06:00–18:00'], 'noche' => ['Noche', 'Cambio de turno · 18:00–06:00'], 'doble' => ['Día y noche', 'Dos turnos seguidos, sin límite'],
@@ -274,9 +307,9 @@ class CuadranteAdminService
     }
 
     /**
-     * Restablecer para pruebas (Configuraciones): el cuadrante vuelve al ciclo tal como se generó y se borran todos los
-     * cambios de turno, bajas, vacaciones, AP, compensaciones, turnos extra (Sa Pobla y otro municipio, con apuntados,
-     * orden de preferencia y hojas de horas extra) y los ajustes a mano. Agentes, grupos y configuración no se tocan.
+     * Restablecer para pruebas (Configuraciones): el cuadrante vuelve al ciclo tal como se generó y se vacía todo lo
+     * demás (ver TABLAS_RESTABLECER, más los PDF de las órdenes y los ajustes a mano). Configuración, grupos y fichas
+     * de policía no se tocan.
      * La fase de cada cuadrante se deduce de sus propios días: la del ciclo con la que más coinciden.
      *
      * @return array<string, int> lo borrado o rehecho, por concepto
@@ -309,17 +342,15 @@ class CuadranteAdminService
                 $n['cuadrantes']++;
                 $n['dias'] += count($filas);
             }
-            $n['cambios de turno'] = DB::table('app_solicitudes_cambio')->delete();
-            $n['bajas'] = DB::table('app_solicitudes_baja')->delete();
-            $n['vacaciones'] = DB::table('app_solicitudes_vacaciones')->delete();
-            $n['AP'] = DB::table('app_solicitudes_ap')->delete();
-            $n['compensaciones'] = DB::table('app_solicitudes_compensacion')->delete();
-            $n['hojas de horas extra'] = DB::table('app_hojas_horas_extra')->whereIn('origen', ['local', 'municipal'])->delete();
-            $n['preferencias de turnos extra'] = DB::table(RepartoExtraService::PREFERENCIAS)->delete();
-            $n['plazas de turnos extra'] = DB::table(TurnoExtraService::TABLA)->delete();
-            $n['apuntados a otro municipio'] = DB::table('turnos_municipales_inscripciones')->delete();
-            $n['turnos de otro municipio'] = DB::table('turnos_municipales')->delete();
-
+            $archivosOrdenes = DB::table('ordenes_servicio')->pluck('storage_path')->filter()->all();
+            foreach (self::TABLAS_RESTABLECER as $tabla => $concepto) {
+                $n[$concepto] = DB::table($tabla)->delete();
+            }
+            DB::afterCommit(function () use ($archivosOrdenes) {
+                foreach ($archivosOrdenes as $ruta) {
+                    Storage::disk('uploads')->delete(OrdenServicioController::CARPETA.'/'.$ruta);
+                }
+            });
         });
         $this->state->actualizar($u, function (array &$pl) use (&$n) {
             $n['ajustes a mano'] = count($pl['meta']['ajustesManuales'] ?? []);

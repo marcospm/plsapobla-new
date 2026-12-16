@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Policia;
 use App\Support\AppState;
 use App\Support\Fechas;
+use App\Support\Reglas;
 use Illuminate\Support\Facades\DB;
 
 /** Lo que espera una respuesta del usuario (pendientesService.js). */
@@ -18,7 +19,7 @@ class PendientesService
     /**
      * Pendientes que el usuario puede abrir: los de un módulo apagado no se enseñan, salvo al admin.
      *
-     * @return list<array{tipo: string, titulo: string, detalle: string, url: string, id?: int, acciones?: list<string>}>
+     * @return list<array{tipo: string, titulo: string, detalle: string, url: string, id?: int, acciones?: list<string>, diaEspecial?: string}>
      */
     public function visibles(Policia $u): array
     {
@@ -49,11 +50,16 @@ class PendientesService
         }
         $aus = ['ap' => [ApService::class, 'AP por aprobar', 'fecha'], 'compensacion' => [CompensacionService::class, 'Compensación por aprobar', 'fecha'],
             'bajas' => [BajaService::class, 'Baja por aprobar', 'fecha_inicio'], 'vacaciones' => [VacacionesService::class, 'Vacaciones por aprobar', 'fecha_inicio']];
+        $reglas = app(Reglas::class);
         foreach ($aus as $ruta => [$cls, $titulo, $col]) {
             $svc = app($cls);
             foreach (DB::table($cls::TABLA)->where('estado', 'pendiente_aprobacion')->where('solicitante_id', '!=', $u->id)->orderBy($col)->get() as $s) {
                 if ($svc->puedeAprobar($s, $u)) {
-                    $out[] = ['tipo' => $ruta, 'titulo' => $titulo, 'detalle' => 'Nº '.($nums[$s->solicitante_id] ?? '?').' · '.Fechas::corta($s->{$col}), 'url' => route("{$ruta}.show", $s->id), 'id' => (int) $s->id, 'acciones' => ['aprobar', 'rechazar']];
+                    $item = ['tipo' => $ruta, 'titulo' => $titulo, 'detalle' => 'Nº '.($nums[$s->solicitante_id] ?? '?').' · '.Fechas::corta($s->{$col}), 'url' => route("{$ruta}.show", $s->id), 'id' => (int) $s->id, 'acciones' => ['aprobar', 'rechazar']];
+                    if ($ruta === 'ap' && ($especial = $reglas->etiquetaDiaEspecial((string) $s->fecha))) {
+                        $item['diaEspecial'] = $especial;
+                    }
+                    $out[] = $item;
                 }
             }
         }

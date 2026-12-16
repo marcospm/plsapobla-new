@@ -1183,6 +1183,8 @@ a.notif-row:hover {
 .badge-warning { background: #fde68a; color: #78350f; }
 .badge-info { background: #bfdbfe; color: #1e3a8a; }
 .badge-secondary { background: #e5e7eb; color: #1f2937; }
+/* AP que cae en un festivo o evento de Configuraciones (lo ve quien aprueba). */
+.badge-dia-especial { display: inline-block; margin-left: 0.35rem; padding: 0.1rem 0.5rem; border-radius: 999px; background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; font-size: 0.8rem; font-weight: 600; white-space: nowrap; vertical-align: middle; }
 
 .flujo-aprobacion {
     margin: 0;
