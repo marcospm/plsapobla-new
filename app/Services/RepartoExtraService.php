@@ -11,6 +11,7 @@ use App\Support\Prioridad;
 use DateTimeImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Turnos extra de Sa Pobla publicados con antelación (por ejemplo, todo febrero a mediados de enero).
@@ -58,7 +59,20 @@ class RepartoExtraService
         return $q->orderBy('fecha')->orderBy('id')->get()
             ->groupBy(fn ($v) => self::clave(substr($v->fecha, 0, 10), (string) $v->turno))
             ->map(fn ($filas) => $this->te->armar($filas->values()))
-            ->filter(fn ($g) => $g['estado'] === 'abierto' && Fechas::inicioTurno($g['fecha'], $g['turno']) > $ahora)
+            ->filter(function ($g) use ($ahora) {
+                if ($g['estado'] !== 'abierto') {
+                    return false;
+                }
+                // Un turno mal guardado (extra sin horario) no se ofrece, pero no rompe la lista del agente.
+                $inicio = Fechas::inicioTurnoONull($g['fecha'], $g['turno']);
+                if ($inicio === null) {
+                    Log::warning('Turno extra sin horario: no se ofrece', ['fecha' => $g['fecha'], 'turno' => $g['turno']]);
+
+                    return false;
+                }
+
+                return $inicio > $ahora;
+            })
             ->sortBy(fn ($g) => Fechas::inicioTurno($g['fecha'], $g['turno'])->format('Y-m-d H:i'))
             ->values();
     }

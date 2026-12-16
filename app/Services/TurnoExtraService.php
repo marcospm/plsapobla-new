@@ -854,6 +854,64 @@ class TurnoExtraService
         // No se vuelve a avisar a la plantilla: la plaza queda libre y el responsable decide si reanunciarla.
     }
 
+    /**
+     * Baja aprobada en un día en que el agente tenía asignado este turno extra: la plaza vuelve a quedar libre
+     * y el día sale de su cuadrante (en la baja ese día queda como libre). Se avisa al agente y a quien creó o
+     * asignó el turno, que decide si vuelve a avisar a la plantilla. Si la baja se cancela, el extra no vuelve.
+     * Devuelve si había plaza que liberar.
+     */
+    public function liberarPorBaja(Policia $autor, Policia $agente, string $fecha, string $turno): bool
+    {
+        $pid = (int) $agente->id;
+        $v = DB::table(self::TABLA)->where('fecha', $fecha)->where('turno', $turno)->where('policia_asignado_id', $pid)->orderBy('id')->first();
+        if (! $v) {
+            return false;
+        }
+        $g = ComoUsuario::autorizado($autor, function () use ($v, $pid, $fecha, $turno) {
+            $cuads = DB::table('app_cuadrantes')->where('policia_id', $pid)->select('id');
+            DB::table('app_cuadrante_dias')->whereIn('cuadrante_id', $cuads)->where('fecha', $fecha)->where('turno', $turno)->delete();
+            if (! DB::table('app_cuadrante_dias')->whereIn('cuadrante_id', $cuads)->where('fecha', $fecha)->exists()) {
+                $cuad = DB::table('app_cuadrantes')->where('policia_id', $pid)->where('fecha_inicio', '<=', $fecha)->where('fecha_fin', '>=', $fecha)->orderBy('id')->value('id');
+                if ($cuad) {
+                    DB::table('app_cuadrante_dias')->insert(['id' => $this->ausencias->siguienteId('app_cuadrante_dias', 'cuadranteDias'), 'cuadrante_id' => $cuad, 'fecha' => $fecha, 'tipo' => 'libre', 'turno' => null, 'actualizado_en' => now()]);
+                }
+            }
+            $g = $this->grupoDe($fecha, $turno, true);
+            // De baja: ni sigue asignado ni cuenta como apuntado para volver a dárselo.
+            $l = array_map(function ($i) use ($pid) {
+                if ((int) ($i['policiaId'] ?? 0) === $pid && in_array($i['estado'] ?? '', ['asignado', 'inscrito'], true)) {
+                    $i['estado'] = 'cancelado';
+                }
+
+                return $i;
+            }, self::inscripciones($v));
+            if ($g['sinLimite'] && $g['pendientes']->isNotEmpty()) {
+                DB::table(self::TABLA)->where('id', $v->id)->delete(); // ya hay una plaza abierta
+            } else {
+                DB::table(self::TABLA)->where('id', $v->id)->update([
+                    'policia_asignado_id' => null, 'asignado_por_id' => null, 'asignado_en' => null, 'inscripciones' => json_encode($l), 'actualizado_en' => now(),
+                ]);
+            }
+            $g = $this->grupoDe($fecha, $turno);
+            DB::table(self::TABLA)->whereIn('id', $g['vacantes']->pluck('id'))->update(['prioridad_snapshot' => null, 'cubierto_manual' => false, 'actualizado_en' => now()]);
+
+            return $this->grupoDe($fecha, $turno);
+        });
+
+        $label = CuadranteMensual::labelTurno($turno);
+        $dia = Fechas::corta($fecha);
+        $num = $agente->numero_interno ?: $agente->username;
+        $this->avisos->campana($pid, 'info', "Por tu baja, se te ha quitado el turno extra {$label} del {$dia}. La plaza queda libre para otro compañero.", '/turnos-extra', 'turnos-extra');
+        $ref = $g ? (int) $g['vacantes']->first()->id : (int) $v->id;
+        foreach (array_unique(array_filter([(int) $v->creado_por_id, (int) $v->asignado_por_id])) as $resp) {
+            if ($resp !== $pid) {
+                $this->avisos->campana($resp, 'warning', "Plaza libre en el turno extra {$label} del {$dia}: Nº {$num} está de baja. Si hace falta, avisa de nuevo a la plantilla.", "/turnos-extra/local-{$ref}", 'turnos-extra');
+            }
+        }
+
+        return true;
+    }
+
     /** ¿Tiene plazas libres y aún no ha empezado? Entonces se puede volver a avisar a la plantilla. */
     public function sePuedeReanunciar(array $g): bool
     {

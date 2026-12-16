@@ -47,6 +47,16 @@ class Fechas
         return (int) date('w', strtotime(substr($iso, 0, 10)));
     }
 
+    /** Como inicioTurno(), pero null si el turno no tiene hora (un extra guardado sin su horario). */
+    public static function inicioTurnoONull(string $fecha, ?string $turno): ?DateTimeImmutable
+    {
+        try {
+            return self::inicioTurno($fecha, $turno);
+        } catch (ErrorNegocio) {
+            return null;
+        }
+    }
+
     /** Inicio real del turno (día 06:00, noche 18:00, extra@HH:MM-HH:MM) en hora local. */
     public static function inicioTurno(string $fecha, ?string $turno): DateTimeImmutable
     {

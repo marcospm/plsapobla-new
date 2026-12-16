@@ -232,7 +232,19 @@ class BajaService extends AusenciaService
                 $this->avisos->campana($orig, 'warning',
                     "Nº {$num} causa baja el ".Fechas::corta($fecha).' en un turno que asumió por cambio contigo. Si puedes, debes cubrirlo (Art. 10).',
                     "/bajas/{$bajaId}", 'bajas');
-                $this->reponerTurnoOriginal($orig, $fecha, $turno);
+                // Con el turno tal cual (un extra lleva su horario: extra@HH:MM-HH:MM).
+                $this->reponerTurnoOriginal($orig, $fecha, trim((string) $d->turno));
+            }
+
+            // Art. 23 y 25 miran la dotación del turno de día o de noche. Un turno extra no cuenta en ella:
+            // no se convoca otro extra para cubrirlo (sin horario, rompería la lista de turnos extra).
+            if (! in_array($turno, ['dia', 'noche'], true)) {
+                // Si ese día tenía asignado un turno extra, la plaza vuelve a quedar libre para otro.
+                if ($turno === 'extra') {
+                    app(TurnoExtraService::class)->liberarPorBaja($user, $sol, $fecha, trim((string) $d->turno));
+                }
+
+                continue;
             }
 
             // Art. 23: anular AP aprobadas de compañeros del mismo grupo ese día y turno.
