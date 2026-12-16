@@ -3245,6 +3245,49 @@ tr.extra-prioridad-primero > td {
     font-weight: 600;
 }
 
+/* Repartir turnos extra: cada turno del agente es una ficha corta («lun 5 D»); la que toca es un botón que asigna. */
+.te-reparto-reglas summary { cursor: pointer; color: var(--color-primary); font-size: 0.9rem; }
+.te-reparto-reglas p { margin: 0.35rem 0 0; font-size: 0.9rem; }
+.te-reparto-leyenda { font-size: 0.85rem; margin: 0 0 0.5rem; line-height: 2; }
+.te-reparto-tabla td { vertical-align: top; }
+.te-reparto-sub { font-size: 0.8rem; margin-top: 0.2rem; }
+.te-chips { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; }
+.te-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.15rem 0.45rem;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    background: #fff;
+    font-size: 0.85rem;
+    line-height: 1.4;
+    white-space: nowrap;
+    color: var(--color-text);
+}
+.te-chip .turno-badge { padding: 0 0.35rem; font-size: 0.75rem; border-radius: 4px; }
+.te-chip-orden { color: var(--color-text-light); font-size: 0.7rem; min-width: 0.8rem; text-align: center; }
+.te-chip-muestra { margin: 0 0.15rem 0 0.6rem; }
+.te-chip-muestra:first-child { margin-left: 0; }
+.te-chip-espera { background: #f9fafb; }
+.te-chip-salta { color: #9ca3af; background: #f9fafb; text-decoration: line-through; border-style: dashed; }
+.te-chip-salta .turno-badge { opacity: 0.55; }
+.te-chip-siguiente { border-color: var(--color-success); background: #f0fdf4; font-weight: 600; }
+.te-chip-proximo { border-color: var(--color-success); border-style: dashed; }
+.te-chip-asignado { background: #eff6ff; border-color: #bfdbfe; }
+.te-chip-form { display: inline; margin: 0; }
+.te-chip-boton {
+    cursor: pointer;
+    font: inherit;
+    font-size: 0.85rem;
+    border-width: 2px;
+    box-shadow: 0 1px 2px rgba(21, 128, 61, 0.25);
+}
+.te-chip-boton:hover { background: #dcfce7; }
+.te-chip-boton:focus-visible { outline: 2px solid var(--color-success); outline-offset: 2px; }
+.te-chip-boton:disabled { cursor: wait; opacity: 0.7; }
+.te-chip-accion { background: var(--color-success); color: #fff; border-radius: 999px; padding: 0 0.45rem; font-size: 0.75rem; }
+
 .sr-only {
     position: absolute;
     width: 1px;

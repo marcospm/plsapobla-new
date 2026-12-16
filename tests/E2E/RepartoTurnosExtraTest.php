@@ -154,7 +154,14 @@ class RepartoTurnosExtraTest extends E2ETestCase
         $primeraOpcion = collect($estado['agentes'])->firstWhere('policia.id', $sig['policia']->id)['opciones'][0];
         $this->assertSame($primeraOpcion['g']['fecha'], $sig['g']['fecha'], 'Le toca su turno preferido');
 
-        $this->puedeVer(1, '/turnos-extra/reparto?mes='.substr($sig['g']['fecha'], 0, 7))->assertSee('Siguiente asignación')->assertSee('Nº '.$sig['policia']->numero_interno);
+        $html = $this->puedeVer(1, '/turnos-extra/reparto?mes='.substr($sig['g']['fecha'], 0, 7))->assertSee('Siguiente asignación')->assertSee('Nº '.$sig['policia']->numero_interno)->getContent();
+        // La fecha que toca, en la fila del agente, es el botón que la asigna; es la única que se puede pulsar.
+        $this->assertSame(1, substr_count($html, 'class="te-chip-form js-reparto-asignar"'), 'Solo se puede pulsar la fecha que toca');
+        $boton = (string) str($html)->after('class="te-chip-form js-reparto-asignar"')->before('</form>');
+        $this->assertStringContainsString('name="vacante_id" value="'.$sig['g']['rep'].'"', $boton);
+        $this->assertStringContainsString('name="policia_id" value="'.$sig['policia']->id.'"', $boton);
+        $this->assertStringContainsString('id="te-asignar-siguiente"', $boton);
+        $this->assertSame(1, substr_count($html, 'Siguiente asignación'), 'El siguiente no se repite en otra tarjeta');
         $this->como(4)->get('/turnos-extra/reparto')->assertRedirect();
 
         // Saltarse el orden no vale: ni a otro agente, ni otro turno del mismo agente.
