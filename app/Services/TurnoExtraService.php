@@ -1339,13 +1339,16 @@ class TurnoExtraService
 
     /**
      * Quien gestiona cambia el plazo para apuntarse de turnos ya publicados que siguen sin asignar (por ejemplo, si se
-     * equivocó al publicar): marca las filas «Convocado, falta asignar» de «Turnos por cubrir» y les pone el mismo plazo.
+     * equivocó al publicar): marca las filas «Convocado, falta asignar» de «Turnos por cubrir» y les pone un plazo nuevo.
+     * Los marcados se agrupan por el día en que termina su plazo actual y cada grupo puede llevar su propio plazo nuevo
+     * ($plazosPorDia, clave 'Y-m-d' del plazo actual o 'sin' si no tenía); a los grupos sin plazo propio se les pone $plazo.
      * No se avisa a nadie. Lo que no se puede cambiar se devuelve con su motivo.
      *
      * @param  list<string>  $elementos  'tur|fecha|turno'
+     * @param  array<string, string|null>  $plazosPorDia
      * @return array{cambiados: int, errores: list<string>}
      */
-    public function cambiarPlazoLote(Policia $u, array $elementos, ?string $plazo): array
+    public function cambiarPlazoLote(Policia $u, array $elementos, ?string $plazo, array $plazosPorDia = []): array
     {
         if (! $this->puedeEnlaceDotacion($u)) {
             throw new ErrorNegocio('No tienes permiso para cambiar turnos extra.');
@@ -1354,7 +1357,9 @@ class TurnoExtraService
         if (! $elementos) {
             throw new ErrorNegocio('Marca al menos un turno convocado para cambiarle el plazo.');
         }
-        if (trim((string) $plazo) === '') {
+        $plazo = trim((string) $plazo);
+        $plazosPorDia = array_filter(array_map(fn ($p) => trim((string) $p), $plazosPorDia), fn ($p) => $p !== '');
+        if ($plazo === '' && ! $plazosPorDia) {
             throw new ErrorNegocio('Indica el nuevo plazo para apuntarse (fecha y hora).');
         }
         $cambiados = 0;
@@ -1367,8 +1372,9 @@ class TurnoExtraService
                     throw new ErrorNegocio('el turno marcado no es válido');
                 }
                 [, $fecha, $turno] = $partes;
-                $ids = DB::table(self::TABLA)->where('fecha', $fecha)->whereNull('policia_asignado_id')->get()
-                    ->filter(fn ($v) => CuadranteMensual::normalizar($v->turno) === $turno && ! self::bool($v->cubierto_manual))->pluck('id');
+                $plazas = DB::table(self::TABLA)->where('fecha', $fecha)->whereNull('policia_asignado_id')->get()
+                    ->filter(fn ($v) => CuadranteMensual::normalizar($v->turno) === $turno && ! self::bool($v->cubierto_manual));
+                $ids = $plazas->pluck('id');
                 if ($ids->isEmpty()) {
                     throw new ErrorNegocio('no tiene plazas publicadas sin asignar');
                 }
@@ -1376,7 +1382,11 @@ class TurnoExtraService
                 if ($inicio <= new DateTimeImmutable('now', Fechas::tz())) {
                     throw new ErrorNegocio('el turno ya ha empezado');
                 }
-                $limite = self::limite($plazo, $inicio, true, true);
+                $nuevo = $plazosPorDia[self::diaDelPlazo($plazas->whereNotNull('inscripcion_hasta')->min('inscripcion_hasta'))] ?? $plazo;
+                if ($nuevo === '') {
+                    throw new ErrorNegocio('falta el nuevo plazo de su grupo');
+                }
+                $limite = self::limite($nuevo, $inicio, true, true);
                 DB::table(self::TABLA)->whereIn('id', $ids)->update(['inscripcion_hasta' => $limite, 'actualizado_en' => now()]);
                 $cambiados++;
             } catch (ErrorNegocio $e) {
@@ -1385,6 +1395,12 @@ class TurnoExtraService
         }
 
         return ['cambiados' => $cambiados, 'errores' => $errores];
+    }
+
+    /** Día (Y-m-d, hora local) en que termina un plazo para apuntarse, o 'sin' si no tiene: agrupa los convocados al cambiarles el plazo. */
+    public static function diaDelPlazo(?string $limite): string
+    {
+        return $limite ? (new DateTimeImmutable($limite))->setTimezone(Fechas::tz())->format('Y-m-d') : 'sin';
     }
 
     /**
