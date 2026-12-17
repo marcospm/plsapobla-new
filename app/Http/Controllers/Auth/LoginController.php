@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\Inactividad;
 use App\Models\Policia;
+use App\Support\AppState;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cookie;
@@ -63,8 +64,9 @@ class LoginController extends Controller
             throw $this->credencialesIncorrectas();
         }
 
-        // Este navegador ya pasó el segundo paso con este agente hace menos de 30 días: entra directo.
-        if ((int) $request->cookie(self::cookieDispositivo($policia)) > time()) {
+        // Sin la verificación encendida en Configuraciones, o si este navegador ya la pasó con este agente
+        // hace menos de 30 días, entra directo.
+        if (! self::segundoPasoActivo() || (int) $request->cookie(self::cookieDispositivo($policia)) > time()) {
             return $this->entrar($request, $policia);
         }
 
@@ -120,6 +122,12 @@ class LoginController extends Controller
         Cookie::queue(self::cookieDispositivo($policia), (string) $hasta, self::DIAS_RECORDAR_DISPOSITIVO * 1440, null, null, null, true, false, 'lax');
 
         return $this->entrar($request, $policia);
+    }
+
+    /** ¿Se pide el nº de agente tras la contraseña? Configuraciones → Sesión; apagado por defecto. */
+    public static function segundoPasoActivo(): bool
+    {
+        return (app(AppState::class)->rules()['login']['segundoPaso'] ?? false) === true;
     }
 
     /** Nombre de la cookie que recuerda que este navegador ya pasó el segundo paso con el agente. */

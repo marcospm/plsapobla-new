@@ -482,6 +482,18 @@ class FlujosTest extends E2ETestCase
         $this->post('/logout');
         $this->app->forgetScopedInstances();
         auth()->forgetGuards();
+
+        // Con la verificación apagada en Configuraciones (por defecto) se entra solo con usuario y contraseña.
+        $this->guardarReglas(['login' => ['segundoPaso' => false]]);
+        $this->app->forgetInstance(AppState::class);
+        $this->post('/login', ['username' => '107', 'password' => 'nueva-clave-1'])->assertRedirect();
+        $this->assertAuthenticatedAs($p->fresh());
+        $this->post('/logout');
+        auth()->forgetGuards();
+
+        // Encendida: tras la contraseña se pide el nº de agente.
+        $this->guardarReglas(['login' => ['segundoPaso' => true]]);
+        $this->app->forgetInstance(AppState::class);
         $this->post('/login', ['username' => '107', 'password' => 'nueva-clave-1'])->assertRedirect(route('login'));
         $this->assertGuest();
         $this->get('/login')->assertSee('numero_agente', false);
@@ -501,6 +513,8 @@ class FlujosTest extends E2ETestCase
         $this->assertGuest();
         $this->post('/login/verificar', ['numero_agente' => '102']);
         $this->assertAuthenticatedAs($p->fresh());
+        $this->guardarReglas(['login' => ['segundoPaso' => false]]);
+        $this->app->forgetInstance(AppState::class);
 
         $this->ok(1, "/policias/{$p->id}", ['nombre' => 'Agente Nuevo Editado', 'username' => '107', 'numero_interno' => '107', 'categoria' => 'Policía', 'grupo' => 2, 'roles' => ['ROLE_POLICIA'], 'depende_de_id' => 2, 'activo' => 1]);
         $this->assertSame('Agente Nuevo Editado', $p->fresh()->nombre);

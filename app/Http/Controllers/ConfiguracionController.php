@@ -287,6 +287,7 @@ class ConfiguracionController extends Controller
             $nuevos['telegram.activados'] = array_values(array_intersect(array_keys(PlantillasTelegram::CATALOGO), $encendidos));
         }
         $nuevos['cambiosTurno.requiereAprobacionResponsable'] = ! empty($in['ct_requiere_responsable']);
+        $nuevos['login.segundoPaso'] = ! empty($in['login_segundo_paso']);
         // Sant Antoni
         foreach (['inicio', 'fin'] as $k) {
             $v = (string) ($in["sa_{$k}"] ?? '');

@@ -93,6 +93,15 @@
                             <div class="cfg-grid-campos">
                                 {!! $campo('sesion.minutosInactividad', 'ses-inactividad', 'Cerrar la sesión tras (minutos sin uso)', 'Por defecto: 5 min. Protege el móvil o el ordenador si se queda abierto.') !!}
                             </div>
+                            <div class="form-group">
+                                <label class="config-toggle">
+                                    <input type="checkbox" name="login_segundo_paso" value="1" @checked($leer('login.segundoPaso') === true)>
+                                    <span class="config-toggle-ui" aria-hidden="true"></span>
+                                    <span class="config-toggle-text"><strong>Verificación al entrar con el nº de agente</strong>
+                                        <span class="form-help" style="margin:0">Apagado (por defecto): se entra solo con el número de usuario y la contraseña. Encendido: después hay que escribir el número de agente de cualquier compañero en activo; en cada dispositivo no se vuelve a pedir en 30 días.</span>
+                                    </span>
+                                </label>
+                            </div>
                         </div>
                     </div>
 
