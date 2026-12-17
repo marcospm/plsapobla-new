@@ -45,6 +45,20 @@
         </div></section>
     @endif
 
+    @if (count($paraTi))
+        <section class="inicio-para-ti" aria-labelledby="para-ti-titulo">
+            <h2 id="para-ti-titulo">Disponible para ti</h2>
+            <div class="alertas-gestion">
+                @foreach ($paraTi as $a)
+                    <a href="{{ $a['url'] }}" @class(['alerta-gestion', 'alerta-agente', 'alerta-agente-suave' => ! $a['destacado']])>
+                        <span class="alerta-gestion-num">{{ $a['num'] }}</span>
+                        <span>{{ ucfirst($a['texto']) }} →@if ($a['detalle'])<small class="d-block">{{ $a['detalle'] }}</small>@endif</span>
+                    </a>
+                @endforeach
+            </div>
+        </section>
+    @endif
+
     @if (count($pendientes))
         <div class="inicio-pendientes">
             <div class="inicio-pendientes-cabecera">

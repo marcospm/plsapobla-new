@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\PanelAgenteService;
 use App\Services\PanelInicioService;
 use App\Services\PendientesService;
 use App\Support\AppState;
@@ -42,7 +43,7 @@ class DashboardController extends Controller
         'historialCambios' => ['cambios.historial', []],
     ];
 
-    public function index(Request $request, AppState $state, PanelInicioService $panel)
+    public function index(Request $request, AppState $state, PanelInicioService $panel, PanelAgenteService $panelAgente)
     {
         $user = $request->user();
         $admin = $user->isAdmin();
@@ -123,6 +124,7 @@ class DashboardController extends Controller
             'pendientes' => $pendientes,
             'dotacion' => $verPanel ? $panel->dotacion() : [],
             'alertas' => $alertas,
+            'paraTi' => $panelAgente->avisos($user),
             'hayPendientesMigrar' => collect($todos)->contains(fn ($b) => ! $b['migrado']),
         ]);
     }

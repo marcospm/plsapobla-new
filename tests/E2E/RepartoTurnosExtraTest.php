@@ -80,6 +80,23 @@ class RepartoTurnosExtraTest extends E2ETestCase
         $this->assertFalse($tg->contains(fn ($t) => str_contains($t, 'Nuevo turno extra')));
     }
 
+    public function test_01b_el_agente_ve_en_su_inicio_los_turnos_extra_abiertos_para_el(): void
+    {
+        $this->app->forgetScopedInstances();
+        $reparto = app(RepartoExtraService::class);
+        $agente = Policia::whereIn('id', [2, 3, 4, 5, 6, 7, 8])->where('username', '!=', 'admin')->get()
+            ->first(fn (Policia $p) => collect($reparto->misTurnos($p)['abiertos'])->contains(fn ($a) => ! $a['apuntado'] && $a['puede']));
+        $this->assertNotNull($agente, 'Algún agente puede apuntarse a un turno publicado');
+        $n = collect($reparto->misTurnos($agente)['abiertos'])->filter(fn ($a) => ! $a['apuntado'] && $a['puede'])->count();
+
+        $this->puedeVer((int) $agente->id, '/inicio')->assertSee('Disponible para ti')
+            ->assertSee('<span class="alerta-gestion-num">'.$n.'</span>', false)
+            ->assertSee($n === 1 ? 'Turno extra abierto para apuntarte' : 'Turnos extra abiertos para apuntarte')
+            ->assertSee('Apúntate hasta el')->assertSee('#te-abiertos', false);
+        // La cuenta «admin» no es un agente.
+        $this->puedeVer(1, '/inicio')->assertDontSee('Disponible para ti');
+    }
+
     public function test_02_los_agentes_se_apuntan_a_varios_y_los_ordenan(): void
     {
         // Dos agentes que pueden hacer al menos dos de los turnos publicados.
