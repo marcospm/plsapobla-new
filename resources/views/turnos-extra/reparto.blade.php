@@ -19,8 +19,8 @@
 @section('content')
 <div class="container">
 <div class="turnos-extra-page">
-    <x-cabecera titulo="Repartir turnos extra" ayuda="Turnos de Sa Pobla con el plazo para apuntarse terminado. Ve uno a uno pulsando la fecha resaltada, o mira cómo quedaría todo y asígnalo de una vez." :volver="route('turnos-extra.index')">
-        <x-slot:mas>Por vueltas: nadie recibe un segundo turno mientras otro con turnos posibles no haya recibido el primero. En cada vuelta, en orden de prioridad (menos horas; si empatan, más antigüedad; después, número de agente más bajo; y después, quien no está en prácticas), cada agente recibe su turno preferido que siga libre y pueda hacer. Al asignar, el agente suma las horas y el turno desaparece de las listas de los demás cuando tiene todas sus plazas cubiertas. «Asignar todo» sigue exactamente el mismo orden.</x-slot:mas>
+    <x-cabecera titulo="Repartir turnos extra" ayuda="Turnos de Sa Pobla con el plazo para apuntarse terminado. Se asignan uno a uno: al agente al que le toca, pulsa el turno suyo que quieras darle." :volver="route('turnos-extra.index')">
+        <x-slot:mas>Por vueltas: nadie recibe un segundo turno mientras otro con turnos posibles no haya recibido el primero. En cada vuelta, en orden de prioridad (menos horas; si empatan, más antigüedad; después, número de agente más bajo; y después, quien no está en prácticas), cada agente recibe un turno. Se resalta su preferido, pero puedes darle cualquiera de los suyos que siga libre y pueda hacer. Al asignar, el agente suma las horas y el turno desaparece de las listas de los demás cuando tiene todas sus plazas cubiertas. Si hace falta, con «Asignar fuera de orden» puedes dar un turno a otro apuntado aunque no le toque, indicando el motivo: queda registrado en el turno y en la auditoría.</x-slot:mas>
     </x-cabecera>
 
     @if (! $meses)
@@ -44,24 +44,15 @@
             @if ($estado['repartibles']->isEmpty())
                 <p class="text-muted" style="margin:0.75rem 0 0">Ningún turno de este mes tiene todavía el plazo terminado.</p>
             @elseif ($sig)
-                <p class="extra-prioridad-resumen te-reparto-siguiente" style="margin:0.75rem 0">Siguiente asignación ({{ $sig['vuelta'] }}.ª vuelta): <strong>Nº {{ $sig['policia']->numero_interno }}{{ $sig['policia']->nombre ? ' · '.$sig['policia']->nombre : '' }}</strong>. Pulsa su fecha resaltada para asignarla.</p>
-                <div class="reparto-modo" role="group" aria-label="Cómo repartir">
-                    <span><strong>Uno a uno:</strong> pulsa la fecha resaltada de la tabla.</span>
-                    <span><strong>Todo de una vez:</strong>
-                        @if ($previa)
-                            <a href="{{ route('turnos-extra.reparto', ['mes' => $mes]) }}#reparto-previa" class="btn btn-sm btn-secondary">Ocultar la vista previa</a>
-                        @else
-                            <a href="{{ route('turnos-extra.reparto', ['mes' => $mes, 'previa' => 1]) }}#reparto-previa" class="btn btn-sm btn-secondary">Ver cómo quedaría</a>
-                        @endif
-                    </span>
-                </div>
+                <p class="extra-prioridad-resumen te-reparto-siguiente" style="margin:0.75rem 0">Siguiente asignación ({{ $sig['vuelta'] }}.ª vuelta): <strong>Nº {{ $sig['policia']->numero_interno }}{{ $sig['policia']->nombre ? ' · '.$sig['policia']->nombre : '' }}</strong>. Pulsa uno de sus turnos para asignárselo: el resaltado es su preferido, pero puedes elegir cualquiera de los suyos.</p>
             @else
                 <p class="alert alert-info" style="margin:0.75rem 0 0">Reparto terminado: nadie tiene más turnos de este mes que pueda hacer. Los que siguen sin cubrir están abajo; puedes volver a publicarlos con un plazo nuevo desde cada turno.</p>
             @endif
 
             @if ($estado['agentes'])
                 <p class="te-reparto-leyenda text-muted">
-                    <span class="te-chip te-chip-siguiente te-chip-muestra">lun 5 <span class="turno-badge turno-dia">D</span></span> le toca (pulsa para asignar)
+                    <span class="te-chip te-chip-siguiente te-chip-muestra">lun 5 <span class="turno-badge turno-dia">D</span></span> su preferido (pulsa para asignar)
+                    <span class="te-chip te-chip-posible te-chip-muestra">lun 5 <span class="turno-badge turno-dia">D</span></span> otro que también puedes asignarle
                     <span class="te-chip te-chip-proximo te-chip-muestra">lun 5 <span class="turno-badge turno-dia">D</span></span> el suyo cuando le toque
                     <span class="te-chip te-chip-espera te-chip-muestra">lun 5 <span class="turno-badge turno-dia">D</span></span> espera
                     <span class="te-chip te-chip-salta te-chip-muestra">lun 5 <span class="turno-badge turno-dia">D</span></span> se salta (no puede hacerlo)
@@ -99,14 +90,14 @@
                                                 $orden = $o['orden'] === null ? 's/o' : $o['orden'];
                                                 $detalle = $etiqueta($g).($o['estado'] === 'salta' ? ' — se salta: '.$o['motivo'] : '');
                                             @endphp
-                                            @if ($esSig && $o['estado'] === 'siguiente')
+                                            @if ($esSig && in_array($o['estado'], ['siguiente', 'posible'], true))
                                                 <form method="POST" action="{{ route('turnos-extra.repartoAsignar') }}" class="te-chip-form js-reparto-asignar"
                                                       data-confirmar="¿Asignar el {{ $etiqueta($g) }} a Nº {{ $p->numero_interno }}? Se le avisará.">
                                                     @csrf
                                                     <input type="hidden" name="mes" value="{{ $mes }}">
                                                     <input type="hidden" name="vacante_id" value="{{ $g['rep'] }}">
                                                     <input type="hidden" name="policia_id" value="{{ $p->id }}">
-                                                    <button type="submit" class="te-chip te-chip-siguiente te-chip-boton" id="te-asignar-siguiente" title="Asignar: {{ $etiqueta($g) }}" aria-label="Asignar a Nº {{ $p->numero_interno }} el {{ $etiqueta($g) }}">
+                                                    <button type="submit" class="te-chip te-chip-{{ $o['estado'] }} te-chip-boton" @if ($o['estado'] === 'siguiente') id="te-asignar-siguiente" @endif title="Asignar: {{ $etiqueta($g) }}{{ $o['estado'] === 'siguiente' ? ' (su preferido)' : '' }}" aria-label="Asignar a Nº {{ $p->numero_interno }} el {{ $etiqueta($g) }}">
                                                         <small class="te-chip-orden">{{ $orden }}</small> {{ $dia($g['fecha']) }} <span class="turno-badge {{ $turnoClase($g['turno']) }}">{{ $turnoCorto($g['turno']) }}</span> <span class="te-chip-accion">Asignar</span>
                                                     </button>
                                                 </form>
@@ -118,6 +109,25 @@
                                             @endif
                                         @endforeach
                                     </div>
+                                    @php $fuera = $esSig ? collect() : collect($a['opciones'])->where('estado', '!=', 'salta'); @endphp
+                                    @if ($fuera->isNotEmpty())
+                                        <details class="accion-motivo te-fuera-orden" @if (old('policia_id') == $p->id && $errors->has('reparto')) open @endif>
+                                            <summary class="btn btn-sm btn-gestion">Asignar fuera de orden</summary>
+                                            <form method="POST" action="{{ route('turnos-extra.repartoAsignar') }}" class="card" style="margin-top:0.5rem"><div class="card-body">
+                                                @csrf
+                                                <input type="hidden" name="mes" value="{{ $mes }}">
+                                                <input type="hidden" name="policia_id" value="{{ $p->id }}">
+                                                <p class="text-muted" style="margin-top:0">Ahora no le toca a Nº {{ $p->numero_interno }}. Puedes asignarle uno de sus turnos explicando por qué: el motivo queda en el turno y en la auditoría.</p>
+                                                <label class="form-label" for="fo-turno-{{ $p->id }}">Turno</label>
+                                                <select class="form-control" id="fo-turno-{{ $p->id }}" name="vacante_id" required>
+                                                    @foreach ($fuera as $o)<option value="{{ $o['g']['rep'] }}" @selected(old('vacante_id') == $o['g']['rep'])>{{ $etiqueta($o['g']) }}{{ $o['orden'] !== null ? ' · preferencia '.$o['orden'] : '' }}</option>@endforeach
+                                                </select>
+                                                <label class="form-label" for="fo-motivo-{{ $p->id }}" style="margin-top:0.5rem">Motivo</label>
+                                                <textarea class="form-control" id="fo-motivo-{{ $p->id }}" name="motivo" rows="2" required minlength="10" maxlength="500" placeholder="Por qué se asigna sin seguir el orden">{{ old('policia_id') == $p->id ? old('motivo') : '' }}</textarea>
+                                                <button class="btn btn-primary" type="submit" style="margin-top:0.5rem" data-confirmar="¿Asignar fuera de orden a Nº {{ $p->numero_interno }}? Se le avisará y quedará registrado con el motivo.">Asignar</button>
+                                            </div></form>
+                                        </details>
+                                    @endif
                                     @if ($saltos->isNotEmpty())
                                         <div class="text-muted te-reparto-sub" aria-hidden="true">Se salta: {{ $saltos->map(fn ($o) => $dia($o['g']['fecha']).' '.$turnoCorto($o['g']['turno']).' ('.rtrim((string) $o['motivo'], '.').')')->implode(' · ') }}</div>
                                     @endif
@@ -130,46 +140,6 @@
                 </div>
             @endif
         </div></div>
-
-        @if ($previa)
-            <div class="card mb-4 card-gestion" id="reparto-previa"><div class="card-body">
-                <h2 class="turnos-extra-h2 mt-0">Vista previa del reparto completo</h2>
-                <p class="text-muted">Así quedaría si repartes ahora todo lo que queda de {{ $estado['nombre'] }}, en el mismo orden que uno a uno. Todavía no se ha asignado nada ni se ha avisado a nadie.</p>
-                @if ($previa['error'])<x-aviso tipo="aviso">{{ $previa['error'] }}</x-aviso>@endif
-                @if ($previa['pasos'])
-                    <div class="table-responsive">
-                        <table class="table table-stack-mobile">
-                            <thead><tr><th>#</th><th>Vuelta</th><th>Agente</th><th>Turno</th><th>Horas</th></tr></thead>
-                            <tbody>
-                            @foreach ($previa['pasos'] as $n => $x)
-                                <tr>
-                                    <td data-label="#">{{ $n + 1 }}</td>
-                                    <td data-label="Vuelta">{{ $x['vuelta'] }}.ª</td>
-                                    <td data-label="Agente"><strong>Nº {{ $x['numero'] }}</strong> {{ $x['nombre'] }}</td>
-                                    <td data-label="Turno">{{ $F::conDia($x['fecha']) }} <span class="turno-badge {{ $turnoClase($x['turno']) }}">{{ $CM::labelTurno($x['turno']) }}</span></td>
-                                    <td data-label="Horas">+{{ $fmt($x['horas']) }} h</td>
-                                </tr>
-                            @endforeach
-                            </tbody>
-                        </table>
-                    </div>
-                @else
-                    <p class="text-muted">No se asignaría ningún turno.</p>
-                @endif
-                @if ($previa['sinCubrir'])
-                    <p class="texto-peq">Quedarían sin cubrir: {{ collect($previa['sinCubrir'])->map(fn ($s) => $dia($s['fecha']).' '.$turnoCorto($s['turno']).($s['libres'] !== null ? ' ('.$s['libres'].' '.($s['libres'] === 1 ? 'plaza' : 'plazas').')' : ''))->implode(' · ') }}</p>
-                @endif
-                @if ($previa['pasos'])
-                    <form method="POST" action="{{ route('turnos-extra.repartoCompleto') }}" class="d-flex gap-2 flex-wrap items-center"
-                          data-confirmar="¿Asignar estos {{ count($previa['pasos']) }} turnos? Se avisará a cada agente. Si algo ha cambiado desde la vista previa, se sigue el orden del momento." data-confirmar-boton="Asignar todo">
-                        @csrf
-                        <input type="hidden" name="mes" value="{{ $mes }}">
-                        <button class="btn btn-primary" type="submit">Asignar todo ({{ count($previa['pasos']) }})</button>
-                        <a href="{{ route('turnos-extra.reparto', ['mes' => $mes]) }}" class="btn btn-secondary">Seguir uno a uno</a>
-                    </form>
-                @endif
-            </div></div>
-        @endif
 
         @if ($estado['repartibles']->isNotEmpty())
             <div class="card mb-4"><div class="card-body">

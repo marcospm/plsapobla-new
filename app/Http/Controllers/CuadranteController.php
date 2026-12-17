@@ -10,21 +10,40 @@ use App\Support\AppState;
 use App\Support\CuadranteMensual;
 use App\Support\CuadranteRepository;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class CuadranteController extends Controller
 {
+    /**
+     * Mes que se abre sin «?mes=»: el actual si tiene cuadrante; si no, el primero que lo tenga a partir de él
+     * (p. ej. en diciembre, con solo enero generado, se abre enero) y, si no hay ninguno después, el último que haya.
+     * Con $pid, solo cuenta el cuadrante de ese agente («Mi cuadrante»).
+     *
+     * @return array{0: int, 1: int}
+     */
+    private function mesInicial(string $hoy, ?int $pid = null): array
+    {
+        $ini = substr($hoy, 0, 7).'-01';
+        $q = fn () => DB::table('app_cuadrante_dias as d')->join('app_cuadrantes as c', 'c.id', '=', 'd.cuadrante_id')
+            ->when($pid, fn ($q) => $q->where('c.policia_id', $pid));
+        $fecha = $q()->where('d.fecha', '>=', $ini)->min('d.fecha') ?? $q()->max('d.fecha');
+        $ym = $fecha ? substr((string) $fecha, 0, 7) : substr($hoy, 0, 7);
+
+        return [(int) substr($ym, 0, 4), (int) substr($ym, 5, 2)];
+    }
+
     public function mensual(Request $request, CuadranteRepository $repo)
     {
         $hoy = now(config('cuadrante.timezone'))->toDateString();
-        [$year, $month] = array_map('intval', explode('-', substr($hoy, 0, 7)));
+        $user = $request->user();
+        $soloMio = $request->query('mine') === '1';
+        [$year, $month] = $this->mesInicial($hoy, $soloMio ? (int) $user->id : null);
 
         $mes = (string) $request->query('mes', '');
         if (preg_match('/^(\d{4})-(\d{2})$/', $mes, $m) && (int) $m[2] >= 1 && (int) $m[2] <= 12) {
             [$year, $month] = [(int) $m[1], (int) $m[2]];
         }
 
-        $user = $request->user();
-        $soloMio = $request->query('mine') === '1';
         $vista = $repo->vistaMensual($year, $month, $hoy);
 
         $datos = [
@@ -57,7 +76,7 @@ class CuadranteController extends Controller
     public function vista(Request $request, CuadranteRepository $repo)
     {
         $hoy = now(config('cuadrante.timezone'))->toDateString();
-        [$year, $month] = array_map('intval', explode('-', substr($hoy, 0, 7)));
+        [$year, $month] = $this->mesInicial($hoy);
         $mes = (string) $request->query('mes', '');
         if (preg_match('/^(\d{4})-(\d{2})$/', $mes, $m) && (int) $m[2] >= 1 && (int) $m[2] <= 12) {
             [$year, $month] = [(int) $m[1], (int) $m[2]];

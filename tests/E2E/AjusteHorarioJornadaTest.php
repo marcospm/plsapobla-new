@@ -1,0 +1,106 @@
+<?php
+
+namespace Tests\E2E;
+
+use App\Models\Policia;
+use App\Services\TurnoExtraService;
+use App\Support\CuadranteMensual;
+use App\Support\Jornada;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Ajuste manual de un día con horario a medida: una tarde de 14:00 a 18:00 en vez de 18:00–06:00.
+ * Se ve en el cuadrante, la jornada y los descansos se comprueban con esas horas (más margen para turnos extra)
+ * y «Quitar ajuste» devuelve el horario normal.
+ */
+class AjusteHorarioJornadaTest extends E2ETestCase
+{
+    private const AGENTE = 3;
+
+    protected function preparar(): void
+    {
+        $this->ok(1, '/cuadrantes/generar', ['grupo' => 1, 'desde' => $this->dia(-5), 'hasta' => $this->dia(120), 'fase' => 0]);
+        $this->ok(1, '/cuadrantes/generar', ['grupo' => 2, 'desde' => $this->dia(-5), 'hasta' => $this->dia(120), 'fase' => 3]);
+    }
+
+    /** Una tarde del agente con el día siguiente libre. */
+    private function tardeConLibreDespues(): string
+    {
+        $tardes = DB::table('app_cuadrante_dias as d')->join('app_cuadrantes as c', 'c.id', '=', 'd.cuadrante_id')
+            ->where('c.policia_id', self::AGENTE)->where('d.fecha', '>=', $this->dia(20))->where('d.tipo', 'trabajo')->where('d.turno', 'noche')
+            ->orderBy('d.fecha')->pluck('d.fecha');
+        foreach ($tardes as $f) {
+            $f = substr((string) $f, 0, 10);
+            if ($this->tiposDia(self::AGENTE, date('Y-m-d', strtotime("{$f} +1 day"))) === ['libre']) {
+                return $f;
+            }
+        }
+        $this->fail('El agente no tiene una tarde seguida de un día libre');
+    }
+
+    public function test_una_tarde_de_14_a_18_se_ve_en_el_cuadrante_y_deja_hacer_un_extra_de_dia_al_dia_siguiente(): void
+    {
+        $f = $this->tardeConLibreDespues();
+        $manana = date('Y-m-d', strtotime("{$f} +1 day"));
+        $te = app(TurnoExtraService::class);
+        $agente = Policia::find(self::AGENTE);
+        $this->assertFalse($te->validar($manana, 'dia', $agente)['ok'], 'Con la tarde normal (hasta las 06:00) no cabe un Día a las 06:00');
+
+        $base = ['policia_id' => self::AGENTE, 'fecha' => $f, 'modo' => 'noche', 'horario_medida' => 1, 'motivo' => 'Jornada reducida'];
+        // Un agente no puede; ni horas iguales, ni más de 16 h, ni horario en un día libre.
+        $this->rechazado(self::AGENTE, '/cuadrantes/ajuste', $base + ['jornada_inicio' => '14:00', 'jornada_fin' => '18:00']);
+        $this->rechazado(1, '/cuadrantes/ajuste', $base + ['jornada_inicio' => '14:00', 'jornada_fin' => '14:00']);
+        $this->rechazado(1, '/cuadrantes/ajuste', $base + ['jornada_inicio' => '06:00', 'jornada_fin' => '23:30']);
+        $this->rechazado(1, '/cuadrantes/ajuste', ['modo' => 'libre'] + $base + ['jornada_inicio' => '14:00', 'jornada_fin' => '18:00']);
+        $this->assertNull(DB::table('app_cuadrante_dias')->where('fecha', $f)->whereNotNull('hora_inicio')->value('id'));
+
+        // La tarde pasa a ser de 14:00 a 18:00.
+        $this->ok(1, '/cuadrantes/ajuste', $base + ['jornada_inicio' => '14:00', 'jornada_fin' => '18:00']);
+        $this->assertSame(['trabajo:noche'], $this->tiposDia(self::AGENTE, $f), 'Sigue siendo una tarde');
+        $this->assertSame(['noche@14:00-18:00'], Jornada::agenda(self::AGENTE, $f));
+        $this->assertSame('Tarde (14:00–18:00)', CuadranteMensual::labelTurno('noche@14:00-18:00'));
+        $this->assertTrue(DB::table('app_auditoria')->where('accion', 'ajuste_noche')->where('objetivo_id', self::AGENTE)->where('resumen', 'like', '%14:00–18:00%')->exists());
+
+        // Con la jornada acortada, el extra de Día del día siguiente ya cabe (12 h de descanso).
+        $this->app->forgetScopedInstances();
+        $this->assertTrue(app(TurnoExtraService::class)->validar($manana, 'dia', $agente)['ok'], 'Tras una tarde que acaba a las 18:00 cabe un Día a las 06:00');
+
+        // Se ve en el ajuste y en el cuadrante (con la marca de horario a medida).
+        $this->puedeVer(1, '/cuadrantes/ajuste?policia='.self::AGENTE."&fecha={$f}")->assertSee('Tarde (14:00–18:00)')->assertSee('name="jornada_inicio"', false);
+        $html = $this->puedeVer(1, '/cuadrante?mes='.substr($f, 0, 7))->getContent();
+        $this->assertStringContainsString('celda-horario-medida', $html);
+        $this->assertStringContainsString('Tarde (14:00–18:00)', $html);
+
+        // Quitar el ajuste devuelve la tarde normal y el extra vuelve a no caber.
+        $this->ok(1, '/cuadrantes/ajuste/quitar', ['policia_id' => self::AGENTE, 'fecha' => $f]);
+        $this->assertSame(['noche'], Jornada::agenda(self::AGENTE, $f));
+        $this->app->forgetScopedInstances();
+        $this->assertFalse(app(TurnoExtraService::class)->validar($manana, 'dia', $agente)['ok']);
+
+        // Poner el horario normal del turno no deja marca de horario a medida.
+        $this->ok(1, '/cuadrantes/ajuste', $base + ['jornada_inicio' => '18:00', 'jornada_fin' => '06:00']);
+        $this->assertSame(['noche'], Jornada::agenda(self::AGENTE, $f));
+    }
+
+    public function test_sin_cuadrante_este_mes_se_abre_el_primer_mes_que_lo_tiene(): void
+    {
+        $actual = substr($this->dia(0), 0, 7);
+        $siguiente = date('Y-m', strtotime("{$actual}-01 +1 month"));
+        $this->assertSame($actual, $this->como(1)->get('/cuadrante')->assertOk()->viewData('vista')['mes'], 'Con cuadrante este mes, se abre este mes');
+
+        // Solo hay cuadrante desde el mes que viene: se abre ese mes, también en «Mi cuadrante» y en la consulta pública.
+        DB::table('app_cuadrante_dias')->where('fecha', '<', "{$siguiente}-01")->delete();
+        $this->assertSame($siguiente, $this->como(1)->get('/cuadrante')->assertOk()->viewData('vista')['mes']);
+        $this->assertSame($siguiente, $this->como(self::AGENTE)->get('/cuadrante?mine=1')->assertOk()->viewData('vista')['mes']);
+        // Con «?mes=» se respeta el mes pedido.
+        $this->assertSame($actual, $this->como(1)->get("/cuadrante?mes={$actual}")->assertOk()->viewData('vista')['mes']);
+    }
+
+    public function test_varios_dias_con_el_mismo_horario_a_medida(): void
+    {
+        $f = $this->tardeConLibreDespues();
+        $this->rechazado(1, '/cuadrantes/ajuste/varios', ['policias' => [self::AGENTE], 'desde' => $f, 'hasta' => $f, 'modo' => 'libre', 'jornada_inicio' => '14:00', 'jornada_fin' => '18:00']);
+        $this->ok(1, '/cuadrantes/ajuste/varios', ['policias' => [self::AGENTE], 'desde' => $f, 'hasta' => $f, 'modo' => 'noche', 'jornada_inicio' => '15:00', 'jornada_fin' => '23:00']);
+        $this->assertSame(['noche@15:00-23:00'], Jornada::agenda(self::AGENTE, $f));
+    }
+}

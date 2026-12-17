@@ -55,6 +55,21 @@ class RevisionManualTest extends E2ETestCase
         $this->puedeVer(1, '/cambios/historial');
     }
 
+    public function test_reportes_esta_siempre_en_administracion_para_el_admin(): void
+    {
+        $this->guardarReglas(['dashboard' => ['modulos' => ['reportes' => false]]]);
+        $inicio = $this->como(1)->get('/inicio')->assertOk()->getContent();
+        $admin = (string) str($inicio)->after('Administración');
+        $this->assertStringContainsString(route('reportes.index'), $admin, 'Reportes sale en Administración aunque esté apagado');
+        $this->assertSame(1, substr_count($inicio, 'href="'.route('reportes.index').'"'), 'Y no se repite en otro grupo');
+        $this->puedeVer(1, '/reportes');
+        $this->como(4)->get('/inicio')->assertOk()->assertDontSee('href="'.route('reportes.index').'"', false);
+
+        $this->guardarReglas(['dashboard' => ['modulos' => ['reportes' => true]]]);
+        $this->assertSame(1, substr_count($this->como(1)->get('/inicio')->getContent(), 'href="'.route('reportes.index').'"'), 'Encendido, el admin lo sigue viendo una sola vez');
+        $this->como(4)->get('/inicio')->assertOk()->assertSee('href="'.route('reportes.index').'"', false);
+    }
+
     public function test_inicio_del_agente_accesos_grandes_grupos_y_modulos_ocultos(): void
     {
         $this->guardarReglas(['dashboard' => ['modulos' => array_fill_keys(array_keys(AppState::MODULOS), true)]]);

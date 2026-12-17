@@ -59,7 +59,8 @@ class DashboardController extends Controller
         $extraPorTurnos = collect($alertas)->filter(fn ($a) => str_contains($a['url'], '/turnos-extra'))->sum('num');
         // El menú de gestión se ve siempre al admin: ocultarlo le dejaría sin acceso. Al supervisor, el
         // historial solo si está encendido (y Cambios de turno también, porque la ruta cuelga de ese módulo).
-        $siempre = $admin ? ['policias', 'especialidades', 'cuadrantes', 'configuraciones', 'configuracionWeb', 'auditoria', 'historialCambios'] : [];
+        // «Reportes» va siempre en Administración para el admin (aunque esté desactivado para el plantel).
+        $siempre = $admin ? ['policias', 'especialidades', 'cuadrantes', 'configuraciones', 'configuracionWeb', 'auditoria', 'historialCambios', 'reportes'] : [];
         $boton = function (string $id, string $clase = 'btn-secondary', ?string $etiqueta = null) use ($state, $siempre, $porTipo, $claveTipo, $extraPorTurnos) {
             if (in_array($id, AppState::OCULTOS, true)) {
                 return null;
@@ -94,7 +95,7 @@ class DashboardController extends Controller
         $usuario = $conBotones([
             $seccion('Permisos y cambios', array_map($boton, ['ap', 'bajas', 'compensacion', 'vacaciones'])),
             $seccion('Refuerzos y horas', array_map($boton, ['prolongacion', 'turnosEspecificos', 'turnosExtra', 'prioridadExtra'])),
-            $seccion('Documentación e informes', array_map($boton, ['hojasServicio', 'ordenesServicio', 'informeFinDeSemana', 'reportes'])),
+            $seccion('Documentación e informes', array_map($boton, ['hojasServicio', 'ordenesServicio', 'informeFinDeSemana', ...($admin ? [] : ['reportes'])])),
             $seccion('Material y buzón', array_map($boton, ['vestuario', 'armamento', 'sugerencias'])),
         ]);
 
@@ -105,7 +106,7 @@ class DashboardController extends Controller
         $adminSecciones = $admin ? $conBotones([
             $seccion('Personal', [$boton('policias', 'btn-admin'), $boton('especialidades', 'btn-admin')]),
             $seccion('Planificación', [$boton('cuadrantes', 'btn-admin'), $boton('configuraciones', 'btn-admin')]),
-            $seccion('Seguimiento', [$boton('historialCambios', 'btn-admin'), $boton('auditoria', 'btn-admin')]),
+            $seccion('Seguimiento', [$boton('historialCambios', 'btn-admin'), $boton('auditoria', 'btn-admin'), $boton('reportes', 'btn-admin')]),
         ]) : [];
 
         // Primero lo que solo puedes contestar tú (un cambio de turno que te han propuesto).

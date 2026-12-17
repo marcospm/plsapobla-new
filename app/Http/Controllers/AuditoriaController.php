@@ -21,6 +21,7 @@ class AuditoriaController extends Controller
         'eliminar_cuadrante_agente' => 'Eliminar cuadrante · Agente', 'eliminar_cuadrante' => 'Eliminar cuadrante', 'impersonar' => 'Impersonar', 'dejar_impersonar' => 'Dejar de impersonar',
         'accion' => 'Acción', 'configuraciones' => 'Configuraciones', 'eliminar_hoja_servicio' => 'Eliminar hoja de servicio', 'eliminar_punto_mapa' => 'Eliminar apunte del mapa',
         'error_app' => 'Error de la aplicación', 'generar_cuadrante' => 'Generar cuadrante', 'reparto_completo' => 'Reparto completo de turnos extra',
+        'turno_extra_fuera_orden' => 'Turno extra asignado fuera de orden',
         'ajuste_compensacion' => 'Ajuste manual · Compensación',
     ];
 

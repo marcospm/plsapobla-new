@@ -66,6 +66,8 @@ class Fechas
                 throw new ErrorNegocio('Turno extra sin hora de inicio.');
             }
             $hora = $m[1];
+        } elseif ($h = CuadranteMensual::horario($turno)) {
+            $hora = $h[0]; // día o tarde con horario a medida (ajuste manual)
         } else {
             $hora = $n === 'noche' ? '18:00' : '06:00';
         }

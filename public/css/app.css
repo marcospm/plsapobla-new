@@ -3321,6 +3321,7 @@ tr.extra-prioridad-primero > td {
 .te-chip-salta .turno-badge { opacity: 0.55; }
 .te-chip-siguiente { border-color: var(--color-success); background: #f0fdf4; font-weight: 600; }
 .te-chip-proximo { border-color: var(--color-success); border-style: dashed; }
+.te-chip-posible { border-color: var(--color-success); background: #fff; }
 .te-chip-asignado { background: #eff6ff; border-color: #bfdbfe; }
 .te-chip-form { display: inline; margin: 0; }
 .te-chip-boton {

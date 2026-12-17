@@ -29,7 +29,7 @@
                     @csrf
                     <div class="form-group">
                         <label class="form-label" for="numero_agente">Nº de agente</label>
-                        <input class="form-control" type="text" id="numero_agente" name="numero_agente" inputmode="numeric"
+                        <input class="form-control" type="text" id="numero_agente" name="numero_agente" inputmode="numeric" pattern="[0-9]*"
                                autocomplete="off" required autofocus aria-describedby="numero_agente_ayuda">
                         <p class="form-help" id="numero_agente_ayuda">Vale cualquier número de agente que esté en activo (el tuyo o el de otro compañero). En este dispositivo no se volverá a pedir en 30 días.</p>
                     </div>
@@ -41,8 +41,10 @@
                     @csrf
                     <div class="form-group">
                         <label class="form-label" for="username">Número de CP interno</label>
-                        <input class="form-control" type="text" id="username" name="username"
+                        {{-- En el móvil abre el teclado de números; «Teclado con letras» por si el usuario las lleva (p. ej. la cuenta admin). --}}
+                        <input class="form-control" type="text" id="username" name="username" inputmode="numeric"
                                value="{{ old('username') }}" autocomplete="username" required autofocus>
+                        <p class="form-help"><button type="button" class="btn-link" id="usuario-letras">Teclado con letras</button></p>
                     </div>
                     <div class="form-group">
                         <label class="form-label" for="password">Contraseña</label>
@@ -60,6 +62,18 @@
 
 @push('scripts')
 <script>
+(function () {
+    var letras = document.getElementById('usuario-letras');
+    if (letras) {
+        letras.addEventListener('click', function () {
+            var campo = document.getElementById('username');
+            campo.setAttribute('inputmode', 'text');
+            campo.blur();
+            campo.focus();
+            letras.parentNode.hidden = true;
+        });
+    }
+})();
 (function () {
     var aviso = '';
     try { aviso = localStorage.getItem('cuadrante-aviso-sesion') || ''; localStorage.removeItem('cuadrante-aviso-sesion'); } catch (e) {}

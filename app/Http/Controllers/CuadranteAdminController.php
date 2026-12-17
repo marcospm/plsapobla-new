@@ -93,7 +93,9 @@ class CuadranteAdminController extends Controller
 
         $habiaAjuste = $this->svc->ajuste((int) $d['policia_id'], $d['fecha']) !== null;
         try {
-            $this->svc->aplicarAjuste($request->user(), (int) $d['policia_id'], $d['fecha'], $d['modo'], $d['motivo'] ?? null, $request->boolean('sin_cupo'));
+            $medida = $request->boolean('horario_medida');
+            $this->svc->aplicarAjuste($request->user(), (int) $d['policia_id'], $d['fecha'], $d['modo'], $d['motivo'] ?? null, $request->boolean('sin_cupo'),
+                $medida ? (string) $request->input('jornada_inicio') : null, $medida ? (string) $request->input('jornada_fin') : null);
         } catch (ErrorNegocio $e) {
             return $volver->withErrors(['ajuste' => $e->getMessage()])->withInput();
         }
@@ -120,7 +122,8 @@ class CuadranteAdminController extends Controller
         ]);
         $volver = redirect()->route('cuadrantes.ajuste', array_filter(['policia' => $request->input('volver_policia'), 'fecha' => $request->input('volver_fecha')]))->withFragment('ajuste-varios');
         try {
-            $r = $this->svc->aplicarVarios($request->user(), array_map('intval', $d['policias']), $d['desde'], $d['hasta'], $d['modo'], $d['motivo'] ?? null, $request->boolean('sin_cupo'));
+            $r = $this->svc->aplicarVarios($request->user(), array_map('intval', $d['policias']), $d['desde'], $d['hasta'], $d['modo'], $d['motivo'] ?? null, $request->boolean('sin_cupo'),
+                $request->input('jornada_inicio'), $request->input('jornada_fin'));
         } catch (ErrorNegocio $e) {
             return $volver->withErrors(['ajuste' => $e->getMessage()])->withInput();
         }

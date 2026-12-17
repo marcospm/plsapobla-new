@@ -96,10 +96,10 @@ class ProlongacionService
         return $m;
     }
 
-    /** Turno del cuadrante que se prolonga (o null si no lo tiene). */
+    /** Turno del cuadrante que se prolonga, con su horario real (o null si no lo tiene). */
     private function turnoCuadrante(int $pid, string $f, string $turno): ?string
     {
-        foreach (Jornada::turnosTrabajo($pid, $f) as $t) {
+        foreach (Jornada::agenda($pid, $f) as $t) {
             if (CuadranteMensual::normalizar($t) === $turno) {
                 return $t;
             }
@@ -136,11 +136,12 @@ class ProlongacionService
         $out = [];
         for ($d = 2; $d >= 0; $d--) {
             $f = $ahora->modify("-{$d} days")->format('Y-m-d');
-            foreach (Jornada::turnosTrabajo($pid, $f) as $t) {
+            foreach (Jornada::agenda($pid, $f) as $t) {
                 [$ini, $fin] = Jornada::intervalo($f, $t);
                 $limite = $fin->modify("+{$horas} hours");
                 if ($ahora >= $ini && $ahora <= $limite) {
-                    $out[] = ['fecha' => $f, 'turno' => $t, 'limite' => $limite];
+                    // Con horario a medida («noche@14:00-18:00») se sigue pidiendo por el turno («noche»).
+                    $out[] = ['fecha' => $f, 'turno' => CuadranteMensual::horario($t) ? strstr($t, '@', true) : $t, 'limite' => $limite];
                 }
             }
         }

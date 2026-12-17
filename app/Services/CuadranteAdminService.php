@@ -442,11 +442,45 @@ class CuadranteAdminService
         };
     }
 
-    public function aplicarAjuste(Policia $u, int $pid, string $f, string $modo, ?string $motivo, bool $sinCupo): void
+    /**
+     * Horario a medida para un día o una tarde puestos a mano: ['14:00', '18:00'] o null (horario normal).
+     * Puede cruzar medianoche y no puede pasar de la jornada máxima.
+     *
+     * @return array{0: string, 1: string}|null
+     */
+    public function horarioAMedida(string $modo, ?string $inicio, ?string $fin): ?array
+    {
+        $inicio = trim((string) $inicio);
+        $fin = trim((string) $fin);
+        if ($inicio === '' && $fin === '') {
+            return null;
+        }
+        if (! in_array($modo, ['dia', 'noche'], true)) {
+            throw new ErrorNegocio('El horario a medida solo se puede poner en un día o una tarde.');
+        }
+        if (! preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $inicio) || ! preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $fin)) {
+            throw new ErrorNegocio('Indica la hora de inicio y la de fin de la jornada (HH:MM).');
+        }
+        if ($inicio === $fin) {
+            throw new ErrorNegocio('La hora de inicio y la de fin no pueden ser la misma.');
+        }
+        $min = fn ($h) => (int) substr($h, 0, 2) * 60 + (int) substr($h, 3, 2);
+        $dur = ($min($fin) - $min($inicio) + 1440) % 1440;
+        $max = $this->reglas()->jornada()['maxHoras'];
+        if ($dur > $max * 60) {
+            throw new ErrorNegocio("La jornada no puede pasar de {$max} h (Art. 1).");
+        }
+        $normal = $modo === 'dia' ? ['06:00', '18:00'] : ['18:00', '06:00'];
+
+        return [$inicio, $fin] === $normal ? null : [$inicio, $fin];
+    }
+
+    public function aplicarAjuste(Policia $u, int $pid, string $f, string $modo, ?string $motivo, bool $sinCupo, ?string $horaInicio = null, ?string $horaFin = null): void
     {
         $this->assertAjustar($u);
         $f = self::fecha($f, 'Fecha no válida.');
         $nuevas = self::filas($modo);
+        $horario = $this->horarioAMedida($modo, $horaInicio, $horaFin);
         $p = Policia::find($pid);
         if (! $p || $p->eliminado) {
             throw new ErrorNegocio('Ese agente no existe.');
@@ -457,27 +491,29 @@ class CuadranteAdminService
         }
         $nota = mb_substr(trim((string) $motivo), 0, 300);
         $antes = null;
-        ComoUsuario::run($u, function () use ($pid, $f, $nuevas, &$antes) {
+        ComoUsuario::run($u, function () use ($pid, $f, $nuevas, $horario, &$antes) {
             $cuad = DB::table('app_cuadrantes')->where('policia_id', $pid)->where('fecha_inicio', '<=', $f)->where('fecha_fin', '>=', $f)->orderBy('id')->value('id')
                 ?? throw new ErrorNegocio('Ese agente no tiene cuadrante en esa fecha.');
             $existentes = $this->diasDe($pid, $f);
-            $antes = $existentes->map(fn ($d) => ['cuadranteId' => (int) $d->cuadrante_id, 'tipo' => $d->tipo, 'turno' => $d->turno])->all();
+            $antes = $existentes->map(fn ($d) => ['cuadranteId' => (int) $d->cuadrante_id, 'tipo' => $d->tipo, 'turno' => $d->turno,
+                'horaInicio' => $d->hora_inicio ?? null, 'horaFin' => $d->hora_fin ?? null])->all();
             DB::table('app_cuadrante_dias')->whereIn('id', $existentes->pluck('id'))->delete();
             $id = $this->ausencias->siguienteId('app_cuadrante_dias', 'cuadranteDias');
             foreach ($nuevas as [$tipo, $turno]) {
-                DB::table('app_cuadrante_dias')->insert(['id' => $id++, 'cuadrante_id' => $cuad, 'fecha' => $f, 'tipo' => $tipo, 'turno' => $turno, 'actualizado_en' => now()]);
+                DB::table('app_cuadrante_dias')->insert(['id' => $id++, 'cuadrante_id' => $cuad, 'fecha' => $f, 'tipo' => $tipo, 'turno' => $turno,
+                    'hora_inicio' => $horario[0] ?? null, 'hora_fin' => $horario[1] ?? null, 'actualizado_en' => now()]);
             }
         });
-        $this->state->actualizar($u, function (array &$pl) use ($pid, $f, $modo, $nota, $u, $antes) {
+        $this->state->actualizar($u, function (array &$pl) use ($pid, $f, $modo, $nota, $u, $antes, $horario) {
             $k = "{$pid}|{$f}";
             $previo = $pl['meta']['ajustesManuales'][$k] ?? null;
             $pl['meta']['ajustesManuales'][$k] = ['modo' => $modo, 'motivo' => $nota, 'at' => date(DATE_ATOM), 'actorId' => (int) $u->id,
-                'antes' => $previo['antes'] ?? $antes];
+                'antes' => $previo['antes'] ?? $antes] + ($horario ? ['horaInicio' => $horario[0], 'horaFin' => $horario[1]] : []);
             $pl['meta']['cuadranteUpdatedAt'] = date(DATE_ATOM);
         });
-        $label = self::MODOS[$modo][0];
+        $label = self::MODOS[$modo][0].($horario ? " {$horario[0]}–{$horario[1]}" : '');
         $this->auditar($u, "ajuste_{$modo}", $pid, (string) $p->numero_interno, "{$label} · {$p->numero_interno} · {$f}",
-            "Tipo de cambio: {$label}. Agente {$p->numero_interno}, día {$f}. ".($nota !== '' ? "Motivo: {$nota}" : 'Sin motivo.').($sinCupo ? ' Sin días restantes: aplicado bajo criterio del administrador.' : ''));
+            "Tipo de cambio: {$label}".($horario ? ' (horario a medida)' : '').". Agente {$p->numero_interno}, día {$f}. ".($nota !== '' ? "Motivo: {$nota}" : 'Sin motivo.').($sinCupo ? ' Sin días restantes: aplicado bajo criterio del administrador.' : ''));
     }
 
     /** Devuelve el día a como estaba antes del primer ajuste manual. */
@@ -496,7 +532,8 @@ class CuadranteAdminService
             $id = $this->ausencias->siguienteId('app_cuadrante_dias', 'cuadranteDias');
             foreach ((array) $aj['antes'] as $r) {
                 $c = DB::table('app_cuadrantes')->where('id', $r['cuadranteId'] ?? 0)->exists() ? $r['cuadranteId'] : $cuad;
-                DB::table('app_cuadrante_dias')->insert(['id' => $id++, 'cuadrante_id' => $c, 'fecha' => $f, 'tipo' => $r['tipo'], 'turno' => $r['turno'] ?? null, 'actualizado_en' => now()]);
+                DB::table('app_cuadrante_dias')->insert(['id' => $id++, 'cuadrante_id' => $c, 'fecha' => $f, 'tipo' => $r['tipo'], 'turno' => $r['turno'] ?? null,
+                    'hora_inicio' => $r['horaInicio'] ?? null, 'hora_fin' => $r['horaFin'] ?? null, 'actualizado_en' => now()]);
             }
         });
         $this->state->actualizar($u, function (array &$pl) use ($pid, $f) {
@@ -513,8 +550,9 @@ class CuadranteAdminService
      * @param  list<int>  $pids
      * @return array{hechos: int, errores: list<string>}
      */
-    public function aplicarVarios(Policia $u, array $pids, string $desde, string $hasta, string $modo, ?string $motivo, bool $sinCupo): array
+    public function aplicarVarios(Policia $u, array $pids, string $desde, string $hasta, string $modo, ?string $motivo, bool $sinCupo, ?string $horaInicio = null, ?string $horaFin = null): array
     {
+        $this->horarioAMedida($modo, $horaInicio, $horaFin);
         $this->assertAjustar($u);
         $desde = self::fecha($desde, 'Fecha de inicio no válida.');
         $hasta = self::fecha($hasta, 'Fecha de fin no válida.');
@@ -535,7 +573,7 @@ class CuadranteAdminService
         foreach ($pids as $pid) {
             for ($d = new DateTimeImmutable($desde); $d->format('Y-m-d') <= $hasta; $d = $d->modify('+1 day')) {
                 try {
-                    $this->aplicarAjuste($u, $pid, $d->format('Y-m-d'), $modo, $motivo, $sinCupo);
+                    $this->aplicarAjuste($u, $pid, $d->format('Y-m-d'), $modo, $motivo, $sinCupo, $horaInicio, $horaFin);
                     $hechos++;
                 } catch (ErrorNegocio $e) {
                     $errores[] = 'Nº '.(Policia::whereKey($pid)->value('numero_interno') ?? $pid).' · '.Fechas::corta($d->format('Y-m-d')).': '.$e->getMessage();

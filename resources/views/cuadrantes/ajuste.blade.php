@@ -12,7 +12,7 @@
 @section('content')
 <div class="container">
     <x-cabecera titulo="Ajustar días a mano" ayuda="Sustituye el día de un agente sin cupos, descansos ni antelación. Solo cambia el cuadrante y queda en auditoría.">
-        <x-slot:mas>No crea ni cancela solicitudes (AP, vacaciones, bajas…). Si el día ya tenía un ajuste, «Quitar ajuste» lo devuelve a como estaba antes del primero. Para varios días o varios agentes a la vez, usa «Ajustar varios días o agentes» al final.</x-slot:mas>
+        <x-slot:mas>No crea ni cancela solicitudes (AP, vacaciones, bajas…). Si el día ya tenía un ajuste, «Quitar ajuste» lo devuelve a como estaba antes del primero. Al poner Día o Tarde puedes cambiar el horario de la jornada (por ejemplo, una tarde de 14:00 a 18:00): la jornada y los descansos se comprueban con esas horas, así que deja más margen para turnos extra. Para varios días o varios agentes a la vez, usa «Ajustar varios días o agentes» al final.</x-slot:mas>
     </x-cabecera>
     <form method="GET" class="card mb-4"><div class="card-body d-flex gap-2 flex-wrap items-end">
         <div class="form-group"><label class="form-label" for="aj-agente">Agente</label><select class="form-control" id="aj-agente" name="policia" required><option value="">— Elige —</option>@foreach ($agentes as $a)<option value="{{ $a->id }}" @selected($p && $p->id === $a->id)>Nº {{ $a->numero_interno }} {{ $a->nombre }}</option>@endforeach</select></div>
@@ -23,7 +23,7 @@
     @if ($p)
         <div class="card"><div class="card-body">
             <p><strong>Nº {{ $p->numero_interno }}</strong> · {{ $F::conDia($fecha) }} · Ahora:
-                {{ $dias->isEmpty() ? 'sin cuadrante' : $dias->map(fn ($d) => $d->tipo === 'trabajo' ? $CM::labelTurno($d->turno) : ($tipoTxt[$d->tipo] ?? $d->tipo))->implode(' + ') }}
+                {{ $dias->isEmpty() ? 'sin cuadrante' : $dias->map(fn ($d) => $d->tipo === 'trabajo' ? $CM::labelTurno($CM::conHorario($d->turno, $d->hora_inicio ?? null, $d->hora_fin ?? null)) : ($tipoTxt[$d->tipo] ?? $d->tipo))->implode(' + ') }}
                 @if ($aj)<span class="badge badge-warning">Ajuste manual{{ $aj['motivo'] ? ': '.$aj['motivo'] : '' }}</span>@endif
                 @if ($tutor)<span class="badge badge-warning">Policía tutor {{ $tutor->hora_inicio }}–{{ $tutor->hora_fin }}</span>@endif
                 @if ($esp = app(\App\Support\Reglas::class)->etiquetaDiaEspecial($fecha))<span class="badge-dia-especial">★ {{ $esp }}</span>@endif</p>
@@ -74,6 +74,18 @@
                         @endif
                     </div>
                 </fieldset>
+                @php
+                    $conHorario = $dias->first(fn ($d) => $d->tipo === 'trabajo' && ! empty($d->hora_inicio));
+                    $medida = old('horario_medida', $conHorario ? '1' : null) === '1';
+                @endphp
+                <div id="aj-horario" class="mb-3" @if (! in_array(old('modo', $aj['modo'] ?? null), ['dia', 'noche'], true)) hidden @endif>
+                    <label class="d-flex gap-2 items-center"><input type="checkbox" name="horario_medida" value="1" id="aj-horario-medida" @checked($medida)> Cambiar el horario de la jornada (por ejemplo, una tarde de 14:00 a 18:00)</label>
+                    <div class="d-flex gap-2 flex-wrap mt-2" id="aj-horario-horas" @unless ($medida) hidden @endunless>
+                        <div class="form-group"><label class="form-label" for="aj-ji">Empieza</label><input class="form-control" type="time" id="aj-ji" name="jornada_inicio" value="{{ old('jornada_inicio', $conHorario->hora_inicio ?? '') }}"></div>
+                        <div class="form-group"><label class="form-label" for="aj-jf">Termina</label><input class="form-control" type="time" id="aj-jf" name="jornada_fin" value="{{ old('jornada_fin', $conHorario->hora_fin ?? '') }}"></div>
+                    </div>
+                    <p class="form-help" id="aj-horario-ayuda" @unless ($medida) hidden @endunless>Si termina antes de empezar, acaba al día siguiente. Con menos horas de jornada, el agente tiene más margen de descanso para turnos extra.</p>
+                </div>
                 <div id="aj-tutor" @if (old('modo') !== 'tutor') hidden @endif>
                     <div class="d-flex gap-2 flex-wrap">
                         <div class="form-group"><label class="form-label" for="aj-hi">Hora inicio</label><input class="form-control" type="time" id="aj-hi" name="hora_inicio" value="{{ old('hora_inicio', '08:00') }}"></div>
@@ -128,11 +140,13 @@
                     <div class="form-group"><label class="form-label" for="av-hasta">Hasta</label><input class="form-control" type="date" id="av-hasta" name="hasta" value="{{ old('hasta', $fecha) }}" required></div>
                     <div class="form-group"><label class="form-label" for="av-modo">Poner</label>
                         <select class="form-control" id="av-modo" name="modo" required><option value="">— Elige —</option>@foreach ($modos as $k => [$l])<option value="{{ $k }}" @selected(old('modo') === $k && old('policias'))>{{ $l }}</option>@endforeach</select></div>
+                    <div class="form-group"><label class="form-label" for="av-ji">Empieza <small class="text-muted">(opcional)</small></label><input class="form-control" type="time" id="av-ji" name="jornada_inicio" value="{{ old('policias') ? old('jornada_inicio') : '' }}" title="Solo para Día o Tarde: deja vacío para el horario normal"></div>
+                    <div class="form-group"><label class="form-label" for="av-jf">Termina <small class="text-muted">(opcional)</small></label><input class="form-control" type="time" id="av-jf" name="jornada_fin" value="{{ old('policias') ? old('jornada_fin') : '' }}" title="Solo para Día o Tarde: deja vacío para el horario normal"></div>
                     <div class="form-group flex-1"><label class="form-label" for="av-motivo">Motivo</label><input class="form-control" id="av-motivo" name="motivo" maxlength="300" value="{{ old('policias') ? old('motivo') : '' }}"></div>
                 </div>
                 <label class="d-flex gap-2 items-center mb-3"><input type="checkbox" name="sin_cupo" value="1"> Aplicar sin cupo</label>
                 <button class="btn btn-primary" type="submit">Aplicar a todos</button>
-                <p class="form-help mt-2">Como mucho 62 días seguidos. Si un día no se puede (por ejemplo, sin cuadrante), se salta y se avisa al terminar.</p>
+                <p class="form-help mt-2">Con Día o Tarde puedes poner otro horario de jornada (por ejemplo, 14:00–18:00); vacío, el horario normal. Como mucho 62 días seguidos. Si un día no se puede (por ejemplo, sin cuadrante), se salta y se avisa al terminar.</p>
             </form>
         </div>
     </details>
@@ -157,6 +171,20 @@
         var marcado = document.querySelector('#form-ajuste input[name=modo]:checked');
         var caja = document.getElementById('aj-tutor');
         if (caja) caja.hidden = !marcado || marcado.value !== 'tutor';
+        var horario = document.getElementById('aj-horario');
+        if (horario) horario.hidden = !marcado || (marcado.value !== 'dia' && marcado.value !== 'noche');
+        var medida = document.getElementById('aj-horario-medida');
+        if (medida) {
+            var ver = medida.checked && !horario.hidden;
+            document.getElementById('aj-horario-horas').hidden = !ver;
+            document.getElementById('aj-horario-ayuda').hidden = !ver;
+            // Al marcar, propone el horario normal del turno elegido para editarlo.
+            var ji = document.getElementById('aj-ji'), jf = document.getElementById('aj-jf');
+            if (ver && !ji.value && !jf.value) {
+                ji.value = marcado.value === 'dia' ? '06:00' : '18:00';
+                jf.value = marcado.value === 'dia' ? '18:00' : '06:00';
+            }
+        }
         if (!impacto || !marcado) return;
         impacto.querySelectorAll('tr[data-turno]').forEach(function (tr) {
             var t = tr.getAttribute('data-turno'), d = dot[t];
@@ -170,6 +198,8 @@
         });
     }
     radios.forEach(function (r) { r.addEventListener('change', pintar); });
+    var medidaCaja = document.getElementById('aj-horario-medida');
+    if (medidaCaja) medidaCaja.addEventListener('change', pintar);
     pintar();
     var buscar = document.getElementById('av-buscar');
     if (buscar) {

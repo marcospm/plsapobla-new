@@ -33,6 +33,20 @@ class Jornada
             ->whereNotNull('d.turno')->where('d.turno', '!=', 'libre')->orderBy('d.id')->pluck('d.turno')->all();
     }
 
+    /**
+     * Turnos de trabajo del agente ese día con su horario real: el día o la tarde con horario a medida
+     * (ajuste manual) salen como «noche@14:00-18:00». Para comprobar jornada y descansos.
+     *
+     * @return list<string>
+     */
+    public static function agenda(int $pid, string $fecha): array
+    {
+        return DB::table('app_cuadrante_dias as d')->join('app_cuadrantes as c', 'c.id', '=', 'd.cuadrante_id')
+            ->where('c.policia_id', $pid)->where('d.fecha', $fecha)->where('d.tipo', 'trabajo')
+            ->whereNotNull('d.turno')->where('d.turno', '!=', 'libre')->orderBy('d.id')->get(['d.turno', 'd.hora_inicio', 'd.hora_fin'])
+            ->map(fn ($d) => CuadranteMensual::conHorario($d->turno, $d->hora_inicio, $d->hora_fin))->all();
+    }
+
     /** [inicio, fin] reales del turno (la noche y algunos extra cruzan medianoche). */
     public static function intervalo(string $fecha, string $turno): array
     {
@@ -43,6 +57,12 @@ class Jornada
                 throw new ErrorNegocio('Turno extra sin horas.');
             }
             $fin = new DateTimeImmutable(substr($fecha, 0, 10).' '.$m[1], Fechas::tz());
+            if ($fin <= $ini) {
+                $fin = $fin->modify('+1 day');
+            }
+        } elseif ($h = CuadranteMensual::horario($turno)) {
+            // Día o tarde con horario a medida (ajuste manual del cuadrante).
+            $fin = new DateTimeImmutable(substr($fecha, 0, 10).' '.$h[1], Fechas::tz());
             if ($fin <= $ini) {
                 $fin = $fin->modify('+1 day');
             }
@@ -149,9 +169,10 @@ class Jornada
         }
         $cerrar();
 
-        // 24 h encadenadas: día + noche el mismo día, o noche → día siguiente (los extras no cuentan).
+        // 24 h encadenadas: día + noche el mismo día, o noche → día siguiente (los extras no cuentan, ni los turnos
+        // con horario a medida: para esos ya se han comprobado arriba las horas reales).
         foreach ($fechas as $f) {
-            $norm = fn ($x) => array_map([CuadranteMensual::class, 'normalizar'], $turnos($x));
+            $norm = fn ($x) => array_map([CuadranteMensual::class, 'normalizar'], array_filter($turnos($x), fn ($t) => ! str_contains((string) $t, '@')));
             $hoy = $norm($f);
             if (in_array('dia', $hoy, true) && in_array('noche', $hoy, true)) {
                 throw new ErrorNegocio("Nº {$quien}: quedarían turnos de 24 horas el ".Fechas::corta($f).' (día 06:00–18:00 y tarde 18:00–06:00 el mismo día civil).');
@@ -190,7 +211,7 @@ class Jornada
             }
             $pid = (int) $p->id;
             self::assertAgenda((string) ($p->numero_interno ?: $p->id), array_values(array_unique($fechas)),
-                fn ($f) => $overlay["{$pid}|{$f}"] ?? self::turnosTrabajo($pid, $f));
+                fn ($f) => $overlay["{$pid}|{$f}"] ?? self::agenda($pid, $f));
         }
     }
 
@@ -201,7 +222,7 @@ class Jornada
         $fechas = [self::sumar($fecha, -2), self::sumar($fecha, -1), $fecha, self::sumar($fecha, 1), self::sumar($fecha, 2)];
         try {
             self::assertAgenda((string) ($p->numero_interno ?: $p->id), $fechas,
-                fn ($f) => $f === $fecha ? [...self::turnosTrabajo($pid, $f), $turno] : self::turnosTrabajo($pid, $f));
+                fn ($f) => $f === $fecha ? [...self::agenda($pid, $f), $turno] : self::agenda($pid, $f));
         } catch (ErrorNegocio $e) {
             $msg = preg_replace('/^Nº [^:]+:\s*/u', '', $e->getMessage());
             $msg = str_replace('el cambio encadenaría', "{$contexto} encadenaría", $msg);

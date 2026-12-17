@@ -37,6 +37,12 @@
             <div class="d-flex gap-2" style="align-items:center;flex-wrap:wrap;margin-bottom:0.4rem">
                 <span>Nº {{ $nums[$v->policia_asignado_id] ?? $v->policia_asignado_id }}</span>
                 @if (collect(\App\Services\TurnoExtraService::inscripciones($v))->contains(fn ($i) => ($i['via'] ?? null) === 'urgencia'))<span class="badge badge-warning">Urgencia</span>@endif
+                @if ($fo = \App\Services\TurnoExtraService::fueraDeOrden($v))
+                    <span class="badge badge-warning" title="{{ $fo['motivo'] }}">Fuera de orden</span>
+                    @if ($puedeAsignar)
+                        <small class="text-muted te-fuera-orden-detalle">{{ $fo['tocabaId'] ? 'Le tocaba a Nº '.($nums[$fo['tocabaId']] ?? $fo['tocabaId']).'. ' : '' }}Motivo: {{ $fo['motivo'] }}{{ $v->asignado_por_id ? ' · Asignó Nº '.($nums[$v->asignado_por_id] ?? $v->asignado_por_id) : '' }}{{ $v->asignado_en ? ' el '.\App\Support\Fechas::corta(substr((string) $v->asignado_en, 0, 10)) : '' }}</small>
+                    @endif
+                @endif
                 @if ($puedeAsignar)
                     <form method="POST" action="{{ route('turnos-extra.accion', [$ref, 'desasignar']) }}">@csrf {!! $oculto !!}
                         <input type="hidden" name="vacante_id" value="{{ $v->id }}">
@@ -66,7 +72,7 @@
         $anioP = (int) substr($g['fecha'], 0, 4);
         $elegibles = $candidatos->where('ok', true)->values();
         $fmt = fn ($h) => \App\Support\Prioridad::formatoHoras($h);
-        $esAqui = $repartoSiguiente && $repartoSiguiente['g']['fecha'] === $g['fecha'] && $repartoSiguiente['g']['turno'] === $g['turno'];
+        $esAqui = $repartoSiguiente && collect($repartoSiguiente['turnos'])->contains(fn ($t) => $t['fecha'] === $g['fecha'] && $t['turno'] === $g['turno']);
     @endphp
     <div class="card mb-4"><div class="card-body">
         <h2 style="font-size:1.05rem;margin:0 0 0.5rem">Apuntados (orden de prioridad)</h2>
@@ -76,7 +82,7 @@
                 <p class="extra-prioridad-resumen">Se reparte cuando termine el plazo para apuntarse, en <a href="{{ route('turnos-extra.reparto', ['mes' => $mesReparto]) }}">Repartir turnos extra</a> ({{ \App\Services\RepartoExtraService::nombreMes($mesReparto) }}).</p>
             @elseif ($repartoSiguiente)
                 <p class="extra-prioridad-resumen">Este turno se reparte con todos los de {{ \App\Services\RepartoExtraService::nombreMes($mesReparto) }}, por vueltas y según el orden de preferencia de cada agente.
-                    @if ($esAqui)Ahora toca asignarlo a Nº {{ $repartoSiguiente['policia']->numero_interno }}.@else La siguiente asignación del reparto es para Nº {{ $repartoSiguiente['policia']->numero_interno }} ({{ \App\Support\Fechas::corta($repartoSiguiente['g']['fecha']) }} · {{ \App\Support\CuadranteMensual::labelTurno($repartoSiguiente['g']['turno']) }}).@endif
+                    @if ($esAqui)Ahora toca un turno a Nº {{ $repartoSiguiente['policia']->numero_interno }} y puedes darle este.@else La siguiente asignación del reparto es para Nº {{ $repartoSiguiente['policia']->numero_interno }} (su preferido: {{ \App\Support\Fechas::corta($repartoSiguiente['g']['fecha']) }} · {{ \App\Support\CuadranteMensual::labelTurno($repartoSiguiente['g']['turno']) }}).@endif
                     <a href="{{ route('turnos-extra.reparto', ['mes' => $mesReparto]) }}">Ir al reparto</a>.</p>
             @endif
         @endif
@@ -112,6 +118,18 @@
                                     <input type="hidden" name="policia_id" value="{{ $c->policia->id }}">
                                     <button class="btn btn-sm btn-primary con-escudo" type="submit">Asignar</button>
                                 </form>
+                            @elseif ($plazoTerminado && ! $empezado)
+                                <details class="accion-motivo">
+                                    <summary class="btn btn-sm btn-gestion">Asignar fuera de orden</summary>
+                                    <form method="POST" action="{{ route('turnos-extra.accion', [$ref, 'asignar']) }}" class="card" style="margin-top:0.5rem"><div class="card-body">
+                                        @csrf {!! $oculto !!}
+                                        <input type="hidden" name="policia_id" value="{{ $c->policia->id }}">
+                                        <p class="text-muted" style="margin-top:0">Por el reparto ahora no le toca. Explica por qué se lo asignas: queda en el turno y en la auditoría.</p>
+                                        <label class="form-label" for="fo-motivo-{{ $c->policia->id }}">Motivo</label>
+                                        <textarea class="form-control" id="fo-motivo-{{ $c->policia->id }}" name="motivo" rows="2" required minlength="10" maxlength="500" placeholder="Por qué se asigna sin seguir el orden"></textarea>
+                                        <button class="btn btn-primary" type="submit" style="margin-top:0.5rem" data-confirmar="¿Asignar fuera de orden a Nº {{ $c->policia->numero_interno }}? Se le avisará y quedará registrado con el motivo.">Asignar</button>
+                                    </div></form>
+                                </details>
                             @else
                                 <span class="text-muted">{{ $plazoTerminado ? 'Según el reparto' : 'Plazo abierto' }}</span>
                             @endif

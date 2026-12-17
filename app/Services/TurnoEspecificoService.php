@@ -128,7 +128,7 @@ class TurnoEspecificoService
         $out = [];
         for ($d = 2; $d >= 0; $d--) {
             $f = $ahora->modify("-{$d} days")->format('Y-m-d');
-            $turnos = Jornada::turnosTrabajo($pid, $f);
+            $turnos = Jornada::agenda($pid, $f);
             if (! $turnos) {
                 continue;
             }
@@ -144,7 +144,7 @@ class TurnoEspecificoService
     /** Plazo de reporte: N horas tras el final del último turno de ese día (+ lo reportado). */
     private function assertPlazo(int $pid, string $f, int $min): void
     {
-        $turnos = Jornada::turnosTrabajo($pid, $f);
+        $turnos = Jornada::agenda($pid, $f);
         if (! $turnos) {
             throw new ErrorNegocio('No tienes turno de trabajo el '.Fechas::corta($f).' para calcular el plazo de reporte.');
         }

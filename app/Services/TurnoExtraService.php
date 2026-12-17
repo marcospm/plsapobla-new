@@ -29,9 +29,6 @@ class TurnoExtraService
 {
     public const TABLA = 'app_vacantes';
 
-    /** Mientras es true, asignar() no envía avisos (vista previa del reparto completo, que luego se deshace). */
-    public bool $simulando = false;
-
     public function __construct(private Reglas $reglas, private Ausencias $ausencias, private Avisos $avisos, private PlantillasTelegram $textos) {}
 
     // ---------------------------------------------------------------- permisos
@@ -183,6 +180,32 @@ class TurnoExtraService
     }
 
     // ---------------------------------------------------------------- validación
+
+    private function auditar(Policia $u, string $accion, ?int $objId, ?string $objLabel, string $resumen, string $detalle): void
+    {
+        try {
+            DB::table('app_auditoria')->insert(['accion' => $accion, 'actor_id' => $u->id, 'actor_label' => $u->nombre ?: $u->username, 'objetivo_id' => $objId,
+                'objetivo_label' => $objLabel, 'resumen' => $resumen, 'detalle' => $detalle, 'canal' => 'app']);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+    }
+
+    /**
+     * Asignación hecha fuera del orden del reparto, si la plaza la tiene: motivo y a quién le tocaba.
+     *
+     * @return array{motivo: string, tocabaId: ?int}|null
+     */
+    public static function fueraDeOrden(object $plaza): ?array
+    {
+        foreach (self::inscripciones($plaza) as $i) {
+            if ((int) ($i['policiaId'] ?? 0) === (int) $plaza->policia_asignado_id && ($i['via'] ?? null) === 'fuera_orden') {
+                return ['motivo' => (string) ($i['motivoAsignacion'] ?? ''), 'tocabaId' => isset($i['tocabaId']) ? (int) $i['tocabaId'] : null];
+            }
+        }
+
+        return null;
+    }
 
     private static function num(object $p): string
     {
@@ -631,8 +654,10 @@ class TurnoExtraService
     /**
      * Asigna una plaza. Normal: solo a apuntados y respetando la prioridad. Manual (urgencia): a cualquier
      * agente; si no cumple la jornada hay que confirmar con $forzar. Si no quedan plazas libres, abre una.
+     * Con $motivoFueraDeOrden, la asignación normal puede darse a cualquier apuntado aunque no le toque por el
+     * reparto: el motivo queda en la plaza y en la auditoría.
      */
-    public function asignar(Policia $u, int $vacanteId, int $pid, bool $manual = false, bool $forzar = false): void
+    public function asignar(Policia $u, int $vacanteId, int $pid, bool $manual = false, bool $forzar = false, ?string $motivoFueraDeOrden = null): void
     {
         if (! $this->puedeAsignar($u)) {
             throw new ErrorNegocio('No tienes permiso para asignar turnos extra.');
@@ -641,7 +666,9 @@ class TurnoExtraService
         if (! $p || $p->eliminado || ! $p->activo) {
             throw new ErrorNegocio('El policía indicado no existe o no está activo.');
         }
-        $res = ComoUsuario::autorizado($u, function () use ($u, $vacanteId, $p, $manual, $forzar) {
+        $motivoFueraDeOrden = trim((string) $motivoFueraDeOrden);
+        $res = ComoUsuario::autorizado($u, function () use ($u, $vacanteId, $p, $manual, $forzar, $motivoFueraDeOrden) {
+            $fueraDeOrden = null;
             $g = $this->grupo($vacanteId, true) ?? throw new ErrorNegocio('Turno extra no encontrado.');
             if ($g['asignadas']->contains(fn ($v) => (int) $v->policia_asignado_id === (int) $p->id)) {
                 throw new ErrorNegocio('Nº '.self::num($p).' ya está asignado a este turno extra.');
@@ -658,8 +685,19 @@ class TurnoExtraService
                 if ($g['limite'] !== null && self::plazoAbierto($g['limite'])) {
                     throw new ErrorNegocio('El plazo para apuntarse todavía no ha terminado (hasta el '.(new DateTimeImmutable($g['limite']))->setTimezone(Fechas::tz())->format('d/m/Y H:i').'). Se reparte cuando termine.');
                 }
-                // Reparto del mes: por vueltas, en el orden de prioridad y según la preferencia de cada agente.
-                app(RepartoExtraService::class)->assertEsElSiguiente($g, $p);
+                // Reparto del mes: por vueltas, en el orden de prioridad. Saltárselo exige un motivo, que queda registrado.
+                $reparto = app(RepartoExtraService::class);
+                try {
+                    $reparto->assertEsElSiguiente($g, $p);
+                } catch (ErrorNegocio $e) {
+                    if ($motivoFueraDeOrden === '') {
+                        throw new ErrorNegocio($e->getMessage().' Para asignárselo igualmente, usa «Asignar fuera de orden» e indica el motivo.');
+                    }
+                    if (mb_strlen($motivoFueraDeOrden) < 10) {
+                        throw new ErrorNegocio('Explica el motivo de asignarlo fuera de orden (al menos 10 caracteres).');
+                    }
+                    $fueraDeOrden = ['motivo' => $motivoFueraDeOrden, 'tocaba' => $reparto->estado(substr($g['fecha'], 0, 7))['siguiente']['policia'] ?? null];
+                }
                 $candidatos = $this->candidatos($g, $stats);
                 $val = $this->validar($g['fecha'], $g['turno'], $p);
                 if (! $val['ok']) {
@@ -703,6 +741,11 @@ class TurnoExtraService
                     if ($manual) {
                         $i['via'] ??= 'urgencia';
                     }
+                    if ($fueraDeOrden) {
+                        $i['via'] = 'fuera_orden';
+                        $i['motivoAsignacion'] = $fueraDeOrden['motivo'];
+                        $i['tocabaId'] = $fueraDeOrden['tocaba'] ? (int) $fueraDeOrden['tocaba']->id : null;
+                    }
                 }
             }
             unset($i);
@@ -725,14 +768,18 @@ class TurnoExtraService
                 $this->guardarSnapshot($g, $stats, $candidatos);
             }
 
-            return ['g' => $g, 'cubierto' => $cubierto];
+            return ['g' => $g, 'cubierto' => $cubierto, 'fueraDeOrden' => $fueraDeOrden];
         });
 
-        if ($this->simulando) {
-            return; // vista previa del reparto: no se avisa a nadie
-        }
         $g = $res['g'];
         $label = CuadranteMensual::labelTurno($g['turno']);
+        if ($res['fueraDeOrden']) {
+            $tocaba = $res['fueraDeOrden']['tocaba'];
+            $this->auditar($u, 'turno_extra_fuera_orden', (int) $p->id, self::num($p),
+                'Turno extra fuera de orden · Nº '.self::num($p)." · {$label} ".Fechas::corta($g['fecha']),
+                'Asignado a Nº '.self::num($p).' el '.$label.' del '.Fechas::corta($g['fecha'])
+                .($tocaba ? '. Por el reparto le tocaba a Nº '.self::num($tocaba) : '').'. Motivo: '.$res['fueraDeOrden']['motivo']);
+        }
         $this->avisos->campana($pid, 'success', ($manual ? 'Te han asignado por urgencia un turno extra: ' : 'Te han asignado un turno extra: ')."{$label} el ".Fechas::corta($g['fecha']).'.', "/turnos-extra/local-{$vacanteId}", 'turnos-extra');
         $this->avisos->telegram($p, $this->textos->render('extra.asignado', ['fecha' => Fechas::conDia($g['fecha']), 'turno' => $label]), 'turnos-extra');
         if ($res['cubierto']) {
@@ -850,6 +897,10 @@ class TurnoExtraService
             $l = array_map(function ($i) use ($pid, $propio) {
                 if ((int) ($i['policiaId'] ?? 0) === $pid && ($i['estado'] ?? '') === 'asignado') {
                     $i['estado'] = $propio ? 'cancelado' : 'inscrito';
+                    // La marca de «fuera de orden» era de esa asignación; queda en la auditoría.
+                    if (($i['via'] ?? null) === 'fuera_orden') {
+                        unset($i['via'], $i['motivoAsignacion'], $i['tocabaId']);
+                    }
                 }
 
                 return $i;
@@ -1099,7 +1150,7 @@ class TurnoExtraService
         $fechas = array_values(array_unique($fechas));
         sort($fechas);
         Jornada::assertAgenda(self::num($p), $fechas, function ($f) use ($pid, $f1, $t1, $f2, $t2) {
-            $t = Jornada::turnosTrabajo($pid, $f);
+            $t = Jornada::agenda($pid, $f);
             if ($f === $f1 && ($k = array_search($t1, $t, true)) !== false) {
                 unset($t[$k]);
             }

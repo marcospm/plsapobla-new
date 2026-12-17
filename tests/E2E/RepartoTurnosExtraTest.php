@@ -155,16 +155,19 @@ class RepartoTurnosExtraTest extends E2ETestCase
         $this->assertSame($primeraOpcion['g']['fecha'], $sig['g']['fecha'], 'Le toca su turno preferido');
 
         $html = $this->puedeVer(1, '/turnos-extra/reparto?mes='.substr($sig['g']['fecha'], 0, 7))->assertSee('Siguiente asignación')->assertSee('Nº '.$sig['policia']->numero_interno)->getContent();
-        // La fecha que toca, en la fila del agente, es el botón que la asigna; es la única que se puede pulsar.
-        $this->assertSame(1, substr_count($html, 'class="te-chip-form js-reparto-asignar"'), 'Solo se puede pulsar la fecha que toca');
-        $boton = (string) str($html)->after('class="te-chip-form js-reparto-asignar"')->before('</form>');
-        $this->assertStringContainsString('name="vacante_id" value="'.$sig['g']['rep'].'"', $boton);
-        $this->assertStringContainsString('name="policia_id" value="'.$sig['policia']->id.'"', $boton);
-        $this->assertStringContainsString('id="te-asignar-siguiente"', $boton);
+        // Solo se pueden pulsar los turnos posibles del agente al que le toca; el resaltado es su preferido.
+        $this->assertTrue(collect($sig['turnos'])->contains(fn ($t) => $t['rep'] === $sig['g']['rep']), 'Su preferido está entre los que se le pueden dar');
+        $this->assertSame(count($sig['turnos']), substr_count($html, 'class="te-chip-form js-reparto-asignar"'), 'Solo se pueden pulsar los turnos de quien le toca');
+        $this->assertSame(1, substr_count($html, 'id="te-asignar-siguiente"'), 'Solo se resalta su preferido');
+        $resaltado = (string) str($html)->before('id="te-asignar-siguiente"')->afterLast('class="te-chip-form js-reparto-asignar"');
+        $this->assertStringContainsString('name="vacante_id" value="'.$sig['g']['rep'].'"', $resaltado);
+        $this->assertStringContainsString('name="policia_id" value="'.$sig['policia']->id.'"', $resaltado);
         $this->assertSame(1, substr_count($html, 'Siguiente asignación'), 'El siguiente no se repite en otra tarjeta');
+        $this->assertStringNotContainsString('Todo de una vez', $html);
+        $this->assertStringNotContainsString('Ver cómo quedaría', $html);
         $this->como(4)->get('/turnos-extra/reparto')->assertRedirect();
 
-        // Saltarse el orden no vale: ni a otro agente, ni otro turno del mismo agente.
+        // Saltarse el orden no vale: a otro agente no se le puede asignar.
         $otro = (int) $sig['policia']->id === $a ? $b : $a;
         $deOtro = collect(self::$turnos)->first(fn ($t) => substr($t['fecha'], 0, 7) === substr($sig['g']['fecha'], 0, 7) && $this->te()->estaInscrito($this->te()->grupo($t['rep']), $otro));
         if ($deOtro) {
@@ -202,40 +205,103 @@ class RepartoTurnosExtraTest extends E2ETestCase
         }
     }
 
-    public function test_03b_el_reparto_completo_enseña_antes_como_quedaria_y_luego_asigna_lo_mismo(): void
+    public function test_03b_a_quien_le_toca_se_le_puede_dar_cualquiera_de_sus_turnos_posibles_y_no_hay_reparto_de_una_vez(): void
     {
         $reparto = app(RepartoExtraService::class);
-        $mes = collect(self::$turnos)->map(fn ($t) => substr($t['fecha'], 0, 7))
-            ->first(fn ($ym) => $reparto->estado($ym)['siguiente'] !== null);
-        if ($mes === null) {
-            $this->markTestSkipped('No queda nada por repartir tras el uno a uno.');
+        $this->assertContains($this->como(1)->post('/turnos-extra/reparto/completo', ['mes' => '2000-01'])->status(), [404, 405], 'Ya no existe el reparto de una vez');
+
+        // Se deshacen las asignaciones del uno a uno anterior: cada agente vuelve a tener todos sus turnos.
+        foreach (self::$turnos as $t) {
+            foreach (DB::table('app_vacantes')->where('fecha', $t['fecha'])->where('turno', $t['turno'])->whereNotNull('policia_asignado_id')->pluck('id') as $plaza) {
+                $this->ok(1, "/turnos-extra/local-{$plaza}/desasignar", ['vacante_id' => $plaza, '_fecha' => $t['fecha'], '_turno' => $t['turno']]);
+            }
         }
-        $asignadasAntes = DB::table('app_vacantes')->whereNotNull('policia_asignado_id')->count();
-        $avisosAntes = DB::table('app_notificaciones')->count();
-
-        // La vista previa no asigna ni avisa, y la opción de ir uno a uno sigue ahí.
-        $html = $this->puedeVer(1, "/turnos-extra/reparto?mes={$mes}&previa=1")->assertSee('Vista previa del reparto completo')
-            ->assertSee('Asignar todo')->assertSee('Seguir uno a uno')->getContent();
-        $this->assertSame(1, substr_count($html, 'class="te-chip-form js-reparto-asignar"'), 'Sigue el botón del uno a uno');
-        $this->assertSame($asignadasAntes, DB::table('app_vacantes')->whereNotNull('policia_asignado_id')->count(), 'La vista previa no asigna nada');
-        $this->assertSame($avisosAntes, DB::table('app_notificaciones')->count(), 'La vista previa no avisa a nadie');
-        $previa = $reparto->repartoCompleto(Policia::find(1), $mes, false);
-        $this->assertNotEmpty($previa['pasos']);
-        $this->assertSame($asignadasAntes, DB::table('app_vacantes')->whereNotNull('policia_asignado_id')->count());
-
-        // Un agente no puede repartir.
-        $this->rechazado(4, '/turnos-extra/reparto/completo', ['mes' => $mes]);
-
-        // Al confirmar se asigna exactamente lo de la vista previa, se avisa y queda en la auditoría.
-        $this->ok(1, '/turnos-extra/reparto/completo', ['mes' => $mes]);
-        foreach ($previa['pasos'] as $x) {
-            $this->assertContains('trabajo:'.$x['turno'], $this->tiposDia($x['policiaId'], $x['fecha']), "Nº {$x['numero']} tiene su turno del {$x['fecha']}");
-        }
-        $this->assertSame($asignadasAntes + count($previa['pasos']), DB::table('app_vacantes')->whereNotNull('policia_asignado_id')->count());
-        $this->assertGreaterThan($avisosAntes, DB::table('app_notificaciones')->count(), 'Se avisa a los agentes');
-        $this->assertTrue(DB::table('app_auditoria')->where('accion', 'reparto_completo')->exists());
         $this->app->forgetScopedInstances();
-        $this->assertNull($reparto->estado($mes)['siguiente'], 'No queda nada por repartir');
+
+        $mes = collect(self::$turnos)->map(fn ($t) => substr($t['fecha'], 0, 7))->unique()
+            ->first(fn ($ym) => count($reparto->estado($ym)['siguiente']['turnos'] ?? []) > 1);
+        if ($mes === null) {
+            $this->markTestSkipped('Nadie tiene ahora más de un turno posible.');
+        }
+        $sig = $reparto->estado($mes)['siguiente'];
+        $otroTurno = collect($sig['turnos'])->first(fn ($t) => $t['rep'] !== $sig['g']['rep']);
+
+        // Un turno que no es su preferido también se le puede asignar.
+        $this->ok(1, '/turnos-extra/reparto', ['mes' => $mes, 'vacante_id' => $otroTurno['rep'], 'policia_id' => $sig['policia']->id]);
+        $this->assertContains('trabajo:'.$otroTurno['turno'], $this->tiposDia((int) $sig['policia']->id, $otroTurno['fecha']));
+        $this->assertNotContains('trabajo:'.$sig['g']['turno'], $this->tiposDia((int) $sig['policia']->id, $sig['g']['fecha']), 'Su preferido no se le asigna');
+
+        // Un turno al que no está apuntado no se le puede dar aunque le toque.
+        $this->app->forgetScopedInstances();
+        $sig2 = $reparto->estado($mes)['siguiente'];
+        if ($sig2) {
+            $ajeno = collect(self::$turnos)->first(fn ($t) => substr($t['fecha'], 0, 7) === $mes && ! collect($sig2['turnos'])->contains(fn ($x) => $x['rep'] === $t['rep']));
+            if ($ajeno) {
+                $this->rechazado(1, '/turnos-extra/reparto', ['mes' => $mes, 'vacante_id' => $ajeno['rep'], 'policia_id' => $sig2['policia']->id]);
+            }
+        }
+    }
+
+    public function test_03c_con_motivo_se_puede_asignar_a_otro_apuntado_aunque_no_le_toque_y_queda_registrado(): void
+    {
+        $reparto = app(RepartoExtraService::class);
+        foreach (self::$turnos as $t) {
+            foreach (DB::table('app_vacantes')->where('fecha', $t['fecha'])->where('turno', $t['turno'])->whereNotNull('policia_asignado_id')->pluck('id') as $plaza) {
+                $this->ok(1, "/turnos-extra/local-{$plaza}/desasignar", ['vacante_id' => $plaza, '_fecha' => $t['fecha'], '_turno' => $t['turno']]);
+            }
+        }
+        $this->app->forgetScopedInstances();
+
+        // Un mes con alguien a quien no le toca y que tiene algún turno que puede hacer.
+        $caso = null;
+        foreach (collect(self::$turnos)->map(fn ($t) => substr($t['fecha'], 0, 7))->unique() as $ym) {
+            $estado = $reparto->estado($ym);
+            $sig = $estado['siguiente'];
+            foreach ($estado['agentes'] as $a) {
+                $o = collect($a['opciones'])->first(fn ($o) => $o['estado'] !== 'salta');
+                if ($sig && $o && (int) $a['policia']->id !== (int) $sig['policia']->id) {
+                    $caso = ['mes' => $ym, 'p' => $a['policia'], 'g' => $o['g'], 'tocaba' => $sig['policia']];
+                    break 2;
+                }
+            }
+        }
+        $this->assertNotNull($caso, 'Hace falta un apuntado al que no le toque');
+        $datos = ['mes' => $caso['mes'], 'vacante_id' => $caso['g']['rep'], 'policia_id' => $caso['p']->id];
+
+        // La fila de ese agente ofrece «Asignar fuera de orden».
+        $this->puedeVer(1, "/turnos-extra/reparto?mes={$caso['mes']}")->assertSee('Asignar fuera de orden');
+
+        // Sin motivo, o con uno demasiado corto, no se puede; un agente tampoco puede.
+        $this->assertStringContainsString('fuera de orden', $this->rechazado(1, '/turnos-extra/reparto', $datos));
+        $this->rechazado(1, '/turnos-extra/reparto', $datos + ['motivo' => 'corto']);
+        $this->rechazado(4, '/turnos-extra/reparto', $datos + ['motivo' => 'Cubre a un compañero de baja']);
+        $this->assertNull(DB::table('app_vacantes')->where('fecha', $caso['g']['fecha'])->where('turno', $caso['g']['turno'])->where('policia_asignado_id', $caso['p']->id)->value('id'));
+
+        // Con motivo se asigna, se avisa al agente y queda registrado en la plaza y en la auditoría.
+        $motivo = 'Es el único con la especialidad de atestados ese día';
+        $this->ok(1, '/turnos-extra/reparto', $datos + ['motivo' => $motivo]);
+        $this->assertContains('trabajo:'.$caso['g']['turno'], $this->tiposDia((int) $caso['p']->id, $caso['g']['fecha']));
+        $plaza = DB::table('app_vacantes')->where('fecha', $caso['g']['fecha'])->where('turno', $caso['g']['turno'])->where('policia_asignado_id', $caso['p']->id)->first();
+        $fo = TurnoExtraService::fueraDeOrden($plaza);
+        $this->assertSame($motivo, $fo['motivo']);
+        $this->assertSame((int) $caso['tocaba']->id, $fo['tocabaId']);
+        $audit = DB::table('app_auditoria')->where('accion', 'turno_extra_fuera_orden')->where('objetivo_id', $caso['p']->id)->orderByDesc('id')->first();
+        $this->assertNotNull($audit);
+        $this->assertStringContainsString($motivo, $audit->detalle);
+        $this->assertStringContainsString('le tocaba a Nº '.$caso['tocaba']->numero_interno, $audit->detalle);
+        $this->assertTrue(DB::table('app_notificaciones')->where('user_id', $caso['p']->id)->where('message', 'like', 'Te han asignado un turno extra%')->exists());
+
+        // En la ficha del turno sale marcado, con el motivo y a quién le tocaba.
+        $this->puedeVer(1, "/turnos-extra/local-{$plaza->id}")->assertSee('Fuera de orden')->assertSee($motivo)->assertSee('Le tocaba a Nº '.$caso['tocaba']->numero_interno);
+        $this->puedeVer(1, '/turnos-extra?gestion=1')->assertSee('Fuera de orden');
+
+        // Al desasignar se quita la marca de la plaza, pero la auditoría se conserva.
+        $this->ok(1, "/turnos-extra/local-{$plaza->id}/desasignar", ['vacante_id' => $plaza->id, '_fecha' => $caso['g']['fecha'], '_turno' => $caso['g']['turno']]);
+        $plazaDespues = DB::table('app_vacantes')->where('id', $plaza->id)->first();
+        if ($plazaDespues) {
+            $this->assertFalse(collect(TurnoExtraService::inscripciones($plazaDespues))->contains(fn ($i) => ($i['via'] ?? null) === 'fuera_orden'));
+        }
+        $this->assertTrue(DB::table('app_auditoria')->where('accion', 'turno_extra_fuera_orden')->where('objetivo_id', $caso['p']->id)->exists());
     }
 
     public function test_04_la_prioridad_desempata_por_numero_antes_que_por_practicas(): void

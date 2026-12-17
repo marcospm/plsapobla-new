@@ -220,6 +220,9 @@ class CuadranteMensual
             'dia' => 'celda-dia celda-manana',
             default => 'celda-'.$n,
         };
+        if (self::horario($turno)) {
+            $clase .= ' celda-horario-medida';
+        }
 
         return ['codigo' => self::codigo($turno), 'clase' => $clase, 'title' => self::labelTurno($turno)];
     }
@@ -254,8 +257,39 @@ class CuadranteMensual
         if ($turno === 'extra' || str_starts_with((string) $turno, 'extra@')) {
             return 'extra';
         }
+        // Turno del cuadrante con horario a medida: «noche@14:00-18:00» sigue siendo una tarde.
+        if (str_contains((string) $turno, '@')) {
+            return self::normalizar(strstr((string) $turno, '@', true));
+        }
 
         return $turno;
+    }
+
+    /**
+     * Turno del cuadrante con su horario a medida (ajuste manual), p. ej. «noche@14:00-18:00».
+     * Sin horario, o si no es día ni tarde, el turno tal cual.
+     */
+    public static function conHorario(?string $turno, ?string $inicio, ?string $fin): ?string
+    {
+        if (! $turno || ! $inicio || ! $fin || str_contains($turno, '@') || ! in_array(self::normalizar($turno), ['dia', 'noche'], true)) {
+            return $turno;
+        }
+
+        return "{$turno}@{$inicio}-{$fin}";
+    }
+
+    /**
+     * Horario a medida de un turno de día o tarde («noche@14:00-18:00» → ['14:00', '18:00']); null si lleva el normal.
+     *
+     * @return array{0: string, 1: string}|null
+     */
+    public static function horario(?string $turno): ?array
+    {
+        if (self::normalizar($turno) === 'extra' || ! preg_match('/@(\d{2}:\d{2})-(\d{2}:\d{2})$/', (string) $turno, $m)) {
+            return null;
+        }
+
+        return [$m[1], $m[2]];
     }
 
     public static function codigo(?string $turno): string
@@ -271,9 +305,11 @@ class CuadranteMensual
 
     public static function labelTurno(?string $turno): string
     {
+        $h = self::horario($turno);
+
         return match (self::normalizar($turno)) {
-            'dia' => 'Día (06:00–18:00)',
-            'noche' => 'Tarde (18:00–06:00)',
+            'dia' => $h ? "Día ({$h[0]}–{$h[1]})" : 'Día (06:00–18:00)',
+            'noche' => $h ? "Tarde ({$h[0]}–{$h[1]})" : 'Tarde (18:00–06:00)',
             'libre' => 'Día libre',
             'extra' => preg_match('/^extra@(\d{2}:\d{2})-(\d{2}:\d{2})$/', (string) $turno, $m)
                 ? "Extra ({$m[1]}–{$m[2]})"
@@ -284,6 +320,10 @@ class CuadranteMensual
 
     private static function ordenDia(string $turno): int
     {
+        if ($h = self::horario($turno)) {
+            return (int) substr($h[0], 0, 2) * 60 + (int) substr($h[0], 3, 2);
+        }
+
         return match (self::normalizar($turno)) {
             'dia' => 6 * 60,
             'noche' => 18 * 60,

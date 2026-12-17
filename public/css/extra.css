@@ -3446,6 +3446,30 @@ a.nav-user-link:focus {
 .cuadrante-cal-table td.cal-dia-editable {
   cursor: pointer;
 }
+/* Login: «Teclado con letras» bajo el número de usuario, con aspecto de enlace. */
+.login-card button.btn-link {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+/* Día o tarde con horario a medida (p. ej. tarde 14:00–18:00): marca de reloj en la esquina. */
+.cuadrante-mensual-grid td.celda-horario-medida,
+.mini-cuadrante td.celda-horario-medida {
+  position: relative;
+}
+.cuadrante-mensual-grid td.celda-horario-medida::after,
+.mini-cuadrante td.celda-horario-medida::after {
+  content: "◷";
+  position: absolute;
+  top: 0;
+  right: 2px;
+  font-size: 0.6rem;
+  line-height: 1;
+}
 .leyenda-ajuste-manual {
   font-size: 0.85rem;
   color: #5b21b6;

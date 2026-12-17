@@ -32,12 +32,15 @@ class CuadranteRepository
                 'd.fecha',
                 'd.tipo',
                 'd.turno',
+                'd.hora_inicio',
+                'd.hora_fin',
                 'p.activo',
             ])
             ->orderBy('d.fecha')
             ->orderBy('d.id')
             ->get()
-            ->map(fn ($r) => (array) $r)
+            // Día o tarde con horario a medida: «noche@14:00-18:00» (se ve en la celda y cuenta igual en la dotación).
+            ->map(fn ($r) => ['turno' => $r->tipo === 'trabajo' ? CuadranteMensual::conHorario($r->turno, $r->hora_inicio, $r->hora_fin) : $r->turno] + (array) $r)
             ->all();
 
         $ausencias = [];
