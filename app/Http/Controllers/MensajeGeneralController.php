@@ -16,15 +16,20 @@ use Illuminate\View\View;
  */
 class MensajeGeneralController extends Controller
 {
-    /** Lista de mensajes con cuántos agentes los han leído (solo admin; la ruta lleva rol:admin). */
+    /** Lista de mensajes con quién los ha leído y quién no (solo admin; la ruta lleva rol:admin). */
     public function index(): View
     {
-        $leidos = DB::table('app_mensajes_generales_leidos')->select('mensaje_id', DB::raw('count(*) as n'))->groupBy('mensaje_id')->pluck('n', 'mensaje_id');
+        $plantilla = self::destinatarios()->get(['id', 'username', 'nombre', 'numero_interno'])
+            ->sortBy(fn (Policia $p) => $p->numero_interno ?: $p->username, SORT_NATURAL)->values();
+
+        $leidos = DB::table('app_mensajes_generales_leidos as l')->join('policias as p', 'p.id', '=', 'l.policia_id')
+            ->orderBy('l.leido_en')->get(['l.mensaje_id', 'l.policia_id', 'l.leido_en', 'p.username', 'p.nombre', 'p.numero_interno'])
+            ->groupBy('mensaje_id');
 
         return view('mensajes-generales.index', [
             'lista' => DB::table('app_mensajes_generales')->orderByDesc('created_at')->orderByDesc('id')->get(),
             'leidos' => $leidos,
-            'plantilla' => self::destinatarios()->count(),
+            'plantilla' => $plantilla,
         ]);
     }
 

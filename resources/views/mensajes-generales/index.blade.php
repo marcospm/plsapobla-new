@@ -26,12 +26,17 @@
     <div class="card"><div class="card-body">
         <h2 class="h5" style="margin-top:0">Mensajes publicados</h2>
         @forelse ($lista as $m)
+            @php
+                $lectores = $leidos[$m->id] ?? collect();
+                $sinLeer = $plantilla->reject(fn ($p) => $p->id == $m->autor_id || $lectores->contains('policia_id', $p->id));
+                $agente = fn ($p) => ($p->numero_interno ? 'Nº '.$p->numero_interno : $p->username).($p->nombre ? ' · '.$p->nombre : '');
+            @endphp
             <div class="mb-4" id="mg-{{ $m->id }}" style="border-top:1px solid var(--border-color, #e5e7eb);padding-top:.75rem">
                 <div class="d-flex justify-content-between gap-2" style="flex-wrap:wrap;align-items:flex-start">
                     <div>
                         <strong>{{ $m->titulo }}</strong>
                         @if ($m->activo)<span class="badge badge-success">Publicado</span>@else<span class="badge badge-secondary">Retirado</span>@endif
-                        <br><small class="text-muted">{{ (new DateTimeImmutable($m->created_at))->setTimezone($F::tz())->format('d/m/Y H:i') }} · Leído por {{ $leidos[$m->id] ?? 0 }} de {{ $plantilla }} agentes</small>
+                        <br><small class="text-muted">{{ (new DateTimeImmutable($m->created_at))->setTimezone($F::tz())->format('d/m/Y H:i') }} · Leído por {{ $lectores->count() }} de {{ $lectores->count() + $sinLeer->count() }} agentes</small>
                     </div>
                     <div class="d-flex gap-2">
                         <form method="POST" action="{{ route('mensajes-generales.activar', $m->id) }}">@csrf<button class="btn btn-sm btn-secondary" type="submit">{{ $m->activo ? 'Retirar' : 'Volver a publicar' }}</button></form>
@@ -39,6 +44,35 @@
                     </div>
                 </div>
                 <p style="white-space:pre-line;margin:.5rem 0 0">{{ $m->texto }}</p>
+                <details class="mt-2">
+                    <summary style="cursor:pointer">Ver quién lo ha leído</summary>
+                    <div class="d-flex gap-4 mt-2" style="flex-wrap:wrap;align-items:flex-start">
+                        <div style="min-width:220px;flex:1">
+                            <strong>Lo han leído ({{ $lectores->count() }})</strong>
+                            @if ($lectores->isEmpty())
+                                <p class="text-muted m-0"><small>Nadie todavía.</small></p>
+                            @else
+                                <ul class="m-0" style="padding-left:1.2rem">
+                                    @foreach ($lectores as $l)
+                                        <li>{{ $agente($l) }} <small class="text-muted">· {{ (new DateTimeImmutable($l->leido_en))->setTimezone($F::tz())->format('d/m/Y H:i') }}</small></li>
+                                    @endforeach
+                                </ul>
+                            @endif
+                        </div>
+                        <div style="min-width:220px;flex:1">
+                            <strong>Aún no lo han leído ({{ $sinLeer->count() }})</strong>
+                            @if ($sinLeer->isEmpty())
+                                <p class="text-muted m-0"><small>Todos lo han leído.</small></p>
+                            @else
+                                <ul class="m-0" style="padding-left:1.2rem">
+                                    @foreach ($sinLeer as $p)
+                                        <li>{{ $agente($p) }}</li>
+                                    @endforeach
+                                </ul>
+                            @endif
+                        </div>
+                    </div>
+                </details>
             </div>
         @empty
             <p class="text-muted m-0">Aún no hay mensajes.</p>

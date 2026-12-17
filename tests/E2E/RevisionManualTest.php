@@ -119,7 +119,9 @@ class RevisionManualTest extends E2ETestCase
         $this->ok(3, "/mensajes-generales/{$id}/leer");
         $this->puedeVer(3, '/inicio')->assertDontSee('Reunión del lunes');
         $this->puedeVer(4, '/inicio')->assertSee('Reunión del lunes');
-        $this->puedeVer(1, '/mensajes-generales')->assertSee('Leído por 1 de');
+        $lector = DB::table('policias')->where('id', 3)->first();
+        $this->puedeVer(1, '/mensajes-generales')->assertSee('Leído por 1 de')
+            ->assertSeeInOrder(['Lo han leído (1)', 'Nº '.$lector->numero_interno, 'Aún no lo han leído']);
 
         // Retirado, ya no sale a quien no lo había leído; borrado, desaparece.
         $this->ok(1, "/mensajes-generales/{$id}/activar");
