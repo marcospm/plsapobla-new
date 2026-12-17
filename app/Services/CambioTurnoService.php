@@ -644,6 +644,18 @@ class CambioTurnoService
         return $s->estado === 'pendiente_destinatario' && (int) $s->destinatario_id === (int) $u->id;
     }
 
+    /** Está en «Responsables del cuadrante» (Configuraciones). Ser administrador no basta. */
+    private function esResponsableCuadrante(Policia $u): bool
+    {
+        return ! $u->eliminado && in_array((int) $u->id, app(Reglas::class)->ajustadoresCuadrante(), true);
+    }
+
+    /** Uno de los dos agentes del cambio (quien lo pide o el compañero). */
+    public function esInteresado(object $s, Policia $u): bool
+    {
+        return in_array((int) $u->id, [(int) $s->solicitante_id, (int) $s->destinatario_id], true);
+    }
+
     /** Responsable (depende_de) de cualquiera de los dos agentes del cambio. */
     private function esResponsable(object $s, Policia $u): bool
     {
@@ -653,15 +665,16 @@ class CambioTurnoService
 
     /**
      * Aprueban: el responsable de quien lo pide o el de quien lo recibe, un administrador, un supervisor o un responsable
-     * del cuadrante; cualquiera de ellos basta. Nunca uno de los dos agentes del cambio.
+     * del cuadrante; cualquiera de ellos basta. Uno de los dos agentes del cambio solo si es responsable del cuadrante
+     * de Configuraciones (no basta con ser administrador): primero acepta o pide como agente y luego aprueba como mando.
      */
     public function puedeAprobar(object $s, Policia $u): bool
     {
         if ($s->estado !== 'pendiente_aprobaciones' || ! $s->aceptada_destinatario_en || $u->eliminado) {
             return false;
         }
-        if (in_array((int) $u->id, [(int) $s->solicitante_id, (int) $s->destinatario_id], true)) {
-            return false;
+        if ($this->esInteresado($s, $u)) {
+            return $this->esResponsableCuadrante($u);
         }
 
         return $u->isAdmin() || $u->isSupervisor() || CuadranteAdminService::puedeAjustar($u) || $this->esResponsable($s, $u);
@@ -745,7 +758,8 @@ class CambioTurnoService
             } catch (ErrorNegocio) {
             }
         }
-        $this->avisos->campana((int) $s->solicitante_id, 'info', 'Nº '.self::num($dest).' ha aceptado tu cambio de turno. Pendiente de aprobación.', "/cambios/{$id}", 'cambios');
+        $this->avisos->campana((int) $s->solicitante_id, 'info', 'Nº '.self::num($dest).' ha aceptado tu cambio de turno. '
+            .($this->puedeAprobar($s, $sol) ? 'Como responsable del cuadrante, ya puedes aprobarlo.' : 'Pendiente de aprobación.'), "/cambios/{$id}", 'cambios');
         $this->avisos->telegram($sol, $this->textos->render('cambio.aceptado.solicitante', ['companero' => self::num($dest)] + $this->cedesRecibes($s, 'solicitante')), 'cambios');
         $texto = $this->textos->render('cambio.pendiente.responsable', [
             'solicitante' => self::num($sol), 'cede_solicitante' => $this->diaLabel($s->fecha_solicitante, $s->turno_solicitante),
@@ -830,7 +844,7 @@ class CambioTurnoService
         if (! $s->aceptada_destinatario_en) {
             throw new ErrorNegocio('El compañero debe aceptar el cambio antes de la aprobación del responsable.');
         }
-        if (in_array((int) $u->id, [(int) $s->solicitante_id, (int) $s->destinatario_id], true)) {
+        if ($this->esInteresado($s, $u) && ! $this->esResponsableCuadrante($u)) {
             throw new ErrorNegocio('Un cambio de turno no lo puede aprobar uno de los dos agentes: tiene que aprobarlo un responsable de cualquiera de los dos, un administrador, un supervisor o un responsable del cuadrante.');
         }
         if (! $this->puedeAprobar($s, $u)) {

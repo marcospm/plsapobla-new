@@ -166,8 +166,14 @@ class CambioController extends Controller
         $r = $this->accion(function () use ($request, $id, &$estado) {
             $estado = $this->cambios->aceptar($request->user(), $id)->estado;
         }, $id, 'Has aceptado el cambio. Falta la aprobación del responsable.');
+        if ($estado === 'aprobada') {
+            return $this->conDeshacer($r->with('status', 'Has aceptado el cambio y ya está aprobado y aplicado en el cuadrante.'), $request, $id);
+        }
+        $s = $estado ? $this->cambios->find($id) : null;
 
-        return $estado === 'aprobada' ? $this->conDeshacer($r->with('status', 'Has aceptado el cambio y ya está aprobado y aplicado en el cuadrante.'), $request, $id) : $r;
+        return $s && $this->cambios->puedeAprobar($s, $request->user())
+            ? $r->with('status', 'Has aceptado el cambio como agente. Como responsable del cuadrante, ahora puedes aprobarlo con «Aprobar y aplicar».')
+            : $r;
     }
 
     public function aprobar(Request $request, int $id)

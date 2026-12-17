@@ -458,6 +458,34 @@ class DiaADiaTest extends E2ETestCase
         }
     }
 
+    public function test_07b_el_responsable_del_cuadrante_aprueba_como_mando_su_propio_cambio(): void
+    {
+        $this->guardarReglas(['cuadrante' => ['ajustadoresIds' => [self::AGENTE, self::AGENTE_G2]]]);
+        try {
+            // Se lo piden a él: acepta como agente y después aprueba como mando.
+            [$c] = $this->pedirCambio(self::AGENTE_DE_JEFE_EQUIPO, self::AGENTE, 170);
+            $this->rechazado(self::AGENTE, "/cambios/{$c->id}/aprobar"); // antes de aceptar, no
+            $this->ok(self::AGENTE, "/cambios/{$c->id}/aceptar");
+            $this->assertStringContainsString('ahora puedes aprobarlo', $this->ultimoAviso);
+            $this->assertSame('pendiente_aprobaciones', $this->estado('app_solicitudes_cambio', $c->id));
+            $this->puedeVer(self::AGENTE, "/cambios/{$c->id}")->assertSee('Aprobar y aplicar')->assertSee('falta tu aprobación como mando');
+            $this->rechazado(self::AGENTE_DE_JEFE_EQUIPO, "/cambios/{$c->id}/aprobar"); // el otro agente, no
+            $this->ok(self::AGENTE, "/cambios/{$c->id}/aprobar");
+            $this->assertSame('aprobada', $this->estado('app_solicitudes_cambio', $c->id));
+
+            // Lo pide él: cuando el compañero acepta, lo aprueba como mando.
+            [$c2] = $this->pedirCambio(self::AGENTE_G2, self::AGENTE, 130);
+            $this->rechazado(self::AGENTE_G2, "/cambios/{$c2->id}/aprobar");
+            $this->ok(self::AGENTE, "/cambios/{$c2->id}/aceptar");
+            $this->assertTrue($this->tieneAviso(self::AGENTE_G2, 'ya puedes aprobarlo'));
+            $this->ok(self::AGENTE_G2, "/cambios/{$c2->id}/aprobar");
+            $this->assertSame('aprobada', $this->estado('app_solicitudes_cambio', $c2->id));
+        } finally {
+            // Dos posiciones: array_replace_recursive mezcla las listas por índice.
+            $this->guardarReglas(['cuadrante' => ['ajustadoresIds' => [0, 0]]]);
+        }
+    }
+
     public function test_08_cambio_rechazado_o_retirado(): void
     {
         [$c, $fSol, $tSol] = $this->pedirCambio(self::AGENTE_G2, self::AGENTE, 60);

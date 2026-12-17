@@ -46,7 +46,8 @@
 <div class="container">
     <h1>Cambio de turno #{{ $s->id }}</h1>
     @if ($puedeAceptar || $puedeAprobar)
-        <x-aviso tipo="accion" titulo="Acción requerida" class="aviso-arriba">{{ $puedeAceptar ? 'Tu compañero te propone este intercambio.' : 'El compañero ya ha aceptado; falta tu aprobación.' }}</x-aviso>
+        <x-aviso tipo="accion" titulo="Acción requerida" class="aviso-arriba">{{ $puedeAceptar ? 'Tu compañero te propone este intercambio.' : (in_array((int) auth()->id(), [(int) $s->solicitante_id, (int) $s->destinatario_id], true)
+            ? 'Ya está aceptado como agente. Como responsable del cuadrante, falta tu aprobación como mando.' : 'El compañero ya ha aceptado; falta tu aprobación.') }}</x-aviso>
     @endif
     @if ($festivoSol || $festivoDest)
         <x-aviso tipo="aviso" titulo="Cae en festivo o evento">
