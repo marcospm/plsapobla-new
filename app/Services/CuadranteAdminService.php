@@ -62,6 +62,33 @@ class CuadranteAdminService
         'app_avisos_turno' => 'avisos de turno enviados',
     ];
 
+    /**
+     * Lo que se puede marcar para NO borrar al restablecer para pruebas: clave => [etiqueta, tablas de TABLAS_RESTABLECER].
+     * «ajustes» no tiene tabla: son los ajustes a mano guardados en la configuración.
+     *
+     * @var array<string, array{0: string, 1: list<string>}>
+     */
+    public const CONSERVABLES_RESTABLECER = [
+        'cambios' => ['Cambios de turno', ['app_solicitudes_cambio']],
+        'vacaciones' => ['Vacaciones', ['app_solicitudes_vacaciones']],
+        'ap' => ['AP', ['app_solicitudes_ap']],
+        'bajas' => ['Bajas', ['app_solicitudes_baja']],
+        'compensaciones' => ['Compensaciones', ['app_solicitudes_compensacion']],
+        'prolongaciones' => ['Prolongaciones', ['app_solicitudes_prolongacion']],
+        'turnos_especificos' => ['Turnos específicos', ['app_solicitudes_turno_especifico']],
+        'armamento_vestuario' => ['Armamento y vestuario', ['app_solicitudes_armamento', 'app_solicitudes_vestuario']],
+        'turnos_extra' => ['Turnos extra (Sa Pobla y otro municipio)', ['app_hojas_horas_extra', RepartoExtraService::PREFERENCIAS, TurnoExtraService::TABLA, 'turnos_municipales_inscripciones', 'turnos_municipales']],
+        'hojas_servicio' => ['Hojas de servicio', ['app_hojas_servicio', 'app_hojas_servicio_previstas']],
+        'ordenes' => ['Órdenes de servicio (con sus PDF)', ['ordenes_servicio']],
+        'informes' => ['Informes de fin de semana', ['app_informes_fin_de_semana']],
+        'sugerencias' => ['Sugerencias', ['app_sugerencias']],
+        'avisos' => ['Avisos', ['app_notificaciones', 'app_avisos_turno']],
+        'ajustes' => ['Ajustes a mano del cuadrante', []],
+    ];
+
+    /** Al conservar estas cosas, los días del cuadrante con ese tipo se quedan como están. */
+    private const TIPO_DIA_CONSERVABLE = ['vacaciones' => 'vacaciones', 'ap' => 'ap', 'bajas' => 'baja', 'compensaciones' => 'compensacion'];
+
     public const MODOS = [
         'dia' => ['Día', 'Cambio de turno · 06:00–18:00'], 'noche' => ['Tarde', 'Cambio de turno · 18:00–06:00'], 'doble' => ['Día y tarde', 'Dos turnos seguidos, sin límite'],
         'libre' => ['Libre', 'Sin servicio'], 'vacaciones' => ['Vacaciones', 'Marca el día como V'], 'ap' => ['AP', 'Asuntos propios'],
@@ -314,28 +341,51 @@ class CuadranteAdminService
      * Restablecer para pruebas (Configuraciones): el cuadrante vuelve al ciclo tal como se generó y se vacía todo lo
      * demás (ver TABLAS_RESTABLECER, más los PDF de las órdenes y los ajustes a mano). Configuración, grupos y fichas
      * de policía no se tocan.
+     * Lo marcado en $conservar (claves de CONSERVABLES_RESTABLECER) no se borra, y sus días del cuadrante se quedan
+     * como están en vez de rehacerse desde el ciclo.
      * La fase de cada cuadrante se deduce de sus propios días: la del ciclo con la que más coinciden.
      *
+     * @param  list<string>  $conservar
      * @return array<string, int> lo borrado o rehecho, por concepto
      */
-    public function restablecerParaPruebas(Policia $u): array
+    public function restablecerParaPruebas(Policia $u, array $conservar = []): array
     {
         $this->assertAdmin($u);
+        $conservar = array_values(array_intersect(array_keys(self::CONSERVABLES_RESTABLECER), $conservar));
+        $tablasConservadas = collect($conservar)->flatMap(fn ($k) => self::CONSERVABLES_RESTABLECER[$k][1])->all();
         $n = [];
-        ComoUsuario::run($u, function () use (&$n) {
+        ComoUsuario::run($u, function () use (&$n, $conservar, $tablasConservadas) {
             Bloqueo::tomar('cuadrante-generar');
 
             $n['cuadrantes'] = 0;
             $n['dias'] = 0;
+            $diasConservados = $this->diasConservadosAlRestablecer($conservar);
             $id = $this->ausencias->siguienteId('app_cuadrante_dias', 'cuadranteDias');
             foreach (DB::table('app_cuadrantes')->orderBy('id')->get() as $c) {
                 $ini = substr((string) $c->fecha_inicio, 0, 10);
                 $fin = substr((string) $c->fecha_fin, 0, 10);
                 $fase = self::faseDeSusDias((int) $c->id, $ini, (int) $c->fase_offset);
-                DB::table('app_cuadrante_dias')->where('cuadrante_id', $c->id)->delete();
+                $protegidos = $diasConservados[(int) $c->policia_id] ?? [];
+                $existentes = DB::table('app_cuadrante_dias')->where('cuadrante_id', $c->id)->get(['id', 'fecha']);
+                $seQuedan = [];
+                $borrar = [];
+                foreach ($existentes as $e) {
+                    $f = substr((string) $e->fecha, 0, 10);
+                    if (isset($protegidos[$f])) {
+                        $seQuedan[$f] = true;
+                    } else {
+                        $borrar[] = $e->id;
+                    }
+                }
+                foreach (array_chunk($borrar, 1000) as $lote) {
+                    DB::table('app_cuadrante_dias')->whereIn('id', $lote)->delete();
+                }
                 $filas = [];
                 $d = new DateTimeImmutable($ini);
                 for ($i = 0; $d->format('Y-m-d') <= $fin; $i++, $d = $d->modify('+1 day')) {
+                    if (isset($seQuedan[$d->format('Y-m-d')])) {
+                        continue;
+                    }
                     [$tipo, $turno] = self::CICLO[($i + $fase) % 6];
                     $filas[] = ['id' => $id++, 'cuadrante_id' => $c->id, 'fecha' => $d->format('Y-m-d'), 'tipo' => $tipo, 'turno' => $turno, 'actualizado_en' => now()];
                 }
@@ -346,9 +396,11 @@ class CuadranteAdminService
                 $n['cuadrantes']++;
                 $n['dias'] += count($filas);
             }
-            $archivosOrdenes = DB::table('ordenes_servicio')->pluck('storage_path')->filter()->all();
+            $archivosOrdenes = in_array('ordenes', $conservar, true) ? [] : DB::table('ordenes_servicio')->pluck('storage_path')->filter()->all();
             foreach (self::TABLAS_RESTABLECER as $tabla => $concepto) {
-                $n[$concepto] = DB::table($tabla)->delete();
+                if (! in_array($tabla, $tablasConservadas, true)) {
+                    $n[$concepto] = DB::table($tabla)->delete();
+                }
             }
             DB::afterCommit(function () use ($archivosOrdenes) {
                 foreach ($archivosOrdenes as $ruta) {
@@ -356,16 +408,67 @@ class CuadranteAdminService
                 }
             });
         });
-        $this->state->actualizar($u, function (array &$pl) use (&$n) {
-            $n['ajustes a mano'] = count($pl['meta']['ajustesManuales'] ?? []);
-            $pl['meta']['ajustesManuales'] = [];
+        $this->state->actualizar($u, function (array &$pl) use (&$n, $conservar) {
+            if (! in_array('ajustes', $conservar, true)) {
+                $n['ajustes a mano'] = count($pl['meta']['ajustesManuales'] ?? []);
+                $pl['meta']['ajustesManuales'] = [];
+            }
             $pl['meta']['cuadranteUpdatedAt'] = date(DATE_ATOM);
         });
-        $detalle = collect($n)->map(fn ($v, $k) => "{$k}: {$v}")->implode(', ');
+        $detalle = collect($n)->map(fn ($v, $k) => "{$k}: {$v}")->implode(', ')
+            .($conservar ? '. Conservado: '.collect($conservar)->map(fn ($k) => self::CONSERVABLES_RESTABLECER[$k][0])->implode(', ') : '');
         Log::info('Restablecer para pruebas', $n + ['por' => $u->id]);
         $this->auditar($u, 'restablecer_pruebas', null, null, 'Restablecer el cuadrante para pruebas', $detalle.'.');
 
         return $n;
+    }
+
+    /**
+     * Días del cuadrante que no se rehacen al restablecer porque son de algo que se conserva: vacaciones, AP, bajas y
+     * compensaciones (por su tipo de día), los dos días de los dos agentes de un cambio de turno aplicado, los días
+     * con un turno extra asignado y los días con un ajuste a mano.
+     *
+     * @param  list<string>  $conservar
+     * @return array<int, array<string, true>> policía => fecha => true
+     */
+    private function diasConservadosAlRestablecer(array $conservar): array
+    {
+        $dias = [];
+        $tipos = array_values(array_intersect_key(self::TIPO_DIA_CONSERVABLE, array_flip($conservar)));
+        if ($tipos) {
+            DB::table('app_cuadrante_dias as d')->join('app_cuadrantes as c', 'c.id', '=', 'd.cuadrante_id')->whereIn('d.tipo', $tipos)
+                ->get(['c.policia_id', 'd.fecha'])->each(function ($d) use (&$dias) {
+                    $dias[(int) $d->policia_id][substr((string) $d->fecha, 0, 10)] = true;
+                });
+        }
+        if (in_array('cambios', $conservar, true)) {
+            $aplicados = DB::table('app_solicitudes_cambio')->where(fn ($q) => $q->whereNotNull('aplicada_en')->orWhere('estado', 'aprobada'))
+                ->get(['solicitante_id', 'destinatario_id', 'fecha_solicitante', 'fecha_destinatario']);
+            foreach ($aplicados as $s) {
+                foreach ([$s->solicitante_id, $s->destinatario_id] as $pid) {
+                    foreach ([$s->fecha_solicitante, $s->fecha_destinatario] as $f) {
+                        if ($pid && $f) {
+                            $dias[(int) $pid][substr((string) $f, 0, 10)] = true;
+                        }
+                    }
+                }
+            }
+        }
+        if (in_array('turnos_extra', $conservar, true)) {
+            DB::table(TurnoExtraService::TABLA)->whereNotNull('policia_asignado_id')->get(['policia_asignado_id', 'fecha'])->each(function ($v) use (&$dias) {
+                $dias[(int) $v->policia_asignado_id][substr((string) $v->fecha, 0, 10)] = true;
+            });
+        }
+        if (in_array('ajustes', $conservar, true)) {
+            foreach (array_keys($this->state->meta()['ajustesManuales'] ?? []) as $clave) {
+                [$pid, $f] = array_pad(explode('|', (string) $clave, 2), 2, '');
+                if ($f !== '') {
+                    $dias[(int) $pid][$f] = true;
+                }
+            }
+        }
+
+        return $dias;
     }
 
     /** Fase del ciclo con la que más coinciden los días de trabajo y libres que tiene el cuadrante (sin días, la guardada). */

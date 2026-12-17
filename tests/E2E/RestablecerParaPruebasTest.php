@@ -118,4 +118,53 @@ class RestablecerParaPruebasTest extends E2ETestCase
             $this->puedeVer(1, $url);
         }
     }
+
+    public function test_02_lo_marcado_en_no_borrar_se_queda_tambien_en_el_cuadrante(): void
+    {
+        $this->assertSame(self::$original, $this->foto(), 'Parte del cuadrante tal como se generó');
+        $cuad = fn (int $pid, string $f) => (int) DB::table('app_cuadrantes')->where('policia_id', $pid)->where('fecha_inicio', '<=', $f)->where('fecha_fin', '>=', $f)->value('id');
+        $tipoDe = fn (int $pid, string $f) => DB::table('app_cuadrante_dias')->where('cuadrante_id', $cuad($pid, $f))->where('fecha', $f)->orderBy('tipo')->pluck('tipo')->implode(',');
+
+        // Se conservan: vacaciones, AP, un cambio de turno aplicado y un ajuste a mano.
+        [$fVac] = $this->diaTrabajo(6, $this->dia(40));
+        $this->ok(1, '/vacaciones/planificacion', ['policia_id' => 6, 'fecha_inicio' => $fVac, 'fecha_fin' => $fVac]);
+        [$fAp, $tAp] = $this->diaTrabajo(3, $this->dia(25));
+        DB::table('app_cuadrante_dias')->where('cuadrante_id', $cuad(3, $fAp))->where('fecha', $fAp)->update(['tipo' => 'ap', 'tipo_anterior' => 'trabajo']);
+        DB::table('app_solicitudes_ap')->insert(['solicitante_id' => 3, 'fecha' => $fAp, 'turno' => $tAp, 'estado' => 'aprobada']);
+        [$fCambio, $tCambio] = $this->diaTrabajo(7, $this->dia(50));
+        DB::table('app_cuadrante_dias')->where('cuadrante_id', $cuad(7, $fCambio))->where('fecha', $fCambio)->update(['tipo' => 'libre', 'turno' => null]);
+        DB::table('app_cuadrante_dias')->where('cuadrante_id', $cuad(4, $fCambio))->where('fecha', $fCambio)->delete();
+        DB::table('app_cuadrante_dias')->insert(['cuadrante_id' => $cuad(4, $fCambio), 'fecha' => $fCambio, 'tipo' => 'trabajo', 'turno' => $tCambio]);
+        DB::table('app_solicitudes_cambio')->insert(['solicitante_id' => 7, 'destinatario_id' => 4, 'fecha_solicitante' => $fCambio, 'turno_solicitante' => $tCambio,
+            'fecha_destinatario' => $fCambio, 'turno_destinatario' => $tCambio, 'estado' => 'aprobada', 'creado_en' => now()]);
+        $fAjuste = $this->diaLibre(2, $this->dia(70));
+        app(CuadranteAdminService::class)->aplicarAjuste(Policia::find(1), 2, $fAjuste, 'doble', 'Prueba', true);
+
+        // Se borra: una baja y una sugerencia.
+        [$fBaja] = $this->diaTrabajo(5, $this->dia(20));
+        $this->ok(1, '/bajas', ['policia_id' => 5, 'fecha_inicio' => $fBaja, 'fecha_fin' => $fBaja, 'motivo' => 'Baja médica']);
+        DB::table('app_sugerencias')->insert(['autor_id' => 3, 'mensaje' => 'Sugerencia de prueba']);
+        $this->assertSame('baja', $tipoDe(5, $fBaja));
+
+        $despues = $this->foto();
+        $this->ok(1, '/configuraciones/restablecer', ['suma' => (string) $this->suma(), 'conservar' => ['vacaciones', 'ap', 'cambios', 'ajustes', 'no-existe']]);
+        $this->assertStringContainsString('Sin tocar: Cambios de turno, Vacaciones, AP, Ajustes a mano del cuadrante', $this->ultimoAviso);
+
+        $this->assertSame(1, DB::table('app_solicitudes_vacaciones')->count(), 'Las vacaciones se quedan');
+        $this->assertSame(1, DB::table('app_solicitudes_ap')->count(), 'Los AP se quedan');
+        $this->assertSame(1, DB::table('app_solicitudes_cambio')->count(), 'Los cambios se quedan');
+        $this->assertSame(0, DB::table('app_solicitudes_baja')->count(), 'Las bajas se borran');
+        $this->assertSame(0, DB::table('app_sugerencias')->count(), 'Las sugerencias se borran');
+
+        $this->assertSame('vacaciones', $tipoDe(6, $fVac), 'El día de vacaciones sigue en el cuadrante');
+        $this->assertSame('ap', $tipoDe(3, $fAp), 'El día de AP sigue en el cuadrante');
+        $this->assertSame('libre', $tipoDe(7, $fCambio), 'El cambio sigue aplicado para quien dio el día');
+        $this->assertSame('trabajo', $tipoDe(4, $fCambio), 'El cambio sigue aplicado para quien lo recibió');
+        $this->assertNotNull(app(CuadranteAdminService::class)->ajuste(2, $fAjuste), 'El ajuste a mano se queda');
+
+        // Lo demás vuelve al ciclo, también el día de la baja.
+        $conservados = ["6|{$fVac}", "3|{$fAp}", "7|{$fCambio}", "4|{$fCambio}", "2|{$fAjuste}"];
+        $this->assertSame(array_diff_key(self::$original, array_flip($conservados)), array_diff_key($this->foto(), array_flip($conservados)));
+        $this->assertSame(array_intersect_key($despues, array_flip($conservados)), array_intersect_key($this->foto(), array_flip($conservados)));
+    }
 }

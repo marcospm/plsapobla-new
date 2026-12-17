@@ -521,8 +521,22 @@
                             <p class="form-help">Deja el cuadrante como se generó, con el ciclo Día → Tarde → 4 libres de cada grupo, para poder hacer pruebas desde cero.</p>
                             <ul class="form-help" style="margin:0 0 0.75rem 1.1rem">
                                 <li><strong>Se queda:</strong> esta configuración (con grupos, festivos y especialidades), los cuadrantes de los agentes (rehechos desde el ciclo), las fichas de policía (con cuota, especialidades y periodos de tutor), los puntos del mapa y la auditoría.</li>
-                                <li><strong>Se borra todo lo demás:</strong> cambios de turno, bajas, vacaciones, AP, compensaciones, prolongaciones, turnos específicos, armamento y vestuario, turnos extra (Sa Pobla y otro municipio, con apuntados, preferencias y hojas de horas extra), hojas de servicio, órdenes de servicio (con sus PDF), informes de fin de semana, sugerencias, avisos y los ajustes a mano del cuadrante.</li>
+                                <li><strong>Se borra todo lo demás:</strong> cambios de turno, bajas, vacaciones, AP, compensaciones, prolongaciones, turnos específicos, armamento y vestuario, turnos extra (Sa Pobla y otro municipio, con apuntados, preferencias y hojas de horas extra), hojas de servicio, órdenes de servicio (con sus PDF), informes de fin de semana, sugerencias, avisos y los ajustes a mano del cuadrante; menos lo que marques abajo.</li>
                             </ul>
+                            @php($conservarMarcado = (array) old('conservar', []))
+                            <fieldset id="restablecer-conservar" style="margin:0 0 0.9rem;border:1px solid var(--border, #d9dee5);border-radius:8px;padding:0.6rem 0.85rem 0.75rem">
+                                <legend style="font-size:1rem;font-weight:600;padding:0 0.3rem;margin:0;width:auto;float:none">No borrar</legend>
+                                <p class="form-help" style="margin:0 0 0.5rem">Lo que marques se queda tal cual, también sus días en el cuadrante (por ejemplo, las vacaciones siguen saliendo como V).</p>
+                                <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(15rem,1fr));gap:0.45rem 1rem">
+                                    @foreach (\App\Services\CuadranteAdminService::CONSERVABLES_RESTABLECER as $clave => [$etiqueta])
+                                        <label class="config-toggle">
+                                            <input type="checkbox" name="conservar[]" value="{{ $clave }}" form="form-restablecer" @checked(in_array($clave, $conservarMarcado, true))>
+                                            <span class="config-toggle-ui" aria-hidden="true"></span>
+                                            <span class="config-toggle-text">{{ $etiqueta }}</span>
+                                        </label>
+                                    @endforeach
+                                </div>
+                            </fieldset>
                             @error('restablecer')<div class="alert alert-danger" role="alert">{{ $message }}</div>@enderror
                             <button type="button" class="btn btn-outline-danger" id="btn-restablecer" aria-expanded="false" aria-controls="restablecer-confirmar">Restablecer el cuadrante…</button>
                             <div id="restablecer-confirmar" class="cfg-restablecer-confirmar" style="margin-top:0.85rem" @unless ($errors->has('restablecer')) hidden @endunless>
@@ -631,7 +645,11 @@
     document.getElementById('btn-restablecer-cancelar').addEventListener('click', function () {
         rConf.hidden = true; rBtn.setAttribute('aria-expanded', 'false'); document.getElementById('restablecer-suma').value = '';
     });
-    ['input', 'change'].forEach(function (ev) { rConf.addEventListener(ev, function (e) { e.stopPropagation(); }); });
+    var rConservar = document.getElementById('restablecer-conservar');
+    ['input', 'change'].forEach(function (ev) {
+        rConf.addEventListener(ev, function (e) { e.stopPropagation(); });
+        rConservar.addEventListener(ev, function (e) { e.stopPropagation(); });
+    });
     document.getElementById('restablecer-suma').addEventListener('keydown', function (e) {
         if (e.key === 'Enter') { e.preventDefault(); document.getElementById('form-restablecer').requestSubmit(); }
     });

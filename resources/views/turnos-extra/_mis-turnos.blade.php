@@ -59,7 +59,7 @@
         @if ($abiertos->isEmpty() && $abiertosOtros->isEmpty())
             <p class="text-muted" style="margin-bottom:0">Ahora no hay turnos extra abiertos.</p>
         @else
-            <p class="te-explica">Pulsa <strong>«Apuntarme»</strong> en los turnos que quieras hacer. Puedes apuntarte a varios.</p>
+            <p class="te-explica">Pulsa <strong>«Apuntarme»</strong> en los turnos que quieras hacer. Puedes apuntarte a varios y establecer la prioridad entre ellos para que el responsable del cuadrante lo tenga en cuenta.</p>
 
             @foreach ($abiertos->groupBy('mes') as $ym => $delMes)
                 @php $libresMes = $delMes->where('apuntado', false)->where('puede', true); @endphp

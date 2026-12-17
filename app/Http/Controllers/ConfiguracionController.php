@@ -371,7 +371,8 @@ class ConfiguracionController extends Controller
 
     /**
      * Restablecer para pruebas: el cuadrante vuelve a como se generó, sin cambios de turno, bajas, vacaciones, AP,
-     * compensaciones, turnos extra ni ajustes a mano. Hay que responder la suma que se enseñó al abrir Configuraciones.
+     * compensaciones, turnos extra ni ajustes a mano, salvo lo marcado en «No borrar». Hay que responder la suma que se
+     * enseñó al abrir Configuraciones.
      */
     public function restablecer(Request $request, CuadranteAdminService $cuadrantes)
     {
@@ -379,13 +380,17 @@ class ConfiguracionController extends Controller
         $esperada = $request->session()->pull('restablecer_suma');
         $respuesta = trim((string) $request->input('suma'));
         if ($esperada === null || $respuesta === '' || ! ctype_digit($respuesta) || (int) $respuesta !== (int) $esperada) {
-            return $volver->withErrors(['restablecer' => 'La suma no es correcta: no se ha restablecido nada. Prueba otra vez con la nueva suma.']);
+            return $volver->withInput(['conservar' => (array) $request->input('conservar', [])])
+                ->withErrors(['restablecer' => 'La suma no es correcta: no se ha restablecido nada. Prueba otra vez con la nueva suma.']);
         }
-        $n = $cuadrantes->restablecerParaPruebas($request->user());
+        $conservar = array_values(array_intersect(array_keys(CuadranteAdminService::CONSERVABLES_RESTABLECER), array_map('strval', (array) $request->input('conservar', []))));
+        $n = $cuadrantes->restablecerParaPruebas($request->user(), $conservar);
         $borrado = collect($n)->except(['cuadrantes', 'dias'])->filter()->map(fn ($v, $k) => "{$v} {$k}")->implode(', ');
+        $conservado = collect($conservar)->map(fn ($k) => CuadranteAdminService::CONSERVABLES_RESTABLECER[$k][0])->implode(', ');
 
         return $volver->with('status', "Cuadrante restablecido: {$n['cuadrantes']} cuadrantes rehechos desde el ciclo."
-            .($borrado !== '' ? " Borrado: {$borrado}." : ' No había cambios que borrar.'));
+            .($borrado !== '' ? " Borrado: {$borrado}." : ' No había cambios que borrar.')
+            .($conservado !== '' ? " Sin tocar: {$conservado}." : ''));
     }
 
     /** Registra (o da de baja) el webhook para que funcionen los botones de Telegram. */

@@ -41,10 +41,9 @@
                     @csrf
                     <div class="form-group">
                         <label class="form-label" for="username">Número de CP interno</label>
-                        {{-- En el móvil abre el teclado de números; «Teclado con letras» por si el usuario las lleva (p. ej. la cuenta admin). --}}
+                        {{-- En el móvil abre el teclado de números. --}}
                         <input class="form-control" type="text" id="username" name="username" inputmode="numeric"
                                value="{{ old('username') }}" autocomplete="username" required autofocus>
-                        <p class="form-help"><button type="button" class="btn-link" id="usuario-letras">Teclado con letras</button></p>
                     </div>
                     <div class="form-group">
                         <label class="form-label" for="password">Contraseña</label>
@@ -62,18 +61,6 @@
 
 @push('scripts')
 <script>
-(function () {
-    var letras = document.getElementById('usuario-letras');
-    if (letras) {
-        letras.addEventListener('click', function () {
-            var campo = document.getElementById('username');
-            campo.setAttribute('inputmode', 'text');
-            campo.blur();
-            campo.focus();
-            letras.parentNode.hidden = true;
-        });
-    }
-})();
 (function () {
     var aviso = '';
     try { aviso = localStorage.getItem('cuadrante-aviso-sesion') || ''; localStorage.removeItem('cuadrante-aviso-sesion'); } catch (e) {}
