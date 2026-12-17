@@ -32,6 +32,9 @@ class MejorasGestionTest extends E2ETestCase
         $html = $this->puedeVer(1, '/inicio')->getContent();
         $this->assertStringContainsString('Dotación: hoy y próximos días', $html);
         $this->assertStringContainsString('dotacion-bajo', $html, 'Con mínimo 4 los turnos salen bajo mínimo');
+        $this->assertStringNotContainsString('dotacion-justo', $html, 'En Inicio solo hay verde (llega al mínimo) y rojo (no llega)');
+        $this->assertStringContainsString('4 o más', $html);
+        $this->assertStringContainsString('menos de 4', $html);
         $this->assertStringContainsString('class="alertas-gestion"', $html);
         $this->assertStringContainsString('crearFecha=', $html, 'El turno bajo mínimo lleva a crear el turno extra');
 

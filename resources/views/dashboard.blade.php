@@ -19,7 +19,8 @@
         <section class="card panel-dotacion" aria-labelledby="panel-dotacion-titulo"><div class="card-body">
             <div class="panel-dotacion-cab">
                 <h2 id="panel-dotacion-titulo">Dotación: hoy y próximos días</h2>
-                <span class="text-muted texto-peq">Policías de servicio frente al mínimo · <span class="dotacion-turno dotacion-ok d-inline-flex">sobra</span> <span class="dotacion-turno dotacion-justo d-inline-flex">justo</span> <span class="dotacion-turno dotacion-bajo d-inline-flex">falta</span></span>
+                @php $minimoDotacion = app(\App\Support\Reglas::class)->dotacionMinima(); @endphp
+                <span class="text-muted texto-peq">Policías de servicio · <span class="dotacion-turno dotacion-ok d-inline-flex">{{ $minimoDotacion }} o más</span> <span class="dotacion-turno dotacion-bajo d-inline-flex">menos de {{ $minimoDotacion }}</span></span>
             </div>
             <div class="dotacion-dias">
                 @foreach ($dotacion as $d)

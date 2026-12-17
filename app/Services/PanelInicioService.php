@@ -62,7 +62,8 @@ class PanelInicioService
                 $turnos[$turno] = [
                     'disponibles' => $t['disponibles'],
                     'minimo' => $t['minimo'],
-                    'estado' => self::estado($t['disponibles'], $t['minimo']),
+                    // En Inicio solo dos colores: verde si llega al mínimo, rojo si no.
+                    'estado' => $t['disponibles'] < $t['minimo'] ? 'bajo' : 'ok',
                     'faltan' => array_map(fn ($a) => 'Nº '.($numeros[$a['policiaId']] ?? $a['policiaId']).' ('.(self::MOTIVOS[$a['tipo']] ?? $a['tipo']).')', $t['ausentes']),
                     'publicadas' => $publicadas["{$fecha}|{$turno}"] ?? 0,
                 ];
