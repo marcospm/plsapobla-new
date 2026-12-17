@@ -1,12 +1,12 @@
 <?php
 
-namespace Tests\Feature;
+namespace Tests\E2E;
 
 use App\Http\Controllers\NotificacionController;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-/** Al pulsar un aviso se va a la pantalla de lo que trata (turnos extra, vacaciones, AP…), no al inicio. */
+/** Al pulsar un aviso se va a la pantalla de lo que trata (turnos extra, vacaciones, APâ€¦), no al inicio. */
 class EnlaceNotificacionTest extends TestCase
 {
     /**
@@ -23,7 +23,7 @@ class EnlaceNotificacionTest extends TestCase
             'AP' => ['/ap/4', '/ap/4', 'ap'],
             'baja' => ['/bajas/2', '/bajas/2', 'bajas'],
             'cambio de turno' => ['/cambios/9', '/cambios/9', 'cambios'],
-            'compensación' => ['/compensacion/5', '/compensacion/5', 'compensacion'],
+            'compensaciÃ³n' => ['/compensacion/5', '/compensacion/5', 'compensacion'],
             'informe de fin de semana' => ['/informes-fin-de-semana/3', '/informes-fin-de-semana/3', 'informes-fin-de-semana'],
             'cuadrante (ruta antigua)' => ['/cuadrantes', '/cuadrante', 'cuadrantes'],
             'ruta de la app anterior' => ['#/solicitudes/ap/4', '/ap/4', 'ap'],
