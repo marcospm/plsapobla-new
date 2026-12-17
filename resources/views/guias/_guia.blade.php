@@ -51,8 +51,8 @@
         </header>
         @yield('guia')
         <div class="guia-caja guia-info guia-fin">
-            <p class="guia-caja-titulo">Si teniu algun problema</p>
-            <p>Avisau directament a <strong>Marcos Pacheco</strong>.</p>
+            <p class="guia-caja-titulo">Si teniu algun problema o dubte</p>
+            <p>Contactau amb <strong>David Uribe</strong> o <strong>Marcos Pacheco</strong>.</p>
         </div>
         <p class="text-center"><a href="{{ route('guias.index') }}" class="btn btn-volver">← Tornar a les guies</a></p>
     </article>

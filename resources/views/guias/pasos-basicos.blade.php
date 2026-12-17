@@ -19,7 +19,7 @@
     <ol class="mb-0">
         <li>Seguiu els passos en ordre.</li>
         <li>A cada foto, el que heu de tocar està <span class="guia-rojo">marcat en vermell</span>.</li>
-        <li>Si teniu qualsevol problema, avisau directament a <strong>Marcos Pacheco</strong>.</li>
+        <li>Si teniu qualsevol problema o dubte, contactau amb <strong>David Uribe</strong> o <strong>Marcos Pacheco</strong>.</li>
     </ol>
 </div>
 
@@ -110,7 +110,7 @@
 <x-guia-paso numero="?" etiqueta="SI OBLIDAU LA CONTRASENYA" titulo="Toqueu «¿Has olvidado tu contraseña?»" img="b06-olvidada.jpg" alt="Enllaç ¿Has olvidado tu contraseña?">
     <p>A la pantalla d'entrar, toqueu <strong>¿Has olvidado tu contraseña?</strong>.</p>
     <p>Escriviu l'email que vau guardar al <strong>pas 4</strong> i seguiu les instruccions que us arribaran al correu.</p>
-    <p>Si no vau posar email, avisau a <strong>Marcos Pacheco</strong>.</p>
+    <p>Si no vau posar email, contactau amb <strong>David Uribe</strong> o <strong>Marcos Pacheco</strong>.</p>
 </x-guia-paso>
 
 <h2 class="guia-part" id="part-2">Part 2 · Posar l'app a la pantalla del mòbil</h2>
@@ -133,7 +133,7 @@
 <div class="guia-caja guia-nota" id="pin-vista">
     <p class="guia-caja-titulo">La vista directa demana un PIN</p>
     <p>La primera vegada que obriu <strong>policialocalsapobla.es/vista</strong> us demanarà un <strong>PIN</strong>. Escriviu-lo i toqueu <strong>Ver cuadrante</strong>. Al mateix mòbil <strong>no us el tornarà a demanar</strong> (només si el PIN es canvia).</p>
-    <p>El PIN l'heu de demanar a <strong>Marcos Pacheco</strong>. Si ja heu iniciat sessió a l'app, no cal posar-lo.</p>
+    <p>El PIN l'heu de demanar a <strong>David Uribe</strong> o <strong>Marcos Pacheco</strong>. Si ja heu iniciat sessió a l'app, no cal posar-lo.</p>
 </div>
 
 <h3 class="guia-sub">Si teniu iPhone</h3>

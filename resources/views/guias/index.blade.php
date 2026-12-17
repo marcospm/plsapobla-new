@@ -8,7 +8,7 @@
         <h1>Guías de uso</h1>
         <a href="{{ route('dashboard') }}" class="btn btn-volver">← Volver</a>
     </div>
-    <p class="text-muted">Guías paso a paso con capturas de la app (en catalán). Si tienes cualquier problema, avisa a Marcos Pacheco.</p>
+    <p class="text-muted">Guías paso a paso con capturas de la app (en catalán). Si tienes cualquier problema o duda, contacta con David Uribe o Marcos Pacheco.</p>
     @foreach ($guias as $clave => $g)
         <div class="card mb-3" id="guia-{{ $clave }}"><div class="card-body">
             <h3 class="tarjeta-titulo">{{ $g['titulo'] }}</h3>
