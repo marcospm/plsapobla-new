@@ -204,6 +204,27 @@ class MejorasGestionTest extends E2ETestCase
         $this->assertStringNotContainsString('Zona peligrosa', $this->puedeVer(1, '/policias/1')->getContent(), 'No te puedes eliminar a ti mismo');
     }
 
+    public function test_12_especialidades_con_buscador_chips_y_activas_primero(): void
+    {
+        $this->assertStringContainsString('Crea la primera', $this->puedeVer(1, '/especialidades')->getContent());
+
+        $this->ok(1, '/especialidades', ['codigo' => 'zeta', 'nombre' => 'Zeta inactiva']);
+        $zeta = (int) $this->ultimo('app_especialidades')->id;
+        $this->ok(1, "/especialidades/{$zeta}", ['codigo' => 'zeta', 'nombre' => 'Zeta inactiva', 'descripcion' => '']);
+        $this->ok(1, '/especialidades', ['codigo' => 'viogen', 'nombre' => 'VioGén', 'descripcion' => 'Violencia de género']);
+        $viogen = (int) $this->ultimo('app_especialidades')->id;
+        $r = $this->post("/especialidades/{$viogen}/asignar", ['policia_id' => self::AGENTE]);
+        $r->assertRedirect(route('especialidades.index').'#esp-'.$viogen);
+
+        $html = $this->puedeVer(1, '/especialidades')->getContent();
+        $this->assertStringContainsString('data-esp-buscar', $html);
+        $this->assertStringContainsString('esp-chip', $html, 'Los agentes salen como chips con su botón de quitar');
+        $this->assertStringContainsString('Añadir a todos', $html);
+        $this->assertLessThan(strpos($html, 'id="esp-'.$zeta.'"'), strpos($html, 'id="esp-'.$viogen.'"'), 'Las activas van antes que las inactivas');
+        $this->assertStringContainsString('Inactiva', $html);
+        $this->assertStringContainsString('Eliminar especialidad', $html, 'Eliminar queda dentro de «Editar»');
+    }
+
     /** Pide un cambio del AGENTE al COMPANERO que toca $fecha (el día que cede el agente) y devuelve su id. */
     private function pedirCambio(string $fecha): ?int
     {

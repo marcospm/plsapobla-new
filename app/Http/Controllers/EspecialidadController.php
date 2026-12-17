@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Policia;
 use App\Services\EspecialidadService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -24,9 +25,9 @@ class EspecialidadController extends Controller
     public function guardar(Request $request, ?int $id = null)
     {
         $d = $request->validate(['codigo' => ['required', 'string', 'max:40'], 'nombre' => ['required', 'string', 'max:120'], 'descripcion' => ['nullable', 'string', 'max:500']]);
-        $this->svc->guardar($request->user(), $id, $d['codigo'], $d['nombre'], $d['descripcion'] ?? null, $id ? $request->boolean('activo') : true);
+        $guardada = $this->svc->guardar($request->user(), $id, $d['codigo'], $d['nombre'], $d['descripcion'] ?? null, $id ? $request->boolean('activo') : true);
 
-        return redirect()->route('especialidades.index')->with('status', $id ? 'Especialidad actualizada.' : 'Especialidad creada.');
+        return $this->volver($guardada)->with('status', $id ? 'Especialidad actualizada.' : 'Especialidad creada. Ya puedes añadirle agentes.');
     }
 
     public function eliminar(Request $request, int $id)
@@ -41,18 +42,24 @@ class EspecialidadController extends Controller
         if ($request->input('policia_id') === 'todos') {
             $n = $this->svc->asignarTodos($request->user(), $id);
 
-            return redirect()->route('especialidades.index')->with('status', $n ? "Especialidad asignada a {$n} agente(s)." : 'Todos los agentes activos ya la tenían.');
+            return $this->volver($id)->with('status', $n ? "Especialidad asignada a {$n} agente(s)." : 'Todos los agentes activos ya la tenían.');
         }
 
         $this->svc->asignar($request->user(), $id, (int) $request->input('policia_id'));
 
-        return redirect()->route('especialidades.index')->with('status', 'Especialidad asignada.');
+        return $this->volver($id)->with('status', 'Especialidad asignada.');
     }
 
     public function quitar(Request $request, int $id, int $pid)
     {
         $this->svc->quitar($request->user(), $id, $pid);
 
-        return redirect()->route('especialidades.index')->with('status', 'Especialidad retirada al agente.');
+        return $this->volver($id)->with('status', 'Especialidad retirada al agente.');
+    }
+
+    /** Vuelve a la lista, a la altura de la especialidad tocada. */
+    private function volver(int $id): RedirectResponse
+    {
+        return redirect()->to(route('especialidades.index').'#esp-'.$id);
     }
 }

@@ -226,3 +226,43 @@
 .reparto-propuesta td { vertical-align: top; }
 
 .fila-error td { background: #fef2f2; }
+
+/* Especialidades */
+.esp-nueva > summary { cursor: pointer; list-style: none; }
+.esp-nueva > summary::-webkit-details-marker { display: none; }
+.esp-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: .75rem 1rem; align-items: start; }
+.esp-form .form-group { margin: 0; }
+.esp-form-ancho, .esp-form-acciones { grid-column: 1 / -1; }
+.esp-barra { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.esp-buscar { max-width: 22rem; }
+.esp-card { border-left: 4px solid var(--color-primary); }
+.esp-card.is-inactiva { border-left-color: #cbd5e1; background: #f9fafb; }
+.esp-card.is-inactiva .esp-titulo { color: #6b7280; }
+.esp-cab { display: flex; justify-content: space-between; align-items: flex-start; gap: .75rem; flex-wrap: wrap; margin-bottom: .75rem; }
+.esp-titulo { font-size: 1.1rem; margin: 0; display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.esp-codigo { font-size: .75rem; font-weight: 400; background: #f3f4f6; color: #4b5563; padding: .1rem .4rem; border-radius: 4px; }
+.esp-desc { margin: .3rem 0 0; color: #4b5563; font-size: .9rem; }
+.esp-cab-estado { display: flex; flex-direction: column; align-items: flex-end; gap: .25rem; }
+.esp-agentes { display: flex; flex-wrap: wrap; gap: .4rem; padding: .75rem 0; border-top: 1px solid #f1f5f9; border-bottom: 1px solid #f1f5f9; margin-bottom: .75rem; }
+.esp-chip { padding-right: .3rem; }
+.esp-chip form { display: inline; margin: 0; }
+.esp-chip-quitar { border: 0; background: transparent; color: #6b7280; font-size: 1.05rem; line-height: 1; width: 1.5rem; height: 1.5rem; border-radius: 999px; cursor: pointer; }
+.esp-chip-quitar:hover, .esp-chip-quitar:focus-visible { background: #fee2e2; color: #991b1b; }
+.esp-acciones { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.esp-acciones form { margin: 0; }
+.esp-anadir select { flex: 1 1 auto; min-width: 0; }
+.esp-anadir .btn { flex: none; width: auto !important; }
+.esp-acciones > form .btn, .esp-anadir .btn { min-height: 2.4rem; display: inline-flex; align-items: center; white-space: nowrap; }
+.esp-anadir { display: flex; gap: .5rem; align-items: center; flex: 1 1 18rem; max-width: 26rem; }
+.esp-editar { margin-left: auto; }
+.esp-editar > summary { list-style: none; }
+.esp-editar > summary::-webkit-details-marker { display: none; }
+.esp-editar[open] { flex-basis: 100%; margin-left: 0; }
+.esp-editar[open] > summary { margin-left: auto; display: table; }
+.esp-editar-cuerpo { margin-top: .75rem; padding: 1rem; border: 1px solid #e5e7eb; border-radius: 8px; background: #fff; }
+.esp-peligro { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; margin-top: 1rem; padding-top: .75rem; border-top: 1px dashed #fca5a5; }
+@media (max-width: 600px) {
+    .esp-cab-estado { flex-direction: row; align-items: center; }
+    .esp-anadir { max-width: none; }
+    .esp-editar { margin-left: 0; }
+}
