@@ -116,6 +116,22 @@
 .alert-deshacer form { margin: 0; }
 .alert-deshacer-cuenta { font-size: .8rem; opacity: .8; }
 
+/* Los mismos mensajes, flotando abajo cuando arriba no se ven (partials/interfaz-js). */
+.toast-mensajes { position: fixed; left: 50%; bottom: max(1rem, env(safe-area-inset-bottom)); z-index: 1000; width: min(36rem, calc(100% - 1.5rem));
+    transform: translate(-50%, 1rem); opacity: 0; transition: opacity .2s, transform .2s; }
+.toast-mensajes.is-visible { transform: translate(-50%, 0); opacity: 1; }
+.toast-mensajes .alert { margin: 0 0 .5rem; box-shadow: 0 10px 30px rgba(15, 23, 42, .25); }
+.toast-mensajes .alert:first-of-type { padding-right: 2.75rem; }
+.toast-mensajes .alert:last-child { margin-bottom: 0; }
+.toast-mensajes .alert ul { margin: .25rem 0 0 1.1rem; padding: 0; }
+.toast-mensajes-cerrar { position: absolute; top: .45rem; right: .45rem; z-index: 1; width: 2rem; height: 2rem; border: 0; border-radius: 50%; background: transparent;
+    color: inherit; font-size: 1.4rem; line-height: 1; cursor: pointer; opacity: .75; }
+.toast-mensajes-cerrar:hover, .toast-mensajes-cerrar:focus-visible { opacity: 1; background: rgba(0, 0, 0, .07); }
+@media (max-width: 640px) {
+    .toast-mensajes { width: calc(100% - 1rem); bottom: max(.5rem, env(safe-area-inset-bottom)); }
+}
+@media (prefers-reduced-motion: reduce) { .toast-mensajes { transition: none; } }
+
 /* ---------- Errores junto al campo ---------- */
 .is-invalid, .form-control.is-invalid { border-color: #dc2626 !important; box-shadow: 0 0 0 2px #fecaca; }
 .campo-error { display: block; color: #b91c1c; font-size: .85rem; margin-top: .25rem; font-weight: 600; }

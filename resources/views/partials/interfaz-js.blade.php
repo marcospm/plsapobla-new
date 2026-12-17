@@ -140,5 +140,53 @@
     });
     var primero = document.querySelector('.is-invalid');
     if (primero) { try { primero.focus({ preventScroll: false }); } catch (err) {} }
+
+    // Mensajes de la página que no se ven (la acción te dejó más abajo, en una tarjeta o en un campo con error):
+    // flotan abajo en pantalla. Los de «hecho» se van solos; los errores, al cerrarlos. Al irse vuelven arriba.
+    function avisoFlotante() {
+        var caja = document.querySelector('.mensajes-pagina');
+        if (!caja || !caja.children.length) { return; }
+        var r = caja.getBoundingClientRect();
+        if (r.top >= 0 && r.bottom <= window.innerHeight) { return; }
+        var toast = document.createElement('div');
+        toast.className = 'toast-mensajes';
+        var cerrar = document.createElement('button');
+        cerrar.type = 'button';
+        cerrar.className = 'toast-mensajes-cerrar';
+        cerrar.setAttribute('aria-label', 'Cerrar el aviso');
+        cerrar.textContent = '×';
+        toast.appendChild(cerrar);
+        var alertas = [].slice.call(caja.children);
+        alertas.forEach(function (a) { toast.appendChild(a); });
+        // Sin tapar las barras fijas de abajo (Guardar de Configuraciones, barra de la planificación…).
+        var abajo = 0;
+        document.querySelectorAll('.cfg-savebar, .plan-barra').forEach(function (b) {
+            var rb = b.getBoundingClientRect();
+            if (rb.height && rb.bottom >= window.innerHeight - 2 && rb.top < window.innerHeight) { abajo = Math.max(abajo, window.innerHeight - rb.top); }
+        });
+        if (abajo) { toast.style.bottom = (abajo + 12) + 'px'; }
+        document.body.appendChild(toast);
+        requestAnimationFrame(function () { toast.classList.add('is-visible'); });
+
+        var temporizador = null;
+        function quitar() {
+            clearTimeout(temporizador);
+            toast.classList.remove('is-visible');
+            setTimeout(function () {
+                alertas.forEach(function (a) { caja.appendChild(a); });
+                toast.remove();
+            }, 200);
+        }
+        function programar() {
+            if (!toast.querySelector('.alert-danger')) { temporizador = setTimeout(quitar, 8000); }
+        }
+        cerrar.addEventListener('click', quitar);
+        ['mouseenter', 'focusin'].forEach(function (ev) { toast.addEventListener(ev, function () { clearTimeout(temporizador); }); });
+        ['mouseleave', 'focusout'].forEach(function (ev) { toast.addEventListener(ev, function () { if (!toast.contains(document.activeElement)) { clearTimeout(temporizador); programar(); } }); });
+        document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && toast.isConnected) { quitar(); } });
+        programar();
+    }
+    // Después de que el navegador baje al ancla (#…) o al campo con error.
+    if (document.readyState === 'complete') { setTimeout(avisoFlotante, 150); } else { window.addEventListener('load', function () { setTimeout(avisoFlotante, 150); }); }
 })();
 </script>
