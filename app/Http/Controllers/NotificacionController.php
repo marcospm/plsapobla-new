@@ -22,14 +22,15 @@ class NotificacionController extends Controller
     public const TIPOS_RUTA = [
         'cambios' => 'Cambios de turno', 'ap' => 'AP', 'compensacion' => 'Compensación', 'bajas' => 'Bajas', 'vacaciones' => 'Vacaciones',
         'turnos-extra' => 'Turnos extra', 'hojas-horas-extra' => 'Turnos extra', 'prolongacion' => 'Prolongación', 'turnos-especificos' => 'Turnos específicos',
-        'cuadrante' => 'Cuadrante', 'ordenes-servicio' => 'Órdenes de servicio', 'vestuario' => 'Material', 'armamento' => 'Material', 'sugerencias' => 'Sugerencias',
+        'cuadrante' => 'Cuadrante', 'cuadrantes' => 'Cuadrante', 'ordenes-servicio' => 'Órdenes de servicio', 'vestuario' => 'Material', 'armamento' => 'Material',
+        'sugerencias' => 'Sugerencias', 'informes-fin-de-semana' => 'Informes', 'hojas-servicio' => 'Hojas de servicio',
     ];
 
     /** Clave de TIPOS_RUTA para el «hash» de una notificación, o 'otros'. */
     public static function tipo(?string $hash): string
     {
         $h = preg_replace('#^/?(solicitudes/)?#', '', preg_replace('/^#/', '', (string) $hash));
-        $primero = strtok((string) $h, '/?') ?: '';
+        $primero = strtok((string) $h, '/?#') ?: '';
         $primero = $primero === 'especificos' ? 'turnos-especificos' : $primero;
 
         return isset(self::TIPOS_RUTA[$primero]) ? $primero : 'otros';
@@ -62,18 +63,31 @@ class NotificacionController extends Controller
             'porTipo' => $porTipo, 'sinLeer' => array_sum(array_column($porTipo, 'nuevas'))]);
     }
 
-    /** Traduce el «hash» guardado (rutas de la app anterior o de esta) a una URL de esta aplicación. */
+    /**
+     * Traduce el «hash» guardado (rutas de la app anterior o de esta) a una URL de esta aplicación, con su ancla
+     * (p. ej. /turnos-extra#mis-turnos). Si no se reconoce, va a la pantalla de su tipo y, en último caso, al inicio.
+     */
     public static function url(?string $hash): string
     {
         $h = '/'.ltrim(preg_replace('/^#/', '', (string) $hash), '/');
+        $ancla = '';
+        if (preg_match('/^([^#]*)#([\w-]+)$/', $h, $m)) {
+            [$h, $ancla] = [$m[1], '#'.$m[2]];
+        }
         $h = preg_replace('#^/solicitudes/#', '/', $h);
         $h = preg_replace('#^/especificos#', '/turnos-especificos', $h);
+        // «/cuadrantes» es la gestión del administrador: el aviso es para ver el cuadrante.
+        $h = preg_replace('#^/cuadrantes$#', '/cuadrante', $h);
         if (preg_match('#^/turnos-extra/(\d+)$#', $h, $m)) {
             $h = "/turnos-extra/local-{$m[1]}";
         }
-        $validas = '#^/(ap|bajas|compensacion|vacaciones|cambios|prolongacion|turnos-especificos|turnos-extra|hojas-horas-extra|cuadrante|perfil|prioridad|notificaciones|sugerencias|ordenes-servicio|vestuario|armamento|policias|configuraciones|inicio)(/[\w-]+)*$#';
+        $validas = '#^/(ap|bajas|compensacion|vacaciones|cambios|prolongacion|turnos-especificos|turnos-extra|hojas-horas-extra|cuadrante|perfil|prioridad|notificaciones|sugerencias|ordenes-servicio|vestuario|armamento|policias|configuraciones|inicio|informes-fin-de-semana|hojas-servicio)(/[\w-]+)*$#';
+        if (preg_match($validas, $h)) {
+            return url($h).$ancla;
+        }
+        $tipo = self::tipo($hash);
 
-        return preg_match($validas, $h) ? url($h) : route('dashboard');
+        return $tipo !== 'otros' && $tipo !== 'cuadrantes' ? url('/'.$tipo) : route('dashboard');
     }
 
     public function abrir(Request $request, string $id)

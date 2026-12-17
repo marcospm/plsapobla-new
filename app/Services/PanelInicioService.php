@@ -89,17 +89,25 @@ class PanelInicioService
     public function alertas(Policia $u, array $pendientesPorTipo = []): array
     {
         $alertas = [];
+        $puedeRepartir = $this->turnosExtra->puedeAsignar($u);
+        $repartir = $puedeRepartir ? (int) collect(app(RepartoExtraService::class)->meses())->sum('repartibles') : 0;
         if ($this->turnosExtra->puedeEnlaceDotacion($u)) {
             $cubrir = collect($this->turnosExtra->turnosPorCubrir());
             $porPublicar = $cubrir->where('pendientes', '>', 0)->count();
             $convocados = $cubrir->filter(fn ($t) => $t['pendientes'] === 0 && $t['publicadas'] > 0)->count();
             $alertas[] = ['num' => $porPublicar, 'texto' => $porPublicar === 1 ? 'turno bajo mínimo sin publicar' : 'turnos bajo mínimo sin publicar',
                 'url' => route('turnos-extra.index').'#card-por-cubrir', 'urgente' => true];
-            $alertas[] = ['num' => $convocados, 'texto' => $convocados === 1 ? 'turno convocado sin asignar' : 'turnos convocados sin asignar',
-                'url' => route('turnos-extra.index').'#card-plazo', 'urgente' => false];
-        }
-        if ($this->turnosExtra->puedeAsignar($u)) {
-            $repartir = (int) collect(app(RepartoExtraService::class)->meses())->sum('repartibles');
+            // Convocados sin asignar y listos para repartir son casi siempre los mismos: una sola tarjeta.
+            // Si ya hay para repartir, lleva al reparto; si aún están en plazo, a los convocados.
+            $texto = $convocados === 1 ? 'turno convocado sin asignar' : 'turnos convocados sin asignar';
+            if ($repartir > 0 && $repartir !== $convocados) {
+                $texto .= " ({$repartir} ".($repartir === 1 ? 'listo' : 'listos').' para repartir)';
+            } elseif ($repartir > 0) {
+                $texto .= ', listos para repartir';
+            }
+            $alertas[] = ['num' => max($convocados, $repartir), 'texto' => $texto,
+                'url' => $repartir > 0 ? route('turnos-extra.reparto') : route('turnos-extra.index').'#card-plazo', 'urgente' => false];
+        } elseif ($puedeRepartir) {
             $alertas[] = ['num' => $repartir, 'texto' => $repartir === 1 ? 'turno listo para repartir' : 'turnos listos para repartir', 'url' => route('turnos-extra.reparto'), 'urgente' => false];
         }
         if ($this->turnosExtra->puedeGestionar($u)) {
