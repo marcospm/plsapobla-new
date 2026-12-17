@@ -1,0 +1,93 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Policia;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\View\View;
+
+/**
+ * Mensajes generales: el administrador escribe un aviso para toda la plantilla y cada agente lo ve al entrar
+ * (arriba de cualquier pantalla) hasta que lo marca como leído.
+ */
+class MensajeGeneralController extends Controller
+{
+    /** Lista de mensajes con cuántos agentes los han leído (solo admin; la ruta lleva rol:admin). */
+    public function index(): View
+    {
+        $leidos = DB::table('app_mensajes_generales_leidos')->select('mensaje_id', DB::raw('count(*) as n'))->groupBy('mensaje_id')->pluck('n', 'mensaje_id');
+
+        return view('mensajes-generales.index', [
+            'lista' => DB::table('app_mensajes_generales')->orderByDesc('created_at')->orderByDesc('id')->get(),
+            'leidos' => $leidos,
+            'plantilla' => self::destinatarios()->count(),
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $d = $request->validate(['titulo' => ['required', 'string', 'max:150'], 'texto' => ['required', 'string', 'max:5000']]);
+        DB::table('app_mensajes_generales')->insert([
+            'titulo' => trim($d['titulo']), 'texto' => trim($d['texto']), 'activo' => true,
+            'autor_id' => $request->user()->id, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        return redirect()->route('mensajes-generales.index')->with('status', 'Mensaje publicado. Cada agente lo verá al entrar hasta que lo marque como leído.');
+    }
+
+    /** Lo retira (deja de salir a quien no lo ha leído) o lo vuelve a publicar. */
+    public function activar(Request $request, int $id): RedirectResponse
+    {
+        $m = DB::table('app_mensajes_generales')->where('id', $id)->first() ?? abort(404);
+        DB::table('app_mensajes_generales')->where('id', $id)->update(['activo' => ! $m->activo, 'updated_at' => now()]);
+
+        return redirect()->route('mensajes-generales.index')->with('status', $m->activo ? 'Mensaje retirado: ya no sale a nadie.' : 'Mensaje publicado de nuevo.');
+    }
+
+    public function destroy(int $id): RedirectResponse
+    {
+        DB::table('app_mensajes_generales')->where('id', $id)->delete();
+
+        return redirect()->route('mensajes-generales.index')->with('status', 'Mensaje borrado.');
+    }
+
+    /** El agente marca el mensaje como leído y ya no le vuelve a salir. */
+    public function leer(Request $request, int $id): RedirectResponse
+    {
+        abort_unless(DB::table('app_mensajes_generales')->where('id', $id)->exists(), 404);
+        DB::table('app_mensajes_generales_leidos')->insertOrIgnore(['mensaje_id' => $id, 'policia_id' => $request->user()->id, 'leido_en' => now()]);
+
+        return back(fallback: route('dashboard'));
+    }
+
+    /**
+     * Mensajes activos que el agente aún no ha leído (los más antiguos primero).
+     * Mientras el admin actúa como otro agente no se enseñan, para no marcarlos en su nombre.
+     *
+     * @return Collection<int, object>
+     */
+    public static function pendientes(Policia $u): Collection
+    {
+        if (session('impersonador_id')) {
+            return collect();
+        }
+        try {
+            return DB::table('app_mensajes_generales as m')->where('m.activo', true)
+                ->where(fn ($q) => $q->whereNull('m.autor_id')->orWhere('m.autor_id', '<>', $u->id))
+                ->whereNotExists(fn ($q) => $q->from('app_mensajes_generales_leidos as l')->whereColumn('l.mensaje_id', 'm.id')->where('l.policia_id', $u->id))
+                ->orderBy('m.created_at')->orderBy('m.id')->get(['m.id', 'm.titulo', 'm.texto', 'm.created_at']);
+        } catch (\Throwable) {
+            return collect();
+        }
+    }
+
+    /** Agentes que reciben los mensajes: los activos, sin la cuenta «admin». */
+    private static function destinatarios(): Builder
+    {
+        return Policia::query()->where(fn ($w) => $w->whereNull('eliminado')->orWhere('eliminado', false))->whereRaw("lower(coalesce(username,'')) <> 'admin'");
+    }
+}

@@ -42,6 +42,7 @@ class DashboardController extends Controller
         'prioridadExtra' => ['prioridad.index', []],
         'historialCambios' => ['cambios.historial', []],
         'guias' => ['guias.index', []],
+        'mensajesGenerales' => ['mensajes-generales.index', []],
     ];
 
     public function index(Request $request, AppState $state, PanelInicioService $panel, PanelAgenteService $panelAgente)
@@ -62,7 +63,7 @@ class DashboardController extends Controller
         // El menú de gestión se ve siempre al admin: ocultarlo le dejaría sin acceso. Al supervisor, el
         // historial solo si está encendido (y Cambios de turno también, porque la ruta cuelga de ese módulo).
         // «Reportes» va siempre en Administración para el admin (aunque esté desactivado para el plantel).
-        $siempre = $admin ? ['policias', 'especialidades', 'cuadrantes', 'configuraciones', 'configuracionWeb', 'auditoria', 'historialCambios', 'reportes'] : [];
+        $siempre = $admin ? ['policias', 'especialidades', 'cuadrantes', 'configuraciones', 'configuracionWeb', 'auditoria', 'historialCambios', 'reportes', 'mensajesGenerales'] : [];
         $boton = function (string $id, string $clase = 'btn-secondary', ?string $etiqueta = null) use ($state, $siempre, $porTipo, $claveTipo, $extraPorTurnos) {
             if (in_array($id, AppState::OCULTOS, true)) {
                 return null;
@@ -99,6 +100,7 @@ class DashboardController extends Controller
             $seccion('Refuerzos y horas', array_map($boton, ['prolongacion', 'turnosEspecificos', 'turnosExtra', 'prioridadExtra'])),
             $seccion('Documentación e informes', array_map($boton, ['hojasServicio', 'ordenesServicio', 'informeFinDeSemana', ...($admin ? [] : ['reportes'])])),
             $seccion('Material y buzón', array_map($boton, ['vestuario', 'armamento', 'sugerencias'])),
+            $seccion('Mi cuenta', array_map($boton, ['perfil', 'notificaciones'])),
             $seccion('Ayuda', [$boton('guias')]),
         ]);
 
@@ -107,7 +109,7 @@ class DashboardController extends Controller
             : [];
 
         $adminSecciones = $admin ? $conBotones([
-            $seccion('Personal', [$boton('policias', 'btn-admin'), $boton('especialidades', 'btn-admin')]),
+            $seccion('Personal', [$boton('policias', 'btn-admin'), $boton('especialidades', 'btn-admin'), $boton('mensajesGenerales', 'btn-admin', 'Mensaje general')]),
             $seccion('Planificación', [$boton('cuadrantes', 'btn-admin'), $boton('configuraciones', 'btn-admin')]),
             $seccion('Seguimiento', [$boton('historialCambios', 'btn-admin'), $boton('auditoria', 'btn-admin'), $boton('reportes', 'btn-admin')]),
         ]) : [];

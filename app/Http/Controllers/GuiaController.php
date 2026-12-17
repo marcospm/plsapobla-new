@@ -19,6 +19,8 @@ class GuiaController extends Controller
             'descripcion' => 'Pedir el cambio a un compañero, cómo lo acepta, cómo lo aprueba el responsable y en qué estado está.'],
         'ap' => ['titulo' => 'Cómo pedir un AP',
             'descripcion' => 'Pedir un día de asuntos propios y seguir su aprobación.'],
+        'turnos-extra' => ['titulo' => 'Cómo apuntarse a un turno extra',
+            'descripcion' => 'Apuntarse a un turno suelto, ordenar por preferencia los de un mes (por ejemplo, enero) y cómo se reparten.'],
     ];
 
     public function index(): View

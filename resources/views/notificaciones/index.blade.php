@@ -48,17 +48,18 @@
         @include('partials.paginador', ['p' => $lista])
     </div></div>
 
-    <details class="card"><summary class="card-body" style="cursor:pointer"><strong>Qué avisos quiero recibir</strong></summary>
+    <details class="card" id="preferencias" open><summary class="card-body" style="cursor:pointer"><strong>Qué avisos quiero recibir</strong>
+        <span class="form-help" style="display:block;margin:.25rem 0 0">Por defecto se recibe todo. Desmarca lo que no quieras y pulsa «Guardar preferencias».</span></summary>
         <form method="POST" action="{{ route('notificaciones.preferencias') }}" class="card-body" style="padding-top:0">
             @csrf
             <label class="d-flex gap-2" style="align-items:center;margin-bottom:0.75rem"><input type="checkbox" name="app_enabled" value="1" @checked($prefs['appEnabled'])> Recibir avisos en la aplicación</label>
-            <table class="table table-stack-mobile">
-                <thead><tr><th>Tipo</th><th>App</th><th>Telegram</th></tr></thead>
+            <table class="table" style="width:100%">
+                <thead><tr><th>Tipo</th><th style="text-align:center;width:5rem">App</th><th style="text-align:center;width:5rem">Telegram</th></tr></thead>
                 <tbody>
                 @foreach (\App\Http\Controllers\NotificacionController::CLAVES as $k => $l)
-                    <tr><td data-label="Tipo">{{ $l }}</td>
-                        <td data-label="App"><input type="checkbox" name="app[{{ $k }}]" value="1" @checked(($prefs['appByKey'][$k] ?? true) !== false)></td>
-                        <td data-label="Telegram"><input type="checkbox" name="tg[{{ $k }}]" value="1" @checked(($prefs['telegramByKey'][$k] ?? true) !== false)></td></tr>
+                    <tr><td>{{ $l }}</td>
+                        <td style="text-align:center"><input type="checkbox" name="app[{{ $k }}]" value="1" aria-label="{{ $l }} en la app" @checked(($prefs['appByKey'][$k] ?? true) !== false)></td>
+                        <td style="text-align:center"><input type="checkbox" name="tg[{{ $k }}]" value="1" aria-label="{{ $l }} por Telegram" @checked(($prefs['telegramByKey'][$k] ?? true) !== false)></td></tr>
                 @endforeach
                 </tbody>
             </table>

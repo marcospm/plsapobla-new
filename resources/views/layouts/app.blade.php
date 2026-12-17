@@ -61,6 +61,7 @@
                     <form method="POST" action="{{ route('impersonacion.salir') }}">@csrf<button class="btn btn-sm btn-primary" type="submit">Volver a mi cuenta</button></form>
                 </div></div>
             @endif
+            @include('partials.mensajes-generales')
             @include('partials.mensajes')
         @endauth
         @yield('content')

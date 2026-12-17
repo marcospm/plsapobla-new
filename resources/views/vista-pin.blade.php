@@ -20,7 +20,7 @@
                     <input type="hidden" name="mes" value="{{ $mes }}">
                     <div class="form-group">
                         <label class="form-label" for="pin">PIN</label>
-                        <input class="form-control" type="password" id="pin" name="pin" inputmode="numeric" autocomplete="off" required autofocus>
+                        <input class="form-control" type="password" id="pin" name="pin" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" required autofocus>
                     </div>
                     <button type="submit" class="btn btn-primary" style="width:100%">Ver cuadrante</button>
                     <p class="text-center" style="margin-top:.75rem"><a href="{{ route('login') }}">Entrar en la app</a></p>

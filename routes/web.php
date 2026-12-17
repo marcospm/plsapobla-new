@@ -19,6 +19,7 @@ use App\Http\Controllers\HojaServicioController;
 use App\Http\Controllers\InformeFdsController;
 use App\Http\Controllers\MapaController;
 use App\Http\Controllers\MaterialController;
+use App\Http\Controllers\MensajeGeneralController;
 use App\Http\Controllers\NotificacionController;
 use App\Http\Controllers\OrdenServicioController;
 use App\Http\Controllers\PendientesController;
@@ -217,6 +218,16 @@ Route::middleware('auth')->group(function () {
         foreach (['aprobar', 'rechazar', 'cancelar'] as $accion) {
             Route::post("/{id}/{$accion}", $accion)->whereNumber('id')->name($accion);
         }
+    });
+    // Mensajes generales: el admin los publica; cada agente los marca como leídos.
+    Route::prefix('mensajes-generales')->name('mensajes-generales.')->controller(MensajeGeneralController::class)->group(function () {
+        Route::post('/{id}/leer', 'leer')->whereNumber('id')->name('leer');
+        Route::middleware('rol:admin')->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/', 'store')->name('store');
+            Route::post('/{id}/activar', 'activar')->whereNumber('id')->name('activar');
+            Route::post('/{id}/borrar', 'destroy')->whereNumber('id')->name('destroy');
+        });
     });
     Route::prefix('especialidades')->name('especialidades.')->middleware('rol:admin')->controller(EspecialidadController::class)->group(function () {
         Route::get('/', 'index')->name('index');

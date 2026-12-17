@@ -717,7 +717,8 @@ class FlujosTest extends E2ETestCase
         $this->get('/vista')->assertOk()->assertViewIs('vista');
 
         config(['cuadrante.pin_vista' => '4321']);
-        $this->get('/vista')->assertOk()->assertViewIs('vista-pin')->assertDontSee('Vacantes D');
+        // El PIN puede llevar letras: el campo no fuerza el teclado numérico.
+        $this->get('/vista')->assertOk()->assertViewIs('vista-pin')->assertDontSee('Vacantes D')->assertDontSee('inputmode="numeric"', false);
         $this->post('/vista/pin', ['pin' => '1111', 'mes' => '2027-01'])->assertRedirect('/vista?mes=2027-01')->assertSessionHasErrors('pin')
             ->assertCookieMissing('vista_pin');
         $cookie = $this->post('/vista/pin', ['pin' => '4321'])->assertRedirect('/vista')->getCookie('vista_pin');

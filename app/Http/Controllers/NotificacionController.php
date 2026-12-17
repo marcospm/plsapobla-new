@@ -12,9 +12,9 @@ use Illuminate\Support\Facades\DB;
 class NotificacionController extends Controller
 {
     public const CLAVES = [
-        'cuadrante' => 'Cuadrante', 'cambios' => 'Cambios de turno', 'ap' => 'AP', 'bajas' => 'Bajas', 'vacaciones' => 'Vacaciones',
+        'cuadrante' => 'Cuadrante', 'cambios' => 'Cambios de turno', 'ap' => 'AP', 'bajas' => 'Bajas', 'compensacion' => 'Compensación', 'vacaciones' => 'Vacaciones',
         'prolongacion' => 'Prolongación', 'turnos-especificos' => 'Turnos/horas especiales', 'turnos-extra' => 'Turnos extra',
-        'hojas-servicio' => 'Hojas de servicio', 'ordenes-servicio' => 'Órdenes de servicio', 'vestuario' => 'Vestuario',
+        'hojas-servicio' => 'Hojas de servicio', 'informes-fds' => 'Informe semanal', 'ordenes-servicio' => 'Órdenes de servicio', 'vestuario' => 'Vestuario',
         'armamento' => 'Armamento', 'sugerencias' => 'Buzón de sugerencias', 'configuraciones' => 'Configuraciones', 'policias' => 'Policías',
     ];
 

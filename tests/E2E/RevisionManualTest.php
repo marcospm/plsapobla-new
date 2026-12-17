@@ -2,7 +2,9 @@
 
 namespace Tests\E2E;
 
+use App\Http\Controllers\NotificacionController;
 use App\Support\AppState;
+use App\Support\Avisos;
 use App\Support\Prioridad;
 use Illuminate\Support\Facades\DB;
 
@@ -62,6 +64,9 @@ class RevisionManualTest extends E2ETestCase
         $this->puedeVer(3, '/guias/pasos-basicos')->assertSee('Guia fàcil, pas a pas')->assertSee('La vista directa demana un PIN');
         $this->puedeVer(3, '/guias/cambio-de-turno')->assertSee('Com demanar un canvi de torn')->assertSee('images/guias/c05-recibes.png', false);
         $this->puedeVer(3, '/guias/ap')->assertSee('Com demanar un AP');
+        $this->puedeVer(3, '/guias')->assertSee('Cómo apuntarse a un turno extra');
+        $this->puedeVer(3, '/guias/turnos-extra')->assertSee('Com apuntar-se a un torn extra')->assertSee('Tu orden de preferencia')
+            ->assertSee('images/guias/e06-movido.png', false);
         $this->como(3)->get('/guias/no-existe')->assertNotFound();
         foreach (glob(public_path('images/guias/*')) ?: [] as $img) {
             $this->assertGreaterThan(1000, filesize($img), basename($img));
@@ -71,6 +76,57 @@ class RevisionManualTest extends E2ETestCase
         $this->como(3)->get('/inicio')->assertOk()->assertDontSee('Guías de uso');
         $this->noPuedeVer(3, '/guias');
         $this->guardarReglas(['dashboard' => ['modulos' => ['guias' => true]]]);
+    }
+
+    public function test_mi_cuenta_en_el_inicio_y_preferencias_de_avisos_todo_activado(): void
+    {
+        $inicio = $this->como(3)->get('/inicio')->assertOk();
+        $inicio->assertSee('Mi cuenta')->assertSee('href="'.route('perfil').'"', false)->assertSee('href="'.route('notificaciones').'"', false);
+
+        // Sin tocar nada, todas las casillas (app y Telegram) vienen marcadas.
+        $html = $this->puedeVer(3, '/notificaciones')->getContent();
+        foreach (array_keys(NotificacionController::CLAVES) as $clave) {
+            $this->assertMatchesRegularExpression('/name="app\['.preg_quote($clave, '/').'\]"[^>]*checked/', $html, "app.{$clave}");
+            $this->assertMatchesRegularExpression('/name="tg\['.preg_quote($clave, '/').'\]"[^>]*checked/', $html, "tg.{$clave}");
+        }
+
+        // Si quita los AP, ya no le llegan a la campana; el resto sí.
+        $todas = array_fill_keys(array_keys(NotificacionController::CLAVES), 1);
+        $this->ok(3, '/notificaciones/preferencias', ['app_enabled' => 1, 'app' => array_diff_key($todas, ['ap' => 1]), 'tg' => $todas]);
+        $antes = DB::table('app_notificaciones')->where('user_id', 3)->count();
+        app(Avisos::class)->campana(3, 'info', 'Aviso de AP', '/ap', 'ap');
+        app(Avisos::class)->campana(3, 'info', 'Aviso de bajas', '/bajas', 'bajas');
+        $this->assertSame($antes + 1, DB::table('app_notificaciones')->where('user_id', 3)->count());
+        $this->assertTrue(DB::table('app_notificaciones')->where('user_id', 3)->where('message', 'Aviso de bajas')->exists());
+
+        $this->ok(3, '/notificaciones/preferencias', ['app_enabled' => 1, 'app' => $todas, 'tg' => $todas]);
+    }
+
+    public function test_mensaje_general_del_admin_sale_hasta_marcarlo_como_leido(): void
+    {
+        $this->como(1)->get('/inicio')->assertOk()->assertSee('href="'.route('mensajes-generales.index').'"', false);
+        $this->como(3)->get('/inicio')->assertOk()->assertDontSee('href="'.route('mensajes-generales.index').'"', false);
+        $this->noPuedeVer(3, '/mensajes-generales');
+        $this->rechazado(3, '/mensajes-generales', ['titulo' => 'No', 'texto' => 'No']);
+
+        $this->ok(1, '/mensajes-generales', ['titulo' => 'Reunión del lunes', 'texto' => "A las 9 en la sala.\nTraed el chaleco."]);
+        $id = (int) DB::table('app_mensajes_generales')->where('titulo', 'Reunión del lunes')->value('id');
+
+        // Le sale en cualquier pantalla hasta que lo marca como leído.
+        $this->puedeVer(1, '/inicio')->assertDontSee('Marcar como leído');
+        $this->puedeVer(3, '/inicio')->assertSee('Reunión del lunes')->assertSee('Marcar como leído');
+        $this->puedeVer(3, '/ap')->assertSee('Reunión del lunes');
+        $this->ok(3, "/mensajes-generales/{$id}/leer");
+        $this->puedeVer(3, '/inicio')->assertDontSee('Reunión del lunes');
+        $this->puedeVer(4, '/inicio')->assertSee('Reunión del lunes');
+        $this->puedeVer(1, '/mensajes-generales')->assertSee('Leído por 1 de');
+
+        // Retirado, ya no sale a quien no lo había leído; borrado, desaparece.
+        $this->ok(1, "/mensajes-generales/{$id}/activar");
+        $this->puedeVer(4, '/inicio')->assertDontSee('Reunión del lunes');
+        $this->ok(1, "/mensajes-generales/{$id}/borrar");
+        $this->assertFalse(DB::table('app_mensajes_generales')->where('id', $id)->exists());
+        $this->assertFalse(DB::table('app_mensajes_generales_leidos')->where('mensaje_id', $id)->exists());
     }
 
     public function test_reportes_esta_siempre_en_administracion_para_el_admin(): void
@@ -101,11 +157,11 @@ class RevisionManualTest extends E2ETestCase
         }
         $this->assertStringNotContainsString('Turnos extra', $grandes);
         $this->assertSame(1, substr_count($inicio, '>Turnos extra'));
-        foreach (['Permisos y cambios', 'Refuerzos y horas', 'Documentación e informes', 'Material y buzón', 'Reportes', 'Vacaciones'] as $texto) {
+        foreach (['Permisos y cambios', 'Refuerzos y horas', 'Documentación e informes', 'Material y buzón', 'Reportes', 'Vacaciones', 'Mi cuenta', 'Mis notificaciones'] as $texto) {
             $this->assertStringContainsString($texto, $inicio);
         }
-        // Nunca por ahora (aunque estén encendidos), y lo que ya está en la barra de arriba tampoco.
-        foreach (['Mapa policial', 'Configuración web', 'Mis notificaciones', 'Gestión del servicio', 'Rol:'] as $texto) {
+        // Nunca por ahora (aunque estén encendidos).
+        foreach (['Mapa policial', 'Configuración web', 'Gestión del servicio', 'Rol:'] as $texto) {
             $this->assertStringNotContainsString($texto, $inicio);
         }
         $this->assertStringNotContainsString('Configuración web', $this->como(1)->get('/inicio')->getContent());
