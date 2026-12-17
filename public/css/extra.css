@@ -581,6 +581,11 @@ code {
     background: #fff;
   }
 
+  /* Filas ocultas por un filtro: el display:block de arriba anularía el atributo hidden. */
+  .table-stack-mobile tr[hidden] {
+    display: none;
+  }
+
   .table-stack-mobile td {
     display: grid;
     grid-template-columns: 7.5rem 1fr;
@@ -2059,6 +2064,8 @@ a.nav-user-link:focus {
   .policia-filtro-reset {
     min-width: 0;
     width: 100%;
+    /* En columna, el flex-basis de 14rem del buscador se volvía altura y dejaba un hueco debajo. */
+    flex: 0 0 auto;
   }
 
   .policia-filtro-reset .btn {
