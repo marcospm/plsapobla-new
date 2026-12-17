@@ -72,7 +72,7 @@
                 <table class="table table-policia table-stack-mobile">
                     <thead>
                         <tr>
-                            <th>Nº interno</th><th>Usuario</th><th>Nombre</th><th>Grupo</th><th>Categoría</th><th>Rol</th><th>Depende de</th><th>Telegram</th><th>Activo</th>
+                            <th>Nº interno</th><th>Usuario</th><th>Nombre</th><th>Grupo</th><th>Categoría</th><th>Rol</th><th>Depende de</th><th>Telegram</th><th>Activo</th><th title="Última vez que entró en la aplicación">Último acceso</th>
                             <th title="Asuntos propios restantes en el año">AP</th><th title="Días de compensación restantes en el año">Comp.</th><th title="Vacaciones restantes en el año">Vac.</th><th></th>
                         </tr>
                     </thead>
@@ -101,6 +101,7 @@
                             <td data-label="Depende de">{{ $p->depende_de_id ? ($nums[$p->depende_de_id] ?? '—') : '—' }}</td>
                             <td data-label="Telegram">@if ($tg !== ''){{ $tg }}@else<span class="text-muted">—</span>@endif</td>
                             <td data-label="Activo">@if ($activo)<span class="badge badge-success">Sí</span>@else<span class="badge badge-danger">No</span>@endif</td>
+                            <td data-label="Último acceso" style="white-space:nowrap">@if ($p->ultimo_login){{ (new DateTimeImmutable((string) $p->ultimo_login))->setTimezone(\App\Support\Fechas::tz())->format('d/m/Y H:i') }}@else<span class="text-muted">Nunca</span>@endif</td>
                             <td data-label="AP restantes">{!! $cupoCelda($cupos[$p->id] ?? [], 'ap') !!}</td>
                             <td data-label="Compensación restante">{!! $cupoCelda($cupos[$p->id] ?? [], 'compensacion') !!}</td>
                             <td data-label="Vacaciones restantes">{!! $cupoCelda($cupos[$p->id] ?? [], 'vacaciones') !!}</td>
@@ -112,7 +113,7 @@
                             </td>
                         </tr>
                     @endforeach
-                    <tr id="pol-vacio" hidden><td colspan="13" class="text-muted" style="text-align:center;padding:1.25rem">Nadie coincide con los filtros.</td></tr>
+                    <tr id="pol-vacio" hidden><td colspan="14" class="text-muted" style="text-align:center;padding:1.25rem">Nadie coincide con los filtros.</td></tr>
                     </tbody>
                 </table>
             </div>
