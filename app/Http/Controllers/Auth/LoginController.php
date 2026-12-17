@@ -149,8 +149,11 @@ class LoginController extends Controller
             report($e);
         }
 
-        // Al entrar se ve el cuadrante propio; si venía de un enlace concreto, vuelve a él.
-        return redirect()->intended(route('cuadrante', ['mine' => 1]));
+        // Al entrar se ve el cuadrante propio (o el completo si no tiene ninguno, p. ej. la jefatura);
+        // si venía de un enlace concreto, vuelve a él.
+        $tieneCuadrante = DB::table('app_cuadrantes')->where('policia_id', $policia->id)->exists();
+
+        return redirect()->intended($tieneCuadrante ? route('cuadrante', ['mine' => 1]) : route('cuadrante'));
     }
 
     public function logout(Request $request)

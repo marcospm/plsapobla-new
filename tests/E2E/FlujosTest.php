@@ -486,7 +486,8 @@ class FlujosTest extends E2ETestCase
         // Con la verificación apagada en Configuraciones (por defecto) se entra solo con usuario y contraseña.
         $this->guardarReglas(['login' => ['segundoPaso' => false]]);
         $this->app->forgetInstance(AppState::class);
-        $this->post('/login', ['username' => '107', 'password' => 'nueva-clave-1'])->assertRedirect();
+        // Sin ningún cuadrante (p. ej. la jefatura) entra al cuadrante completo, no al suyo.
+        $this->post('/login', ['username' => '107', 'password' => 'nueva-clave-1'])->assertRedirect(route('cuadrante'));
         $this->assertAuthenticatedAs($p->fresh());
         $this->post('/logout');
         auth()->forgetGuards();
@@ -687,6 +688,24 @@ class FlujosTest extends E2ETestCase
         // Borrar el cuadrante de un agente.
         $this->ok(1, '/cuadrantes/eliminar', ['alcance' => 'agente', 'policia_id' => 7, 'confirmacion' => 'BORRAR']);
         $this->assertFalse(DB::table('app_cuadrantes')->where('policia_id', 7)->exists());
+    }
+
+    public function test_15b_login_abre_mi_cuadrante_o_el_completo_si_no_tiene(): void
+    {
+        $this->ok(1, '/cuadrantes/generar', ['grupo' => 1, 'desde' => $this->dia(-20), 'hasta' => $this->dia(60), 'fase' => 0]);
+        $this->post('/logout');
+        auth()->forgetGuards();
+
+        $this->assertTrue(DB::table('app_cuadrantes')->where('policia_id', 3)->exists());
+        $this->post('/login', ['username' => Policia::find(3)->username, 'password' => 'desarrollo123'])->assertRedirect(route('cuadrante', ['mine' => 1]));
+        $this->assertAuthenticatedAs(Policia::find(3));
+        $this->post('/logout');
+        auth()->forgetGuards();
+
+        // Sin ningún cuadrante (p. ej. el 23, jefe de policía) se abre el cuadrante completo.
+        $sinCuadrante = Policia::whereNotIn('id', DB::table('app_cuadrantes')->pluck('policia_id'))->where('id', '!=', 1)->firstOrFail();
+        $this->post('/login', ['username' => $sinCuadrante->username, 'password' => 'desarrollo123'])->assertRedirect(route('cuadrante'));
+        $this->assertAuthenticatedAs($sinCuadrante);
     }
 
     public function test_16c_migracion_da_permiso_de_cuadrante_al_62(): void
