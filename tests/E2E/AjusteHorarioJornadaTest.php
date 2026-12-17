@@ -38,6 +38,23 @@ class AjusteHorarioJornadaTest extends E2ETestCase
         $this->fail('El agente no tiene una tarde seguida de un día libre');
     }
 
+    public function test_la_ventanita_del_dia_lleva_directo_a_cambiar_el_horario(): void
+    {
+        $f = $this->tardeConLibreDespues();
+        $this->puedeVer(1, '/cuadrante?mes='.substr($f, 0, 7))->assertSee('id="pc-horario"', false)->assertSee('Cambiar horario de la jornada')->assertSee("'&horario=1'", false);
+
+        // Con ?horario=1 la tarde ya está elegida, la casilla marcada y las horas a la vista.
+        $html = $this->puedeVer(1, '/cuadrantes/ajuste?policia='.self::AGENTE."&fecha={$f}&horario=1")->getContent();
+        preg_match('/<input type="radio" name="modo" value="noche"[^>]*>/', $html, $radio);
+        $this->assertStringContainsString('checked', $radio[0] ?? '', $radio[0] ?? 'sin radio de tarde');
+        $this->assertMatchesRegularExpression('/id="aj-horario-medida" checked/', $html);
+        $this->assertMatchesRegularExpression('/id="aj-horario" class="mb-3"\s+data-enfocar/', $html);
+        // Sin el parámetro, nada preseleccionado.
+        $sin = $this->puedeVer(1, '/cuadrantes/ajuste?policia='.self::AGENTE."&fecha={$f}")->getContent();
+        $this->assertDoesNotMatchRegularExpression('/id="aj-horario"[^>]*data-enfocar/', $sin);
+        $this->assertDoesNotMatchRegularExpression('/id="aj-horario-medida" checked/', $sin);
+    }
+
     public function test_una_tarde_de_14_a_18_se_ve_en_el_cuadrante_y_deja_hacer_un_extra_de_dia_al_dia_siguiente(): void
     {
         $f = $this->tardeConLibreDespues();

@@ -143,6 +143,7 @@
             <div class="panel-celda-cuerpo">
                 <div class="panel-celda-acciones">
                     @if ($puedeAjustar)<a class="btn btn-primary" id="pc-ajustar" href="#">Ajustar este día</a>@endif
+                    @if ($puedeAjustar)<a class="btn btn-secondary" id="pc-horario" href="#" hidden>Cambiar horario de la jornada</a>@endif
                     @if ($puedeBaja)<a class="btn btn-secondary" id="pc-baja" href="#">Registrar baja</a>@endif
                     @if ($puedeCrearExtra)<a class="btn btn-secondary" id="pc-extra" href="#">Crear turno extra</a>@endif
                 </div>
@@ -219,6 +220,9 @@
             document.getElementById('panel-celda-detalle').textContent = a.getAttribute('data-detalle') || '';
             var q = '?policia=' + encodeURIComponent(pid) + '&fecha=' + encodeURIComponent(f);
             var aj = document.getElementById('pc-ajustar'); if (aj) aj.href = urls.ajuste + q;
+            // Solo en un día con un único turno de Día o Tarde.
+            var ho = document.getElementById('pc-horario');
+            if (ho) { ho.hidden = cod !== 'D' && cod !== 'T'; ho.href = urls.ajuste + q + '&horario=1'; }
             var bj = document.getElementById('pc-baja'); if (bj) bj.href = urls.baja + '?policia=' + encodeURIComponent(pid) + '&fecha=' + encodeURIComponent(f);
             var turno = /^D/.test(cod) ? 'dia' : (/^T/.test(cod) ? 'noche' : '');
             var ex = document.getElementById('pc-extra'); if (ex) ex.href = urls.extra + '?crearFecha=' + encodeURIComponent(f) + (turno ? '&crearTurno=' + turno : '') + '#card-publicar-extra';

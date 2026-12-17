@@ -3519,3 +3519,42 @@ tr.extra-prioridad-primero > td {
 @keyframes te-nuevo { 0% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.45); } 100% { box-shadow: 0 0 0 8px rgba(22, 163, 74, 0); } }
 .btn.te-destacar { animation: te-nuevo 1.6s ease-out 3; }
 @media (prefers-reduced-motion: reduce) { .te-orden-item.te-orden-nuevo, .btn.te-destacar { animation: none; } }
+
+/* Pantalla del agente, sencilla: letra más grande, botones grandes y una acción por turno. */
+.te-sencillo { font-size: 1.05rem; }
+.te-sencillo .btn { min-height: 2.75rem; }
+.te-sencillo .btn-grande { min-height: 3rem; padding: 0.6rem 1.4rem; font-size: 1.05rem; font-weight: 700; }
+.te-que-hacer { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 1.25rem; padding: 1rem 1.15rem; border: 2px solid #93c5fd; border-radius: 12px; background: #eff6ff; color: #1e3a8a; }
+.te-que-hacer p { margin: 0; font-size: 1.15rem; }
+.te-explica { margin: 0 0 1rem; color: #374151; }
+.te-mes-cab { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; margin: 1.25rem 0 0.6rem; }
+.te-mes-cab h3 { margin: 0; font-size: 1.15rem; }
+.te-tarjetas { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
+.te-tarjeta { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; padding: 0.85rem 1rem; border: 1px solid #d1d5db; border-radius: 12px; background: #fff; scroll-margin-top: 6rem; }
+.te-tarjeta-info { display: flex; flex-direction: column; align-items: flex-start; gap: 0.3rem; min-width: 0; }
+.te-tarjeta-fecha { font-size: 1.15rem; font-weight: 700; color: #111827; }
+.te-tarjeta-motivo { color: #4b5563; }
+.te-tarjeta-meta { color: #6b7280; font-size: 0.95rem; }
+.te-tarjeta-accion { display: flex; flex-direction: column; align-items: flex-end; gap: 0.35rem; margin-left: auto; text-align: right; }
+.te-tarjeta-apuntado { border: 2px solid #16a34a; background: #f0fdf4; }
+.te-tarjeta.te-fila-no { background: #f9fafb; color: #9ca3af; }
+.te-tarjeta.te-fila-no .te-tarjeta-fecha { color: #6b7280; }
+.te-ok { color: #15803d; font-weight: 700; font-size: 1.05rem; }
+.te-ver { font-size: 0.95rem; }
+.te-sencillo .te-enlace-boton { font-size: 0.95rem; text-decoration: underline; }
+.te-sencillo .te-orden-item { padding: 0.8rem 1rem; border-radius: 12px; scroll-margin-top: 6rem; }
+.te-orden-num { flex: 0 0 3rem; width: 3rem; height: 3rem; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--color-primary); color: #fff; font-size: 1.35rem; font-weight: 800; }
+.te-sencillo .te-orden-meta { font-size: 0.92rem; }
+.te-sencillo .te-orden-enlaces { font-size: 0.95rem; }
+.te-sencillo .te-orden-flechas .btn { min-width: 6.5rem; min-height: 2.75rem; font-weight: 600; }
+.te-orden-item.te-orden-movido { border: 2px solid var(--color-primary); background: #eff6ff; }
+.te-sencillo .te-orden-guardar { justify-content: space-between; padding: 0.75rem 1rem; margin-top: 0.5rem; border: 1px solid #fcd34d; border-radius: 10px; background: #fffbeb; }
+.te-guardando { margin: 0.5rem 0 0; font-weight: 700; color: var(--color-primary); }
+@media (max-width: 640px) {
+    .te-tarjeta-accion { align-items: stretch; width: 100%; text-align: center; }
+    .te-tarjeta-accion .btn, .te-tarjeta-accion form, .te-tarjeta-accion form .btn { width: 100%; }
+    .te-que-hacer .btn { width: 100%; }
+    .te-sencillo .te-orden-item { flex-wrap: wrap; }
+    .te-sencillo .te-orden-flechas { flex-direction: row; width: 100%; }
+    .te-sencillo .te-orden-flechas .btn { flex: 1; }
+}

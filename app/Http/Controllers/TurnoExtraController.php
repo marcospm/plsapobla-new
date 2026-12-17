@@ -164,7 +164,12 @@ class TurnoExtraController extends Controller
         } catch (ErrorNegocio $e) {
             return $volver->withErrors(['mis' => $e->getMessage()]);
         }
-        // Recién apuntado: directo a «Mi orden de preferencia», con los nuevos resaltados, para ordenarlos.
+        // Apuntado a uno solo: vuelve a ese turno, que ya sale como «Estás apuntado», para seguir apuntándose.
+        if ($r['apuntados'] === 1 && count($r['ids']) === 1 && ! $r['errores']) {
+            return redirect()->to(route('turnos-extra.index').'#te-turno-'.$r['ids'][0])
+                ->with('status', 'Te has apuntado. Cuando termines, ordena tus turnos en el paso 2.');
+        }
+        // Apuntado a varios: directo a «Mi orden de preferencia», con los nuevos resaltados, para ordenarlos.
         if ($r['apuntados']) {
             $volver = redirect()->to(route('turnos-extra.index').'#mi-orden')->with('recienApuntados', $r['ids']);
         }
@@ -182,7 +187,8 @@ class TurnoExtraController extends Controller
             return $volver->withErrors(['mis' => $e->getMessage()]);
         }
 
-        return $volver->with('status', 'Orden de preferencia guardado.');
+        // Con «Subir» / «Bajar» se guarda al momento: la página resalta el turno movido.
+        return $volver->with('status', 'Orden de preferencia guardado.')->with('movido', (int) $request->input('movido'));
     }
 
     /** Publica a la vez los turnos marcados en las listas de turnos por cubrir, con el mismo plazo. */
@@ -450,6 +456,10 @@ class TurnoExtraController extends Controller
             $r = $fn();
         } catch (ErrorNegocio $e) {
             return redirect()->route('turnos-extra.show', $ref)->withErrors(['turno' => $e->getMessage()])->withInput();
+        }
+        // «Quitarme» desde la pantalla del agente: se queda en ella, en sus turnos.
+        if ($accion === 'desapuntarse' && $request->input('volver') === 'mis') {
+            return redirect()->to(route('turnos-extra.index').'#te-abiertos')->with('status', $ok);
         }
         if ($accion === 'eliminar') {
             return redirect()->route('turnos-extra.index')->with('status', "Turno extra eliminado ({$r['eliminadas']} plaza(s); {$r['desasignados']} asignación(es) anulada(s)).");

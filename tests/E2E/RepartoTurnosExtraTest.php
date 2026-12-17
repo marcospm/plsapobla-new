@@ -116,15 +116,29 @@ class RepartoTurnosExtraTest extends E2ETestCase
         }
 
         [$t1, $t2] = [$puede[$a][0], $puede[$a][1]];
-        // Al apuntarse, la página va directa a «Mi orden de preferencia» con los nuevos resaltados.
+        // Cada turno tiene su botón «Apuntarme». Apuntado a uno, vuelve a ese turno, que sale como «Estás apuntado».
+        $this->puedeVer($a, '/turnos-extra')->assertSee('id="te-turno-'.$t1['rep'].'"', false)->assertSee('>Apuntarme</button>', false);
+        $r = $this->ok($a, '/turnos-extra/apuntarme', ['turnos' => [$t1['rep']]]);
+        $this->assertStringEndsWith('#te-turno-'.$t1['rep'], (string) $r->headers->get('Location'));
+        $this->puedeVer($a, '/turnos-extra')->assertSee('✓ Estás apuntado');
+        // «Quitarme» desde su pantalla le deja en ella.
+        $r = $this->ok($a, '/turnos-extra/local-'.$t1['rep'].'/desapuntarse', ['volver' => 'mis']);
+        $this->assertStringEndsWith('/turnos-extra#te-abiertos', (string) $r->headers->get('Location'));
+        $this->assertFalse($this->te()->estaInscrito($this->te()->grupo($t1['rep']), $a));
+
+        // A varios a la vez: la página va directa a «Mi orden de preferencia» con los nuevos resaltados.
         $r = $this->ok($a, '/turnos-extra/apuntarme', ['turnos' => [$t1['rep'], $t2['rep']]]);
         $this->assertStringEndsWith('#mi-orden', (string) $r->headers->get('Location'));
         $recien = [(int) $t1['rep'], (int) $t2['rep']];
         $html = $this->como($a)->withSession(['recienApuntados' => $recien])->get('/turnos-extra')->assertOk()->getContent();
         $this->assertStringContainsString('Te has apuntado a 2 turnos', $html);
         $this->assertSame(2, substr_count($html, 'te-orden-nuevo'));
-        $this->assertStringContainsString('te-destacar', $html);
-        $this->puedeVer($a, '/turnos-extra')->assertSee('Tu orden de preferencia')->assertSee('Sin ordenar')->assertSee('te-orden-item', false)->assertSee('Guardar orden');
+        $this->puedeVer($a, '/turnos-extra')->assertSee('Tu orden de preferencia')->assertSee('Sin ordenar')->assertSee('te-orden-item', false)
+            ->assertSee('▲ Subir')->assertSee('▼ Bajar')->assertSee('Sí, guardar este orden')->assertSee('Tienes 2 turnos sin ordenar');
+
+        // «Subir» guarda al momento y resalta el turno movido.
+        $this->ok($a, '/turnos-extra/mi-orden', ['orden' => [$t1['rep'] => '2', $t2['rep'] => '1'], 'movido' => $t2['rep']]);
+        $this->como($a)->withSession(['movido' => (int) $t2['rep']])->get('/turnos-extra')->assertOk()->assertSee('te-orden-movido', false);
 
         // A prefiere el segundo; el orden se guarda como 1, 2.
         $this->ok($a, '/turnos-extra/mi-orden', ['orden' => [$t1['rep'] => '5', $t2['rep'] => '2']]);

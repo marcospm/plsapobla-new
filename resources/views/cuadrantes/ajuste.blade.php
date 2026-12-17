@@ -64,10 +64,17 @@
             <form method="POST" action="{{ route('cuadrantes.aplicarAjuste') }}" id="form-ajuste">
                 @csrf
                 <input type="hidden" name="policia_id" value="{{ $p->id }}"><input type="hidden" name="fecha" value="{{ $fecha }}">
+                @php
+                    // Desde «Cambiar horario de la jornada» (ventanita del día): el turno que tiene ya elegido y las horas a la vista.
+                    $trabajos = $dias->where('tipo', 'trabajo');
+                    $turnoHoy = $trabajos->count() === 1 ? $CM::normalizar($trabajos->first()->turno) : null;
+                    $pideHorario = request('horario') === '1' && in_array($turnoHoy, ['dia', 'noche'], true);
+                    $modoInicial = old('modo', $pideHorario ? $turnoHoy : ($aj['modo'] ?? null));
+                @endphp
                 <fieldset class="form-group"><legend class="form-label">Poner</legend>
                     <div class="d-flex gap-2 flex-wrap">
                         @foreach ($modos as $k => [$l, $det])
-                            <label class="d-flex gap-2 items-center opcion-caja"><input type="radio" name="modo" value="{{ $k }}" required @checked(old('modo', $aj['modo'] ?? null) === $k)> <span><strong>{{ $l }}</strong><br><small class="text-muted">{{ $det }}</small></span></label>
+                            <label class="d-flex gap-2 items-center opcion-caja"><input type="radio" name="modo" value="{{ $k }}" required @checked($modoInicial === $k)> <span><strong>{{ $l }}</strong><br><small class="text-muted">{{ $det }}</small></span></label>
                         @endforeach
                         @if (! $tutor && $esTutor)
                             <label class="d-flex gap-2 items-center opcion-caja"><input type="radio" name="modo" value="tutor" required @checked(old('modo') === 'tutor')> <span><strong>Policía tutor</strong><br><small class="text-muted">Se ve «PT» y el turno deja de contar</small></span></label>
@@ -76,9 +83,9 @@
                 </fieldset>
                 @php
                     $conHorario = $dias->first(fn ($d) => $d->tipo === 'trabajo' && ! empty($d->hora_inicio));
-                    $medida = old('horario_medida', $conHorario ? '1' : null) === '1';
+                    $medida = old('horario_medida', $conHorario || $pideHorario ? '1' : null) === '1';
                 @endphp
-                <div id="aj-horario" class="mb-3" @if (! in_array(old('modo', $aj['modo'] ?? null), ['dia', 'noche'], true)) hidden @endif>
+                <div id="aj-horario" class="mb-3" @if (! in_array($modoInicial, ['dia', 'noche'], true)) hidden @endif @if ($pideHorario) data-enfocar @endif>
                     <label class="d-flex gap-2 items-center"><input type="checkbox" name="horario_medida" value="1" id="aj-horario-medida" @checked($medida)> Cambiar el horario de la jornada (por ejemplo, una tarde de 14:00 a 18:00)</label>
                     <div class="d-flex gap-2 flex-wrap mt-2" id="aj-horario-horas" @unless ($medida) hidden @endunless>
                         <div class="form-group"><label class="form-label" for="aj-ji">Empieza</label><input class="form-control" type="time" id="aj-ji" name="jornada_inicio" value="{{ old('jornada_inicio', $conHorario->hora_inicio ?? '') }}"></div>
@@ -201,6 +208,12 @@
     var medidaCaja = document.getElementById('aj-horario-medida');
     if (medidaCaja) medidaCaja.addEventListener('change', pintar);
     pintar();
+    // Venía de «Cambiar horario de la jornada»: directo a las horas.
+    var enfocar = document.querySelector('#aj-horario[data-enfocar]');
+    if (enfocar) {
+        enfocar.scrollIntoView({ block: 'center' });
+        document.getElementById('aj-ji').focus();
+    }
     var buscar = document.getElementById('av-buscar');
     if (buscar) {
         buscar.addEventListener('input', function () {

@@ -187,6 +187,7 @@
 .panel-celda-cuerpo { padding: 0 1.1rem 1.1rem; }
 .panel-celda-acciones { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: .4rem; margin: .75rem 0; }
 .panel-celda-acciones .btn { justify-content: center; text-align: center; }
+.panel-celda-acciones [hidden] { display: none !important; }
 .panel-celda-historial { list-style: none; margin: .35rem 0 0; padding: 0; font-size: .85rem; max-height: 14rem; overflow-y: auto; }
 .panel-celda-historial li { padding: .35rem 0; border-top: 1px solid #f1f5f9; }
 .panel-celda-cerrar { background: none; border: none; font-size: 1.4rem; line-height: 1; cursor: pointer; color: #4b5563; padding: .1rem .35rem; }

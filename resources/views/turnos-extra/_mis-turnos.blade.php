@@ -1,46 +1,40 @@
 {{--
-    El agente se apunta a los turnos extra de Sa Pobla abiertos y los ordena por preferencia en una sola lista.
-    Cuando termina el plazo se reparten por vueltas, respetando la prioridad y este orden.
+    El agente se apunta a los turnos extra abiertos y los ordena por preferencia.
+    Pensado para que sea fácil de usar sin experiencia: una frase que dice qué hay que hacer, tarjetas grandes con
+    un botón «Apuntarme» en cada turno, y el orden con «Subir» / «Bajar», que se guarda solo al pulsar.
 --}}
 @php
     $F = \App\Support\Fechas::class;
     $CM = \App\Support\CuadranteMensual::class;
-    $hasta = fn ($l) => $l ? (new DateTimeImmutable($l))->setTimezone($F::tz())->format('d/m/Y H:i') : '—';
+    $hasta = fn ($l) => $l ? (new DateTimeImmutable($l))->setTimezone($F::tz())->format('d/m \a \l\a\s H:i') : null;
     $abiertos = collect($mis['abiertos']);
     $lista = collect($mis['lista']);
-    $hayGris = $abiertos->contains(fn ($a) => ! $a['puede']);
-    // Turnos a los que se acaba de apuntar: la página baja a «Mi orden de preferencia» y salen resaltados.
+    // Turnos a los que se acaba de apuntar (varios a la vez): salen resaltados en su lista.
     $recien = array_map('intval', (array) session('recienApuntados', []));
     $nRecien = $lista->filter(fn ($x) => in_array((int) $x['g']['rep'], $recien, true))->count();
-    // Los tres pasos: lo que tiene pendiente el agente sale resaltado.
-    $nParaMi = $abiertos->where('apuntado', false)->where('puede', true)->count() + $abiertosOtros->filter(fn ($it) => ! $it['yoInscrito'] && ! $it['bloqueo'])->count();
+    $movido = (int) session('movido', 0);
+    $apuntables = $abiertos->where('apuntado', false)->where('puede', true);
+    $otrosApuntables = $abiertosOtros->filter(fn ($it) => ! $it['yoInscrito'] && ! $it['bloqueo']);
+    $nParaMi = $apuntables->count() + $otrosApuntables->count();
     $nSinOrden = $lista->whereNull('orden')->count();
-    $nEnPlazo = $lista->where('plazoTerminado', false)->count();
-    $pasoActivo = $nSinOrden ? 2 : ($nParaMi ? 1 : ($lista->isNotEmpty() ? 3 : 0));
+    $nombreTurno = fn (array $g) => $F::conDia($g['fecha']).', '.$CM::labelTurno($g['turno']);
 @endphp
-<div id="mis-turnos">
-    <ol class="te-pasos" aria-label="Cómo funciona">
-        <li class="te-paso {{ $pasoActivo === 1 ? 'te-paso-activo' : '' }}">
-            <a href="#te-abiertos"><span class="te-paso-num">1</span>
-                <span class="te-paso-texto"><strong>Apúntate</strong>
-                    <small>{{ $nParaMi ? ($nParaMi === 1 ? '1 turno abierto para ti' : "{$nParaMi} turnos abiertos para ti") : 'Nada nuevo abierto para ti' }}</small></span></a>
-        </li>
-        <li class="te-paso {{ $pasoActivo === 2 ? 'te-paso-activo' : '' }}">
-            <a href="#mi-orden"><span class="te-paso-num">2</span>
-                <span class="te-paso-texto"><strong>Ordena por preferencia</strong>
-                    <small>@if ($lista->isEmpty())Aún no tienes turnos en tu lista @elseif ($nSinOrden){{ $nSinOrden }} sin ordenar de {{ $lista->count() }} @else <x-icono nombre="check" /> {{ $lista->count() }} en tu lista, ordenados @endif</small></span></a>
-        </li>
-        <li class="te-paso {{ $pasoActivo === 3 ? 'te-paso-activo' : '' }}">
-            <a href="{{ $misProximos->isNotEmpty() ? '#te-proximos' : '#mi-orden' }}"><span class="te-paso-num">3</span>
-                <span class="te-paso-texto"><strong>Reparto</strong>
-                    <small>@if ($nEnPlazo){{ $nEnPlazo }} en plazo; al terminar se reparten y te avisamos @else Al terminar el plazo se reparten y te avisamos @endif</small></span></a>
-        </li>
-    </ol>
+<div id="mis-turnos" class="te-sencillo">
 
-    <details class="te-como mb-4">
-        <summary>¿Cómo se reparten los turnos extra?</summary>
-        <p>Cuando termina el plazo se reparten por vueltas: primero el turno preferido de cada agente, en orden de prioridad (menos horas, más antigüedad, número de agente y, por último, quien no está en prácticas); después el siguiente de cada uno, y así. Mantener tu orden al día es cosa tuya: los turnos sin ordenar van al final de tu lista. Puedes ver tu puesto en <a href="{{ route('prioridad.index') }}">Prioridad horas extra</a>.</p>
-    </details>
+    {{-- Qué hay que hacer, en una frase --}}
+    <div class="te-que-hacer" role="status">
+        @if ($nParaMi)
+            <p><strong>{{ $nParaMi === 1 ? 'Hay 1 turno extra al que te puedes apuntar.' : "Hay {$nParaMi} turnos extra a los que te puedes apuntar." }}</strong></p>
+            <a href="#te-abiertos" class="btn btn-primary btn-grande">Ver los turnos ↓</a>
+        @elseif ($nSinOrden && $lista->count() > 1)
+            <p><strong>{{ $nSinOrden === 1 ? 'Tienes 1 turno sin ordenar.' : "Tienes {$nSinOrden} turnos sin ordenar." }}</strong> Dinos cuál prefieres.</p>
+            <a href="#mi-orden" class="btn btn-primary btn-grande">Ordenar mis turnos ↓</a>
+        @elseif ($lista->isNotEmpty())
+            <p><strong>Todo hecho.</strong> Cuando termine el plazo se reparten los turnos y te avisamos.</p>
+        @else
+            <p><strong>Ahora no hay turnos extra nuevos para ti.</strong> Te avisaremos cuando se publique alguno.</p>
+        @endif
+    </div>
 
     @if ($misProximos->isNotEmpty())
         <div class="card mb-4 te-proximos" id="te-proximos"><div class="card-body">
@@ -51,7 +45,7 @@
                         <span class="te-proximos-fecha">@if ($it['fechaFin'] === $it['fecha']){{ $F::conDia($it['fecha']) }}@else{{ $F::corta($it['fecha']) }} – {{ $F::corta($it['fechaFin']) }}@endif</span>
                         @if ($it['origen'] === 'local')<span class="turno-badge turno-{{ $CM::normalizar($it['turno']) }}">{{ $it['horario'] }}</span>@else<span class="badge badge-secondary">{{ $it['horario'] }}</span>@endif
                         <span class="text-muted">{{ $it['municipio'] }}{{ $it['motivo'] ? ' · '.$it['motivo'] : '' }}</span>
-                        <a href="{{ route('turnos-extra.show', $it['ref']) }}" class="btn btn-sm btn-secondary">Ver</a>
+                        <a href="{{ route('turnos-extra.show', $it['ref']) }}" class="btn btn-secondary">Ver</a>
                     </li>
                 @endforeach
             </ul>
@@ -59,234 +53,198 @@
         </div></div>
     @endif
 
+    {{-- Paso 1: apuntarse --}}
     <div class="card mb-4" id="te-abiertos"><div class="card-body">
-        <h2 class="te-tarjeta-titulo"><span class="te-paso-num">1</span> Turnos abiertos para apuntarte</h2>
-        @if ($abiertos->isEmpty())
-            <p class="text-muted">Ahora no hay turnos extra de Sa Pobla abiertos para apuntarse.</p>
+        <h2 class="te-tarjeta-titulo"><span class="te-paso-num">1</span> Turnos a los que te puedes apuntar</h2>
+        @if ($abiertos->isEmpty() && $abiertosOtros->isEmpty())
+            <p class="text-muted" style="margin-bottom:0">Ahora no hay turnos extra abiertos.</p>
         @else
-            <p class="form-help" style="margin-top:0">Marca los que te interesen y pulsa «Apuntarme a los marcados». Después, ordénalos en el paso 2.</p>
-            <div class="d-flex gap-2 mb-2" style="flex-wrap:wrap" role="group" aria-label="Filtrar por mes">
-                <button type="button" class="btn btn-sm btn-primary js-mis-filtro" data-mes="">Todos</button>
-                @foreach ($mis['meses'] as $ym => $nombre)
-                    <button type="button" class="btn btn-sm btn-secondary js-mis-filtro" data-mes="{{ $ym }}">{{ ucfirst($nombre) }}</button>
-                @endforeach
-            </div>
-            <form method="POST" action="{{ route('turnos-extra.apuntarme') }}" id="te-apuntarme">
-                @csrf
-                <div class="table-responsive">
-                    <table class="table table-stack-mobile">
-                        <thead><tr><th><span class="sr-only">Marcar</span></th><th>Fecha</th><th>Turno</th><th>Plazas libres</th><th>Apuntarse hasta</th><th></th></tr></thead>
-                        <tbody>
-                        @foreach ($abiertos as $a)
-                            @php $g = $a['g']; @endphp
-                            <tr class="js-mis-fila @if (! $a['puede']) te-fila-no @endif" data-mes="{{ $a['mes'] }}">
-                                <td data-label="Marcar">
-                                    @if ($a['apuntado'])
-                                        <span class="badge badge-warning">Apuntado</span>
-                                    @else
-                                        <input type="checkbox" name="turnos[]" value="{{ $g['rep'] }}" class="js-mis-casilla" data-mes="{{ $a['mes'] }}" @disabled(! $a['puede']) aria-label="Apuntarme al {{ $F::corta($g['fecha']) }} {{ $CM::labelTurno($g['turno']) }}">
-                                    @endif
-                                </td>
-                                <td data-label="Fecha"><strong>{{ $F::conDia($g['fecha']) }}</strong>
-                                    @if ($motivo = \App\Services\TurnoExtraService::motivoVisible($g['motivo']))<small class="text-muted d-block">{{ $motivo }}</small>@endif</td>
-                                <td data-label="Turno"><span class="turno-badge turno-{{ $CM::normalizar($g['turno']) }}">{{ $CM::labelTurno($g['turno']) }}</span></td>
-                                <td data-label="Plazas libres">{{ $g['sinLimite'] ? 'Sin límite' : $g['pendientes']->count() }}</td>
-                                <td data-label="Hasta">{{ $hasta($g['limite']) }}</td>
-                                <td data-label="">
-                                    @if (! $a['puede'])<small class="te-motivo-no">No puedes: {{ $a['motivo'] }}</small>@endif
-                                    <a href="{{ route('turnos-extra.show', 'local-'.$g['rep']) }}" class="btn btn-sm btn-secondary">Ver</a>
-                                </td>
-                            </tr>
-                        @endforeach
-                        </tbody>
-                    </table>
-                </div>
-                @if ($hayGris)<p class="form-help"><span class="te-leyenda-gris"></span> En gris: turnos a los que no puedes apuntarte por las reglas de la app (ya trabajas ese día, no tendrías el descanso mínimo, pasarías de las horas seguidas, tienes una ausencia…). El motivo sale en cada uno.</p>@endif
-                <div class="d-flex gap-2" style="flex-wrap:wrap;align-items:center">
-                    @foreach ($mis['meses'] as $ym => $nombre)
-                        <button type="button" class="btn btn-sm btn-secondary js-mis-mes" data-mes="{{ $ym }}">Seleccionar {{ $nombre }}</button>
-                    @endforeach
-                    <button type="button" class="btn btn-sm btn-secondary js-mis-mes" data-mes="">Seleccionar todos</button>
-                    <button class="btn btn-primary" type="submit" id="te-apuntarme-boton">Apuntarme a los marcados</button>
-                </div>
-            </form>
-        @endif
+            <p class="te-explica">Pulsa <strong>«Apuntarme»</strong> en los turnos que quieras hacer. Puedes apuntarte a varios.</p>
 
-        @if ($abiertosOtros->isNotEmpty())
-            <h3 class="te-sub">De otros municipios</h3>
-            <p class="form-help" style="margin-top:0">Estos van aparte: ábrelos para apuntarte.</p>
-            <ul class="te-proximos-lista">
-                @foreach ($abiertosOtros as $it)
-                    <li class="{{ $it['bloqueo'] ? 'te-fila-no' : '' }}">
-                        <span class="te-proximos-fecha">@if ($it['fechaFin'] === $it['fecha']){{ $F::conDia($it['fecha']) }}@else{{ $F::corta($it['fecha']) }} – {{ $F::corta($it['fechaFin']) }}@endif</span>
-                        <span class="badge badge-secondary">{{ $it['horario'] }}</span>
-                        <span><strong>{{ $it['municipio'] }}</strong><span class="text-muted">{{ $it['motivo'] ? ' · '.$it['motivo'] : '' }} · hasta {{ $hasta($it['limite']) }}</span></span>
-                        @if ($it['yoInscrito'])<span class="badge badge-warning">Apuntado</span>@elseif ($it['bloqueo'])<small class="te-motivo-no">No puedes: {{ \Illuminate\Support\Str::after($it['bloqueo'], ': ') }}</small>@endif
-                        <a href="{{ route('turnos-extra.show', $it['ref']) }}" class="btn btn-sm {{ $it['yoInscrito'] || $it['bloqueo'] ? 'btn-secondary' : 'btn-primary' }}">{{ $it['yoInscrito'] || $it['bloqueo'] ? 'Ver' : 'Ver y apuntarme' }}</a>
-                    </li>
-                @endforeach
-            </ul>
+            @foreach ($abiertos->groupBy('mes') as $ym => $delMes)
+                @php $libresMes = $delMes->where('apuntado', false)->where('puede', true); @endphp
+                <div class="te-mes-cab">
+                    <h3>{{ ucfirst(\App\Services\RepartoExtraService::nombreMes($ym)) }}</h3>
+                    @if ($libresMes->count() > 1)
+                        <form method="POST" action="{{ route('turnos-extra.apuntarme') }}">
+                            @csrf
+                            @foreach ($libresMes as $a)<input type="hidden" name="turnos[]" value="{{ $a['g']['rep'] }}">@endforeach
+                            <button class="btn btn-secondary" type="submit" data-confirmar="¿Apuntarte a los {{ $libresMes->count() }} turnos de {{ \App\Services\RepartoExtraService::nombreMes($ym) }} que puedes hacer?">Apuntarme a todos ({{ $libresMes->count() }})</button>
+                        </form>
+                    @endif
+                </div>
+                <ul class="te-tarjetas">
+                    @foreach ($delMes as $a)
+                        @php $g = $a['g']; @endphp
+                        <li id="te-turno-{{ $g['rep'] }}" @class(['te-tarjeta', 'te-tarjeta-apuntado' => $a['apuntado'], 'te-fila-no' => ! $a['puede']])>
+                            <div class="te-tarjeta-info">
+                                <span class="te-tarjeta-fecha">{{ $F::conDia($g['fecha']) }}</span>
+                                <span class="turno-badge turno-{{ $CM::normalizar($g['turno']) }}">{{ $CM::labelTurno($g['turno']) }}</span>
+                                @if ($motivo = \App\Services\TurnoExtraService::motivoVisible($g['motivo']))<span class="te-tarjeta-motivo">{{ $motivo }}</span>@endif
+                                <span class="te-tarjeta-meta">
+                                    {{ $g['sinLimite'] ? 'Plazas sin límite' : ($g['pendientes']->count() === 1 ? '1 plaza libre' : $g['pendientes']->count().' plazas libres') }}@if ($hasta($g['limite'])) · Apúntate hasta el {{ $hasta($g['limite']) }}@endif
+                                </span>
+                            </div>
+                            <div class="te-tarjeta-accion">
+                                @if ($a['apuntado'])
+                                    <span class="te-ok">✓ Estás apuntado</span>
+                                    <form method="POST" action="{{ route('turnos-extra.accion', ['local-'.$g['rep'], 'desapuntarse']) }}">
+                                        @csrf
+                                        <input type="hidden" name="volver" value="mis">
+                                        <button class="te-enlace-boton" type="submit" data-confirmar="¿Quitarte del turno del {{ $nombreTurno($g) }}?" data-confirmar-peligro>Quitarme</button>
+                                    </form>
+                                @elseif ($a['puede'])
+                                    <form method="POST" action="{{ route('turnos-extra.apuntarme') }}">
+                                        @csrf
+                                        <input type="hidden" name="turnos[]" value="{{ $g['rep'] }}">
+                                        <button class="btn btn-primary btn-grande" type="submit">Apuntarme</button>
+                                    </form>
+                                @else
+                                    <span class="te-motivo-no">No puedes: {{ $a['motivo'] }}</span>
+                                @endif
+                                <a href="{{ route('turnos-extra.show', 'local-'.$g['rep']) }}" class="te-ver">Ver detalles</a>
+                            </div>
+                        </li>
+                    @endforeach
+                </ul>
+            @endforeach
+
+            @if ($abiertosOtros->isNotEmpty())
+                <div class="te-mes-cab"><h3>Turnos especiales en otros municipios</h3></div>
+                <ul class="te-tarjetas">
+                    @foreach ($abiertosOtros as $it)
+                        <li @class(['te-tarjeta', 'te-tarjeta-apuntado' => $it['yoInscrito'], 'te-fila-no' => ! $it['yoInscrito'] && $it['bloqueo']])>
+                            <div class="te-tarjeta-info">
+                                <span class="te-tarjeta-fecha">@if ($it['fechaFin'] === $it['fecha']){{ $F::conDia($it['fecha']) }}@else{{ $F::corta($it['fecha']) }} – {{ $F::corta($it['fechaFin']) }}@endif</span>
+                                <span class="badge badge-secondary">{{ $it['horario'] }}</span>
+                                <span class="te-tarjeta-motivo"><strong>{{ $it['municipio'] }}</strong>{{ $it['motivo'] ? ' · '.$it['motivo'] : '' }}</span>
+                                @if ($hasta($it['limite']))<span class="te-tarjeta-meta">Apúntate hasta el {{ $hasta($it['limite']) }}</span>@endif
+                            </div>
+                            <div class="te-tarjeta-accion">
+                                @if ($it['yoInscrito'])
+                                    <span class="te-ok">✓ Estás apuntado</span>
+                                    <a href="{{ route('turnos-extra.show', $it['ref']) }}" class="te-ver">Ver detalles</a>
+                                @elseif ($it['bloqueo'])
+                                    <span class="te-motivo-no">No puedes: {{ \Illuminate\Support\Str::after($it['bloqueo'], ': ') }}</span>
+                                    <a href="{{ route('turnos-extra.show', $it['ref']) }}" class="te-ver">Ver detalles</a>
+                                @else
+                                    <a href="{{ route('turnos-extra.show', $it['ref']) }}" class="btn btn-primary btn-grande">Ver y apuntarme</a>
+                                @endif
+                            </div>
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
         @endif
     </div></div>
 
-    <div class="card mb-4"><div class="card-body">
-        <h2 class="te-tarjeta-titulo" id="mi-orden"><span class="te-paso-num">2</span> Tu orden de preferencia <small class="text-muted">· Sa Pobla</small></h2>
+    {{-- Paso 2: ordenar por preferencia --}}
+    <div class="card mb-4" id="mi-orden"><div class="card-body">
+        <h2 class="te-tarjeta-titulo"><span class="te-paso-num">2</span> Tu orden de preferencia</h2>
         @if ($nRecien)
             <div class="te-recien" id="te-recien" role="status">
                 <strong>{{ $nRecien === 1 ? 'Te has apuntado a 1 turno.' : "Te has apuntado a {$nRecien} turnos." }}</strong>
-                {{ $nRecien === 1 ? 'Ya está en tu lista, marcado como «Nuevo».' : 'Ahora ordénalos: el 1 es el que más te interesa. Lo más rápido es «Ordenar desde cero» y tocarlos en el orden que prefieras; después, «Guardar orden».' }}
+                {{ $nRecien === 1 ? 'Ya está en tu lista, marcado como «Nuevo».' : 'Están en tu lista, marcados como «Nuevo». Ahora pon arriba el que más te interesa.' }}
                 @if ($errors->has('mis'))<span class="te-recien-error">{{ $errors->first('mis') }}</span>@endif
             </div>
         @endif
         @if ($lista->isEmpty())
             <p class="text-muted" style="margin-bottom:0">Todavía no estás apuntado a ningún turno extra de Sa Pobla pendiente de repartir.</p>
         @else
-            <p class="form-help">Ordena los turnos de cada mes: el 1 es el que más te interesa. Usa las flechas o «Ordenar desde cero» y toca los turnos en el orden que prefieras; después, «Guardar orden». Puedes rehacerlo cuando quieras mientras no esté asignado. Los que no ordenes van al final, por fecha.</p>
+            <p class="te-explica">Si te apuntas a varios, dinos cuál prefieres. <strong>El de arriba (el 1) es el que más te interesa.</strong>
+                Usa los botones <strong>«Subir»</strong> y <strong>«Bajar»</strong>: el cambio se guarda solo.</p>
             <form method="POST" action="{{ route('turnos-extra.guardarOrden') }}" id="te-orden">
                 @csrf
+                <input type="hidden" name="movido" value="" class="js-movido">
+                <input type="hidden" name="volver" value="mis">
                 @foreach ($lista->groupBy(fn ($x) => substr($x['g']['fecha'], 0, 7)) as $ym => $delMes)
-                    @php $nuevosMes = $delMes->filter(fn ($x) => in_array((int) $x['g']['rep'], $recien, true))->count(); @endphp
-                    <section class="te-orden-mes js-orden-mes @if ($nuevosMes) te-orden-mes-nuevo @endif">
-                        <div class="te-orden-cabecera">
-                            <h4>{{ ucfirst(\App\Services\RepartoExtraService::nombreMes($ym)) }} <small class="text-muted">· {{ $delMes->count() }} turno(s)</small></h4>
-                            @if ($delMes->count() > 1)
-                                <span class="d-flex gap-2">
-                                    <button type="button" class="btn btn-sm js-desde-cero {{ $nuevosMes > 1 ? 'btn-primary te-destacar' : 'btn-secondary' }}">Ordenar desde cero</button>
-                                    <button type="button" class="btn btn-sm btn-primary js-listo" hidden>Listo</button>
-                                </span>
-                            @endif
-                        </div>
-                        <p class="te-orden-ayuda js-ayuda-cero" hidden>Toca los turnos en el orden que prefieras: el primero que toques será el 1.</p>
+                    <section class="te-orden-mes js-orden-mes">
+                        <div class="te-mes-cab"><h3>{{ ucfirst(\App\Services\RepartoExtraService::nombreMes($ym)) }}</h3></div>
                         <ol class="te-orden-lista js-orden-lista">
                             @foreach ($delMes as $x)
-                                @php $g = $x['g']; $nombre = $F::corta($g['fecha']).' '.$CM::labelTurno($g['turno']); @endphp
-                                @php $esNuevo = in_array((int) $g['rep'], $recien, true); @endphp
-                                <li class="te-orden-item js-orden-item @if ($esNuevo) te-orden-nuevo @endif" data-orden="{{ $x['orden'] }}">
-                                    <input class="te-orden-pos js-pos" type="number" min="1" max="999" inputmode="numeric" name="orden[{{ $g['rep'] }}]" value="{{ $x['orden'] }}" placeholder="—" aria-label="Orden del {{ $nombre }}">
+                                @php $g = $x['g']; $esNuevo = in_array((int) $g['rep'], $recien, true); @endphp
+                                <li @class(['te-orden-item', 'js-orden-item', 'te-orden-nuevo' => $esNuevo, 'te-orden-movido' => $movido === (int) $g['rep']]) id="te-orden-{{ $g['rep'] }}" data-rep="{{ $g['rep'] }}">
+                                    <span class="te-orden-num js-num" aria-hidden="true">{{ $x['orden'] ?? '—' }}</span>
+                                    <input type="hidden" class="js-pos" name="orden[{{ $g['rep'] }}]" value="{{ $x['orden'] }}">
                                     <div class="te-orden-datos">
-                                        <strong>{{ $F::conDia($g['fecha']) }}</strong>
+                                        <strong class="te-tarjeta-fecha">{{ $F::conDia($g['fecha']) }}</strong>
                                         <span class="turno-badge turno-{{ $CM::normalizar($g['turno']) }}">{{ $CM::labelTurno($g['turno']) }}</span>
                                         <div class="te-orden-meta">
                                             @if ($esNuevo)<span class="badge badge-success">Nuevo</span>@endif
-                                            @if ($x['orden'] === null)<span class="badge badge-secondary js-sin-orden">Sin ordenar</span>@endif
-                                            @if ($x['plazoTerminado'])<span class="badge badge-info">Pendiente de reparto</span>@else Apuntarse hasta {{ $hasta($g['limite']) }}@endif
+                                            @if ($x['orden'] === null)<span class="badge badge-secondary">Sin ordenar</span>@endif
+                                            @if ($x['plazoTerminado'])<span class="badge badge-info">Pendiente de reparto</span>@elseif ($hasta($g['limite']))Apúntate hasta el {{ $hasta($g['limite']) }}@endif
                                         </div>
                                         <div class="te-orden-enlaces">
-                                            <a href="{{ route('turnos-extra.show', 'local-'.$g['rep']) }}">Ver</a>
-                                            <button class="te-enlace-boton" type="submit" formaction="{{ route('turnos-extra.accion', ['local-'.$g['rep'], 'desapuntarse']) }}" formnovalidate data-confirmar="¿Quitarte del turno del {{ $nombre }}?" data-confirmar-peligro>Quitarme</button>
+                                            <a href="{{ route('turnos-extra.show', 'local-'.$g['rep']) }}">Ver detalles</a>
+                                            <button class="te-enlace-boton" type="submit" formaction="{{ route('turnos-extra.accion', ['local-'.$g['rep'], 'desapuntarse']) }}" formnovalidate data-confirmar="¿Quitarte del turno del {{ $nombreTurno($g) }}?" data-confirmar-peligro>Quitarme</button>
                                         </div>
                                     </div>
-                                    <div class="te-orden-flechas">
-                                        <button type="button" class="btn btn-secondary js-subir" aria-label="Subir el {{ $nombre }}">▲</button>
-                                        <button type="button" class="btn btn-secondary js-bajar" aria-label="Bajar el {{ $nombre }}">▼</button>
-                                    </div>
+                                    @if ($delMes->count() > 1)
+                                        <div class="te-orden-flechas">
+                                            <button type="button" class="btn btn-secondary js-subir" @disabled($loop->first) aria-label="Subir el {{ $nombreTurno($g) }}">▲ Subir</button>
+                                            <button type="button" class="btn btn-secondary js-bajar" @disabled($loop->last) aria-label="Bajar el {{ $nombreTurno($g) }}">▼ Bajar</button>
+                                        </div>
+                                    @endif
                                 </li>
                             @endforeach
                         </ol>
                     </section>
                 @endforeach
-                <div class="te-orden-guardar" id="te-orden-guardar">
-                    <span class="js-sin-guardar" hidden>Tienes cambios sin guardar.</span>
-                    <button type="button" class="btn btn-secondary js-deshacer" hidden>Deshacer cambios</button>
-                    <button class="btn btn-primary" type="submit">Guardar orden</button>
-                </div>
+                @if ($nSinOrden && $lista->count() > 1)
+                    <div class="te-orden-guardar">
+                        <span>¿Te va bien este orden tal como está?</span>
+                        <button class="btn btn-primary btn-grande" type="submit">Sí, guardar este orden</button>
+                    </div>
+                @endif
+                <p class="te-guardando js-guardando" role="status" hidden>Guardando…</p>
             </form>
         @endif
     </div></div>
 
+    <details class="te-como mb-4">
+        <summary>¿Cómo se reparten los turnos extra?</summary>
+        <p>Cuando termina el plazo se reparten por vueltas: primero el turno preferido de cada agente, en orden de prioridad (menos horas, más antigüedad, número de agente y, por último, quien no está en prácticas); después el siguiente de cada uno, y así. Los turnos sin ordenar van al final de tu lista. Puedes ver tu puesto en <a href="{{ route('prioridad.index') }}">Prioridad horas extra</a>.</p>
+    </details>
+
     <p class="te-enlaces-agente">
-        <a href="{{ route('hojas.index') }}" class="btn btn-secondary btn-sm">Mis hojas de horas extra</a>
-        <a href="{{ route('prioridad.index') }}" class="btn btn-secondary btn-sm">Prioridad horas extra</a>
+        <a href="{{ route('hojas.index') }}" class="btn btn-secondary">Mis hojas de horas extra</a>
+        <a href="{{ route('prioridad.index') }}" class="btn btn-secondary">Prioridad horas extra</a>
     </p>
 </div>
 
 @push('scripts')
 <script>
 (function () {
-    // Filtro por mes de los turnos abiertos.
-    document.querySelectorAll('.js-mis-filtro').forEach(function (b) {
-        b.addEventListener('click', function () {
-            var mes = b.getAttribute('data-mes');
-            document.querySelectorAll('.js-mis-fila').forEach(function (f) { f.style.display = !mes || f.getAttribute('data-mes') === mes ? '' : 'none'; });
-            document.querySelectorAll('.js-mis-filtro').forEach(function (o) { o.classList.toggle('btn-primary', o === b); o.classList.toggle('btn-secondary', o !== b); });
-        });
-    });
-    // «Seleccionar febrero» / «Seleccionar todos»: solo los que se pueden marcar.
-    document.querySelectorAll('.js-mis-mes').forEach(function (b) {
-        b.addEventListener('click', function () {
-            var mes = b.getAttribute('data-mes');
-            document.querySelectorAll('.js-mis-casilla').forEach(function (c) { if (!c.disabled && (!mes || c.getAttribute('data-mes') === mes)) c.checked = true; });
-        });
-    });
-    // Recién apuntado: abre la sección y baja con suavidad al aviso, junto al mes de los nuevos.
-    var recien = document.getElementById('te-recien');
-    if (recien) {
-        if (history.replaceState) history.replaceState(null, '', location.pathname + location.search);
-        window.scrollTo(0, 0);
-        setTimeout(function () { recien.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 150);
+    // Tras apuntarse, quitar, mover o guardar: la página vuelve al mismo sitio y lo resalta.
+    var destino = document.querySelector('.te-orden-movido') || document.getElementById('te-recien')
+        || (location.hash && location.hash.indexOf('#te-turno-') === 0 ? document.querySelector(location.hash) : null);
+    if (destino) {
+        setTimeout(function () { destino.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 150);
     }
-    // Orden de preferencia, mes a mes: flechas, «Ordenar desde cero» tocando los turnos, y «Deshacer cambios».
+    // «Subir» / «Bajar»: mueve el turno, numera el mes de arriba abajo y guarda al momento.
     var form = document.getElementById('te-orden');
     if (!form) return;
-    var barra = document.getElementById('te-orden-guardar');
-    var inicial = Array.prototype.map.call(form.querySelectorAll('.js-orden-lista'), function (l) {
-        return Array.prototype.map.call(l.children, function (li) { return { li: li, valor: li.querySelector('.js-pos').value }; });
-    });
-    function cambiado(si) {
-        barra.classList.toggle('te-orden-sucio', si);
-        barra.querySelector('.js-sin-guardar').hidden = !si;
-        barra.querySelector('.js-deshacer').hidden = !si;
-    }
-    function numerar(lista) {
-        lista.querySelectorAll('.js-orden-item').forEach(function (li, n) {
-            li.querySelector('.js-pos').value = n + 1;
-            var b = li.querySelector('.js-sin-orden'); if (b) b.remove();
-        });
-        cambiado(true);
-    }
-    function salirDeCero(mes) {
-        mes.classList.remove('te-modo-cero');
-        mes.querySelector('.js-ayuda-cero').hidden = true;
-        mes.querySelector('.js-listo').hidden = true;
-        mes.querySelector('.js-desde-cero').hidden = false;
-        mes.querySelectorAll('.js-orden-item').forEach(function (li) { li.classList.remove('te-elegido'); });
-    }
     form.addEventListener('click', function (e) {
-        var mes = e.target.closest('.js-orden-mes');
-        if (!mes) return;
-        var lista = mes.querySelector('.js-orden-lista');
-        var item = e.target.closest('.js-orden-item');
-        if (e.target.closest('.js-subir') && item.previousElementSibling) { lista.insertBefore(item, item.previousElementSibling); numerar(lista); return; }
-        if (e.target.closest('.js-bajar') && item.nextElementSibling) { lista.insertBefore(item.nextElementSibling, item); numerar(lista); return; }
-        if (e.target.closest('.js-desde-cero')) {
-            e.target.closest('.js-desde-cero').classList.remove('te-destacar');
-            mes.classList.add('te-modo-cero');
-            mes.querySelector('.js-ayuda-cero').hidden = false;
-            mes.querySelector('.js-listo').hidden = false;
-            e.target.closest('.js-desde-cero').hidden = true;
-            lista.querySelectorAll('.js-pos').forEach(function (i) { i.value = ''; });
-            cambiado(true);
+        var boton = e.target.closest('.js-subir, .js-bajar');
+        if (!boton || boton.disabled) return;
+        var item = boton.closest('.js-orden-item');
+        var lista = item.parentElement;
+        if (boton.classList.contains('js-subir') && item.previousElementSibling) {
+            lista.insertBefore(item, item.previousElementSibling);
+        } else if (boton.classList.contains('js-bajar') && item.nextElementSibling) {
+            lista.insertBefore(item.nextElementSibling, item);
+        } else {
             return;
         }
-        if (e.target.closest('.js-listo')) { salirDeCero(mes); return; }
-        // En «desde cero», tocar un turno le da el siguiente número y lo coloca detrás de los ya elegidos.
-        if (item && mes.classList.contains('te-modo-cero') && !item.classList.contains('te-elegido') && !e.target.closest('a, button, input')) {
-            var elegidos = lista.querySelectorAll('.te-elegido');
-            var ultimo = elegidos[elegidos.length - 1];
-            lista.insertBefore(item, ultimo ? ultimo.nextElementSibling : lista.firstElementChild);
-            item.classList.add('te-elegido');
-            item.querySelector('.js-pos').value = elegidos.length + 1;
-            var b = item.querySelector('.js-sin-orden'); if (b) b.remove();
-            if (elegidos.length + 1 === lista.children.length) salirDeCero(mes);
-        }
-    });
-    form.addEventListener('input', function (e) { if (e.target.classList.contains('js-pos')) cambiado(true); });
-    barra.querySelector('.js-deshacer').addEventListener('click', function () {
-        form.querySelectorAll('.js-orden-lista').forEach(function (l, n) {
-            inicial[n].forEach(function (x) { l.appendChild(x.li); x.li.querySelector('.js-pos').value = x.valor; });
+        lista.querySelectorAll('.js-orden-item').forEach(function (li, n) {
+            li.querySelector('.js-pos').value = n + 1;
+            li.querySelector('.js-num').textContent = n + 1;
         });
-        form.querySelectorAll('.js-orden-mes').forEach(salirDeCero);
-        cambiado(false);
+        item.classList.add('te-orden-movido');
+        form.querySelector('.js-movido').value = item.getAttribute('data-rep');
+        form.querySelectorAll('.js-subir, .js-bajar').forEach(function (b) { b.disabled = true; });
+        form.querySelector('.js-guardando').hidden = false;
+        form.submit();
     });
 })();
 </script>

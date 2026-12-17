@@ -27,7 +27,7 @@ class PantallaTurnosExtraTest extends E2ETestCase
     public function test_01_el_agente_ve_sus_pasos_y_no_la_gestion(): void
     {
         $html = $this->puedeVer(3, '/turnos-extra')->getContent();
-        foreach (['class="te-pasos"', 'Apúntate', 'Ordena por preferencia', 'Reparto', 'Tus próximos turnos extra', 'Turnos abiertos para apuntarte', 'Tu orden de preferencia', '¿Cómo se reparten los turnos extra?', 'Todos los turnos convocados'] as $texto) {
+        foreach (['class="te-que-hacer"', 'Tus próximos turnos extra', 'Turnos a los que te puedes apuntar', 'Tu orden de preferencia', '¿Cómo se reparten los turnos extra?', 'Todos los turnos convocados'] as $texto) {
             $this->assertStringContainsString($texto, $html);
         }
         foreach (['class="te-pestanas"', 'te-panel-gestion', 'te-resumen', 'id="card-por-cubrir"', 'btn-gestion', 'id="te-agente"'] as $texto) {
@@ -56,7 +56,7 @@ class PantallaTurnosExtraTest extends E2ETestCase
     {
         $html = $this->puedeVer(1, '/turnos-extra')->getContent();
         $this->assertStringNotContainsString('class="te-pestanas"', $html);
-        $this->assertStringNotContainsString('te-pasos', $html);
+        $this->assertStringNotContainsString('te-que-hacer', $html);
         $this->assertMatchesRegularExpression('/<span class="te-resumen-num">2<\/span>\s*<span class="te-resumen-texto">convocado\(s\) sin asignar/u', $html);
         $this->assertStringContainsString('Publicar un turno extra a mano', $html);
     }
