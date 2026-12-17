@@ -55,6 +55,24 @@ class RevisionManualTest extends E2ETestCase
         $this->puedeVer(1, '/cambios/historial');
     }
 
+    public function test_guias_de_uso_en_el_inicio_y_se_apagan_en_configuracion(): void
+    {
+        $this->como(3)->get('/inicio')->assertOk()->assertSee('Guías de uso');
+        $this->puedeVer(3, '/guias')->assertSee('Pasos básicos')->assertSee('Cómo pedir un cambio de turno')->assertSee('Cómo pedir un AP');
+        $this->puedeVer(3, '/guias/pasos-basicos')->assertSee('Guia fàcil, pas a pas')->assertSee('La vista directa demana un PIN');
+        $this->puedeVer(3, '/guias/cambio-de-turno')->assertSee('Com demanar un canvi de torn')->assertSee('images/guias/c05-recibes.png', false);
+        $this->puedeVer(3, '/guias/ap')->assertSee('Com demanar un AP');
+        $this->como(3)->get('/guias/no-existe')->assertNotFound();
+        foreach (glob(public_path('images/guias/*')) ?: [] as $img) {
+            $this->assertGreaterThan(1000, filesize($img), basename($img));
+        }
+
+        $this->guardarReglas(['dashboard' => ['modulos' => ['guias' => false]]]);
+        $this->como(3)->get('/inicio')->assertOk()->assertDontSee('Guías de uso');
+        $this->noPuedeVer(3, '/guias');
+        $this->guardarReglas(['dashboard' => ['modulos' => ['guias' => true]]]);
+    }
+
     public function test_reportes_esta_siempre_en_administracion_para_el_admin(): void
     {
         $this->guardarReglas(['dashboard' => ['modulos' => ['reportes' => false]]]);

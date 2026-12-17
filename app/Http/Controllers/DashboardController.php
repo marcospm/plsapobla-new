@@ -41,6 +41,7 @@ class DashboardController extends Controller
         'configuracionWeb' => ['web.edit', []],
         'prioridadExtra' => ['prioridad.index', []],
         'historialCambios' => ['cambios.historial', []],
+        'guias' => ['guias.index', []],
     ];
 
     public function index(Request $request, AppState $state, PanelInicioService $panel, PanelAgenteService $panelAgente)
@@ -98,6 +99,7 @@ class DashboardController extends Controller
             $seccion('Refuerzos y horas', array_map($boton, ['prolongacion', 'turnosEspecificos', 'turnosExtra', 'prioridadExtra'])),
             $seccion('Documentación e informes', array_map($boton, ['hojasServicio', 'ordenesServicio', 'informeFinDeSemana', ...($admin ? [] : ['reportes'])])),
             $seccion('Material y buzón', array_map($boton, ['vestuario', 'armamento', 'sugerencias'])),
+            $seccion('Ayuda', [$boton('guias')]),
         ]);
 
         $supervisorSecciones = ($supervisor && ! $admin)

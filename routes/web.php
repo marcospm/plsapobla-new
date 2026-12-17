@@ -13,6 +13,7 @@ use App\Http\Controllers\CuadranteController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DestinatariosAvisosController;
 use App\Http\Controllers\EspecialidadController;
+use App\Http\Controllers\GuiaController;
 use App\Http\Controllers\HojaHorasExtraController;
 use App\Http\Controllers\HojaServicioController;
 use App\Http\Controllers\InformeFdsController;
@@ -42,6 +43,7 @@ Route::get('/', fn () => redirect(auth()->check() ? '/inicio' : '/login'));
 Route::get('/web', [WebController::class, 'home'])->name('web.home');
 Route::get('/vista', [CuadranteController::class, 'vista'])->name('vista');
 Route::get('/vista.html', [CuadranteController::class, 'vista']);
+Route::post('/vista/pin', [CuadranteController::class, 'vistaPin'])->middleware('throttle:10,1')->name('vista.pin');
 
 // Botones del bot de Telegram (lo llama Telegram, con su clave; sin sesión ni CSRF).
 Route::post('/telegram/webhook', TelegramWebhookController::class)->name('telegram.webhook')->middleware('throttle:120,1')
@@ -87,6 +89,10 @@ Route::middleware('auth')->group(function () {
         Route::post('/ordenes-servicio/{id}/telegram', [OrdenServicioController::class, 'telegram'])->whereNumber('id')->middleware('throttle:10,1')->name('ordenes.telegram');
         Route::post('/ordenes-servicio/{id}/eliminar', [OrdenServicioController::class, 'destroy'])->whereNumber('id')->name('ordenes.destroy');
     });
+
+    // Guías de uso (capturas en public/images/guias)
+    Route::get('/guias', [GuiaController::class, 'index'])->middleware('modulo:guias')->name('guias.index');
+    Route::get('/guias/{guia}', [GuiaController::class, 'show'])->where('guia', '[a-z-]+')->middleware('modulo:guias')->name('guias.show');
 
     // Buzón de sugerencias
     Route::prefix('sugerencias')->middleware('modulo:sugerencias')->name('sugerencias.')->controller(SugerenciaController::class)->group(function () {

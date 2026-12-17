@@ -697,6 +697,8 @@ class FlujosTest extends E2ETestCase
         auth()->forgetGuards();
 
         $this->assertTrue(DB::table('app_cuadrantes')->where('policia_id', 3)->exists());
+        // test_16 le cambia la contraseña al 3: se deja la de desarrollo para no depender del orden.
+        DB::table('policias')->where('id', 3)->update(['password' => password_hash('desarrollo123', PASSWORD_BCRYPT)]);
         $this->post('/login', ['username' => Policia::find(3)->username, 'password' => 'desarrollo123'])->assertRedirect(route('cuadrante', ['mine' => 1]));
         $this->assertAuthenticatedAs(Policia::find(3));
         $this->post('/logout');
@@ -706,6 +708,31 @@ class FlujosTest extends E2ETestCase
         $sinCuadrante = Policia::whereNotIn('id', DB::table('app_cuadrantes')->pluck('policia_id'))->where('id', '!=', 1)->firstOrFail();
         $this->post('/login', ['username' => $sinCuadrante->username, 'password' => 'desarrollo123'])->assertRedirect(route('cuadrante'));
         $this->assertAuthenticatedAs($sinCuadrante);
+    }
+
+    public function test_16e_la_vista_sin_sesion_pide_el_pin_de_pin_vista(): void
+    {
+        auth()->forgetGuards();
+        config(['cuadrante.pin_vista' => '']);
+        $this->get('/vista')->assertOk()->assertViewIs('vista');
+
+        config(['cuadrante.pin_vista' => '4321']);
+        $this->get('/vista')->assertOk()->assertViewIs('vista-pin')->assertDontSee('Vacantes D');
+        $this->post('/vista/pin', ['pin' => '1111', 'mes' => '2027-01'])->assertRedirect('/vista?mes=2027-01')->assertSessionHasErrors('pin')
+            ->assertCookieMissing('vista_pin');
+        $cookie = $this->post('/vista/pin', ['pin' => '4321'])->assertRedirect('/vista')->getCookie('vista_pin');
+        $this->assertNotNull($cookie, 'Con el PIN bueno, el dispositivo lo recuerda');
+        $this->withCookie('vista_pin', $cookie->getValue())->get('/vista')->assertOk()->assertViewIs('vista');
+
+        // Si se cambia el PIN, se vuelve a pedir.
+        config(['cuadrante.pin_vista' => '9999']);
+        $this->withCookie('vista_pin', $cookie->getValue())->get('/vista')->assertViewIs('vista-pin');
+        $this->flushHeaders();
+        $this->defaultCookies = [];
+
+        // Con sesión iniciada no se pide.
+        $this->como(3)->get('/vista')->assertOk()->assertViewIs('vista');
+        config(['cuadrante.pin_vista' => '']);
     }
 
     public function test_16c_migracion_da_permiso_de_cuadrante_al_62(): void

@@ -9,6 +9,7 @@ use App\Services\TurnoExtraService;
 use App\Support\AppState;
 use App\Support\CuadranteMensual;
 use App\Support\CuadranteRepository;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -72,9 +73,50 @@ class CuadranteController extends Controller
         ]);
     }
 
-    /** Consulta del plantel sin sesión, la misma que vista.html de la app anterior. */
+    /** Cookie que recuerda el PIN de /vista en el dispositivo (un año). */
+    private const COOKIE_PIN_VISTA = 'vista_pin';
+
+    /** Huella del PIN actual: si se cambia PIN_VISTA, los dispositivos lo vuelven a pedir. */
+    private static function huellaPinVista(): string
+    {
+        return hash_hmac('sha256', (string) config('cuadrante.pin_vista'), (string) config('app.key'));
+    }
+
+    /** Sin PIN configurado o con sesión iniciada se entra; si no, el dispositivo tiene que haber puesto el PIN. */
+    private static function vistaDesbloqueada(Request $request): bool
+    {
+        if ((string) config('cuadrante.pin_vista') === '' || $request->user()) {
+            return true;
+        }
+
+        return hash_equals(self::huellaPinVista(), (string) $request->cookie(self::COOKIE_PIN_VISTA, ''));
+    }
+
+    /** Comprueba el PIN de /vista y lo recuerda en este dispositivo. */
+    public function vistaPin(Request $request): RedirectResponse
+    {
+        $pin = trim((string) $request->input('pin', ''));
+        $mes = (string) $request->input('mes', '');
+        $destino = route('vista', preg_match('/^\d{4}-\d{2}$/', $mes) ? ['mes' => $mes] : []);
+        $correcto = (string) config('cuadrante.pin_vista');
+        if ($correcto === '') {
+            return redirect($destino);
+        }
+        if ($pin === '' || ! hash_equals($correcto, $pin)) {
+            return redirect($destino)->withErrors(['pin' => 'PIN incorrecto.']);
+        }
+
+        return redirect($destino)->withCookie(cookie(self::COOKIE_PIN_VISTA, self::huellaPinVista(), 60 * 24 * 365));
+    }
+
+    /** Consulta del plantel sin sesión, la misma que vista.html de la app anterior. Con PIN_VISTA, pide el PIN. */
     public function vista(Request $request, CuadranteRepository $repo)
     {
+        if (! self::vistaDesbloqueada($request)) {
+            return response()->view('vista-pin', ['mes' => (string) $request->query('mes', '')])
+                ->header('Cache-Control', 'no-store, no-cache, must-revalidate');
+        }
+
         $hoy = now(config('cuadrante.timezone'))->toDateString();
         [$year, $month] = $this->mesInicial($hoy);
         $mes = (string) $request->query('mes', '');

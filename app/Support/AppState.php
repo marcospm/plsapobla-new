@@ -35,6 +35,7 @@ class AppState
         'vestuario' => ['Vestuario', 'Material y buzón', null],
         'armamento' => ['Armamento', 'Material y buzón', null],
         'sugerencias' => ['Buzón de sugerencias', 'Material y buzón', null],
+        'guias' => ['Guías de uso', 'Ayuda', null],
         'historialCambios' => ['Historial cambios', 'Seguimiento', 'mando'],
         'auditoria' => ['Auditoría', 'Seguimiento', 'admin'],
         'policias' => ['Policías', 'Personal', 'admin'],
@@ -47,7 +48,7 @@ class AppState
     /** Módulos que por ahora no salen nunca en el inicio ni en Configuraciones (aunque estén encendidos). */
     public const OCULTOS = ['mapa', 'configuracionWeb'];
 
-    private const VISIBLES_DEFECTO = ['sugerencias', 'informeFinDeSemana', 'ordenesServicio', 'auditoria'];
+    private const VISIBLES_DEFECTO = ['guias', 'sugerencias', 'informeFinDeSemana', 'ordenesServicio', 'auditoria'];
 
     private ?array $payload = null;
 

@@ -1,0 +1,74 @@
+@extends('guias._guia')
+
+@section('guia-titulo', 'Com demanar un AP')
+@section('guia-subtitulo', 'Demanar un dia d\'assumptes propis i seguir-ne l\'aprovació')
+
+@section('guia')
+<div class="guia-caja guia-info">
+    <p class="guia-caja-titulo">Què aconseguireu amb aquesta guia</p>
+    <ul class="mb-0">
+        <li>Demanar un <strong>AP</strong> (assumptes propis) per a un dels vostres torns.</li>
+        <li>Saber qui l'aprova i en quin estat està.</li>
+        <li>Retirar-lo si us penediu.</li>
+    </ul>
+</div>
+<div class="guia-caja guia-nota">
+    <p class="guia-caja-titulo">Com s'usa aquesta guia</p>
+    <ol class="mb-0">
+        <li>Seguiu els passos en ordre.</li>
+        <li>A cada foto, el que heu de tocar està <span class="guia-rojo">marcat en vermell</span>.</li>
+    </ol>
+</div>
+<div class="guia-caja guia-info">
+    <p class="guia-caja-titulo">Bo de saber</p>
+    <ul class="mb-0">
+        <li>Un AP <strong>no l'ha d'acceptar cap company</strong>: només l'ha d'aprovar un responsable (el vostre, un supervisor o un administrador).</li>
+        <li>Es demana amb <strong>antelació</strong>: la pantalla us diu entre quines dates el podeu demanar (ara mateix, d'entre 24 hores i 30 dies abans del torn).</li>
+        <li>A la pantalla d'AP veureu <strong>quants dies us queden</strong> aquest any.</li>
+    </ul>
+</div>
+
+<h2 class="guia-part">Demanar l'AP</h2>
+
+<x-guia-paso numero="1" titulo="Toqueu «AP»" img="a01-inicio.png" alt="Inici amb el botó AP">
+    <p>A la pantalla d'<strong>Inicio</strong>, a <strong>Permisos y cambios</strong>, toqueu <strong>AP</strong>.</p>
+</x-guia-paso>
+
+<x-guia-paso numero="2" titulo="Toqueu «Pedir AP»" img="a02-lista.png" alt="Botó Pedir AP">
+    <p>Veureu els vostres AP (si en teniu) i els dies que encara podeu demanar.</p>
+    <p>Toqueu el botó blau <strong>Pedir AP</strong>.</p>
+</x-guia-paso>
+
+<x-guia-paso numero="3" titulo="Triau el dia, el torn i el motiu" img="a03-formulario.png" alt="Formulari de nou AP">
+    <p>A dalt, el requadre blau us diu <strong>entre quines dates</strong> el podeu demanar avui.</p>
+    <p>A <strong>Tus próximos días con turno</strong>, toqueu el dia que voleu (o escriviu la data).</p>
+    <p>Comprovau el <strong>Turno</strong> (s'omple tot sol) i escriviu el <strong>Motivo</strong>.</p>
+    <p>Toqueu <strong>Enviar</strong>.</p>
+</x-guia-paso>
+
+<x-guia-paso numero="4" titulo="Queda «Pendiente de aprobación»" img="a04-pendiente.png" alt="AP pendent d'aprovació">
+    <p>Sortirà el missatge <strong>«Solicitud de AP enviada. Queda pendiente de aprobación»</strong>.</p>
+    <p>El vostre responsable rep un avís per aprovar-lo.</p>
+    <p>Mentre està pendent, si us penediu, toqueu <strong>Eliminar solicitud</strong>.</p>
+</x-guia-paso>
+
+<h2 class="guia-part">L'aprovació</h2>
+
+<x-guia-paso numero="5" titulo="El responsable toca «Aprobar y aplicar»" img="a05-aprobar.png" alt="Botó Aprobar y aplicar de l'AP">
+    <p>El responsable obre la sol·licitud i toca <strong>Aprobar y aplicar</strong> (o <strong>Rechazar</strong>, amb el motiu).</p>
+    <p>Vosaltres no podeu aprovar el vostre propi AP.</p>
+</x-guia-paso>
+
+<x-guia-paso numero="6" titulo="Fet: «Aprobada»" img="a06-aprobada.png" alt="AP aprovat">
+    <p>Rebeu un avís i l'estat passa a <strong>Aprobada</strong>.</p>
+    <p>A <strong>Mi cuadrante</strong> aquell dia ja surt com a <strong>AP</strong>.</p>
+</x-guia-paso>
+
+<h2 class="guia-part">Els estats d'un AP</h2>
+<table class="guia-estados">
+    <tr><td>Pendiente de aprobación</td><td>L'heu enviat i falta que l'aprovi un responsable.</td></tr>
+    <tr><td>Aprobada</td><td>Ja està al quadrant.</td></tr>
+    <tr><td>Rechazada</td><td>No s'ha aprovat. Podeu veure el motiu a la sol·licitud.</td></tr>
+    <tr><td>Cancelada</td><td>S'ha retirat.</td></tr>
+</table>
+@endsection
