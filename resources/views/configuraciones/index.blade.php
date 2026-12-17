@@ -99,7 +99,7 @@
                     <div class="card cfg-card" data-cfg-card>
                         <div class="card-body">
                             <h3 class="cfg-card-titulo">Festivos y eventos</h3>
-                            <p class="form-help">Esos días no se puede disfrutar un día de compensación en el turno de noche (18:00–06:00). El turno de día sí, si queda la dotación mínima.</p>
+                            <p class="form-help">Esos días no se puede disfrutar un día de compensación en el turno de tarde (18:00–06:00). El turno de día sí, si queda la dotación mínima.</p>
                             <div id="dias-especiales">
                                 @foreach ($dias as $i => $d)
                                     <div class="dia-especial-row">
@@ -131,6 +131,14 @@
                 <section class="cfg-panel" id="cfg-ausencias" data-cfg-panel="ausencias" role="tabpanel">
                     <h2 class="cfg-panel-titulo">Permisos y ausencias</h2>
                     <p class="form-help cfg-panel-intro">Las cuotas de AP y vacaciones se pueden personalizar por agente en <a href="{{ route('policias.index') }}">Policías</a>.</p>
+
+                    <div class="card cfg-card" data-cfg-card>
+                        <div class="card-body">
+                            <h3 class="cfg-card-titulo">Motivos de rechazo</h3>
+                            <p class="form-help">Al rechazar una solicitud (AP, vacaciones, compensación, cambios de turno…) se pueden elegir con un clic y retocar antes de enviar. Uno por línea.</p>
+                            <textarea class="form-control" id="cfg-motivos-rechazo" name="motivos_rechazo" rows="5" maxlength="4000">{{ implode("\n", $reglas->motivosRechazo()) }}</textarea>
+                        </div>
+                    </div>
 
                     <div class="card cfg-card" data-cfg-card>
                         <div class="card-body">
@@ -187,7 +195,7 @@
                     <div class="card cfg-card" data-cfg-card>
                         <div class="card-body">
                             <h3 class="cfg-card-titulo">Días de compensación</h3>
-                            <p class="form-help">La noche (18:00–06:00) no se puede compensar en viernes ni en sábado, ni en festivo o evento de alta asistencia.</p>
+                            <p class="form-help">La tarde (18:00–06:00) no se puede compensar en viernes ni en sábado, ni en festivo o evento de alta asistencia.</p>
                             <div class="cfg-grid-campos">
                                 {!! $campo('compensacion.minAgentesEnTurno', 'comp-min-ag', 'Dotación mínima en el turno', 'Por defecto: 1. Para pedir y para aprobar el día tienen que quedar al menos estos agentes en el turno. 0 no exige un mínimo.') !!}
                             </div>
@@ -286,7 +294,7 @@
                     <div class="card cfg-card" data-cfg-card>
                         <div class="card-body">
                             <h3 class="cfg-card-titulo">Responsables del cuadrante</h3>
-                            <p class="form-help">Además del administrador, quién puede tocar un día del cuadrante y cambiarlo a mano (día, noche, libre, AP, vacaciones, policía tutor…). Queda en auditoría. No pueden generar ni borrar cuadrantes.</p>
+                            <p class="form-help">Además del administrador, quién puede tocar un día del cuadrante y cambiarlo a mano (día, tarde, libre, AP, vacaciones, policía tutor…). Queda en auditoría. No pueden generar ni borrar cuadrantes.</p>
                             @include('configuraciones._personas', ['ruta' => 'cuadrante.ajustadoresIds', 'label' => 'Pueden ajustar días del cuadrante', 'lista' => $agentes, 'extra' => null])
                         </div>
                     </div>
@@ -501,7 +509,7 @@
                     <div class="card cfg-card cfg-restablecer" data-cfg-card>
                         <div class="card-body">
                             <h3 class="cfg-card-titulo">Restablecer el cuadrante</h3>
-                            <p class="form-help">Deja el cuadrante como se generó, con el ciclo Día → Noche → 4 libres de cada grupo, para poder hacer pruebas desde cero.</p>
+                            <p class="form-help">Deja el cuadrante como se generó, con el ciclo Día → Tarde → 4 libres de cada grupo, para poder hacer pruebas desde cero.</p>
                             <ul class="form-help" style="margin:0 0 0.75rem 1.1rem">
                                 <li><strong>Se queda:</strong> esta configuración (con grupos, festivos y especialidades), los cuadrantes de los agentes (rehechos desde el ciclo), las fichas de policía (con cuota, especialidades y periodos de tutor), los puntos del mapa y la auditoría.</li>
                                 <li><strong>Se borra todo lo demás:</strong> cambios de turno, bajas, vacaciones, AP, compensaciones, prolongaciones, turnos específicos, armamento y vestuario, turnos extra (Sa Pobla y otro municipio, con apuntados, preferencias y hojas de horas extra), hojas de servicio, órdenes de servicio (con sus PDF), informes de fin de semana, sugerencias, avisos y los ajustes a mano del cuadrante.</li>
@@ -626,10 +634,12 @@
 
     // Restaurar valores de norma (solo números y Sant Antoni; Telegram, personas y artículos no se tocan)
     document.getElementById('btn-restaurar').onclick = function () {
-        if (!confirm('¿Poner los valores por defecto en todas las cifras? Telegram, las personas autorizadas y los artículos no se cambian. Después hay que pulsar Guardar.')) return;
-        form.querySelectorAll('input[data-def]').forEach(function (i) { i.value = i.dataset.def; });
-        form.querySelectorAll('input[name="sa_inicio"], input[name="sa_fin"]').forEach(function (i) { i.value = ''; });
-        total(); form.dispatchEvent(new Event('input', { bubbles: true }));
+        confirmarDialogo('¿Poner los valores por defecto en todas las cifras? Telegram, las personas autorizadas y los artículos no se cambian. Después hay que pulsar Guardar.', { boton: 'Poner por defecto' }).then(function (si) {
+            if (!si) { return; }
+            form.querySelectorAll('input[data-def]').forEach(function (i) { i.value = i.dataset.def; });
+            form.querySelectorAll('input[name="sa_inicio"], input[name="sa_fin"]').forEach(function (i) { i.value = ''; });
+            total(); form.dispatchEvent(new Event('input', { bubbles: true }));
+        });
     };
 
     // Buscar en listas de personas
@@ -666,8 +676,9 @@
     document.querySelectorAll('.tpl-original').forEach(function (btn) {
         btn.addEventListener('click', function () {
             var ta = btn.closest('.tpl-item').querySelector('.tpl-texto');
-            if (ta.value !== ta.dataset.original && !confirm('¿Volver al texto original de este mensaje? Después hay que pulsar Guardar.')) return;
-            ta.value = ta.dataset.original; ta.dispatchEvent(new Event('input', { bubbles: true }));
+            function reponer() { ta.value = ta.dataset.original; ta.dispatchEvent(new Event('input', { bubbles: true })); }
+            if (ta.value === ta.dataset.original) { return; }
+            confirmarDialogo('¿Volver al texto original de este mensaje? Después hay que pulsar Guardar.', { boton: 'Volver al original' }).then(function (si) { if (si) { reponer(); } });
         });
     });
 
@@ -708,10 +719,12 @@
     document.addEventListener('click', function (e) {
         if (!e.target.hasAttribute('data-art-del')) return;
         var tr = e.target.closest('tr'), nombre = tr.querySelector('input[maxlength]').value || 'este artículo';
-        if (!confirm('¿Eliminar «' + nombre + '» del catálogo? Las peticiones antiguas conservarán el nombre.')) return;
-        var body = tr.parentNode; tr.remove();
-        if (!body.querySelector('tr[data-art]')) body.innerHTML = '<tr class="art-vacio"><td colspan="4" class="text-muted">Sin artículos. Añade el primero.</td></tr>';
-        form.dispatchEvent(new Event('input', { bubbles: true }));
+        confirmarDialogo('¿Eliminar «' + nombre + '» del catálogo? Las peticiones antiguas conservarán el nombre.', { boton: 'Eliminar', peligro: true }).then(function (si) {
+            if (!si) { return; }
+            var body = tr.parentNode; tr.remove();
+            if (!body.querySelector('tr[data-art]')) body.innerHTML = '<tr class="art-vacio"><td colspan="4" class="text-muted">Sin artículos. Añade el primero.</td></tr>';
+            form.dispatchEvent(new Event('input', { bubbles: true }));
+        });
     });
 })();
 </script>

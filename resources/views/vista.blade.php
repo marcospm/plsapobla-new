@@ -14,7 +14,7 @@
         <div class="cuadrante-mensual-header-text">
             <h1>Cuadrante mensual</h1>
             <p class="text-muted">Consulta rápida (sin iniciar sesión). Se actualiza sola cada minuto.</p>
-            <p class="text-muted">Día (06:00–18:00): 06:00–18:00 · Noche (18:00–06:00): 18:00–06:00</p>
+            <p class="text-muted">Día (06:00–18:00): 06:00–18:00 · Tarde (18:00–06:00): 18:00–06:00</p>
             @include('partials.actualizado')
         </div>
         <div class="cuadrante-mensual-actions d-flex gap-2 no-print">

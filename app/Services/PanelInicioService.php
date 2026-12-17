@@ -1,0 +1,133 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Policia;
+use App\Support\CuadranteMensual;
+use App\Support\CuadranteRepository;
+use App\Support\Fechas;
+use App\Support\Reglas;
+use DateTimeImmutable;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Inicio de quien gestiona el cuadrante: la dotación de hoy y los próximos días frente al mínimo,
+ * y las alertas de lo que pide actuar (con un enlace a donde se resuelve).
+ */
+class PanelInicioService
+{
+    /** Por qué un agente programado no cuenta en la dotación. */
+    public const MOTIVOS = ['ap' => 'AP', 'vacaciones' => 'vacaciones', 'baja' => 'baja', 'compensacion' => 'compensación', 'tutor' => 'policía tutor'];
+
+    public function __construct(private CuadranteRepository $cuadrante, private TurnoExtraService $turnosExtra, private Reglas $reglas) {}
+
+    /** Ve el panel quien ajusta el cuadrante o revisa la dotación para publicar turnos extra. */
+    public function puedeVer(Policia $u): bool
+    {
+        return CuadranteAdminService::puedeAjustar($u) || $this->turnosExtra->puedeEnlaceDotacion($u);
+    }
+
+    /**
+     * Dotación de Día y Tarde desde hoy, día a día.
+     *
+     * @return list<array{fecha: string, esHoy: bool, festivo: ?string, turnos: array<string, array{disponibles: int, minimo: int, estado: string, faltan: list<string>, publicadas: int}>}>
+     */
+    public function dotacion(int $dias = 8): array
+    {
+        $hoy = Fechas::hoy();
+        $fin = (new DateTimeImmutable($hoy))->modify('+'.($dias - 1).' days')->format('Y-m-d');
+        $columnas = [];
+        $numeros = [];
+        foreach (array_unique([substr($hoy, 0, 7), substr($fin, 0, 7)]) as $ym) {
+            $vista = $this->cuadrante->vistaMensual((int) substr($ym, 0, 4), (int) substr($ym, 5, 2), $hoy);
+            foreach ($vista['filas'] as $fila) {
+                $numeros[(int) $fila['policiaId']] = $fila['numeroInterno'] ?? '';
+            }
+            foreach ($vista['columnas'] as $col) {
+                if ($col['fecha'] >= $hoy && $col['fecha'] <= $fin) {
+                    $columnas[$col['fecha']] = $col;
+                }
+            }
+        }
+        $publicadas = $this->plazasAbiertas($hoy, $fin);
+
+        $salida = [];
+        foreach ($columnas as $fecha => $col) {
+            $turnos = [];
+            foreach (['dia', 'noche'] as $turno) {
+                $t = $col['dotacion']['totales'][$turno] ?? null;
+                if (! $t) {
+                    continue;
+                }
+                $turnos[$turno] = [
+                    'disponibles' => $t['disponibles'],
+                    'minimo' => $t['minimo'],
+                    'estado' => self::estado($t['disponibles'], $t['minimo']),
+                    'faltan' => array_map(fn ($a) => 'Nº '.($numeros[$a['policiaId']] ?? $a['policiaId']).' ('.(self::MOTIVOS[$a['tipo']] ?? $a['tipo']).')', $t['ausentes']),
+                    'publicadas' => $publicadas["{$fecha}|{$turno}"] ?? 0,
+                ];
+            }
+            $salida[] = ['fecha' => $fecha, 'esHoy' => $fecha === $hoy, 'festivo' => $this->reglas->etiquetaDiaEspecial($fecha), 'turnos' => $turnos];
+        }
+
+        return $salida;
+    }
+
+    /** ok (sobra al menos uno), justo (en el mínimo) o bajo (por debajo). */
+    public static function estado(int $disponibles, int $minimo): string
+    {
+        return $disponibles < $minimo ? 'bajo' : ($disponibles === $minimo ? 'justo' : 'ok');
+    }
+
+    /**
+     * Lo que pide actuar a este usuario, con su número y a dónde ir. Solo lo que tiene algo pendiente.
+     *
+     * @param  array<string, int>  $pendientesPorTipo  pendientes de su bandeja por tipo
+     * @return list<array{num: int, texto: string, url: string, urgente: bool}>
+     */
+    public function alertas(Policia $u, array $pendientesPorTipo = []): array
+    {
+        $alertas = [];
+        if ($this->turnosExtra->puedeEnlaceDotacion($u)) {
+            $cubrir = collect($this->turnosExtra->turnosPorCubrir());
+            $porPublicar = $cubrir->where('pendientes', '>', 0)->count();
+            $convocados = $cubrir->filter(fn ($t) => $t['pendientes'] === 0 && $t['publicadas'] > 0)->count();
+            $alertas[] = ['num' => $porPublicar, 'texto' => $porPublicar === 1 ? 'turno bajo mínimo sin publicar' : 'turnos bajo mínimo sin publicar',
+                'url' => route('turnos-extra.index').'#card-por-cubrir', 'urgente' => true];
+            $alertas[] = ['num' => $convocados, 'texto' => $convocados === 1 ? 'turno convocado sin asignar' : 'turnos convocados sin asignar',
+                'url' => route('turnos-extra.index').'#card-plazo', 'urgente' => false];
+        }
+        if ($this->turnosExtra->puedeAsignar($u)) {
+            $repartir = (int) collect(app(RepartoExtraService::class)->meses())->sum('repartibles');
+            $alertas[] = ['num' => $repartir, 'texto' => $repartir === 1 ? 'turno listo para repartir' : 'turnos listos para repartir', 'url' => route('turnos-extra.reparto'), 'urgente' => false];
+        }
+        if ($this->turnosExtra->puedeGestionar($u)) {
+            $hojas = DB::table('app_hojas_horas_extra')->where('estado', 'enviada')->count();
+            $alertas[] = ['num' => $hojas, 'texto' => $hojas === 1 ? 'hoja de horas extra por procesar' : 'hojas de horas extra por procesar', 'url' => route('hojas.pendientes'), 'urgente' => false];
+        }
+        $vacaciones = $pendientesPorTipo['vacaciones'] ?? 0;
+        $alertas[] = ['num' => $vacaciones, 'texto' => $vacaciones === 1 ? 'solicitud de vacaciones por resolver' : 'solicitudes de vacaciones por resolver',
+            'url' => route('vacaciones.planificacion'), 'urgente' => false];
+
+        return array_values(array_filter($alertas, fn ($a) => $a['num'] > 0));
+    }
+
+    /**
+     * Plazas de turno extra ya publicadas y sin asignar, por «fecha|turno».
+     *
+     * @return array<string, int>
+     */
+    private function plazasAbiertas(string $desde, string $hasta): array
+    {
+        $out = [];
+        foreach (DB::table(TurnoExtraService::TABLA)->whereNull('policia_asignado_id')->whereBetween('fecha', [$desde, $hasta])->get(['fecha', 'turno', 'cubierto_manual']) as $v) {
+            if (in_array($v->cubierto_manual, [true, 't', 1, '1'], true)) {
+                continue;
+            }
+            $clave = substr((string) $v->fecha, 0, 10).'|'.CuadranteMensual::normalizar($v->turno);
+            $out[$clave] = ($out[$clave] ?? 0) + 1;
+        }
+
+        return $out;
+    }
+}

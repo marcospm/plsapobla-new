@@ -74,8 +74,12 @@
     });
     var f = document.getElementById('m-firma'), l = document.getElementById('m-firma-label');
     f.addEventListener('change', function () {
-        if (f.checked && !confirm('Firmarás la petición de {{ $tipo }} como {{ $u->numero_interno ?: $u->username }}.\n\n· Confirmas que los artículos y datos indicados son correctos.\n· Tu firma queda registrada con fecha y hora en el sistema.')) f.checked = false;
         l.textContent = f.checked ? 'Signat' : 'Signar';
+        if (!f.checked) { return; }
+        f.checked = false; l.textContent = 'Signar';
+        confirmarDialogo('Firmarás la petición de {{ $tipo }} como {{ $u->numero_interno ?: $u->username }}.\n\n· Confirmas que los artículos y datos indicados son correctos.\n· Tu firma queda registrada con fecha y hora en el sistema.', { boton: 'Firmar' }).then(function (si) {
+            f.checked = si; l.textContent = si ? 'Signat' : 'Signar';
+        });
     });
     form.addEventListener('submit', function (e) {
         if (!form.querySelector('.vestuario-art-check:checked')) { e.preventDefault(); alert('Marca al menos un artículo.'); return; }

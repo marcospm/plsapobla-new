@@ -34,14 +34,14 @@ class InformeFdsService
             'sinAgentes' => 'Que els serveis destacats del torn %s del %s dia %s són els següents:',
             'hora' => 'a les %s hores', 'y' => 'i', 'semana' => ['diumenge', 'dilluns', 'dimarts', 'dimecres', 'dijous', 'divendres', 'dissabte'],
             'dias' => ['viernes' => 'divendres', 'sabado' => 'dissabte', 'domingo' => 'diumenge'], 'diasLabel' => ['viernes' => 'Divendres', 'sabado' => 'Dissabte', 'domingo' => 'Diumenge'],
-            'turnos' => ['dia' => 'DIÜRN', 'noche' => 'NOCTURN'], 'turnoTitulo' => 'Torn %s', 'archivo' => 'Comunicat_cap_de_setmana', 'vacio' => 'Encara no hi ha torns amb serveis destacats.'],
+            'turnos' => ['dia' => 'DIÜRN', 'noche' => 'DE TARDA'], 'turnoTitulo' => 'Torn %s', 'archivo' => 'Comunicat_cap_de_setmana', 'vacio' => 'Encara no hi ha torns amb serveis destacats.'],
         'es' => ['titulo' => 'COMUNICADO DE INTERVENCIONES FIN DE SEMANA', 'seleccionar' => '[seleccione agente]',
             'intro' => 'Que el agente %s procede a realizar el presente informe sobre los servicios más destacados del fin de semana del %s al %s por orden de Jefatura.',
             'conAgentes' => 'Que los servicios destacados del turno %s del %s día %s, con los agentes de servicio %s son los siguientes:',
             'sinAgentes' => 'Que los servicios destacados del turno %s del %s día %s son los siguientes:',
             'hora' => 'a las %s horas', 'y' => 'y', 'semana' => ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'],
             'dias' => ['viernes' => 'viernes', 'sabado' => 'sábado', 'domingo' => 'domingo'], 'diasLabel' => ['viernes' => 'Viernes', 'sabado' => 'Sábado', 'domingo' => 'Domingo'],
-            'turnos' => ['dia' => 'DIURNO', 'noche' => 'NOCTURNO'], 'turnoTitulo' => 'Turno %s', 'archivo' => 'Comunicado_fin_de_semana', 'vacio' => 'Aún no hay turnos con servicios destacados.'],
+            'turnos' => ['dia' => 'DIURNO', 'noche' => 'DE TARDE'], 'turnoTitulo' => 'Turno %s', 'archivo' => 'Comunicado_fin_de_semana', 'vacio' => 'Aún no hay turnos con servicios destacados.'],
     ];
 
     public function __construct(private Ausencias $ausencias) {}

@@ -4,22 +4,46 @@
 
 @section('content')
 <div class="container">
-    <div class="d-flex justify-content-between mb-4 page-actions">
-        <h1>Mis notificaciones</h1>
-        <div class="d-flex gap-2" style="flex-wrap:wrap">
-            <form method="POST" action="{{ route('notificaciones.leerTodas') }}">@csrf<button class="btn btn-secondary" type="submit">Marcar todo leído</button></form>
-            <form method="POST" action="{{ route('notificaciones.borrarLeidas') }}">@csrf<button class="btn btn-outline-danger" type="submit" onclick="return confirm('¿Borrar las notificaciones ya leídas?')">Borrar leídas</button></form>
-            <a href="{{ route('dashboard') }}" class="btn btn-volver">← Volver</a>
-        </div>
-    </div>
+    @php
+        $NC = \App\Http\Controllers\NotificacionController::class;
+        $F = \App\Support\Fechas::class;
+        $hoy = $F::hoy();
+        $ayer = (new DateTimeImmutable($hoy))->modify('-1 day')->format('Y-m-d');
+        $diaDe = fn ($n) => (new DateTimeImmutable($n->created_at))->setTimezone($F::tz())->format('Y-m-d');
+        $tituloDia = fn ($d) => $d === $hoy ? 'Hoy' : ($d === $ayer ? 'Ayer' : ucfirst($F::conDia($d)));
+        $nombreTipo = fn ($t) => $NC::TIPOS_RUTA[$t] ?? 'Otros';
+        $filtro = fn (array $cambio) => route('notificaciones', array_filter(array_merge(['ver' => $soloNuevas ? 'nuevas' : null, 'tipo' => $tipo ?: null], $cambio)));
+        $diaAnterior = null;
+    @endphp
+    <x-cabecera titulo="Mis notificaciones" :volver="route('dashboard')">
+        @if ($sinLeer)<form method="POST" action="{{ route('notificaciones.leerTodas') }}">@csrf<button class="btn btn-secondary" type="submit">Marcar todo leído</button></form>@endif
+        <form method="POST" action="{{ route('notificaciones.borrarLeidas') }}">@csrf<button class="btn btn-outline-danger" type="submit" data-confirmar="¿Borrar las notificaciones ya leídas?" data-confirmar-peligro>Borrar leídas</button></form>
+    </x-cabecera>
     <div class="card mb-4"><div class="card-body">
+        <nav class="filtros-chips" aria-label="Mostrar">
+            <a href="{{ $filtro(['ver' => null]) }}" @class(['chip', 'is-activo' => ! $soloNuevas]) @if (! $soloNuevas) aria-current="true" @endif>Todas</a>
+            <a href="{{ $filtro(['ver' => 'nuevas']) }}" @class(['chip', 'is-activo' => $soloNuevas]) @if ($soloNuevas) aria-current="true" @endif>Sin leer <span class="chip-num">{{ $sinLeer }}</span></a>
+        </nav>
+        @if (count($porTipo) > 1)
+            <nav class="filtros-chips" aria-label="Tipo">
+                <a href="{{ $filtro(['tipo' => null]) }}" @class(['chip', 'is-activo' => $tipo === '']) @if ($tipo === '') aria-current="true" @endif>Todos los tipos</a>
+                @foreach (collect($porTipo)->sortKeys() as $t => $c)
+                    <a href="{{ $filtro(['tipo' => $t]) }}" @class(['chip', 'is-activo' => $tipo === $t]) @if ($tipo === $t) aria-current="true" @endif>{{ $nombreTipo($t) }}@if ($c['nuevas'])<span class="chip-num">{{ $c['nuevas'] }}</span>@endif</a>
+                @endforeach
+            </nav>
+        @endif
         @forelse ($lista as $n)
-            <a href="{{ route('notificaciones.abrir', $n->id) }}" class="d-flex gap-2" style="align-items:flex-start;padding:0.6rem 0;border-bottom:1px solid #eef0f3;color:inherit;text-decoration:none;{{ $n->read ? 'opacity:.65' : 'font-weight:600' }}">
-                <span class="badge {{ ['success' => 'badge-success', 'warning' => 'badge-warning', 'error' => 'badge-danger'][$n->type] ?? 'badge-info' }}" style="flex:none">{{ $n->read ? 'Leída' : 'Nueva' }}</span>
-                <span style="flex:1">{{ $n->message }}<br><small class="text-muted" style="font-weight:400">{{ (new DateTimeImmutable($n->created_at))->setTimezone(\App\Support\Fechas::tz())->format('d/m/Y H:i') }}</small></span>
+            @php $d = $diaDe($n); @endphp
+            @if ($d !== $diaAnterior)
+                <h2 class="notif-grupo-dia">{{ $tituloDia($d) }}</h2>
+                @php $diaAnterior = $d; @endphp
+            @endif
+            <a href="{{ route('notificaciones.abrir', $n->id) }}" @class(['notif-item', 'es-leida' => $n->read, 'es-nueva' => ! $n->read])>
+                <span class="notif-tipo">{{ $nombreTipo($NC::tipo($n->hash)) }}</span>
+                <span class="flex-1"><span class="notif-texto">{{ $n->message }}</span><br><small class="text-muted">{{ (new DateTimeImmutable($n->created_at))->setTimezone($F::tz())->format('H:i') }}@unless ($n->read) · <strong class="texto-error">Nueva</strong>@endunless</small></span>
             </a>
         @empty
-            <p class="text-muted" style="margin:0">No tienes notificaciones.</p>
+            <p class="text-muted m-0">{{ $soloNuevas || $tipo ? 'Nada con este filtro.' : 'No tienes notificaciones.' }}</p>
         @endforelse
         @include('partials.paginador', ['p' => $lista])
     </div></div>

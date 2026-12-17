@@ -154,15 +154,15 @@ class Jornada
             $norm = fn ($x) => array_map([CuadranteMensual::class, 'normalizar'], $turnos($x));
             $hoy = $norm($f);
             if (in_array('dia', $hoy, true) && in_array('noche', $hoy, true)) {
-                throw new ErrorNegocio("Nº {$quien}: quedarían turnos de 24 horas el ".Fechas::corta($f).' (día 06:00–18:00 y noche 18:00–06:00 el mismo día civil).');
+                throw new ErrorNegocio("Nº {$quien}: quedarían turnos de 24 horas el ".Fechas::corta($f).' (día 06:00–18:00 y tarde 18:00–06:00 el mismo día civil).');
             }
             $manana = self::sumar($f, 1);
             if (in_array('noche', $hoy, true) && in_array('dia', $norm($manana), true)) {
-                throw new ErrorNegocio("Nº {$quien}: el cambio encadenaría noche el ".Fechas::corta($f).' con día el '.Fechas::corta($manana).' (24 h seguidas).');
+                throw new ErrorNegocio("Nº {$quien}: el cambio encadenaría tarde el ".Fechas::corta($f).' con día el '.Fechas::corta($manana).' (24 h seguidas).');
             }
             $ayer = self::sumar($f, -1);
             if (in_array('dia', $hoy, true) && in_array('noche', $norm($ayer), true)) {
-                throw new ErrorNegocio("Nº {$quien}: el cambio encadenaría noche el ".Fechas::corta($ayer).' con día el '.Fechas::corta($f).' (24 h seguidas).');
+                throw new ErrorNegocio("Nº {$quien}: el cambio encadenaría tarde el ".Fechas::corta($ayer).' con día el '.Fechas::corta($f).' (24 h seguidas).');
             }
         }
     }

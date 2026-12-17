@@ -41,16 +41,28 @@ class PendientesService
         $nums = Policia::pluck('numero_interno', 'id');
         $out = [];
         $cambios = app(CambioTurnoService::class);
+        $reglas = app(Reglas::class);
         foreach (DB::table(CambioTurnoService::TABLA)->whereIn('estado', ['pendiente_destinatario', 'pendiente_aprobaciones'])->orderBy('id')->get() as $s) {
+            $item = null;
             if ($s->estado === 'pendiente_destinatario' && $cambios->puedeAceptar($s, $u)) {
-                $out[] = ['tipo' => 'cambios', 'titulo' => 'Cambio de turno por responder', 'detalle' => 'Nº '.($nums[$s->solicitante_id] ?? '?').' · '.Fechas::corta($s->fecha_solicitante), 'url' => route('cambios.show', $s->id), 'id' => (int) $s->id, 'acciones' => ['aceptar', 'rechazar']];
+                $item = ['tipo' => 'cambios', 'titulo' => 'Cambio de turno por responder', 'detalle' => 'Nº '.($nums[$s->solicitante_id] ?? '?').' · '.Fechas::corta($s->fecha_solicitante), 'url' => route('cambios.show', $s->id), 'id' => (int) $s->id, 'acciones' => ['aceptar', 'rechazar']];
             } elseif ($s->estado === 'pendiente_aprobaciones' && $cambios->puedeAprobar($s, $u)) {
-                $out[] = ['tipo' => 'cambios', 'titulo' => 'Cambio de turno por aprobar', 'detalle' => 'Nº '.($nums[$s->solicitante_id] ?? '?').' ↔ Nº '.($nums[$s->destinatario_id] ?? '?'), 'url' => route('cambios.show', $s->id), 'id' => (int) $s->id, 'acciones' => ['aprobar', 'rechazar']];
+                $item = ['tipo' => 'cambios', 'titulo' => 'Cambio de turno por aprobar', 'detalle' => 'Nº '.($nums[$s->solicitante_id] ?? '?').' ↔ Nº '.($nums[$s->destinatario_id] ?? '?').' · '.Fechas::corta($s->fecha_solicitante)
+                    .(substr((string) $s->fecha_destinatario, 0, 10) !== substr((string) $s->fecha_solicitante, 0, 10) && $s->turno_destinatario !== 'libre' ? ' ↔ '.Fechas::corta($s->fecha_destinatario) : ''),
+                    'url' => route('cambios.show', $s->id), 'id' => (int) $s->id, 'acciones' => ['aprobar', 'rechazar']];
+            }
+            if ($item) {
+                // Cualquiera de las dos fechas del cambio que caiga en festivo o evento.
+                $especiales = collect([$s->fecha_solicitante, $s->fecha_destinatario])->map(fn ($f) => substr((string) $f, 0, 10))->unique()
+                    ->map(fn ($f) => ($e = $reglas->etiquetaDiaEspecial($f)) ? $e.' ('.Fechas::corta($f).')' : null)->filter()->values();
+                if ($especiales->isNotEmpty()) {
+                    $item['diaEspecial'] = $especiales->implode(' · ');
+                }
+                $out[] = $item;
             }
         }
         $aus = ['ap' => [ApService::class, 'AP por aprobar', 'fecha'], 'compensacion' => [CompensacionService::class, 'Compensación por aprobar', 'fecha'],
             'bajas' => [BajaService::class, 'Baja por aprobar', 'fecha_inicio'], 'vacaciones' => [VacacionesService::class, 'Vacaciones por aprobar', 'fecha_inicio']];
-        $reglas = app(Reglas::class);
         foreach ($aus as $ruta => [$cls, $titulo, $col]) {
             $svc = app($cls);
             foreach (DB::table($cls::TABLA)->where('estado', 'pendiente_aprobacion')->where('solicitante_id', '!=', $u->id)->orderBy($col)->get() as $s) {

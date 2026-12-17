@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Policia;
 use App\Services\ReporteService;
+use App\Support\Csv;
 use App\Support\Fechas;
 use Illuminate\Http\Request;
 
@@ -27,6 +28,13 @@ class ReporteController extends Controller
         $desde = self::fecha($request->query('desde'));
         $hasta = self::fecha($request->query('hasta'));
         $partidas = $this->svc->partidas($tipo, $desde, $hasta);
+        if ($request->query('formato') === 'csv') {
+            $nums = Policia::pluck('numero_interno', 'id');
+
+            return Csv::descargar('reporte-'.$tipo.'-'.date('Y-m-d'), ['Fecha', 'Lugar', 'Detalle', 'Horario', 'Horas', 'Agentes'],
+                array_map(fn ($p) => [$p['fecha'], $p['lugar'], $p['detalle'], $p['horario'], (float) $p['horas'],
+                    collect($p['agentes'])->map(fn ($id) => 'Nº '.($nums[$id] ?? $id))->implode(', ')], $partidas));
+        }
         $resumen = null;
         $sel = null;
         if ($request->has('generar')) {
@@ -55,6 +63,13 @@ class ReporteController extends Controller
             $anio = (int) substr($mes, 0, 4);
         }
 
-        return view('reportes.balance', $this->svc->balance($mes, $q, $cat, $anio) + ['mes' => $mes, 'cat' => $cat, 'q' => $q, 'anio' => $anio, 'anios' => array_values(array_unique([...$anios, $anio]))]);
+        $balance = $this->svc->balance($mes, $q, $cat, $anio);
+        if ($request->query('formato') === 'csv') {
+            return Csv::descargar('balance-'.($mes ?: $anio), ['Prioridad', 'Nº', 'Nombre', 'Categoría', 'Turnos extra (h)', 'Otro municipio (h)', 'Prolongaciones (h)', 'Específicos (h)', 'Total (h)'],
+                array_map(fn ($r) => [$r['prioridad'], $r['p']->numero_interno, $r['p']->nombre, $r['p']->categoria,
+                    (float) $r['s']['extra'], (float) $r['s']['mun'], (float) $r['s']['prol'], (float) $r['s']['esp'], (float) $r['s']['total']], $balance['filas']));
+        }
+
+        return view('reportes.balance', $balance + ['mes' => $mes, 'cat' => $cat, 'q' => $q, 'anio' => $anio, 'anios' => array_values(array_unique([...$anios, $anio]))]);
     }
 }

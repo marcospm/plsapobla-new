@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Policia;
+use App\Services\BajaService;
 use App\Services\CuadranteAdminService;
 use App\Services\TurnoExtraService;
 use App\Support\AppState;
@@ -43,9 +44,12 @@ class CuadranteController extends Controller
             ]);
         }
 
+        $state = app(AppState::class);
+
         return view('cuadrante.mensual', $datos + [
             'puedeCrearExtra' => app(TurnoExtraService::class)->puedeEnlaceDotacion($user),
             'puedeAjustar' => CuadranteAdminService::puedeAjustar($user),
+            'puedeBaja' => BajaService::puedeRegistrarDeOtros($user) && ($user->isAdmin() || $state->moduloVisible('bajas')),
         ]);
     }
 

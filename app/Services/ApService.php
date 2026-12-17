@@ -54,7 +54,7 @@ class ApService extends AusenciaService
         return max(0, $this->totalDias($p, $anio) - $usados);
     }
 
-    /** Art. 20–21: mínimo de agentes; viernes/sábado noche con justo el mínimo → no. */
+    /** Art. 20–21: mínimo de agentes; viernes/sábado tarde con justo el mínimo → no. */
     public function assertDotacion(string $fecha, string $turno): void
     {
         $min = $this->reglas->ap()['minAgentesEnTurno'];
@@ -64,7 +64,7 @@ class ApService extends AusenciaService
         }
         $dow = Fechas::diaSemana($fecha);
         if ($min > 0 && CuadranteMensual::normalizar($turno) === 'noche' && in_array($dow, [5, 6], true) && $n === $min) {
-            throw new ErrorNegocio('No se conceden AP en noches de viernes o sábado cuando solo hay tres agentes (Art. 21).');
+            throw new ErrorNegocio('No se conceden AP en el turno de tarde de viernes o sábado cuando solo hay tres agentes (Art. 21).');
         }
     }
 

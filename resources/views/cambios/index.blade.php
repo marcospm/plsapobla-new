@@ -3,44 +3,43 @@
 @section('title', ($historial ? 'Historial de cambios' : 'Cambios de turno').' · Policía Local de Sa Pobla')
 
 @php
-    $resumen = function ($s) {
+    $reglasDia = app(\App\Support\Reglas::class);
+    // Fecha con su día y, si cae en festivo o evento, la estrella.
+    $dia = function ($f) use ($reglasDia) {
+        $esp = $reglasDia->etiquetaDiaEspecial(substr((string) $f, 0, 10));
+
+        return e(\App\Support\Fechas::conDia($f)).($esp ? ' <span class="badge-dia-especial" title="'.e($esp).'">★ '.e($esp).'</span>' : '');
+    };
+    $resumen = function ($s) use ($dia) {
         $g = fn ($n, $grupo) => e($n ?: '—').($grupo !== null ? ' · G'.$grupo : '');
         if (($s->tipo ?? '') === 'cobertura') {
-            return 'Nº '.$g($s->num_sol, $s->grupo_sol).' '.e(\App\Support\CuadranteMensual::labelTurno($s->turno_solicitante)).' ('.e(\App\Support\Fechas::conDia($s->fecha_solicitante)).')'
+            return 'Nº '.$g($s->num_sol, $s->grupo_sol).' '.e(\App\Support\CuadranteMensual::labelTurno($s->turno_solicitante)).' ('.$dia($s->fecha_solicitante).')'
                 .' ← cubre Nº '.$g($s->num_dest, $s->grupo_dest).' <em>(cobertura)</em>';
         }
-        return 'Nº '.$g($s->num_sol, $s->grupo_sol).' '.e(\App\Support\CuadranteMensual::labelTurno($s->turno_solicitante)).' ('.e(\App\Support\Fechas::conDia($s->fecha_solicitante)).')'
-            .' ↔ Nº '.$g($s->num_dest, $s->grupo_dest).' '.e($s->turno_destinatario === 'libre' ? 'Libre' : \App\Support\CuadranteMensual::labelTurno($s->turno_destinatario)).' ('.e(\App\Support\Fechas::conDia($s->fecha_destinatario)).')';
+        return 'Nº '.$g($s->num_sol, $s->grupo_sol).' '.e(\App\Support\CuadranteMensual::labelTurno($s->turno_solicitante)).' ('.$dia($s->fecha_solicitante).')'
+            .' ↔ Nº '.$g($s->num_dest, $s->grupo_dest).' '.e($s->turno_destinatario === 'libre' ? 'Libre' : \App\Support\CuadranteMensual::labelTurno($s->turno_destinatario)).' ('.$dia($s->fecha_destinatario).')';
     };
-    $estado = fn ($s) => $s->estado === 'cancelada' && ($s->deshecha ?? false) ? ['Deshecho', 'badge-secondary'] : (\App\Services\CambioTurnoService::ESTADOS[$s->estado] ?? [$s->estado, 'badge-secondary']);
+    $deshecha = fn ($s) => $s->estado === 'cancelada' && ($s->deshecha ?? false);
 @endphp
 
 @section('content')
 <div class="container">
-    <div class="d-flex justify-content-between mb-4 page-actions" style="align-items:center;gap:1rem;flex-wrap:wrap">
-        <div>
-            <h1 style="margin:0">{{ $historial ? 'Historial de cambios de turno' : 'Cambios de turno' }}</h1>
-            @if ($pendientes->count())
-                <p class="text-muted" style="margin:0.35rem 0 0">Tienes <strong>{{ $pendientes->count() }}</strong> cambio(s) pendientes de tu respuesta.</p>
-            @endif
-        </div>
-        <div class="d-flex gap-2" style="flex-wrap:wrap">
-            @unless ($historial)<a href="{{ route('cambios.create') }}" class="btn btn-primary">Nuevo cambio</a>@endunless
-            <a href="{{ route('dashboard') }}" class="btn btn-volver">← Volver</a>
-        </div>
-    </div>
+    <x-cabecera :titulo="$historial ? 'Historial de cambios de turno' : 'Cambios de turno'" :volver="route('dashboard')">
+        @unless ($historial)<a href="{{ route('cambios.create') }}" class="btn btn-primary">Nuevo cambio</a>@endunless
+    </x-cabecera>
 
     @if ($pendientes->count())
-        <div class="card mb-4" style="border-color:#bfdbfe;background:#eff6ff"><div class="card-body">
-            <h2 style="margin:0 0 0.75rem;font-size:1.05rem;color:#1e40af">Pendientes de tu respuesta</h2>
+        <x-aviso tipo="accion" titulo="Acción requerida" class="aviso-arriba">Tienes {{ $pendientes->count() }} cambio(s) pendientes de tu respuesta.</x-aviso>
+        <div class="card mb-4"><div class="card-body">
+            <h2 class="tarjeta-titulo">Pendientes de tu respuesta</h2>
             <table class="table table-stack-mobile">
                 <thead><tr><th>Resumen</th><th>Estado</th><th></th></tr></thead>
                 <tbody>
                 @foreach ($pendientes as $s)
                     <tr>
                         <td data-label="Resumen">{!! $resumen($s) !!}</td>
-                        <td data-label="Estado"><span class="badge {{ $estado($s)[1] }}">{{ $estado($s)[0] }}</span></td>
-                        <td data-label="" style="white-space:nowrap"><a href="{{ route('cambios.show', $s->id) }}" class="btn btn-sm btn-primary">Ver y responder</a></td>
+                        <td data-label="Estado"><x-estado :valor="$deshecha($s) ? 'deshecha' : $s->estado" tipo="cambio" /></td>
+                        <td data-label="" class="nowrap"><a href="{{ route('cambios.show', $s->id) }}" class="btn btn-sm btn-primary">Ver y responder</a></td>
                     </tr>
                 @endforeach
                 </tbody>
@@ -82,8 +81,8 @@
                     <tr>
                         <td data-label="ID">{{ $s->id }}</td>
                         <td data-label="Agentes">{{ $s->num_sol ?: '—' }} {{ $cob ? '←' : '↔' }} {{ $s->num_dest ?: '—' }}@if ($cob) <em>(cobertura)</em>@endif</td>
-                        <td data-label="Fechas">{{ \App\Support\Fechas::conDia($s->fecha_solicitante) }}@unless ($cob) ↔ {{ \App\Support\Fechas::conDia($s->fecha_destinatario) }}@endunless</td>
-                        <td data-label="Estado"><span class="badge {{ $estado($s)[1] }}">{{ $estado($s)[0] }}</span></td>
+                        <td data-label="Fechas">{!! $dia($s->fecha_solicitante) !!}@unless ($cob) ↔ {!! $dia($s->fecha_destinatario) !!}@endunless</td>
+                        <td data-label="Estado"><x-estado :valor="$deshecha($s) ? 'deshecha' : $s->estado" tipo="cambio" /></td>
                         <td data-label=""><a href="{{ route('cambios.show', $s->id) }}" class="btn btn-sm btn-secondary">Ver</a></td>
                     </tr>
                 @empty
@@ -92,15 +91,15 @@
                 </tbody>
             </table>
         @else
-            @if ($pendientes->count())<h2 style="margin:0 0 0.75rem;font-size:1.05rem">Resto de solicitudes</h2>@endif
+            @if ($pendientes->count())<h2 class="tarjeta-titulo">Resto de solicitudes</h2>@endif
             <table class="table table-stack-mobile">
                 <thead><tr><th>Resumen</th><th>Estado</th><th></th></tr></thead>
                 <tbody>
                 @forelse ($lista as $s)
                     <tr>
                         <td data-label="Resumen">{!! $resumen($s) !!}</td>
-                        <td data-label="Estado"><span class="badge {{ $estado($s)[1] }}">{{ $estado($s)[0] }}</span></td>
-                        <td data-label="" style="white-space:nowrap"><a href="{{ route('cambios.show', $s->id) }}" class="btn btn-sm btn-secondary">Ver</a></td>
+                        <td data-label="Estado"><x-estado :valor="$deshecha($s) ? 'deshecha' : $s->estado" tipo="cambio" /></td>
+                        <td data-label="" class="nowrap"><a href="{{ route('cambios.show', $s->id) }}" class="btn btn-sm btn-secondary">Ver</a></td>
                     </tr>
                 @empty
                     <tr><td colspan="3">Sin solicitudes.</td></tr>

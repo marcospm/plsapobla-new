@@ -28,7 +28,7 @@
         <li class="te-paso {{ $pasoActivo === 2 ? 'te-paso-activo' : '' }}">
             <a href="#mi-orden"><span class="te-paso-num">2</span>
                 <span class="te-paso-texto"><strong>Ordena por preferencia</strong>
-                    <small>@if ($lista->isEmpty())Aún no tienes turnos en tu lista @elseif ($nSinOrden){{ $nSinOrden }} sin ordenar de {{ $lista->count() }} @else ✓ {{ $lista->count() }} en tu lista, ordenados @endif</small></span></a>
+                    <small>@if ($lista->isEmpty())Aún no tienes turnos en tu lista @elseif ($nSinOrden){{ $nSinOrden }} sin ordenar de {{ $lista->count() }} @else <x-icono nombre="check" /> {{ $lista->count() }} en tu lista, ordenados @endif</small></span></a>
         </li>
         <li class="te-paso {{ $pasoActivo === 3 ? 'te-paso-activo' : '' }}">
             <a href="{{ $misProximos->isNotEmpty() ? '#te-proximos' : '#mi-orden' }}"><span class="te-paso-num">3</span>
@@ -173,7 +173,7 @@
                                         </div>
                                         <div class="te-orden-enlaces">
                                             <a href="{{ route('turnos-extra.show', 'local-'.$g['rep']) }}">Ver</a>
-                                            <button class="te-enlace-boton" type="submit" formaction="{{ route('turnos-extra.accion', ['local-'.$g['rep'], 'desapuntarse']) }}" formnovalidate onclick="return confirm('¿Quitarte del turno del {{ $nombre }}?')">Quitarme</button>
+                                            <button class="te-enlace-boton" type="submit" formaction="{{ route('turnos-extra.accion', ['local-'.$g['rep'], 'desapuntarse']) }}" formnovalidate data-confirmar="¿Quitarte del turno del {{ $nombre }}?" data-confirmar-peligro>Quitarme</button>
                                         </div>
                                     </div>
                                     <div class="te-orden-flechas">

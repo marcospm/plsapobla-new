@@ -8,7 +8,11 @@ use App\Support\AppState;
 use App\Support\Ausencias;
 use App\Support\Bloqueo;
 use App\Support\ComoUsuario;
+use App\Support\CuadranteMensual;
+use App\Support\CuadranteRepository;
 use App\Support\ErrorNegocio;
+use App\Support\Estados;
+use App\Support\Fechas;
 use App\Support\Reglas;
 use DateTimeImmutable;
 use Illuminate\Support\Collection;
@@ -18,7 +22,7 @@ use Illuminate\Support\Facades\Storage;
 
 /**
  * Cuadrantes (cuadranteService.js + ajusteManualService.js), solo administrador:
- * generar el ciclo 2+4 (Día → Noche → 4 libres) por grupo o para todo el plantel, borrar y ajustar días a mano.
+ * generar el ciclo 2+4 (Día → Tarde → 4 libres) por grupo o para todo el plantel, borrar y ajustar días a mano.
  */
 class CuadranteAdminService
 {
@@ -59,7 +63,7 @@ class CuadranteAdminService
     ];
 
     public const MODOS = [
-        'dia' => ['Día', 'Cambio de turno · 06:00–18:00'], 'noche' => ['Noche', 'Cambio de turno · 18:00–06:00'], 'doble' => ['Día y noche', 'Dos turnos seguidos, sin límite'],
+        'dia' => ['Día', 'Cambio de turno · 06:00–18:00'], 'noche' => ['Tarde', 'Cambio de turno · 18:00–06:00'], 'doble' => ['Día y tarde', 'Dos turnos seguidos, sin límite'],
         'libre' => ['Libre', 'Sin servicio'], 'vacaciones' => ['Vacaciones', 'Marca el día como V'], 'ap' => ['AP', 'Asuntos propios'],
         'compensacion' => ['Compensación', 'Día de compensación'], 'baja' => ['Baja', 'Baja'],
     ];
@@ -101,18 +105,18 @@ class CuadranteAdminService
         return (int) (new DateTimeImmutable($ini))->diff(new DateTimeImmutable($fin))->days + 1;
     }
 
-    /** Letra del día en la posición $i del ciclo empezando en la fase $fase: D, N o L. */
+    /** Letra del día en la posición $i del ciclo empezando en la fase $fase: D, T o L. */
     public static function codigo(int $fase, int $i = 0): string
     {
         [$tipo, $turno] = self::CICLO[((($fase + $i) % 6) + 6) % 6];
 
-        return $tipo === 'trabajo' ? ($turno === 'dia' ? 'D' : 'N') : 'L';
+        return $tipo === 'trabajo' ? ($turno === 'dia' ? 'D' : 'T') : 'L';
     }
 
     /** Nombre del primer día de una fase, tal como se lee en pantalla. */
     public static function nombreFase(int $fase): string
     {
-        return ['Día (06–18)', 'Noche (18–06)', '1.er día libre de 4', '2.º día libre de 4', '3.er día libre de 4', 'Último día libre (al siguiente entra de Día)'][((($fase % 6) + 6) % 6)];
+        return ['Día (06–18)', 'Tarde (18–06)', '1.er día libre de 4', '2.º día libre de 4', '3.er día libre de 4', 'Último día libre (al siguiente entra de Día)'][((($fase % 6) + 6) % 6)];
     }
 
     /**
@@ -190,7 +194,7 @@ class CuadranteAdminService
         $this->quitarRango($pid, $ini, $fin);
         $cid = $this->ausencias->siguienteId('app_cuadrantes', 'cuadrantes');
         DB::table('app_cuadrantes')->insert(['id' => $cid, 'policia_id' => $pid, 'fecha_inicio' => $ini, 'fecha_fin' => $fin, 'orden_turnos' => json_encode(['dia', 'noche']),
-            'orden_turnos_label' => 'Día → Noche (06–18, luego 18–06)', 'fase_offset' => $fase, 'grupo_id' => $grupo, 'turno_fijo' => 'dia', 'creado_en' => now()]);
+            'orden_turnos_label' => 'Día → Tarde (06–18, luego 18–06)', 'fase_offset' => $fase, 'grupo_id' => $grupo, 'turno_fijo' => 'dia', 'creado_en' => now()]);
         $id = $this->ausencias->siguienteId('app_cuadrante_dias', 'cuadranteDias');
         $filas = [];
         $d = new DateTimeImmutable($ini);
@@ -254,7 +258,7 @@ class CuadranteAdminService
             foreach ($grupos as $g) {
                 $fRef = $grupoId !== null && $fase !== null ? ((($fase + (int) (new DateTimeImmutable($ini))->diff(new DateTimeImmutable(self::REFERENCIA))->format('%r%a')) % 6) + 6) % 6 : $g['faseOffset'];
                 $meta[$g['id']] = ['id' => $g['id'], 'miembros' => $g['miembros']->pluck('id')->map(fn ($i) => (int) $i)->all(), 'faseOffset' => $fRef,
-                    'turno' => 'dia_noche', 'ordenKey' => 'dia_noche', 'label' => "Grupo {$g['id']} · Día → Noche · fase {$fRef}"];
+                    'turno' => 'dia_noche', 'ordenKey' => 'dia_noche', 'label' => "Grupo {$g['id']} · Día → Tarde · fase {$fRef}"];
             }
             ksort($meta);
             $pl['meta']['gruposCuadrante'] = array_values($meta);
@@ -501,6 +505,131 @@ class CuadranteAdminService
         });
         $num = Policia::whereKey($pid)->value('numero_interno');
         $this->auditar($u, 'ajuste_restaurar', $pid, (string) $num, "Restaurar ciclo · {$num} · {$f}", "Tipo de cambio: restaurar el ciclo. Agente {$num}, día {$f}. Se quitó el ajuste manual.");
+    }
+
+    /**
+     * Mismo ajuste para varios agentes y/o varios días seguidos. Sigue con el resto si uno falla.
+     *
+     * @param  list<int>  $pids
+     * @return array{hechos: int, errores: list<string>}
+     */
+    public function aplicarVarios(Policia $u, array $pids, string $desde, string $hasta, string $modo, ?string $motivo, bool $sinCupo): array
+    {
+        $this->assertAjustar($u);
+        $desde = self::fecha($desde, 'Fecha de inicio no válida.');
+        $hasta = self::fecha($hasta, 'Fecha de fin no válida.');
+        if ($hasta < $desde) {
+            throw new ErrorNegocio('La fecha de fin no puede ser anterior a la de inicio.');
+        }
+        $pids = array_values(array_unique(array_filter(array_map('intval', $pids))));
+        if (! $pids) {
+            throw new ErrorNegocio('Elige al menos un agente.');
+        }
+        self::filas($modo);
+        $dias = self::dias($desde, $hasta);
+        if ($dias > 62 || $dias * count($pids) > 400) {
+            throw new ErrorNegocio('Demasiados días a la vez: como mucho 62 días y 400 días-agente. Hazlo por tramos.');
+        }
+        $hechos = 0;
+        $errores = [];
+        foreach ($pids as $pid) {
+            for ($d = new DateTimeImmutable($desde); $d->format('Y-m-d') <= $hasta; $d = $d->modify('+1 day')) {
+                try {
+                    $this->aplicarAjuste($u, $pid, $d->format('Y-m-d'), $modo, $motivo, $sinCupo);
+                    $hechos++;
+                } catch (ErrorNegocio $e) {
+                    $errores[] = 'Nº '.(Policia::whereKey($pid)->value('numero_interno') ?? $pid).' · '.Fechas::corta($d->format('Y-m-d')).': '.$e->getMessage();
+                }
+            }
+        }
+
+        return ['hechos' => $hechos, 'errores' => $errores];
+    }
+
+    /**
+     * Lo que ha pasado con el día de un agente: ajustes a mano (auditoría), solicitudes que lo tocan y turnos extra.
+     *
+     * @return list<array{cuando: string, texto: string, url: ?string}>
+     */
+    public function historialDia(int $pid, string $f): array
+    {
+        $f = self::fecha($f, 'Fecha no válida.');
+        $num = (string) Policia::whereKey($pid)->value('numero_interno');
+        $out = [];
+        $cuando = fn ($v) => $v ? (new DateTimeImmutable((string) $v))->setTimezone(Fechas::tz())->format('d/m/Y H:i') : '';
+        foreach (DB::table('app_auditoria')->where('objetivo_id', $pid)->where(fn ($q) => $q->where('resumen', 'like', "%{$f}%")->orWhere('detalle', 'like', "%{$f}%"))
+            ->where('accion', 'like', 'ajuste%')->orderByDesc('creado_en')->limit(20)->get() as $a) {
+            $out[] = ['orden' => (string) $a->creado_en, 'cuando' => $cuando($a->creado_en), 'texto' => $a->resumen.' (por '.($a->actor_label ?: '—').')', 'url' => null];
+        }
+        $estado = fn ($e) => Estados::etiqueta((string) $e);
+        foreach (['app_solicitudes_ap' => ['AP', 'ap.show'], 'app_solicitudes_compensacion' => ['Compensación', 'compensacion.show']] as $tabla => [$nombre, $ruta]) {
+            foreach (DB::table($tabla)->where('solicitante_id', $pid)->where('fecha', $f)->get() as $s) {
+                $out[] = ['orden' => (string) ($s->creado_en ?? ''), 'cuando' => $cuando($s->creado_en ?? null), 'texto' => "{$nombre}: ".$estado($s->estado), 'url' => route($ruta, $s->id)];
+            }
+        }
+        foreach (['app_solicitudes_baja' => ['Baja', 'bajas.show'], 'app_solicitudes_vacaciones' => ['Vacaciones', 'vacaciones.show']] as $tabla => [$nombre, $ruta]) {
+            foreach (DB::table($tabla)->where('solicitante_id', $pid)->where('fecha_inicio', '<=', $f)->where('fecha_fin', '>=', $f)->get() as $s) {
+                $out[] = ['orden' => (string) ($s->creado_en ?? ''), 'cuando' => $cuando($s->creado_en ?? null),
+                    'texto' => "{$nombre} ".Fechas::corta($s->fecha_inicio).' – '.Fechas::corta($s->fecha_fin).': '.$estado($s->estado), 'url' => route($ruta, $s->id)];
+            }
+        }
+        foreach (DB::table(CambioTurnoService::TABLA)->where(fn ($q) => $q->where('solicitante_id', $pid)->orWhere('destinatario_id', $pid))
+            ->where(fn ($q) => $q->where('fecha_solicitante', $f)->orWhere('fecha_destinatario', $f))->get() as $s) {
+            $out[] = ['orden' => (string) ($s->creado_en ?? ''), 'cuando' => $cuando($s->creado_en ?? null),
+                'texto' => "Cambio de turno #{$s->id}: ".(CambioTurnoService::ESTADOS[$s->estado][0] ?? $s->estado), 'url' => route('cambios.show', $s->id)];
+        }
+        foreach (DB::table(TurnoExtraService::TABLA)->where('policia_asignado_id', $pid)->where('fecha', $f)->get() as $v) {
+            $out[] = ['orden' => (string) ($v->asignado_en ?? ''), 'cuando' => $cuando($v->asignado_en ?? null),
+                'texto' => 'Turno extra asignado ('.CuadranteMensual::labelTurno($v->turno).')', 'url' => route('turnos-extra.show', 'local-'.$v->id)];
+        }
+        usort($out, fn ($a, $b) => strcmp($b['orden'], $a['orden']));
+
+        return array_map(fn ($x) => ['cuando' => $x['cuando'], 'texto' => $x['texto'], 'url' => $x['url']], $out);
+    }
+
+    /**
+     * Para el ajuste de un día: el agente 3 días antes y 3 después, la dotación de ese día y si su turno cuenta ahora.
+     *
+     * @return array{alrededor: list<array{fecha: string, codigo: string, clase: string, elegido: bool}>, dotacion: array<string, array{disponibles: int, minimo: int, programado: bool}>, cuenta: array<string, bool>}
+     */
+    public function contextoAjuste(int $pid, string $f): array
+    {
+        $f = self::fecha($f, 'Fecha no válida.');
+        $base = new DateTimeImmutable($f);
+        $ini = $base->modify('-3 days')->format('Y-m-d');
+        $fin = $base->modify('+3 days')->format('Y-m-d');
+        $repo = app(CuadranteRepository::class);
+        $celdas = [];
+        $dotacion = [];
+        $cuenta = ['dia' => false, 'noche' => false];
+        foreach (array_unique([substr($ini, 0, 7), substr($f, 0, 7), substr($fin, 0, 7)]) as $ym) {
+            $vista = $repo->vistaMensual((int) substr($ym, 0, 4), (int) substr($ym, 5, 2), Fechas::hoy());
+            $fila = collect($vista['filas'])->firstWhere('policiaId', $pid);
+            foreach ($vista['columnas'] as $col) {
+                if ($col['fecha'] < $ini || $col['fecha'] > $fin) {
+                    continue;
+                }
+                $c = $fila['celdas'][$col['day']] ?? null;
+                $celdas[$col['fecha']] = ['fecha' => $col['fecha'], 'codigo' => $c['codigo'] ?? '—', 'clase' => $c['clase'] ?? 'celda-vacia', 'elegido' => $col['fecha'] === $f];
+                if ($col['fecha'] === $f) {
+                    foreach (['dia', 'noche'] as $t) {
+                        $tot = $col['dotacion']['totales'][$t] ?? null;
+                        $dotacion[$t] = ['disponibles' => (int) ($tot['disponibles'] ?? 0), 'minimo' => (int) ($tot['minimo'] ?? $this->reglas()->dotacionMinima()), 'programado' => $tot !== null];
+                        $trabaja = $this->diasDe($pid, $f)->contains(fn ($d) => $d->tipo === 'trabajo' && CuadranteMensual::normalizar($d->turno) === $t);
+                        $ausente = collect($tot['ausentes'] ?? [])->contains(fn ($a) => (int) $a['policiaId'] === $pid);
+                        $cuenta[$t] = $trabaja && ! $ausente && ($c['codigo'] ?? '') !== 'PT';
+                    }
+                }
+            }
+        }
+        ksort($celdas);
+
+        return ['alrededor' => array_values($celdas), 'dotacion' => $dotacion, 'cuenta' => $cuenta];
+    }
+
+    private function reglas(): Reglas
+    {
+        return app(Reglas::class);
     }
 
     /** Resumen por agente para la pantalla de cuadrantes. */

@@ -189,6 +189,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/mi-orden', 'guardarOrden')->middleware('throttle:60,1')->name('guardarOrden');
         Route::get('/reparto', 'reparto')->name('reparto');
         Route::post('/reparto', 'repartoAsignar')->middleware('throttle:120,1')->name('repartoAsignar');
+        Route::post('/reparto/completo', 'repartoCompleto')->middleware('throttle:20,1')->name('repartoCompleto');
         Route::post('/', 'store')->middleware('throttle:20,1')->name('store');
         Route::get('/{ref}', 'show')->where('ref', '(local|mun)-\d+')->name('show');
         Route::get('/{ref}/editar', 'edit')->where('ref', '(local|mun)-\d+')->name('edit');
@@ -312,6 +313,8 @@ Route::middleware('auth')->group(function () {
         Route::get('/', 'ajuste')->name('ajuste');
         Route::post('/', 'aplicarAjuste')->name('aplicarAjuste');
         Route::post('/quitar', 'quitarAjuste')->name('quitarAjuste');
+        Route::post('/varios', 'aplicarVarios')->name('aplicarVarios');
+        Route::get('/historial', 'historial')->name('historial');
         Route::post('/tutor/{periodo}/quitar', 'quitarTutor')->whereNumber('periodo')->name('quitarTutor');
     });
 

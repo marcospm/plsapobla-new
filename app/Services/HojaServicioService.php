@@ -68,7 +68,7 @@ class HojaServicioService
     public function crear(Policia $u, string $f, string $turno): int
     {
         if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $f) || ! in_array($turno, ['dia', 'noche'], true)) {
-            throw new ErrorNegocio('Indica fecha y turno (día o noche).');
+            throw new ErrorNegocio('Indica fecha y turno (día o tarde).');
         }
 
         return ComoUsuario::autorizado($u, function () use ($u, $f, $turno) {

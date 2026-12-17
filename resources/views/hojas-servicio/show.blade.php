@@ -177,7 +177,7 @@
         <form method="POST" action="{{ route('hojas-servicio.agentes', $h->id) }}" id="form-agentes" class="no-print">@csrf<input type="hidden" name="accion" id="agentes-accion" value="anadir"></form>
     @endif
     @if ($puedeEliminar)
-        <form method="POST" action="{{ route('hojas-servicio.destroy', $h->id) }}" class="mt-4 no-print" onsubmit="return confirm('¿Eliminar esta hoja de servicio? Esta acción no se puede deshacer.')">
+        <form method="POST" action="{{ route('hojas-servicio.destroy', $h->id) }}" class="mt-4 no-print" data-confirmar="¿Eliminar esta hoja de servicio? Esta acción no se puede deshacer." data-confirmar-peligro>
             @csrf<button @class(['btn btn-danger btn-sm', 'con-escudo' => (int) $h->creado_por_id !== (int) auth()->id()])>Eliminar hoja</button>
         </form>
     @endif

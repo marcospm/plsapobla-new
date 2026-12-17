@@ -77,10 +77,10 @@ class ProlongacionService
     {
         $n = CuadranteMensual::normalizar(trim((string) $t));
         if (! $n) {
-            throw new ErrorNegocio('Debes indicar el turno que se prolonga (día o noche).');
+            throw new ErrorNegocio('Debes indicar el turno que se prolonga (día o tarde).');
         }
         if (! in_array($n, ['dia', 'noche', 'extra'], true)) {
-            throw new ErrorNegocio('Indica un turno de trabajo válido (día o noche).');
+            throw new ErrorNegocio('Indica un turno de trabajo válido (día o tarde).');
         }
 
         return $n;

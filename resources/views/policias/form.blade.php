@@ -63,7 +63,7 @@
                 <p class="form-help">Responsable de equipo: quien aprueba las solicitudes de este agente (puede ser cualquier policía).</p></div>
             <div class="form-group"><label class="form-label" for="pol-grupo">Grupo de cuadrante</label>
                 <input class="form-control" type="number" min="1" max="99" step="1" name="grupo" id="pol-grupo" placeholder="ej. 1" value="{{ $v('grupo') }}">
-                <p class="form-help" id="pol-grupo-help">Los agentes del mismo grupo coinciden en el ciclo (misma fase y turno día/noche). El Subinspector no entra en grupos.</p></div>
+                <p class="form-help" id="pol-grupo-help">Los agentes del mismo grupo coinciden en el ciclo (misma fase y turno día/tarde). El Subinspector no entra en grupos.</p></div>
             <div class="form-group"><label class="form-label" for="f-ant">Fecha antigüedad</label><input class="form-control" type="date" id="f-ant" name="fecha_antiguedad" value="{{ substr((string) $v('fecha_antiguedad'), 0, 10) }}"></div>
             <div class="form-group"><label><input type="hidden" name="en_practicas" value="0"><input type="checkbox" name="en_practicas" value="1" @checked((bool) $v('en_practicas', false))> En prácticas</label>
                 <p class="form-help">Si empatan las horas extra, la antigüedad y el número de agente, tiene prioridad quien no está en prácticas.</p></div>
@@ -127,7 +127,7 @@
                 <tbody>
                 @forelse ($tutor as $t)
                     <tr><td data-label="Desde">{{ \App\Support\Fechas::corta($t->fecha_inicio) }}</td><td data-label="Hasta">{{ \App\Support\Fechas::corta($t->fecha_fin) }}</td><td data-label="Horas">{{ $t->hora_inicio }}–{{ $t->hora_fin }}</td>
-                        <td data-label=""><form method="POST" action="{{ route('policias.tutorQuitar', [$p->id, $t->id]) }}">@csrf<button class="btn btn-sm btn-secondary" type="submit" onclick="return confirm('¿Quitar este periodo? Los turnos extra ya publicados siguen activos.')">Quitar</button></form></td></tr>
+                        <td data-label=""><form method="POST" action="{{ route('policias.tutorQuitar', [$p->id, $t->id]) }}">@csrf<button class="btn btn-sm btn-secondary" type="submit" data-confirmar="¿Quitar este periodo? Los turnos extra ya publicados siguen activos." data-confirmar-peligro>Quitar</button></form></td></tr>
                 @empty
                     <tr><td colspan="4">Sin periodos.</td></tr>
                 @endforelse
@@ -158,6 +158,19 @@
                 <button class="btn btn-secondary" type="submit">{{ $tieneAcceso ? 'Cambiar contraseña' : 'Crear acceso' }}</button>
             </form>
         </div></div>
+
+        @if ((int) $p->id !== (int) auth()->id())
+            <details class="zona-peligro" id="zona-peligro">
+                <summary>Zona peligrosa</summary>
+                <div class="zona-peligro-cuerpo">
+                    <p class="text-muted">Eliminar marca a Nº {{ $p->numero_interno ?: $p->username }} como eliminado: deja de poder entrar y sale de las listas y del cuadrante. Su historial se conserva.</p>
+                    <form method="POST" action="{{ route('policias.destroy', $p->id) }}" data-confirmar="¿Eliminar a Nº {{ $p->numero_interno ?: $p->username }}? Deja de poder entrar y sale de las listas." data-confirmar-boton="Eliminar" data-confirmar-peligro>
+                        @csrf
+                        <button class="btn btn-danger" type="submit">Eliminar usuario</button>
+                    </form>
+                </div>
+            </details>
+        @endif
     @endif
 </div>
 @endsection
@@ -170,7 +183,7 @@
     var c = document.getElementById('pol-cat'), g = document.getElementById('pol-grupo'), gh = document.getElementById('pol-grupo-help');
     function cat() {
         var sub = c.value === 'Subinspector'; g.disabled = sub; if (sub) g.value = '';
-        gh.textContent = sub ? 'El Subinspector no pertenece a ningún grupo: va por libre.' : 'Los agentes del mismo grupo coinciden en el ciclo (misma fase y turno día/noche). El Subinspector no entra en grupos.';
+        gh.textContent = sub ? 'El Subinspector no pertenece a ningún grupo: va por libre.' : 'Los agentes del mismo grupo coinciden en el ciclo (misma fase y turno día/tarde). El Subinspector no entra en grupos.';
     }
     c.addEventListener('change', cat); cat();
     // Roles: Usuario siempre; tutor muestra sus periodos

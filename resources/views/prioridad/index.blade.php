@@ -7,23 +7,16 @@
 @section('content')
 <div class="container">
 <div class="prioridad-extra-page">
-    <div class="d-flex justify-content-between mb-4 page-actions">
-        <div>
-            <h1>Prioridad horas extra</h1>
-            <p class="text-muted">Orden de la plantilla para asignar turnos extra (Art. 12). Se calcula <strong>año a año</strong> (1 ene – 31 dic): al empezar un año nuevo, todos parten de <strong>0 h</strong>.</p>
-        </div>
-        <div class="d-flex gap-2" style="flex-wrap:wrap">
-            <a href="{{ route('turnos-extra.index') }}" class="btn btn-secondary">Turnos extra</a>
-            <a href="{{ route('dashboard') }}" class="btn btn-volver">← Volver</a>
-        </div>
-    </div>
-
-    <div class="alert alert-info prio-regla-box" role="note">
-        <strong>Cómo se ordena ({{ $anio }}):</strong> primero quien tiene <strong>menos horas de cobertura en este año natural</strong> (turnos extra, otro municipio, prolongaciones y turnos específicos).
-        Si empatan, gana quien tiene <strong>más antigüedad</strong>. Si la fecha de antigüedad coincide, va antes el <strong>número de agente más bajo</strong>. Si aún empatan, quien <strong>no está en prácticas</strong>.
-        El contador <strong>se reinicia a 0 cada 1 de enero</strong> (p. ej. en 2027 todos empiezan de cero; no se arrastran horas de {{ $anio === $actual ? $anio - 1 : 'años anteriores' }}).
-        El <strong>administrador</strong> y la categoría <strong>subinspector</strong> no cuentan en este ranking.
-    </div>
+    <x-cabecera titulo="Prioridad horas extra" ayuda="Orden de la plantilla para asignar turnos extra (Art. 12): primero quien tiene menos horas este año. Cada 1 de enero todos vuelven a 0 h." :volver="route('dashboard')">
+        <a href="{{ route('turnos-extra.index') }}" class="btn btn-secondary">Turnos extra</a>
+        <a href="{{ route('prioridad.index', array_filter(['anio' => $anio, 'cat' => $cat !== 'all' ? $cat : null, 'q' => $texto]) + ['formato' => 'csv']) }}" class="btn btn-secondary">Descargar CSV</a>
+        <x-slot:mas>
+            <strong>Cómo se ordena ({{ $anio }}):</strong> primero quien tiene <strong>menos horas de cobertura en este año natural</strong> (turnos extra, otro municipio, prolongaciones y turnos específicos).
+            Si empatan, gana quien tiene <strong>más antigüedad</strong>. Si la fecha de antigüedad coincide, va antes el <strong>número de agente más bajo</strong>. Si aún empatan, quien <strong>no está en prácticas</strong>.
+            El contador <strong>se reinicia a 0 cada 1 de enero</strong> (no se arrastran horas de {{ $anio === $actual ? $anio - 1 : 'años anteriores' }}).
+            El <strong>administrador</strong> y la categoría <strong>subinspector</strong> no cuentan en este ranking.
+        </x-slot:mas>
+    </x-cabecera>
 
     <div class="balance-own-panel" aria-label="Tu posición">
         <div class="balance-own-head">

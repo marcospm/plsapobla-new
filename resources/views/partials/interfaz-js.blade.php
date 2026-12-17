@@ -1,0 +1,144 @@
+{{--
+    Comportamiento común de la interfaz:
+    1) Confirmaciones con un diálogo propio (Aceptar / Cancelar) en lugar del confirm() del navegador.
+       En un botón, enlace o formulario: data-confirmar="¿Pregunta?" · data-confirmar-boton="Aprobar" · data-confirmar-peligro (botón rojo).
+    2) Los errores de un campo concreto salen también junto a ese campo.
+--}}
+<dialog class="dlg-confirmar" id="dlg-confirmar" aria-labelledby="dlg-confirmar-titulo" aria-describedby="dlg-confirmar-texto">
+    <form method="dialog">
+        <div class="dlg-confirmar-cuerpo">
+            <h2 class="dlg-confirmar-titulo" id="dlg-confirmar-titulo">Confirmar</h2>
+            <p class="dlg-confirmar-texto" id="dlg-confirmar-texto"></p>
+        </div>
+        <div class="dlg-confirmar-pie">
+            <button type="submit" value="cancelar" class="btn btn-volver" id="dlg-confirmar-no">Cancelar</button>
+            <button type="submit" value="aceptar" class="btn btn-primary" id="dlg-confirmar-si">Aceptar</button>
+        </div>
+    </form>
+</dialog>
+<script>
+(function () {
+    var dlg = document.getElementById('dlg-confirmar');
+    var texto = document.getElementById('dlg-confirmar-texto');
+    var si = document.getElementById('dlg-confirmar-si');
+    var no = document.getElementById('dlg-confirmar-no');
+    var alAceptar = null;
+
+    /** Abre el diálogo; si el navegador no tiene <dialog>, usa el confirm() de siempre. */
+    function preguntar(origen, accion) {
+        var pregunta = origen.getAttribute('data-confirmar') || '¿Seguro?';
+        if (!dlg || typeof dlg.showModal !== 'function') {
+            if (window.confirm(pregunta)) { accion(); }
+            return;
+        }
+        texto.textContent = pregunta;
+        si.textContent = origen.getAttribute('data-confirmar-boton') || 'Aceptar';
+        var peligro = origen.hasAttribute('data-confirmar-peligro');
+        si.className = 'btn ' + (peligro ? 'btn-danger' : 'btn-primary');
+        alAceptar = accion;
+        dlg.returnValue = '';
+        dlg.showModal();
+        (peligro ? no : si).focus();
+    }
+    /**
+     * Para los scripts de cada pantalla: confirmarDialogo('¿Pregunta?', { boton: 'Publicar', peligro: false }).then(function (si) { … }).
+     */
+    window.confirmarDialogo = function (pregunta, opciones) {
+        opciones = opciones || {};
+        var origen = document.createElement('span');
+        origen.setAttribute('data-confirmar', pregunta);
+        if (opciones.boton) { origen.setAttribute('data-confirmar-boton', opciones.boton); }
+        if (opciones.peligro) { origen.setAttribute('data-confirmar-peligro', ''); }
+        return new Promise(function (resolver) {
+            var respondido = false;
+            preguntar(origen, function () { respondido = true; resolver(true); });
+            if (dlg && typeof dlg.showModal === 'function') {
+                dlg.addEventListener('close', function () { setTimeout(function () { if (!respondido) { resolver(false); } }, 0); }, { once: true });
+            } else if (!respondido) {
+                resolver(false);
+            }
+        });
+    };
+
+    /** Envía un formulario después de confirmar, sin volver a preguntar (para scripts con su propia validación). */
+    window.enviarConfirmado = function (form, submitter) {
+        form.dataset.confirmado = '1';
+        if (submitter) { submitter.dataset.confirmado = '1'; }
+        if (typeof form.requestSubmit === 'function') { form.requestSubmit(submitter || undefined); } else { form.submit(); }
+        if (submitter) { setTimeout(function () { delete submitter.dataset.confirmado; }, 0); }
+    };
+
+    if (dlg) {
+        dlg.addEventListener('close', function () {
+            var hacer = alAceptar;
+            alAceptar = null;
+            if (dlg.returnValue === 'aceptar' && hacer) { hacer(); }
+        });
+    }
+
+    // Botones y enlaces con data-confirmar.
+    document.addEventListener('click', function (e) {
+        var el = e.target.closest('[data-confirmar]');
+        if (!el || el.tagName === 'FORM' || el.dataset.confirmado === '1') { return; }
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        preguntar(el, function () {
+            if (el.tagName === 'A') { window.location.href = el.href; return; }
+            var form = el.form || el.closest('form');
+            if (!form) { return; }
+            el.dataset.confirmado = '1';
+            if (typeof form.requestSubmit === 'function') { form.requestSubmit(el.type === 'submit' ? el : undefined); } else { form.submit(); }
+            setTimeout(function () { delete el.dataset.confirmado; }, 0);
+        });
+    }, true);
+
+    // Formularios con data-confirmar (se pregunta al enviarlos, con cualquier botón).
+    document.addEventListener('submit', function (e) {
+        var form = e.target;
+        if (!form.hasAttribute || !form.hasAttribute('data-confirmar')) { return; }
+        if (form.dataset.confirmado === '1') { delete form.dataset.confirmado; return; }
+        var boton = e.submitter && e.submitter.dataset.confirmado === '1';
+        if (boton) { return; }
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        var submitter = e.submitter;
+        preguntar(form, function () {
+            form.dataset.confirmado = '1';
+            if (typeof form.requestSubmit === 'function') { form.requestSubmit(submitter || undefined); } else { form.submit(); }
+        });
+    }, true);
+
+    // Motivos de rechazo ya escritos: rellenan el campo «motivo» del mismo formulario (se puede retocar).
+    document.addEventListener('click', function (e) {
+        var b = e.target.closest('.motivo-rapido');
+        if (!b) { return; }
+        var form = b.closest('form');
+        var campo = form && form.querySelector('[name="motivo"]');
+        if (!campo) { return; }
+        campo.value = b.getAttribute('data-texto');
+        campo.focus();
+    });
+
+    // Errores junto a su campo.
+    var errores = @json($errors->getMessages());
+    var generales = ['solicitud', 'msg', 'error', 'general', 'plazo', 'turnos'];
+    Object.keys(errores || {}).forEach(function (clave) {
+        if (generales.indexOf(clave) >= 0) { return; }
+        var partes = clave.split('.');
+        var nombre = partes[0] + partes.slice(1).map(function (p) { return '[' + p + ']'; }).join('');
+        var campo = document.querySelector('[name="' + nombre + '"]') || document.querySelector('[name="' + partes[0] + '[]"]');
+        if (!campo || campo.type === 'hidden') { return; }
+        campo.classList.add('is-invalid');
+        campo.setAttribute('aria-invalid', 'true');
+        var msg = document.createElement('span');
+        msg.className = 'campo-error';
+        msg.id = 'error-' + nombre.replace(/[^\w-]/g, '-');
+        msg.textContent = errores[clave][0];
+        var ancla = (campo.type === 'checkbox' || campo.type === 'radio') && campo.closest('label') ? campo.closest('label') : campo;
+        ancla.insertAdjacentElement('afterend', msg);
+        campo.setAttribute('aria-describedby', ((campo.getAttribute('aria-describedby') || '') + ' ' + msg.id).trim());
+    });
+    var primero = document.querySelector('.is-invalid');
+    if (primero) { try { primero.focus({ preventScroll: false }); } catch (err) {} }
+})();
+</script>

@@ -394,7 +394,7 @@ class DiaADiaTest extends E2ETestCase
         $this->rechazado(self::AGENTE, "/cambios/{$c4->id}/cancelar"); // sin aceptar aún: el compañero lo rechaza, no lo cancela
         $this->ok(self::AGENTE_G2, "/cambios/{$c4->id}/cancelar");
         $this->puedeVer(self::AGENTE, "/cambios/{$c4->id}")->assertSee('Cancelado por Nº 106', false)->assertSee('no se llegó a aplicar')
-            ->assertSee('text-decoration:line-through', false)->assertDontSee('(en curso)');
+            ->assertSee('class="paso-cancelado"', false)->assertDontSee('(en curso)');
     }
 
     public function test_08d_un_turno_extra_no_se_usa_para_un_cambio_de_turno(): void

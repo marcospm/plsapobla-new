@@ -184,7 +184,7 @@ class CuadranteRepository
 
     /**
      * Servicio extraordinario (esServicioExtraordinario del original): el día o la noche que el agente
-     * hace porque cubre una plaza de turno extra se marca «D*» / «N*».
+     * hace porque cubre una plaza de turno extra se marca «D*» / «T*».
      */
     private function marcarServiciosExtra(array &$vista, string $ini, string $fin): void
     {
@@ -212,7 +212,7 @@ class CuadranteRepository
 
                     continue;
                 }
-                $turno = $c['codigo'] === 'D' ? 'dia' : ($c['codigo'] === 'N' ? 'noche' : null);
+                $turno = $c['codigo'] === 'D' ? 'dia' : ($c['codigo'] === CuadranteMensual::codigo('noche') ? 'noche' : null);
                 if ($turno && isset($turnos[$turno])) {
                     $c['codigo'] .= '*';
                     $c['title'] = ($c['title'] ?? '').' (servicio extraordinario)';
@@ -224,7 +224,7 @@ class CuadranteRepository
     }
 
     /**
-     * Día o Noche con cuadrante programado y menos policías de servicio que el mínimo de Configuraciones (3 por defecto).
+     * Día o Tarde con cuadrante programado y menos policías de servicio que el mínimo de Configuraciones (3 por defecto).
      * No cuentan AP, vacaciones, baja, compensación ni policía tutor.
      */
     private function marcarDotacion(array &$vista, array $dias, array $ausencias, string $ini, string $fin): void
@@ -298,18 +298,22 @@ class CuadranteRepository
         $minimo = app(Reglas::class)->dotacionMinima();
         foreach ($vista['columnas'] as &$col) {
             $partes = [];
-            foreach (['dia' => 'Día', 'noche' => 'Noche'] as $turno => $label) {
+            $totales = [];
+            foreach (['dia' => 'Día', 'noche' => 'Tarde'] as $turno => $label) {
                 $info = $conteo[$col['fecha']][$turno] ?? null;
                 if (! $info || ($info['programado'] ?? 0) < 1) {
                     continue;
                 }
                 $disponibles = $info['disponibles'] ?? 0;
+                $totales[$turno] = ['disponibles' => $disponibles, 'programado' => $info['programado'], 'minimo' => $minimo, 'ausentes' => $info['ausentes'] ?? []];
                 if ($disponibles < $minimo) {
                     $partes[] = ['turno' => $turno, 'label' => $label, 'disponibles' => $disponibles, 'minimo' => $minimo, 'ausentes' => $info['ausentes'] ?? []];
                 }
             }
             $col['dotacion'] = [
                 'partes' => $partes,
+                // Recuento de cada turno con cuadrante (para la fila de totales y el panel de Inicio).
+                'totales' => $totales,
                 'texto' => implode(' · ', array_map(fn ($p) => "{$p['label']}: {$p['disponibles']} policías (mínimo {$p['minimo']})", $partes)),
             ];
         }

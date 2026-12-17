@@ -6,6 +6,9 @@
     $uid = (int) $user->id;
     $hayGrupo = collect($vista['filas'])->contains(fn ($f) => $f['grupoId'] !== null);
     $ultimoGrupo = false;
+    // Quien gestiona: al tocar una celda se abre un panel con lo que puede hacer en ese día.
+    $conPanel = $puedeAjustar || $puedeCrearExtra || $puedeBaja;
+    $conTotales = $puedeAjustar || $puedeCrearExtra;
 @endphp
 
 @section('content')
@@ -79,7 +82,7 @@
                                 @if (! preg_match('/\bcelda-(libre|vacia|vacaciones|baja|ap|compensacion)\b/', $celda['clase'])) data-trabaja="1" @endif
                                 class="col-celda {{ $celda['clase'] }}{{ count($celda['partes'] ?? []) > 1 ? ' is-combo' : '' }}{{ ! empty($celda['manual']) ? ' celda-ajuste-manual' : '' }}"
                                 @if ($estilo = \App\Support\CuadranteMensual::estiloCombo($celda)) style="{{ $estilo }}" @endif
-                                title="{{ $celda['title'] }}">@if ($puedeAjustar)<a href="{{ route('cuadrantes.ajuste', ['policia' => $fila['policiaId'], 'fecha' => $col['fecha']]) }}" style="color:inherit;text-decoration:none;display:block">{{ $celda['codigo'] }}</a>@else{{ $celda['codigo'] }}@endif</td>
+                                title="{{ $celda['title'] }}">@if ($conPanel)<a href="{{ $puedeAjustar ? route('cuadrantes.ajuste', ['policia' => $fila['policiaId'], 'fecha' => $col['fecha']]) : '#' }}" class="celda-enlace js-celda" data-policia="{{ $fila['policiaId'] }}" data-numero="{{ $fila['numeroInterno'] }}" data-fecha="{{ $col['fecha'] }}" data-codigo="{{ $celda['codigo'] }}" data-detalle="{{ trim($celda['title'] ?? '') }}">{{ $celda['codigo'] }}</a>@else{{ $celda['codigo'] }}@endif</td>
                         @endif
                     @endforeach
                 </tr>
@@ -106,10 +109,50 @@
                 @endforeach
             @endif
             </tbody>
+            @if ($conTotales && count($vista['filas']))
+                <tfoot class="cuadrante-totales">
+                @foreach (['dia', 'noche'] as $turnoTotal)
+                    <tr>
+                        <th class="col-agente" scope="row" title="Policías de servicio en el turno de {{ \App\Support\CuadranteMensual::labelTurno($turnoTotal) }} frente al mínimo">{{ \App\Support\CuadranteMensual::codigo($turnoTotal) }} de servicio</th>
+                        @foreach ($vista['columnas'] as $col)
+                            @php $tot = $col['dotacion']['totales'][$turnoTotal] ?? null; @endphp
+                            @if (! $tot)
+                                <td data-day="{{ $col['day'] }}" class="total-sin" title="Nadie programado en este turno">—</td>
+                            @else
+                                @php $estadoTot = \App\Services\PanelInicioService::estado($tot['disponibles'], $tot['minimo']); @endphp
+                                <td data-day="{{ $col['day'] }}" class="total-{{ $estadoTot }}" title="{{ \App\Support\CuadranteMensual::labelTurno($turnoTotal) }}: {{ $tot['disponibles'] }} de servicio (mínimo {{ $tot['minimo'] }})">
+                                    @if ($estadoTot === 'bajo' && $puedeCrearExtra)<a href="{{ route('turnos-extra.index', ['crearFecha' => $col['fecha'], 'crearTurno' => $turnoTotal]) }}" title="Crear turno extra">{{ $tot['disponibles'] }}/{{ $tot['minimo'] }}</a>@else{{ $tot['disponibles'] }}/{{ $tot['minimo'] }}@endif
+                                </td>
+                            @endif
+                        @endforeach
+                    </tr>
+                @endforeach
+                </tfoot>
+            @endif
         </table>
     </div>
 
     @include('partials.leyenda', ['clase' => 'no-print', 'conCap' => count($vista['caps']) > 0, 'dotacion' => true, 'puedeCrearExtra' => $puedeCrearExtra])
+
+    @if ($conPanel)
+        <dialog class="panel-celda" id="panel-celda" aria-labelledby="panel-celda-titulo">
+            <div class="panel-celda-cab">
+                <div><h2 id="panel-celda-titulo"></h2><p class="text-muted texto-peq m-0" id="panel-celda-detalle"></p></div>
+                <button type="button" class="panel-celda-cerrar" id="panel-celda-cerrar" aria-label="Cerrar">×</button>
+            </div>
+            <div class="panel-celda-cuerpo">
+                <div class="panel-celda-acciones">
+                    @if ($puedeAjustar)<a class="btn btn-primary" id="pc-ajustar" href="#">Ajustar este día</a>@endif
+                    @if ($puedeBaja)<a class="btn btn-secondary" id="pc-baja" href="#">Registrar baja</a>@endif
+                    @if ($puedeCrearExtra)<a class="btn btn-secondary" id="pc-extra" href="#">Crear turno extra</a>@endif
+                </div>
+                @if ($puedeAjustar)
+                    <h3 class="tarjeta-titulo">Historial de este día</h3>
+                    <ul class="panel-celda-historial" id="pc-historial"></ul>
+                @endif
+            </div>
+        </dialog>
+    @endif
 </div>
 </div>
 @endsection
@@ -152,6 +195,45 @@
     var inicial = pedido ? tabla.querySelector('.dia-toggle-btn[data-day="' + Number(pedido) + '"]')
         : (hoy && window.matchMedia('(max-width: 767px)').matches ? hoy.querySelector('.dia-toggle-btn') : null);
     if (inicial) inicial.click();
+})();
+
+// Panel de una celda: ajustar, registrar baja, crear turno extra y ver lo que ha pasado ese día.
+(function () {
+    var panel = document.getElementById('panel-celda');
+    if (!panel || typeof panel.showModal !== 'function') return; // sin <dialog>, el enlace lleva al ajuste como siempre
+    var urls = {
+        ajuste: @json(route('cuadrantes.ajuste')),
+        baja: @json(route('bajas.create')),
+        extra: @json(route('turnos-extra.index')),
+        historial: @json(route('cuadrantes.historial'))
+    };
+    var fechaLarga = function (f) { var p = f.split('-'); return p[2] + '/' + p[1] + '/' + p[0]; };
+    function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
+    document.getElementById('panel-celda-cerrar').addEventListener('click', function () { panel.close(); });
+    panel.addEventListener('click', function (e) { if (e.target === panel) panel.close(); });
+    document.querySelectorAll('.js-celda').forEach(function (a) {
+        a.addEventListener('click', function (e) {
+            e.preventDefault();
+            var pid = a.getAttribute('data-policia'), f = a.getAttribute('data-fecha'), cod = a.getAttribute('data-codigo');
+            document.getElementById('panel-celda-titulo').textContent = 'Nº ' + a.getAttribute('data-numero') + ' · ' + fechaLarga(f) + ' · ' + cod;
+            document.getElementById('panel-celda-detalle').textContent = a.getAttribute('data-detalle') || '';
+            var q = '?policia=' + encodeURIComponent(pid) + '&fecha=' + encodeURIComponent(f);
+            var aj = document.getElementById('pc-ajustar'); if (aj) aj.href = urls.ajuste + q;
+            var bj = document.getElementById('pc-baja'); if (bj) bj.href = urls.baja + '?policia=' + encodeURIComponent(pid) + '&fecha=' + encodeURIComponent(f);
+            var turno = /^D/.test(cod) ? 'dia' : (/^T/.test(cod) ? 'noche' : '');
+            var ex = document.getElementById('pc-extra'); if (ex) ex.href = urls.extra + '?crearFecha=' + encodeURIComponent(f) + (turno ? '&crearTurno=' + turno : '') + '#card-publicar-extra';
+            var lista = document.getElementById('pc-historial');
+            if (lista) {
+                lista.innerHTML = '<li class="text-muted">Cargando…</li>';
+                fetch(urls.historial + q, { headers: { 'Accept': 'application/json' } }).then(function (r) { return r.json(); }).then(function (d) {
+                    lista.innerHTML = d.items && d.items.length ? d.items.map(function (h) {
+                        return '<li><span class="text-muted">' + esc(h.cuando) + '</span> · ' + (h.url ? '<a href="' + esc(h.url) + '">' + esc(h.texto) + '</a>' : esc(h.texto)) + '</li>';
+                    }).join('') : '<li class="text-muted">Sin ajustes ni solicitudes para este día.</li>';
+                }).catch(function () { lista.innerHTML = '<li class="text-muted">No se ha podido cargar el historial.</li>'; });
+            }
+            panel.showModal();
+        });
+    });
 })();
 </script>
 @endpush

@@ -6,6 +6,7 @@ use App\Models\Policia;
 use App\Services\AusenciaService;
 use App\Support\Ausencias;
 use App\Support\CuadranteMensual;
+use App\Support\Deshacer;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
 use App\Support\Reglas;
@@ -196,7 +197,14 @@ abstract class AusenciaController extends Controller
 
     public function aprobar(Request $request, int $id)
     {
-        return $this->accion(fn () => $this->servicio()->aprobar($request->user(), $id), $id, $this->cfg()['aprobada']);
+        $respuesta = $this->accion(fn () => $this->servicio()->aprobar($request->user(), $id), $id, $this->cfg()['aprobada']);
+        $s = $this->servicio()->find($id);
+        if ($s && $s->estado === 'aprobada' && $this->servicio()->puedeCancelar($s, $request->user())) {
+            $respuesta->with('deshacer', Deshacer::datos(route($this->cfg()['ruta'].'.cancelar', $id), ['motivo' => Deshacer::MOTIVO],
+                '¿Deshacer la aprobación? La solicitud quedará cancelada y el cuadrante volverá a como estaba. Se avisará al agente.'));
+        }
+
+        return $respuesta;
     }
 
     public function rechazar(Request $request, int $id)

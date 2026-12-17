@@ -313,6 +313,11 @@ class ConfiguracionController extends Controller
         }
         ksort($dias);
         $nuevos['diasEspeciales'] = array_values($dias);
+        // Motivos de rechazo ya escritos: uno por línea (si no viene el campo, se conserva lo guardado).
+        if (array_key_exists('motivos_rechazo', $in)) {
+            $motivos = array_map(fn ($m) => mb_substr(trim($m), 0, 200), preg_split('/\R/u', (string) $in['motivos_rechazo']) ?: []);
+            $nuevos['motivosRechazo'] = array_slice(array_values(array_unique(array_filter($motivos, fn ($m) => $m !== ''))), 0, 20);
+        }
         // Inicio: módulos visibles
         $mods = [];
         foreach (array_keys(AppState::MODULOS) as $id) {

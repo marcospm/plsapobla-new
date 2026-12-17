@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Policia;
 use App\Services\CuadranteAdminService;
 use App\Services\PoliciaTutorService;
+use App\Support\Deshacer;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
 use Illuminate\Http\Request;
@@ -58,6 +59,8 @@ class CuadranteAdminController extends Controller
 
         return view('cuadrantes.ajuste', [
             'p' => $p, 'fecha' => $f, 'dias' => $valida ? $this->svc->diasDe($pid, $f) : collect(), 'aj' => $valida ? $this->svc->ajuste($pid, $f) : null,
+            'contexto' => $valida ? $this->svc->contextoAjuste($pid, $f) : null,
+            'historial' => $valida ? $this->svc->historialDia($pid, $f) : [],
             'cupos' => $valida ? collect(['ap', 'vacaciones', 'compensacion'])->mapWithKeys(fn ($m) => [$m => $this->svc->cupo($p, $f, $m)])->all() : [],
             'esTutor' => PoliciaTutorService::esTutor($p),
             'tutor' => $valida ? DB::table('app_policia_tutor')->where('policia_id', $pid)->where('fecha_inicio', '<=', $f)->where('fecha_fin', '>=', $f)->first() : null,
@@ -88,13 +91,51 @@ class CuadranteAdminController extends Controller
             return $volver->with('status', $msg);
         }
 
+        $habiaAjuste = $this->svc->ajuste((int) $d['policia_id'], $d['fecha']) !== null;
         try {
             $this->svc->aplicarAjuste($request->user(), (int) $d['policia_id'], $d['fecha'], $d['modo'], $d['motivo'] ?? null, $request->boolean('sin_cupo'));
         } catch (ErrorNegocio $e) {
             return $volver->withErrors(['ajuste' => $e->getMessage()])->withInput();
         }
+        $volver->with('status', 'Día cambiado y registrado en auditoría.');
+        // Si el día no tenía ajuste, quitarlo lo deja exactamente como estaba.
+        if (! $habiaAjuste) {
+            $volver->with('deshacer', Deshacer::datos(route('cuadrantes.quitarAjuste'), ['policia_id' => (int) $d['policia_id'], 'fecha' => $d['fecha']],
+                '¿Deshacer el ajuste? El día vuelve a como estaba.'));
+        }
 
-        return $volver->with('status', 'Día cambiado y registrado en auditoría.');
+        return $volver;
+    }
+
+    /** El mismo ajuste para varios agentes y/o un tramo de días. */
+    public function aplicarVarios(Request $request)
+    {
+        abort_unless(CuadranteAdminService::puedeAjustar($request->user()), 403);
+        $d = $request->validate([
+            'policias' => ['required', 'array', 'min:1'], 'policias.*' => ['integer'],
+            'desde' => ['required', 'date_format:Y-m-d'], 'hasta' => ['required', 'date_format:Y-m-d', 'after_or_equal:desde'],
+            'modo' => ['required', 'string'], 'motivo' => ['nullable', 'string', 'max:300'],
+        ], [
+            'policias.required' => 'Elige al menos un agente.', 'hasta.after_or_equal' => 'La fecha de fin no puede ser anterior a la de inicio.',
+        ]);
+        $volver = redirect()->route('cuadrantes.ajuste', array_filter(['policia' => $request->input('volver_policia'), 'fecha' => $request->input('volver_fecha')]))->withFragment('ajuste-varios');
+        try {
+            $r = $this->svc->aplicarVarios($request->user(), array_map('intval', $d['policias']), $d['desde'], $d['hasta'], $d['modo'], $d['motivo'] ?? null, $request->boolean('sin_cupo'));
+        } catch (ErrorNegocio $e) {
+            return $volver->withErrors(['ajuste' => $e->getMessage()])->withInput();
+        }
+        $volver->with('status', $r['hechos'] === 1 ? '1 día cambiado y registrado en auditoría.' : "{$r['hechos']} días cambiados y registrados en auditoría.");
+
+        return $r['errores'] ? $volver->withErrors(['ajuste' => "No se han podido cambiar:\n".implode("\n", $r['errores'])])->withInput() : $volver;
+    }
+
+    /** Lo que ha pasado con un día de un agente (para el panel de la celda del cuadrante). */
+    public function historial(Request $request)
+    {
+        abort_unless(CuadranteAdminService::puedeAjustar($request->user()), 403);
+        $d = $request->validate(['policia' => ['required', 'integer'], 'fecha' => ['required', 'date_format:Y-m-d']]);
+
+        return response()->json(['items' => $this->svc->historialDia((int) $d['policia'], $d['fecha'])]);
     }
 
     public function quitarAjuste(Request $request)

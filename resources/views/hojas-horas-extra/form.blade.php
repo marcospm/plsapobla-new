@@ -48,7 +48,7 @@
                 <div class="form-group"><label class="form-label">Fecha de firma</label><input class="form-control" type="date" name="d[dataSignatura]" value="{{ $v('dataSignatura') }}"></div>
             </div>
             <div class="form-actions">
-                <button class="btn btn-primary" type="submit" name="accion" value="enviar" onclick="return confirm('{{ $h && $h->estado !== 'borrador' ? '¿Enviar de nuevo la hoja corregida?' : '¿Enviar la hoja? Quedará disponible para quien gestiona los turnos extra.' }}')">{{ $h && $h->estado !== 'borrador' ? 'Guardar y reenviar' : 'Enviar' }}</button>
+                <button class="btn btn-primary" type="submit" name="accion" value="enviar" data-confirmar="{{ $h && $h->estado !== 'borrador' ? '¿Enviar de nuevo la hoja corregida?' : '¿Enviar la hoja? Quedará disponible para quien gestiona los turnos extra.' }}" data-confirmar-boton="Enviar">{{ $h && $h->estado !== 'borrador' ? 'Guardar y reenviar' : 'Enviar' }}</button>
                 @if (! $h || $h->estado === 'borrador')<button class="btn btn-secondary" type="submit" name="accion" value="borrador">Guardar borrador</button>@endif
                 <a href="{{ route('hojas.index') }}" class="btn btn-volver">← Volver</a>
             </div>

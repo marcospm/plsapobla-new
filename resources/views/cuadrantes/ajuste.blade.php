@@ -2,68 +2,142 @@
 
 @section('title', 'Ajuste manual · Policía Local de Sa Pobla')
 
-@php $tipoTxt = ['libre' => 'Libre', 'ap' => 'AP', 'baja' => 'Baja', 'vacaciones' => 'Vacaciones', 'compensacion' => 'Compensación']; @endphp
+@php
+    $tipoTxt = ['libre' => 'Libre', 'ap' => 'AP', 'baja' => 'Baja', 'vacaciones' => 'Vacaciones', 'compensacion' => 'Compensación'];
+    $F = \App\Support\Fechas::class;
+    $CM = \App\Support\CuadranteMensual::class;
+    $modos = \App\Services\CuadranteAdminService::MODOS;
+@endphp
 
 @section('content')
 <div class="container">
-    <h1>Ajustar un día a mano</h1>
-    <p class="text-muted">Sustituye el día de un agente sin cupos, descansos ni antelación. No crea ni cancela solicitudes: solo cambia el cuadrante. Queda en auditoría.</p>
-    <form method="GET" class="card mb-4"><div class="card-body d-flex gap-2" style="flex-wrap:wrap;align-items:flex-end">
-        <div class="form-group"><label class="form-label">Agente</label><select class="form-control" name="policia" required><option value="">— Elige —</option>@foreach ($agentes as $a)<option value="{{ $a->id }}" @selected($p && $p->id === $a->id)>Nº {{ $a->numero_interno }} {{ $a->nombre }}</option>@endforeach</select></div>
-        <div class="form-group"><label class="form-label">Fecha</label><input class="form-control" type="date" name="fecha" value="{{ $fecha }}" required></div>
+    <x-cabecera titulo="Ajustar días a mano" ayuda="Sustituye el día de un agente sin cupos, descansos ni antelación. Solo cambia el cuadrante y queda en auditoría.">
+        <x-slot:mas>No crea ni cancela solicitudes (AP, vacaciones, bajas…). Si el día ya tenía un ajuste, «Quitar ajuste» lo devuelve a como estaba antes del primero. Para varios días o varios agentes a la vez, usa «Ajustar varios días o agentes» al final.</x-slot:mas>
+    </x-cabecera>
+    <form method="GET" class="card mb-4"><div class="card-body d-flex gap-2 flex-wrap items-end">
+        <div class="form-group"><label class="form-label" for="aj-agente">Agente</label><select class="form-control" id="aj-agente" name="policia" required><option value="">— Elige —</option>@foreach ($agentes as $a)<option value="{{ $a->id }}" @selected($p && $p->id === $a->id)>Nº {{ $a->numero_interno }} {{ $a->nombre }}</option>@endforeach</select></div>
+        <div class="form-group"><label class="form-label" for="aj-fecha">Fecha</label><input class="form-control" type="date" id="aj-fecha" name="fecha" value="{{ $fecha }}" required></div>
         <button class="btn btn-secondary" type="submit">Ver día</button>
     </div></form>
 
     @if ($p)
         <div class="card"><div class="card-body">
-            <p><strong>Nº {{ $p->numero_interno }}</strong> · {{ \App\Support\Fechas::conDia($fecha) }} · Ahora:
-                {{ $dias->isEmpty() ? 'sin cuadrante' : $dias->map(fn ($d) => $d->tipo === 'trabajo' ? \App\Support\CuadranteMensual::labelTurno($d->turno) : ($tipoTxt[$d->tipo] ?? $d->tipo))->implode(' + ') }}
+            <p><strong>Nº {{ $p->numero_interno }}</strong> · {{ $F::conDia($fecha) }} · Ahora:
+                {{ $dias->isEmpty() ? 'sin cuadrante' : $dias->map(fn ($d) => $d->tipo === 'trabajo' ? $CM::labelTurno($d->turno) : ($tipoTxt[$d->tipo] ?? $d->tipo))->implode(' + ') }}
                 @if ($aj)<span class="badge badge-warning">Ajuste manual{{ $aj['motivo'] ? ': '.$aj['motivo'] : '' }}</span>@endif
-                @if ($tutor)<span class="badge badge-warning">Policía tutor {{ $tutor->hora_inicio }}–{{ $tutor->hora_fin }}</span>@endif</p>
+                @if ($tutor)<span class="badge badge-warning">Policía tutor {{ $tutor->hora_inicio }}–{{ $tutor->hora_fin }}</span>@endif
+                @if ($esp = app(\App\Support\Reglas::class)->etiquetaDiaEspecial($fecha))<span class="badge-dia-especial">★ {{ $esp }}</span>@endif</p>
+
+            @if ($contexto && count($contexto['alrededor']))
+                <h2 class="tarjeta-titulo mt-3">Sus días alrededor</h2>
+                <table class="mini-cuadrante" aria-label="Nº {{ $p->numero_interno }}: 3 días antes y 3 después">
+                    <tr>@foreach ($contexto['alrededor'] as $c)<th>{{ $F::corta($c['fecha']) }}</th>@endforeach</tr>
+                    <tr>@foreach ($contexto['alrededor'] as $c)<td class="{{ $c['clase'] }} {{ $c['elegido'] ? 'es-dia-elegido' : '' }}" @if ($c['elegido']) aria-current="date" @endif>{{ $c['codigo'] }}</td>@endforeach</tr>
+                </table>
+            @endif
+
+            @if ($contexto && count($contexto['dotacion']))
+                <div id="aj-impacto" class="mb-3" data-dotacion='@json($contexto['dotacion'])' data-cuenta='@json($contexto['cuenta'])'>
+                    <h2 class="tarjeta-titulo">Dotación de ese día</h2>
+                    <table class="tabla-dotacion">
+                        <thead><tr><th>Turno</th><th>Ahora</th><th>Con el ajuste</th></tr></thead>
+                        <tbody>
+                        @foreach ($contexto['dotacion'] as $t => $d)
+                            <tr data-turno="{{ $t }}"><td>{{ $CM::labelTurno($t) }}</td>
+                                <td>@if ($d['programado'])<span class="cifra-dotacion dotacion-{{ \App\Services\PanelInicioService::estado($d['disponibles'], $d['minimo']) }}">{{ $d['disponibles'] }}/{{ $d['minimo'] }}</span>@else<span class="text-muted" title="Nadie programado en este turno">—</span>@endif</td>
+                                <td class="aj-despues text-muted">Elige qué poner</td></tr>
+                        @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+
             @if ($tutor)
-                <form method="POST" action="{{ route('cuadrantes.quitarTutor', $tutor->id) }}" class="d-flex gap-2" style="align-items:center;flex-wrap:wrap;margin-bottom:0.75rem">@csrf
+                <form method="POST" action="{{ route('cuadrantes.quitarTutor', $tutor->id) }}" class="d-flex gap-2 items-center flex-wrap mb-3">@csrf
                     <input type="hidden" name="fecha" value="{{ $fecha }}">
                     <span class="text-muted">Policía tutor
-                        @if (substr($tutor->fecha_inicio, 0, 10) !== substr($tutor->fecha_fin, 0, 10)) del {{ \App\Support\Fechas::corta($tutor->fecha_inicio) }} al {{ \App\Support\Fechas::corta($tutor->fecha_fin) }}@endif.</span>
-                    <button class="btn btn-sm btn-secondary" type="submit" onclick="return confirm('¿Quitar el policía tutor de este día? Su turno vuelve a contar.')">Quitar policía tutor este día</button>
+                        @if (substr($tutor->fecha_inicio, 0, 10) !== substr($tutor->fecha_fin, 0, 10)) del {{ $F::corta($tutor->fecha_inicio) }} al {{ $F::corta($tutor->fecha_fin) }}@endif.</span>
+                    <button class="btn btn-sm btn-secondary" type="submit" data-confirmar="¿Quitar el policía tutor de este día? Su turno vuelve a contar." data-confirmar-peligro>Quitar policía tutor este día</button>
                 </form>
             @endif
             <p class="text-muted">Restantes {{ substr($fecha, 0, 4) }}: AP {{ $cupos['ap']['restantes'] ?? '—' }} · vacaciones {{ $cupos['vacaciones']['restantes'] ?? '—' }} · compensación {{ $cupos['compensacion']['restantes'] ?? '—' }}</p>
-            <form method="POST" action="{{ route('cuadrantes.aplicarAjuste') }}">
+            <form method="POST" action="{{ route('cuadrantes.aplicarAjuste') }}" id="form-ajuste">
                 @csrf
                 <input type="hidden" name="policia_id" value="{{ $p->id }}"><input type="hidden" name="fecha" value="{{ $fecha }}">
                 <fieldset class="form-group"><legend class="form-label">Poner</legend>
-                    <div class="d-flex gap-2" style="flex-wrap:wrap">
-                        @foreach (\App\Services\CuadranteAdminService::MODOS as $k => [$l, $det])
-                            <label class="d-flex gap-2" style="align-items:center;border:1px solid #e5e7eb;border-radius:8px;padding:0.4rem 0.6rem"><input type="radio" name="modo" value="{{ $k }}" required @checked(old('modo', $aj['modo'] ?? null) === $k)> <span><strong>{{ $l }}</strong><br><small class="text-muted">{{ $det }}</small></span></label>
+                    <div class="d-flex gap-2 flex-wrap">
+                        @foreach ($modos as $k => [$l, $det])
+                            <label class="d-flex gap-2 items-center opcion-caja"><input type="radio" name="modo" value="{{ $k }}" required @checked(old('modo', $aj['modo'] ?? null) === $k)> <span><strong>{{ $l }}</strong><br><small class="text-muted">{{ $det }}</small></span></label>
                         @endforeach
                         @if (! $tutor && $esTutor)
-                            <label class="d-flex gap-2" style="align-items:center;border:1px solid #e5e7eb;border-radius:8px;padding:0.4rem 0.6rem"><input type="radio" name="modo" value="tutor" required @checked(old('modo') === 'tutor')> <span><strong>Policía tutor</strong><br><small class="text-muted">Se ve «PT» y el turno deja de contar</small></span></label>
+                            <label class="d-flex gap-2 items-center opcion-caja"><input type="radio" name="modo" value="tutor" required @checked(old('modo') === 'tutor')> <span><strong>Policía tutor</strong><br><small class="text-muted">Se ve «PT» y el turno deja de contar</small></span></label>
                         @endif
                     </div>
                 </fieldset>
                 <div id="aj-tutor" @if (old('modo') !== 'tutor') hidden @endif>
-                    <div class="d-flex gap-2" style="flex-wrap:wrap">
+                    <div class="d-flex gap-2 flex-wrap">
                         <div class="form-group"><label class="form-label" for="aj-hi">Hora inicio</label><input class="form-control" type="time" id="aj-hi" name="hora_inicio" value="{{ old('hora_inicio', '08:00') }}"></div>
                         <div class="form-group"><label class="form-label" for="aj-hf">Hora fin</label><input class="form-control" type="time" id="aj-hf" name="hora_fin" value="{{ old('hora_fin', '15:00') }}"></div>
                     </div>
-                    <label class="d-flex gap-2" style="align-items:center;margin-bottom:0.75rem"><input type="checkbox" name="publicar_extras" value="1"> Si tapa un turno de trabajo, crear ahora el turno extra para cubrirlo</label>
+                    <label class="d-flex gap-2 items-center mb-3"><input type="checkbox" name="publicar_extras" value="1"> Si tapa un turno de trabajo, crear ahora el turno extra para cubrirlo</label>
                 </div>
-                <div class="form-group"><label class="form-label">Motivo</label><input class="form-control" name="motivo" maxlength="300" value="{{ old('motivo') }}"></div>
-                <label class="d-flex gap-2" style="align-items:center;margin-bottom:0.75rem"><input type="checkbox" name="sin_cupo" value="1"> Aplicar sin cupo (si no le quedan días de AP, vacaciones o compensación)</label>
-                <div class="actions d-flex gap-2" style="flex-wrap:wrap">
+                <div class="form-group"><label class="form-label" for="aj-motivo">Motivo</label><input class="form-control" id="aj-motivo" name="motivo" maxlength="300" value="{{ old('motivo') }}"></div>
+                <label class="d-flex gap-2 items-center mb-3"><input type="checkbox" name="sin_cupo" value="1"> Aplicar sin cupo (si no le quedan días de AP, vacaciones o compensación)</label>
+                <div class="actions d-flex gap-2 flex-wrap">
                     <button class="btn btn-primary" type="submit">Aplicar</button>
                 </div>
             </form>
             @if ($aj)
-                <form method="POST" action="{{ route('cuadrantes.quitarAjuste') }}" style="margin-top:0.75rem">@csrf
+                <form method="POST" action="{{ route('cuadrantes.quitarAjuste') }}" class="mt-3">@csrf
                     <input type="hidden" name="policia_id" value="{{ $p->id }}"><input type="hidden" name="fecha" value="{{ $fecha }}">
-                    <button class="btn btn-secondary" type="submit" onclick="return confirm('¿Quitar el ajuste y devolver el día a como estaba?')">Quitar ajuste (volver al ciclo)</button>
+                    <button class="btn btn-secondary" type="submit" data-confirmar="¿Quitar el ajuste y devolver el día a como estaba?" data-confirmar-peligro>Quitar ajuste (volver al ciclo)</button>
                 </form>
             @endif
+
+            <details class="ayuda-plegable mt-4" id="historial-dia" @if (count($historial)) open @endif>
+                <summary>Historial de este día ({{ count($historial) }})</summary>
+                <div class="ayuda-plegable-cuerpo">
+                    @forelse ($historial as $h)
+                        <div class="texto-peq mb-2"><span class="text-muted">{{ $h['cuando'] }}</span> · @if ($h['url'])<a href="{{ $h['url'] }}">{{ $h['texto'] }}</a>@else{{ $h['texto'] }}@endif</div>
+                    @empty
+                        <p class="m-0">Sin ajustes ni solicitudes para este día.</p>
+                    @endforelse
+                </div>
+            </details>
         </div></div>
     @endif
-    <p style="margin-top:1rem">
+
+    {{-- Varios a la vez: mismos agentes y/o un tramo de días. --}}
+    <details class="card mt-4 te-plegable" id="ajuste-varios" @if (old('policias')) open @endif>
+        <summary><span>Ajustar varios días o agentes</span> <span class="text-muted te-plegable-meta">El mismo cambio para un tramo de días y uno o varios agentes</span></summary>
+        <div class="te-plegable-body">
+            <form method="POST" action="{{ route('cuadrantes.aplicarVarios') }}" data-confirmar="¿Aplicar el mismo ajuste a todos los días y agentes marcados? Queda en auditoría." data-confirmar-boton="Aplicar">
+                @csrf
+                <input type="hidden" name="volver_policia" value="{{ $p?->id }}"><input type="hidden" name="volver_fecha" value="{{ $fecha }}">
+                <div class="form-group">
+                    <label class="form-label" for="av-buscar">Agentes</label>
+                    <input class="form-control mb-2 ancho-campo" type="search" id="av-buscar" placeholder="Buscar por número o nombre" aria-label="Buscar agente">
+                    <div class="filtros-chips" id="av-agentes">
+                        @foreach ($agentes as $a)
+                            <label class="chip"><input type="checkbox" name="policias[]" value="{{ $a->id }}" @checked(in_array((string) $a->id, (array) old('policias', $p ? [(string) $p->id] : []), true))> Nº {{ $a->numero_interno }}</label>
+                        @endforeach
+                    </div>
+                </div>
+                <div class="d-flex gap-2 flex-wrap items-end">
+                    <div class="form-group"><label class="form-label" for="av-desde">Desde</label><input class="form-control" type="date" id="av-desde" name="desde" value="{{ old('desde', $fecha) }}" required></div>
+                    <div class="form-group"><label class="form-label" for="av-hasta">Hasta</label><input class="form-control" type="date" id="av-hasta" name="hasta" value="{{ old('hasta', $fecha) }}" required></div>
+                    <div class="form-group"><label class="form-label" for="av-modo">Poner</label>
+                        <select class="form-control" id="av-modo" name="modo" required><option value="">— Elige —</option>@foreach ($modos as $k => [$l])<option value="{{ $k }}" @selected(old('modo') === $k && old('policias'))>{{ $l }}</option>@endforeach</select></div>
+                    <div class="form-group flex-1"><label class="form-label" for="av-motivo">Motivo</label><input class="form-control" id="av-motivo" name="motivo" maxlength="300" value="{{ old('policias') ? old('motivo') : '' }}"></div>
+                </div>
+                <label class="d-flex gap-2 items-center mb-3"><input type="checkbox" name="sin_cupo" value="1"> Aplicar sin cupo</label>
+                <button class="btn btn-primary" type="submit">Aplicar a todos</button>
+                <p class="form-help mt-2">Como mucho 62 días seguidos. Si un día no se puede (por ejemplo, sin cuadrante), se salta y se avisa al terminar.</p>
+            </form>
+        </div>
+    </details>
+
+    <p class="mt-4">
         <a href="{{ route('cuadrante', ['mes' => substr($fecha, 0, 7)]) }}" class="btn btn-secondary">Volver al cuadrante</a>
         @if (auth()->user()->isAdmin())<a href="{{ route('cuadrantes.admin') }}" class="btn btn-secondary">Gestión de cuadrantes</a>@endif
     </p>
@@ -72,12 +146,39 @@
 
 @push('scripts')
 <script>
-// Las horas de policía tutor solo aparecen con esa opción marcada.
-document.querySelectorAll('input[name=modo]').forEach(function (r) {
-    r.addEventListener('change', function () {
+(function () {
+    var radios = document.querySelectorAll('#form-ajuste input[name=modo]');
+    var impacto = document.getElementById('aj-impacto');
+    var dot = impacto ? JSON.parse(impacto.getAttribute('data-dotacion')) : null;
+    var cuenta = impacto ? JSON.parse(impacto.getAttribute('data-cuenta')) : null;
+    // Qué turnos pasa a cubrir cada opción.
+    var pone = { dia: ['dia'], noche: ['noche'], doble: ['dia', 'noche'] };
+    function pintar() {
+        var marcado = document.querySelector('#form-ajuste input[name=modo]:checked');
         var caja = document.getElementById('aj-tutor');
-        if (caja) caja.hidden = document.querySelector('input[name=modo]:checked').value !== 'tutor';
-    });
-});
+        if (caja) caja.hidden = !marcado || marcado.value !== 'tutor';
+        if (!impacto || !marcado) return;
+        impacto.querySelectorAll('tr[data-turno]').forEach(function (tr) {
+            var t = tr.getAttribute('data-turno'), d = dot[t];
+            var despues = d.disponibles - (cuenta[t] ? 1 : 0) + ((pone[marcado.value] || []).indexOf(t) >= 0 ? 1 : 0);
+            var tono = despues < d.minimo ? 'bajo' : (despues === d.minimo ? 'justo' : 'ok');
+            var celda = tr.querySelector('.aj-despues');
+            celda.className = 'aj-despues';
+            if (!d.programado && despues === 0) { celda.innerHTML = '<span class="text-muted">—</span>'; return; }
+            celda.innerHTML = '<span class="cifra-dotacion dotacion-' + tono + '">' + despues + '/' + d.minimo + '</span>'
+                + (despues < d.minimo ? ' <strong class="texto-error">bajo mínimo</strong>' : (despues === d.disponibles ? ' <span class="text-muted">sin cambios</span>' : ''));
+        });
+    }
+    radios.forEach(function (r) { r.addEventListener('change', pintar); });
+    pintar();
+    var buscar = document.getElementById('av-buscar');
+    if (buscar) {
+        buscar.addEventListener('input', function () {
+            var q = buscar.value.trim().toLowerCase();
+            document.querySelectorAll('#av-agentes label').forEach(function (l) { l.hidden = q !== '' && l.textContent.toLowerCase().indexOf(q) < 0; });
+        });
+        buscar.addEventListener('keydown', function (e) { if (e.key === 'Enter') e.preventDefault(); });
+    }
+})();
 </script>
 @endpush

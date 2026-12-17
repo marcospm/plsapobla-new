@@ -80,16 +80,16 @@
                     @if ($comprobar)
                         <td data-label="Propuesta">
                             @if ($f['cabe'])
-                                <span style="color:#166534">✓ Cabe: aceptar</span>
+                                <span class="estado-ok"><x-icono nombre="check" /> Cabe: aceptar</span>
                             @else
-                                <span style="color:#991b1b">✗ No cabe: rechazar</span>
-                                <div class="text-muted" style="font-size:0.9em">{{ $f['motivo'] }}</div>
+                                <span class="estado-no"><x-icono nombre="cruz" /> No cabe: rechazar</span>
+                                <div class="text-muted texto-peq">{{ $f['motivo'] }}</div>
                             @endif
                         </td>
                         <td data-label="">
                             @if ($esSiguiente)
                                 <div class="d-flex gap-2" style="flex-wrap:wrap;align-items:flex-start">
-                                    <form method="POST" action="{{ route('vacaciones.planificacion.aprobar', $s->id) }}" onsubmit="return confirm('¿Aceptar estas vacaciones? Se aplicarán en el cuadrante.')">
+                                    <form method="POST" action="{{ route('vacaciones.planificacion.aprobar', $s->id) }}" data-confirmar="¿Aceptar estas vacaciones? Se aplicarán en el cuadrante.">
                                         @csrf
                                         <button class="btn btn-sm {{ $f['cabe'] ? 'btn-primary' : 'btn-secondary' }}" type="submit">Aceptar</button>
                                     </form>
@@ -98,6 +98,7 @@
                                         <form method="POST" action="{{ route('vacaciones.planificacion.rechazar', $s->id) }}" class="card" style="margin-top:0.5rem"><div class="card-body">
                                             @csrf
                                             <label class="form-label" for="motivo-{{ $s->id }}">Motivo (lo recibe el agente)</label>
+                                            @include('partials.motivos-rechazo')
                                             <textarea class="form-control" id="motivo-{{ $s->id }}" name="motivo" rows="2" required>{{ $f['cabe'] ? '' : $f['motivo'] }}</textarea>
                                             <button class="btn btn-sm btn-danger" type="submit" style="margin-top:0.5rem">Confirmar rechazo</button>
                                         </div></form>

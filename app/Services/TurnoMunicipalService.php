@@ -485,7 +485,7 @@ class TurnoMunicipalService
         $propio = (int) $u->id === (int) $ins->policia_id;
         // El agente no puede renunciar por su cuenta: desasigna el administrador o un responsable.
         if (! $this->puedeAsignar($u)) {
-            throw new ErrorNegocio('Póngase en contacto con el responsable del cuadrante para cambios en su turno extra asignado.');
+            throw new ErrorNegocio('Si necesitas cambiar tu turno extra asignado, habla con el responsable del cuadrante.');
         }
         $t = $this->find((int) $ins->turno_municipal_id) ?? throw new ErrorNegocio('Turno no encontrado.');
         $t = ComoUsuario::autorizado($u, function () use ($inscripcionId, $propio, $t) {

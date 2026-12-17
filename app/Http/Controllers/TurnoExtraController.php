@@ -7,6 +7,7 @@ use App\Services\RepartoExtraService;
 use App\Services\TurnoExtraService;
 use App\Services\TurnoMunicipalService;
 use App\Support\CuadranteMensual;
+use App\Support\Deshacer;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
 use App\Support\Prioridad;
@@ -227,9 +228,37 @@ class TurnoExtraController extends Controller
             $mes = collect($meses)->filter(fn ($m) => $m['repartibles'] > 0)->keys()->first() ?? array_key_first($meses) ?? '';
         }
 
+        $previa = null;
+        if ($mes !== '' && $request->query('previa') === '1') {
+            try {
+                $previa = $this->reparto->repartoCompleto($u, $mes, false);
+            } catch (ErrorNegocio $e) {
+                return redirect()->route('turnos-extra.reparto', ['mes' => $mes])->withErrors(['reparto' => $e->getMessage()]);
+            }
+        }
+
         return view('turnos-extra.reparto', [
-            'meses' => $meses, 'mes' => $mes, 'estado' => $mes !== '' ? $this->reparto->estado($mes) : null,
+            'meses' => $meses, 'mes' => $mes, 'estado' => $mes !== '' ? $this->reparto->estado($mes) : null, 'previa' => $previa,
         ]);
+    }
+
+    /** Reparte de una vez todo lo que queda del mes, en el mismo orden que el uno a uno. */
+    public function repartoCompleto(Request $request)
+    {
+        $d = $request->validate(['mes' => ['required', 'regex:/^\d{4}-\d{2}$/']]);
+        $volver = redirect()->route('turnos-extra.reparto', ['mes' => $d['mes']]);
+        try {
+            $r = $this->reparto->repartoCompleto($request->user(), $d['mes'], true);
+        } catch (ErrorNegocio $e) {
+            return $volver->withErrors(['reparto' => $e->getMessage()]);
+        }
+        $n = count($r['pasos']);
+        if ($n > 0) {
+            $volver->with('status', ($n === 1 ? '1 turno asignado' : "{$n} turnos asignados").'. Se ha avisado a cada agente y queda en la auditoría.'
+                .($r['sinCubrir'] ? ' Quedan '.count($r['sinCubrir']).' sin cubrir.' : ''));
+        }
+
+        return $r['error'] ? $volver->withErrors(['reparto' => $r['error']]) : ($n > 0 ? $volver : $volver->withErrors(['reparto' => 'No había nada que repartir.']));
     }
 
     /** Asigna la siguiente del reparto (la app comprueba que sea esa). */
@@ -247,7 +276,26 @@ class TurnoExtraController extends Controller
         $total = Prioridad::stats((int) substr($d['mes'], 0, 4))[(int) $d['policia_id']]['total'] ?? 0;
 
         return $volver->with('status', 'Asignado a Nº '.($p?->numero_interno ?: $d['policia_id']).': suma '.Prioridad::formatoHoras(Prioridad::horasExtraLocal($turno))
-            .' h y ahora lleva '.Prioridad::formatoHoras($total).' h este año. Se le ha avisado y la lista se ha reordenado.');
+            .' h y ahora lleva '.Prioridad::formatoHoras($total).' h este año. Se le ha avisado y la lista se ha reordenado.')
+            ->with('deshacer', $this->deshacerAsignacion((int) $d['vacante_id'], (int) $d['policia_id'], $d['mes']));
+    }
+
+    /**
+     * «Deshacer» tras asignar una plaza local: la desasigna (vuelve a quedar apuntado) y regresa al reparto del mes.
+     *
+     * @return array{url: string, campos: array<string, string|int>, pregunta: string, texto: string}|null
+     */
+    private function deshacerAsignacion(int $vacanteId, int $pid, ?string $mes = null): ?array
+    {
+        $rep = DB::table(TurnoExtraService::TABLA)->where('id', $vacanteId)->first(['fecha', 'turno']);
+        $plaza = $rep ? DB::table(TurnoExtraService::TABLA)->where('fecha', $rep->fecha)->where('turno', $rep->turno)->where('policia_asignado_id', $pid)->value('id') : null;
+        if (! $plaza) {
+            return null;
+        }
+
+        return Deshacer::datos(route('turnos-extra.accion', ['local-'.$plaza, 'desasignar']),
+            array_filter(['vacante_id' => (int) $plaza, '_fecha' => (string) $rep->fecha, '_turno' => (string) $rep->turno, 'volver_mes' => $mes]),
+            '¿Deshacer la asignación? Se quitará del cuadrante del agente y volverá a quedar apuntado.');
     }
 
     public function create(Request $request)
@@ -274,7 +322,7 @@ class TurnoExtraController extends Controller
     {
         if ($d['modalidad'] === 'turno12') {
             if (! in_array($d['turno'] ?? null, ['dia', 'noche'], true)) {
-                throw new ErrorNegocio('Elige día o noche.');
+                throw new ErrorNegocio('Elige día o tarde.');
             }
             [$d['hora_inicio'], $d['hora_fin']] = $d['turno'] === 'dia' ? ['06:00', '18:00'] : ['18:00', '06:00'];
             $d['fecha_fin'] = $d['fecha'];
@@ -429,6 +477,14 @@ class TurnoExtraController extends Controller
         }
         if ($accion === 'eliminar') {
             return redirect()->route('turnos-extra.index')->with('status', "Turno extra eliminado ({$r['eliminadas']} plaza(s); {$r['desasignados']} asignación(es) anulada(s)).");
+        }
+        // «Deshacer» desde el reparto del mes: volver allí.
+        $volverMes = (string) $request->input('volver_mes', '');
+        if ($accion === 'desasignar' && preg_match('/^\d{4}-\d{2}$/', $volverMes)) {
+            return redirect()->route('turnos-extra.reparto', ['mes' => $volverMes])->with('status', 'Asignación deshecha: la plaza vuelve a estar libre y el agente sigue apuntado.');
+        }
+        if ($accion === 'asignar' && $origen === 'local' && $pid) {
+            session()->flash('deshacer', $this->deshacerAsignacion($id, $pid));
         }
         // Tras desasignar, la plaza puede haberse borrado: volver por otra del mismo turno.
         if ($origen === 'local' && ! DB::table(TurnoExtraService::TABLA)->where('id', $id)->exists()) {

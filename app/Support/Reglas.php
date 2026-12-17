@@ -177,6 +177,29 @@ class Reglas
         return $out;
     }
 
+    /** Motivos de rechazo de fábrica (Configuraciones → Motivos de rechazo). */
+    public const MOTIVOS_RECHAZO = [
+        'No se cubre la dotación mínima ese día.',
+        'Fuera del plazo de antelación.',
+        'Ya hay demasiadas ausencias ese día.',
+        'Necesidades del servicio.',
+    ];
+
+    /**
+     * Motivos de rechazo ya escritos que se ofrecen al rechazar (se pueden editar antes de enviar).
+     *
+     * @return list<string>
+     */
+    public function motivosRechazo(): array
+    {
+        $guardados = $this->state()->rules()['motivosRechazo'] ?? null;
+        if (! is_array($guardados)) {
+            return self::MOTIVOS_RECHAZO;
+        }
+
+        return array_values(array_unique(array_filter(array_map(fn ($m) => mb_substr(trim((string) $m), 0, 200), $guardados), fn ($m) => $m !== '')));
+    }
+
     /** «Festivo: Navidad» (o «Festivo: … y evento: …»), o null si ese día no es festivo ni evento. */
     public function etiquetaDiaEspecial(string $fecha): ?string
     {

@@ -24,13 +24,13 @@
         <div class="card mb-4"><div class="card-body">
             <div class="d-flex justify-content-between" style="flex-wrap:wrap;gap:0.5rem">
                 <h2 style="font-size:1.1rem;margin:0">{{ $e->nombre }} <small class="text-muted">({{ $e->codigo }})</small> @unless ($e->activo)<span class="badge badge-secondary">Inactiva</span>@endunless</h2>
-                <form method="POST" action="{{ route('especialidades.destroy', $e->id) }}">@csrf<button class="btn btn-sm btn-danger" type="submit" onclick="return confirm('¿Eliminar la especialidad? Si ya tiene horas reportadas, desactívala en su lugar.')">Eliminar</button></form>
+                <form method="POST" action="{{ route('especialidades.destroy', $e->id) }}">@csrf<button class="btn btn-sm btn-danger" type="submit" data-confirmar="¿Eliminar la especialidad? Si ya tiene horas reportadas, desactívala en su lugar." data-confirmar-peligro>Eliminar</button></form>
             </div>
             @if ($e->descripcion)<p class="text-muted">{{ $e->descripcion }}</p>@endif
             <p style="margin:0.5rem 0"><strong>Agentes:</strong>
                 @forelse ($suyos as $pid)
                     <span class="d-inline-flex gap-2" style="align-items:center;margin-right:0.5rem">Nº {{ $nums[$pid] ?? $pid }}
-                        <form method="POST" action="{{ route('especialidades.quitar', [$e->id, $pid]) }}" style="display:inline">@csrf<button class="btn btn-sm btn-secondary" type="submit" title="Quitar" onclick="return confirm('¿Quitar la especialidad a este agente?')">×</button></form>
+                        <form method="POST" action="{{ route('especialidades.quitar', [$e->id, $pid]) }}" style="display:inline">@csrf<button class="btn btn-sm btn-secondary" type="submit" title="Quitar" data-confirmar="¿Quitar la especialidad a este agente?" data-confirmar-peligro>×</button></form>
                     </span>
                 @empty
                     <span class="text-muted">ninguno</span>

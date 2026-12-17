@@ -32,7 +32,7 @@ class ApEnFestivoTest extends E2ETestCase
             $this->assertStringContainsString('★ Festivo: Sant Jaume y evento: Fira', $html);
             $this->assertStringContainsString('Antes de aprobar', $html);
             $this->assertStringContainsString('Cae en festivo: Sant Jaume y evento: Fira (Configuraciones → Festivos y eventos).', $html);
-            $this->assertMatchesRegularExpression('/confirm\([^)]*Cae en festivo: Sant Jaume/u', $html, 'Y en la confirmación de «Aprobar»');
+            $this->assertMatchesRegularExpression('/data-confirmar="[^"]*Cae en festivo: Sant Jaume/u', $html, 'Y en la confirmación de «Aprobar»');
         }
     }
 

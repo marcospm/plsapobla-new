@@ -12,6 +12,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ asset('css/app.css') }}">
     <link rel="stylesheet" href="{{ asset('css/extra.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/componentes.css') }}?v={{ @filemtime(public_path('css/componentes.css')) }}">
     <style>
         /* Botón que despliega un formulario con motivo (rechazar / cancelar). */
         details.accion-motivo > summary { list-style: none; cursor: pointer; display: inline-block; }
@@ -35,12 +36,12 @@
                     @elseif (auth()->user()->isSupervisor())
                         <span class="nav-rol-badge nav-rol-badge-oficial">Supervisor</span>
                     @endif
-                    <a href="{{ route('perfil') }}" class="nav-user nav-user-link" title="Mi perfil" aria-label="Mi perfil ({{ auth()->user()->etiqueta() }})"><span aria-hidden="true">👤</span> {{ auth()->user()->etiqueta() }}</a>
+                    <a href="{{ route('perfil') }}" class="nav-user nav-user-link" title="Mi perfil" aria-label="Mi perfil ({{ auth()->user()->etiqueta() }})"><x-icono nombre="usuario" /> {{ auth()->user()->etiqueta() }}</a>
                 </div>
             </div>
             <div class="navbar-nav navbar-nav-minimal">
                 @php $sinLeer = \App\Http\Controllers\NotificacionController::sinLeer((int) auth()->id()); @endphp
-                <a href="{{ route('notificaciones') }}" class="nav-link nav-link-main" style="position:relative" title="Notificaciones" aria-label="Notificaciones{{ $sinLeer ? ' ('.$sinLeer.' sin leer)' : '' }}">🔔@if ($sinLeer)<span class="nav-notif-badge">{{ $sinLeer > 99 ? '99+' : $sinLeer }}</span>@endif</a>
+                <a href="{{ route('notificaciones') }}" class="nav-link nav-link-main" style="position:relative" title="Notificaciones" aria-label="Notificaciones{{ $sinLeer ? ' ('.$sinLeer.' sin leer)' : '' }}"><x-icono nombre="campana" />@if ($sinLeer)<span class="nav-notif-badge">{{ $sinLeer > 99 ? '99+' : $sinLeer }}</span>@endif</a>
                 <a href="{{ route('dashboard') }}" class="nav-link nav-link-main">Inicio</a>
                 <form method="POST" action="{{ route('logout') }}" id="form-logout" style="display:inline">
                     @csrf
@@ -60,12 +61,7 @@
                     <form method="POST" action="{{ route('impersonacion.salir') }}">@csrf<button class="btn btn-sm btn-primary" type="submit">Volver a mi cuenta</button></form>
                 </div></div>
             @endif
-            @if (session('status'))
-                <div class="container"><div class="alert alert-success" role="status">{{ session('status') }}</div></div>
-            @endif
-            @if ($errors->any())
-                <div class="container"><div class="alert alert-danger" role="alert" style="white-space:pre-line">{{ $errors->first() }}</div></div>
-            @endif
+            @include('partials.mensajes')
         @endauth
         @yield('content')
     </main>
@@ -142,6 +138,7 @@
 })();
 </script>
 @endauth
+@include('partials.interfaz-js')
 @stack('scripts')
 <script>
 // Aviso al salir con cambios sin guardar en formularios largos (hojas de servicio, etc.).
@@ -152,7 +149,13 @@ document.querySelectorAll('form[data-confirmar-salida]').forEach(function (f) {
     window.addEventListener('beforeunload', function (e) { if (sucio) { e.preventDefault(); e.returnValue = ''; } });
     document.querySelectorAll('form:not([data-confirmar-salida])').forEach(function (o) {
         o.addEventListener('submit', function (e) {
-            if (sucio && o.id === 'form-agentes' && !confirm('Tienes cambios sin guardar en la hoja. Si continúas se perderán. ¿Continuar?')) { e.preventDefault(); return; }
+            if (sucio && o.id === 'form-agentes' && o.dataset.confirmado !== '1') {
+                e.preventDefault();
+                var boton = e.submitter;
+                confirmarDialogo('Tienes cambios sin guardar en la hoja. Si continúas se perderán. ¿Continuar?', { boton: 'Continuar', peligro: true }).then(function (si) { if (si) { sucio = false; enviarConfirmado(o, boton); } });
+                return;
+            }
+            delete o.dataset.confirmado;
             if (o.id === 'form-agentes') { sucio = false; }
         });
     });

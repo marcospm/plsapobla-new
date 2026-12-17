@@ -198,6 +198,7 @@
     fp.querySelector('.js-plazo-ninguno').addEventListener('click', function () { casillas().forEach(function (c) { c.checked = false; }); actualizar(); });
     document.addEventListener('change', function (e) { if (e.target.classList && e.target.classList.contains('js-plazo')) actualizar(); });
     fp.addEventListener('submit', function (e) {
+        if (fp.dataset.confirmado === '1') { delete fp.dataset.confirmado; bp.disabled = true; return; }
         var boton = e.submitter;
         if (boton && boton.classList.contains('js-plazo-grupo-aplicar')) {
             // «Aplicar» de una fila: solo ese día; sin marcados en él, todos los de ese día.
@@ -211,8 +212,12 @@
             var delGrupo = casillas().filter(function (c) { return c.getAttribute('data-grupo') === g; });
             var marcadosGrupo = delGrupo.filter(function (c) { return c.checked; });
             var aplicarA = marcadosGrupo.length ? marcadosGrupo : delGrupo;
-            if (!confirm((aplicarA.length === 1 ? '¿Cambiar el plazo para apuntarse de este turno?' : '¿Cambiar el plazo para apuntarse de estos ' + aplicarA.length + ' turnos?') + (pasado(valor) ? avisoPasado : ''))) { e.preventDefault(); return; }
-            aplicarA.forEach(function (c) { c.checked = true; });
+            e.preventDefault();
+            confirmarDialogo((aplicarA.length === 1 ? '¿Cambiar el plazo para apuntarse de este turno?' : '¿Cambiar el plazo para apuntarse de estos ' + aplicarA.length + ' turnos?') + (pasado(valor) ? avisoPasado : ''), { boton: 'Cambiar plazo' }).then(function (si) {
+                if (!si) { return; }
+                aplicarA.forEach(function (c) { c.checked = true; });
+                enviarConfirmado(fp, boton);
+            });
             return;
         }
         var n = marcadas();
@@ -224,8 +229,8 @@
             return;
         }
         var algunoPasado = grupos().some(function (fila) { return marcadasDe(fila.getAttribute('data-grupo')) > 0 && pasado(campoDe(fila).value || global.value); });
-        if (!confirm((n === 1 ? '¿Cambiar el plazo para apuntarse de este turno?' : '¿Cambiar el plazo para apuntarse de ' + n + ' turnos?') + (algunoPasado ? avisoPasado : ''))) { e.preventDefault(); return; }
-        bp.disabled = true;
+        e.preventDefault();
+        confirmarDialogo((n === 1 ? '¿Cambiar el plazo para apuntarse de este turno?' : '¿Cambiar el plazo para apuntarse de ' + n + ' turnos?') + (algunoPasado ? avisoPasado : ''), { boton: 'Cambiar plazo' }).then(function (si) { if (si) { enviarConfirmado(fp, boton); } });
     });
     actualizar();
 })();
@@ -250,9 +255,10 @@
     document.querySelector('.js-lote-ninguno').addEventListener('click', function () { casillas().forEach(function (c) { c.checked = false; }); actualizar(); });
     document.addEventListener('change', function (e) { if (e.target.classList && e.target.classList.contains('js-lote')) actualizar(); });
     form.addEventListener('submit', function (e) {
+        if (form.dataset.confirmado === '1') { delete form.dataset.confirmado; boton.disabled = true; return; }
         var n = marcadas();
-        if (!confirm(n === 1 ? '¿Publicar este turno extra? Se avisará a la plantilla.' : '¿Publicar ' + n + ' turnos extra? La plantilla recibirá un único aviso.')) { e.preventDefault(); return; }
-        boton.disabled = true;
+        e.preventDefault();
+        confirmarDialogo(n === 1 ? '¿Publicar este turno extra? Se avisará a la plantilla.' : '¿Publicar ' + n + ' turnos extra? La plantilla recibirá un único aviso.', { boton: 'Publicar' }).then(function (si) { if (si) { enviarConfirmado(form); } });
     });
     actualizar();
 })();

@@ -42,11 +42,11 @@
         <div class="plan-marcar">
             <span class="plan-marcar-titulo">Turnos del {{ $F::corta($desde) }} al {{ $F::corta($hasta) }}</span>
             <div class="plan-atajos" role="group" aria-label="Marcar turnos">
-                <button type="button" class="plan-atajo plan-atajo-todos" data-marcar="todos"><span aria-hidden="true">✓</span> Todos</button>
-                <button type="button" class="plan-atajo plan-atajo-dia" data-marcar="dia"><span aria-hidden="true">☀</span> Solo día</button>
-                <button type="button" class="plan-atajo plan-atajo-noche" data-marcar="noche"><span aria-hidden="true">☾</span> Solo noche</button>
-                <button type="button" class="plan-atajo plan-atajo-finde" data-marcar="finde"><span aria-hidden="true">📅</span> Fines de semana</button>
-                <button type="button" class="plan-atajo plan-atajo-ninguno" data-marcar="ninguno"><span aria-hidden="true">✕</span> Ninguno</button>
+                <button type="button" class="plan-atajo plan-atajo-todos" data-marcar="todos"><x-icono nombre="check" /> Todos</button>
+                <button type="button" class="plan-atajo plan-atajo-dia" data-marcar="dia">Solo día</button>
+                <button type="button" class="plan-atajo plan-atajo-noche" data-marcar="noche">Solo tarde</button>
+                <button type="button" class="plan-atajo plan-atajo-finde" data-marcar="finde"><x-icono nombre="calendario" /> Fines de semana</button>
+                <button type="button" class="plan-atajo plan-atajo-ninguno" data-marcar="ninguno"><x-icono nombre="cruz" /> Ninguno</button>
             </div>
         </div>
 
@@ -54,7 +54,7 @@
             @foreach ($porFecha as $fecha => $delDia)
                 <section class="plan-dia{{ $delDia->first()['finde'] ? ' plan-dia-finde' : '' }}">
                     <label class="plan-fecha">
-                        <input type="checkbox" class="plan-check-dia" data-fecha="{{ $fecha }}" aria-label="Marcar día y noche del {{ $F::corta($fecha) }}">
+                        <input type="checkbox" class="plan-check-dia" data-fecha="{{ $fecha }}" aria-label="Marcar día y tarde del {{ $F::corta($fecha) }}">
                         <span>{{ ucfirst($F::conDia($fecha)) }}</span>
                     </label>
                     <div class="plan-turnos">
@@ -63,7 +63,7 @@
                                 <label class="plan-turno-sel">
                                     <input type="checkbox" name="turnos[]" value="{{ $t['clave'] }}" class="plan-check" data-fecha="{{ $t['fecha'] }}" data-turno="{{ $t['turno'] }}" data-finde="{{ $t['finde'] ? 1 : 0 }}" @checked(in_array($t['clave'], $marcados, true))>
                                     <span class="plan-turno-info">
-                                        <span class="plan-turno-nombre">{{ $t['turno'] === 'dia' ? '☀ Día' : '☾ Noche' }}@if ($t['hojaId'])<span class="badge badge-success">Hoja creada</span>@endif</span>
+                                        <span class="plan-turno-nombre">{{ $t['turno'] === 'dia' ? 'Día' : 'Tarde' }}@if ($t['hojaId'])<span class="badge badge-success">Hoja creada</span>@endif</span>
                                         <span class="plan-turno-agentes">{{ $t['agentes'] ? implode(' · ', $t['agentes']) : 'Nadie en el cuadrante' }}</span>
                                     </span>
                                     @if ($t['previstas'])<span class="plan-turno-cuenta" title="Ya asignado">{{ count($t['previstas']) }}</span>@endif
@@ -74,7 +74,7 @@
                                             <li class="plan-chip {{ $v->orden_id ? 'plan-chip-orden' : 'plan-chip-instr' }}">
                                                 <span class="plan-chip-tipo">{{ $v->orden_id ? 'Orden' : 'Instr.' }}</span>
                                                 <span class="plan-chip-texto">{{ $v->orden_id ? ($v->orden_titulo ?? 'Orden eliminada') : \Illuminate\Support\Str::limit($v->instruccion, 120) }}</span>
-                                                <button type="submit" form="form-quitar" formaction="{{ route('hojas-servicio.quitar-prevista', $v->id) }}" class="plan-chip-quitar" title="Quitar de este turno" aria-label="Quitar de este turno" onclick="return confirm('¿Quitar esto de este turno?')">×</button>
+                                                <button type="submit" form="form-quitar" formaction="{{ route('hojas-servicio.quitar-prevista', $v->id) }}" class="plan-chip-quitar" title="Quitar de este turno" aria-label="Quitar de este turno" data-confirmar="¿Quitar esto de este turno?" data-confirmar-peligro>×</button>
                                             </li>
                                         @endforeach
                                     </ul>
@@ -103,7 +103,7 @@
             <div class="plan-panel-cuerpo">
                 <fieldset class="plan-bloque plan-bloque-ordenes">
                     <legend class="plan-bloque-titulo">
-                        <span class="plan-bloque-icono" aria-hidden="true">📋</span>
+                        <span class="plan-bloque-icono"><x-icono nombre="documento" /></span>
                         <span>Órdenes de servicio<small>Marca todas las que apliquen</small></span>
                         <span class="plan-sel-n" id="plan-ord-n" hidden></span>
                     </legend>
@@ -111,7 +111,7 @@
                         <p class="plan-vacio">No hay órdenes colgadas todavía. Puedes subirlas en <a href="{{ route('ordenes.index') }}">Órdenes de servicio</a>.</p>
                     @else
                         @if ($catalogo->count() > 6)
-                            <div class="plan-buscar-wrap"><span aria-hidden="true">🔍</span><input type="search" class="plan-buscar" id="plan-buscar" placeholder="Buscar orden…" aria-label="Buscar orden"></div>
+                            <div class="plan-buscar-wrap"><x-icono nombre="buscar" /><input type="search" class="plan-buscar" id="plan-buscar" placeholder="Buscar orden…" aria-label="Buscar orden"></div>
                         @endif
                         <div class="plan-ordenes">
                             @foreach ($catalogo as $c)
@@ -127,7 +127,7 @@
 
                 <fieldset class="plan-bloque plan-bloque-instr">
                     <legend class="plan-bloque-titulo">
-                        <span class="plan-bloque-icono" aria-hidden="true">✍️</span>
+                        <span class="plan-bloque-icono"><x-icono nombre="lapiz" /></span>
                         <span>Instrucciones<small>Texto libre que verán en la hoja</small></span>
                     </legend>
                     <div id="plan-instrucciones">

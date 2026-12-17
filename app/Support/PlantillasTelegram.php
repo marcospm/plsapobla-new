@@ -237,10 +237,10 @@ class PlantillasTelegram
         // ---------------------------------------------------------------- avisos automáticos del turno
         'turno.instrucciones' => ['grupo' => 'Avisos automáticos del turno', 'titulo' => 'Órdenes e instrucciones del turno · a los agentes del turno, antes de empezar (solo si hay alguna prevista)',
             'texto' => "📋 Órdenes e instrucciones para tu turno\n📅 {fecha} · {turno} (empieza a las {inicio})\n{lista}\n➡️ Cuadrante → Hojas de servicio",
-            'marcadores' => ['fecha' => 'Fecha del turno', 'turno' => '«Día» o «Noche»', 'inicio' => 'Hora de inicio', 'lista' => 'Órdenes e instrucciones previstas, una por línea']],
+            'marcadores' => ['fecha' => 'Fecha del turno', 'turno' => '«Día» o «Tarde»', 'inicio' => 'Hora de inicio', 'lista' => 'Órdenes e instrucciones previstas, una por línea']],
         'turno.parte' => ['grupo' => 'Avisos automáticos del turno', 'titulo' => 'Recordatorio del parte diario · a los agentes del turno, antes de acabar',
             'texto' => "📝 Recuerda rellenar el parte diario de servicio\n📅 {fecha} · {turno} (acaba a las {fin})\n➡️ Cuadrante → Hojas de servicio",
-            'marcadores' => ['fecha' => 'Fecha del turno', 'turno' => '«Día» o «Noche»', 'fin' => 'Hora de fin']],
+            'marcadores' => ['fecha' => 'Fecha del turno', 'turno' => '«Día» o «Tarde»', 'fin' => 'Hora de fin']],
     ];
 
     /** Reglas actuales, leídas en cada uso: quien guarde esta clase (un controlador reutilizado) no se queda con un estado antiguo. */

@@ -20,7 +20,7 @@
             </div>
             <div class="form-group">
                 <span class="form-label">Horario</span>
-                <label class="d-flex gap-2" style="align-items:center"><input type="radio" name="modalidad" value="turno12" @checked($v('modalidad', 'turno12') === 'turno12')> Turno de 12 h (día o noche)</label>
+                <label class="d-flex gap-2" style="align-items:center"><input type="radio" name="modalidad" value="turno12" @checked($v('modalidad', 'turno12') === 'turno12')> Turno de 12 h (día o tarde)</label>
                 <label class="d-flex gap-2" style="align-items:center"><input type="radio" name="modalidad" value="rango" @checked($v('modalidad') === 'rango')> Rango de horas</label>
             </div>
             <div class="d-flex gap-2" style="flex-wrap:wrap">
@@ -37,7 +37,7 @@
                 <label class="form-label" for="te-turno">Turno</label>
                 <select class="form-control" id="te-turno" name="turno">
                     <option value="dia" @selected($v('turno', 'dia') === 'dia')>Día (06:00–18:00)</option>
-                    <option value="noche" @selected($v('turno') === 'noche')>Noche (18:00–06:00)</option>
+                    <option value="noche" @selected($v('turno') === 'noche')>Tarde (18:00–06:00)</option>
                 </select>
             </div>
             <div class="d-flex gap-2" style="flex-wrap:wrap" data-modo="rango">

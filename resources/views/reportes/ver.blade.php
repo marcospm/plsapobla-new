@@ -11,7 +11,10 @@
             <h1>Reporte · {{ $titulo }}</h1>
             <p class="text-muted">{{ \App\Services\ReporteService::TIPOS[$tipo][1] }}</p>
         </div>
-        <a href="{{ route('reportes.index') }}" class="btn btn-secondary">Volver a Reportes</a>
+        <div class="d-flex gap-2 flex-wrap">
+            <a href="{{ route('reportes.ver', [$tipo] + array_filter(['desde' => $desde, 'hasta' => $hasta]) + ['formato' => 'csv']) }}" class="btn btn-secondary">Descargar CSV</a>
+            <a href="{{ route('reportes.index') }}" class="btn btn-secondary">Volver a Reportes</a>
+        </div>
     </div>
 
     <div class="card mb-4 no-print"><div class="card-body">

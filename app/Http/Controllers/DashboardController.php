@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\PanelInicioService;
 use App\Services\PendientesService;
 use App\Support\AppState;
 use Illuminate\Http\Request;
@@ -41,7 +42,7 @@ class DashboardController extends Controller
         'historialCambios' => ['cambios.historial', []],
     ];
 
-    public function index(Request $request, AppState $state)
+    public function index(Request $request, AppState $state, PanelInicioService $panel)
     {
         $user = $request->user();
         $admin = $user->isAdmin();
@@ -51,10 +52,15 @@ class DashboardController extends Controller
         $pendientes = app(PendientesService::class)->visibles($user);
         $claveTipo = array_flip(PendientesService::MODULO_DE_TIPO);
         $porTipo = collect($pendientes)->countBy('tipo')->all();
+
+        // Quien gestiona el cuadrante: dotación de los próximos días y alertas que piden actuar.
+        $verPanel = $panel->puedeVer($user);
+        $alertas = $verPanel ? $panel->alertas($user, $porTipo) : [];
+        $extraPorTurnos = collect($alertas)->filter(fn ($a) => str_contains($a['url'], '/turnos-extra'))->sum('num');
         // El menú de gestión se ve siempre al admin: ocultarlo le dejaría sin acceso. Al supervisor, el
         // historial solo si está encendido (y Cambios de turno también, porque la ruta cuelga de ese módulo).
         $siempre = $admin ? ['policias', 'especialidades', 'cuadrantes', 'configuraciones', 'configuracionWeb', 'auditoria', 'historialCambios'] : [];
-        $boton = function (string $id, string $clase = 'btn-secondary', ?string $etiqueta = null) use ($state, $siempre, $porTipo, $claveTipo) {
+        $boton = function (string $id, string $clase = 'btn-secondary', ?string $etiqueta = null) use ($state, $siempre, $porTipo, $claveTipo, $extraPorTurnos) {
             if (in_array($id, AppState::OCULTOS, true)) {
                 return null;
             }
@@ -64,10 +70,11 @@ class DashboardController extends Controller
             if ($id === 'historialCambios' && ! in_array($id, $siempre, true) && ! $state->moduloVisible('cambios')) {
                 return null;
             }
-            $n = $porTipo[$claveTipo[$id] ?? ''] ?? 0;
+            $n = ($porTipo[$claveTipo[$id] ?? ''] ?? 0) + ($id === 'turnosExtra' ? $extraPorTurnos : 0);
 
             return [
-                'label' => ($etiqueta ?? AppState::MODULOS[$id][0]).($n ? " ({$n})" : ''),
+                'label' => $etiqueta ?? AppState::MODULOS[$id][0],
+                'num' => $n,
                 'href' => self::href($id),
                 'clase' => $clase,
                 'migrado' => isset(self::MIGRADOS[$id]),
@@ -113,6 +120,8 @@ class DashboardController extends Controller
             'supervisor' => $supervisorSecciones,
             'adminSecciones' => $adminSecciones,
             'pendientes' => $pendientes,
+            'dotacion' => $verPanel ? $panel->dotacion() : [],
+            'alertas' => $alertas,
             'hayPendientesMigrar' => collect($todos)->contains(fn ($b) => ! $b['migrado']),
         ]);
     }

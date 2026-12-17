@@ -5,8 +5,11 @@ namespace App\Http\Controllers;
 use App\Models\Policia;
 use App\Services\CambioTurnoService;
 use App\Support\Ausencias;
+use App\Support\Deshacer;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
+use App\Support\Reglas;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -92,17 +95,24 @@ class CambioController extends Controller
         $pid = $request->query('policia') ? (int) $request->query('policia') : (int) $request->user()->id;
         $fecha = (string) $request->query('fecha', '');
 
-        return response()->json($this->cambios->asignacionesEnPlazo($pid, $fecha) + ['dia' => Fechas::conDia($fecha)]);
+        return response()->json($this->cambios->asignacionesEnPlazo($pid, $fecha) + ['dia' => Fechas::conDia($fecha),
+            'festivo' => preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha) ? app(Reglas::class)->etiquetaDiaEspecial($fecha) : null]);
     }
 
-    /** Intercambios factibles con el turno que el agente quiere ceder. */
+    /** Intercambios factibles con el turno que el agente quiere ceder (cada día con su festivo o evento, si lo es). */
     public function sugerencias(Request $request)
     {
-        return response()->json($this->cambios->sugerir(
+        $r = $this->cambios->sugerir(
             $request->user(),
             (string) $request->query('fecha', ''),
             (string) $request->query('turno', ''),
-        ));
+        );
+        if (! empty($r['items'])) {
+            $reglas = app(Reglas::class);
+            $r['items'] = array_map(fn ($it) => $it + ['festivo' => $reglas->etiquetaDiaEspecial(substr((string) ($it['fecha'] ?? ''), 0, 10))], $r['items']);
+        }
+
+        return response()->json($r);
     }
 
     public function store(Request $request)
@@ -132,9 +142,16 @@ class CambioController extends Controller
             return redirect()->route('cambios.index')->withErrors(['permiso' => 'No tienes permiso para ver esta solicitud.']);
         }
 
+        $interesado = in_array((int) $u->id, [(int) $s->solicitante_id, (int) $s->destinatario_id], true);
+        $pendiente = in_array($s->estado, ['pendiente_destinatario', 'pendiente_aprobaciones'], true);
+        $reglas = app(Reglas::class);
+
         return view('cambios.show', [
             's' => $s, 'sol' => Policia::find($s->solicitante_id), 'dest' => Policia::find($s->destinatario_id),
-            'aprobador' => $s->aprobacion_supervisor_solicitante_por_id ? Policia::find($s->aprobacion_supervisor_solicitante_por_id) : null,
+            // Quien aprueba (o gestiona sin ser parte del cambio) ve cómo quedará la dotación si se acepta.
+            'dotacion' => $pendiente && ($this->cambios->puedeAprobar($s, $u) || ! $interesado) ? $this->cambios->dotacionSiSeAcepta($s) : [],
+            'festivoSol' => $reglas->etiquetaDiaEspecial(substr((string) $s->fecha_solicitante, 0, 10)),
+            'festivoDest' => $reglas->etiquetaDiaEspecial(substr((string) $s->fecha_destinatario, 0, 10)),            'aprobador' => $s->aprobacion_supervisor_solicitante_por_id ? Policia::find($s->aprobacion_supervisor_solicitante_por_id) : null,
             'rechazador' => $s->rechazada_por_id ? Policia::find($s->rechazada_por_id) : null,
             'cancelador' => ($s->cancelada_por_id ?? null) ? Policia::find($s->cancelada_por_id) : null,
             'puedeAceptar' => $this->cambios->puedeAceptar($s, $u), 'puedeAprobar' => $this->cambios->puedeAprobar($s, $u),
@@ -150,12 +167,24 @@ class CambioController extends Controller
             $estado = $this->cambios->aceptar($request->user(), $id)->estado;
         }, $id, 'Has aceptado el cambio. Falta la aprobación del responsable.');
 
-        return $estado === 'aprobada' ? $r->with('status', 'Has aceptado el cambio y ya está aprobado y aplicado en el cuadrante.') : $r;
+        return $estado === 'aprobada' ? $this->conDeshacer($r->with('status', 'Has aceptado el cambio y ya está aprobado y aplicado en el cuadrante.'), $request, $id) : $r;
     }
 
     public function aprobar(Request $request, int $id)
     {
-        return $this->accion(fn () => $this->cambios->aprobar($request->user(), $id), $id, 'Cambio aprobado y aplicado en el cuadrante.');
+        return $this->conDeshacer($this->accion(fn () => $this->cambios->aprobar($request->user(), $id), $id, 'Cambio aprobado y aplicado en el cuadrante.'), $request, $id);
+    }
+
+    /** Añade «Deshacer» al mensaje si el cambio quedó aplicado y este usuario puede deshacerlo. */
+    private function conDeshacer(RedirectResponse $r, Request $request, int $id): RedirectResponse
+    {
+        $s = $this->cambios->find($id);
+        if ($s && $s->estado === 'aprobada' && $this->cambios->puedeCancelar($s, $request->user())) {
+            $r->with('deshacer', Deshacer::datos(route('cambios.cancelar', $id), ['motivo' => Deshacer::MOTIVO],
+                '¿Deshacer el cambio? El cuadrante volverá a como estaba.'));
+        }
+
+        return $r;
     }
 
     public function rechazar(Request $request, int $id)

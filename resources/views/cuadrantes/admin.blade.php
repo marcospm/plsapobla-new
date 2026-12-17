@@ -5,7 +5,7 @@
 @section('content')
 <div class="container">
     <div class="d-flex justify-content-between mb-4 page-actions">
-        <div><h1>Cuadrantes</h1><p class="text-muted">Ciclo 2+4: Día (06–18) → Noche (18–06) → 4 libres. Los agentes del mismo grupo comparten fase.</p></div>
+        <div><h1>Cuadrantes</h1><p class="text-muted">Ciclo 2+4: Día (06–18) → Tarde (18–06) → 4 libres. Los agentes del mismo grupo comparten fase.</p></div>
         <div class="d-flex gap-2" style="flex-wrap:wrap"><a href="{{ route('cuadrantes.ajuste') }}" class="btn btn-secondary">Ajustar un día a mano</a><a href="{{ route('dashboard') }}" class="btn btn-volver">← Volver</a></div>
     </div>
 
@@ -33,11 +33,11 @@
             <div class="form-group">
                 <span class="form-label">Así empezará</span>
                 <div id="gen-preview" style="overflow-x:auto"></div>
-                <p class="form-help" style="margin-top:0.25rem">D = Día 06–18 · N = Noche 18–06 · L = Libre. Comprueba que el primer día es el que quieres antes de generar.</p>
+                <p class="form-help" style="margin-top:0.25rem">D = Día 06–18 · T = Tarde 18–06 · L = Libre. Comprueba que el primer día es el que quieres antes de generar.</p>
             </div>
             <label class="d-flex gap-2" style="align-items:center;margin:0.5rem 0"><input type="checkbox" name="forzar" value="1" @checked(old('forzar'))> Regenerar igualmente aunque haya solicitudes o turnos extra en el periodo</label>
             <p class="form-help">Sustituye los días de esos agentes en el periodo (incluidas AP, vacaciones y ajustes marcados). Sin la casilla, se avisa antes si hay algo que se perdería.</p>
-            <button class="btn btn-primary" type="submit" onclick="return confirm('¿Generar el cuadrante? Se sustituirán los días del periodo.')">Generar</button>
+            <button class="btn btn-primary" type="submit" data-confirmar="¿Generar el cuadrante? Se sustituirán los días del periodo.">Generar</button>
         </form>
     </div></div>
 
@@ -83,7 +83,7 @@
     var grupos = @json($gruposJs);
     var ciclo = @json($cicloJs);
     var ref = Date.UTC({{ (int) substr($referencia, 0, 4) }}, {{ (int) substr($referencia, 5, 2) - 1 }}, {{ (int) substr($referencia, 8, 2) }});
-    var dias = ['D', 'L', 'M', 'X', 'J', 'V', 'S'], colores = { D: 'manana', N: 'noche', L: 'libre' };
+    var dias = ['D', 'L', 'M', 'X', 'J', 'V', 'S'], colores = { D: 'manana', T: 'noche', L: 'libre' };
     function inicio() { var p = (desde.value || '').split('-'); return p.length === 3 ? Date.UTC(+p[0], +p[1] - 1, +p[2]) : null; }
     // Igual que CuadranteAdminService::faseAlineada: la fase que el grupo tiene el día de inicio.
     function alineada(faseRef, ini) { var diff = Math.round((ref - ini) / 86400000); return (((faseRef - diff) % 6) + 6) % 6; }

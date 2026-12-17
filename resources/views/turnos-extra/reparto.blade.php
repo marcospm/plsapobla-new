@@ -11,7 +11,7 @@
     // Ficha corta de un turno dentro del mes elegido: «lun 5» y la inicial del turno, con el detalle completo al pasar el ratón.
     $diasCortos = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
     $dia = fn ($fecha) => $diasCortos[$F::diaSemana($fecha)].' '.(int) substr($fecha, 8, 2);
-    $turnoCorto = fn ($t) => match ((string) $CM::normalizar($t)) { 'dia' => 'D', 'noche' => 'N', default => 'Ext' };
+    $turnoCorto = fn ($t) => match ((string) $CM::normalizar($t)) { 'dia' => 'D', 'noche' => 'T', default => 'Ext' };
     $turnoClase = fn ($t) => 'turno-'.($CM::normalizar($t) ?: 'extra');
     $te = app(\App\Services\TurnoExtraService::class);
 @endphp
@@ -19,17 +19,9 @@
 @section('content')
 <div class="container">
 <div class="turnos-extra-page">
-    <div class="d-flex justify-content-between mb-4 page-actions">
-        <div>
-            <h1>Repartir turnos extra</h1>
-            <p class="text-muted" style="margin-bottom:0.25rem">Turnos de Sa Pobla con el plazo para apuntarse terminado. Elige el mes y pulsa la fecha resaltada: se asigna, se avisa al agente y la lista se reordena.</p>
-            <details class="te-reparto-reglas">
-                <summary>Cómo se reparte</summary>
-                <p class="text-muted">Por vueltas: nadie recibe un segundo turno mientras otro con turnos posibles no haya recibido el primero. En cada vuelta, en orden de prioridad (menos horas; si empatan, más antigüedad; después, número de agente más bajo; y después, quien no está en prácticas), cada agente recibe su turno preferido que siga libre y pueda hacer. Al asignar, el agente suma las horas y el turno desaparece de las listas de los demás cuando tiene todas sus plazas cubiertas.</p>
-            </details>
-        </div>
-        <a href="{{ route('turnos-extra.index') }}" class="btn btn-volver">← Volver</a>
-    </div>
+    <x-cabecera titulo="Repartir turnos extra" ayuda="Turnos de Sa Pobla con el plazo para apuntarse terminado. Ve uno a uno pulsando la fecha resaltada, o mira cómo quedaría todo y asígnalo de una vez." :volver="route('turnos-extra.index')">
+        <x-slot:mas>Por vueltas: nadie recibe un segundo turno mientras otro con turnos posibles no haya recibido el primero. En cada vuelta, en orden de prioridad (menos horas; si empatan, más antigüedad; después, número de agente más bajo; y después, quien no está en prácticas), cada agente recibe su turno preferido que siga libre y pueda hacer. Al asignar, el agente suma las horas y el turno desaparece de las listas de los demás cuando tiene todas sus plazas cubiertas. «Asignar todo» sigue exactamente el mismo orden.</x-slot:mas>
+    </x-cabecera>
 
     @if (! $meses)
         <div class="card"><div class="card-body"><p class="text-muted" style="margin:0">No hay turnos extra de Sa Pobla abiertos para repartir.</p></div></div>
@@ -53,6 +45,16 @@
                 <p class="text-muted" style="margin:0.75rem 0 0">Ningún turno de este mes tiene todavía el plazo terminado.</p>
             @elseif ($sig)
                 <p class="extra-prioridad-resumen te-reparto-siguiente" style="margin:0.75rem 0">Siguiente asignación ({{ $sig['vuelta'] }}.ª vuelta): <strong>Nº {{ $sig['policia']->numero_interno }}{{ $sig['policia']->nombre ? ' · '.$sig['policia']->nombre : '' }}</strong>. Pulsa su fecha resaltada para asignarla.</p>
+                <div class="reparto-modo" role="group" aria-label="Cómo repartir">
+                    <span><strong>Uno a uno:</strong> pulsa la fecha resaltada de la tabla.</span>
+                    <span><strong>Todo de una vez:</strong>
+                        @if ($previa)
+                            <a href="{{ route('turnos-extra.reparto', ['mes' => $mes]) }}#reparto-previa" class="btn btn-sm btn-secondary">Ocultar la vista previa</a>
+                        @else
+                            <a href="{{ route('turnos-extra.reparto', ['mes' => $mes, 'previa' => 1]) }}#reparto-previa" class="btn btn-sm btn-secondary">Ver cómo quedaría</a>
+                        @endif
+                    </span>
+                </div>
             @else
                 <p class="alert alert-info" style="margin:0.75rem 0 0">Reparto terminado: nadie tiene más turnos de este mes que pueda hacer. Los que siguen sin cubrir están abajo; puedes volver a publicarlos con un plazo nuevo desde cada turno.</p>
             @endif
@@ -129,6 +131,46 @@
             @endif
         </div></div>
 
+        @if ($previa)
+            <div class="card mb-4 card-gestion" id="reparto-previa"><div class="card-body">
+                <h2 class="turnos-extra-h2 mt-0">Vista previa del reparto completo</h2>
+                <p class="text-muted">Así quedaría si repartes ahora todo lo que queda de {{ $estado['nombre'] }}, en el mismo orden que uno a uno. Todavía no se ha asignado nada ni se ha avisado a nadie.</p>
+                @if ($previa['error'])<x-aviso tipo="aviso">{{ $previa['error'] }}</x-aviso>@endif
+                @if ($previa['pasos'])
+                    <div class="table-responsive">
+                        <table class="table table-stack-mobile">
+                            <thead><tr><th>#</th><th>Vuelta</th><th>Agente</th><th>Turno</th><th>Horas</th></tr></thead>
+                            <tbody>
+                            @foreach ($previa['pasos'] as $n => $x)
+                                <tr>
+                                    <td data-label="#">{{ $n + 1 }}</td>
+                                    <td data-label="Vuelta">{{ $x['vuelta'] }}.ª</td>
+                                    <td data-label="Agente"><strong>Nº {{ $x['numero'] }}</strong> {{ $x['nombre'] }}</td>
+                                    <td data-label="Turno">{{ $F::conDia($x['fecha']) }} <span class="turno-badge {{ $turnoClase($x['turno']) }}">{{ $CM::labelTurno($x['turno']) }}</span></td>
+                                    <td data-label="Horas">+{{ $fmt($x['horas']) }} h</td>
+                                </tr>
+                            @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                @else
+                    <p class="text-muted">No se asignaría ningún turno.</p>
+                @endif
+                @if ($previa['sinCubrir'])
+                    <p class="texto-peq">Quedarían sin cubrir: {{ collect($previa['sinCubrir'])->map(fn ($s) => $dia($s['fecha']).' '.$turnoCorto($s['turno']).($s['libres'] !== null ? ' ('.$s['libres'].' '.($s['libres'] === 1 ? 'plaza' : 'plazas').')' : ''))->implode(' · ') }}</p>
+                @endif
+                @if ($previa['pasos'])
+                    <form method="POST" action="{{ route('turnos-extra.repartoCompleto') }}" class="d-flex gap-2 flex-wrap items-center"
+                          data-confirmar="¿Asignar estos {{ count($previa['pasos']) }} turnos? Se avisará a cada agente. Si algo ha cambiado desde la vista previa, se sigue el orden del momento." data-confirmar-boton="Asignar todo">
+                        @csrf
+                        <input type="hidden" name="mes" value="{{ $mes }}">
+                        <button class="btn btn-primary" type="submit">Asignar todo ({{ count($previa['pasos']) }})</button>
+                        <a href="{{ route('turnos-extra.reparto', ['mes' => $mes]) }}" class="btn btn-secondary">Seguir uno a uno</a>
+                    </form>
+                @endif
+            </div></div>
+        @endif
+
         @if ($estado['repartibles']->isNotEmpty())
             <div class="card mb-4"><div class="card-body">
                 <h2 class="turnos-extra-h2" style="margin-top:0">Turnos por cubrir</h2>
@@ -181,10 +223,10 @@
 @push('scripts')
 <script>
 (function () {
-    // Pulsar la fecha resaltada asigna el turno; se pide confirmación porque avisa al agente.
+    // Pulsar la fecha resaltada asigna el turno; data-confirmar pide confirmación (avisa al agente) antes de llegar aquí.
     document.querySelectorAll('form.js-reparto-asignar').forEach(function (f) {
         f.addEventListener('submit', function (e) {
-            if (!confirm(f.getAttribute('data-confirmar'))) { e.preventDefault(); return; }
+            if (e.defaultPrevented) { return; }
             var b = f.querySelector('button');
             b.disabled = true;
             b.querySelector('.te-chip-accion').textContent = 'Asignando…';

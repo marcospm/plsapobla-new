@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Policia;
 use App\Services\ProlongacionService;
 use App\Support\AppState;
+use App\Support\Csv;
 use App\Support\CuadranteMensual;
 use App\Support\Fechas;
 use App\Support\Prioridad;
@@ -60,6 +61,11 @@ class PrioridadController extends Controller
         }
         if ($texto !== '') {
             $filas = $filas->filter(fn ($f) => str_contains(mb_strtolower("{$f['p']->numero_interno} {$f['p']->nombre} {$f['p']->username}"), mb_strtolower($texto)));
+        }
+        if ($request->query('formato') === 'csv') {
+            return Csv::descargar("prioridad-{$anio}", ['Prioridad', 'Nº', 'Nombre', 'Categoría', 'Grupo', 'Turnos extra (h)', 'Otro municipio (h)', 'Prolongaciones (h)', 'Específicos (h)', 'Total (h)'],
+                $filas->map(fn ($f) => [$f['prioridad'], $f['p']->numero_interno, $f['p']->nombre, $f['p']->categoria, $f['p']->grupo,
+                    (float) $f['s']['extra'], (float) $f['s']['mun'], (float) $f['s']['prol'], (float) $f['s']['esp'], (float) $f['s']['total']])->all());
         }
         $u = $request->user();
         $pos = $ranking->search(fn ($p) => (int) $p->id === (int) $u->id);

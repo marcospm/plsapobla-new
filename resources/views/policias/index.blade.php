@@ -107,10 +107,7 @@
                             <td data-label="" class="actions">
                                 <a href="{{ route('policias.edit', $p->id) }}" class="btn btn-sm btn-secondary">Editar</a>
                                 @if ($activo && (int) $p->id !== $yo && strtolower((string) $p->username) !== 'admin')
-                                    <button class="btn btn-sm btn-admin" type="submit" form="imp-{{ $p->id }}" onclick="return confirm('¿Entrar como {{ $p->numero_interno ?: $p->username }}?\n\nVerás y usarás la aplicación igual que esa persona. Quedará registrado en Auditoría.')">Entrar como</button>
-                                @endif
-                                @if ((int) $p->id !== $yo)
-                                    <button class="btn btn-sm btn-danger" type="submit" form="del-{{ $p->id }}" onclick="return confirm('¿Marcar este usuario como eliminado?')">Eliminar</button>
+                                    <button class="btn btn-sm btn-admin" type="submit" form="imp-{{ $p->id }}" data-confirmar="¿Entrar como {{ $p->numero_interno ?: $p->username }}?&#10;&#10;Verás y usarás la aplicación igual que esa persona. Quedará registrado en Auditoría.">Entrar como</button>
                                 @endif
                             </td>
                         </tr>
@@ -122,7 +119,6 @@
             <div id="pol-pager"></div>
             @foreach ($lista as $p)
                 <form method="POST" action="{{ route('policias.impersonar', $p->id) }}" id="imp-{{ $p->id }}" hidden>@csrf</form>
-                <form method="POST" action="{{ route('policias.destroy', $p->id) }}" id="del-{{ $p->id }}" hidden>@csrf</form>
             @endforeach
         </div>
     </div>

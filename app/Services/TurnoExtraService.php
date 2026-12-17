@@ -29,6 +29,9 @@ class TurnoExtraService
 {
     public const TABLA = 'app_vacantes';
 
+    /** Mientras es true, asignar() no envía avisos (vista previa del reparto completo, que luego se deshace). */
+    public bool $simulando = false;
+
     public function __construct(private Reglas $reglas, private Ausencias $ausencias, private Avisos $avisos, private PlantillasTelegram $textos) {}
 
     // ---------------------------------------------------------------- permisos
@@ -353,7 +356,7 @@ class TurnoExtraService
         }
         $t = CuadranteMensual::normalizar((string) $turno);
         if ($t !== 'dia' && $t !== 'noche') {
-            throw new ErrorNegocio('El turno debe ser día (06-18) o noche (18-06).');
+            throw new ErrorNegocio('El turno debe ser día (06-18) o tarde (18-06).');
         }
 
         return $t;
@@ -725,6 +728,9 @@ class TurnoExtraService
             return ['g' => $g, 'cubierto' => $cubierto];
         });
 
+        if ($this->simulando) {
+            return; // vista previa del reparto: no se avisa a nadie
+        }
         $g = $res['g'];
         $label = CuadranteMensual::labelTurno($g['turno']);
         $this->avisos->campana($pid, 'success', ($manual ? 'Te han asignado por urgencia un turno extra: ' : 'Te han asignado un turno extra: ')."{$label} el ".Fechas::corta($g['fecha']).'.', "/turnos-extra/local-{$vacanteId}", 'turnos-extra');
@@ -832,7 +838,7 @@ class TurnoExtraService
         $propio = (int) $u->id === $pid;
         // El agente no puede renunciar por su cuenta: desasigna el administrador o un responsable.
         if (! $this->puedeAsignar($u)) {
-            throw new ErrorNegocio('Póngase en contacto con el responsable del cuadrante para cambios en su turno extra asignado.');
+            throw new ErrorNegocio('Si necesitas cambiar tu turno extra asignado, habla con el responsable del cuadrante.');
         }
         $g = ComoUsuario::autorizado($u, function () use ($vacanteId, $pid, $propio) {
             $g = $this->grupo($vacanteId, true);

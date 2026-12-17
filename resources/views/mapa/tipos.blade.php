@@ -39,7 +39,7 @@
                     <td data-label="Apuntes">{{ $usos[$t['id']] ?? 0 }}</td>
                     <td data-label="" class="d-flex gap-1" style="flex-wrap:wrap">
                         <button form="ft-{{ $t['id'] }}" class="btn btn-sm btn-primary">Guardar</button>
-                        <form method="POST" action="{{ route('mapa.tipos.destroy', $t['id']) }}" onsubmit="return confirm('¿Eliminar este tipo? Si hay apuntes que lo usan, se desactivará en su lugar.')">@csrf<button class="btn btn-sm btn-danger">Eliminar</button></form>
+                        <form method="POST" action="{{ route('mapa.tipos.destroy', $t['id']) }}" data-confirmar="¿Eliminar este tipo? Si hay apuntes que lo usan, se desactivará en su lugar." data-confirmar-peligro>@csrf<button class="btn btn-sm btn-danger">Eliminar</button></form>
                     </td>
                 </tr>
             @endforeach

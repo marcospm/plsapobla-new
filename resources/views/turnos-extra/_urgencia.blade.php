@@ -11,6 +11,6 @@
             @foreach ($agentes as $a)<option value="{{ $a->id }}" @selected(old('policia_id') == $a->id)>Nº {{ $a->numero_interno }}{{ $a->nombre ? ' · '.$a->nombre : '' }}</option>@endforeach
         </select>
         <label class="d-flex gap-2" style="align-items:center;margin:0.5rem 0"><input type="checkbox" name="forzar" value="1"> Asignar igualmente aunque no cumpla jornada/descanso o no queden plazas</label>
-        <button class="btn btn-primary" type="submit" onclick="return confirm('¿Asignar por urgencia?')">Asignar</button>
+        <button class="btn btn-primary" type="submit" data-confirmar="¿Asignar por urgencia?">Asignar</button>
     </div></form>
 </details>

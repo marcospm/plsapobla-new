@@ -25,7 +25,7 @@
                         <option value="">— Yo ({{ auth()->user()->numero_interno ? 'Nº '.auth()->user()->numero_interno : auth()->user()->username }}) —</option>
                         @foreach ($agentes as $a)
                             @continue((int) $a->id === (int) auth()->id())
-                            <option value="{{ $a->id }}" @selected((string) old('policia_id') === (string) $a->id)>Nº {{ $a->numero_interno ?: $a->username }}{{ $a->nombre ? ' · '.$a->nombre : '' }}</option>
+                            <option value="{{ $a->id }}" @selected((string) old('policia_id', request()->query('policia')) === (string) $a->id)>Nº {{ $a->numero_interno ?: $a->username }}{{ $a->nombre ? ' · '.$a->nombre : '' }}</option>
                         @endforeach
                     </select>
                     @if (! empty($cfg['eligeAgente']))

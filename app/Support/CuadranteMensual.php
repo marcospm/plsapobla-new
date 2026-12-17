@@ -224,7 +224,7 @@ class CuadranteMensual
         return ['codigo' => self::codigo($turno), 'clase' => $clase, 'title' => self::labelTurno($turno)];
     }
 
-    /** Color de fondo de cada mitad para celdas con dos turnos (D+N, D+E…). */
+    /** Color de fondo de cada mitad para celdas con dos turnos (D+T, D+E…). */
     public static function estiloCombo(array $celda): string
     {
         if (count($celda['partes'] ?? []) < 2) {
@@ -262,7 +262,7 @@ class CuadranteMensual
     {
         return match (self::normalizar($turno)) {
             'dia' => 'D',
-            'noche' => 'N',
+            'noche' => 'T',
             'libre' => 'L',
             'extra' => 'E',
             default => '',
@@ -273,7 +273,7 @@ class CuadranteMensual
     {
         return match (self::normalizar($turno)) {
             'dia' => 'Día (06:00–18:00)',
-            'noche' => 'Noche (18:00–06:00)',
+            'noche' => 'Tarde (18:00–06:00)',
             'libre' => 'Día libre',
             'extra' => preg_match('/^extra@(\d{2}:\d{2})-(\d{2}:\d{2})$/', (string) $turno, $m)
                 ? "Extra ({$m[1]}–{$m[2]})"

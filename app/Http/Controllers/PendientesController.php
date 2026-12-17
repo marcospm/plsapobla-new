@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Policia;
 use App\Services\ApService;
 use App\Services\BajaService;
 use App\Services\CambioTurnoService;
@@ -12,6 +13,7 @@ use App\Services\ProlongacionService;
 use App\Services\TurnoEspecificoService;
 use App\Services\VacacionesService;
 use App\Support\AppState;
+use App\Support\Deshacer;
 use Illuminate\Http\Request;
 
 /**
@@ -66,7 +68,36 @@ class PendientesController extends Controller
 
         [$hacer, $mensaje] = $acciones["{$tipo}.{$accion}"] ?? abort(404);
         $hacer();
+        $respuesta = redirect()->route('pendientes.index')->with('status', $mensaje);
+        if ($accion === 'aprobar' && ($deshacer = $this->deshacer($u, $tipo, $id))) {
+            $respuesta->with('deshacer', $deshacer);
+        }
 
-        return redirect()->route('pendientes.index')->with('status', $mensaje);
+        return $respuesta;
+    }
+
+    /**
+     * «Deshacer» tras aprobar desde la bandeja, si la solicitud quedó aprobada y este usuario puede cancelarla.
+     *
+     * @return array{url: string, campos: array<string, string|int>, pregunta: string, texto: string}|null
+     */
+    private function deshacer(Policia $u, string $tipo, int $id): ?array
+    {
+        $servicios = [
+            'cambios' => CambioTurnoService::class, 'ap' => ApService::class, 'compensacion' => CompensacionService::class,
+            'bajas' => BajaService::class, 'vacaciones' => VacacionesService::class,
+            'prolongacion' => ProlongacionService::class, 'turnos-especificos' => TurnoEspecificoService::class,
+        ];
+        if (! isset($servicios[$tipo])) {
+            return null;
+        }
+        $servicio = app($servicios[$tipo]);
+        $s = $servicio->find($id);
+        if (! $s || $s->estado !== 'aprobada' || ! $servicio->puedeCancelar($s, $u)) {
+            return null;
+        }
+
+        return Deshacer::datos(route("{$tipo}.cancelar", $id), ['motivo' => Deshacer::MOTIVO],
+            $tipo === 'cambios' ? '¿Deshacer el cambio? El cuadrante volverá a como estaba.' : '¿Deshacer la aprobación? La solicitud quedará cancelada y se avisará al agente.');
     }
 }

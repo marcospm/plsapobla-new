@@ -19,7 +19,7 @@
                     <form method="POST" action="{{ route('sugerencias.update', $s->id) }}" class="card" style="margin-top:0.5rem"><div class="card-body">@csrf
                         <textarea class="form-control" name="mensaje" rows="4" minlength="10" maxlength="2000" required>{{ $s->mensaje }}</textarea>
                         <button class="btn btn-primary" type="submit" style="margin-top:0.5rem">Guardar</button></div></form></details>
-                <form method="POST" action="{{ route('sugerencias.destroy', $s->id) }}">@csrf<button class="btn btn-danger" type="submit" onclick="return confirm('¿Retirar esta sugerencia del buzón?')">Eliminar</button></form>
+                <form method="POST" action="{{ route('sugerencias.destroy', $s->id) }}">@csrf<button class="btn btn-danger" type="submit" data-confirmar="¿Retirar esta sugerencia del buzón?" data-confirmar-peligro>Eliminar</button></form>
             </div>
         @endif
         <p style="margin-top:1rem"><a href="{{ route('sugerencias.index') }}" class="btn btn-volver">← Volver</a></p>

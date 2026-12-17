@@ -1,0 +1,2 @@
+{{-- Un acceso de Inicio: el nombre y, si hay algo pendiente, su número. --}}
+<a href="{{ $b['href'] }}" @class(['btn', $b['clase'], $extra, 'tiene-pendiente' => $b['num'] > 0]) @if ($b['num'] > 0) aria-label="{{ $b['label'] }}: {{ $b['num'] }} pendiente(s)" @endif>{{ $b['label'] }}@if ($b['num'] > 0)<span class="acceso-num" aria-hidden="true">{{ $b['num'] }}</span>@endif @unless ($b['migrado'])<x-icono nombre="reloj" titulo="Todavía se está pasando a esta versión" />@endunless</a>

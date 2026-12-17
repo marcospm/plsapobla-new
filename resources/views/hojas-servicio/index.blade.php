@@ -25,7 +25,7 @@
             <div class="form-group"><label for="hs-turno">Turno</label>
                 <select id="hs-turno" name="turno" class="form-control" required>
                     <option value="dia" @selected(old('turno', (int) date('G') >= 18 || (int) date('G') < 6 ? 'noche' : 'dia') === 'dia')>Día</option>
-                    <option value="noche" @selected(old('turno', (int) date('G') >= 18 || (int) date('G') < 6 ? 'noche' : 'dia') === 'noche')>Noche</option>
+                    <option value="noche" @selected(old('turno', (int) date('G') >= 18 || (int) date('G') < 6 ? 'noche' : 'dia') === 'noche')>Tarde</option>
                 </select></div>
             <div class="form-group hs-form-submit"><button class="btn btn-primary">Crear / abrir hoja</button></div>
         </form>

@@ -5,6 +5,7 @@
         <form method="POST" action="{{ route('cambios.rechazar', $s->id) }}" class="card" style="margin-top:0.5rem"><div class="card-body">
             @csrf
             <label class="form-label" for="motivo-rechazo">Motivo del rechazo</label>
+            @include('partials.motivos-rechazo')
             <textarea class="form-control" id="motivo-rechazo" name="motivo" rows="2" required></textarea>
             <button class="btn btn-danger" type="submit" style="margin-top:0.5rem">Confirmar rechazo</button>
         </div></form>
@@ -12,7 +13,7 @@
 @endif
 @if ($puedeCancelar)
     <form method="POST" action="{{ route('cambios.cancelar', $s->id) }}"
-          onsubmit="return confirm(@js($s->estado === 'aprobada' ? '¿Deshacer el cambio? El cuadrante volverá a como estaba.' : '¿Cancelar esta solicitud?'))">
+          data-confirmar="{{ $s->estado === 'aprobada' ? '¿Deshacer el cambio? El cuadrante volverá a como estaba.' : '¿Cancelar esta solicitud?' }}" data-confirmar-peligro>
         @csrf<button class="btn btn-outline-danger" type="submit">{{ $s->estado === 'aprobada' ? 'Deshacer cambio' : 'Cancelar solicitud' }}</button>
     </form>
 @endif

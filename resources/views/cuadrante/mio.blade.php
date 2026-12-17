@@ -146,7 +146,7 @@
     if (!panel) return;
     var hoy = @json($hoy);
     var trabajan = @json((object) $trabajanPorDia);
-    var turnos = [['dia', 'Día'], ['noche', 'Noche'], ['extra', 'Extra (horas)']];
+    var turnos = [['dia', 'Día'], ['noche', 'Tarde'], ['extra', 'Extra (horas)']];
     function pintarTrabajan(dia) {
         var lista = document.getElementById('mi-dia-trabajan-lista'), datos = trabajan[dia] || {}, hay = false;
         lista.textContent = '';

@@ -37,7 +37,7 @@
                             <form method="POST" action="{{ route('turnos-extra.publicarVacacion') }}">@csrf
                                 <input type="hidden" name="fecha" value="{{ $s['fecha'] }}"><input type="hidden" name="turno" value="{{ $s['turno'] }}"><input type="hidden" name="policia_id" value="{{ $s['agente']->id }}">
                                 <input type="hidden" name="desde" value="{{ $desde }}"><input type="hidden" name="hasta" value="{{ $hasta }}"><input type="hidden" name="inscripcion_hasta" class="js-plazo">
-                                <button class="btn btn-sm btn-primary" type="submit" onclick="return confirm('¿Publicar el turno extra para cubrir al Nº {{ $s['agente']->numero }}? Se avisará a la plantilla.')">Publicar</button>
+                                <button class="btn btn-sm btn-primary" type="submit" data-confirmar="¿Publicar el turno extra para cubrir al Nº {{ $s['agente']->numero }}? Se avisará a la plantilla." data-confirmar-boton="Publicar">Publicar</button>
                             </form>
                         @endif
                     </td>

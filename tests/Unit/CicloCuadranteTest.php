@@ -14,10 +14,10 @@ class CicloCuadranteTest extends TestCase
     public static function fasesConSuSemana(): array
     {
         return [
-            'empieza de día' => [0, 'DNLLLL'],
-            'empieza de noche' => [1, 'NLLLLD'],
-            'primer libre' => [2, 'LLLLDN'],
-            'último libre' => [5, 'LDNLLL'],
+            'empieza de día' => [0, 'DTLLLL'],
+            'empieza de tarde' => [1, 'TLLLLD'],
+            'primer libre' => [2, 'LLLLDT'],
+            'último libre' => [5, 'LDTLLL'],
         ];
     }
 
@@ -33,7 +33,7 @@ class CicloCuadranteTest extends TestCase
         $faseEnReferencia = 0;
 
         $this->assertSame(0, CuadranteAdminService::faseAlineada($faseEnReferencia, CuadranteAdminService::REFERENCIA));
-        $this->assertSame('N', CuadranteAdminService::codigo(CuadranteAdminService::faseAlineada($faseEnReferencia, '2026-01-01')));
+        $this->assertSame('T', CuadranteAdminService::codigo(CuadranteAdminService::faseAlineada($faseEnReferencia, '2026-01-01')));
         $this->assertSame('L', CuadranteAdminService::codigo(CuadranteAdminService::faseAlineada($faseEnReferencia, '2027-01-03')));
     }
 }

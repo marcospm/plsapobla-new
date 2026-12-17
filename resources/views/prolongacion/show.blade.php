@@ -29,6 +29,7 @@
                     <form method="POST" action="{{ route('prolongacion.rechazar', $s->id) }}" class="card" style="margin-top:0.5rem"><div class="card-body">
                         @csrf
                         <label class="form-label" for="m-rech">Motivo del rechazo</label>
+                        @include('partials.motivos-rechazo')
                         <textarea class="form-control" id="m-rech" name="motivo" rows="2" required></textarea>
                         <button class="btn btn-danger" type="submit" style="margin-top:0.5rem">Confirmar rechazo</button>
                     </div></form>

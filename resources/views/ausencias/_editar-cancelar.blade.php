@@ -10,7 +10,7 @@
 @if ($editarAqui)
     <a href="{{ route($ruta.'.edit', $s->id) }}" class="btn btn-secondary">Editar</a>
     @if (!empty($cfg['eliminar']))
-        <form method="POST" action="{{ route($ruta.'.destroy', $s->id) }}" onsubmit="return confirm('¿Eliminar esta solicitud? No se puede deshacer.')">
+        <form method="POST" action="{{ route($ruta.'.destroy', $s->id) }}" data-confirmar="¿Eliminar esta solicitud? No se puede deshacer." data-confirmar-peligro>
             @csrf
             <button class="btn btn-danger" type="submit">Eliminar</button>
         </form>
@@ -20,7 +20,7 @@
     <details class="accion-motivo">
         <summary class="btn btn-outline-danger">{{ $aprobada ? 'Deshacer' : 'Eliminar solicitud' }}</summary>
         <form method="POST" action="{{ route($ruta.'.cancelar', $s->id) }}" class="card" style="margin-top:0.5rem"
-              onsubmit="return confirm(@js($aprobada ? $cfg['confirmarCancelarAprobada'] : '¿Eliminar esta solicitud?'))"><div class="card-body">
+              data-confirmar="{{ $aprobada ? $cfg['confirmarCancelarAprobada'] : '¿Eliminar esta solicitud?' }}" data-confirmar-peligro><div class="card-body">
             @csrf
             <label class="form-label" for="motivo-cancelacion">Motivo de la cancelación</label>
             <textarea class="form-control" id="motivo-cancelacion" name="motivo" rows="2" required></textarea>

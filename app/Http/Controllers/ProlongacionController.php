@@ -91,7 +91,7 @@ class ProlongacionController extends Controller
             'minutos' => ['nullable', 'string', 'max:5'],
             'motivo' => ['required', 'string', 'max:1000'],
             'policia_id' => ['nullable', 'integer'],
-        ], ['turno.required' => 'Debes indicar el turno que se prolonga (día o noche).']);
+        ], ['turno.required' => 'Debes indicar el turno que se prolonga (día o tarde).']);
     }
 
     public function store(Request $request)

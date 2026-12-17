@@ -43,7 +43,7 @@
                 <label class="form-label" for="p-turno">Turno</label>
                 <select class="form-control" id="p-turno" name="turno" required data-old="{{ old('turno', $s->turno ?? '') }}">
                     <option value="dia" @selected(old('turno', $s->turno ?? '') === 'dia')>Día (06:00–18:00)</option>
-                    <option value="noche" @selected(old('turno', $s->turno ?? '') === 'noche')>Noche (18:00–06:00)</option>
+                    <option value="noche" @selected(old('turno', $s->turno ?? '') === 'noche')>Tarde (18:00–06:00)</option>
                 </select>
                 <p class="form-help" id="p-turno-msg"></p>
             </div>

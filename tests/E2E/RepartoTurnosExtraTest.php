@@ -202,6 +202,42 @@ class RepartoTurnosExtraTest extends E2ETestCase
         }
     }
 
+    public function test_03b_el_reparto_completo_enseña_antes_como_quedaria_y_luego_asigna_lo_mismo(): void
+    {
+        $reparto = app(RepartoExtraService::class);
+        $mes = collect(self::$turnos)->map(fn ($t) => substr($t['fecha'], 0, 7))
+            ->first(fn ($ym) => $reparto->estado($ym)['siguiente'] !== null);
+        if ($mes === null) {
+            $this->markTestSkipped('No queda nada por repartir tras el uno a uno.');
+        }
+        $asignadasAntes = DB::table('app_vacantes')->whereNotNull('policia_asignado_id')->count();
+        $avisosAntes = DB::table('app_notificaciones')->count();
+
+        // La vista previa no asigna ni avisa, y la opción de ir uno a uno sigue ahí.
+        $html = $this->puedeVer(1, "/turnos-extra/reparto?mes={$mes}&previa=1")->assertSee('Vista previa del reparto completo')
+            ->assertSee('Asignar todo')->assertSee('Seguir uno a uno')->getContent();
+        $this->assertSame(1, substr_count($html, 'class="te-chip-form js-reparto-asignar"'), 'Sigue el botón del uno a uno');
+        $this->assertSame($asignadasAntes, DB::table('app_vacantes')->whereNotNull('policia_asignado_id')->count(), 'La vista previa no asigna nada');
+        $this->assertSame($avisosAntes, DB::table('app_notificaciones')->count(), 'La vista previa no avisa a nadie');
+        $previa = $reparto->repartoCompleto(Policia::find(1), $mes, false);
+        $this->assertNotEmpty($previa['pasos']);
+        $this->assertSame($asignadasAntes, DB::table('app_vacantes')->whereNotNull('policia_asignado_id')->count());
+
+        // Un agente no puede repartir.
+        $this->rechazado(4, '/turnos-extra/reparto/completo', ['mes' => $mes]);
+
+        // Al confirmar se asigna exactamente lo de la vista previa, se avisa y queda en la auditoría.
+        $this->ok(1, '/turnos-extra/reparto/completo', ['mes' => $mes]);
+        foreach ($previa['pasos'] as $x) {
+            $this->assertContains('trabajo:'.$x['turno'], $this->tiposDia($x['policiaId'], $x['fecha']), "Nº {$x['numero']} tiene su turno del {$x['fecha']}");
+        }
+        $this->assertSame($asignadasAntes + count($previa['pasos']), DB::table('app_vacantes')->whereNotNull('policia_asignado_id')->count());
+        $this->assertGreaterThan($avisosAntes, DB::table('app_notificaciones')->count(), 'Se avisa a los agentes');
+        $this->assertTrue(DB::table('app_auditoria')->where('accion', 'reparto_completo')->exists());
+        $this->app->forgetScopedInstances();
+        $this->assertNull($reparto->estado($mes)['siguiente'], 'No queda nada por repartir');
+    }
+
     public function test_04_la_prioridad_desempata_por_numero_antes_que_por_practicas(): void
     {
         $stats = [];

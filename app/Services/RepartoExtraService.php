@@ -298,6 +298,70 @@ class RepartoExtraService
             'agentes' => $agentes, 'siguiente' => $siguiente, 'stats' => $stats];
     }
 
+    /**
+     * Reparto completo del mes, siguiendo exactamente el mismo orden que el uno a uno.
+     * Con $aplicar = false es una vista previa: se asigna dentro de una transacción que se deshace y sin avisar a nadie.
+     * Con $aplicar = true asigna de verdad (con sus avisos) hasta que no queda nadie o falla una asignación.
+     *
+     * @return array{pasos: list<array{vuelta: int, policiaId: int, numero: string, nombre: string, fecha: string, turno: string, horas: float}>, error: ?string, sinCubrir: list<array{fecha: string, turno: string, libres: ?int}>}
+     */
+    public function repartoCompleto(Policia $u, string $ym, bool $aplicar): array
+    {
+        if (! $this->te->puedeAsignar($u)) {
+            throw new ErrorNegocio('Solo el administrador o un responsable de turnos extra pueden repartir.');
+        }
+        $pasos = [];
+        $error = null;
+        $sinCubrir = [];
+        $repartir = function () use ($u, $ym, &$pasos, &$error, &$sinCubrir) {
+            for ($i = 0; $i < 500; $i++) {
+                $sig = $this->estado($ym)['siguiente'];
+                if (! $sig) {
+                    break;
+                }
+                $p = $sig['policia'];
+                try {
+                    $this->te->asignar($u, (int) $sig['g']['rep'], (int) $p->id);
+                } catch (ErrorNegocio $e) {
+                    $error = 'Se ha parado en Nº '.($p->numero_interno ?: $p->id).' ('.Fechas::corta($sig['g']['fecha']).' '.CuadranteMensual::labelTurno($sig['g']['turno']).'): '.$e->getMessage();
+                    break;
+                }
+                $pasos[] = ['vuelta' => (int) $sig['vuelta'], 'policiaId' => (int) $p->id, 'numero' => (string) ($p->numero_interno ?: $p->id), 'nombre' => (string) $p->nombre,
+                    'fecha' => $sig['g']['fecha'], 'turno' => (string) $sig['g']['turno'], 'horas' => Prioridad::horasExtraLocal((string) $sig['g']['turno'])];
+            }
+            foreach ($this->estado($ym)['repartibles'] as $g) {
+                $sinCubrir[] = ['fecha' => $g['fecha'], 'turno' => (string) $g['turno'], 'libres' => $g['sinLimite'] ? null : $g['pendientes']->count()];
+            }
+        };
+
+        if ($aplicar) {
+            $repartir();
+            if ($pasos) {
+                try {
+                    DB::table('app_auditoria')->insert(['accion' => 'reparto_completo', 'actor_id' => $u->id, 'actor_label' => $u->nombre ?: $u->username,
+                        'resumen' => 'Reparto completo de '.self::nombreMes($ym).': '.count($pasos).' turnos asignados',
+                        'detalle' => collect($pasos)->map(fn ($x) => 'Nº '.$x['numero'].' · '.Fechas::corta($x['fecha']).' '.CuadranteMensual::labelTurno($x['turno']))->implode("\n"),
+                        'canal' => 'app']);
+                } catch (\Throwable $e) {
+                    report($e);
+                }
+            }
+
+            return ['pasos' => $pasos, 'error' => $error, 'sinCubrir' => $sinCubrir];
+        }
+
+        $this->te->simulando = true;
+        DB::beginTransaction();
+        try {
+            $repartir();
+        } finally {
+            DB::rollBack();
+            $this->te->simulando = false;
+        }
+
+        return ['pasos' => $pasos, 'error' => $error, 'sinCubrir' => $sinCubrir];
+    }
+
     /** Al asignar un turno con el plazo terminado: tiene que ser exactamente la siguiente asignación del reparto del mes. */
     public function assertEsElSiguiente(array $g, Policia $p): void
     {

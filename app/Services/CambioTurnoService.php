@@ -8,6 +8,7 @@ use App\Support\Ausencias;
 use App\Support\Avisos;
 use App\Support\ComoUsuario;
 use App\Support\CuadranteMensual;
+use App\Support\CuadranteRepository;
 use App\Support\DestinatariosAvisos;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
@@ -30,7 +31,7 @@ class CambioTurnoService
 
     public const ESTADOS = [
         'pendiente_destinatario' => ['Pendiente del compañero', 'badge-warning'],
-        'pendiente_aprobaciones' => ['Pendiente de aprobación', 'badge-info'],
+        'pendiente_aprobaciones' => ['Pendiente de aprobación', 'badge-warning'],
         'aprobada' => ['Aprobado y aplicado', 'badge-success'],
         'rechazada' => ['Rechazado', 'badge-danger'],
         'cancelada' => ['Cancelado', 'badge-secondary'],
@@ -1034,6 +1035,59 @@ class CambioTurnoService
         if ($extraDest) {
             $this->moverVacante($fDest, $s->turno_destinatario, (int) $sol->id, (int) $dest->id);
         }
+    }
+
+    /**
+     * Cómo queda la dotación de los turnos afectados si el cambio se aplica: en cada fecha y turno,
+     * sale el que cede y entra el que lo recibe (si ese día no está de baja, de vacaciones ni de policía tutor).
+     *
+     * @return list<array{fecha: string, turno: string, antes: int, despues: int, minimo: int, sale: string, entra: string, festivo: ?string}>
+     */
+    public function dotacionSiSeAcepta(object $s): array
+    {
+        $sol = Policia::find($s->solicitante_id);
+        $dest = Policia::find($s->destinatario_id);
+        $movimientos = [
+            [substr((string) $s->fecha_solicitante, 0, 10), CuadranteMensual::normalizar($s->turno_solicitante), $sol, $dest],
+            [substr((string) $s->fecha_destinatario, 0, 10), CuadranteMensual::normalizar($s->turno_destinatario), $dest, $sol],
+        ];
+        $vistas = [];
+        $salida = [];
+        foreach ($movimientos as [$fecha, $turno, $sale, $entra]) {
+            if (! in_array($turno, ['dia', 'noche'], true) || ! $sale || ! $entra) {
+                continue;
+            }
+            $ym = substr($fecha, 0, 7);
+            $vistas[$ym] ??= app(CuadranteRepository::class)->vistaMensual((int) substr($ym, 0, 4), (int) substr($ym, 5, 2), Fechas::hoy());
+            $col = collect($vistas[$ym]['columnas'])->firstWhere('fecha', $fecha);
+            $t = $col['dotacion']['totales'][$turno] ?? ['disponibles' => 0, 'minimo' => $this->reglas->dotacionMinima(), 'ausentes' => []];
+            $antes = (int) $t['disponibles'];
+            // Si el cambio ya está aplicado, el recuento actual ya es el «después».
+            if ($s->estado === 'aprobada') {
+                $salida[] = ['fecha' => $fecha, 'turno' => $turno, 'antes' => $antes, 'despues' => $antes, 'minimo' => (int) $t['minimo'],
+                    'sale' => self::num($sale), 'entra' => self::num($entra), 'festivo' => $this->reglas->etiquetaDiaEspecial($fecha)];
+
+                continue;
+            }
+            $saleContaba = ! collect($t['ausentes'])->contains(fn ($a) => (int) $a['policiaId'] === (int) $sale->id);
+            $despues = $antes - ($saleContaba ? 1 : 0) + ($this->disponibleEse($entra, $fecha) ? 1 : 0);
+            $salida[] = ['fecha' => $fecha, 'turno' => $turno, 'antes' => $antes, 'despues' => max(0, $despues), 'minimo' => (int) $t['minimo'],
+                'sale' => self::num($sale), 'entra' => self::num($entra), 'festivo' => $this->reglas->etiquetaDiaEspecial($fecha)];
+        }
+
+        return $salida;
+    }
+
+    /** No está de baja ni de vacaciones aprobadas ni de policía tutor esa fecha. */
+    private function disponibleEse(Policia $p, string $fecha): bool
+    {
+        foreach (['app_solicitudes_baja', 'app_solicitudes_vacaciones'] as $tabla) {
+            if (DB::table($tabla)->where('solicitante_id', $p->id)->where('estado', 'aprobada')->where('fecha_inicio', '<=', $fecha)->where('fecha_fin', '>=', $fecha)->exists()) {
+                return false;
+            }
+        }
+
+        return ! DB::table('app_policia_tutor')->where('policia_id', $p->id)->where('fecha_inicio', '<=', $fecha)->where('fecha_fin', '>=', $fecha)->exists();
     }
 
     private function diaLabel(string $f, ?string $t): string

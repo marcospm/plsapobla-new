@@ -18,12 +18,48 @@ class NotificacionController extends Controller
         'armamento' => 'Armamento', 'sugerencias' => 'Buzón de sugerencias', 'configuraciones' => 'Configuraciones', 'policias' => 'Policías',
     ];
 
+    /** Tipo de aviso según la pantalla a la que lleva (primer tramo de la ruta guardada). */
+    public const TIPOS_RUTA = [
+        'cambios' => 'Cambios de turno', 'ap' => 'AP', 'compensacion' => 'Compensación', 'bajas' => 'Bajas', 'vacaciones' => 'Vacaciones',
+        'turnos-extra' => 'Turnos extra', 'hojas-horas-extra' => 'Turnos extra', 'prolongacion' => 'Prolongación', 'turnos-especificos' => 'Turnos específicos',
+        'cuadrante' => 'Cuadrante', 'ordenes-servicio' => 'Órdenes de servicio', 'vestuario' => 'Material', 'armamento' => 'Material', 'sugerencias' => 'Sugerencias',
+    ];
+
+    /** Clave de TIPOS_RUTA para el «hash» de una notificación, o 'otros'. */
+    public static function tipo(?string $hash): string
+    {
+        $h = preg_replace('#^/?(solicitudes/)?#', '', preg_replace('/^#/', '', (string) $hash));
+        $primero = strtok((string) $h, '/?') ?: '';
+        $primero = $primero === 'especificos' ? 'turnos-especificos' : $primero;
+
+        return isset(self::TIPOS_RUTA[$primero]) ? $primero : 'otros';
+    }
+
     public function index(Request $request, Reglas $reglas)
     {
         $u = $request->user();
-        $lista = DB::table('app_notificaciones')->where('user_id', $u->id)->orderBy('read')->orderByDesc('created_at')->paginate(25);
+        $soloNuevas = $request->query('ver') === 'nuevas';
+        $tipo = (string) $request->query('tipo', '');
+        $base = DB::table('app_notificaciones')->where('user_id', $u->id);
+        // Tipos que tiene este usuario (para los filtros), con cuántas sin leer.
+        $porTipo = [];
+        foreach ((clone $base)->get(['hash', 'read']) as $n) {
+            $t = self::tipo($n->hash);
+            $porTipo[$t] ??= ['total' => 0, 'nuevas' => 0];
+            $porTipo[$t]['total']++;
+            $porTipo[$t]['nuevas'] += $n->read ? 0 : 1;
+        }
+        $tipo = isset($porTipo[$tipo]) ? $tipo : '';
+        $consulta = (clone $base)->when($soloNuevas, fn ($q) => $q->where('read', false));
+        if ($tipo !== '') {
+            $ids = (clone $consulta)->get(['id', 'hash'])->filter(fn ($n) => self::tipo($n->hash) === $tipo)->pluck('id')->all();
+            $consulta->whereIn('id', $ids ?: [0]);
+        }
+        // Por día, lo más reciente arriba; las que faltan por leer se ven con el filtro «Sin leer».
+        $lista = $consulta->orderByDesc('created_at')->orderByDesc('id')->paginate(25)->withQueryString();
 
-        return view('notificaciones.index', ['lista' => $lista, 'prefs' => $reglas->prefsAvisos((int) $u->id)]);
+        return view('notificaciones.index', ['lista' => $lista, 'prefs' => $reglas->prefsAvisos((int) $u->id), 'soloNuevas' => $soloNuevas, 'tipo' => $tipo,
+            'porTipo' => $porTipo, 'sinLeer' => array_sum(array_column($porTipo, 'nuevas'))]);
     }
 
     /** Traduce el «hash» guardado (rutas de la app anterior o de esta) a una URL de esta aplicación. */

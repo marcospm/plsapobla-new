@@ -14,18 +14,19 @@
         @php
             $propia = (int) $s->solicitante_id === (int) auth()->id();
             $puedeCancelarPendiente = $s->estado === 'pendiente_aprobacion' && ($propia || auth()->user()->isAdmin());
-            $cancelarForm = '<form method="POST" action="'.e(route('material.accion', [$tipo, $s->id, 'cancelar'])).'">'.csrf_field().'<button class="btn btn-outline-danger" type="submit" onclick="return confirm(\'¿Cancelar esta petición? Se avisará al responsable.\')">Cancelar petición</button></form>';
+            $cancelarForm = '<form method="POST" action="'.e(route('material.accion', [$tipo, $s->id, 'cancelar'])).'">'.csrf_field().'<button class="btn btn-outline-danger" type="submit" data-confirmar="¿Cancelar esta petición? Se avisará al responsable." data-confirmar-peligro>Cancelar petición</button></form>';
         @endphp
         <x-gestion>
             @if ($s->estado === 'pendiente_aprobacion' && $responsable)
                 <form method="POST" action="{{ route('material.accion', [$tipo, $s->id, 'aprobar']) }}">@csrf<button class="btn btn-primary" type="submit">Aprobar</button></form>
                 <details class="accion-motivo"><summary class="btn btn-danger">Rechazar</summary>
                     <form method="POST" action="{{ route('material.accion', [$tipo, $s->id, 'rechazar']) }}" class="card" style="margin-top:0.5rem"><div class="card-body">@csrf
+                        @include('partials.motivos-rechazo')
                         <textarea class="form-control" name="motivo" rows="2" required placeholder="Motivo"></textarea><button class="btn btn-danger" type="submit" style="margin-top:0.5rem">Confirmar rechazo</button></div></form></details>
             @endif
             @if ($puedeCancelarPendiente && ! $propia){!! $cancelarForm !!}@endif
             @if ($s->estado === 'aprobada' && auth()->user()->isAdmin())
-                <form method="POST" action="{{ route('material.accion', [$tipo, $s->id, 'cancelar']) }}">@csrf<button class="btn btn-secondary" type="submit" onclick="return confirm('¿Deshacer esta petición aprobada?')">Deshacer</button></form>
+                <form method="POST" action="{{ route('material.accion', [$tipo, $s->id, 'cancelar']) }}">@csrf<button class="btn btn-secondary" type="submit" data-confirmar="¿Deshacer esta petición aprobada?" data-confirmar-peligro>Deshacer</button></form>
             @endif
         </x-gestion>
         <div class="actions d-flex gap-2" style="margin-top:1rem;flex-wrap:wrap;align-items:flex-start">

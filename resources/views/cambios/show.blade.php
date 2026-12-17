@@ -16,54 +16,82 @@
     // Sin paso del responsable: así está configurado y la solicitud no se quedó esperándolo (aceptada sin aplicar) ni la aprobó nadie.
     $dosPasos = ! $requiereResponsable && ! $aprobador && ! ($paso2 && ! $paso3);
     $cerrada = in_array($s->estado, ['cancelada', 'rechazada'], true);
-    // Estilo de un paso: hecho (verde), no llegó a darse por cancelación o rechazo (tachado y gris) o pendiente.
-    $estiloPaso = fn (bool $hecho) => $hecho ? 'color:#166534' : ($cerrada ? 'color:#6b7280;text-decoration:line-through' : '');
-    $marcaPaso = fn (bool $hecho, int $n) => $hecho ? '✓' : ($cerrada ? '–' : "{$n}.");
-    $cuando = fn ($f) => $f ? ' · '.F::conDia(substr((string) $f, 0, 10)).' '.substr((string) $f, 11, 5) : '';
+    // Estado de un paso: hecho, en curso, no llegó a darse (cancelado o rechazado) o pendiente.
+    $estadoPaso = fn (bool $hecho, bool $enCurso) => $hecho ? 'hecho' : ($cerrada ? 'cancelado' : ($enCurso ? 'actual' : 'pendiente'));
+    $cuando = fn ($f) => $f ? F::conDia(substr((string) $f, 0, 10)).' '.substr((string) $f, 11, 5) : '';
+    $pasos = [['texto' => 'Propuesta enviada', 'estado' => 'hecho']];
+    if ($dosPasos) {
+        $pasos[] = ['texto' => 'El compañero acepta y se aplica en el cuadrante', 'estado' => $estadoPaso($paso3, $s->estado === 'pendiente_destinatario')];
+    } else {
+        $pasos[] = ['texto' => 'El compañero acepta', 'estado' => $estadoPaso($paso2, $s->estado === 'pendiente_destinatario')];
+        $pasos[] = ['texto' => 'Un responsable aprueba y se aplica en el cuadrante', 'estado' => $estadoPaso($paso3, $s->estado === 'pendiente_aprobaciones'),
+            'nota' => $aprobador ? 'aprobado por Nº '.$aprobador->numero_interno : null];
+    }
+    if ($s->estado === 'rechazada') {
+        $pasos[] = ['texto' => 'Rechazado'.($rechazador ? ' por Nº '.$rechazador->numero_interno : ''), 'estado' => 'error', 'nota' => $cuando($s->rechazada_en)];
+    } elseif ($deshecha) {
+        $pasos[] = ['texto' => 'Deshecho'.($cancelador ? ' por Nº '.$cancelador->numero_interno : '').': el cuadrante volvió a como estaba', 'estado' => 'error', 'nota' => $cuando($s->cancelada_en ?? null)];
+    } elseif ($s->estado === 'cancelada') {
+        $pasos[] = ['texto' => 'Cancelado'.($cancelador ? ' por Nº '.$cancelador->numero_interno : '').': no se llegó a aplicar', 'estado' => 'error', 'nota' => $cuando($s->cancelada_en ?? null)];
+    }
+    $festivo = fn (?string $f) => $f ? ' <span class="badge-dia-especial" title="'.e($f).'">★ '.e($f).'</span>' : '';
+    // Para las confirmaciones: el día que cae en festivo o evento.
+    $avisoFestivos = collect([[$s->fecha_solicitante, $festivoSol], [$s->fecha_destinatario, $festivoDest]])
+        ->filter(fn ($x) => $x[1])->unique(fn ($x) => substr((string) $x[0], 0, 10))
+        ->map(fn ($x) => 'El '.F::conDia(substr((string) $x[0], 0, 10)).' es '.\Illuminate\Support\Str::lcfirst($x[1]).'.')->implode("\n");
+    $avisoFestivos = $avisoFestivos !== '' ? "\n\n".$avisoFestivos : '';
 @endphp
 
 @section('content')
 <div class="container">
     <h1>Cambio de turno #{{ $s->id }}</h1>
+    @if ($puedeAceptar || $puedeAprobar)
+        <x-aviso tipo="accion" titulo="Acción requerida" class="aviso-arriba">{{ $puedeAceptar ? 'Tu compañero te propone este intercambio.' : 'El compañero ya ha aceptado; falta tu aprobación.' }}</x-aviso>
+    @endif
+    @if ($festivoSol || $festivoDest)
+        <x-aviso tipo="aviso" titulo="Cae en festivo o evento">
+            @if ($festivoSol)<div>{{ F::conDia($s->fecha_solicitante) }}: {{ $festivoSol }}</div>@endif
+            @if ($festivoDest && substr((string) $s->fecha_destinatario, 0, 10) !== substr((string) $s->fecha_solicitante, 0, 10))<div>{{ F::conDia($s->fecha_destinatario) }}: {{ $festivoDest }}</div>@endif
+        </x-aviso>
+    @endif
     <div class="card"><div class="card-body">
-        <p><strong>Estado:</strong> <span class="badge {{ $cls }}">{{ $etq }}</span></p>
-        <div class="d-flex gap-2" style="flex-wrap:wrap;margin:1rem 0">
+        <p><strong>Estado:</strong> <x-estado :valor="$deshecha ? 'deshecha' : $s->estado" :etiqueta="$etq" /></p>
+        <div class="d-flex gap-2 flex-wrap" style="margin:1rem 0">
             <div class="card" style="flex:1 1 16rem"><div class="card-body">
-                <h3 style="margin:0 0 0.5rem;font-size:1rem">Nº {{ $sol?->numero_interno }} (solicitante)</h3>
-                <p style="margin:0">Cede: <strong>{{ $lbl($s->turno_solicitante) }}</strong> · {{ F::conDia($s->fecha_solicitante) }}</p>
-                <p style="margin:0">Recibe: <strong>{{ $lbl($s->turno_destinatario) }}</strong> · {{ F::conDia($s->fecha_destinatario) }}</p>
+                <h3 class="tarjeta-titulo">Nº {{ $sol?->numero_interno }} (solicitante)</h3>
+                <p class="m-0">Cede: <strong>{{ $lbl($s->turno_solicitante) }}</strong> · {{ F::conDia($s->fecha_solicitante) }}{!! $festivo($festivoSol) !!}</p>
+                <p class="m-0">Recibe: <strong>{{ $lbl($s->turno_destinatario) }}</strong> · {{ F::conDia($s->fecha_destinatario) }}{!! $festivo($festivoDest) !!}</p>
             </div></div>
             <div class="card" style="flex:1 1 16rem"><div class="card-body">
-                <h3 style="margin:0 0 0.5rem;font-size:1rem">Nº {{ $dest?->numero_interno }} (compañero)</h3>
-                <p style="margin:0">Cede: <strong>{{ $lbl($s->turno_destinatario) }}</strong> · {{ F::conDia($s->fecha_destinatario) }}</p>
-                <p style="margin:0">Recibe: <strong>{{ $lbl($s->turno_solicitante) }}</strong> · {{ F::conDia($s->fecha_solicitante) }}</p>
+                <h3 class="tarjeta-titulo">Nº {{ $dest?->numero_interno }} (compañero)</h3>
+                <p class="m-0">Cede: <strong>{{ $lbl($s->turno_destinatario) }}</strong> · {{ F::conDia($s->fecha_destinatario) }}{!! $festivo($festivoDest) !!}</p>
+                <p class="m-0">Recibe: <strong>{{ $lbl($s->turno_solicitante) }}</strong> · {{ F::conDia($s->fecha_solicitante) }}{!! $festivo($festivoSol) !!}</p>
             </div></div>
         </div>
         @if (trim((string) $s->motivo) !== '')<p><strong>Motivo:</strong> {{ $s->motivo }}</p>@endif
-        <ol class="cambio-pasos" style="margin:1rem 0;padding-left:0;list-style:none;line-height:1.6">
-            <li style="color:#166534">✓ Propuesta enviada</li>
-            @if ($dosPasos)
-            <li style="{{ $estiloPaso($paso3) }}">{{ $marcaPaso($paso3, 2) }} El compañero acepta y se aplica en el cuadrante @if ($s->estado === 'pendiente_destinatario')<em>(en curso)</em>@endif</li>
-            @else
-            <li style="{{ $estiloPaso($paso2) }}">{{ $marcaPaso($paso2, 2) }} El compañero acepta @if ($s->estado === 'pendiente_destinatario')<em>(en curso)</em>@endif</li>
-            <li style="{{ $estiloPaso($paso3) }}">{{ $marcaPaso($paso3, 3) }} Un responsable aprueba y se aplica en el cuadrante
-                @if ($s->estado === 'pendiente_aprobaciones')<em>(en curso)</em>@endif
-                @if ($aprobador)<span class="text-muted"> · aprobado por Nº {{ $aprobador->numero_interno }}</span>@endif
-            </li>
-            @endif
-            @if ($s->estado === 'rechazada')
-            <li style="color:#b91c1c">✗ Rechazado @if ($rechazador)por Nº {{ $rechazador->numero_interno }}@endif<span class="text-muted">{{ $cuando($s->rechazada_en) }}</span></li>
-            @elseif ($deshecha)
-            <li style="color:#b91c1c">↩ Deshecho @if ($cancelador)por Nº {{ $cancelador->numero_interno }}@endif<span class="text-muted">{{ $cuando($s->cancelada_en ?? null) }}</span>: el cuadrante volvió a como estaba</li>
-            @elseif ($s->estado === 'cancelada')
-            <li style="color:#b91c1c">✗ Cancelado @if ($cancelador)por Nº {{ $cancelador->numero_interno }}@endif<span class="text-muted">{{ $cuando($s->cancelada_en ?? null) }}</span>: no se llegó a aplicar</li>
-            @endif
-        </ol>
+        <x-pasos :pasos="$pasos" class="cambio-pasos" />
         @if ($s->motivo_rechazo)<p><strong>Motivo del rechazo:</strong> {{ $s->motivo_rechazo }}</p>@endif
-        @if ($puedeAceptar || $puedeAprobar)
-            <div class="alert" style="background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;padding:0.85rem 1rem;border-radius:8px;margin:1rem 0">
-                <strong>Acción requerida:</strong> {{ $puedeAceptar ? 'tu compañero te propone este intercambio.' : 'el compañero ya ha aceptado; falta tu aprobación.' }}
-            </div>
+
+        @if (count($dotacion))
+            <div class="card mt-3" id="dotacion-cambio"><div class="card-body">
+                <h3 class="tarjeta-titulo">Dotación si se acepta</h3>
+                <table class="tabla-dotacion">
+                    <thead><tr><th>Día y turno</th><th>Sale → entra</th><th>Ahora</th><th>Si se acepta</th></tr></thead>
+                    <tbody>
+                    @foreach ($dotacion as $d)
+                        @php $tono = fn ($n) => 'dotacion-'.\App\Services\PanelInicioService::estado($n, $d['minimo']); @endphp
+                        <tr>
+                            <td>{{ F::conDia($d['fecha']) }} · {{ CM::labelTurno($d['turno']) }}@if ($d['festivo']) <span class="badge-dia-especial" title="{{ $d['festivo'] }}">★</span>@endif</td>
+                            <td>Nº {{ $d['sale'] }} → Nº {{ $d['entra'] }}</td>
+                            <td><span class="cifra-dotacion {{ $tono($d['antes']) }}">{{ $d['antes'] }}/{{ $d['minimo'] }}</span></td>
+                            <td><span class="cifra-dotacion {{ $tono($d['despues']) }}">{{ $d['despues'] }}/{{ $d['minimo'] }}</span>
+                                @if ($d['despues'] < $d['minimo'])<strong class="texto-error"> bajo mínimo</strong>@elseif ($d['despues'] === $d['antes'])<span class="text-muted"> sin cambios</span>@endif</td>
+                        </tr>
+                    @endforeach
+                    </tbody>
+                </table>
+                <p class="text-muted texto-peq mt-2 mb-0">Policías de servicio en cada turno frente al mínimo. No cuentan AP, vacaciones, baja, compensación ni policía tutor.</p>
+            </div></div>
         @endif
 
         @php
@@ -72,16 +100,16 @@
         @endphp
         <x-gestion>
             @if ($puedeAprobar)
-                <form method="POST" action="{{ route('cambios.aprobar', $s->id) }}" onsubmit="return confirm('¿Aprobar el cambio? Se aplicará en el cuadrante.')">@csrf<button class="btn btn-primary" type="submit">Aprobar y aplicar</button></form>
+                <form method="POST" action="{{ route('cambios.aprobar', $s->id) }}" data-confirmar="¿Aprobar el cambio? Se aplicará en el cuadrante.{{ $avisoFestivos }}" data-confirmar-boton="Aprobar">@csrf<button class="btn btn-primary" type="submit">Aprobar y aplicar</button></form>
             @endif
             @unless ($interesado)
                 @include('cambios._rechazar-cancelar')
             @endunless
         </x-gestion>
 
-        <div class="actions d-flex gap-2" style="margin-top:1rem;flex-wrap:wrap;align-items:flex-start">
+        <div class="actions d-flex gap-2 flex-wrap items-start mt-4">
             @if ($puedeAceptar)
-                <form method="POST" action="{{ route('cambios.aceptar', $s->id) }}" onsubmit="return confirm(@js($dosPasos ? '¿Aceptar el intercambio? Se aplicará en el cuadrante.' : '¿Aceptar el intercambio?'))">@csrf<button class="btn btn-primary" type="submit">Aceptar</button></form>
+                <form method="POST" action="{{ route('cambios.aceptar', $s->id) }}" data-confirmar="{{ ($dosPasos ? '¿Aceptar el intercambio? Se aplicará en el cuadrante.' : '¿Aceptar el intercambio?').$avisoFestivos }}" data-confirmar-boton="Aceptar">@csrf<button class="btn btn-primary" type="submit">Aceptar</button></form>
             @endif
             @if ($interesado)
                 @include('cambios._rechazar-cancelar')
@@ -89,7 +117,7 @@
             <a href="{{ route('cambios.index') }}" class="btn btn-volver">← Volver</a>
         </div>
         @if ($interesado && $s->estado === 'aprobada' && ! $puedeCancelar)
-            <p class="text-muted" id="aviso-deshacer" style="margin:0.75rem 0 0">Este cambio ya está aprobado y aplicado. Si os arrepentís, pedid al administrador o a un responsable del cuadrante que lo deshaga.</p>
+            <p class="text-muted mt-3 mb-0" id="aviso-deshacer">Este cambio ya está aprobado y aplicado. Si os arrepentís, pedid al administrador o a un responsable del cuadrante que lo deshaga.</p>
         @endif
     </div></div>
 </div>

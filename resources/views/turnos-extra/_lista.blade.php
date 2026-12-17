@@ -3,7 +3,7 @@
     y al final de «Mis turnos extra» para el agente. Los filtros vuelven aquí (#te-lista).
 --}}
 @php
-    $badge = ['abierto' => ['Abierto', 'badge-success'], 'cubierto' => ['Cubierto', 'badge-secondary'], 'cerrado' => ['Cerrado', 'badge-secondary']];
+    $badge = ['abierto' => ['Abierto'], 'cubierto' => ['Cubierto'], 'cerrado' => ['Cerrado']];
     $F = \App\Support\Fechas::class;
     $CM = \App\Support\CuadranteMensual::class;
     $url = fn ($p) => route('turnos-extra.index', array_filter($q, fn ($v) => $v !== '' && $v !== 'all') + ['page' => $p]).'#te-lista';
@@ -41,7 +41,7 @@
                         <td data-label="Horario">@if ($it['origen'] === 'local')<span class="turno-badge turno-{{ $CM::normalizar($it['turno']) }}">{{ $it['horario'] }}</span>@else{{ $it['horario'] }}@endif</td>
                         <td data-label="Plazas">@if ($it['plazas'] === null){{ count($it['asignados']) }} asignado(s) · sin límite @else{{ count($it['asignados']) }}/{{ $it['plazas'] }}{{ $libres ? " · {$libres} libre(s)" : '' }}@endif</td>
                         <td data-label="Asignados">{{ collect($it['asignados'])->map(fn ($i) => $nums[$i] ?? $i)->implode(', ') ?: '—' }}</td>
-                        <td data-label="Estado"><span class="badge {{ $badge[$it['estado']][1] }}">{{ $badge[$it['estado']][0] }}</span>@if ($it['urgente']) <span class="badge badge-danger" title="Convocatoria urgente">Urgente</span>@endif
+                        <td data-label="Estado"><x-estado :valor="$it['estado']" />@if ($it['urgente']) <span class="badge badge-danger" title="Convocatoria urgente">Urgente</span>@endif
                             @if ($it['yoAsignado']) <span class="badge badge-success">Tú: asignado</span>@elseif ($it['yoInscrito']) <span class="badge badge-warning">Tú: apuntado</span>@elseif ($it['bloqueo']) <span class="badge badge-secondary" title="{{ $it['bloqueo'] }}">Tú: no puedes</span><small class="text-muted d-block">{{ \Illuminate\Support\Str::after($it['bloqueo'], ': ') }}</small>@endif</td>
                         <td data-label=""><a href="{{ route('turnos-extra.show', $it['ref']) }}" class="btn btn-sm btn-primary">Ver</a></td>
                     </tr>

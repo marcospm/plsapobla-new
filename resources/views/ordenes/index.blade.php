@@ -54,7 +54,7 @@
                                     @if ($url)<a class="btn btn-sm btn-primary" href="{{ $url }}" target="_blank" rel="noopener">Ver PDF</a>@endif
                                     @if ($gestiona)
                                         <form method="POST" action="{{ route('ordenes.telegram', $o->id) }}">@csrf<button class="btn btn-sm btn-gestion" type="submit" title="Solo quien gestiona las órdenes">Enviar a Telegram</button></form>
-                                        <form method="POST" action="{{ route('ordenes.destroy', $o->id) }}">@csrf<button class="btn btn-sm btn-danger con-escudo" type="submit" title="Solo quien gestiona las órdenes" onclick="return confirm('¿Eliminar esta orden de servicio?')">Eliminar</button></form>
+                                        <form method="POST" action="{{ route('ordenes.destroy', $o->id) }}">@csrf<button class="btn btn-sm btn-danger con-escudo" type="submit" title="Solo quien gestiona las órdenes" data-confirmar="¿Eliminar esta orden de servicio?" data-confirmar-peligro>Eliminar</button></form>
                                     @endif
                                 </div>
                             </td>

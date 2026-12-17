@@ -7,11 +7,28 @@
     $aprobada = $s->estado === 'aprobada';
     $rango = $cfg['modo'] === 'rango';
     $ruta = $cfg['ruta'];
+    $pendiente = $s->estado === 'pendiente_aprobacion';
+    $cerrada = in_array($s->estado, ['rechazada', 'cancelada'], true);
+    $paso = fn (bool $hecho) => $hecho ? 'hecho' : ($cerrada ? 'cancelado' : ($pendiente ? 'actual' : 'pendiente'));
+    if ($cfg['flujoAprobacion'] ?? false) {
+        $pasos = [['texto' => 'Solicitud enviada', 'estado' => 'hecho'], ['texto' => 'El responsable aprueba y se aplica en el cuadrante', 'estado' => $paso($aprobada)]];
+    } else {
+        $pasos = [['texto' => 'Solicitud registrada', 'estado' => 'hecho'], ['texto' => 'El responsable (o supervisor) revisa y decide', 'estado' => $resuelta ? 'hecho' : $paso(false)],
+            ['texto' => $cfg['aplicada'], 'estado' => $aprobada ? 'hecho' : ($cerrada ? 'cancelado' : 'pendiente')]];
+    }
+    if ($s->estado === 'rechazada') {
+        $pasos[] = ['texto' => 'Rechazada', 'estado' => 'error'];
+    } elseif ($s->estado === 'cancelada') {
+        $pasos[] = ['texto' => 'Cancelada', 'estado' => 'error'];
+    }
 @endphp
 
 @section('content')
 <div class="container">
     <h1>{{ $cfg['corto'] }} · {{ $agente?->numero_interno ?: '—' }}</h1>
+    @if ($puedeAprobar)
+        <x-aviso tipo="accion" titulo="Acción requerida" class="aviso-arriba">Esta solicitud está pendiente: puedes aprobarla o rechazarla.</x-aviso>
+    @endif
     <div class="card"><div class="card-body">
         @if ($rango)
             <p><strong>Desde:</strong> {{ \App\Support\Fechas::conDia($s->fecha_inicio) }}</p>
@@ -28,37 +45,15 @@
             <p class="text-muted">Prioridad por antigüedad en este periodo: {{ $prioridad['rank'] }}.º de {{ $prioridad['total'] }}.</p>
         @endif
         <p><strong>Estado:</strong> @include('partials.estado', ['estado' => $s->estado])</p>
-        <ol class="cambio-pasos" style="margin:1rem 0;padding-left:0;list-style:none;line-height:1.6">
-            @if ($cfg['flujoAprobacion'] ?? false)
-                <li style="color:#166534">✓ Solicitud enviada</li>
-                <li style="{{ $aprobada ? 'color:#166534' : '' }}">
-                    {{ $aprobada ? '✓' : '2.' }} El responsable aprueba y se aplica en el cuadrante
-                    @if ($s->estado === 'pendiente_aprobacion') <em>(en curso)</em> @endif
-                </li>
-            @else
-                <li style="color:#166534">✓ Solicitud registrada</li>
-                <li style="{{ $resuelta ? 'color:#166534' : '' }}">
-                    {{ $resuelta ? '✓' : '2.' }} El responsable (o supervisor) revisa y decide
-                    @if ($s->estado === 'pendiente_aprobacion') <em>(en curso)</em> @endif
-                </li>
-                <li style="{{ $aprobada ? 'color:#166534' : '' }}">{{ $aprobada ? '✓' : '3.' }} {{ $cfg['aplicada'] }}</li>
-            @endif
-        </ol>
+        <x-pasos :pasos="$pasos" class="cambio-pasos" />
         @if ($s->estado === 'pendiente_aprobacion' && !$puedeAprobar)
             <p class="text-muted">Tu solicitud está pendiente de revisión por el responsable.</p>
         @endif
-        @if ($puedeAprobar)
-            <div class="alert" style="background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;padding:0.85rem 1rem;border-radius:8px;margin:1rem 0">
-                <strong>Acción requerida:</strong> esta solicitud está pendiente y puedes aprobarla o rechazarla.
-            </div>
-        @endif
+
         @if ($s->motivo_rechazo)<p><strong>Motivo rechazo:</strong> {{ $s->motivo_rechazo }}</p>@endif
         @if (!empty($s->motivo_cancelacion))<p><strong>Motivo cancelación:</strong> {{ $s->motivo_cancelacion }}</p>@endif
         @if ($avisos)
-            <div class="alert alert-warning">
-                <strong>Antes de aprobar</strong>
-                <ul style="margin:0.35rem 0 0 1rem">@foreach ($avisos as $a)<li>{{ $a }}</li>@endforeach</ul>
-            </div>
+            <x-aviso tipo="aviso" titulo="Antes de aprobar"><ul>@foreach ($avisos as $a)<li>{{ $a }}</li>@endforeach</ul></x-aviso>
         @endif
 
         @php $propia = (int) $s->solicitante_id === (int) auth()->id(); @endphp
@@ -66,24 +61,25 @@
         <x-gestion>
             @if ($puedeAprobar)
                 <form method="POST" action="{{ route($ruta.'.aprobar', $s->id) }}"
-                      onsubmit="return confirm(@js($avisos ? $cfg['confirmarAprobar']."\n\nAvisos:\n- ".implode("\n- ", $avisos) : $cfg['confirmarAprobar']))">
+                      data-confirmar="{{ $avisos ? $cfg['confirmarAprobar']."\n\nAvisos:\n- ".implode("\n- ", $avisos) : $cfg['confirmarAprobar'] }}" data-confirmar-boton="Aprobar">
                     @csrf
                     <button class="btn btn-primary" type="submit">{{ ($cfg['flujoAprobacion'] ?? false) ? 'Aprobar y aplicar' : 'Aprobar' }}</button>
                 </form>
                 <details class="accion-motivo">
                     <summary class="btn btn-danger">Rechazar</summary>
-                    <form method="POST" action="{{ route($ruta.'.rechazar', $s->id) }}" class="card" style="margin-top:0.5rem"><div class="card-body">
+                    <form method="POST" action="{{ route($ruta.'.rechazar', $s->id) }}" class="card mt-2"><div class="card-body">
                         @csrf
                         <label class="form-label" for="motivo-rechazo">Motivo del rechazo</label>
+                        @include('partials.motivos-rechazo')
                         <textarea class="form-control" id="motivo-rechazo" name="motivo" rows="2" required></textarea>
-                        <button class="btn btn-danger" type="submit" style="margin-top:0.5rem">Confirmar rechazo</button>
+                        <button class="btn btn-danger mt-2" type="submit">Confirmar rechazo</button>
                     </div></form>
                 </details>
             @endif
             @include('ausencias._editar-cancelar', ['parte' => 'gestion'])
         </x-gestion>
 
-        <div class="actions d-flex gap-2" style="margin-top:1rem;flex-wrap:wrap;align-items:flex-start">
+        <div class="actions d-flex gap-2 flex-wrap items-start mt-4">
             @include('ausencias._editar-cancelar', ['parte' => 'agente'])
             <a href="{{ route($ruta.'.index') }}" class="btn btn-volver">← Volver</a>
         </div>

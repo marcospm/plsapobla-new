@@ -188,7 +188,7 @@ class TelegramYCorreoTest extends E2ETestCase
         $avisosAntes = DB::table('app_notificaciones')->where('message', 'like', '%Plaza libre%')->count();
 
         // El agente no puede renunciar por su cuenta: ni botón ni petición directa.
-        $this->como(self::DEST)->get("/turnos-extra/{$ref}")->assertOk()->assertDontSee('Renunciar')->assertSee('Póngase en contacto con el responsable del cuadrante para cambios en su turno extra asignado.');
+        $this->como(self::DEST)->get("/turnos-extra/{$ref}")->assertOk()->assertDontSee('Renunciar')->assertSee('Si necesitas cambiar tu turno extra asignado, habla con el responsable del cuadrante.');
         $this->rechazado(self::DEST, "/turnos-extra/{$ref}/desasignar", ['vacante_id' => $v->id]);
         $this->assertSame(self::DEST, (int) DB::table('app_vacantes')->where('id', $v->id)->value('policia_asignado_id'));
 

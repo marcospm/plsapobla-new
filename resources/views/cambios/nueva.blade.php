@@ -77,6 +77,14 @@
                     : '<option value="">—</option>';
                 msgEl.textContent = info.mensaje || (info.dia || '');
                 msgEl.className = info.opciones.length ? 'form-help' : 'form-help turno-hint-warning';
+                // Festivo o evento de Configuraciones: lo ven el que pide y, al recibirlo, el compañero y los responsables.
+                if (info.festivo) {
+                    var marca = document.createElement('span');
+                    marca.className = 'badge-dia-especial';
+                    marca.textContent = '★ ' + info.festivo;
+                    msgEl.appendChild(document.createTextNode(' '));
+                    msgEl.appendChild(marca);
+                }
                 if (elegido) selEl.removeAttribute('data-old');
                 return info;
             });
@@ -122,7 +130,7 @@
             lista.forEach(function (item) {
                 var key = item.fecha + '|' + item.turno;
                 if (!indice[key]) {
-                    indice[key] = { fechaLabel: item.fechaLabel, turnoLabel: item.turnoLabel, personas: [] };
+                    indice[key] = { fechaLabel: item.fechaLabel, turnoLabel: item.turnoLabel, festivo: item.festivo, personas: [] };
                     grupos.push(indice[key]);
                 }
                 indice[key].personas.push(item);
@@ -133,7 +141,7 @@
                     sugeridas.push(item);
                     return '<button type="button" class="cm-sug-chip" data-sug="' + i + '">' + esc(item.persona) + '</button>';
                 }).join('');
-                return '<div class="cm-sug-grupo"><p class="cm-sug-grupo-titulo">' + esc(grupo.fechaLabel) + ' · ' + esc(grupo.turnoLabel) + '</p><div class="cm-sug-chips">' + chips + '</div></div>';
+                return '<div class="cm-sug-grupo"><p class="cm-sug-grupo-titulo">' + esc(grupo.fechaLabel) + ' · ' + esc(grupo.turnoLabel) + (grupo.festivo ? ' <span class="badge-dia-especial">★ ' + esc(grupo.festivo) + '</span>' : '') + '</p><div class="cm-sug-chips">' + chips + '</div></div>';
             }).join('');
             bloques.push('<details class="cm-sug-mes"' + (abierto ? '' : ' open') + '><summary>' + esc(tituloMes(mes)) + ' <span class="cm-sug-count">' + lista.length + '</span></summary><div class="cm-sug-list">' + htmlGrupos + '</div></details>');
             abierto = true;

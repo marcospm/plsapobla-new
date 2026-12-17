@@ -82,7 +82,7 @@
                 <form method="POST" action="{{ route('informes-fds.importar', $i->id) }}" class="d-flex gap-2" style="flex-wrap:wrap">
                     @csrf
                     <button class="btn btn-secondary" name="todos" value="0">Rellenar turnos vacíos</button>
-                    <button class="btn btn-secondary" name="todos" value="1" onclick="return confirm('Se sustituirán los textos de los turnos que tengan hoja de servicio. ¿Continuar?')">Reemplazar con las hojas</button>
+                    <button class="btn btn-secondary" name="todos" value="1" data-confirmar="Se sustituirán los textos de los turnos que tengan hoja de servicio. ¿Continuar?">Reemplazar con las hojas</button>
                 </form>
             </div></div>
         </div>
@@ -150,7 +150,7 @@
     </div>
 
     @if ($puedeEliminar)
-        <form method="POST" action="{{ route('informes-fds.destroy', $i->id) }}" class="mt-4" onsubmit="return confirm('¿Eliminar este informe de fin de semana? Esta acción no se puede deshacer.')">
+        <form method="POST" action="{{ route('informes-fds.destroy', $i->id) }}" class="mt-4" data-confirmar="¿Eliminar este informe de fin de semana? Esta acción no se puede deshacer." data-confirmar-peligro>
             @csrf<button @class(['btn btn-danger btn-sm', 'con-escudo' => (int) $i->creado_por_id !== (int) auth()->id()])>Eliminar informe</button>
         </form>
     @endif
@@ -187,9 +187,10 @@
     var sucio = false; form.addEventListener('input', function () { sucio = true; });
     var notificar = document.getElementById('fds-notificar');
     if (notificar) {
+        notificar.setAttribute('data-confirmar', '¿Avisar a los destinatarios de que el informe está listo?');
+        notificar.setAttribute('data-confirmar-boton', 'Avisar');
         notificar.addEventListener('submit', function (e) {
             if (sucio) { e.preventDefault(); aviso('Guarda antes de notificar: los destinatarios verán lo guardado.', false); return; }
-            if (!confirm('¿Avisar a los destinatarios de que el informe está listo?')) { e.preventDefault(); }
         });
     }
     function pdf() {
@@ -199,8 +200,9 @@
     }
     function aviso(t, ok) { status.textContent = t; status.style.color = ok === false ? '#b91c1c' : ''; }
     document.getElementById('fds-pdf').addEventListener('click', function () {
-        if (sucio && !confirm('Hay cambios sin guardar. El PDF mostrará lo que ves en la vista previa. ¿Continuar?')) return;
-        aviso('Generando PDF…'); pdf().then(function (w) { return w.save(); }).then(function () { aviso('PDF descargado.'); }).catch(function (e) { aviso(e.message, false); });
+        function generar() { aviso('Generando PDF…'); pdf().then(function (w) { return w.save(); }).then(function () { aviso('PDF descargado.'); }).catch(function (e) { aviso(e.message, false); }); }
+        if (!sucio) { generar(); return; }
+        confirmarDialogo('Hay cambios sin guardar. El PDF mostrará lo que ves en la vista previa. ¿Continuar?', { boton: 'Generar PDF' }).then(function (si) { if (si) { generar(); } });
     });
     document.getElementById('fds-copiar').addEventListener('click', function () {
         var t = document.getElementById('fds-texto-plano').textContent;

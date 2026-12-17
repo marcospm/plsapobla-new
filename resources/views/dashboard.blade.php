@@ -6,6 +6,44 @@
 <div class="container inicio">
     <h1 class="inicio-saludo">Hola, {{ $numero }}</h1>
 
+    @if (count($alertas))
+        <nav class="alertas-gestion" aria-label="Lo que pide actuar">
+            @foreach ($alertas as $a)
+                <a href="{{ $a['url'] }}" @class(['alerta-gestion', 'alerta-roja' => $a['urgente']])><span class="alerta-gestion-num">{{ $a['num'] }}</span><span>{{ $a['texto'] }} →</span></a>
+            @endforeach
+        </nav>
+    @endif
+
+    @if (count($dotacion))
+        @php $F = \App\Support\Fechas::class; @endphp
+        <section class="card panel-dotacion" aria-labelledby="panel-dotacion-titulo"><div class="card-body">
+            <div class="panel-dotacion-cab">
+                <h2 id="panel-dotacion-titulo">Dotación: hoy y próximos días</h2>
+                <span class="text-muted texto-peq">Policías de servicio frente al mínimo · <span class="dotacion-turno dotacion-ok d-inline-flex">sobra</span> <span class="dotacion-turno dotacion-justo d-inline-flex">justo</span> <span class="dotacion-turno dotacion-bajo d-inline-flex">falta</span></span>
+            </div>
+            <div class="dotacion-dias">
+                @foreach ($dotacion as $d)
+                    <div @class(['dotacion-dia', 'es-hoy' => $d['esHoy'], 'es-festivo' => $d['festivo']])>
+                        <div class="dotacion-fecha"><span>{{ $d['esHoy'] ? 'Hoy' : $F::conDia($d['fecha']) }}</span>@if ($d['festivo'])<span class="badge-dia-especial" title="{{ $d['festivo'] }}">★</span>@endif</div>
+                        @forelse ($d['turnos'] as $turno => $t)
+                            @php $letra = \App\Support\CuadranteMensual::codigo($turno); @endphp
+                            @if ($t['estado'] === 'bajo')
+                                <a class="dotacion-turno dotacion-bajo" href="{{ route('turnos-extra.index', ['crearFecha' => $d['fecha'], 'crearTurno' => $turno]) }}#card-publicar-extra"
+                                   title="Faltan {{ $t['minimo'] - $t['disponibles'] }}{{ $t['publicadas'] ? ' · '.$t['publicadas'].' plaza(s) de turno extra ya publicada(s)' : ' · Publicar un turno extra' }}">
+                                    <span>{{ $letra }}</span><span>{{ $t['disponibles'] }}/{{ $t['minimo'] }}</span></a>
+                            @else
+                                <div @class(['dotacion-turno', 'dotacion-'.$t['estado']]) title="{{ \App\Support\CuadranteMensual::labelTurno($turno) }}"><span>{{ $letra }}</span><span>{{ $t['disponibles'] }}/{{ $t['minimo'] }}</span></div>
+                            @endif
+                            @if ($t['faltan'])<div class="dotacion-faltan">{{ $letra }}: {{ implode(', ', $t['faltan']) }}@if ($t['publicadas']) · {{ $t['publicadas'] }} plaza(s) publicada(s)@endif</div>@endif
+                        @empty
+                            <div class="dotacion-turno dotacion-sin">Sin cuadrante</div>
+                        @endforelse
+                    </div>
+                @endforeach
+            </div>
+        </div></section>
+    @endif
+
     @if (count($pendientes))
         <div class="inicio-pendientes">
             <div class="inicio-pendientes-cabecera">
@@ -22,7 +60,7 @@
     @if (count($principales))
         <nav class="inicio-principales inicio-principales-{{ count($principales) }}" aria-label="Accesos principales">
             @foreach ($principales as $b)
-                <a href="{{ $b['href'] }}" class="btn {{ $b['clase'] }} inicio-principal">{{ $b['label'] }}@unless ($b['migrado']) ⏳@endunless</a>
+                @include('partials.dashboard-acceso', ['b' => $b, 'extra' => 'inicio-principal'])
             @endforeach
         </nav>
     @endif
@@ -41,7 +79,7 @@
     @endif
 
     @if ($hayPendientesMigrar)
-        <p class="text-muted inicio-nota">Los accesos marcados con ⏳ todavía se están pasando a esta versión.</p>
+        <p class="text-muted inicio-nota"><x-icono nombre="reloj" /> Los accesos marcados así todavía se están pasando a esta versión.</p>
     @endif
 </div>
 @endsection

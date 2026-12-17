@@ -69,7 +69,7 @@
                         <td data-label="Fecha">{{ $fecha($s) }}</td>
                         <td data-label="De"><strong>{{ $autor($s) }}</strong></td>
                         <td data-label="Mensaje">{{ $prev($s->mensaje) }}</td>
-                        <td data-label="Estado">@if ($paraMi)<span class="badge {{ $leida ? 'badge-success' : 'badge-warning' }}">{{ $leida ? 'Leída' : 'Sin leer' }}</span>@else<span class="badge badge-secondary">{{ $lect }}/{{ count($dest) }} leída(s)</span>@endif</td>
+                        <td data-label="Estado">@if ($paraMi)<x-estado :valor="$leida ? 'leida' : 'sin_leer'" />@else<span class="badge badge-secondary">{{ $lect }}/{{ count($dest) }} leída(s)</span>@endif</td>
                         <td data-label=""><div class="d-flex gap-2" style="flex-wrap:wrap">
                             <a href="{{ route('sugerencias.show', $s->id) }}" class="btn btn-sm {{ $paraMi && ! $leida ? 'btn-primary' : 'btn-secondary' }}">{{ $paraMi && ! $leida ? 'Leer' : 'Ver' }}</a>
                         </div></td>

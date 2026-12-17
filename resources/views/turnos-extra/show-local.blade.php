@@ -15,7 +15,7 @@
     {{-- Acciones del propio agente --}}
     <div class="actions d-flex gap-2 mb-4" style="flex-wrap:wrap;align-items:flex-start">
         @if ($item['yoAsignado'])
-            <p class="alert alert-info" style="margin:0">Póngase en contacto con el responsable del cuadrante para cambios en su turno extra asignado.</p>
+            <p class="alert alert-info" style="margin:0">Si necesitas cambiar tu turno extra asignado, habla con el responsable del cuadrante.</p>
         @elseif ($item['yoInscrito'])
             <form method="POST" action="{{ route('turnos-extra.accion', [$ref, 'desapuntarse']) }}">@csrf {!! $oculto !!}<button class="btn btn-secondary" type="submit">Desapuntarme</button></form>
         @elseif ($item['estado'] === 'abierto' && ! $empezado)
@@ -40,7 +40,7 @@
                 @if ($puedeAsignar)
                     <form method="POST" action="{{ route('turnos-extra.accion', [$ref, 'desasignar']) }}">@csrf {!! $oculto !!}
                         <input type="hidden" name="vacante_id" value="{{ $v->id }}">
-                        <button class="btn btn-sm btn-gestion" type="submit" onclick="return confirm('¿Desasignar a este agente? Se quitará de su cuadrante.')">Desasignar</button>
+                        <button class="btn btn-sm btn-gestion" type="submit" data-confirmar="¿Desasignar a este agente? Se quitará de su cuadrante." data-confirmar-peligro>Desasignar</button>
                     </form>
                     @if ($otrosAsignados->isNotEmpty())
                         <details class="accion-motivo"><summary class="btn btn-sm btn-gestion">Intercambiar (Art. 13)</summary>
@@ -137,14 +137,14 @@
                     @include('turnos-extra._urgencia', ['hidden' => $oculto])
                     @if ($g['sinLimite'] && $item['estado'] === 'abierto')
                         <form method="POST" action="{{ route('turnos-extra.accion', [$ref, 'cubrir']) }}">@csrf {!! $oculto !!}
-                            <button class="btn btn-secondary" type="submit" onclick="return confirm('¿Dar el turno por cubierto? No se admitirán más apuntados.')">Marcar cubierto</button>
+                            <button class="btn btn-secondary" type="submit" data-confirmar="¿Dar el turno por cubierto? No se admitirán más apuntados.">Marcar cubierto</button>
                         </form>
                     @endif
                 @endif
                 @if ($puedeEditar)
                     <a href="{{ route('turnos-extra.edit', $ref) }}" class="btn btn-secondary">Editar</a>
                     <form method="POST" action="{{ route('turnos-extra.accion', [$ref, 'eliminar']) }}">@csrf
-                        <button class="btn btn-danger" type="submit" onclick="return confirm('¿Eliminar la convocatoria completa?{{ $g['asignadas']->count() ? ' Se desasignará a '.$g['asignadas']->count().' agente(s) y se quitará de su cuadrante.' : '' }}')">Eliminar</button>
+                        <button class="btn btn-danger" type="submit" data-confirmar="¿Eliminar la convocatoria completa?{{ $g['asignadas']->count() ? ' Se desasignará a '.$g['asignadas']->count().' agente(s) y se quitará de su cuadrante.' : '' }}" data-confirmar-peligro data-confirmar-boton="Eliminar">Eliminar</button>
                     </form>
                 @endif
             </div>

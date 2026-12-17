@@ -8,7 +8,7 @@
                 <h3 class="inicio-grupo-titulo">{{ $sec['titulo'] }}</h3>
                 <div class="inicio-botones">
                     @foreach ($sec['botones'] as $b)
-                        <a href="{{ $b['href'] }}" class="btn {{ $b['clase'] }}">{{ $b['label'] }}@unless ($b['migrado']) ⏳@endunless</a>
+                        @include('partials.dashboard-acceso', ['b' => $b, 'extra' => ''])
                     @endforeach
                 </div>
             </section>

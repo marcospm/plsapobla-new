@@ -64,7 +64,7 @@
                 <button class="btn btn-primary">{{ $p ? 'Guardar cambios' : 'Añadir al mapa' }}</button>
             </form>
             @if ($p)
-                <form method="POST" action="{{ route('mapa.destroy', $p['id']) }}" class="mt-3" onsubmit="return confirm('¿Eliminar este apunte? Esta acción no se puede deshacer.')">@csrf<button class="btn btn-danger btn-sm">Eliminar apunte</button></form>
+                <form method="POST" action="{{ route('mapa.destroy', $p['id']) }}" class="mt-3" data-confirmar="¿Eliminar este apunte? Esta acción no se puede deshacer." data-confirmar-peligro>@csrf<button class="btn btn-danger btn-sm">Eliminar apunte</button></form>
             @endif
         </div></div>
     </div>

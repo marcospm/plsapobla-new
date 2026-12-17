@@ -45,7 +45,7 @@
             <h2 style="margin:0 0 .5rem;font-size:1.05rem">Apuntes ({{ count($puntos) }})</h2>
             @forelse ($puntos as $p)
                 <div class="mapa-item" id="punto-{{ $p['id'] }}" style="border-left-color:{{ $p['color'] }}">
-                    <div class="d-flex justify-content-between" style="gap:.5rem"><strong>{{ $p['nombre'] }}</strong><span class="badge {{ $p['estado'] === 'cerrado' ? 'badge-secondary' : ($p['estado'] === 'seguimiento' ? 'badge-warning' : 'badge-info') }}">{{ $S::ESTADOS[$p['estado']] }}</span></div>
+                    <div class="d-flex justify-content-between" style="gap:.5rem"><strong>{{ $p['nombre'] }}</strong><x-estado :valor="$p['estado']" :etiqueta="$S::ESTADOS[$p['estado']]" /></div>
                     <div class="text-muted" style="font-size:.82rem">{{ $p['categoriaLabel'] }} · Prioridad {{ mb_strtolower($S::PRIORIDADES[$p['prioridad']]) }}@if ($p['fechaHecho']) · {{ \App\Support\Fechas::corta($p['fechaHecho']) }}@endif @if ($p['creadoPorId']) · núm. {{ $nums[$p['creadoPorId']] ?? '—' }}@endif</div>
                     @if ($p['direccion'])<div style="font-size:.85rem">{{ $p['direccion'] }}</div>@endif
                     @if ($p['descripcion'])<div style="font-size:.85rem;white-space:pre-line">{{ \Illuminate\Support\Str::limit($p['descripcion'], 220) }}</div>@endif
