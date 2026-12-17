@@ -2,7 +2,7 @@
 
 @section('title', $cfg['nueva'].' · Policía Local de Sa Pobla')
 
-@php $rango = $cfg['modo'] === 'rango'; @endphp
+@php $rango = $cfg['modo'] === 'rango'; $variosPeriodos = $rango && ! $s && ! empty($cfg['variosPeriodos']); @endphp
 
 @section('content')
 <div class="container">
@@ -33,7 +33,10 @@
                     @endif
                 </div>
             @endif
-            @if ($rango)
+            @if ($variosPeriodos)
+                <p class="form-help" style="margin-top:0">{{ $cfg['variosPeriodos'] }}</p>
+                @include('partials.periodos-vacaciones', ['hoy' => $hoy, 'agente' => null, 'inicial' => $fechaInicial ?? ''])
+            @elseif ($rango)
                 <div class="form-group">
                     <label class="form-label" for="f-inicio">Fecha de inicio</label>
                     <input class="form-control" type="date" name="fecha_inicio" id="f-inicio" required @unless($s) min="{{ $hoy }}" @endunless
@@ -59,7 +62,7 @@
                     <p class="form-help" id="f-turno-hint"></p>
                 </div>
             @endif
-            @if (!empty($cfg['periodo']))
+            @if (!empty($cfg['periodo']) && ! $variosPeriodos)
                 <div id="f-periodo" class="form-help" style="display:none"></div>
             @endif
             <p class="form-help" id="f-conflictos"></p>
@@ -99,6 +102,7 @@
     if (rango) {
         var ini = document.getElementById('f-inicio'), fin = document.getElementById('f-fin');
         var per = document.getElementById('f-periodo');
+        if (!ini) return; // varios tramos: los comprueba partials.periodos-vacaciones
         var turnoPeticion = 0;
         var act = function () {
             if (!ini.value || !fin.value) return;

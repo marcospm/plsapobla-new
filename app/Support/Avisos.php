@@ -17,6 +17,9 @@ use Throwable;
  */
 class Avisos
 {
+    /** En pausa no se guarda ni se envía ningún aviso (p. ej. mientras se comprueban varias solicitudes juntas). */
+    public bool $enPausa = false;
+
     public function __construct(private Reglas $reglas) {}
 
     /**
@@ -53,6 +56,9 @@ class Avisos
     /** Aviso en la campana. $clave: ap, bajas, vacaciones, cambios… (NOTIF_MENU_KEYS). */
     public function campana(int $policiaId, string $tipo, string $mensaje, ?string $hash, ?string $clave): void
     {
+        if ($this->enPausa) {
+            return;
+        }
         $prefs = $this->reglas->prefsAvisos($policiaId);
         if (! $prefs['appEnabled'] || ($clave !== null && ($prefs['appByKey'][$clave] ?? true) === false)) {
             return;
@@ -110,6 +116,9 @@ class Avisos
     /** Mensaje al grupo de Telegram de la plantilla. */
     public function grupo(string $texto): bool
     {
+        if ($this->enPausa) {
+            return false;
+        }
         $chat = $this->reglas->telegram()['chatGrupo'];
 
         return $chat ? $this->enviar($chat, $texto) : false;
@@ -132,6 +141,9 @@ class Avisos
 
     private function enviarMasivo(array $lista, string $clave, bool $forzar): int
     {
+        if ($this->enPausa) {
+            return 0;
+        }
         $tg = $this->reglas->telegram();
         $token = $this->reglas->telegram()['botToken'];
         if (! $tg['enabled'] || ! $token || ($tg['redirectAll'] && ! $tg['redirectChatId'])) {
@@ -267,6 +279,9 @@ class Avisos
 
     public function enviar(string $chat, string $texto, ?array $teclado = null): bool
     {
+        if ($this->enPausa) {
+            return false;
+        }
         $tg = $this->reglas->telegram();
         $token = $this->reglas->telegram()['botToken'];
         // Interruptor general primero; un texto vacío es un mensaje desactivado en Configuraciones.

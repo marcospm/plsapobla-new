@@ -67,7 +67,7 @@ class PoliciaAdminController extends Controller
 
         return view('policias.index', ['lista' => $lista, 'grupos' => $lista->pluck('grupo')->filter(fn ($g) => $g !== null && $g !== '')->unique()->sort()->values(),
             'nums' => $lista->pluck('numero_interno', 'id'), 'resp' => $resp, 'cupos' => $cupos, 'yo' => (int) auth()->id(),
-            'cuotaPropia' => fn ($p) => $p->dias_ap_defecto !== null || $p->dias_por_bloque !== null || $p->bloques_anuales_defecto !== null]);
+            'cuotaPropia' => fn ($p) => PoliciaAdminService::tieneCuotaPropia($p)]);
     }
 
     /** Imprimir / PDF con la distribución de grupos (activos salvo la cuenta admin). */
@@ -167,6 +167,14 @@ class PoliciaAdminController extends Controller
         $this->svc->eliminar($request->user(), $id);
 
         return redirect()->route('policias.index')->with('status', 'Policía marcado como eliminado. Su historial se conserva.');
+    }
+
+    /** Quita la cuota propia de AP y vacaciones: queda con la de la plantilla, como los demás. */
+    public function quitarCuotaPropia(Request $request, int $id)
+    {
+        $this->svc->quitarCuotaPropia($request->user(), $id);
+
+        return redirect()->route('policias.edit', $id)->with('status', 'Cuota propia retirada: ahora tiene la de la plantilla, como los demás.');
     }
 
     public function acceso(Request $request, int $id)

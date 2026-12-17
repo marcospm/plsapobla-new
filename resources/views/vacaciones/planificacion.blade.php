@@ -24,9 +24,9 @@
 
     <div class="card mb-4"><div class="card-body">
         <h2 style="margin:0 0 0.75rem;font-size:1.05rem">Introducir vacaciones de un agente</h2>
-        <form method="POST" action="{{ route('vacaciones.planificacion.store') }}" class="d-flex gap-2" style="flex-wrap:wrap;align-items:flex-end">
+        <form method="POST" action="{{ route('vacaciones.planificacion.store') }}">
             @csrf
-            <div class="form-group" style="margin:0">
+            <div class="form-group ancho-campo">
                 <label class="form-label" for="p-agente">Agente</label>
                 <select class="form-control" name="policia_id" id="p-agente" required>
                     <option value="">— Elige agente —</option>
@@ -35,17 +35,16 @@
                     @endforeach
                 </select>
             </div>
-            <div class="form-group" style="margin:0">
-                <label class="form-label" for="p-inicio">Desde</label>
-                <input class="form-control" type="date" name="fecha_inicio" id="p-inicio" required min="{{ $hoy }}" value="{{ old('fecha_inicio') }}">
-            </div>
-            <div class="form-group" style="margin:0">
-                <label class="form-label" for="p-fin">Hasta</label>
-                <input class="form-control" type="date" name="fecha_fin" id="p-fin" required min="{{ $hoy }}" value="{{ old('fecha_fin') }}">
-            </div>
-            <button class="btn btn-primary" type="submit">Introducir</button>
+            <p class="form-help" style="margin-top:0">Días sueltos o tramos (desde–hasta). Puedes poner varios del año y se introducen todos de una vez.</p>
+            @include('partials.periodos-vacaciones', ['hoy' => $hoy, 'agente' => 'p-agente'])
+            <input type="hidden" name="avisar_enviado" value="1">
+            <label class="opcion-caja periodos-avisar">
+                <input type="checkbox" name="avisar" value="1" @checked(old('avisar_enviado') ? old('avisar') : true)>
+                <span><strong>Avisar al agente de que están aprobadas</strong><br><small class="text-muted">Le llega un solo aviso (campana y Telegram) con todos los tramos. Desmárcalo si prefieres decírselo en persona.</small></span>
+            </label>
+            <div class="form-actions"><button class="btn btn-primary" type="submit">Introducir vacaciones</button></div>
         </form>
-        <p class="form-help" style="margin:0.5rem 0 0">Quedan aprobadas al momento y se avisa al agente. Antes se comprueban las reglas: cuadrante, días que le quedan, que no se solapen con otras suyas y el máximo por grupo (contando las ya aprobadas). Si no caben, no se guardan.</p>
+        <p class="form-help" style="margin:0.5rem 0 0">Quedan aprobadas al momento. Antes se comprueban las reglas: cuadrante, días que le quedan, que no se solapen con otras suyas y el máximo por grupo (contando las ya aprobadas). Si algún tramo no cabe, no se guarda ninguno y se dice cuál.</p>
     </div></div>
 
     <div class="card"><div class="card-body">

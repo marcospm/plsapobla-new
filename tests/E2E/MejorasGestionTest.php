@@ -2,6 +2,7 @@
 
 namespace Tests\E2E;
 
+use App\Support\Reglas;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -223,6 +224,30 @@ class MejorasGestionTest extends E2ETestCase
         $this->assertLessThan(strpos($html, 'id="esp-'.$zeta.'"'), strpos($html, 'id="esp-'.$viogen.'"'), 'Las activas van antes que las inactivas');
         $this->assertStringContainsString('Inactiva', $html);
         $this->assertStringContainsString('Eliminar especialidad', $html, 'Eliminar queda dentro de «Editar»');
+    }
+
+    public function test_13_retirar_cuota_propia_deja_la_de_la_plantilla(): void
+    {
+        $general = app(Reglas::class);
+        DB::table('policias')->where('id', self::AGENTE)->update(['dias_ap_defecto' => 9, 'dias_por_bloque' => 3, 'bloques_anuales_defecto' => 4]);
+        $anio = (int) date('Y');
+        DB::table('app_cuotas')->updateOrInsert(['policia_id' => self::AGENTE, 'anio' => $anio], ['id' => 9001, 'dias_ap' => 9, 'dias_vacaciones' => 12]);
+
+        $this->assertStringContainsString('Cuota propia', $this->puedeVer(1, '/policias')->getContent());
+        $this->assertStringContainsString('Retirar cuota propia', $this->puedeVer(1, '/policias/'.self::AGENTE)->getContent());
+        $this->rechazado(self::AGENTE, '/policias/'.self::AGENTE.'/quitar-cuota-propia');
+
+        $this->ok(1, '/policias/'.self::AGENTE.'/quitar-cuota-propia');
+        $p = DB::table('policias')->where('id', self::AGENTE)->first();
+        $this->assertNull($p->dias_ap_defecto);
+        $this->assertNull($p->dias_por_bloque);
+        $this->assertNull($p->bloques_anuales_defecto);
+        $cuota = DB::table('app_cuotas')->where('policia_id', self::AGENTE)->where('anio', $anio)->first();
+        $this->assertSame($general->ap()['diasApDefecto'], (int) $cuota->dias_ap);
+        $this->assertSame($general->vacaciones()['diasVacacionesDefecto'], (int) $cuota->dias_vacaciones);
+        $this->assertStringNotContainsString('Retirar cuota propia', $this->puedeVer(1, '/policias/'.self::AGENTE)->getContent());
+        $fila = collect(explode('<tr', $this->puedeVer(1, '/policias')->getContent()))->first(fn ($tr) => str_contains($tr, '/policias/'.self::AGENTE.'"'));
+        $this->assertStringNotContainsString('Cuota propia', (string) $fila);
     }
 
     /** Pide un cambio del AGENTE al COMPANERO que toca $fecha (el día que cede el agente) y devuelve su id. */

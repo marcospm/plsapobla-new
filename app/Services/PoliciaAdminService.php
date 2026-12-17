@@ -183,6 +183,32 @@ class PoliciaAdminService
     }
 
     /** Baja lógica: deja de poder entrar, pero su historial se conserva. */
+    /** ¿Tiene AP o vacaciones con cuota propia en vez de la de la plantilla? */
+    public static function tieneCuotaPropia(object $p): bool
+    {
+        return $p->dias_ap_defecto !== null || $p->dias_por_bloque !== null || $p->bloques_anuales_defecto !== null;
+    }
+
+    /**
+     * Retira la cuota propia de AP y vacaciones: vuelve a la de la plantilla como los demás, y las asignaciones
+     * de este año y los siguientes pasan a los días de la plantilla.
+     */
+    public function quitarCuotaPropia(Policia $u, int $id): void
+    {
+        $this->assertAdmin($u);
+        $p = Policia::find($id);
+        if (! $p || $p->eliminado) {
+            throw new ErrorNegocio('Policía no encontrado.');
+        }
+        ComoUsuario::run($u, function () use ($id) {
+            DB::table('policias')->where('id', $id)->update(['dias_ap_defecto' => null, 'dias_por_bloque' => null, 'bloques_anuales_defecto' => null, 'actualizado_en' => now()]);
+            DB::table('app_cuotas')->where('policia_id', $id)->where('anio', '>=', (int) date('Y'))->update([
+                'dias_ap' => $this->reglas->ap()['diasApDefecto'],
+                'dias_vacaciones' => $this->reglas->vacaciones()['diasVacacionesDefecto'],
+            ]);
+        });
+    }
+
     public function eliminar(Policia $u, int $id): void
     {
         $this->assertAdmin($u);

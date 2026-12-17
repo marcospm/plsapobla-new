@@ -266,3 +266,29 @@
     .esp-anadir { max-width: none; }
     .esp-editar { margin-left: 0; }
 }
+/* Vacaciones: varios días o tramos en un mismo envío */
+.periodos { margin-bottom: 1rem; }
+.periodos-lista { display: flex; flex-direction: column; gap: .6rem; }
+.periodo-fila { display: grid; grid-template-columns: 2rem minmax(10rem, 1fr) minmax(10rem, 1fr) 2.2rem; gap: .25rem .75rem; align-items: end; padding: .75rem; border: 1px solid #e5e7eb; border-radius: 8px; background: #fff; }
+.periodo-fila .form-group { margin: 0; }
+.periodo-fila.se-pisa { border-color: #f59e0b; background: #fffbeb; }
+.periodo-fila.se-pisa .periodo-info::before { content: 'Se pisa con otro tramo. '; font-weight: 700; color: #92400e; }
+.periodo-num { align-self: center; display: inline-flex; align-items: center; justify-content: center; width: 1.7rem; height: 1.7rem; border-radius: 999px; background: #e0e7ff; color: #1e3a8a; font-weight: 700; font-size: .85rem; }
+.periodo-quitar { align-self: center; border: 0; background: transparent; color: #6b7280; font-size: 1.3rem; line-height: 1; width: 2rem; height: 2rem; border-radius: 999px; cursor: pointer; }
+.periodo-quitar:hover, .periodo-quitar:focus-visible { background: #fee2e2; color: #991b1b; }
+.periodo-info { grid-column: 2 / -1; margin: 0; }
+.periodo-info:empty { display: none; }
+.periodo-detalle { display: inline; }
+.periodo-detalle > summary { display: inline; cursor: pointer; color: var(--color-primary); }
+.periodos-pie { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; margin-top: .6rem; }
+.periodos-pie .btn { width: auto; }
+.periodos-total { margin: 0; font-weight: 600; }
+.periodos-avisar { display: flex; gap: .6rem; align-items: flex-start; margin-bottom: 1rem; max-width: 40rem; }
+@media (max-width: 600px) {
+    .periodo-fila { grid-template-columns: 1.8rem 1fr 2rem; }
+    .periodo-fila .form-group { grid-column: 2; }
+    .periodo-quitar { grid-column: 3; grid-row: 1; }
+}
+/* Ficha del agente: retirar cuota propia */
+.cuota-propia-aviso { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.cuota-propia-aviso .btn { width: auto; }

@@ -74,6 +74,12 @@
                 @if ($p)<button type="submit" form="form-tg-probar" class="btn btn-secondary">Probar Telegram</button>@endif</div>
             <div class="form-group"><label><input type="hidden" name="activo" value="0"><input type="checkbox" name="activo" value="1" @checked((bool) $v('activo', true))> Activo</label></div>
 
+            @if ($p && \App\Services\PoliciaAdminService::tieneCuotaPropia($p))
+                <div class="aviso aviso-aviso cuota-propia-aviso" id="cuota-propia-aviso">
+                    <span><strong>Tiene cuota propia</strong> de AP o vacaciones, distinta de la plantilla.</span>
+                    <button type="submit" form="form-quitar-cuota" class="btn btn-sm btn-secondary">Retirar cuota propia</button>
+                </div>
+            @endif
             <div class="cuota-perfil-grid">
                 <fieldset class="form-fieldset cuota-block cuota-block-ap">
                     <legend>Asuntos propios (AP)</legend>
@@ -117,6 +123,8 @@
     @if ($p)
         <form method="POST" action="{{ route('policias.probarTelegram', $p->id) }}" id="form-tg-probar">@csrf</form>
         <form method="POST" action="{{ route('policias.probarEmail', $p->id) }}" id="form-email-probar">@csrf</form>
+        <form method="POST" action="{{ route('policias.quitarCuotaPropia', $p->id) }}" id="form-quitar-cuota"
+              data-confirmar="¿Retirar la cuota propia de Nº {{ $p->numero_interno ?: $p->username }}? Pasa a tener los días de AP y vacaciones de la plantilla, como los demás (también en la asignación de este año). Lo que ya ha pedido no cambia.">@csrf</form>
 
         <div id="policia-tutor-box" class="card mt-4" style="{{ $esTutor ? '' : 'display:none' }}"><div class="card-body">
             <h2 style="margin:0 0 .35rem;font-size:1.05rem">Periodos de policía tutor</h2>

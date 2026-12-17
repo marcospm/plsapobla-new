@@ -402,11 +402,7 @@ class VacacionesService extends AusenciaService
         if (! self::puedePlanificar($autor)) {
             throw new ErrorNegocio('Solo el administrador o un responsable del cuadrante puede introducir vacaciones de otros agentes.');
         }
-        $agente = Policia::query()->whereKey($agenteId)
-            ->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))
-            ->where(fn ($q) => $q->whereNull('activo')->orWhere('activo', true))
-            ->whereRaw("lower(coalesce(username,'')) <> 'admin'")->first()
-            ?? throw new ErrorNegocio('Agente no encontrado o inactivo.');
+        $agente = $this->agenteParaPlanificar($agenteId);
         if ((int) $agente->id === (int) $autor->id) {
             return $this->crear($autor, $ini, $fin);
         }
@@ -442,6 +438,179 @@ class VacacionesService extends AusenciaService
 
             return $this->aprobar($autor, $id);
         });
+    }
+
+    /** Tope de días o tramos sueltos en un mismo envío. */
+    public const MAX_PERIODOS = 12;
+
+    /**
+     * Limpia y ordena los días o tramos enviados juntos (sin «hasta», es un solo día) y comprueba que no se pisen entre sí.
+     *
+     * @param  array<int|string, mixed>  $periodos  cada uno ['inicio' => 'Y-m-d', 'fin' => 'Y-m-d']
+     * @return list<array{inicio: string, fin: string}>
+     */
+    public function normalizarPeriodos(array $periodos): array
+    {
+        $lista = [];
+        foreach ($periodos as $p) {
+            $ini = is_array($p) ? trim((string) ($p['inicio'] ?? '')) : '';
+            $fin = is_array($p) ? trim((string) ($p['fin'] ?? '')) : '';
+            if ($ini === '' && $fin === '') {
+                continue;
+            }
+            $lista[] = ['inicio' => $ini !== '' ? $ini : $fin, 'fin' => $fin !== '' ? $fin : $ini];
+        }
+        if (! $lista) {
+            throw new ErrorNegocio('Indica al menos un día o tramo de vacaciones.');
+        }
+        if (count($lista) > self::MAX_PERIODOS) {
+            throw new ErrorNegocio('Como máximo '.self::MAX_PERIODOS.' días o tramos de una vez.');
+        }
+        foreach ($lista as $p) {
+            if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $p['inicio']) || ! preg_match('/^\d{4}-\d{2}-\d{2}$/', $p['fin'])) {
+                throw new ErrorNegocio('Alguna de las fechas no es válida.');
+            }
+        }
+        usort($lista, fn ($a, $b) => [$a['inicio'], $a['fin']] <=> [$b['inicio'], $b['fin']]);
+        for ($i = 1; $i < count($lista); $i++) {
+            if ($lista[$i]['inicio'] <= $lista[$i - 1]['fin']) {
+                throw new ErrorNegocio('Los tramos '.self::etiquetaPeriodo($lista[$i - 1]['inicio'], $lista[$i - 1]['fin']).' y '
+                    .self::etiquetaPeriodo($lista[$i]['inicio'], $lista[$i]['fin']).' se pisan: júntalos en uno o cambia las fechas.');
+            }
+        }
+
+        return $lista;
+    }
+
+    /** «el 10/07/2027» o «del 10/07/2027 al 12/07/2027». */
+    public static function etiquetaPeriodo(string $ini, string $fin): string
+    {
+        return $ini === $fin ? 'el '.Fechas::corta($ini) : 'del '.Fechas::corta($ini).' al '.Fechas::corta($fin);
+    }
+
+    /**
+     * El agente pide varios días o tramos del año de una vez: una solicitud por tramo (cada una se aprueba por separado).
+     * Se comprueban todos juntos (cuota, solapes, grupo…): si alguno no cabe no se guarda ninguno y se dice cuál.
+     * A quien aprueba le llega un solo aviso con todos.
+     *
+     * @param  array<int|string, mixed>  $periodos
+     * @return list<object>
+     */
+    public function crearVarios(Policia $user, array $periodos): array
+    {
+        $lista = $this->normalizarPeriodos($periodos);
+        if (count($lista) === 1) {
+            return [$this->crear($user, $lista[0]['inicio'], $lista[0]['fin'])];
+        }
+        $creadas = $this->enBloque($lista, fn (array $p) => $this->crear($user, $p['inicio'], $p['fin']));
+
+        $num = $user->numero_interno ?: $user->username;
+        $pendientes = array_values(array_filter($creadas, fn ($s) => $s->estado === 'pendiente_aprobacion'));
+        $aprobadas = array_values(array_filter($creadas, fn ($s) => $s->estado === 'aprobada'));
+        if ($pendientes) {
+            $servicios = array_sum(array_map(fn ($s) => (int) $s->dias_bloque, $pendientes));
+            $dias = "{$servicios} día".($servicios === 1 ? '' : 's');
+            $tramos = $this->listaTramos($pendientes, true);
+            $aprobadores = $this->avisos->aprobadores((int) $user->id);
+            foreach (DestinatariosAvisos::filtrar('vacaciones', 'app', $aprobadores) as $p) {
+                $this->avisos->campana((int) $p->id, 'info', "Nº {$num} solicita vacaciones en ".count($pendientes)." tramos: {$tramos} ({$dias} en total).", '/vacaciones', 'vacaciones');
+            }
+            $texto = $this->avisos->texto('vacaciones.pendiente', ['dias' => $dias, 'fecha' => $tramos, 'fechas' => $tramos] + $this->datosTelegram($pendientes[0]));
+            foreach (DestinatariosAvisos::filtrar('vacaciones', 'telegram', $aprobadores) as $p) {
+                $this->avisos->telegram($p, $texto, 'vacaciones');
+            }
+        }
+        if ($aprobadas) {
+            $this->avisos->campana((int) $user->id, 'success', 'Tus vacaciones '.$this->listaTramos($aprobadas).' han sido aprobadas.', '/vacaciones', 'vacaciones');
+        }
+
+        return $creadas;
+    }
+
+    /**
+     * El admin o un responsable del cuadrante introduce varios días o tramos de un agente de una vez (quedan aprobados).
+     * Con $avisar, el agente recibe un solo aviso (campana y Telegram) con todos; sin él, no se le avisa
+     * (p. ej. para decírselo en persona).
+     *
+     * @param  array<int|string, mixed>  $periodos
+     * @return list<object>
+     */
+    public function crearEnNombreDeVarios(Policia $autor, int $agenteId, array $periodos, bool $avisar = true): array
+    {
+        if (! self::puedePlanificar($autor)) {
+            throw new ErrorNegocio('Solo el administrador o un responsable del cuadrante puede introducir vacaciones de otros agentes.');
+        }
+        $this->agenteParaPlanificar($agenteId);
+        if ($agenteId === (int) $autor->id) {
+            return $this->crearVarios($autor, $periodos);
+        }
+        $lista = $this->normalizarPeriodos($periodos);
+        if (count($lista) === 1 && $avisar) {
+            return [$this->crearEnNombreDe($autor, $agenteId, $lista[0]['inicio'], $lista[0]['fin'])];
+        }
+        $creadas = $this->enBloque($lista, fn (array $p) => $this->crearEnNombreDe($autor, $agenteId, $p['inicio'], $p['fin']));
+        if ($avisar && ($agente = Policia::find($agenteId))) {
+            $tramos = $this->listaTramos($creadas);
+            $this->avisos->campana($agenteId, 'success', "Tus vacaciones {$tramos} han sido aprobadas.", '/vacaciones', 'vacaciones');
+            $this->avisos->telegram($agente, $this->avisos->texto('vacaciones.aprobada', ['fecha' => $this->listaTramos($creadas, true), 'fechas' => $this->listaTramos($creadas, true)] + $this->datosTelegram($creadas[0])), 'vacaciones');
+        }
+
+        return $creadas;
+    }
+
+    /**
+     * Crea los tramos en una sola transacción y sin avisos: si uno falla, no queda ninguno y el error dice cuál.
+     *
+     * @param  list<array{inicio: string, fin: string}>  $lista
+     * @return list<object>
+     */
+    private function enBloque(array $lista, callable $crearUno): array
+    {
+        $this->avisos->enPausa = true;
+        try {
+            return DB::transaction(function () use ($lista, $crearUno) {
+                $creadas = [];
+                foreach ($lista as $p) {
+                    try {
+                        $creadas[] = $crearUno($p);
+                    } catch (ErrorNegocio $e) {
+                        throw new ErrorNegocio('Tramo '.self::etiquetaPeriodo($p['inicio'], $p['fin']).': '.$e->getMessage().' No se ha guardado ningún tramo.');
+                    }
+                }
+
+                return $creadas;
+            });
+        } finally {
+            $this->avisos->enPausa = false;
+        }
+    }
+
+    /**
+     * «del 10/03 al 12/03, el 05/07 y del 01/08 al 03/08»; con $conDias, cada uno con sus días de vacaciones.
+     *
+     * @param  list<object>  $solicitudes
+     */
+    private function listaTramos(array $solicitudes, bool $conDias = false): string
+    {
+        $partes = array_map(function ($s) use ($conDias) {
+            $txt = self::etiquetaPeriodo(substr($s->fecha_inicio, 0, 10), substr($s->fecha_fin, 0, 10));
+            $n = (int) $s->dias_bloque;
+
+            return $conDias ? "{$txt} ({$n} día".($n === 1 ? '' : 's').')' : $txt;
+        }, $solicitudes);
+        $ultima = array_pop($partes);
+
+        return $partes ? implode(', ', $partes).' y '.$ultima : (string) $ultima;
+    }
+
+    /** Agente activo al que se le pueden introducir vacaciones (no la cuenta técnica «admin»). */
+    private function agenteParaPlanificar(int $agenteId): Policia
+    {
+        return Policia::query()->whereKey($agenteId)
+            ->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))
+            ->where(fn ($q) => $q->whereNull('activo')->orWhere('activo', true))
+            ->whereRaw("lower(coalesce(username,'')) <> 'admin'")->first()
+            ?? throw new ErrorNegocio('Agente no encontrado o inactivo.');
     }
 
     public function crear(Policia $user, string $ini, string $fin): object

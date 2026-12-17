@@ -293,6 +293,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/{id}', 'edit')->whereNumber('id')->name('edit');
         Route::post('/{id}', 'update')->whereNumber('id')->name('update');
         Route::post('/{id}/eliminar', 'destroy')->whereNumber('id')->name('destroy');
+        Route::post('/{id}/quitar-cuota-propia', 'quitarCuotaPropia')->whereNumber('id')->name('quitarCuotaPropia');
         Route::post('/{id}/acceso', 'acceso')->whereNumber('id')->middleware('throttle:10,1')->name('acceso');
         Route::post('/{id}/impersonar', 'impersonar')->whereNumber('id')->name('impersonar');
         Route::post('/{id}/probar-telegram', 'probarTelegram')->whereNumber('id')->middleware('throttle:5,1')->name('probarTelegram');
