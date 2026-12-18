@@ -5,7 +5,7 @@
 @section('content')
 @php $F = \App\Support\Fechas::class; @endphp
 <div class="container">
-    <x-cabecera titulo="Mensajes generales" ayuda="Un aviso para toda la plantilla (también para ti): a cada uno le sale en una ventana al entrar en la app, y no desaparece hasta que pulsa «Leído». Si tiene varios sin leer, le salen de uno en uno. En «Ver quién lo ha leído», con «Quitar leído» haces que a un agente le vuelva a salir." :volver="route('dashboard')" />
+    <x-cabecera titulo="Mensajes generales" ayuda="Un aviso para toda la plantilla (también para ti): a cada uno le sale en una ventana al entrar en la app, y no desaparece hasta que pulsa «Marcar como leído». Si tiene varios sin leer, le salen de uno en uno. En «Ver quién lo ha leído», con «Quitar leído» haces que a un agente le vuelva a salir." :volver="route('dashboard')" />
 
     <div class="card mb-4">
         <form method="POST" action="{{ route('mensajes-generales.store') }}" class="card-body">

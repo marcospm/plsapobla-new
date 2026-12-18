@@ -12,7 +12,7 @@ use Illuminate\View\View;
 
 /**
  * Mensajes generales: el administrador escribe un aviso para toda la plantilla y cada agente lo ve al entrar
- * (en una ventana que tapa cualquier pantalla) hasta que pulsa «Leído». Si tiene varios, salen de uno en uno.
+ * (en una ventana que tapa cualquier pantalla) hasta que pulsa «Marcar como leído». Si tiene varios, salen de uno en uno.
  */
 class MensajeGeneralController extends Controller
 {
@@ -90,7 +90,7 @@ class MensajeGeneralController extends Controller
 
     /**
      * El administrador le quita a un agente el «Leído» de un mensaje: si el mensaje está publicado, le vuelve a salir
-     * la ventana al entrar hasta que vuelva a pulsar «Leído».
+     * la ventana al entrar hasta que vuelva a pulsar «Marcar como leído».
      */
     public function quitarLeido(int $id, int $policia): RedirectResponse
     {

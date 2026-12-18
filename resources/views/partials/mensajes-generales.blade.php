@@ -1,5 +1,5 @@
 {{--
-    Mensajes generales sin leer: tapan la pantalla en una ventana que no se puede cerrar hasta pulsar «Leído».
+    Mensajes generales sin leer: tapan la pantalla en una ventana que no se puede cerrar hasta pulsar «Marcar como leído».
     Si hay varios, salen de uno en uno (el más antiguo primero) con «1 de 3»; al marcar uno, sale el siguiente.
 --}}
 @php
@@ -19,11 +19,11 @@
             <h2 class="app-modal-title" id="mensaje-general-titulo">{{ $mg->titulo }}</h2>
             <div class="app-modal-body" id="mensaje-general-texto" style="white-space:pre-line;overflow:auto">{{ $mg->texto }}</div>
             @if ($mgPendientes->count() > 1)
-                <p class="app-modal-note" style="margin-bottom:.75rem">Tienes {{ $mgPendientes->count() }} mensajes sin leer. Al pulsar «Leído» sale el siguiente.</p>
+                <p class="app-modal-note" style="margin-bottom:.75rem">Tienes {{ $mgPendientes->count() }} mensajes sin leer. Al pulsar «Marcar como leído» sale el siguiente.</p>
             @endif
             <form method="POST" action="{{ route('mensajes-generales.leer', $mg->id) }}" class="app-modal-footer">
                 @csrf
-                <button class="btn btn-primary" type="submit" autofocus>Leído</button>
+                <button class="btn btn-primary" type="submit" autofocus>Marcar como leído</button>
             </form>
         </div>
     </div>

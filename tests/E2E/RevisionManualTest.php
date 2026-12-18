@@ -132,8 +132,8 @@ class RevisionManualTest extends E2ETestCase
         $this->ok(1, '/mensajes-generales', ['titulo' => 'Reunión del lunes', 'texto' => "A las 9 en la sala.\nTraed el chaleco."]);
         $id = (int) DB::table('app_mensajes_generales')->where('titulo', 'Reunión del lunes')->value('id');
 
-        // Le sale en una ventana que tapa cualquier pantalla hasta que pulsa «Leído» (también a quien lo escribió).
-        $this->puedeVer(3, '/inicio')->assertSee('Reunión del lunes')->assertSee('mensaje-general-modal', false)->assertSee('>Leído</button>', false);
+        // Le sale en una ventana que tapa cualquier pantalla hasta que pulsa «Marcar como leído» (también a quien lo escribió).
+        $this->puedeVer(3, '/inicio')->assertSee('Reunión del lunes')->assertSee('mensaje-general-modal', false)->assertSee('>Marcar como leído</button>', false);
         $this->puedeVer(3, '/ap')->assertSee('Reunión del lunes');
         $this->puedeVer(1, '/inicio')->assertSee('Reunión del lunes')->assertSee('mensaje-general-modal', false);
         $this->ok(1, "/mensajes-generales/{$id}/leer");
