@@ -60,6 +60,8 @@ class CuadranteAdminService
         'app_sugerencias' => 'sugerencias',
         'app_notificaciones' => 'avisos',
         'app_avisos_turno' => 'avisos de turno enviados',
+        'app_mensajes_generales_leidos' => 'lecturas de mensajes generales',
+        'app_mensajes_generales' => 'mensajes generales',
     ];
 
     /**

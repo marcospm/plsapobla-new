@@ -71,13 +71,17 @@ class RestablecerParaPruebasTest extends E2ETestCase
         app(CuadranteAdminService::class)->aplicarAjuste(Policia::find(1), 2, $fAjuste, 'doble', 'Prueba', true);
         $this->assertNotEquals(self::$original, $this->foto(), 'El cuadrante tiene cambios');
 
-        // Lo demás que también se borra: orden de servicio con su PDF, hoja de servicio, sugerencia y aviso.
+        // Lo demás que también se borra: orden de servicio con su PDF, hoja de servicio, sugerencia y todas las notificaciones.
         Storage::fake('uploads');
         Storage::disk('uploads')->put('ordenes/'.$this->dia(10).'/orden.pdf', '%PDF-prueba');
         DB::table('ordenes_servicio')->insert(['titulo' => 'Orden de prueba', 'fecha' => $this->dia(10), 'archivo_nombre' => 'orden.pdf', 'storage_path' => $this->dia(10).'/orden.pdf']);
         DB::table('app_hojas_servicio')->insert(['fecha' => $this->dia(10), 'turno' => 'dia']);
         DB::table('app_sugerencias')->insert(['autor_id' => 3, 'mensaje' => 'Sugerencia de prueba']);
         DB::table('app_notificaciones')->insert(['id' => 900001, 'user_id' => 3, 'message' => 'Aviso de prueba']);
+        DB::table('app_notificaciones')->insert(['id' => 900002, 'user_id' => 4, 'message' => 'Otro aviso', 'read' => true]);
+        DB::table('app_avisos_turno')->insert(['fecha' => $this->dia(10), 'turno' => 'dia', 'tipo' => 'fin', 'destinatarios' => 2, 'enviado_en' => now()]);
+        $mensaje = DB::table('app_mensajes_generales')->insertGetId(['titulo' => 'Mensaje de prueba', 'texto' => 'Hola', 'activo' => true, 'autor_id' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('app_mensajes_generales_leidos')->insert(['mensaje_id' => $mensaje, 'policia_id' => 3, 'leido_en' => now()]);
 
         // Lo que se queda: fichas (cuota y tutor) y configuración.
         DB::table('app_cuotas')->insert(['id' => 900001, 'policia_id' => 3, 'anio' => 2027, 'dias_ap' => 4]);
