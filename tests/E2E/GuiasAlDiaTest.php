@@ -27,8 +27,8 @@ class GuiasAlDiaTest extends E2ETestCase
         ],
         'cuadrante' => [
             '/inicio' => ['Mi cuadrante', 'Ver cuadrante completo'],
-            '/cuadrante?mine=1' => ['Mi cuadrante', 'Ver cuadrante completo', 'Descargar PDF'],
-            '/cuadrante' => ['Cuadrante mensual', 'Descargar PDF', 'Toca un día para ver solo esa columna', 'Día 06–18', 'Tarde 18–06', 'Libre de ciclo', 'Vacaciones', 'Asuntos propios', 'Compensación', 'Baja'],
+            '/cuadrante?mine=1' => ['Mi cuadrante', 'Ver cuadrante completo', 'Descargar PDF', 'Pasa el ratón o toca un color para ver qué significa.'],
+            '/cuadrante' => ['Cuadrante mensual', 'Descargar PDF', 'Pasa el ratón o toca un color para ver qué significa.', 'Toca un día para ver solo esa columna', 'Día 06–18', 'Tarde 18–06', 'Libre de ciclo', 'Vacaciones', 'Asuntos propios', 'Compensación', 'Baja'],
         ],
         'cambio-de-turno' => [
             '/inicio' => ['Cambios de turno'],

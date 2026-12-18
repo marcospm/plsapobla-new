@@ -3569,3 +3569,26 @@ tr.extra-prioridad-primero > td {
     .te-sencillo .te-orden-flechas { flex-direction: row; width: 100%; }
     .te-sencillo .te-orden-flechas .btn { flex: 1; }
 }
+/* Leyenda del cuadrante: cada color es un botón que explica qué significa (al pasar el ratón o al tocarlo). */
+.leyenda-item {
+    font-family: inherit;
+    line-height: inherit;
+    cursor: help;
+}
+.leyenda-item:not(.leyenda-vacante) { border: 1px solid transparent; }
+.leyenda-item:hover,
+.leyenda-item:focus-visible,
+.leyenda-item[aria-pressed="true"] {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 1px;
+}
+.leyenda-explica {
+    flex-basis: 100%;
+    margin: 0.15rem 0 0;
+    font-size: 0.85rem;
+    color: var(--color-text-light);
+}
+.leyenda-explica.activa {
+    color: var(--color-text, #1f2937);
+    font-weight: 600;
+}

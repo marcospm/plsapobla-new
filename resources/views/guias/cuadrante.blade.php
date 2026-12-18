@@ -47,7 +47,7 @@
     <tr><td>B</td><td>Baixa.</td></tr>
     <tr><td>!</td><td>Aquell torn té menys policies dels mínims.</td></tr>
 </table>
-<p>La llegenda completa sempre surt davall del quadrant.</p>
+<p>La llegenda completa sempre surt davall del quadrant. Si <strong>passau el ratolí per damunt d'un color o el tocau</strong>, just davall us diu què vol dir. Tornau-lo a tocar per amagar-ho.</p>
 
 @if (\App\Http\Controllers\GuiaController::visible('cambio-de-turno'))
 <div class="guia-caja guia-info">
