@@ -7,10 +7,20 @@
     <div class="d-flex justify-content-between mb-4 page-actions" style="flex-wrap:wrap;gap:0.75rem">
         <div>
             <h1>Mi perfil</h1>
-            <p class="text-muted">Puedes actualizar tu chat de Telegram, tu fecha de antigüedad y tu contraseña.</p>
+            <p class="text-muted">Puedes actualizar tu email, tu chat de Telegram, tu fecha de antigüedad y tu contraseña.</p>
         </div>
         <a href="{{ route('dashboard') }}" class="btn btn-volver">← Volver</a>
     </div>
+
+    @php $faltan = $user->datosPerfilPendientes(); @endphp
+    @if ($faltan)
+        <x-aviso tipo="aviso" titulo="Te falta completar tu perfil" class="mb-4" data-perfil-faltan>
+            Te falta: <strong>{{ implode(', ', $faltan) }}</strong>.
+            @isset($faltan['email'])
+                Sin email no podrás recuperar la contraseña si la olvidas. <a href="#perfil-email">Pon tu email aquí abajo</a> y pulsa «Guardar email».
+            @endisset
+        </x-aviso>
+    @endif
 
     <div class="card mb-4"><div class="card-body">
         <h2 style="margin:0 0 1rem;font-size:1.1rem">Datos de la ficha</h2>
@@ -30,8 +40,8 @@
         <p class="text-muted" style="margin:0">El resto de datos (roles, grupo, email Auth…) también los cambia un administrador.</p>
     </div></div>
 
-    <div class="card mb-4"><div class="card-body">
-        <h2 style="margin:0 0 1rem;font-size:1.1rem">Email</h2>
+    <div @class(['card', 'mb-4', 'perfil-falta' => isset($faltan['email'])])><div class="card-body">
+        <h2 style="margin:0 0 1rem;font-size:1.1rem">Email @isset($faltan['email'])<span class="perfil-falta-etiqueta">Falta</span>@endisset</h2>
         <p class="text-muted">Con tu email podrás recuperar la contraseña desde «¿Has olvidado tu contraseña?» en el inicio de sesión.</p>
         <form method="POST" action="{{ route('perfil.email') }}">
             @csrf

@@ -91,4 +91,17 @@ class Policia extends Authenticatable
     {
         return (string) ($this->numero_interno ?: $this->username);
     }
+
+    /** Datos de Mi perfil que el agente aún tiene que rellenar: clave => nombre que se le enseña. */
+    public const DATOS_PERFIL_PENDIENTES = ['email' => 'Email'];
+
+    /**
+     * Datos de Mi perfil que faltan (por ahora, el email: sin él no puede recuperar la contraseña).
+     *
+     * @return array<string, string>
+     */
+    public function datosPerfilPendientes(): array
+    {
+        return array_filter(self::DATOS_PERFIL_PENDIENTES, fn (string $nombre, string $campo) => trim((string) $this->getAttribute($campo)) === '', ARRAY_FILTER_USE_BOTH);
+    }
 }

@@ -44,6 +44,25 @@ class MensajeGeneralController extends Controller
         return redirect()->route('mensajes-generales.index')->with('status', 'Mensaje publicado. Cada agente lo verá al entrar hasta que lo marque como leído.');
     }
 
+    /**
+     * Cambia el título y el texto. Quien aún no lo ha leído ve ya la versión nueva; a quien lo marcó como leído
+     * no le vuelve a salir.
+     */
+    public function update(Request $request, int $id): RedirectResponse
+    {
+        $m = DB::table('app_mensajes_generales')->where('id', $id)->first() ?? abort(404);
+        $d = $request->validate(['titulo' => ['required', 'string', 'max:150'], 'texto' => ['required', 'string', 'max:5000']]);
+        $titulo = trim($d['titulo']);
+        $texto = trim($d['texto']);
+        if ($titulo === $m->titulo && $texto === $m->texto) {
+            return redirect()->to(route('mensajes-generales.index').'#mg-'.$id)->with('status', 'No había cambios en el mensaje.');
+        }
+        DB::table('app_mensajes_generales')->where('id', $id)->update(['titulo' => $titulo, 'texto' => $texto, 'editado_en' => now(), 'updated_at' => now()]);
+
+        return redirect()->to(route('mensajes-generales.index').'#mg-'.$id)
+            ->with('status', 'Mensaje editado. Quien aún no lo ha leído ya ve el texto nuevo.');
+    }
+
     /** Lo retira (deja de salir a quien no lo ha leído) o lo vuelve a publicar. */
     public function activar(Request $request, int $id): RedirectResponse
     {
@@ -84,7 +103,7 @@ class MensajeGeneralController extends Controller
             return DB::table('app_mensajes_generales as m')->where('m.activo', true)
                 ->where(fn ($q) => $q->whereNull('m.autor_id')->orWhere('m.autor_id', '<>', $u->id))
                 ->whereNotExists(fn ($q) => $q->from('app_mensajes_generales_leidos as l')->whereColumn('l.mensaje_id', 'm.id')->where('l.policia_id', $u->id))
-                ->orderBy('m.created_at')->orderBy('m.id')->get(['m.id', 'm.titulo', 'm.texto', 'm.created_at']);
+                ->orderBy('m.created_at')->orderBy('m.id')->get(['m.id', 'm.titulo', 'm.texto', 'm.created_at', 'm.editado_en']);
         } catch (\Throwable) {
             return collect();
         }

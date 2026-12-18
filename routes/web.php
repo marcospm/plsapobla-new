@@ -225,6 +225,7 @@ Route::middleware('auth')->group(function () {
         Route::middleware('rol:admin')->group(function () {
             Route::get('/', 'index')->name('index');
             Route::post('/', 'store')->name('store');
+            Route::post('/{id}/editar', 'update')->whereNumber('id')->name('update');
             Route::post('/{id}/activar', 'activar')->whereNumber('id')->name('activar');
             Route::post('/{id}/borrar', 'destroy')->whereNumber('id')->name('destroy');
         });

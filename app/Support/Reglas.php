@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use DateTimeImmutable;
+use DateTimeInterface;
 use Illuminate\Support\Str;
 
 /**
@@ -76,24 +78,127 @@ class Reglas
     }
 
     /**
-     * Jornada máxima seguida (Art. 1) y descanso mínimo entre jornadas, en horas.
+     * Jornada máxima seguida (Art. 1) y descanso mínimo entre jornadas, en horas. Con $momento, si cae dentro de una
+     * excepción por fechas (Configuraciones → Jornada y turnos), manda el valor de la excepción.
      *
      * @return array{maxHoras: int, minHorasDescanso: int}
      */
-    public function jornada(): array
+    public function jornada(DateTimeInterface|string|null $momento = null): array
     {
         $r = (array) ($this->state()->rules()['jornada'] ?? []);
+        $excepcion = $this->excepcionEn($momento);
 
         return [
-            'maxHoras' => self::intEnRango($r['maxHoras'] ?? null, 1, 24) ?? 16,
-            'minHorasDescanso' => self::intEnRango($r['minHorasDescanso'] ?? null, 0, 24) ?? 11,
+            'maxHoras' => $excepcion['maxHoras'] ?? self::intEnRango($r['maxHoras'] ?? null, 1, 24) ?? 16,
+            'minHorasDescanso' => $excepcion['minHorasDescanso'] ?? self::intEnRango($r['minHorasDescanso'] ?? null, 0, 24) ?? 11,
         ];
     }
 
-    /** Policías mínimos de servicio en Día o Noche: por debajo, el cuadrante marca el «!». */
-    public function dotacionMinima(): int
+    /**
+     * Policías mínimos de servicio en Día o Noche: por debajo, el cuadrante marca el «!». Con fecha (y turno), si el
+     * inicio del turno cae dentro de una excepción por fechas, manda el valor de la excepción.
+     */
+    public function dotacionMinima(?string $fecha = null, ?string $turno = null): int
     {
-        return self::intEnRango($this->state()->rules()['cuadrante']['minPoliciasTurno'] ?? null, 1, 50) ?? 3;
+        $momento = $fecha === null ? null : ($turno !== null && $turno !== '' ? Fechas::inicioTurno(substr($fecha, 0, 10), $turno) : substr($fecha, 0, 10));
+
+        return $this->excepcionEn($momento)['minPoliciasTurno']
+            ?? self::intEnRango($this->state()->rules()['cuadrante']['minPoliciasTurno'] ?? null, 1, 50) ?? 3;
+    }
+
+    /**
+     * Policías mínimos para las leyendas: la cifra fija y, si hay excepciones con otro mínimo que aún no han acabado,
+     * el aviso de que esos días manda el de la excepción (p. ej. «3 (5 del 24/07 al 26/07)»).
+     */
+    public function textoDotacionMinima(): string
+    {
+        $ahora = (new DateTimeImmutable('now', Fechas::tz()))->format('Y-m-d H:i');
+        $otras = array_filter($this->excepcionesJornada(), fn (array $e) => $e['minPoliciasTurno'] !== null && $e['hasta'] >= $ahora);
+        $partes = array_map(fn (array $e) => $e['minPoliciasTurno'].' del '.Fechas::corta($e['desde']).' al '.Fechas::corta($e['hasta']), array_slice(array_values($otras), 0, 3));
+
+        return $this->dotacionMinima().($partes ? ' ('.implode('; ', $partes).(count($otras) > 3 ? '…' : '').')' : '');
+    }
+
+    /** Jornada máxima más alta que puede aplicarse algún día (la fija o la de una excepción): tope de los formularios. */
+    public function maxHorasPosible(): int
+    {
+        return max([$this->jornada()['maxHoras'], ...array_map(fn (array $e) => $e['maxHoras'] ?? 0, $this->excepcionesJornada())]);
+    }
+
+    /**
+     * Excepciones por fechas de la jornada máxima, el descanso mínimo y la dotación mínima, ordenadas por inicio.
+     * Las fechas van en hora local («Y-m-d H:i») y los dos extremos cuentan; un valor null deja el fijo.
+     *
+     * @return list<array{desde: string, hasta: string, maxHoras: ?int, minHorasDescanso: ?int, minPoliciasTurno: ?int, motivo: string}>
+     */
+    public function excepcionesJornada(): array
+    {
+        $out = [];
+        foreach ((array) ($this->state()->rules()['excepcionesJornada'] ?? []) as $e) {
+            if (! is_array($e)) {
+                continue;
+            }
+            $desde = self::fechaHora($e['desde'] ?? null);
+            $hasta = self::fechaHora($e['hasta'] ?? null);
+            if ($desde === null || $hasta === null || $hasta < $desde) {
+                continue;
+            }
+            $out[] = [
+                'desde' => $desde,
+                'hasta' => $hasta,
+                'maxHoras' => self::intEnRango($e['maxHoras'] ?? null, 1, 24),
+                'minHorasDescanso' => self::intEnRango($e['minHorasDescanso'] ?? null, 0, 24),
+                'minPoliciasTurno' => self::intEnRango($e['minPoliciasTurno'] ?? null, 1, 50),
+                'motivo' => mb_substr(trim((string) ($e['motivo'] ?? '')), 0, 120),
+            ];
+        }
+        usort($out, fn ($a, $b) => [$a['desde'], $a['hasta']] <=> [$b['desde'], $b['hasta']]);
+
+        return $out;
+    }
+
+    /**
+     * Valores de las excepciones que cubren ese momento (si se solapan, gana la que empieza más tarde en cada cifra).
+     * Una fecha sin hora cuenta como las 12:00 de ese día; sin momento no se aplica ninguna.
+     *
+     * @return array{maxHoras?: int, minHorasDescanso?: int, minPoliciasTurno?: int}
+     */
+    private function excepcionEn(DateTimeInterface|string|null $momento): array
+    {
+        if ($momento === null || $momento === '') {
+            return [];
+        }
+        if ($momento instanceof DateTimeInterface) {
+            $clave = DateTimeImmutable::createFromInterface($momento)->setTimezone(Fechas::tz())->format('Y-m-d H:i');
+        } else {
+            $clave = preg_match('/^\d{4}-\d{2}-\d{2}$/', $momento) ? $momento.' 12:00' : self::fechaHora($momento);
+            if ($clave === null) {
+                return [];
+            }
+        }
+        $valores = [];
+        foreach ($this->excepcionesJornada() as $e) {
+            if ($clave >= $e['desde'] && $clave <= $e['hasta']) {
+                foreach (['maxHoras', 'minHorasDescanso', 'minPoliciasTurno'] as $k) {
+                    if ($e[$k] !== null) {
+                        $valores[$k] = $e[$k];
+                    }
+                }
+            }
+        }
+
+        return $valores;
+    }
+
+    /** «2027-01-16T08:00» o «2027-01-16 08:00(:00)» → «2027-01-16 08:00»; null si no es una fecha y hora válida. */
+    public static function fechaHora(mixed $v): ?string
+    {
+        if (! is_string($v) || ! preg_match('/^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(:\d{2})?$/', trim($v), $m)) {
+            return null;
+        }
+        $d = DateTimeImmutable::createFromFormat('!Y-m-d H:i', "{$m[1]} {$m[2]}", Fechas::tz());
+
+        return $d && $d->format('Y-m-d H:i') === "{$m[1]} {$m[2]}" ? "{$m[1]} {$m[2]}" : null;
     }
 
     /**

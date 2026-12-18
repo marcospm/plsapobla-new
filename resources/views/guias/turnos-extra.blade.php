@@ -27,6 +27,7 @@
         <li><strong>Els ordenau</strong>: el número 1 és el que més us interessa.</li>
         <li>Quan acaba el termini, <strong>es reparteixen</strong> i rebeu un avís amb els que us han tocat.</li>
     </ol>
+    <p class="mb-0"><strong>Important:</strong> apuntar-vos a un sol torn o a tots els del mes no és el mateix. Si només triau un torn i el vol algú amb més prioritat, us podeu quedar sense res. Ho explicam a <a href="#solt-o-tot-el-mes">Un torn solt o tots els del mes?</a></p>
 </div>
 
 <h2 class="guia-part">Primera part: apuntar-se</h2>
@@ -93,15 +94,38 @@
 
 <h2 class="guia-part">Tercera part: el repartiment</h2>
 
-<div class="guia-caja guia-info">
+<div class="guia-caja guia-info" id="com-es-reparteixen">
     <p class="guia-caja-titulo">Com es reparteixen</p>
-    <p>Quan acaba el termini, els torns es reparteixen <strong>per voltes</strong>:</p>
+    <p>Quan acaba el termini, l'administrador reparteix els torns del mes <strong>per voltes</strong>, d'un en un:</p>
     <ol>
-        <li>Primer, cada agent rep el seu <strong>torn número 1</strong>, si encara hi ha plaça.</li>
-        <li>Després, el número 2 de cadascú, i així successivament.</li>
+        <li>Els agents es posen en <strong>ordre de prioritat</strong>: primer qui té <strong>menys hores extra</strong> aquest any; si empaten, qui té <strong>més antiguitat</strong>.</li>
+        <li><strong>Primera volta:</strong> seguint aquest ordre, cada agent rep <strong>un sol torn</strong>: el de més amunt de la seva llista que encara tengui plaça i que pugui fer (sense passar-se d'hores ni de descans).</li>
+        <li><strong>Segona volta:</strong> quan tothom que podia rebre un torn ja en té un, es torna a començar i cadascú rep el seu segon torn. I així fins que no queden places.</li>
     </ol>
-    <p>Si dos agents volen la mateixa plaça, té preferència qui té <strong>menys hores extra</strong> aquest any. Si empaten, qui té <strong>més antiguitat</strong>.</p>
-    <p class="mb-0">Els torns que deixeu <strong>sense ordenar</strong> van al final de la vostra llista.</p>
+    <p><strong>Ningú no rep un segon torn mentre un altre que en pot fer algun encara no n'ha rebut cap.</strong></p>
+    <p>Normalment rebeu el vostre preferit. Si el servei ho necessita, l'administrador us en pot assignar un altre <strong>dels que vosaltres heu triat</strong>, mai un al qual no us hàgiu apuntat.</p>
+    <p class="mb-0">Els torns que deixeu <strong>sense ordenar</strong> van al final de la vostra llista, per data.</p>
+</div>
+
+<div class="guia-caja guia-nota" id="solt-o-tot-el-mes">
+    <p class="guia-caja-titulo">Un torn solt o tots els del mes? Quina diferència hi ha</p>
+    <table class="guia-estados">
+        <tr><td>Només un torn solt</td><td>Si una altra persona amb més prioritat també el vol i no hi ha més places, <strong>us quedau sense cap torn</strong> aquell mes. No us en donaran cap altre, perquè no n'heu triat cap més.</td></tr>
+        <tr><td>Diversos o tots («Apuntarme a todos»)</td><td>Si el vostre preferit ja l'ha agafat algú amb més prioritat, <strong>rebeu el següent de la vostra llista</strong> que quedi lliure. Teniu moltes més possibilitats de fer algun torn.</td></tr>
+        <tr><td>I si els ordenau</td><td>Decidiu <strong>quin us donen primer</strong>. Si no els ordenau, el primer és el de data més propera, encara que no sigui el que més us interessa.</td></tr>
+    </table>
+    <p>Apuntar-vos a tots <strong>no vol dir que vos els donin tots</strong>: a cada volta només en rebeu un, i els altres agents també hi tenen torn. Apuntau-vos només als torns que de veritat estau disposats a fer, perquè vos en poden assignar qualsevol.</p>
+</div>
+
+<div class="guia-caja guia-info">
+    <p class="guia-caja-titulo">Un exemple</p>
+    <p>Al gener hi ha tres torns amb una plaça cada un: el dia <strong>5</strong>, el <strong>12</strong> i el <strong>19</strong>. En Joan té menys hores extra que na Maria, així que en Joan va primer.</p>
+    <ul>
+        <li>En Joan s'apunta als tres i els ordena així: 12, 5, 19.</li>
+        <li><strong>Cas A:</strong> na Maria només s'apunta al dia 12. A la primera volta en Joan rep el 12. Na Maria no rep res: el seu únic torn ja no té plaça. A la segona volta en Joan rep el 5, i a la tercera, el 19. <span class="guia-rojo">Na Maria es queda sense cap torn.</span></li>
+        <li><strong>Cas B:</strong> na Maria s'apunta als tres i posa primer el 12. A la primera volta en Joan rep el 12 i na Maria, el següent de la seva llista que queda lliure (el 5). A la segona volta en Joan rep el 19. <strong>Tots dos fan algun torn.</strong></li>
+    </ul>
+    <p class="mb-0">Per això, si voleu fer hores extra un mes, us convé apuntar-vos a tots els torns que podríeu fer i <strong>ordenar-los</strong> al pas 6.</p>
 </div>
 
 <x-guia-paso numero="8" titulo="Consultau la vostra posició" img="e08-prioridad.png" movil alt="Pantalla Prioridad horas extra amb la vostra posició">

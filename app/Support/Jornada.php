@@ -14,15 +14,15 @@ class Jornada
     private const TOQUE = 2;
 
     /** Jornada máxima seguida en segundos (Configuraciones → Jornada; 16 h por defecto, Art. 1). */
-    private static function maxJornada(): int
+    private static function maxJornada(?DateTimeImmutable $momento = null): int
     {
-        return app(Reglas::class)->jornada()['maxHoras'] * 3600;
+        return app(Reglas::class)->jornada($momento)['maxHoras'] * 3600;
     }
 
     /** Descanso mínimo entre jornadas en segundos (11 h por defecto). */
-    private static function minDescanso(): int
+    private static function minDescanso(?DateTimeImmutable $momento = null): int
     {
-        return app(Reglas::class)->jornada()['minHorasDescanso'] * 3600;
+        return app(Reglas::class)->jornada($momento)['minHorasDescanso'] * 3600;
     }
 
     /** Turnos de trabajo del agente ese día según el cuadrante. */
@@ -127,8 +127,8 @@ class Jornada
         $cerrar = function () use (&$cadena, $quien) {
             if (count($cadena) >= 2) {
                 $total = $cadena[count($cadena) - 1][1]->getTimestamp() - $cadena[0][0]->getTimestamp();
-                if ($total > self::maxJornada() + 1) {
-                    throw new ErrorNegocio("Nº {$quien}: más de ".self::duracion(self::maxJornada()).' seguidas ('.self::duracion($total).'): '.implode(' + ', array_map([self::class, 'describir'], $cadena)).'.');
+                if ($total > ($max = self::maxJornada($cadena[0][0])) + 1) {
+                    throw new ErrorNegocio("Nº {$quien}: más de ".self::duracion($max).' seguidas ('.self::duracion($total).'): '.implode(' + ', array_map([self::class, 'describir'], $cadena)).'.');
                 }
             }
             $cadena = [];
@@ -136,8 +136,8 @@ class Jornada
 
         foreach ($bloques as $i => $cur) {
             $dur = $cur[1]->getTimestamp() - $cur[0]->getTimestamp();
-            if ($dur > self::maxJornada() + 1) {
-                throw new ErrorNegocio("Nº {$quien}: la jornada no puede superar ".self::duracion(self::maxJornada()).' (Art. 1). '.CuadranteMensual::labelTurno($cur[3]).' del '.Fechas::corta($cur[2]).' dura '.self::duracion($dur).'.');
+            if ($dur > ($max = self::maxJornada($cur[0])) + 1) {
+                throw new ErrorNegocio("Nº {$quien}: la jornada no puede superar ".self::duracion($max).' (Art. 1). '.CuadranteMensual::labelTurno($cur[3]).' del '.Fechas::corta($cur[2]).' dura '.self::duracion($dur).'.');
             }
             if ($i === 0) {
                 $cadena = [$cur];
@@ -152,16 +152,16 @@ class Jornada
             if ($solape >= -self::TOQUE) {
                 $cadena[] = $cur;
                 $total = $cur[1]->getTimestamp() - $cadena[0][0]->getTimestamp();
-                if ($total > self::maxJornada() + 1) {
-                    throw new ErrorNegocio("Nº {$quien}: más de ".self::duracion(self::maxJornada()).' seguidas ('.self::duracion($total).'): '.implode(' + ', array_map([self::class, 'describir'], $cadena)).'.');
+                if ($total > ($max = self::maxJornada($cadena[0][0])) + 1) {
+                    throw new ErrorNegocio("Nº {$quien}: más de ".self::duracion($max).' seguidas ('.self::duracion($total).'): '.implode(' + ', array_map([self::class, 'describir'], $cadena)).'.');
                 }
 
                 continue;
             }
             $cerrar();
             $descanso = $cur[0]->getTimestamp() - $prev[1]->getTimestamp();
-            if ($descanso < self::minDescanso() - 1) {
-                throw new ErrorNegocio("Nº {$quien}: descanso insuficiente (".self::duracion($descanso).'; mínimo '.self::duracion(self::minDescanso()).'). Tras '
+            if ($descanso < ($minimo = self::minDescanso($cur[0])) - 1) {
+                throw new ErrorNegocio("Nº {$quien}: descanso insuficiente (".self::duracion($descanso).'; mínimo '.self::duracion($minimo).'). Tras '
                     .CuadranteMensual::labelTurno($prev[3]).' del '.Fechas::corta($prev[2]).' (hasta '.self::hora($prev[1]).') no cabe '
                     .CuadranteMensual::labelTurno($cur[3]).' del '.Fechas::corta($cur[2]).' (desde '.self::hora($cur[0]).').');
             }

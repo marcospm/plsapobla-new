@@ -20,7 +20,9 @@ class GuiaController extends Controller
         'ap' => ['titulo' => 'Cómo pedir un AP',
             'descripcion' => 'Pedir un día de asuntos propios y seguir su aprobación.'],
         'turnos-extra' => ['titulo' => 'Cómo apuntarse a un turno extra',
-            'descripcion' => 'Apuntarse a un turno suelto, ordenar por preferencia los de un mes (por ejemplo, enero) y cómo se reparten.'],
+            'descripcion' => 'Apuntarse a un turno suelto, ordenar por preferencia los de un mes (por ejemplo, enero), cómo se reparten y por qué conviene apuntarse a varios.'],
+        'sugerencias' => ['titulo' => 'Cómo usar el buzón de sugerencias',
+            'descripcion' => 'Enviar una sugerencia de servicio con tu nombre o anónima, ver si la han leído y editarla o retirarla.'],
     ];
 
     public function index(): View

@@ -189,7 +189,7 @@ class TurnoEspecificoService
             throw new ErrorNegocio('No puedes reportar horas en fechas futuras.');
         }
         $e = $this->assertEsp((int) $u->id, $espId, true);
-        $minutos = ProlongacionService::minutos($horas, $min);
+        $minutos = ProlongacionService::minutos($horas, $min, $f);
         $this->assertPlazo((int) $u->id, $f, $minutos);
         $id = ComoUsuario::run($u, fn () => $this->insertar([
             'especialidad_id' => $espId, 'solicitante_id' => $u->id, 'creado_por_id' => $u->id, 'fecha' => $f, 'minutos' => $minutos,
@@ -233,7 +233,7 @@ class TurnoEspecificoService
         }
         $f = self::fecha($f);
         $e = $this->assertEsp($pid, $espId, false);
-        $minutos = ProlongacionService::minutos($horas, $min);
+        $minutos = ProlongacionService::minutos($horas, $min, $f);
         $id = ComoUsuario::autorizado($u, fn () => $this->insertar([
             'especialidad_id' => $espId, 'solicitante_id' => $pid, 'creado_por_id' => $u->id, 'fecha' => $f, 'minutos' => $minutos,
             'motivo' => trim((string) $motivo), 'cuenta_para_prioridad' => true, 'origen' => 'asignacion',
@@ -322,7 +322,7 @@ class TurnoEspecificoService
         }
         $f = self::fecha($f);
         $this->assertEsp((int) $s->solicitante_id, $espId, false);
-        $minutos = ProlongacionService::minutos($horas, $min);
+        $minutos = ProlongacionService::minutos($horas, $min, $f);
         $this->actualizar($u, $id, 'aprobada', ['fecha' => $f, 'especialidad_id' => $espId, 'minutos' => $minutos, 'motivo' => trim((string) $motivo),
             'cuenta_para_prioridad' => true]);
         $this->avisos->campana((int) $s->solicitante_id, 'info', 'Han actualizado tu turno específico del '.Fechas::corta($f).' ('.ProlongacionService::duracion($minutos).').', "/turnos-especificos/{$id}", 'turnos-especificos');

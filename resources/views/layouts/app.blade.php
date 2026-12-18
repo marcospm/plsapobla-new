@@ -36,7 +36,10 @@
                     @elseif (auth()->user()->isSupervisor())
                         <span class="nav-rol-badge nav-rol-badge-oficial">Supervisor</span>
                     @endif
-                    <a href="{{ route('perfil') }}" class="nav-user nav-user-link" title="Mi perfil" aria-label="Mi perfil ({{ auth()->user()->etiqueta() }})"><x-icono nombre="usuario" /> {{ auth()->user()->etiqueta() }}</a>
+                    @php $faltaPerfil = auth()->user()->datosPerfilPendientes(); @endphp
+                    <a href="{{ route('perfil') }}" class="nav-user nav-user-link" data-perfil-pendiente="{{ count($faltaPerfil) }}"
+                       title="{{ $faltaPerfil ? 'Mi perfil: falta '.mb_strtolower(implode(', ', $faltaPerfil)) : 'Mi perfil' }}"
+                       aria-label="Mi perfil ({{ auth()->user()->etiqueta() }}){{ $faltaPerfil ? ': falta '.mb_strtolower(implode(', ', $faltaPerfil)) : '' }}"><x-icono nombre="usuario" /> {{ auth()->user()->etiqueta() }}@if ($faltaPerfil)<span class="nav-notif-badge nav-perfil-badge" aria-hidden="true">!</span>@endif</a>
                 </div>
             </div>
             <div class="navbar-nav navbar-nav-minimal">

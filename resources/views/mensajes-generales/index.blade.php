@@ -36,7 +36,7 @@
                     <div>
                         <strong>{{ $m->titulo }}</strong>
                         @if ($m->activo)<span class="badge badge-success">Publicado</span>@else<span class="badge badge-secondary">Retirado</span>@endif
-                        <br><small class="text-muted">{{ (new DateTimeImmutable($m->created_at))->setTimezone($F::tz())->format('d/m/Y H:i') }} · Leído por {{ $lectores->count() }} de {{ $lectores->count() + $sinLeer->count() }} agentes</small>
+                        <br><small class="text-muted">{{ (new DateTimeImmutable($m->created_at))->setTimezone($F::tz())->format('d/m/Y H:i') }} · Leído por {{ $lectores->count() }} de {{ $lectores->count() + $sinLeer->count() }} agentes @if ($m->editado_en ?? null) · editado el {{ (new DateTimeImmutable($m->editado_en))->setTimezone($F::tz())->format('d/m/Y H:i') }}@endif</small>
                     </div>
                     <div class="d-flex gap-2">
                         <form method="POST" action="{{ route('mensajes-generales.activar', $m->id) }}">@csrf<button class="btn btn-sm btn-secondary" type="submit">{{ $m->activo ? 'Retirar' : 'Volver a publicar' }}</button></form>
@@ -44,6 +44,23 @@
                     </div>
                 </div>
                 <p style="white-space:pre-line;margin:.5rem 0 0">{{ $m->texto }}</p>
+                <details class="mt-2 mg-editar" @if (old('mg_id') == $m->id) open @endif>
+                    <summary class="btn btn-sm btn-secondary">Editar</summary>
+                    <form method="POST" action="{{ route('mensajes-generales.update', $m->id) }}" class="card" style="margin-top:.5rem"><div class="card-body">
+                        @csrf
+                        <input type="hidden" name="mg_id" value="{{ $m->id }}">
+                        <div class="form-group">
+                            <label class="form-label" for="mg-titulo-{{ $m->id }}">Título</label>
+                            <input class="form-control" id="mg-titulo-{{ $m->id }}" name="titulo" required maxlength="150" value="{{ old('mg_id') == $m->id ? old('titulo') : $m->titulo }}">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="mg-texto-{{ $m->id }}">Mensaje</label>
+                            <textarea class="form-control" id="mg-texto-{{ $m->id }}" name="texto" required maxlength="5000" rows="5">{{ old('mg_id') == $m->id ? old('texto') : $m->texto }}</textarea>
+                        </div>
+                        <p class="form-help">Quien aún no lo ha leído verá el texto nuevo al momento. A quien ya lo marcó como leído no le vuelve a salir.</p>
+                        <button class="btn btn-primary" type="submit">Guardar cambios</button>
+                    </div></form>
+                </details>
                 <details class="mt-2">
                     <summary style="cursor:pointer">Ver quién lo ha leído</summary>
                     <div class="d-flex gap-4 mt-2" style="flex-wrap:wrap;align-items:flex-start">

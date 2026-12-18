@@ -50,7 +50,7 @@
             <div class="d-flex gap-2" style="flex-wrap:wrap">
                 <div class="form-group" style="max-width:9rem">
                     <label class="form-label" for="p-horas">Horas</label>
-                    <input class="form-control" type="number" min="0" max="{{ app(\App\Support\Reglas::class)->jornada()['maxHoras'] }}" step="1" id="p-horas" name="horas" value="{{ old('horas', $min !== null ? intdiv($min, 60) : '') }}">
+                    <input class="form-control" type="number" min="0" max="{{ app(\App\Support\Reglas::class)->maxHorasPosible() }}" step="1" id="p-horas" name="horas" value="{{ old('horas', $min !== null ? intdiv($min, 60) : '') }}">
                 </div>
                 <div class="form-group" style="max-width:9rem">
                     <label class="form-label" for="p-min">Minutos</label>

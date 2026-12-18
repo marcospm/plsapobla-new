@@ -298,7 +298,7 @@ class CuadranteRepository
             }
         }
 
-        $minimo = app(Reglas::class)->dotacionMinima();
+        $reglas = app(Reglas::class);
         foreach ($vista['columnas'] as &$col) {
             $partes = [];
             $totales = [];
@@ -308,6 +308,7 @@ class CuadranteRepository
                     continue;
                 }
                 $disponibles = $info['disponibles'] ?? 0;
+                $minimo = $reglas->dotacionMinima($col['fecha'], $turno);
                 $totales[$turno] = ['disponibles' => $disponibles, 'programado' => $info['programado'], 'minimo' => $minimo, 'ausentes' => $info['ausentes'] ?? []];
                 if ($disponibles < $minimo) {
                     $partes[] = ['turno' => $turno, 'label' => $label, 'disponibles' => $disponibles, 'minimo' => $minimo, 'ausentes' => $info['ausentes'] ?? []];

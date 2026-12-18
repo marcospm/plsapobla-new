@@ -64,7 +64,8 @@ class DashboardController extends Controller
         // historial solo si está encendido (y Cambios de turno también, porque la ruta cuelga de ese módulo).
         // «Reportes» va siempre en Administración para el admin (aunque esté desactivado para el plantel).
         $siempre = $admin ? ['policias', 'especialidades', 'cuadrantes', 'configuraciones', 'configuracionWeb', 'auditoria', 'historialCambios', 'reportes', 'mensajesGenerales'] : [];
-        $boton = function (string $id, string $clase = 'btn-secondary', ?string $etiqueta = null) use ($state, $siempre, $porTipo, $claveTipo, $extraPorTurnos) {
+        $faltaPerfil = count($user->datosPerfilPendientes());
+        $boton = function (string $id, string $clase = 'btn-secondary', ?string $etiqueta = null) use ($state, $siempre, $porTipo, $claveTipo, $extraPorTurnos, $faltaPerfil) {
             if (in_array($id, AppState::OCULTOS, true)) {
                 return null;
             }
@@ -74,7 +75,7 @@ class DashboardController extends Controller
             if ($id === 'historialCambios' && ! in_array($id, $siempre, true) && ! $state->moduloVisible('cambios')) {
                 return null;
             }
-            $n = ($porTipo[$claveTipo[$id] ?? ''] ?? 0) + ($id === 'turnosExtra' ? $extraPorTurnos : 0);
+            $n = ($porTipo[$claveTipo[$id] ?? ''] ?? 0) + ($id === 'turnosExtra' ? $extraPorTurnos : 0) + ($id === 'perfil' ? $faltaPerfil : 0);
 
             return [
                 'label' => $etiqueta ?? AppState::MODULOS[$id][0],

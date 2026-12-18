@@ -47,7 +47,7 @@
                 <input class="form-control" type="date" id="ts-fecha" name="fecha" required value="{{ old('fecha', $s ? substr($s->fecha, 0, 10) : '') }}" @if ($modo === 'nuevo') max="{{ \App\Support\Fechas::hoy() }}" @endif>
             </div>
             <div class="d-flex gap-2" style="flex-wrap:wrap">
-                <div class="form-group" style="max-width:9rem"><label class="form-label" for="ts-h">Horas</label><input class="form-control" type="number" min="0" max="{{ app(\App\Support\Reglas::class)->jornada()['maxHoras'] }}" step="1" id="ts-h" name="horas" value="{{ old('horas', $min !== null ? intdiv($min, 60) : '') }}"></div>
+                <div class="form-group" style="max-width:9rem"><label class="form-label" for="ts-h">Horas</label><input class="form-control" type="number" min="0" max="{{ app(\App\Support\Reglas::class)->maxHorasPosible() }}" step="1" id="ts-h" name="horas" value="{{ old('horas', $min !== null ? intdiv($min, 60) : '') }}"></div>
                 <div class="form-group" style="max-width:9rem"><label class="form-label" for="ts-m">Minutos</label><input class="form-control" type="number" min="0" max="59" step="1" id="ts-m" name="minutos" value="{{ old('minutos', $min !== null ? $min % 60 : '') }}"></div>
             </div>
             <div class="form-group">

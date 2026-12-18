@@ -16,6 +16,6 @@
     @endif
     <span class="text-muted" style="font-size:0.85rem">D+T = día y tarde el mismo día · D+E / E+T = turno y extra</span>
     @if (!empty($dotacion))
-        <span class="leyenda-dotacion">@php($minDot = app(\App\Support\Reglas::class)->dotacionMinima()){{ !empty($puedeCrearExtra) ? "! Menos de {$minDot} policías. Pulsa el aviso para crear un turno extra" : "! Menos de {$minDot} policías de servicio en Día o Tarde" }}</span>
+        <span class="leyenda-dotacion">@php($minDot = app(\App\Support\Reglas::class)->textoDotacionMinima()){{ !empty($puedeCrearExtra) ? "! Menos de {$minDot} policías. Pulsa el aviso para crear un turno extra" : "! Menos de {$minDot} policías de servicio en Día o Tarde" }}</span>
     @endif
 </div>

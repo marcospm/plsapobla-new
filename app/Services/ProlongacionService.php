@@ -40,9 +40,9 @@ class ProlongacionService
         return $h <= 0 ? "{$m} min" : ($m <= 0 ? "{$h} h" : "{$h} h {$m} min");
     }
 
-    public static function minutos(mixed $horas, mixed $minutos): int
+    public static function minutos(mixed $horas, mixed $minutos, ?string $fecha = null): int
     {
-        $tope = app(Reglas::class)->jornada()['maxHoras'];
+        $tope = $fecha !== null ? app(Reglas::class)->jornada($fecha)['maxHoras'] : app(Reglas::class)->maxHorasPosible();
         $h = trim(str_replace(',', '.', (string) $horas));
         $m = trim(str_replace(',', '.', (string) $minutos));
         $hN = $h === '' ? 0 : $h;
@@ -117,7 +117,7 @@ class ProlongacionService
             [$ini, $fin] = Jornada::intervalo($f, $t);
             $base = intdiv($fin->getTimestamp() - $ini->getTimestamp(), 60);
         }
-        $tope = $this->reglas->jornada()['maxHoras'];
+        $tope = $this->reglas->jornada($t ? Fechas::inicioTurno($f, $t) : $f)['maxHoras'];
         if ($base + $min > $tope * 60) {
             $max = max(0, $tope * 60 - $base);
             throw new ErrorNegocio("El turno más la prolongación no pueden superar {$tope} horas seguidas (en este turno caben como máximo ".self::duracion($max).').');
@@ -232,7 +232,7 @@ class ProlongacionService
         if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $f)) {
             throw new ErrorNegocio('Indica la fecha de la prolongación.');
         }
-        $minutos = self::minutos($horas, $min);
+        $minutos = self::minutos($horas, $min, $f);
         $turno = self::turno($turno);
         $motivo = self::motivo($motivo);
         $this->assertMax16((int) $u->id, $f, $turno, $minutos);
@@ -297,7 +297,7 @@ class ProlongacionService
         if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $f)) {
             throw new ErrorNegocio('Indica la fecha de la prolongación.');
         }
-        $minutos = self::minutos($horas, $min);
+        $minutos = self::minutos($horas, $min, $f);
         $turno = self::turno($turno);
         $motivo = self::motivo($motivo);
         $this->assertMax16($pid, $f, $turno, $minutos);
@@ -399,7 +399,7 @@ class ProlongacionService
         if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $f)) {
             throw new ErrorNegocio('Indica la fecha de la prolongación.');
         }
-        $minutos = self::minutos($horas, $min);
+        $minutos = self::minutos($horas, $min, $f);
         $turno = self::turno($turno);
         $motivo = self::motivo($motivo);
         $this->assertMax16((int) $s->solicitante_id, $f, $turno, $minutos);

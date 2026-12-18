@@ -244,6 +244,18 @@
                                 {!! $campo('jornada.minHorasDescanso', 'jor-descanso', 'Descanso mínimo entre jornadas (horas)', 'Por defecto: 11 h.') !!}
                                 {!! $campo('cuadrante.minPoliciasTurno', 'dot-min', 'Policías mínimos de servicio por turno', 'Por defecto: 3. Por debajo, el cuadrante marca el día con «!» y Turnos extra lo propone para convocar.') !!}
                             </div>
+
+                            <p class="cfg-subtitulo" id="cfg-excepciones">Excepciones por fechas</p>
+                            <p class="form-help">Para unos días y horas concretos (fiestas, un evento, un refuerzo…) se pueden usar otras cifras. Mientras dura el periodo mandan estas, y fuera de él, las fijas de arriba. Deja vacía la cifra que no cambie. La jornada máxima y el descanso se miran por la hora a la que empieza cada turno, y los policías mínimos por la hora a la que empieza el día o la tarde (06:00 o 18:00). Si dos periodos se solapan, manda el que empieza más tarde.</p>
+                            @php $fijas = ['maxHoras' => $num('jornada.maxHoras'), 'minHorasDescanso' => $num('jornada.minHorasDescanso'), 'minPoliciasTurno' => $num('cuadrante.minPoliciasTurno')]; @endphp
+                            <div id="exc-filas">
+                                @foreach ($excepciones as $i => $e)
+                                    @include('configuraciones._excepcion', ['i' => $i, 'e' => $e])
+                                @endforeach
+                            </div>
+                            <template id="exc-plantilla">@include('configuraciones._excepcion', ['i' => '__I__', 'e' => null])</template>
+                            <p class="text-muted cfg-vacio" id="exc-vacio" @if (count($excepciones)) hidden @endif>No hay excepciones: se usan siempre las cifras fijas.</p>
+                            <button type="button" class="btn btn-volver btn-sm" id="exc-anadir">+ Añadir excepción</button>
                         </div>
                     </div>
 
@@ -722,6 +734,16 @@
     };
     cont.addEventListener('click', function (e) { if (e.target.classList.contains('de-quitar')) { e.target.closest('.dia-especial-row').remove(); revisarVacio(); form.dispatchEvent(new Event('input', { bubbles: true })); } });
 
+    // Excepciones por fechas de jornada, descanso y dotación (cada fila sale de la plantilla #exc-plantilla)
+    var excFilas = document.getElementById('exc-filas'), excVacio = document.getElementById('exc-vacio'), excPlantilla = document.getElementById('exc-plantilla'), excN = excFilas.children.length + 100;
+    function revisarExc() { excVacio.hidden = excFilas.children.length > 0; }
+    document.getElementById('exc-anadir').onclick = function () {
+        var caja = document.createElement('div');
+        caja.innerHTML = excPlantilla.innerHTML.replace(/__I__/g, String(excN++));
+        var fila = caja.firstElementChild;
+        excFilas.appendChild(fila); revisarExc(); fila.querySelector('input').focus(); form.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    excFilas.addEventListener('click', function (e) { if (e.target.hasAttribute('data-exc-quitar')) { e.target.closest('[data-exc]').remove(); revisarExc(); form.dispatchEvent(new Event('input', { bubbles: true })); } });
     // Artículos de vestuario / armamento
     var k = 1000;
     function filaArt(tipo, label) {

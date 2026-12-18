@@ -19,7 +19,7 @@
     $errorPlazo = $errors->first('plazo');
     $hasta = fn ($l) => $l ? (new DateTimeImmutable($l))->setTimezone($F::tz())->format('d/m/Y H:i') : null;
     $porMes = $lista->groupBy('mes');
-    $minimo = app(\App\Support\Reglas::class)->dotacionMinima();
+    $minimo = app(\App\Support\Reglas::class)->textoDotacionMinima();
 @endphp
 <details class="card card-gestion te-plegable mb-4" id="card-por-cubrir" @if ($plazoMarcados || $errorPlazo) open @endif>
     <summary>

@@ -1074,7 +1074,7 @@ class CambioTurnoService
             $ym = substr($fecha, 0, 7);
             $vistas[$ym] ??= app(CuadranteRepository::class)->vistaMensual((int) substr($ym, 0, 4), (int) substr($ym, 5, 2), Fechas::hoy());
             $col = collect($vistas[$ym]['columnas'])->firstWhere('fecha', $fecha);
-            $t = $col['dotacion']['totales'][$turno] ?? ['disponibles' => 0, 'minimo' => $this->reglas->dotacionMinima(), 'ausentes' => []];
+            $t = $col['dotacion']['totales'][$turno] ?? ['disponibles' => 0, 'minimo' => $this->reglas->dotacionMinima($fecha, $turno), 'ausentes' => []];
             $antes = (int) $t['disponibles'];
             // Si el cambio ya está aplicado, el recuento actual ya es el «después».
             if ($s->estado === 'aprobada') {

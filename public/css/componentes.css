@@ -309,3 +309,17 @@
 /* Ficha del agente: retirar cuota propia */
 .cuota-propia-aviso { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; margin-bottom: 1rem; }
 .cuota-propia-aviso .btn { width: auto; }
+
+/* Mi perfil con datos por rellenar (p. ej. el email): aviso en la cabecera y en la tarjeta del perfil */
+.nav-perfil-badge { position: static; display: inline-block; margin-left: .3rem; vertical-align: middle; background: #f59e0b; color: #1f2937; }
+a.nav-user-link[data-perfil-pendiente]:not([data-perfil-pendiente="0"]) { border-color: #f59e0b; }
+.perfil-falta { border: 2px solid #f59e0b; }
+.perfil-falta-etiqueta { display: inline-block; margin-left: .5rem; padding: .1rem .5rem; border-radius: 999px; background: #fef3c7; color: #92400e; font-size: .8rem; font-weight: 700; vertical-align: middle; }
+
+/* Configuraciones: excepciones por fechas de jornada, descanso y dotación (una caja por periodo) */
+.exc-fila { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: .5rem .75rem; align-items: end; padding: .75rem; margin-bottom: .75rem; border: 1px solid #d6dde8; border-radius: 8px; background: #f8fafc; }
+.exc-fila .form-group { margin: 0; }
+.exc-fila .exc-fecha { grid-column: span 2; }
+.exc-fila .exc-motivo { grid-column: 1 / -2; }
+.exc-fila .exc-quitar { justify-self: end; }
+@media (max-width: 600px) { .exc-fila .exc-fecha, .exc-fila .exc-motivo { grid-column: 1 / -1; } }

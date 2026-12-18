@@ -145,6 +145,7 @@ class ConfiguracionController extends Controller
         return view('configuraciones.index', [
             'r' => $r, 'leer' => fn ($ruta, $def = null) => self::leer($r, $ruta, $def), 'agentes' => $agentes, 'todos' => $todos, 'tg' => $reglas->telegram(),
             'dias' => array_values(array_filter((array) ($r['diasEspeciales'] ?? []), 'is_array')),
+            'excepciones' => $reglas->excepcionesJornada(),
             'modGrupos' => $grupos, 'visible' => fn ($id) => $state->moduloVisible($id),
             'tokenConfigurado' => $reglas->telegram()['botToken'] !== '', 'grupoChat' => (string) $reglas->telegram()['chatGrupo'],
             'tgGuardado' => (array) ($r['telegram'] ?? []), 'webhookListo' => $reglas->telegram()['webhookSecret'] !== '',
@@ -314,6 +315,7 @@ class ConfiguracionController extends Controller
         }
         ksort($dias);
         $nuevos['diasEspeciales'] = array_values($dias);
+        $nuevos['excepcionesJornada'] = self::excepcionesJornada((array) ($in['exc'] ?? []));
         // Motivos de rechazo ya escritos: uno por línea (si no viene el campo, se conserva lo guardado).
         if (array_key_exists('motivos_rechazo', $in)) {
             $motivos = array_map(fn ($m) => mb_substr(trim($m), 0, 200), preg_split('/\R/u', (string) $in['motivos_rechazo']) ?: []);
@@ -353,6 +355,58 @@ class ConfiguracionController extends Controller
         $this->sincronizarRol($u, 'ROLE_RESPONSABLE_ARMAMENTO', $nuevos['armamento.destinatariosIds']);
         DB::table('app_auditoria')->insert(['accion' => 'configuraciones', 'actor_id' => $u->id, 'actor_label' => $u->nombre ?: $u->username,
             'resumen' => 'Configuraciones actualizadas', 'detalle' => 'Telegram '.($nuevos['telegram.enabled'] ? 'activado' : 'desactivado').($nuevos['telegram.redirectAll'] ? ' (modo prueba)' : '').'.', 'canal' => 'app']);
+    }
+
+    /**
+     * Excepciones por fechas de jornada máxima, descanso mínimo y dotación mínima (filas exc[i][...] del formulario).
+     * Una fila vacía se ignora; cada fila válida necesita inicio, fin no anterior y al menos una cifra.
+     *
+     * @param  array<int|string, mixed>  $filas
+     * @return list<array{desde: string, hasta: string, maxHoras: ?int, minHorasDescanso: ?int, minPoliciasTurno: ?int, motivo: string}>
+     */
+    public static function excepcionesJornada(array $filas): array
+    {
+        $cifras = ['maxHoras' => 'jornada.maxHoras', 'minHorasDescanso' => 'jornada.minHorasDescanso', 'minPoliciasTurno' => 'cuadrante.minPoliciasTurno'];
+        $out = [];
+        foreach (array_values($filas) as $n => $e) {
+            if (! is_array($e)) {
+                continue;
+            }
+            $valorCampo = fn (string $k) => trim((string) ($e[$k] ?? ''));
+            if (implode('', array_map($valorCampo, ['desde', 'hasta', 'motivo', ...array_keys($cifras)])) === '') {
+                continue;
+            }
+            $fila = 'Excepciones por fechas, fila '.($n + 1);
+            $desde = Reglas::fechaHora($valorCampo('desde'));
+            $hasta = Reglas::fechaHora($valorCampo('hasta'));
+            if ($desde === null || $hasta === null) {
+                throw new ErrorNegocio("{$fila}: indica el día y la hora de inicio y de fin.");
+            }
+            if ($hasta < $desde) {
+                throw new ErrorNegocio("{$fila}: el fin no puede ser anterior al inicio.");
+            }
+            $valores = [];
+            foreach ($cifras as $k => $ruta) {
+                [$label, $min, $max] = self::NUMEROS[$ruta];
+                $v = $valorCampo($k);
+                if ($v === '') {
+                    $valores[$k] = null;
+
+                    continue;
+                }
+                if (! preg_match('/^\d+$/', $v) || (int) $v < $min || (int) $v > $max) {
+                    throw new ErrorNegocio("{$fila} · {$label}: debe ser un número entre {$min} y {$max}.");
+                }
+                $valores[$k] = (int) $v;
+            }
+            if (array_filter($valores, fn ($v) => $v !== null) === []) {
+                throw new ErrorNegocio("{$fila}: pon al menos una cifra (jornada máxima, descanso o policías mínimos), o quita la fila.");
+            }
+            $out[] = ['desde' => $desde, 'hasta' => $hasta, ...$valores, 'motivo' => mb_substr($valorCampo('motivo'), 0, 120)];
+        }
+        usort($out, fn ($a, $b) => [$a['desde'], $a['hasta']] <=> [$b['desde'], $b['hasta']]);
+
+        return $out;
     }
 
     private function sincronizarRol(Policia $u, string $rol, array $ids): void

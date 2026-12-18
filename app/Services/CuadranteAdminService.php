@@ -551,7 +551,7 @@ class CuadranteAdminService
      *
      * @return array{0: string, 1: string}|null
      */
-    public function horarioAMedida(string $modo, ?string $inicio, ?string $fin): ?array
+    public function horarioAMedida(string $modo, ?string $inicio, ?string $fin, ?string $fecha = null): ?array
     {
         $inicio = trim((string) $inicio);
         $fin = trim((string) $fin);
@@ -569,7 +569,8 @@ class CuadranteAdminService
         }
         $min = fn ($h) => (int) substr($h, 0, 2) * 60 + (int) substr($h, 3, 2);
         $dur = ($min($fin) - $min($inicio) + 1440) % 1440;
-        $max = $this->reglas()->jornada()['maxHoras'];
+        // Sin fecha (comprobación previa de un ajuste de varios días) vale la jornada más alta posible: cada día se vuelve a mirar con la suya.
+        $max = $fecha !== null ? $this->reglas()->jornada("{$fecha} {$inicio}")['maxHoras'] : $this->reglas()->maxHorasPosible();
         if ($dur > $max * 60) {
             throw new ErrorNegocio("La jornada no puede pasar de {$max} h (Art. 1).");
         }
@@ -583,7 +584,7 @@ class CuadranteAdminService
         $this->assertAjustar($u);
         $f = self::fecha($f, 'Fecha no válida.');
         $nuevas = self::filas($modo);
-        $horario = $this->horarioAMedida($modo, $horaInicio, $horaFin);
+        $horario = $this->horarioAMedida($modo, $horaInicio, $horaFin, $f);
         $p = Policia::find($pid);
         if (! $p || $p->eliminado) {
             throw new ErrorNegocio('Ese agente no existe.');
@@ -755,7 +756,7 @@ class CuadranteAdminService
                 if ($col['fecha'] === $f) {
                     foreach (['dia', 'noche'] as $t) {
                         $tot = $col['dotacion']['totales'][$t] ?? null;
-                        $dotacion[$t] = ['disponibles' => (int) ($tot['disponibles'] ?? 0), 'minimo' => (int) ($tot['minimo'] ?? $this->reglas()->dotacionMinima()), 'programado' => $tot !== null];
+                        $dotacion[$t] = ['disponibles' => (int) ($tot['disponibles'] ?? 0), 'minimo' => (int) ($tot['minimo'] ?? $this->reglas()->dotacionMinima($f, $t)), 'programado' => $tot !== null];
                         $trabaja = $this->diasDe($pid, $f)->contains(fn ($d) => $d->tipo === 'trabajo' && CuadranteMensual::normalizar($d->turno) === $t);
                         $ausente = collect($tot['ausentes'] ?? [])->contains(fn ($a) => (int) $a['policiaId'] === $pid);
                         $cuenta[$t] = $trabaja && ! $ausente && ($c['codigo'] ?? '') !== 'PT';

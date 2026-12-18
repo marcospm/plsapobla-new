@@ -355,7 +355,7 @@ class TurnoExtraService
     // ---------------------------------------------------------------- creación
 
     /** Normaliza el turno pedido: 'dia' | 'noche' (turno12) o 'extra@HH:MM-HH:MM' (rango). */
-    public static function turnoDe(string $modalidad, ?string $turno, ?string $hIni, ?string $hFin): string
+    public static function turnoDe(string $modalidad, ?string $turno, ?string $hIni, ?string $hFin, ?string $fecha = null): string
     {
         if ($modalidad === 'rango') {
             if (! preg_match('/^\d{2}:\d{2}$/', (string) $hIni) || ! preg_match('/^\d{2}:\d{2}$/', (string) $hFin)) {
@@ -363,7 +363,7 @@ class TurnoExtraService
             }
             $h = Prioridad::horasEntre($hIni, $hFin);
             $reglas = app(Reglas::class);
-            $tope = $reglas->jornada()['maxHoras'];
+            $tope = $fecha !== null && preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha) ? $reglas->jornada("{$fecha} {$hIni}")['maxHoras'] : $reglas->maxHorasPosible();
             $minimo = $reglas->turnosExtra()['minMinutosRango'];
             if ($h > $tope) {
                 throw new ErrorNegocio("Un turno extra no puede superar {$tope} horas (Art. 1).");
@@ -452,7 +452,7 @@ class TurnoExtraService
         if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha)) {
             throw new ErrorNegocio('Indica una fecha válida.');
         }
-        $turno = self::turnoDe((string) ($d['modalidad'] ?? ''), $d['turno'] ?? null, $d['hora_inicio'] ?? null, $d['hora_fin'] ?? null);
+        $turno = self::turnoDe((string) ($d['modalidad'] ?? ''), $d['turno'] ?? null, $d['hora_inicio'] ?? null, $d['hora_fin'] ?? null, $fecha);
         $inicio = Fechas::inicioTurno($fecha, $turno);
         if ($inicio <= new DateTimeImmutable('now', Fechas::tz())) {
             throw new ErrorNegocio('No se puede convocar un turno extra que ya ha empezado.');
@@ -1054,7 +1054,7 @@ class TurnoExtraService
         if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha)) {
             throw new ErrorNegocio('Indica una fecha válida.');
         }
-        $turno = self::turnoDe((string) ($d['modalidad'] ?? ''), $d['turno'] ?? null, $d['hora_inicio'] ?? null, $d['hora_fin'] ?? null);
+        $turno = self::turnoDe((string) ($d['modalidad'] ?? ''), $d['turno'] ?? null, $d['hora_inicio'] ?? null, $d['hora_fin'] ?? null, $fecha);
         $plazas = self::plazas($d['plazas'] ?? null);
         $motivo = trim((string) ($d['motivo'] ?? ''));
         if ($motivo === '') {
@@ -1366,7 +1366,6 @@ class TurnoExtraService
      */
     public function turnosPorCubrir(): array
     {
-        $minimo = $this->reglas->dotacionMinima();
         $filas = [];
         foreach ($this->turnosConPocosAgentes() as $t) {
             $filas[$t['fecha'].'|'.$t['turno']] = ['fecha' => $t['fecha'], 'turno' => $t['turno'], 'disponibles' => $t['disponibles'], 'minimo' => $t['minimo'],
@@ -1393,6 +1392,7 @@ class TurnoExtraService
                 continue; // cubierto y asignado: ya no hay nada que hacer
             }
             $disponibles = count($this->ausencias->agentesEnTurno($fecha, $turno));
+            $minimo = $this->reglas->dotacionMinima($fecha, $turno);
             $filas[$clave] = ['fecha' => $fecha, 'turno' => $turno, 'disponibles' => $disponibles, 'minimo' => $minimo,
                 'bajo' => $disponibles < $minimo, 'ausentes' => $nombres,
                 'motivo' => self::motivoCobertura($sinCubrir->map(fn ($a) => ['policiaId' => (int) $a['agente']->id, 'tipo' => $a['tipo']])->all(), 0, $minimo),
