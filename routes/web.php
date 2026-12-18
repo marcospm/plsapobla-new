@@ -232,6 +232,7 @@ Route::middleware('auth')->group(function () {
             Route::post('/{id}/editar', 'update')->whereNumber('id')->name('update');
             Route::post('/{id}/activar', 'activar')->whereNumber('id')->name('activar');
             Route::post('/{id}/borrar', 'destroy')->whereNumber('id')->name('destroy');
+            Route::post('/{id}/no-leido/{policia}', 'quitarLeido')->whereNumber(['id', 'policia'])->name('quitar-leido');
         });
     });
     Route::prefix('especialidades')->name('especialidades.')->middleware('rol:admin')->controller(EspecialidadController::class)->group(function () {

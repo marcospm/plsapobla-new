@@ -143,7 +143,16 @@ class RevisionManualTest extends E2ETestCase
         $this->puedeVer(4, '/inicio')->assertSee('Reunión del lunes');
         $lector = DB::table('policias')->where('id', 3)->first();
         $this->puedeVer(1, '/mensajes-generales')
-            ->assertSeeInOrder(['Lo han leído (2)', 'Nº '.$lector->numero_interno, 'Aún no lo han leído']);
+            ->assertSeeInOrder(['Lo han leído (2)', 'Nº '.$lector->numero_interno, 'Quitar leído', 'Aún no lo han leído']);
+
+        // El admin le quita el «Leído» a un agente: le vuelve a salir hasta que lo marque otra vez. Un agente no puede.
+        $this->rechazado(4, "/mensajes-generales/{$id}/no-leido/3");
+        $this->ok(1, "/mensajes-generales/{$id}/no-leido/3");
+        $this->assertStringContainsString('le volverá a salir', $this->ultimoAviso);
+        $this->puedeVer(1, '/mensajes-generales')->assertSee('Lo han leído (1)');
+        $this->puedeVer(3, '/inicio')->assertSee('Reunión del lunes')->assertSee('mensaje-general-modal', false);
+        $this->ok(3, "/mensajes-generales/{$id}/leer");
+        $this->puedeVer(3, '/inicio')->assertDontSee('Reunión del lunes');
 
         // Varios sin leer: salen de uno en uno, el más antiguo primero, con «1 de 2».
         $this->ok(1, '/mensajes-generales', ['titulo' => 'Segundo aviso', 'texto' => 'Revisad los chalecos.']);

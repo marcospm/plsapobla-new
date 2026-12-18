@@ -41,7 +41,7 @@ class ResolverAusencia
         $solicitante = Policia::query()->whereKey($pid)->lockForUpdate()->first();
 
         // Admin, responsable del cuadrante (también lo suyo) o el responsable directo. Quien no depende
-        // de nadie resuelve lo suyo (se aprueba al enviarlo). El supervisor no resuelve ausencias.
+        // de nadie resuelve lo suyo (se aprueba al enviarlo). El supervisor, solo las de quien depende de él.
         $esMando = $actor->gestionaCuadrante();
         $esResponsable = $solicitante && ((int) $solicitante->depende_de_id === (int) $actor->id
             || ((int) $solicitante->id === (int) $actor->id && ! Responsable::tiene($solicitante))

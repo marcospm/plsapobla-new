@@ -5,7 +5,7 @@
 @section('content')
 @php $F = \App\Support\Fechas::class; @endphp
 <div class="container">
-    <x-cabecera titulo="Mensajes generales" ayuda="Un aviso para toda la plantilla (también para ti): a cada uno le sale en una ventana al entrar en la app, y no desaparece hasta que pulsa «Leído». Si tiene varios sin leer, le salen de uno en uno." :volver="route('dashboard')" />
+    <x-cabecera titulo="Mensajes generales" ayuda="Un aviso para toda la plantilla (también para ti): a cada uno le sale en una ventana al entrar en la app, y no desaparece hasta que pulsa «Leído». Si tiene varios sin leer, le salen de uno en uno. En «Ver quién lo ha leído», con «Quitar leído» haces que a un agente le vuelva a salir." :volver="route('dashboard')" />
 
     <div class="card mb-4">
         <form method="POST" action="{{ route('mensajes-generales.store') }}" class="card-body">
@@ -71,7 +71,12 @@
                             @else
                                 <ul class="m-0" style="padding-left:1.2rem">
                                     @foreach ($lectores as $l)
-                                        <li>{{ $agente($l) }} <small class="text-muted">· {{ (new DateTimeImmutable($l->leido_en))->setTimezone($F::tz())->format('d/m/Y H:i') }}</small></li>
+                                        <li style="margin-bottom:.25rem">{{ $agente($l) }} <small class="text-muted">· {{ (new DateTimeImmutable($l->leido_en))->setTimezone($F::tz())->format('d/m/Y H:i') }}</small>
+                                            <form method="POST" action="{{ route('mensajes-generales.quitar-leido', [$m->id, $l->policia_id]) }}" style="display:inline"
+                                                  data-confirmar="¿Quitar el «Leído» de {{ $agente($l) }}? Le volverá a salir el mensaje al entrar." data-confirmar-boton="Quitar leído">
+                                                @csrf<button class="btn btn-sm btn-secondary mg-quitar-leido" type="submit" style="padding:.1rem .5rem;font-size:.8rem">Quitar leído</button>
+                                            </form>
+                                        </li>
                                     @endforeach
                                 </ul>
                             @endif

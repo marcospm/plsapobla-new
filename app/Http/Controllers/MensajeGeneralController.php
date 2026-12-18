@@ -89,6 +89,23 @@ class MensajeGeneralController extends Controller
     }
 
     /**
+     * El administrador le quita a un agente el «Leído» de un mensaje: si el mensaje está publicado, le vuelve a salir
+     * la ventana al entrar hasta que vuelva a pulsar «Leído».
+     */
+    public function quitarLeido(int $id, int $policia): RedirectResponse
+    {
+        $m = DB::table('app_mensajes_generales')->where('id', $id)->first() ?? abort(404);
+        $borrados = DB::table('app_mensajes_generales_leidos')->where('mensaje_id', $id)->where('policia_id', $policia)->delete();
+        $agente = Policia::find($policia);
+        $num = $agente ? 'Nº '.($agente->numero_interno ?: $agente->username) : 'el agente';
+        $estado = ! $borrados
+            ? "{$num} no lo tenía marcado como leído."
+            : ($m->activo ? "Quitado el «Leído» de {$num}: le volverá a salir al entrar." : "Quitado el «Leído» de {$num}. El mensaje está retirado: le saldrá cuando lo vuelvas a publicar.");
+
+        return redirect()->to(route('mensajes-generales.index').'#mg-'.$id)->with('status', $estado);
+    }
+
+    /**
      * Mensajes activos que el agente aún no ha leído (los más antiguos primero). También le salen a quien lo
      * escribió, hasta que lo marca como leído. Mientras el admin actúa como otro agente no se enseñan, para no
      * marcarlos en su nombre.
