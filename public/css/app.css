@@ -2575,11 +2575,22 @@ tr.extra-prioridad-primero > td {
         line-height: 1.5rem;
     }
 
+    /* Leyenda en filas: las muestras una al lado de otra y las explicaciones en su propia línea. */
     .cuadrante-mensual-leyenda {
         display: flex;
-        flex-direction: column;
-        gap: 0.35rem;
-        align-items: flex-start;
+        flex-wrap: wrap;
+        gap: 0.35rem 0.4rem;
+        align-items: center;
+    }
+
+    .cuadrante-mensual-leyenda .turno-badge {
+        font-size: 0.8rem;
+        padding: 0.2rem 0.5rem;
+    }
+
+    .cuadrante-mensual-leyenda > .text-muted,
+    .cuadrante-mensual-leyenda > .leyenda-dotacion {
+        flex-basis: 100%;
     }
 
     .card-body {
