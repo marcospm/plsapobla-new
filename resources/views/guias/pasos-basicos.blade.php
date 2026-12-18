@@ -91,6 +91,7 @@
 <div class="guia-caja guia-nota">
     <p class="guia-caja-titulo">IMPORTANT</p>
     <p>Cada apartat té <strong>el seu propi botó de guardar</strong>: <strong>Guardar email</strong> (pas 4) i <strong>Guardar antigüedad</strong> (pas 5). Toqueu-los tots dos.</p>
+    <p>Mentre us falti l'email o l'antiguitat, a dalt de l'app i a <strong>Mi perfil</strong> us sortirà un avís que us ho recorda.</p>
 </div>
 <div class="guia-caja guia-nota">
     <p class="guia-caja-titulo">Recomanat: canviau la contrasenya</p>

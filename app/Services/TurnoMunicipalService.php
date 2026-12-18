@@ -30,7 +30,7 @@ class TurnoMunicipalService
 
     public function puedeCrear(?Policia $u): bool
     {
-        return $u && ($u->isAdmin() || $u->isSupervisor());
+        return $u && $u->gestionaCuadrante();
     }
 
     public function puedeAsignar(?Policia $u): bool
@@ -130,7 +130,7 @@ class TurnoMunicipalService
     public function crear(Policia $u, array $d): int
     {
         if (! $this->puedeCrear($u)) {
-            throw new ErrorNegocio('Solo el administrador o el supervisor pueden crear turnos extra en otro municipio.');
+            throw new ErrorNegocio('Solo el administrador o un responsable del cuadrante pueden crear turnos extra en otro municipio.');
         }
         [$municipio, $plazas, $ini, $fin, $hi, $hf, $detalle] = self::validarDatos($d);
         $inicio = new DateTimeImmutable("{$ini} {$hi}", Fechas::tz());
@@ -196,7 +196,7 @@ class TurnoMunicipalService
     public function actualizar(Policia $u, int $id, array $d): void
     {
         if (! $this->puedeCrear($u)) {
-            throw new ErrorNegocio('Solo el administrador o el supervisor pueden editar este turno extra.');
+            throw new ErrorNegocio('Solo el administrador o un responsable del cuadrante pueden editar este turno extra.');
         }
         [$municipio, $plazas, $ini, $fin, $hi, $hf, $detalle] = self::validarDatos($d);
         $limite = TurnoExtraService::limite($d['inscripcion_hasta'] ?? null, new DateTimeImmutable("{$ini} {$hi}", Fechas::tz()), false);
@@ -244,7 +244,7 @@ class TurnoMunicipalService
     public function cerrar(Policia $u, int $id): void
     {
         if (! $this->puedeCrear($u)) {
-            throw new ErrorNegocio('Solo el administrador o el supervisor pueden cerrar este turno extra.');
+            throw new ErrorNegocio('Solo el administrador o un responsable del cuadrante pueden cerrar este turno extra.');
         }
         $t = ComoUsuario::run($u, function () use ($id) {
             $t = $this->find($id, true) ?? throw new ErrorNegocio('Turno no encontrado.');

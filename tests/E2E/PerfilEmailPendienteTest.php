@@ -12,7 +12,8 @@ class PerfilEmailPendienteTest extends E2ETestCase
 {
     protected function preparar(): void
     {
-        DB::table('policias')->update(['email' => null]);
+        // Todos con antigüedad: aquí solo se mira el email (la antigüedad, en PerfilAntiguedadPendienteTest).
+        DB::table('policias')->update(['email' => null, 'fecha_antiguedad' => '2010-01-01']);
         DB::table('policias')->where('id', 4)->update(['email' => 'agente103@ejemplo.com']);
     }
 

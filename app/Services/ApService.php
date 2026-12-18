@@ -134,6 +134,41 @@ class ApService extends AusenciaService
 
     public function crear(Policia $user, string $fecha, string $turno, string $motivo): object
     {
+        $id = $this->insertar($user, $this->validarNueva($user, $fecha, $turno, $motivo));
+        $s = $this->find($id);
+        $num = $user->numero_interno ?: $user->username;
+        $this->avisarPendiente(
+            $user,
+            $id,
+            "Nº {$num} solicita un AP el ".Fechas::corta($s->fecha).' ('.CuadranteMensual::labelTurno($s->turno).').',
+            $this->avisos->texto('ap.pendiente', ['agente' => $num, 'fecha' => Fechas::conDia($s->fecha), 'turno' => CuadranteMensual::labelTurno($s->turno), 'motivo' => $s->motivo]),
+            'ap',
+        );
+
+        return $this->find($id);
+    }
+
+    /**
+     * El administrador o un responsable del cuadrante pide un AP en nombre de otro agente: mismas reglas que si lo
+     * pidiera él, y queda aprobado y aplicado al guardarlo. El suyo propio va como cualquier solicitud.
+     */
+    public function crearEnNombreDe(Policia $autor, int $agenteId, string $fecha, string $turno, string $motivo): object
+    {
+        $agente = $this->agenteEnNombreDe($autor, $agenteId);
+        if ((int) $agente->id === (int) $autor->id) {
+            return $this->crear($autor, $fecha, $turno, $motivo);
+        }
+
+        return $this->registrarEnNombreDe($autor, $agente, fn () => $this->validarNueva($agente, $fecha, $turno, $motivo));
+    }
+
+    /**
+     * Reglas para pedir un AP. Devuelve la fila a guardar.
+     *
+     * @return array{fecha: string, turno: string, motivo: string}
+     */
+    private function validarNueva(Policia $user, string $fecha, string $turno, string $motivo): array
+    {
         $motivo = trim($motivo);
         if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha) || ! $turno || $turno === 'libre') {
             throw new ErrorNegocio('Indica un día y turno de trabajo válidos.');
@@ -158,18 +193,7 @@ class ApService extends AusenciaService
         $this->assertMaxApUnidos($user, $fecha, $turnoCuadrante);
         $this->assertCuota($user, $fecha);
 
-        $id = $this->insertar($user, ['fecha' => $fecha, 'turno' => $turnoCuadrante, 'motivo' => $motivo]);
-        $s = $this->find($id);
-        $num = $user->numero_interno ?: $user->username;
-        $this->avisarPendiente(
-            $user,
-            $id,
-            "Nº {$num} solicita un AP el ".Fechas::corta($s->fecha).' ('.CuadranteMensual::labelTurno($s->turno).').',
-            $this->avisos->texto('ap.pendiente', ['agente' => $num, 'fecha' => Fechas::conDia($s->fecha), 'turno' => CuadranteMensual::labelTurno($s->turno), 'motivo' => $s->motivo]),
-            'ap',
-        );
-
-        return $this->find($id);
+        return ['fecha' => $fecha, 'turno' => $turnoCuadrante, 'motivo' => $motivo];
     }
 
     public function aprobar(Policia $user, int $id): object

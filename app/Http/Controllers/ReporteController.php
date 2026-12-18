@@ -31,9 +31,12 @@ class ReporteController extends Controller
         if ($request->query('formato') === 'csv') {
             $nums = Policia::pluck('numero_interno', 'id');
 
-            return Csv::descargar('reporte-'.$tipo.'-'.date('Y-m-d'), ['Fecha', 'Lugar', 'Detalle', 'Horario', 'Horas', 'Agentes'],
+            // En las prolongaciones, además, si contaban para las horas extra.
+            $prol = $tipo === 'prolongacion';
+
+            return Csv::descargar('reporte-'.$tipo.'-'.date('Y-m-d'), ['Fecha', 'Lugar', 'Detalle', 'Horario', 'Horas', 'Agentes', ...($prol ? ['Cuenta para horas extra'] : [])],
                 array_map(fn ($p) => [$p['fecha'], $p['lugar'], $p['detalle'], $p['horario'], (float) $p['horas'],
-                    collect($p['agentes'])->map(fn ($id) => 'Nº '.($nums[$id] ?? $id))->implode(', ')], $partidas));
+                    collect($p['agentes'])->map(fn ($id) => 'Nº '.($nums[$id] ?? $id))->implode(', '), ...($prol ? [($p['cuentaExtra'] ?? false) ? 'Sí' : 'No'] : [])], $partidas));
         }
         $resumen = null;
         $sel = null;

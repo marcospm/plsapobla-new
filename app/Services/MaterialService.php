@@ -60,7 +60,7 @@ class MaterialService
 
     public function puedeVerHistorial(string $tipo, Policia $u): bool
     {
-        return $this->esResponsable($tipo, $u) || $u->isAdmin() || $u->isSupervisor();
+        return $this->esResponsable($tipo, $u) || $u->gestionaCuadrante();
     }
 
     public function puedeVer(string $tipo, object $s, Policia $u): bool

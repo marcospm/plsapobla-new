@@ -13,7 +13,7 @@
     if ($cfg['flujoAprobacion'] ?? false) {
         $pasos = [['texto' => 'Solicitud enviada', 'estado' => 'hecho'], ['texto' => 'El responsable aprueba y se aplica en el cuadrante', 'estado' => $paso($aprobada)]];
     } else {
-        $pasos = [['texto' => 'Solicitud registrada', 'estado' => 'hecho'], ['texto' => 'El responsable (o supervisor) revisa y decide', 'estado' => $resuelta ? 'hecho' : $paso(false)],
+        $pasos = [['texto' => 'Solicitud registrada', 'estado' => 'hecho'], ['texto' => 'El responsable (o un administrador o responsable del cuadrante) revisa y decide', 'estado' => $resuelta ? 'hecho' : $paso(false)],
             ['texto' => $cfg['aplicada'], 'estado' => $aprobada ? 'hecho' : ($cerrada ? 'cancelado' : 'pendiente')]];
     }
     if ($s->estado === 'rechazada') {

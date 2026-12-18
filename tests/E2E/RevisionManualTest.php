@@ -19,29 +19,49 @@ class RevisionManualTest extends E2ETestCase
         $this->guardarReglas(['prolongacion' => ['maxHorasPlazoSolicitud' => 720]]);
     }
 
-    /** Ya no hay horas que «no cuentan»: toda prolongación aprobada suma para la prioridad de horas extra. */
-    public function test_toda_prolongacion_aprobada_cuenta_para_horas_extra(): void
+    /** Una prolongación por defecto no cuenta para las horas extra: lo decide quien la aprueba con la casilla. */
+    public function test_prolongacion_solo_cuenta_para_horas_extra_si_quien_aprueba_lo_marca(): void
     {
         [$fecha, $turno] = $this->diaTrabajo(3, $this->dia(-20));
+        $anio = (int) substr($fecha, 0, 4);
         $this->ok(3, '/prolongacion', ['fecha' => $fecha, 'turno' => $turno, 'horas' => '2', 'minutos' => '0', 'motivo' => 'Detenido al final del turno']);
         $p = $this->ultimo('app_solicitudes_prolongacion');
         $this->assertSame('pendiente_aprobacion', $p->estado);
-        $this->puedeVer(2, "/prolongacion/{$p->id}")->assertDontSee('cuenta_para_prioridad', false)->assertDontSee('Cuenta para horas extra');
+        $this->assertFalse((bool) $p->cuenta_para_prioridad);
+        $this->puedeVer(1, "/prolongacion/{$p->id}")->assertSee('Cuenta para horas extra')->assertDontSee('name="cuenta_para_prioridad" value="1" id="p-cuenta" checked', false);
 
-        // Aunque llegue la casilla antigua desmarcada (no se envía), cuenta igual.
-        $this->ok(2, "/prolongacion/{$p->id}/aprobar");
+        // Sin marcar la casilla: aprobada, pero no suma.
+        $this->ok(1, "/prolongacion/{$p->id}/aprobar");
+        $this->assertStringContainsString('No cuenta para las horas extra', $this->ultimoAviso);
         $p = $this->ultimo('app_solicitudes_prolongacion');
         $this->assertSame('aprobada', $p->estado);
-        $this->assertTrue((bool) $p->cuenta_para_prioridad);
-        $anio = (int) substr($fecha, 0, 4);
-        $this->assertEquals(2, Prioridad::stats($anio)[3]['prol']);
-        $this->assertArrayNotHasKey('prolSin', Prioridad::stats($anio)[3]);
+        $this->assertFalse((bool) $p->cuenta_para_prioridad);
+        $this->assertEquals(0, (Prioridad::stats($anio)[3] ?? Prioridad::vacio())['prol']);
+        $this->puedeVer(3, "/prolongacion/{$p->id}")->assertSee('No cuenta para las horas extra');
 
-        // Una antigua marcada como «no cuenta» pasa a contar con la migración.
-        DB::table('app_solicitudes_prolongacion')->where('id', $p->id)->update(['cuenta_para_prioridad' => false]);
-        (require database_path('migrations/2026_12_16_103207_todas_las_horas_cuentan_para_prioridad.php'))->up();
+        // Al editarla se puede marcar: ahora sí suma.
+        $this->ok(1, "/prolongacion/{$p->id}/editar", ['fecha' => $fecha, 'turno' => $turno, 'horas' => '2', 'minutos' => '0', 'motivo' => 'Detenido al final del turno', 'cuenta_para_prioridad' => 1]);
         $this->assertTrue((bool) DB::table('app_solicitudes_prolongacion')->where('id', $p->id)->value('cuenta_para_prioridad'));
-        $this->puedeVer(1, "/prioridad/3?anio={$anio}")->assertDontSee('No cuenta')->assertDontSee('no cuentan');
+        $this->assertEquals(2, Prioridad::stats($anio)[3]['prol']);
+
+        // Aprobada marcando la casilla, suma desde el principio.
+        [$f2, $t2] = $this->diaTrabajo(3, $this->dia(-20), 1);
+        $this->ok(3, '/prolongacion', ['fecha' => $f2, 'turno' => $t2, 'horas' => '1', 'minutos' => '0', 'motivo' => 'Accidente al relevo']);
+        $p2 = $this->ultimo('app_solicitudes_prolongacion');
+        $this->ok(1, "/prolongacion/{$p2->id}/aprobar", ['cuenta_para_prioridad' => 1]);
+        $this->assertTrue((bool) DB::table('app_solicitudes_prolongacion')->where('id', $p2->id)->value('cuenta_para_prioridad'));
+        $this->assertEquals(3, Prioridad::stats($anio)[3]['prol']);
+
+        // El reporte de prolongaciones dice si cada una cuenta para las horas extra (pantalla, reporte generado y CSV).
+        $this->ok(1, "/prolongacion/{$p->id}/editar", ['fecha' => $fecha, 'turno' => $turno, 'horas' => '2', 'minutos' => '0', 'motivo' => 'Detenido al final del turno', 'cuenta_para_prioridad' => 0]);
+        $html = $this->puedeVer(1, "/reportes/prolongacion?generar=1&sel[]=P{$p->id}&sel[]=P{$p2->id}")->getContent();
+        $this->assertStringContainsString('Cuenta para horas extra', $html);
+        $this->assertStringContainsString('<td data-label="Cuenta para horas extra">No</td>', $html);
+        $this->assertStringContainsString('<td data-label="Cuenta para horas extra">Sí</td>', $html);
+        $this->assertStringContainsString('1 h cuentan para horas extra', $html);
+        $csv = $this->como(1)->get('/reportes/prolongacion?formato=csv')->streamedContent();
+        $this->assertStringContainsString('Cuenta para horas extra', $csv);
+        $this->assertStringContainsString('Accidente al relevo', $csv);
     }
 
     public function test_historial_de_cambios_apagado_se_oculta_al_supervisor_pero_no_al_admin(): void
@@ -112,16 +132,28 @@ class RevisionManualTest extends E2ETestCase
         $this->ok(1, '/mensajes-generales', ['titulo' => 'Reunión del lunes', 'texto' => "A las 9 en la sala.\nTraed el chaleco."]);
         $id = (int) DB::table('app_mensajes_generales')->where('titulo', 'Reunión del lunes')->value('id');
 
-        // Le sale en cualquier pantalla hasta que lo marca como leído.
-        $this->puedeVer(1, '/inicio')->assertDontSee('Marcar como leído');
-        $this->puedeVer(3, '/inicio')->assertSee('Reunión del lunes')->assertSee('Marcar como leído');
+        // Le sale en una ventana que tapa cualquier pantalla hasta que pulsa «Leído» (también a quien lo escribió).
+        $this->puedeVer(3, '/inicio')->assertSee('Reunión del lunes')->assertSee('mensaje-general-modal', false)->assertSee('>Leído</button>', false);
         $this->puedeVer(3, '/ap')->assertSee('Reunión del lunes');
+        $this->puedeVer(1, '/inicio')->assertSee('Reunión del lunes')->assertSee('mensaje-general-modal', false);
+        $this->ok(1, "/mensajes-generales/{$id}/leer");
+        $this->puedeVer(1, '/inicio')->assertDontSee('mensaje-general-modal', false);
         $this->ok(3, "/mensajes-generales/{$id}/leer");
         $this->puedeVer(3, '/inicio')->assertDontSee('Reunión del lunes');
         $this->puedeVer(4, '/inicio')->assertSee('Reunión del lunes');
         $lector = DB::table('policias')->where('id', 3)->first();
-        $this->puedeVer(1, '/mensajes-generales')->assertSee('Leído por 1 de')
-            ->assertSeeInOrder(['Lo han leído (1)', 'Nº '.$lector->numero_interno, 'Aún no lo han leído']);
+        $this->puedeVer(1, '/mensajes-generales')
+            ->assertSeeInOrder(['Lo han leído (2)', 'Nº '.$lector->numero_interno, 'Aún no lo han leído']);
+
+        // Varios sin leer: salen de uno en uno, el más antiguo primero, con «1 de 2».
+        $this->ok(1, '/mensajes-generales', ['titulo' => 'Segundo aviso', 'texto' => 'Revisad los chalecos.']);
+        $this->puedeVer(4, '/inicio')->assertSee('Reunión del lunes')->assertSee('1 de 2')->assertDontSee('Revisad los chalecos.');
+        $this->ok(4, "/mensajes-generales/{$id}/leer");
+        $this->puedeVer(4, '/inicio')->assertSee('Segundo aviso')->assertDontSee('1 de 2');
+        $segundo = (int) DB::table('app_mensajes_generales')->where('titulo', 'Segundo aviso')->value('id');
+        $this->ok(4, "/mensajes-generales/{$segundo}/leer");
+        $this->puedeVer(4, '/inicio')->assertDontSee('mensaje-general-modal', false);
+        $this->ok(1, "/mensajes-generales/{$segundo}/borrar");
 
         // Retirado, ya no sale a quien no lo había leído; borrado, desaparece.
         $this->ok(1, "/mensajes-generales/{$id}/activar");

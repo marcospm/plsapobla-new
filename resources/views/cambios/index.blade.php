@@ -26,6 +26,7 @@
 <div class="container">
     <x-cabecera :titulo="$historial ? 'Historial de cambios de turno' : 'Cambios de turno'" :volver="route('dashboard')">
         @unless ($historial)<a href="{{ route('cambios.create') }}" class="btn btn-primary">Nuevo cambio</a>@endunless
+        @if (! $historial && ($puedeManual ?? false))<a href="{{ route('cambios.manual') }}" class="btn btn-gestion" id="btn-cambio-manual">Cambio manual entre dos agentes</a>@endif
     </x-cabecera>
 
     @if ($pendientes->count())

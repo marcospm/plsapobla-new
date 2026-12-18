@@ -101,11 +101,12 @@ class PlanificacionVacacionesTest extends E2ETestCase
         $f5 = $this->diaFueraDeEnero(5, 9);
         $this->ok(3, self::URL, ['policia_id' => 7, 'fecha_inicio' => $f5, 'fecha_fin' => $f5]);
         $this->assertSame('aprobada', $this->solicitud(7, $f5)->estado);
-        // Las suyas propias quedan pendientes y no se las aprueba él.
+        // Las suyas propias quedan pendientes y se las puede aprobar él cuando quiera.
         $f3 = $this->diaFueraDeEnero(3, 2);
         $this->ok(3, self::URL, ['policia_id' => 3, 'fecha_inicio' => $f3, 'fecha_fin' => $f3]);
         $this->assertSame('pendiente_aprobacion', $this->solicitud(3, $f3)->estado);
-        $this->rechazado(3, self::URL.'/'.$this->solicitud(3, $f3)->id.'/aprobar');
+        $this->ok(3, self::URL.'/'.$this->solicitud(3, $f3)->id.'/aprobar');
+        $this->assertSame('aprobada', $this->solicitud(3, $f3)->estado);
         $this->guardarReglas(['cuadrante' => ['ajustadoresIds' => null]]);
         $this->assertSame([], $this->erroresDelLog());
     }

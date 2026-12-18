@@ -5,7 +5,7 @@
 @section('content')
 @php $F = \App\Support\Fechas::class; @endphp
 <div class="container">
-    <x-cabecera titulo="Mensajes generales" ayuda="Un aviso para toda la plantilla: cada agente lo ve al entrar en la app hasta que lo marca como leído." :volver="route('dashboard')" />
+    <x-cabecera titulo="Mensajes generales" ayuda="Un aviso para toda la plantilla (también para ti): a cada uno le sale en una ventana al entrar en la app, y no desaparece hasta que pulsa «Leído». Si tiene varios sin leer, le salen de uno en uno." :volver="route('dashboard')" />
 
     <div class="card mb-4">
         <form method="POST" action="{{ route('mensajes-generales.store') }}" class="card-body">
@@ -28,7 +28,7 @@
         @forelse ($lista as $m)
             @php
                 $lectores = $leidos[$m->id] ?? collect();
-                $sinLeer = $plantilla->reject(fn ($p) => $p->id == $m->autor_id || $lectores->contains('policia_id', $p->id));
+                $sinLeer = $plantilla->reject(fn ($p) => $lectores->contains('policia_id', $p->id));
                 $agente = fn ($p) => ($p->numero_interno ? 'Nº '.$p->numero_interno : $p->username).($p->nombre ? ' · '.$p->nombre : '');
             @endphp
             <div class="mb-4" id="mg-{{ $m->id }}" style="border-top:1px solid var(--border-color, #e5e7eb);padding-top:.75rem">

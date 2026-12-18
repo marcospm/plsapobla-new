@@ -61,7 +61,7 @@ class Reglas
     }
 
     /**
-     * Quién puede crear / asignar turnos extra además de admin y supervisor, y duración mínima de un rango.
+     * Quién puede crear / asignar turnos extra además de admin y responsables del cuadrante, y duración mínima de un rango.
      *
      * @return array{creadoresIds: list<int>, asignadoresIds: list<int>, minMinutosRango: int}
      */

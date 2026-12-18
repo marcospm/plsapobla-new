@@ -25,7 +25,18 @@ class DatosPerfilPendientesTest extends TestCase
     {
         $p = new Policia;
         $p->setAttribute('email', $email);
+        $p->setAttribute('fecha_antiguedad', '2010-01-01');
 
         $this->assertSame($faltan, $p->datosPerfilPendientes());
+    }
+
+    public function test_avisa_si_falta_la_antiguedad(): void
+    {
+        $p = new Policia;
+        $p->setAttribute('email', 'agente@ejemplo.com');
+        $this->assertSame(['fecha_antiguedad' => 'Antigüedad'], $p->datosPerfilPendientes());
+
+        $p->setAttribute('email', null);
+        $this->assertSame(['email' => 'Email', 'fecha_antiguedad' => 'Antigüedad'], $p->datosPerfilPendientes());
     }
 }

@@ -32,6 +32,7 @@ class VacacionesController extends AusenciaController
             'aprobada' => 'Vacaciones aprobadas y aplicadas.', 'confirmarAprobar' => '¿Aprobar estas vacaciones? Se aplicarán en el cuadrante.',
             'confirmarCancelarAprobada' => '¿Cancelar las vacaciones aprobadas? Se restaurarán los turnos de trabajo.',
             'sinMotivo' => true, 'eliminar' => true, 'periodo' => true,
+            'eligeAgente' => 'Si eliges a otro agente, las vacaciones quedan aprobadas y aplicadas al guardarlas (con las mismas reglas que si las pidiera él) y se le avisa.',
             'variosPeriodos' => 'Pon un día suelto o un tramo (desde–hasta). Si quieres más durante el año, añádelos aquí y se envían todos de una vez.',
         ];
     }
@@ -50,22 +51,31 @@ class VacacionesController extends AusenciaController
         return $txt.'. Se puede pedir un solo día.';
     }
 
+    /** Con policia_id de otro agente, en su nombre (lo comprueba el servicio: admin o responsable del cuadrante). */
     protected function crear(Policia $user, array $data): object
     {
+        $agenteId = (int) ($data['policia_id'] ?? 0);
+        if ($agenteId > 0 && $agenteId !== (int) $user->id) {
+            return $this->vac->crearEnNombreDe($user, $agenteId, $data['fecha_inicio'], $data['fecha_fin']);
+        }
+
         return $this->vac->crear($user, $data['fecha_inicio'], $data['fecha_fin']);
     }
 
     /**
      * Varios días o tramos de una vez (periodos[n][inicio|fin]): una solicitud por tramo.
-     * Con un solo tramo (o con fecha_inicio/fecha_fin) va como siempre.
+     * Con un solo tramo (o con fecha_inicio/fecha_fin) va como siempre. Con policia_id de otro agente, en su nombre.
      */
     public function store(Request $request)
     {
         if (! is_array($request->input('periodos'))) {
             return parent::store($request);
         }
+        $agenteId = (int) $request->input('policia_id', 0);
         try {
-            $creadas = $this->vac->crearVarios($request->user(), $request->input('periodos'));
+            $creadas = $agenteId > 0 && $agenteId !== (int) $request->user()->id
+                ? $this->vac->crearEnNombreDeVarios($request->user(), $agenteId, $request->input('periodos'))
+                : $this->vac->crearVarios($request->user(), $request->input('periodos'));
         } catch (ErrorNegocio $e) {
             return back()->withInput()->withErrors(['solicitud' => $e->getMessage()]);
         }
@@ -191,7 +201,7 @@ class VacacionesController extends AusenciaController
         $que = $n === 1 ? 'Vacaciones introducidas' : "{$n} tramos de vacaciones introducidos";
         $mensaje = $s->estado === 'aprobada'
             ? $que.', aprobados y aplicados en el cuadrante. '.($avisar ? 'Se ha avisado al agente.' : 'No se ha avisado al agente: díselo tú.')
-            : $que.'. Las tuyas quedan pendientes de que las apruebe otro.';
+            : $que.'. Quedan pendientes: como son tuyas, apruébalas tú mismo cuando quieras.';
 
         return redirect()->route('vacaciones.planificacion', ['anio' => $s->anio])
             ->with('status', $n === 1 && $s->estado === 'aprobada' ? str_replace(', aprobados y aplicados', ', aprobadas y aplicadas', $mensaje) : $mensaje)

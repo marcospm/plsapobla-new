@@ -161,6 +161,10 @@ Route::middleware('auth')->group(function () {
         Route::get('/sugerencias', 'sugerencias')->name('sugerencias');
         Route::get('/historial', 'historial')->middleware(['rol:mando', 'modulo:historialCambios'])->name('historial');
         Route::post('/', 'store')->name('store');
+        // Cambio a mano entre dos agentes (admin y responsables del cuadrante): formulario → confirmar → aplicado.
+        Route::get('/manual', 'manual')->name('manual');
+        Route::post('/manual/revisar', 'revisarManual')->name('manual.revisar');
+        Route::post('/manual', 'storeManual')->name('manual.store');
         Route::get('/{id}', 'show')->whereNumber('id')->name('show');
         foreach (['aceptar', 'aprobar', 'rechazar', 'cancelar'] as $accion) {
             Route::post("/{id}/{$accion}", $accion)->whereNumber('id')->name($accion);

@@ -307,7 +307,7 @@ class VacacionesService extends AusenciaService
         return parent::puedeVer($user, $solicitanteId) || self::puedePlanificar($user);
     }
 
-    /** Además del responsable, quien planifica las vacaciones resuelve las de los demás (nunca las suyas). */
+    /** Además del responsable, quien planifica las vacaciones resuelve las de los demás (y las suyas, ver la base). */
     public function puedeAprobar(object $s, Policia $user): bool
     {
         return parent::puedeAprobar($s, $user)
@@ -395,7 +395,7 @@ class VacacionesService extends AusenciaService
     /**
      * El admin o un responsable del cuadrante introduce las vacaciones de un agente en su nombre: quedan aprobadas y aplicadas
      * en el cuadrante al guardarlas, si cumplen todas las reglas (también el máximo por grupo); si no, no se guardan.
-     * Las suyas propias van como cualquier solicitud y esperan a que las apruebe otro.
+     * Las suyas propias van como cualquier solicitud: quedan pendientes y puede aprobarlas él mismo.
      */
     public function crearEnNombreDe(Policia $autor, int $agenteId, string $ini, string $fin): object
     {

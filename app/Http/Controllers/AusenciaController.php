@@ -35,16 +35,16 @@ abstract class AusenciaController extends Controller
         return null;
     }
 
-    /** Puede elegir el agente en «Nueva» (solicitud en nombre de otro). Por defecto, nadie. */
+    /** Puede elegir el agente en «Nueva» (solicitud en nombre de otro): el administrador y los responsables del cuadrante. */
     protected function puedeElegirAgente(Policia $user): bool
     {
-        return false;
+        return AusenciaService::puedePedirPorOtros($user);
     }
 
-    /** Ve en el listado las solicitudes de todos. */
+    /** Ve en el listado las solicitudes de todos: el administrador y los responsables del cuadrante. */
     protected function veTodas(Policia $user): bool
     {
-        return $user->isAdmin() || $user->isSupervisor();
+        return $user->gestionaCuadrante();
     }
 
     /** Agentes activos de la plantilla, sin la cuenta técnica «admin», por número. */

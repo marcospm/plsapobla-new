@@ -38,8 +38,8 @@ class CapturasGuiasTest extends E2ETestCase
         DB::table('policias')->update(['email' => 'x@ejemplo.com']);
         DB::table('policias')->whereIn('id', [self::AGENTE, 5])->update(['depende_de_id' => 2, 'fecha_antiguedad' => '2012-05-01']);
         $this->guardarReglas([
-            'prolongacion' => ['maxHorasPlazoSolicitud' => 24],
-            'turnoEspecifico' => ['maxHorasPlazoSolicitud' => 24],
+            'prolongacion' => ['maxHorasPlazoSolicitud' => 72],
+            'turnoEspecifico' => ['maxHorasPlazoSolicitud' => 72],
             'vestuario' => ['responsablesIds' => [2]],
             'armamento' => ['responsablesIds' => [2]],
         ]);
@@ -224,6 +224,26 @@ class CapturasGuiasTest extends E2ETestCase
         $this->volcar('notificaciones', '/notificaciones');
         $this->foto('n03-lista', 'a[href*="ver=nuevas"], form[action*="leer-todas"] button', 'main > .container:last-child');
         $this->foto('n04-preferencias', 'button[type="submit"]', '#preferencias, details.notif-preferencias, form[action$="/preferencias"]');
+        $this->ok(1, '/mensajes-generales/'.DB::table('app_mensajes_generales')->max('id').'/leer');
+
+        // Cambio manual entre dos agentes (administrador o responsable del cuadrante).
+        $this->volcar('cambio-manual', '/cambios/manual', 1);
+        $this->foto('c13-manual', '#m-revisar', '#form-cambio-manual', null, 640);
+        $html = null;
+        for ($j = 0; $j < 15 && $html === null; $j++) {
+            [$fSol, $tSol] = $this->diaTrabajo($a, $this->dia(10), $j);
+            for ($i = 0; $i < 20 && $html === null; $i++) {
+                [$fDest, $tDest] = $this->diaTrabajo(5, $this->dia(10), $i);
+                if ($this->tiposDia($a, $fDest) !== ['libre'] || $this->tiposDia(5, $fSol) !== ['libre'] || substr($fDest, 0, 4) !== substr($fSol, 0, 4)) {
+                    continue;
+                }
+                $r = $this->como(1)->post('/cambios/manual/revisar', ['solicitante_id' => $a, 'destinatario_id' => 5, 'fecha_solicitante' => $fSol, 'turno_solicitante' => $tSol,
+                    'fecha_destinatario' => $fDest, 'turno_destinatario' => $tDest, 'motivo' => 'Ajust de plantilla']);
+                $html = $r->isOk() ? $r->getContent() : null;
+            }
+        }
+        $this->assertNotNull($html, 'Sin días para la captura del cambio manual');
+        $this->foto('c14-confirmar-manual', '#form-confirmar-manual button', $main, $html, 520);
         $this->assertTrue(true);
     }
 }

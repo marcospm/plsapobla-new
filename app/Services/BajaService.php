@@ -87,7 +87,7 @@ class BajaService extends AusenciaService
         return parent::puedeVer($user, $solicitanteId) || self::puedeRegistrarDeOtros($user);
     }
 
-    /** Quien puede registrar bajas de otros también resuelve las que piden los demás (nunca la suya). */
+    /** Quien puede registrar bajas de otros también resuelve las que piden los demás (y la suya, ver la base). */
     public function puedeAprobar(object $s, Policia $user): bool
     {
         return parent::puedeAprobar($s, $user)

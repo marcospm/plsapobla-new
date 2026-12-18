@@ -20,7 +20,11 @@
     $estadoPaso = fn (bool $hecho, bool $enCurso) => $hecho ? 'hecho' : ($cerrada ? 'cancelado' : ($enCurso ? 'actual' : 'pendiente'));
     $cuando = fn ($f) => $f ? F::conDia(substr((string) $f, 0, 10)).' '.substr((string) $f, 11, 5) : '';
     $pasos = [['texto' => 'Propuesta enviada', 'estado' => 'hecho']];
-    if ($dosPasos) {
+    if ($registrador) {
+        // Cambio hecho a mano: lo confirma un administrador o responsable del cuadrante y se aplica al momento.
+        $pasos = [['texto' => 'Cambio hecho a mano por Nº '.($registrador->numero_interno ?: $registrador->username).', aprobado y aplicado en el cuadrante', 'estado' => $paso3 ? 'hecho' : 'cancelado',
+            'nota' => $cuando($s->creado_en ?? null)]];
+    } elseif ($dosPasos) {
         $pasos[] = ['texto' => 'El compañero acepta y se aplica en el cuadrante', 'estado' => $estadoPaso($paso3, $s->estado === 'pendiente_destinatario')];
     } else {
         $pasos[] = ['texto' => 'El compañero acepta', 'estado' => $estadoPaso($paso2, $s->estado === 'pendiente_destinatario')];

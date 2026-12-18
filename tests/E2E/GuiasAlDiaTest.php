@@ -104,6 +104,39 @@ class GuiasAlDiaTest extends E2ETestCase
         ],
     ];
 
+    /**
+     * Lo que las guías explican para el administrador y los responsables del cuadrante. Se abren como administrador.
+     *
+     * @var array<string, array<string, list<string>>>
+     */
+    public const PANTALLAS_GESTOR = [
+        'cambio-de-turno' => [
+            '/cambios' => ['Nuevo cambio', 'Cambio manual entre dos agentes'],
+            '/cambios/manual' => ['Primer agente', 'Segundo agente', 'Revisar el cambio'],
+        ],
+        'prolongacion' => [
+            '/prolongacion' => ['Asignar'],
+            '/prolongacion/asignar' => ['Agente', 'Cuenta para horas extra'],
+        ],
+        'turnos-especificos' => [
+            '/turnos-especificos' => ['Asignar'],
+            '/turnos-especificos/asignar' => ['Agente', 'Se registra en nombre del agente'],
+        ],
+    ];
+
+    public function test_los_botones_de_gestor_que_citan_las_guias_siguen_en_la_app(): void
+    {
+        foreach (self::PANTALLAS_GESTOR as $guia => $pantallas) {
+            foreach ($pantallas as $url => $textos) {
+                $html = html_entity_decode(strip_tags($this->puedeVer(1, $url)->getContent()));
+                foreach ($textos as $texto) {
+                    $this->assertStringContainsString($texto, $html,
+                        "La guía «{$guia}» cita «{$texto}» en {$url} (como administrador), pero la app ya no lo enseña. Actualiza la guía y sus capturas.");
+                }
+            }
+        }
+    }
+
     protected function preparar(): void
     {
         $this->ok(1, '/cuadrantes/generar', ['grupo' => 1, 'desde' => $this->dia(-10), 'hasta' => $this->dia(60), 'fase' => 0]);

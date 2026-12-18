@@ -9,8 +9,9 @@ use Illuminate\Support\Str;
 
 /**
  * Lo que más se usa a diario, a fondo: AP, cambios de turno, turnos extra y sus hojas de horas.
- * La aprobación la hace el responsable («depende de»), un supervisor o un administrador, nunca
- * quien la pide aunque sea administrador. Quien no depende de nadie se aprueba al enviar.
+ * La aprobación la hace el responsable («depende de»), un administrador o un responsable del cuadrante
+ * (estos dos también la suya, que queda pendiente al enviarla). El supervisor, por su rol, solo aprueba
+ * cambios de turno. Quien no depende de nadie se aprueba al enviar.
  *
  * Plantilla, parecida a la real (id · usuario):
  *  1 · admin       cuenta de administración, sin responsable, sin grupo
@@ -126,24 +127,22 @@ class DiaADiaTest extends E2ETestCase
         $this->rechazado(self::ADMIN, "/ap/{$ap->id}/aprobar");
     }
 
-    public function test_02_un_administrador_no_se_aprueba_su_propio_ap(): void
+    public function test_02_un_administrador_deja_su_ap_pendiente_y_se_lo_puede_aprobar(): void
     {
         [$f, $t] = $this->diaApLibreDeAp(self::AGENTE_ADMIN, 5);
-        $r = $this->ok(self::AGENTE_ADMIN, '/ap', ['fecha' => $f, 'turno' => $t, 'motivo' => 'Gestiones']);
+        $this->ok(self::AGENTE_ADMIN, '/ap', ['fecha' => $f, 'turno' => $t, 'motivo' => 'Gestiones']);
         $ap = $this->ultimo('app_solicitudes_ap');
-        $this->assertSame('pendiente_aprobacion', $ap->estado, 'Ser administrador no aprueba el AP propio');
-        $this->puedeVer(self::AGENTE_ADMIN, "/ap/{$ap->id}")->assertDontSee('Aprobar y aplicar');
-        $this->rechazado(self::AGENTE_ADMIN, "/ap/{$ap->id}/aprobar");
+        $this->assertSame('pendiente_aprobacion', $ap->estado, 'El AP propio del administrador queda pendiente al enviarlo');
         $this->assertTrue($this->tieneAviso(self::SUPERVISOR, 'solicita un AP'));
-        $this->ok(self::SUPERVISOR, "/ap/{$ap->id}/aprobar");
+        $this->puedeVer(self::AGENTE_ADMIN, "/ap/{$ap->id}")->assertSee('Aprobar y aplicar');
+        $this->ok(self::AGENTE_ADMIN, "/ap/{$ap->id}/aprobar");
         $this->assertSame(['ap:'.$t], $this->tiposDia(self::AGENTE_ADMIN, $f));
 
-        // Un administrador que depende de un jefe de equipo sin rol: lo aprueba ese jefe de equipo.
+        // Un administrador que depende de un jefe de equipo sin rol: lo puede aprobar ese jefe de equipo.
         [$f2, $t2] = $this->diaApLibreDeAp(self::AGENTE_ADMIN_DE_JEFE_EQUIPO, 5);
         $this->ok(self::AGENTE_ADMIN_DE_JEFE_EQUIPO, '/ap', ['fecha' => $f2, 'turno' => $t2, 'motivo' => 'Gestiones']);
         $ap2 = $this->ultimo('app_solicitudes_ap');
         $this->assertTrue($this->tieneAviso(self::JEFE_EQUIPO, 'solicita un AP'), 'El jefe de equipo debía recibir el aviso');
-        $this->rechazado(self::AGENTE_ADMIN_DE_JEFE_EQUIPO, "/ap/{$ap2->id}/aprobar");
         $this->puedeVer(self::JEFE_EQUIPO, "/ap/{$ap2->id}")->assertSee('Aprobar y aplicar');
         $this->ok(self::JEFE_EQUIPO, "/ap/{$ap2->id}/aprobar");
         $this->assertSame('aprobada', $this->estado('app_solicitudes_ap', $ap2->id));
@@ -557,7 +556,7 @@ class DiaADiaTest extends E2ETestCase
             }
         }
         $this->assertNotNull($f);
-        $this->ok(self::SUPERVISOR, '/turnos-extra', ['municipio' => 'Sa Pobla', 'inscripcion_hasta' => $this->plazo(), 'modalidad' => 'turno12', 'fecha' => $f, 'turno' => 'dia', 'plazas' => 1, 'motivo' => 'Mercado medieval']);
+        $this->ok(self::ADMIN, '/turnos-extra', ['municipio' => 'Sa Pobla', 'inscripcion_hasta' => $this->plazo(), 'modalidad' => 'turno12', 'fecha' => $f, 'turno' => 'dia', 'plazas' => 1, 'motivo' => 'Mercado medieval']);
         $v = $this->ultimo('app_vacantes');
         $ref = "local-{$v->id}";
 
@@ -565,16 +564,16 @@ class DiaADiaTest extends E2ETestCase
         $this->ok(self::AGENTE_DE_JEFE_EQUIPO, "/turnos-extra/{$ref}/apuntarse");
         $this->ok(self::AGENTE_G2, "/turnos-extra/{$ref}/apuntarse");
         $this->rechazado(self::AGENTE_DE_JEFE_EQUIPO, "/turnos-extra/{$ref}/apuntarse");
-        $this->puedeVer(self::SUPERVISOR, "/turnos-extra/{$ref}")->assertSee('Agente 105')->assertSee('Agente 106');
+        $this->puedeVer(self::ADMIN, "/turnos-extra/{$ref}")->assertSee('Agente 105')->assertSee('Agente 106');
 
         // Con el plazo abierto todavía no se reparte; al terminar, se asigna a uno: entra en su cuadrante y el turno queda cubierto.
-        $this->rechazado(self::SUPERVISOR, "/turnos-extra/{$ref}/asignar", ['policia_id' => self::AGENTE_DE_JEFE_EQUIPO]);
+        $this->rechazado(self::ADMIN, "/turnos-extra/{$ref}/asignar", ['policia_id' => self::AGENTE_DE_JEFE_EQUIPO]);
         $this->terminarPlazo($ref);
-        $this->ok(self::SUPERVISOR, "/turnos-extra/{$ref}/asignar", ['policia_id' => self::AGENTE_DE_JEFE_EQUIPO]);
+        $this->ok(self::ADMIN, "/turnos-extra/{$ref}/asignar", ['policia_id' => self::AGENTE_DE_JEFE_EQUIPO]);
         $this->assertSame(self::AGENTE_DE_JEFE_EQUIPO, (int) DB::table('app_vacantes')->where('id', $v->id)->value('policia_asignado_id'));
         $this->assertContains('trabajo:dia', $this->tiposDia(self::AGENTE_DE_JEFE_EQUIPO, $f));
         $this->assertTrue($this->tieneAviso(self::AGENTE_DE_JEFE_EQUIPO, ''), 'El asignado debía recibir algún aviso');
-        $this->rechazado(self::SUPERVISOR, "/turnos-extra/{$ref}/asignar", ['policia_id' => self::AGENTE_G2]);
+        $this->rechazado(self::ADMIN, "/turnos-extra/{$ref}/asignar", ['policia_id' => self::AGENTE_G2]);
         $this->rechazado(self::AGENTE, "/turnos-extra/{$ref}/apuntarse");
 
         // La hoja: solo la rellena el asignado.
@@ -595,11 +594,11 @@ class DiaADiaTest extends E2ETestCase
 
         $this->puedeVer(self::AGENTE_DE_JEFE_EQUIPO, "/hojas-horas-extra/{$h->id}");
         $this->noPuedeVer(self::AGENTE_G2, "/hojas-horas-extra/{$h->id}");
-        $this->puedeVer(self::SUPERVISOR, '/hojas-horas-extra/enviadas')->assertSee('<td data-label="Agente">105</td>', false)->assertSee("/hojas-horas-extra/{$h->id}/procesar", false);
-        $this->puedeVer(self::SUPERVISOR, "/hojas-horas-extra/{$h->id}");
+        $this->puedeVer(self::ADMIN, '/hojas-horas-extra/enviadas')->assertSee('<td data-label="Agente">105</td>', false)->assertSee("/hojas-horas-extra/{$h->id}/procesar", false);
+        $this->puedeVer(self::ADMIN, "/hojas-horas-extra/{$h->id}");
         $this->rechazado(self::AGENTE_DE_JEFE_EQUIPO, "/hojas-horas-extra/{$h->id}/procesar");
         $this->rechazado(self::AGENTE_G2, "/hojas-horas-extra/{$h->id}/procesar");
-        $this->ok(self::SUPERVISOR, "/hojas-horas-extra/{$h->id}/procesar");
+        $this->ok(self::ADMIN, "/hojas-horas-extra/{$h->id}/procesar");
         $this->assertSame('procesada', $this->estado('app_hojas_horas_extra', $h->id));
 
         // Corregir una hoja procesada la devuelve a revisión.
@@ -613,19 +612,19 @@ class DiaADiaTest extends E2ETestCase
     public function test_10_turno_extra_en_otro_municipio_con_su_hoja(): void
     {
         $f = $this->diaLibreHolgado(self::AGENTE_G2, $this->dia(70));
-        $this->ok(self::SUPERVISOR, '/turnos-extra', ['municipio' => 'Muro', 'modalidad' => 'rango', 'fecha' => $f, 'fecha_fin' => $f, 'hora_inicio' => '10:00', 'hora_fin' => '14:00', 'plazas' => 1, 'motivo' => 'Fira']);
+        $this->ok(self::ADMIN, '/turnos-extra', ['municipio' => 'Muro', 'modalidad' => 'rango', 'fecha' => $f, 'fecha_fin' => $f, 'hora_inicio' => '10:00', 'hora_fin' => '14:00', 'plazas' => 1, 'motivo' => 'Fira']);
         $m = $this->ultimo('turnos_municipales');
         $this->ok(self::AGENTE_G2, "/turnos-extra/mun-{$m->id}/apuntarse");
         $insc = DB::table('turnos_municipales_inscripciones')->where('turno_municipal_id', $m->id)->where('policia_id', self::AGENTE_G2)->value('id');
         $this->rechazado(self::AGENTE_G2, "/turnos-extra/mun-{$m->id}/asignar", ['inscripcion_id' => $insc]);
-        $this->ok(self::SUPERVISOR, "/turnos-extra/mun-{$m->id}/asignar", ['inscripcion_id' => $insc]);
+        $this->ok(self::ADMIN, "/turnos-extra/mun-{$m->id}/asignar", ['inscripcion_id' => $insc]);
         $this->assertSame('asignado', DB::table('turnos_municipales_inscripciones')->where('id', $insc)->value('estado'));
 
         $this->hoja(self::AGENTE_G2, 'municipal', $m->id, 'enviar', ['motivoTareas' => 'Apoyo en Muro']);
         $h = $this->ultimo('app_hojas_horas_extra');
         $this->assertSame('enviada', $h->estado);
         $this->assertSame('4', json_decode($h->datos, true)['totalHores'], 'De 10 a 14 son 4 horas');
-        $this->ok(self::SUPERVISOR, "/hojas-horas-extra/{$h->id}/procesar");
+        $this->ok(self::ADMIN, "/hojas-horas-extra/{$h->id}/procesar");
         $this->assertSame('procesada', $this->estado('app_hojas_horas_extra', $h->id));
     }
 
@@ -695,7 +694,7 @@ class DiaADiaTest extends E2ETestCase
         // Se asigna: ya son 3 y el día desaparece del aviso.
         $this->ok(self::AGENTE, "/turnos-extra/local-{$v->id}/apuntarse");
         $this->terminarPlazo("local-{$v->id}");
-        $this->ok(self::SUPERVISOR, "/turnos-extra/local-{$v->id}/asignar", ['policia_id' => self::AGENTE]);
+        $this->ok(self::ADMIN, "/turnos-extra/local-{$v->id}/asignar", ['policia_id' => self::AGENTE]);
         $this->assertStringNotContainsString($fila, $this->cajaPocosAgentes(self::ADMIN), 'Con el extra asignado ya son 3');
     }
 

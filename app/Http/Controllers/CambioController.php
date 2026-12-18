@@ -33,7 +33,7 @@ class CambioController extends Controller
             ->leftJoin('policias as ps', 'ps.id', '=', 's.solicitante_id')
             ->leftJoin('policias as pd', 'pd.id', '=', 's.destinatario_id')
             ->select('s.*', 'ps.numero_interno as num_sol', 'ps.grupo as grupo_sol', 'pd.numero_interno as num_dest', 'pd.grupo as grupo_dest')
-            ->when(! $u->isAdmin() && ! $u->isSupervisor(), fn ($w) => $w->where(fn ($w) => $w
+            ->when(! $u->gestionaCuadrante() && ! $u->isSupervisor(), fn ($w) => $w->where(fn ($w) => $w
                 ->where('s.solicitante_id', $u->id)->orWhere('s.destinatario_id', $u->id)->orWhere('ps.depende_de_id', $u->id)))
             ->when($q['estado'] !== 'all' && isset(CambioTurnoService::ESTADOS[$q['estado']]), fn ($w) => $w->where('s.estado', $q['estado']))
             ->when($historial && is_numeric($q['policia']), fn ($w) => $w->where(fn ($w) => $w->where('s.solicitante_id', (int) $q['policia'])->orWhere('s.destinatario_id', (int) $q['policia'])))
@@ -55,7 +55,8 @@ class CambioController extends Controller
             ->filter(fn ($s) => $this->cambios->puedeAceptar($s, $u) || $this->cambios->puedeAprobar($s, $u))->values();
         $lista = $query->whereNotIn('s.id', $pendientesMios->pluck('id'))->orderByDesc('s.id')->paginate(10)->withQueryString();
 
-        return view('cambios.index', ['lista' => $lista, 'pendientes' => $pendientesMios, 'q' => $q, 'historial' => false, 'agentes' => []]);
+        return view('cambios.index', ['lista' => $lista, 'pendientes' => $pendientesMios, 'q' => $q, 'historial' => false, 'agentes' => [],
+            'puedeManual' => CambioTurnoService::puedeCambiarAMano($u)]);
     }
 
     public function historial(Request $request)
@@ -134,6 +135,76 @@ class CambioController extends Controller
         return redirect()->route('cambios.show', $s->id)->with('status', 'Solicitud de cambio enviada a tu compañero.');
     }
 
+    /** Formulario del cambio a mano entre dos agentes (admin y responsables del cuadrante). */
+    public function manual(Request $request)
+    {
+        if (! CambioTurnoService::puedeCambiarAMano($request->user())) {
+            return redirect()->route('cambios.index')->withErrors(['permiso' => 'Solo el administrador o un responsable del cuadrante puede hacer un cambio de turno a mano.']);
+        }
+        $limite = $this->cambios->limiteAntelacion();
+
+        return view('cambios.manual', ['agentes' => $this->plantilla(), 'horas' => $this->cambios->horasAntelacion(), 'minFecha' => $limite->format('Y-m-d')]);
+    }
+
+    /** @return array{solicitante_id: int, destinatario_id: int, fecha_solicitante: string, turno_solicitante: string, fecha_destinatario: string, turno_destinatario: string, motivo: ?string} */
+    private function datosManual(Request $request): array
+    {
+        return $request->validate([
+            'solicitante_id' => ['required', 'integer'],
+            'destinatario_id' => ['required', 'integer'],
+            'fecha_solicitante' => ['required', 'date_format:Y-m-d'],
+            'turno_solicitante' => ['required', 'string', 'max:40'],
+            'fecha_destinatario' => ['required', 'date_format:Y-m-d'],
+            'turno_destinatario' => ['required', 'string', 'max:40'],
+            'motivo' => ['nullable', 'string', 'max:1000'],
+        ], [
+            'solicitante_id.required' => 'Elige el primer agente.',
+            'destinatario_id.required' => 'Elige el segundo agente.',
+            'turno_solicitante.required' => 'Elige el turno del primer agente.',
+            'turno_destinatario.required' => 'Elige el turno del segundo agente.',
+        ]);
+    }
+
+    /** Comprueba el cambio con todas las reglas y enseña la pantalla «¿Confirmas el cambio?» (aún no se guarda nada). */
+    public function revisarManual(Request $request)
+    {
+        $d = $this->datosManual($request);
+        try {
+            [$sol, $dest] = $this->cambios->comprobarManual($request->user(), (int) $d['solicitante_id'], (int) $d['destinatario_id'],
+                $d['fecha_solicitante'], $d['turno_solicitante'], $d['fecha_destinatario'], $d['turno_destinatario']);
+        } catch (ErrorNegocio $e) {
+            return redirect()->route('cambios.manual')->withInput()->withErrors(['cambio' => $e->getMessage()]);
+        }
+        $reglas = app(Reglas::class);
+
+        return view('cambios.confirmar-manual', ['d' => $d, 'sol' => $sol, 'dest' => $dest,
+            'festivoSol' => $reglas->etiquetaDiaEspecial($d['fecha_solicitante']), 'festivoDest' => $reglas->etiquetaDiaEspecial($d['fecha_destinatario'])]);
+    }
+
+    /** Confirmado: se vuelve a comprobar todo y queda aprobado y aplicado en el cuadrante. */
+    public function storeManual(Request $request)
+    {
+        $d = $this->datosManual($request);
+        try {
+            $s = $this->cambios->registrarManual($request->user(), (int) $d['solicitante_id'], (int) $d['destinatario_id'],
+                $d['fecha_solicitante'], $d['turno_solicitante'], $d['fecha_destinatario'], $d['turno_destinatario'], (string) ($d['motivo'] ?? ''));
+        } catch (ErrorNegocio $e) {
+            return redirect()->route('cambios.manual')->withInput()->withErrors(['cambio' => $e->getMessage()]);
+        }
+
+        return $this->conDeshacer(redirect()->route('cambios.show', $s->id)->with('status', 'Cambio de turno hecho, aprobado y aplicado en el cuadrante. Se ha avisado a los dos agentes.'), $request, (int) $s->id);
+    }
+
+    /** Agentes activos de la plantilla, sin la cuenta técnica «admin», por número. */
+    private function plantilla()
+    {
+        return Policia::query()
+            ->where(fn ($w) => $w->whereNull('eliminado')->orWhere('eliminado', false))
+            ->where(fn ($w) => $w->whereNull('activo')->orWhere('activo', true))
+            ->whereRaw("lower(coalesce(username,'')) <> 'admin'")->get()
+            ->sortBy(fn ($p) => str_pad((string) $p->numero_interno, 10, '0', STR_PAD_LEFT))->values();
+    }
+
     public function show(Request $request, int $id)
     {
         $u = $request->user();
@@ -154,6 +225,7 @@ class CambioController extends Controller
             'festivoDest' => $reglas->etiquetaDiaEspecial(substr((string) $s->fecha_destinatario, 0, 10)),            'aprobador' => $s->aprobacion_supervisor_solicitante_por_id ? Policia::find($s->aprobacion_supervisor_solicitante_por_id) : null,
             'rechazador' => $s->rechazada_por_id ? Policia::find($s->rechazada_por_id) : null,
             'cancelador' => ($s->cancelada_por_id ?? null) ? Policia::find($s->cancelada_por_id) : null,
+            'registrador' => ($s->registrado_por_id ?? null) ? Policia::find($s->registrado_por_id) : null,
             'puedeAceptar' => $this->cambios->puedeAceptar($s, $u), 'puedeAprobar' => $this->cambios->puedeAprobar($s, $u),
             'puedeRechazar' => $this->cambios->puedeRechazar($s, $u), 'puedeCancelar' => $this->cambios->puedeCancelar($s, $u),
             'requiereResponsable' => $this->cambios->requiereAprobacionResponsable(),

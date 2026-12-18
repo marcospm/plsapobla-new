@@ -50,7 +50,7 @@ class ProlongacionController extends Controller
         return Policia::query()
             ->where(fn ($w) => $w->whereNull('eliminado')->orWhere('eliminado', false))
             ->where(fn ($w) => $w->whereNull('activo')->orWhere('activo', true))
-            ->when(! $u->isAdmin() && ! $u->isSupervisor(), fn ($w) => $w->where('depende_de_id', $u->id))
+            ->when(! $u->gestionaCuadrante(), fn ($w) => $w->where('depende_de_id', $u->id))
             ->whereRaw("lower(coalesce(username,'')) <> 'admin'")->get()
             ->sortBy(fn ($p) => str_pad((string) $p->numero_interno, 10, '0', STR_PAD_LEFT))->values();
     }
@@ -105,7 +105,8 @@ class ProlongacionController extends Controller
     public function asignar(Request $request)
     {
         $d = $this->datos($request);
-        $s = $this->pro->asignar($request->user(), (int) ($d['policia_id'] ?? 0), $d['fecha'], $d['turno'], $d['horas'] ?? '', $d['minutos'] ?? '', $d['motivo']);
+        $s = $this->pro->asignar($request->user(), (int) ($d['policia_id'] ?? 0), $d['fecha'], $d['turno'], $d['horas'] ?? '', $d['minutos'] ?? '', $d['motivo'],
+            $request->boolean('cuenta_para_prioridad'));
 
         return redirect()->route('prolongacion.show', $s->id)->with('status', 'Prolongación asignada.');
     }
@@ -135,14 +136,18 @@ class ProlongacionController extends Controller
     public function update(Request $request, int $id)
     {
         $d = $this->datos($request);
-        $this->pro->editar($request->user(), $id, $d['fecha'], $d['turno'], $d['horas'] ?? '', $d['minutos'] ?? '', $d['motivo']);
+        $this->pro->editar($request->user(), $id, $d['fecha'], $d['turno'], $d['horas'] ?? '', $d['minutos'] ?? '', $d['motivo'],
+            $request->has('cuenta_para_prioridad') ? $request->boolean('cuenta_para_prioridad') : null);
 
         return redirect()->route('prolongacion.show', $id)->with('status', 'Prolongación actualizada.');
     }
 
     public function aprobar(Request $request, int $id)
     {
-        return $this->accion(fn () => $this->pro->aprobar($request->user(), $id), $id, 'Prolongación aprobada.');
+        $cuenta = $request->boolean('cuenta_para_prioridad');
+
+        return $this->accion(fn () => $this->pro->aprobar($request->user(), $id, $cuenta), $id,
+            $cuenta ? 'Prolongación aprobada. Cuenta para las horas extra.' : 'Prolongación aprobada. No cuenta para las horas extra.');
     }
 
     public function rechazar(Request $request, int $id)

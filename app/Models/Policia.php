@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\CuadranteAdminService;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 
 /**
@@ -87,16 +88,26 @@ class Policia extends Authenticatable
         return in_array('ROLE_SUPERVISOR', $this->roles(), true);
     }
 
+    /**
+     * Administrador o «Responsable del cuadrante» (Configuraciones): lleva la gestión general (pedir y aprobar
+     * en nombre de otros, también lo suyo). El supervisor solo aprueba cambios de turno.
+     */
+    public function gestionaCuadrante(): bool
+    {
+        return CuadranteAdminService::puedeAjustar($this);
+    }
+
     public function etiqueta(): string
     {
         return (string) ($this->numero_interno ?: $this->username);
     }
 
     /** Datos de Mi perfil que el agente aún tiene que rellenar: clave => nombre que se le enseña. */
-    public const DATOS_PERFIL_PENDIENTES = ['email' => 'Email'];
+    public const DATOS_PERFIL_PENDIENTES = ['email' => 'Email', 'fecha_antiguedad' => 'Antigüedad'];
 
     /**
-     * Datos de Mi perfil que faltan (por ahora, el email: sin él no puede recuperar la contraseña).
+     * Datos de Mi perfil que faltan: el email (sin él no puede recuperar la contraseña) y la fecha de antigüedad
+     * (sin ella pierde el desempate de horas extra y de vacaciones).
      *
      * @return array<string, string>
      */

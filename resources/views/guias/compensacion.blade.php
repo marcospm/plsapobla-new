@@ -50,4 +50,11 @@
     <tr><td>Rechazada</td><td>No s'ha aprovat. El motiu surt a la sol·licitud.</td></tr>
     <tr><td>Cancelada</td><td>S'ha retirat.</td></tr>
 </table>
+<div class="guia-caja guia-info">
+    <p class="guia-caja-titulo">Si sou administrador o responsable del quadrant</p>
+    <ul class="mb-0">
+        <li>Al formulari podeu triar un altre <strong>agent</strong> i demanar-ho <strong>en nom seu</strong>: es comproven les mateixes regles que si ho demanàs ell, queda <strong>aprovat i aplicat</strong> en guardar-ho i li arriba un avís.</li>
+        <li>Les vostres pròpies sol·licituds queden pendents i les podeu <strong>aprovar vosaltres mateixos</strong> quan vulgueu.</li>
+    </ul>
+</div>
 @endsection

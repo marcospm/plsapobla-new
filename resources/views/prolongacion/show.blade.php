@@ -11,8 +11,11 @@
         <p><strong>Motivo:</strong> {{ $s->motivo }}</p>
         <p><strong>Origen:</strong> {{ $s->origen === 'asignacion' ? 'Asignada por Nº '.($creador?->numero_interno ?: '—') : 'Comunicada por el agente' }}</p>
         <p><strong>Estado:</strong> @include('partials.estado', ['estado' => $s->estado])</p>
+        @if ($s->estado === 'aprobada')
+            <p id="prolongacion-cuenta"><strong>Horas extra:</strong> {{ $s->cuenta_para_prioridad ? 'Cuenta para las horas extra' : 'No cuenta para las horas extra' }}</p>
+        @endif
         @if ($s->estado === 'pendiente_aprobacion' && ! $puedeAprobar)
-            <p class="text-muted">Pendiente de que la apruebe tu responsable. Tú no puedes aprobar la tuya.</p>
+            <p class="text-muted">Pendiente de que la apruebe tu responsable, un administrador o un responsable del cuadrante. Quien la apruebe decide si cuenta para las horas extra.</p>
         @endif
         @if ($s->motivo_rechazo)<p><strong>Motivo rechazo:</strong> {{ $s->motivo_rechazo }}</p>@endif
         @if ($s->motivo_cancelacion)<p><strong>Motivo cancelación:</strong> {{ $s->motivo_cancelacion }}</p>@endif
@@ -22,6 +25,8 @@
             @if ($puedeAprobar)
                 <form method="POST" action="{{ route('prolongacion.aprobar', $s->id) }}" class="d-flex gap-2" style="align-items:center;flex-wrap:wrap">
                     @csrf
+                    <label class="d-flex gap-2" style="align-items:center;width:100%"><input type="checkbox" name="cuenta_para_prioridad" value="1" id="p-cuenta"> Cuenta para horas extra</label>
+                    <p class="form-help" style="margin:0;width:100%">Por defecto no cuenta. Márcalo solo si esta prolongación debe sumar en la prioridad de horas extra.</p>
                     <button class="btn btn-primary" type="submit">Aprobar</button>
                 </form>
                 <details class="accion-motivo">

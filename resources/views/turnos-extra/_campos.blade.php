@@ -13,7 +13,7 @@
                     <p class="form-help">«Sa Pobla» entra en el cuadrante. Otro municipio no entra en el cuadrante pero cuenta horas.</p>
                 @elseif ($modo === 'nuevo')
                     <input class="form-control" id="te-mun" value="Sa Pobla" disabled><input type="hidden" name="municipio" value="Sa Pobla">
-                    <p class="form-help">Los turnos en otros municipios los crea el administrador o el supervisor.</p>
+                    <p class="form-help">Los turnos en otros municipios los crea el administrador o un responsable del cuadrante.</p>
                 @else
                     <input class="form-control" id="te-mun" name="municipio" value="{{ $v('municipio') }}" {{ $esLocal ? 'readonly' : 'required' }}>
                 @endif

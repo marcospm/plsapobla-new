@@ -29,6 +29,12 @@ class MensajesGeneralesEditarTest extends E2ETestCase
 
     public function test_quien_no_lo_ha_leido_ve_la_version_nueva_y_quien_lo_leyo_no_lo_vuelve_a_ver(): void
     {
+        // Los mensajes salen de uno en uno (el más antiguo primero): se dan por leídos los de la prueba anterior.
+        foreach (DB::table('app_mensajes_generales')->pluck('id') as $anterior) {
+            foreach ([3, 4] as $agente) {
+                DB::table('app_mensajes_generales_leidos')->insertOrIgnore(['mensaje_id' => $anterior, 'policia_id' => $agente, 'leido_en' => now()]);
+            }
+        }
         $id = $this->publicar('Reunión del lunes', 'A las 9 en la sala.');
         $this->puedeVer(3, '/inicio')->assertSee('A las 9 en la sala.');
         $this->ok(3, "/mensajes-generales/{$id}/leer");

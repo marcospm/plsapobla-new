@@ -388,7 +388,7 @@ class TurnoExtraController extends Controller
         $u = $request->user();
         if ($origen === 'local') {
             if (! $this->local->puedeEliminar($u)) {
-                return redirect()->route('turnos-extra.show', $ref)->withErrors(['permiso' => 'Solo el administrador o el supervisor pueden editar turnos extra.']);
+                return redirect()->route('turnos-extra.show', $ref)->withErrors(['permiso' => 'Solo el administrador o un responsable del cuadrante pueden editar turnos extra.']);
             }
             $g = $this->local->grupo($id) ?? abort(404);
             $rango = preg_match('/^extra@(\d{2}:\d{2})-(\d{2}:\d{2})$/', $g['turno'], $m);
@@ -396,7 +396,7 @@ class TurnoExtraController extends Controller
                 'hora_inicio' => $m[1] ?? null, 'hora_fin' => $m[2] ?? null, 'plazas' => $g['plazasTotales'], 'motivo' => $g['motivo'], 'urgente' => $g['urgente'], 'limite' => $g['limite']];
         } else {
             if (! $this->mun->puedeCrear($u)) {
-                return redirect()->route('turnos-extra.show', $ref)->withErrors(['permiso' => 'Solo el administrador o el supervisor pueden editar turnos extra.']);
+                return redirect()->route('turnos-extra.show', $ref)->withErrors(['permiso' => 'Solo el administrador o un responsable del cuadrante pueden editar turnos extra.']);
             }
             $t = $this->mun->find($id) ?? abort(404);
             $d = ['municipio' => $t->municipio, 'modalidad' => 'rango', 'fecha' => substr($t->fecha_inicio, 0, 10), 'fecha_fin' => substr($t->fecha_fin, 0, 10),

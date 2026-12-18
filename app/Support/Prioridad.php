@@ -110,7 +110,10 @@ class Prioridad
             if (! self::existe($tabla)) {
                 continue;
             }
-            foreach (DB::table($tabla)->where('estado', 'aprobada')->whereBetween('fecha', [$ini, $fin])->get(['solicitante_id', 'minutos']) as $s) {
+            // Una prolongación solo suma si quien la aprobó marcó «Cuenta para horas extra».
+            $q = DB::table($tabla)->where('estado', 'aprobada')->whereBetween('fecha', [$ini, $fin])
+                ->when($k === 'prol', fn ($q) => $q->where('cuenta_para_prioridad', true));
+            foreach ($q->get(['solicitante_id', 'minutos']) as $s) {
                 $sumar((int) $s->solicitante_id, $k, self::redondear(((int) $s->minutos) / 60));
             }
         }

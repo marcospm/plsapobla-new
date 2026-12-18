@@ -46,29 +46,29 @@ class TurnoExtraService
         return $u->isAdmin() || in_array((int) $u->id, $this->reglas->turnosExtra()['creadoresIds'], true);
     }
 
-    /** Crear convocatorias: admin, supervisor, autorizados en configuración o quien tenga equipo. */
+    /** Crear convocatorias: admin, responsables del cuadrante, autorizados en configuración o quien tenga equipo. */
     public function puedeGestionar(?Policia $u): bool
     {
         if (! $u || $u->eliminado) {
             return false;
         }
-        if ($u->isAdmin() || $u->isSupervisor() || in_array((int) $u->id, $this->reglas->turnosExtra()['creadoresIds'], true)) {
+        if ($u->gestionaCuadrante() || in_array((int) $u->id, $this->reglas->turnosExtra()['creadoresIds'], true)) {
             return true;
         }
 
         return Policia::query()->where('depende_de_id', $u->id)->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))->exists();
     }
 
-    /** Asignar / desasignar a terceros: admin, supervisor o autorizados en configuración. */
+    /** Asignar / desasignar a terceros: admin, responsables del cuadrante o autorizados en configuración. */
     public function puedeAsignar(?Policia $u): bool
     {
-        return $u && ! $u->eliminado && ($u->isAdmin() || $u->isSupervisor() || in_array((int) $u->id, $this->reglas->turnosExtra()['asignadoresIds'], true));
+        return $u && ! $u->eliminado && ($u->gestionaCuadrante() || in_array((int) $u->id, $this->reglas->turnosExtra()['asignadoresIds'], true));
     }
 
-    /** Editar y eliminar convocatorias: admin o supervisor. */
+    /** Editar y eliminar convocatorias: admin o responsable del cuadrante. */
     public function puedeEliminar(?Policia $u): bool
     {
-        return $u && ! $u->eliminado && ($u->isAdmin() || $u->isSupervisor());
+        return $u && ! $u->eliminado && $u->gestionaCuadrante();
     }
 
     // ---------------------------------------------------------------- lectura
@@ -1021,7 +1021,7 @@ class TurnoExtraService
     public function eliminar(Policia $u, int $vacanteId): array
     {
         if (! $this->puedeEliminar($u)) {
-            throw new ErrorNegocio('Solo el administrador o el supervisor pueden eliminar turnos extra.');
+            throw new ErrorNegocio('Solo el administrador o un responsable del cuadrante pueden eliminar turnos extra.');
         }
         $g = ComoUsuario::autorizado($u, function () use ($vacanteId) {
             $g = $this->grupo($vacanteId, true) ?? throw new ErrorNegocio('Turno extra no encontrado.');
@@ -1044,11 +1044,11 @@ class TurnoExtraService
         return ['eliminadas' => $g['vacantes']->count(), 'desasignados' => $g['asignadas']->count()];
     }
 
-    /** Editar fecha, horario, plazas, motivo y plazo (admin / supervisor). */
+    /** Editar fecha, horario, plazas, motivo y plazo (admin / responsable del cuadrante). */
     public function actualizar(Policia $u, int $vacanteId, array $d): int
     {
         if (! $this->puedeEliminar($u)) {
-            throw new ErrorNegocio('Solo el administrador o el supervisor pueden editar turnos extra.');
+            throw new ErrorNegocio('Solo el administrador o un responsable del cuadrante pueden editar turnos extra.');
         }
         $fecha = (string) ($d['fecha'] ?? '');
         if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha)) {

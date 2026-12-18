@@ -166,19 +166,19 @@ class RolesTest extends E2ETestCase
         }
         $this->assertSame($antes, DB::table('app_vacantes')->count(), 'Alguien sin permiso ha creado un turno extra');
 
-        // Pueden crear: el autorizado, el jefe de equipo, el supervisor y el admin.
+        // Pueden crear: el autorizado, el jefe de equipo (el supervisor también, por tener agentes a su cargo) y el admin.
         foreach ([self::CREADOR_EXTRAS, self::JEFE_EQUIPO, self::SUPERVISOR, self::ADMIN] as $i => $quien) {
             $this->ok($quien, '/turnos-extra', ['motivo' => "Mercado ({$quien})", 'fecha' => $i === 0 ? $f : $this->dia(100 + 7 * $i)] + $datos);
         }
         $this->assertSame($antes + 4, DB::table('app_vacantes')->count());
 
-        // Turnos en otro municipio: solo admin y supervisor.
+        // Turnos en otro municipio: solo admin y responsables del cuadrante (el supervisor ya no).
         $fm = $this->diaLibreHolgado(self::RASO, $this->dia(40));
         $mun = ['municipio' => 'Muro', 'modalidad' => 'rango', 'fecha' => $fm, 'fecha_fin' => $fm, 'hora_inicio' => '09:00', 'hora_fin' => '14:00', 'plazas' => 1, 'motivo' => 'Feria'];
-        foreach ([self::CREADOR_EXTRAS, self::JEFE_EQUIPO, self::RASO] as $sinPermiso) {
+        foreach ([self::CREADOR_EXTRAS, self::JEFE_EQUIPO, self::RASO, self::SUPERVISOR] as $sinPermiso) {
             $this->rechazado($sinPermiso, '/turnos-extra', $mun);
         }
-        $this->ok(self::SUPERVISOR, '/turnos-extra', $mun);
+        $this->ok(self::ADMIN, '/turnos-extra', $mun);
     }
 
     public function test_06_asignar_y_eliminar_turnos_extra(): void
@@ -208,12 +208,12 @@ class RolesTest extends E2ETestCase
         $this->ok(self::ASIGNADOR_EXTRAS, "/turnos-extra/mun-{$m->id}/asignar", ['inscripcion_id' => $insc]);
         $this->assertSame('asignado', DB::table('turnos_municipales_inscripciones')->where('id', $insc)->value('estado'));
 
-        // Eliminar: solo admin y supervisor.
-        foreach ([self::ASIGNADOR_EXTRAS, self::CREADOR_EXTRAS, self::JEFE_EQUIPO] as $sinPermiso) {
+        // Eliminar: solo admin y responsables del cuadrante.
+        foreach ([self::ASIGNADOR_EXTRAS, self::CREADOR_EXTRAS, self::JEFE_EQUIPO, self::SUPERVISOR] as $sinPermiso) {
             $this->rechazado($sinPermiso, "/turnos-extra/{$ref}/eliminar");
         }
         $this->assertTrue(DB::table('app_vacantes')->where('id', $v->id)->exists());
-        $this->ok(self::SUPERVISOR, "/turnos-extra/{$ref}/eliminar");
+        $this->ok(self::ADMIN, "/turnos-extra/{$ref}/eliminar");
         $this->assertFalse(DB::table('app_vacantes')->where('id', $v->id)->exists());
     }
 
@@ -254,7 +254,8 @@ class RolesTest extends E2ETestCase
         }
         $this->assertSame(0, DB::table('ordenes_servicio')->count());
         $this->ok(self::GESTOR_ORDENES, '/ordenes-servicio', ['titulo' => 'Orden del gestor', 'fecha' => $this->dia(5), 'pdf' => $pdf()]);
-        $this->ok(self::SUPERVISOR, '/ordenes-servicio', ['titulo' => 'Orden del supervisor', 'fecha' => $this->dia(6), 'pdf' => $pdf()]);
+        $this->rechazado(self::SUPERVISOR, '/ordenes-servicio', ['titulo' => 'Orden del supervisor', 'fecha' => $this->dia(6), 'pdf' => $pdf()]);
+        $this->ok(self::ADMIN, '/ordenes-servicio', ['titulo' => 'Orden del admin', 'fecha' => $this->dia(6), 'pdf' => $pdf()]);
         $o = $this->ultimo('ordenes_servicio');
         $this->puedeVer(self::RASO, '/ordenes-servicio');
         $this->como(self::RASO)->get("/ordenes-servicio/{$o->id}/pdf")->assertOk();

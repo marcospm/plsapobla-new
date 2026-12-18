@@ -22,7 +22,7 @@
         <p class="text-muted">Solo visibles para el responsable de {{ $tipo }}.</p>
     @else
         <h1>Historial de {{ $tipo }}</h1>
-        <p class="text-muted">Visible para responsable de {{ $tipo }}, supervisores y administradores.</p>
+        <p class="text-muted">Visible para responsable de {{ $tipo }}, responsables del cuadrante y administradores.</p>
     @endif
     @unless ($hayResponsables)<p class="alert alert-warning">Todavía no hay responsable de {{ $tipo }}. El administrador lo indica en Configuraciones.</p>@endunless
 

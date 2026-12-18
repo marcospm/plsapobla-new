@@ -313,7 +313,7 @@ class HojaServicioService
 
     public function puedeEliminar(object $h, Policia $u): bool
     {
-        return $u->isAdmin() || $u->isSupervisor() || (int) $h->creado_por_id === (int) $u->id;
+        return $u->gestionaCuadrante() || (int) $h->creado_por_id === (int) $u->id;
     }
 
     public function eliminar(Policia $u, int $id): void

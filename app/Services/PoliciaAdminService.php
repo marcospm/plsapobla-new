@@ -222,7 +222,7 @@ class PoliciaAdminService
         $dependen = Policia::query()->where('depende_de_id', $id)->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))->count();
         ComoUsuario::run($u, function () use ($id) {
             DB::table('policias')->where('id', $id)->update(['eliminado' => true, 'activo' => false, 'actualizado_en' => now()]);
-            // Quien dependía de él pasa a no tener responsable directo (aprobarán admin/supervisor).
+            // Quien dependía de él pasa a no tener responsable directo (aprobarán admin/responsables del cuadrante).
             DB::table('policias')->where('depende_de_id', $id)->update(['depende_de_id' => null, 'actualizado_en' => now()]);
         });
         if ($dependen) {

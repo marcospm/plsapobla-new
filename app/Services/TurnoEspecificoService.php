@@ -38,10 +38,10 @@ class TurnoEspecificoService
         return $e ? ($e->nombre ?: $e->codigo) : '—';
     }
 
-    /** Admin, supervisor o asignadores configurados: a cualquiera. */
+    /** Admin, responsables del cuadrante o asignadores configurados: a cualquiera. */
     public function asignaACualquiera(Policia $u): bool
     {
-        return ! $u->eliminado && ($u->isAdmin() || $u->isSupervisor() || in_array((int) $u->id, $this->reglas->turnoEspecifico()['asignadoresIds'], true));
+        return ! $u->eliminado && ($u->gestionaCuadrante() || in_array((int) $u->id, $this->reglas->turnoEspecifico()['asignadoresIds'], true));
     }
 
     /** … o un responsable a su equipo. */
@@ -53,20 +53,21 @@ class TurnoEspecificoService
 
     private function esResponsable(object $s, Policia $u): bool
     {
-        if ($u->isAdmin() || $u->isSupervisor()) {
+        if ($u->gestionaCuadrante()) {
             return true;
         }
 
         return (int) Policia::whereKey($s->solicitante_id)->value('depende_de_id') === (int) $u->id;
     }
 
+    /** El suyo lo aprueba quien no depende de nadie, un administrador o un responsable del cuadrante. */
     public function puedeAprobar(object $s, Policia $u): bool
     {
         if ($s->estado !== 'pendiente_aprobacion') {
             return false;
         }
         if ((int) $s->solicitante_id === (int) $u->id) {
-            return ! Responsable::tiene($u);
+            return $u->gestionaCuadrante() || ! Responsable::tiene($u);
         }
 
         return $this->esResponsable($s, $u);

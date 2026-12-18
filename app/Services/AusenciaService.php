@@ -43,17 +43,17 @@ abstract class AusenciaService
 
     public function puedeVer(Policia $user, int $solicitanteId): bool
     {
-        if ($user->isAdmin() || $user->isSupervisor() || (int) $user->id === $solicitanteId) {
+        if ($user->gestionaCuadrante() || (int) $user->id === $solicitanteId) {
             return true;
         }
 
         return (int) Policia::whereKey($solicitanteId)->value('depende_de_id') === (int) $user->id;
     }
 
-    /** Admin, supervisor o responsable directo (también de quien es administrador). */
+    /** Admin, responsable del cuadrante o responsable directo (también de quien es administrador). */
     protected function esResponsable(object $s, Policia $user): bool
     {
-        if ($user->isAdmin() || $user->isSupervisor()) {
+        if ($user->gestionaCuadrante()) {
             return true;
         }
 
@@ -61,8 +61,8 @@ abstract class AusenciaService
     }
 
     /**
-     * Quien pide no se aprueba a sí mismo, aunque sea administrador o supervisor.
-     * La solicitud la resuelve la persona de la que depende (o, si no hay, otro mando).
+     * Un agente no se aprueba lo suyo: lo resuelve la persona de la que depende (o, si no hay, un administrador
+     * o un responsable del cuadrante). El administrador y el responsable del cuadrante sí pueden aprobar lo suyo.
      */
     protected function exigeAprobacionAjena(): bool
     {
@@ -75,8 +75,8 @@ abstract class AusenciaService
             return false;
         }
         if ($this->exigeAprobacionAjena() && (int) $s->solicitante_id === (int) $user->id) {
-            // Nadie se aprueba lo suyo, salvo quien no depende de nadie.
-            return ! Responsable::tiene($user);
+            // Lo suyo solo lo aprueba quien gestiona el cuadrante o quien no depende de nadie.
+            return $user->gestionaCuadrante() || ! Responsable::tiene($user);
         }
 
         return $this->esResponsable($s, $user);
@@ -136,10 +136,10 @@ abstract class AusenciaService
         });
     }
 
-    /** Reservado. Las solicitudes propias no se autoaprueban: las resuelve quien depende de esa persona. */
+    /** Reservado. Las solicitudes propias no se autoaprueban al enviarlas: quien gestiona el cuadrante las aprueba después. */
     protected function autoaprobar(Policia $user, int $id): ?object
     {
-        if (! $user->isAdmin() && ! $user->isSupervisor()) {
+        if (! $user->gestionaCuadrante()) {
             return null;
         }
         try {
@@ -151,6 +151,57 @@ abstract class AusenciaService
     }
 
     abstract public function aprobar(Policia $user, int $id): object;
+
+    /** Pedir en nombre de otro agente (queda aprobado al guardarlo): el administrador y los responsables del cuadrante. */
+    public static function puedePedirPorOtros(?Policia $user): bool
+    {
+        return $user !== null && $user->gestionaCuadrante();
+    }
+
+    /** Agente activo en cuyo nombre se pide (no la cuenta técnica «admin»), si quien lo pide puede hacerlo. */
+    protected function agenteEnNombreDe(Policia $autor, int $agenteId): Policia
+    {
+        if (! static::puedePedirPorOtros($autor)) {
+            throw new ErrorNegocio('Solo el administrador o un responsable del cuadrante puede pedirlo en nombre de otro agente.');
+        }
+
+        return Policia::query()->whereKey($agenteId)
+            ->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))
+            ->where(fn ($q) => $q->whereNull('activo')->orWhere('activo', true))
+            ->whereRaw("lower(coalesce(username,'')) <> 'admin'")->first()
+            ?? throw new ErrorNegocio('Agente no encontrado o inactivo.');
+    }
+
+    /**
+     * Guarda la solicitud a nombre del agente y la aprueba quien la registra, en una sola transacción: se comprueban
+     * las mismas reglas que si la pidiera él y, si alguna falla, no se guarda nada. Al agente le llega el aviso de aprobada.
+     *
+     * @param  \Closure(): array<string, mixed>  $preparar  valida y devuelve la fila a insertar
+     */
+    protected function registrarEnNombreDe(Policia $autor, Policia $agente, \Closure $preparar): object
+    {
+        $num = $agente->numero_interno ?: $agente->username;
+        try {
+            $fila = $preparar();
+        } catch (ErrorNegocio $e) {
+            throw new ErrorNegocio("Nº {$num}: ".self::enTercera($e->getMessage()));
+        }
+
+        return DB::transaction(function () use ($autor, $agente, $fila, $num) {
+            $id = $this->insertar($agente, $fila);
+            try {
+                return $this->aprobar($autor, $id);
+            } catch (ErrorNegocio $e) {
+                throw new ErrorNegocio("Nº {$num}: ".self::enTercera($e->getMessage()));
+            }
+        });
+    }
+
+    /** «No tienes turno…» → «no tiene turno…»: los mensajes de reglas, dichos del agente en cuyo nombre se pide. */
+    private static function enTercera(string $msg): string
+    {
+        return strtr($msg, ['No tienes ' => 'no tiene ', 'No te quedan ' => 'no le quedan ', 'Ya tienes ' => 'ya tiene ', 'No puedes ' => 'no se puede ']);
+    }
 
     /** Cambia la solicitud y los días del cuadrante en la misma transacción. */
     protected function resolver(Policia $user, int $id, string $accion, ?string $motivo = null, ?\Closure $despues = null): void
@@ -190,7 +241,7 @@ abstract class AusenciaService
     }
 
     /**
-     * Avisa a quien tiene que aprobar (responsable, o admin/supervisor si no hay).
+     * Avisa a quien tiene que aprobar (responsable, o admin/responsables del cuadrante si no hay).
      * Campana siempre. Los botones de Telegram solo si el webhook ya los atiende ($prefijoBoton).
      */
     protected function avisarPendiente(Policia $sol, int $id, string $campana, string $telegram, string $clave, ?string $prefijoBoton = null): void

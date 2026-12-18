@@ -22,7 +22,7 @@
 <div class="guia-caja guia-info">
     <p class="guia-caja-titulo">Bo de saber</p>
     <ul class="mb-0">
-        <li>Un AP <strong>no l'ha d'acceptar cap company</strong>: només l'ha d'aprovar un responsable (el vostre, un supervisor o un administrador).</li>
+        <li>Un AP <strong>no l'ha d'acceptar cap company</strong>: només l'ha d'aprovar un responsable (el vostre, un administrador o un responsable del quadrant).</li>
         <li>Es demana amb <strong>antelació</strong>: la pantalla us diu entre quines dates el podeu demanar (ara mateix, d'entre 24 hores i 30 dies abans del torn).</li>
         <li>A la pantalla d'AP veureu <strong>quants dies us queden</strong> aquest any.</li>
     </ul>
@@ -71,4 +71,11 @@
     <tr><td>Rechazada</td><td>No s'ha aprovat. Podeu veure el motiu a la sol·licitud.</td></tr>
     <tr><td>Cancelada</td><td>S'ha retirat.</td></tr>
 </table>
+<div class="guia-caja guia-info">
+    <p class="guia-caja-titulo">Si sou administrador o responsable del quadrant</p>
+    <ul class="mb-0">
+        <li>Al formulari podeu triar un altre <strong>agent</strong> i demanar-ho <strong>en nom seu</strong>: es comproven les mateixes regles que si ho demanàs ell, queda <strong>aprovat i aplicat</strong> en guardar-ho i li arriba un avís.</li>
+        <li>Les vostres pròpies sol·licituds queden pendents i les podeu <strong>aprovar vosaltres mateixos</strong> quan vulgueu.</li>
+    </ul>
+</div>
 @endsection

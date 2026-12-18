@@ -108,8 +108,10 @@ class ReporteService
         }
         $q = DB::table('app_solicitudes_prolongacion')->where('estado', 'aprobada')->when($desde, fn ($q) => $q->where('fecha', '>=', $desde))->when($hasta, fn ($q) => $q->where('fecha', '<=', $hasta))->orderByDesc('fecha')->orderByDesc('id');
 
+        // cuentaExtra: si quien la aprobó marcó «Cuenta para horas extra» (solo esas suman en la prioridad).
         return $q->get()->map(fn ($s) => ['id' => 'P'.$s->id, 'lugar' => 'Prolongación', 'detalle' => trim((string) $s->motivo),
-            'fecha' => Fechas::corta($s->fecha), 'horario' => CuadranteMensual::labelTurno($s->turno), 'horas' => Prioridad::redondear(((int) $s->minutos) / 60), 'agentes' => [(int) $s->solicitante_id]])->all();
+            'fecha' => Fechas::corta($s->fecha), 'horario' => CuadranteMensual::labelTurno($s->turno), 'horas' => Prioridad::redondear(((int) $s->minutos) / 60), 'agentes' => [(int) $s->solicitante_id],
+            'cuentaExtra' => self::bool($s->cuenta_para_prioridad ?? false)])->all();
     }
 
     private function especificos(?string $desde, ?string $hasta): array

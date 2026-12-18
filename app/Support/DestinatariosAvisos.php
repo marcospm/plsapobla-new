@@ -60,7 +60,8 @@ class DestinatariosAvisos
 
     /**
      * Quienes pueden aprobar por su rol o responsabilidad en ese apartado (activos):
-     * administradores, supervisores, quien tiene agentes a su cargo y, en cambios de turno, los responsables del cuadrante.
+     * administradores, responsables del cuadrante, quien tiene agentes a su cargo y, en cambios de turno, los supervisores
+     * (el supervisor solo aprueba cambios de turno).
      *
      * @return Collection<int, array{policia: Policia, motivo: string}>
      */
@@ -74,8 +75,8 @@ class DestinatariosAvisos
             ->map(function (Policia $p) use ($apartado, $conAgentes, $ajustadores) {
                 $motivos = array_filter([
                     $p->isAdmin() ? 'Administrador' : null,
-                    $p->isSupervisor() ? 'Supervisor' : null,
-                    $apartado === 'cambios' && in_array((int) $p->id, $ajustadores, true) ? 'Responsable del cuadrante' : null,
+                    $apartado === 'cambios' && $p->isSupervisor() ? 'Supervisor' : null,
+                    in_array((int) $p->id, $ajustadores, true) ? 'Responsable del cuadrante' : null,
                     in_array((int) $p->id, $conAgentes, true) ? 'Responsable de agentes' : null,
                 ]);
 

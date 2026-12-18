@@ -204,7 +204,7 @@ class InformeFdsService
 
     public function puedeEliminar(object $i, Policia $u): bool
     {
-        return $u->isAdmin() || $u->isSupervisor() || (int) $i->creado_por_id === (int) $u->id;
+        return $u->gestionaCuadrante() || (int) $i->creado_por_id === (int) $u->id;
     }
 
     /** Quien lo hizo (lo creó o figura como redactor), o un mando, avisa de que está listo. */

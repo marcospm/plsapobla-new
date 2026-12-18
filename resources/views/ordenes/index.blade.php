@@ -7,7 +7,7 @@
     <div class="d-flex justify-content-between mb-4 page-actions">
         <div>
             <h1>Órdenes de servicio</h1>
-            <p class="text-muted">PDF colgados por admin, supervisor o usuarios autorizados en Configuraciones. Todos pueden consultarlos.</p>
+            <p class="text-muted">PDF colgados por admin, responsables del cuadrante o usuarios autorizados en Configuraciones. Todos pueden consultarlos.</p>
         </div>
         <div class="d-flex gap-2">
             @if ($gestiona)<button type="button" class="btn btn-gestion" title="Solo administración y mandos" onclick="var d=document.getElementById('os-nueva');d.hidden=!d.hidden;if(!d.hidden)d.querySelector('input').focus()">Colgar PDF</button>@endif

@@ -10,7 +10,13 @@
     @if ($s && $s->estado === 'aprobada')
         <p class="alert alert-info" id="aviso-aprobada">Esta baja ya está aprobada y aplicada en el cuadrante. Al guardar se vuelve a aplicar con las fechas nuevas: los días que salgan vuelven a ser de trabajo y se avisa al agente.</p>
     @elseif (($cfg['flujoAprobacion'] ?? false) && (! $s || (int) $s->solicitante_id === (int) auth()->id()))
-        <p class="text-muted">Queda pendiente hasta que la apruebe tu responsable, un supervisor o un administrador. No hace falta que la acepte un compañero, y tú no puedes aprobar la tuya.</p>
+        @if (! \App\Support\Responsable::tiene(auth()->user()))
+            <p class="text-muted">Como no dependes de nadie, queda aprobada al enviarla. No hace falta que la acepte un compañero.</p>
+        @elseif (auth()->user()->gestionaCuadrante())
+            <p class="text-muted" id="aviso-aprobar-propia">Como administrador o responsable del cuadrante, la tuya queda pendiente y la puedes aprobar tú mismo desde la solicitud. No hace falta que la acepte un compañero.</p>
+        @else
+            <p class="text-muted">Queda pendiente hasta que la apruebe tu responsable, un administrador o un responsable del cuadrante. No hace falta que la acepte un compañero, y tú no puedes aprobar la tuya.</p>
+        @endif
     @endif
     @if (! $s && ! empty($cfg['plazo']))
         <p class="alert alert-info" id="aviso-plazo">{!! $cfg['plazo'] !!}</p>
@@ -35,7 +41,7 @@
             @endif
             @if ($variosPeriodos)
                 <p class="form-help" style="margin-top:0">{{ $cfg['variosPeriodos'] }}</p>
-                @include('partials.periodos-vacaciones', ['hoy' => $hoy, 'agente' => null, 'inicial' => $fechaInicial ?? ''])
+                @include('partials.periodos-vacaciones', ['hoy' => $hoy, 'agente' => ! empty($agentes) ? 'f-agente' : null, 'inicial' => $fechaInicial ?? ''])
             @elseif ($rango)
                 <div class="form-group">
                     <label class="form-label" for="f-inicio">Fecha de inicio</label>
@@ -128,6 +134,9 @@
     }
     var fecha = document.getElementById('f-fecha'), sel = document.getElementById('f-turno');
     var hint = document.getElementById('f-turno-hint'), dia = document.getElementById('f-fecha-dia');
+    // Los accesos rápidos «tus días con turno» son tuyos: con otro agente elegido se esconden.
+    var misDias = fecha.parentNode.querySelector('.dias-turno');
+    if (agente) agente.addEventListener('change', function () { if (misDias) misDias.hidden = !!agente.value; cargar(); });
     function cargar() {
         if (!fecha.value) return;
         pedir(fecha.value, null, function (info) {

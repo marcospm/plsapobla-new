@@ -11,6 +11,7 @@
         <li>Saber què ha de fer el company per acceptar-lo.</li>
         <li>Saber qui l'aprova i quan surt al quadrant.</li>
         <li>Saber en quin estat està la vostra sol·licitud.</li>
+        <li>Si sou administrador o responsable del quadrant: fer un canvi a mà entre dos agents.</li>
     </ul>
 </div>
 <div class="guia-caja guia-nota">
@@ -106,6 +107,19 @@
     <p class="guia-caja-titulo">Si sou responsable del quadrant</p>
     <p>Si el canvi és vostre (l'heu demanat vosaltres o us l'han demanat a vosaltres), primer l'<strong>acceptau com a agent</strong> i després el podeu <strong>aprovar com a mando</strong> amb <strong>Aprobar y aplicar</strong>. No cal esperar ningú més.</p>
 </div>
+
+<h2 class="guia-part">Part 4 · Canvi a mà entre dos agents (administrador i responsable del quadrant)</h2>
+
+<x-guia-paso numero="11" titulo="Toqueu «Cambio manual entre dos agentes»" img="c13-manual.png" alt="Formulari del canvi manual entre dos agents">
+    <p>L'administrador i els responsables del quadrant tenen aquest botó a <strong>Cambios de turno</strong>, al costat de <strong>Nuevo cambio</strong>.</p>
+    <p>Triau el <strong>Primer agente</strong> i el <strong>Segundo agente</strong>, i de cadascun el dia i el torn que cedeix. Si voleu, escriviu un motiu.</p>
+    <p>Toqueu <strong>Revisar el cambio</strong>. L'app comprova les <strong>mateixes regles</strong> que si ho demanassin ells (antelació, descans, jornada, mínims de plantilla, absències…): si alguna no es compleix, us ho diu i no el deixa fer.</p>
+</x-guia-paso>
+
+<x-guia-paso numero="12" titulo="Confirmau-lo" img="c14-confirmar-manual.png" alt="Pantalla per confirmar el canvi manual">
+    <p>Surt la pantalla <strong>¿Confirmas este cambio de turno?</strong> amb el que farà cadascú. Encara no s'ha guardat res.</p>
+    <p>Toqueu <strong>Confirmar el cambio</strong>: queda <strong>aprovat i aplicat al quadrant</strong> al moment i els dos agents reben un avís. Amb <strong>Volver y corregir</strong> tornau al formulari.</p>
+</x-guia-paso>
 
 <h2 class="guia-part">Els estats d'un canvi</h2>
 <table class="guia-estados">

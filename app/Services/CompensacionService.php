@@ -85,6 +85,41 @@ class CompensacionService extends AusenciaService
 
     public function crear(Policia $user, string $fecha, string $turno, string $motivo): object
     {
+        $id = $this->insertar($user, $this->validarNueva($user, $fecha, $turno, $motivo));
+        $s = $this->find($id);
+        $num = $user->numero_interno ?: $user->username;
+        $this->avisarPendiente(
+            $user,
+            $id,
+            "Nº {$num} pide un día de compensación el ".Fechas::corta($s->fecha).' ('.CuadranteMensual::labelTurno($s->turno).').',
+            $this->avisos->texto('compensacion.pendiente', $this->datosTelegram($s)),
+            'compensacion',
+        );
+
+        return $this->find($id);
+    }
+
+    /**
+     * El administrador o un responsable del cuadrante pide un día de compensación en nombre de otro agente: mismas
+     * reglas que si lo pidiera él, y queda aprobado y aplicado al guardarlo. El suyo propio va como cualquier solicitud.
+     */
+    public function crearEnNombreDe(Policia $autor, int $agenteId, string $fecha, string $turno, string $motivo): object
+    {
+        $agente = $this->agenteEnNombreDe($autor, $agenteId);
+        if ((int) $agente->id === (int) $autor->id) {
+            return $this->crear($autor, $fecha, $turno, $motivo);
+        }
+
+        return $this->registrarEnNombreDe($autor, $agente, fn () => $this->validarNueva($agente, $fecha, $turno, $motivo));
+    }
+
+    /**
+     * Reglas para pedir un día de compensación. Devuelve la fila a guardar.
+     *
+     * @return array{fecha: string, turno: string, motivo: string}
+     */
+    private function validarNueva(Policia $user, string $fecha, string $turno, string $motivo): array
+    {
         $turno = (string) CuadranteMensual::normalizar($turno);
         if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha) || ! $turno || $turno === 'libre') {
             throw new ErrorNegocio('Indica un día y turno de trabajo válidos.');
@@ -100,18 +135,7 @@ class CompensacionService extends AusenciaService
         $this->assertMinimoTrasConcesion($fecha, $turno, (int) $user->id);
         $this->ausencias->assertSinConflictos('compensacion', (int) $user->id, $fecha);
 
-        $id = $this->insertar($user, ['fecha' => $fecha, 'turno' => $turno, 'motivo' => trim($motivo)]);
-        $s = $this->find($id);
-        $num = $user->numero_interno ?: $user->username;
-        $this->avisarPendiente(
-            $user,
-            $id,
-            "Nº {$num} pide un día de compensación el ".Fechas::corta($s->fecha).' ('.CuadranteMensual::labelTurno($s->turno).').',
-            $this->avisos->texto('compensacion.pendiente', $this->datosTelegram($s)),
-            'compensacion',
-        );
-
-        return $this->find($id);
+        return ['fecha' => $fecha, 'turno' => $turno, 'motivo' => trim($motivo)];
     }
 
     public function aprobar(Policia $user, int $id): object

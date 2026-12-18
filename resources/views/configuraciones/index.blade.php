@@ -266,10 +266,10 @@
                                 {!! $campo('turnosExtra.minMinutosRango', 'te-min-rango', 'Duración mínima de un turno por horas (minutos)', 'Por defecto: 30 min.') !!}
                             </div>
                             <p class="cfg-subtitulo">Quién puede crearlos</p>
-                            <p class="form-help">Además de admin, supervisor y responsables de equipo.</p>
+                            <p class="form-help">Además de admin, responsables del cuadrante y responsables de equipo.</p>
                             @include('configuraciones._personas', ['ruta' => 'turnosExtra.creadoresIds', 'label' => 'Pueden crear turnos extra', 'lista' => $agentes, 'extra' => null])
                             <p class="cfg-subtitulo">Quién puede asignar y desasignar personas</p>
-                            <p class="form-help">Además de admin y supervisor.</p>
+                            <p class="form-help">Además de admin y responsables del cuadrante.</p>
                             @include('configuraciones._personas', ['ruta' => 'turnosExtra.asignadoresIds', 'label' => 'Pueden asignar personas', 'lista' => $agentes, 'extra' => null])
                         </div>
                     </div>
@@ -281,7 +281,7 @@
                                 {!! $campo('turnoEspecifico.maxHorasPlazoSolicitud', 'tesp-plazo', 'Plazo para reportar (horas tras fin de turno)', 'Por defecto: 6 h. Horas que tiene el agente tras terminar su turno para reportar horas de especialidad.') !!}
                             </div>
                             <p class="cfg-subtitulo">Quién puede asignarlos a cualquiera</p>
-                            <p class="form-help">Además de admin, supervisor y responsables de equipo.</p>
+                            <p class="form-help">Además de admin, responsables del cuadrante y responsables de equipo.</p>
                             @include('configuraciones._personas', ['ruta' => 'turnoEspecifico.asignadoresIds', 'label' => 'Pueden asignar turnos específicos', 'lista' => $agentes, 'extra' => null])
                         </div>
                     </div>
@@ -323,7 +323,7 @@
                     <div class="card cfg-card" data-cfg-card>
                         <div class="card-body">
                             <h3 class="cfg-card-titulo">Órdenes de servicio (PDF)</h3>
-                            <p class="form-help">Además de admin y supervisor, quién puede colgar y eliminar órdenes. Todo el plantel puede consultarlas.</p>
+                            <p class="form-help">Además de admin y responsables del cuadrante, quién puede colgar y eliminar órdenes. Todo el plantel puede consultarlas.</p>
                             @include('configuraciones._personas', ['ruta' => 'ordenesServicio.gestoresIds', 'label' => 'Gestionan órdenes de servicio', 'lista' => $agentes, 'extra' => null])
                         </div>
                     </div>

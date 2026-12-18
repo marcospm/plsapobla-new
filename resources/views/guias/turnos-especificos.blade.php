@@ -37,7 +37,7 @@
 </x-guia-paso>
 
 <x-guia-paso numero="4" titulo="Queda «Pendiente de aprobación»" img="x04-pendiente.png" movil alt="Hores d'especialitat pendents d'aprovació">
-    <p>El vostre responsable rep un avís i les aprova o les rebutja. Mentre estan pendents, les podeu retirar amb <strong>Eliminar solicitud</strong>.</p>
+    <p>El vostre responsable (o un administrador o un responsable del quadrant) rep un avís i les aprova o les rebutja. Mentre estan pendents, les podeu retirar amb <strong>Eliminar solicitud</strong>.</p>
     <p>Les hores aprovades compten a la <strong>Prioridad horas extra</strong> (si el responsable no indica el contrari) i surten als <strong>Reportes</strong>.</p>
 </x-guia-paso>
 
@@ -48,4 +48,12 @@
     <tr><td>Rechazada</td><td>No s'han aprovat. El motiu surt a la sol·licitud.</td></tr>
     <tr><td>Cancelada</td><td>S'han retirat.</td></tr>
 </table>
+
+<div class="guia-caja guia-info">
+    <p class="guia-caja-titulo">Si sou administrador o responsable del quadrant</p>
+    <ul class="mb-0">
+        <li>A <strong>Turnos/horas especiales</strong> teniu el botó <strong>Asignar</strong>: triau l'<strong>Agente</strong> (qualsevol amb especialitat) i registrau les hores en nom seu. Queden aprovades en guardar-les i li arriba un avís.</li>
+        <li>Les vostres pròpies hores queden pendents i les podeu <strong>aprovar vosaltres mateixos</strong>.</li>
+    </ul>
+</div>
 @endsection

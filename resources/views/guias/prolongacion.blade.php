@@ -42,16 +42,18 @@
 </x-guia-paso>
 
 <x-guia-paso numero="4" titulo="Queda «Pendiente de aprobación»" img="p04-pendiente.png" movil alt="Prolongació pendent d'aprovació">
-    <p>El vostre responsable rep un avís i l'aprova o la rebutja. Vosaltres no podeu aprovar la vostra.</p>
+    <p>El vostre responsable rep un avís i l'aprova o la rebutja. Vosaltres no podeu aprovar la vostra (l'administrador i els responsables del quadrant sí que poden aprovar la seva).</p>
+    <p>En aprovar-la, qui l'aprova marca la casella <strong>Cuenta para horas extra</strong> si ha de comptar per a les hores extra. <strong>Per defecte no hi compta.</strong> A la prolongació aprovada surt si compta o no.</p>
     <p>Mentre està pendent, la podeu retirar amb <strong>Eliminar solicitud</strong>.</p>
 </x-guia-paso>
 
 <div class="guia-caja guia-info">
     <p class="guia-caja-titulo">Per a què serveix</p>
     <ul class="mb-0">
-        <li>Les prolongacions aprovades compten com a <strong>hores de cobertura</strong> a la <strong>Prioridad horas extra</strong> (si el responsable no indica el contrari en aprovar-la).</li>
+        <li>Les prolongacions aprovades <strong>només</strong> compten com a <strong>hores de cobertura</strong> a la <strong>Prioridad horas extra</strong> si qui l'aprova ha marcat <strong>Cuenta para horas extra</strong>.</li>
         <li>També surten als <strong>Reportes</strong>.</li>
         <li>Un responsable també pot posar-vos una prolongació directament. En aquest cas rebeu un avís.</li>
+        <li>Si sou administrador o responsable del quadrant, a <strong>Prolongación</strong> teniu el botó <strong>Asignar</strong>: triau l'<strong>Agente</strong> i la registrau en nom seu (de qualsevol agent). Queda aprovada en guardar-la i li arriba un avís.</li>
     </ul>
 </div>
 

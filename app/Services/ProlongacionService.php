@@ -17,9 +17,9 @@ use DateTimeImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Prolongación de jornada. Quien la comunica la deja pendiente (también un administrador);
- * la aprueba la persona de la que depende. El mando o el responsable puede asignarla ya aprobada.
- * Cuenta para la prioridad de horas extra.
+ * Prolongación de jornada. Quien la comunica la deja pendiente; la aprueba la persona de la que depende,
+ * un administrador o un responsable del cuadrante (estos dos, también la suya). Ellos o el jefe de equipo
+ * pueden asignarla ya aprobada. Por defecto no cuenta para las horas extra: lo marca quien la aprueba.
  */
 class ProlongacionService
 {
@@ -175,16 +175,16 @@ class ProlongacionService
         }
     }
 
-    /** Admin, supervisor o responsable de algún agente. */
+    /** Admin, responsable del cuadrante o jefe de equipo (responsable de algún agente). */
     public function puedeAsignar(Policia $u): bool
     {
-        return $u->isAdmin() || $u->isSupervisor()
+        return $u->gestionaCuadrante()
             || Policia::query()->where('depende_de_id', $u->id)->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))->exists();
     }
 
     private function esResponsable(object $s, Policia $u): bool
     {
-        if ($u->isAdmin() || $u->isSupervisor()) {
+        if ($u->gestionaCuadrante()) {
             return true;
         }
 
@@ -196,13 +196,14 @@ class ProlongacionService
         return true; // como en la app original: todo el plantel puede consultarlas
     }
 
+    /** La suya la aprueba quien no depende de nadie, un administrador o un responsable del cuadrante. */
     public function puedeAprobar(object $s, Policia $u): bool
     {
         if ($s->estado !== 'pendiente_aprobacion') {
             return false;
         }
         if ((int) $s->solicitante_id === (int) $u->id) {
-            return ! Responsable::tiene($u);
+            return $u->gestionaCuadrante() || ! Responsable::tiene($u);
         }
 
         return $this->esResponsable($s, $u);
@@ -241,7 +242,7 @@ class ProlongacionService
 
         $id = ComoUsuario::run($u, fn () => $this->insertar([
             'solicitante_id' => $u->id, 'creado_por_id' => $u->id, 'fecha' => $f, 'turno' => $turno, 'minutos' => $minutos,
-            'motivo' => $motivo, 'cuenta_para_prioridad' => true, 'origen' => 'solicitud', 'estado' => 'pendiente_aprobacion',
+            'motivo' => $motivo, 'cuenta_para_prioridad' => false, 'origen' => 'solicitud', 'estado' => 'pendiente_aprobacion',
         ]));
 
         $s = $this->find($id);
@@ -281,8 +282,11 @@ class ProlongacionService
         return $s;
     }
 
-    /** Mando o responsable asigna directamente (queda aprobada). */
-    public function asignar(Policia $u, int $pid, string $f, string $turno, mixed $horas, mixed $min, string $motivo): object
+    /**
+     * Admin, responsable del cuadrante o jefe de equipo la asigna directamente (queda aprobada).
+     * $cuentaHorasExtra: si suma para la prioridad de horas extra (por defecto, no).
+     */
+    public function asignar(Policia $u, int $pid, string $f, string $turno, mixed $horas, mixed $min, string $motivo, bool $cuentaHorasExtra = false): object
     {
         if (! $this->puedeAsignar($u)) {
             throw new ErrorNegocio('No tienes permiso para asignar prolongaciones de jornada.');
@@ -291,7 +295,7 @@ class ProlongacionService
         if (! $p || $p->eliminado || ! $p->activo) {
             throw new ErrorNegocio('Agente no encontrado o inactivo.');
         }
-        if (! $u->isAdmin() && ! $u->isSupervisor() && (int) $p->depende_de_id !== (int) $u->id) {
+        if (! $u->gestionaCuadrante() && (int) $p->depende_de_id !== (int) $u->id) {
             throw new ErrorNegocio('Solo puedes asignar prolongaciones a tu equipo.');
         }
         if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $f)) {
@@ -306,7 +310,7 @@ class ProlongacionService
         // Permiso comprobado arriba (también el responsable de equipo, que RLS no contempla).
         $id = ComoUsuario::autorizado($u, fn () => $this->insertar([
             'solicitante_id' => $pid, 'creado_por_id' => $u->id, 'fecha' => $f, 'turno' => $turno, 'minutos' => $minutos,
-            'motivo' => $motivo, 'cuenta_para_prioridad' => true, 'origen' => 'asignacion', 'estado' => 'aprobada',
+            'motivo' => $motivo, 'cuenta_para_prioridad' => $cuentaHorasExtra, 'origen' => 'asignacion', 'estado' => 'aprobada',
             'aprobada_en' => now(), 'aprobada_por_id' => $u->id, 'aplicada_en' => now(),
         ]));
         $this->avisos->campana($pid, 'info', 'Se te ha asignado una prolongación de jornada de '.self::duracion($minutos).' el '.Fechas::corta($f).'.', "/prolongacion/{$id}", 'prolongacion');
@@ -324,7 +328,8 @@ class ProlongacionService
         return $id;
     }
 
-    public function aprobar(Policia $u, int $id): object
+    /** $cuentaHorasExtra: quien aprueba decide si suma para la prioridad de horas extra (por defecto, no). */
+    public function aprobar(Policia $u, int $id, bool $cuentaHorasExtra = false): object
     {
         $s = $this->find($id) ?? throw new ErrorNegocio('Solicitud no encontrada.');
         if ($s->estado !== 'pendiente_aprobacion') {
@@ -335,7 +340,7 @@ class ProlongacionService
         }
         $this->assertSinDuplicado((int) $s->solicitante_id, substr($s->fecha, 0, 10), CuadranteMensual::normalizar($s->turno), $id);
         $this->actualizar($u, $id, 'pendiente_aprobacion', [
-            'estado' => 'aprobada', 'aprobada_en' => now(), 'aprobada_por_id' => $u->id, 'aplicada_en' => now(), 'cuenta_para_prioridad' => true,
+            'estado' => 'aprobada', 'aprobada_en' => now(), 'aprobada_por_id' => $u->id, 'aplicada_en' => now(), 'cuenta_para_prioridad' => $cuentaHorasExtra,
         ]);
         $s = $this->find($id);
         $this->avisos->campana((int) $s->solicitante_id, 'success', 'Tu prolongación de jornada del '.Fechas::corta($s->fecha).' ('.self::duracion((int) $s->minutos).') ha sido aprobada.', "/prolongacion/{$id}", 'prolongacion');
@@ -390,7 +395,8 @@ class ProlongacionService
         return $s;
     }
 
-    public function editar(Policia $u, int $id, string $f, string $turno, mixed $horas, mixed $min, string $motivo): object
+    /** $cuentaHorasExtra null: lo deja como estaba. */
+    public function editar(Policia $u, int $id, string $f, string $turno, mixed $horas, mixed $min, string $motivo, ?bool $cuentaHorasExtra = null): object
     {
         $s = $this->find($id) ?? throw new ErrorNegocio('Solicitud no encontrada.');
         if (! $this->puedeEditar($s, $u)) {
@@ -404,7 +410,8 @@ class ProlongacionService
         $motivo = self::motivo($motivo);
         $this->assertMax16((int) $s->solicitante_id, $f, $turno, $minutos);
         $this->assertSinDuplicado((int) $s->solicitante_id, $f, $turno, $id);
-        $this->actualizar($u, $id, 'aprobada', ['fecha' => $f, 'turno' => $turno, 'minutos' => $minutos, 'motivo' => $motivo, 'cuenta_para_prioridad' => true]);
+        $this->actualizar($u, $id, 'aprobada', ['fecha' => $f, 'turno' => $turno, 'minutos' => $minutos, 'motivo' => $motivo,
+            'cuenta_para_prioridad' => $cuentaHorasExtra ?? (bool) $s->cuenta_para_prioridad]);
         $s = $this->find($id);
         $this->avisos->campana((int) $s->solicitante_id, 'info', 'Han actualizado tu prolongación del '.Fechas::corta($f).' ('.self::duracion($minutos).').', "/prolongacion/{$id}", 'prolongacion');
 

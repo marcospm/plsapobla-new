@@ -22,7 +22,7 @@ class OrdenServicioController extends Controller
 
     private static function puedeGestionar(Policia $u, AppState $s): bool
     {
-        return $u->isAdmin() || $u->isSupervisor() || in_array((int) $u->id, array_map('intval', (array) ($s->rules()['ordenesServicio']['gestoresIds'] ?? [])), true);
+        return $u->gestionaCuadrante() || in_array((int) $u->id, array_map('intval', (array) ($s->rules()['ordenesServicio']['gestoresIds'] ?? [])), true);
     }
 
     /** Enlace para abrir el PDF (hay que haber iniciado sesión). */

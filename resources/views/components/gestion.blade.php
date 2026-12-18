@@ -1,5 +1,5 @@
 {{--
-    Acciones de gestión (administrador, supervisor, responsables): recuadro morado con escudo,
+    Acciones de gestión (administrador, responsables del cuadrante, responsables): recuadro morado con escudo,
     el mismo color que «Administración» en Inicio, para no confundirlas con las del agente.
     Si no hay ningún botón dentro, no se pinta nada.
 --}}

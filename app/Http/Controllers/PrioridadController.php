@@ -107,7 +107,9 @@ class PrioridadController extends Controller
             if (! Schema::hasTable($tabla)) {
                 continue;
             }
-            foreach (DB::table($tabla)->where('solicitante_id', $id)->where('estado', 'aprobada')->whereBetween('fecha', [$ini, $fin])->get() as $s) {
+            // Solo las prolongaciones marcadas como «Cuenta para horas extra» (las demás no suman).
+            foreach (DB::table($tabla)->where('solicitante_id', $id)->where('estado', 'aprobada')->whereBetween('fecha', [$ini, $fin])
+                ->when($tipo === 'prolongacion', fn ($q) => $q->where('cuenta_para_prioridad', true))->get() as $s) {
                 $filas->push(['tipo' => $tipo, 'fecha' => substr($s->fecha, 0, 10), 'fechaFin' => substr($s->fecha, 0, 10),
                     'lugar' => $tipo === 'especifico' ? ($esp[$s->especialidad_id] ?? 'Específico') : 'Sa Pobla', 'horario' => isset($s->turno) && $s->turno ? $CM::labelTurno($s->turno) : '—',
                     'detalle' => (string) $s->motivo, 'duracion' => ProlongacionService::duracion((int) $s->minutos), 'url' => route($ruta, $s->id)]);

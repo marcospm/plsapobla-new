@@ -36,6 +36,7 @@ class ApController extends AusenciaController
             'aprobada' => 'AP aprobada y aplicada.', 'confirmarAprobar' => '¿Aprobar esta solicitud de AP? Se aplicará en el cuadrante.',
             'confirmarCancelarAprobada' => '¿Cancelar la AP aprobada? Se restaurará el día a trabajo.',
             'varios' => 'tienes varios turnos; elige cuál solicitas como AP.',
+            'eligeAgente' => 'Si eliges a otro agente, el AP queda aprobado y aplicado al guardarlo (con las mismas reglas que si lo pidiera él) y se le avisa.',
         ];
     }
 
@@ -61,8 +62,14 @@ class ApController extends AusenciaController
         return $txt;
     }
 
+    /** Con policia_id de otro agente, en su nombre (lo comprueba el servicio: admin o responsable del cuadrante). */
     protected function crear(Policia $user, array $data): object
     {
+        $agenteId = (int) ($data['policia_id'] ?? 0);
+        if ($agenteId > 0 && $agenteId !== (int) $user->id) {
+            return $this->ap->crearEnNombreDe($user, $agenteId, $data['fecha'], $data['turno'], $data['motivo']);
+        }
+
         return $this->ap->crear($user, $data['fecha'], $data['turno'], $data['motivo']);
     }
 }

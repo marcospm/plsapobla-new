@@ -12,7 +12,7 @@ use Illuminate\View\View;
 
 /**
  * Mensajes generales: el administrador escribe un aviso para toda la plantilla y cada agente lo ve al entrar
- * (arriba de cualquier pantalla) hasta que lo marca como leído.
+ * (en una ventana que tapa cualquier pantalla) hasta que pulsa «Leído». Si tiene varios, salen de uno en uno.
  */
 class MensajeGeneralController extends Controller
 {
@@ -89,8 +89,9 @@ class MensajeGeneralController extends Controller
     }
 
     /**
-     * Mensajes activos que el agente aún no ha leído (los más antiguos primero).
-     * Mientras el admin actúa como otro agente no se enseñan, para no marcarlos en su nombre.
+     * Mensajes activos que el agente aún no ha leído (los más antiguos primero). También le salen a quien lo
+     * escribió, hasta que lo marca como leído. Mientras el admin actúa como otro agente no se enseñan, para no
+     * marcarlos en su nombre.
      *
      * @return Collection<int, object>
      */
@@ -101,7 +102,6 @@ class MensajeGeneralController extends Controller
         }
         try {
             return DB::table('app_mensajes_generales as m')->where('m.activo', true)
-                ->where(fn ($q) => $q->whereNull('m.autor_id')->orWhere('m.autor_id', '<>', $u->id))
                 ->whereNotExists(fn ($q) => $q->from('app_mensajes_generales_leidos as l')->whereColumn('l.mensaje_id', 'm.id')->where('l.policia_id', $u->id))
                 ->orderBy('m.created_at')->orderBy('m.id')->get(['m.id', 'm.titulo', 'm.texto', 'm.created_at', 'm.editado_en']);
         } catch (\Throwable) {

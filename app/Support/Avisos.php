@@ -318,7 +318,7 @@ class Avisos
 
     /**
      * A quién avisar de algo "pendiente de aprobación": el responsable directo;
-     * si no tiene, admins y supervisores. (listAprobadoresTelegram)
+     * si no tiene, administradores y responsables del cuadrante. (listAprobadoresTelegram)
      *
      * @return Policia[]
      */
@@ -332,7 +332,7 @@ class Avisos
         }
 
         return Policia::query()->get()
-            ->filter(fn (Policia $p) => $activo($p) && (int) $p->id !== $solicitanteId && ($p->isAdmin() || $p->isSupervisor()))
+            ->filter(fn (Policia $p) => $activo($p) && (int) $p->id !== $solicitanteId && $p->gestionaCuadrante())
             ->values()
             ->all();
     }

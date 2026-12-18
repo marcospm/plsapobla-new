@@ -24,7 +24,7 @@
 <div class="guia-caja guia-info">
     <p class="guia-caja-titulo">Bo de saber</p>
     <ul class="mb-0">
-        <li>Les ordres les pugen l'administrador, els supervisors i les persones autoritzades a Configuraciones.</li>
+        <li>Les ordres les pugen l'administrador, els responsables del quadrant i les persones autoritzades a Configuraciones.</li>
         <li>Quan se'n puja una de nova, rebeu un avís a la campana (i per Telegram, si el teniu configurat).</li>
         <li>Les ordres també es poden triar al full de servei, a <strong>Órdenes de servicio ejecutadas</strong>.</li>
     </ul>

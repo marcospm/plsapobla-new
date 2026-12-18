@@ -12,7 +12,7 @@
 <div class="container">
     <h1>{{ $titulo }}</h1>
     @if ($modo === 'nueva')
-        <p class="text-muted">Se comunica cuando el turno ya se ha hecho, dentro de las {{ app(\App\Support\Reglas::class)->prolongacion()['maxHorasPlazoSolicitud'] }} horas siguientes a su fin (la cifra se cambia en Configuraciones). Queda pendiente hasta que la apruebe tu responsable. Tú no puedes aprobar la tuya.</p>
+        <p class="text-muted">Se comunica cuando el turno ya se ha hecho, dentro de las {{ app(\App\Support\Reglas::class)->prolongacion()['maxHorasPlazoSolicitud'] }} horas siguientes a su fin (la cifra se cambia en Configuraciones). Queda pendiente hasta que la apruebe tu responsable, un administrador o un responsable del cuadrante, que decide si cuenta para las horas extra (por defecto, no).</p>
         <div class="alert alert-info" id="aviso-plazo">
             @forelse ($enPlazo as $p)
                 @if ($loop->first)<strong>Aún estás a tiempo de comunicarla para:</strong><ul style="margin:0.25rem 0 0">@endif
@@ -33,6 +33,7 @@
                         <option value="">— Elige agente —</option>
                         @foreach ($agentes as $a)<option value="{{ $a->id }}" @selected(old('policia_id') == $a->id)>Nº {{ $a->numero_interno }}{{ $a->nombre ? ' · '.$a->nombre : '' }}</option>@endforeach
                     </select>
+                    <p class="form-help" id="p-agente-ayuda">Se registra en nombre del agente: queda aprobada al guardarla y se le avisa. El administrador y los responsables del cuadrante pueden elegir a cualquier agente; un jefe de equipo, solo a los suyos.</p>
                 </div>
             @endif
             <div class="form-group">
@@ -61,6 +62,13 @@
                 <label class="form-label" for="p-motivo">Motivo</label>
                 <textarea class="form-control" id="p-motivo" name="motivo" rows="2" required minlength="5">{{ old('motivo', $s->motivo ?? '') }}</textarea>
             </div>
+            @if ($modo !== 'nueva')
+                <div class="form-group">
+                    <input type="hidden" name="cuenta_para_prioridad" value="0">
+                    <label class="d-flex gap-2" style="align-items:center"><input type="checkbox" name="cuenta_para_prioridad" value="1" id="p-cuenta" @checked(old('cuenta_para_prioridad', $s ? (int) $s->cuenta_para_prioridad : 0) == 1)> Cuenta para horas extra</label>
+                    <p class="form-help">Por defecto no cuenta. Márcalo solo si esta prolongación debe sumar en la prioridad de horas extra.</p>
+                </div>
+            @endif
             <div class="form-actions">
                 <button class="btn btn-primary" type="submit">Guardar</button>
                 <a href="{{ $s ? route('prolongacion.show', $s->id) : route('prolongacion.index') }}" class="btn btn-secondary">Cancelar</a>

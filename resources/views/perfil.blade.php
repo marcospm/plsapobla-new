@@ -19,6 +19,9 @@
             @isset($faltan['email'])
                 Sin email no podrás recuperar la contraseña si la olvidas. <a href="#perfil-email">Pon tu email aquí abajo</a> y pulsa «Guardar email».
             @endisset
+            @isset($faltan['fecha_antiguedad'])
+                Sin fecha de antigüedad pierdes el desempate de horas extra y de vacaciones. <a href="#perfil-antiguedad">Pon tu fecha de antigüedad aquí abajo</a> y pulsa «Guardar antigüedad».
+            @endisset
         </x-aviso>
     @endif
 
@@ -74,8 +77,8 @@
         </form>
     </div></div>
 
-    <div class="card mb-4"><div class="card-body">
-        <h2 style="margin:0 0 1rem;font-size:1.1rem">Fecha de antigüedad</h2>
+    <div @class(['card', 'mb-4', 'perfil-falta' => isset($faltan['fecha_antiguedad'])])><div class="card-body">
+        <h2 style="margin:0 0 1rem;font-size:1.1rem">Fecha de antigüedad @isset($faltan['fecha_antiguedad'])<span class="perfil-falta-etiqueta">Falta</span>@endisset</h2>
         <p class="text-muted">Se usa para el desempate de horas extra. Si las horas y la antigüedad empatan, tiene prioridad quien no está en prácticas.</p>
         <p class="form-help">En prácticas: {{ $user->en_practicas ? 'sí' : 'no' }}. Lo cambia un administrador en la ficha del policía.</p>
         <form method="POST" action="{{ route('perfil.antiguedad') }}">

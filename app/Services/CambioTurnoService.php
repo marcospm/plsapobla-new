@@ -572,6 +572,113 @@ class CambioTurnoService
         if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $fDest) || ! $tDest) {
             throw new ErrorNegocio('Indica el día y el turno de tu compañero.');
         }
+        $this->validarPropuesta($sol, $dest, $fSol, $tSol, $fDest, $tDest, false);
+
+        $id = ComoUsuario::run($sol, function () use ($sol, $dest, $fSol, $tSol, $fDest, $tDest, $motivo) {
+            $id = $this->ausencias->siguienteId(self::TABLA, 'solicitudesCambio');
+            DB::table(self::TABLA)->insert([
+                'id' => $id, 'solicitante_id' => $sol->id, 'destinatario_id' => $dest->id,
+                'fecha_solicitante' => $fSol, 'turno_solicitante' => $tSol,
+                'fecha_destinatario' => $fDest, 'turno_destinatario' => $tDest,
+                'tipo' => 'intercambio', 'motivo' => trim($motivo) ?: null,
+                'estado' => 'pendiente_destinatario', 'creado_en' => now(),
+            ]);
+
+            return $id;
+        });
+        $s = $this->find($id);
+
+        $this->avisos->campana((int) $dest->id, 'info', 'Nº '.self::num($sol).' te solicita un cambio de turno ('.Fechas::corta($fSol).' ↔ '.Fechas::corta($fDest).').', "/cambios/{$id}", 'cambios');
+        $this->avisos->telegram($sol, $this->textos->render('cambio.solicitado.solicitante', ['companero' => self::num($dest)] + $this->cedesRecibes($s, 'solicitante')), 'cambios');
+        $this->avisos->telegram($dest, $this->textos->render('cambio.solicitado.companero', ['solicitante' => self::num($sol), 'motivo' => $s->motivo]
+            + $this->cedesRecibes($s, 'destinatario')), 'cambios', TelegramBotService::tecladoInicial('D', $id, (int) $dest->id));
+
+        return $s;
+    }
+
+    /** Hacer cambios de turno a mano entre dos agentes (quedan aprobados al confirmarlos): el admin y los responsables del cuadrante. */
+    public static function puedeCambiarAMano(?Policia $u): bool
+    {
+        return $u !== null && $u->gestionaCuadrante();
+    }
+
+    /**
+     * Comprueba un cambio a mano sin guardar nada (pantalla «¿Confirmas el cambio?»): las mismas reglas que si lo
+     * pidieran los dos agentes (antelación, descanso, jornada, dotación, ausencias…). Devuelve los dos agentes.
+     *
+     * @return array{0: Policia, 1: Policia}
+     */
+    public function comprobarManual(Policia $gestor, int $solId, int $destId, string $fSol, string $tSol, string $fDest, string $tDest): array
+    {
+        if (! self::puedeCambiarAMano($gestor)) {
+            throw new ErrorNegocio('Solo el administrador o un responsable del cuadrante puede hacer un cambio de turno a mano.');
+        }
+        $activo = fn (int $id) => Policia::query()->whereKey($id)
+            ->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))
+            ->where(fn ($q) => $q->whereNull('activo')->orWhere('activo', true))
+            ->whereRaw("lower(coalesce(username,'')) <> 'admin'")->first();
+        $sol = $activo($solId);
+        $dest = $activo($destId);
+        if (! $sol || ! $dest) {
+            throw new ErrorNegocio('Elige los dos agentes del cambio.');
+        }
+        if ((int) $sol->id === (int) $dest->id) {
+            throw new ErrorNegocio('Elige dos agentes distintos.');
+        }
+        foreach ([[$fSol, $tSol, $sol], [$fDest, $tDest, $dest]] as [$f, $t, $p]) {
+            if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $f) || ! $t) {
+                throw new ErrorNegocio('Indica el día y el turno de Nº '.self::num($p).'.');
+            }
+        }
+        $this->validarPropuesta($sol, $dest, $fSol, $tSol, $fDest, $tDest, true);
+
+        return [$sol, $dest];
+    }
+
+    /**
+     * Cambio de turno hecho a mano por el administrador o un responsable del cuadrante, ya confirmado: se vuelven a
+     * comprobar todas las reglas y queda aprobado y aplicado en el cuadrante en la misma transacción. Se avisa a los dos.
+     */
+    public function registrarManual(Policia $gestor, int $solId, int $destId, string $fSol, string $tSol, string $fDest, string $tDest, string $motivo): object
+    {
+        [$sol, $dest] = $this->comprobarManual($gestor, $solId, $destId, $fSol, $tSol, $fDest, $tDest);
+
+        $id = ComoUsuario::autorizado($gestor, function () use ($gestor, $sol, $dest, $fSol, $tSol, $fDest, $tDest, $motivo) {
+            $id = $this->ausencias->siguienteId(self::TABLA, 'solicitudesCambio');
+            DB::table(self::TABLA)->insert([
+                'id' => $id, 'solicitante_id' => $sol->id, 'destinatario_id' => $dest->id,
+                'fecha_solicitante' => $fSol, 'turno_solicitante' => $tSol,
+                'fecha_destinatario' => $fDest, 'turno_destinatario' => $tDest,
+                'tipo' => 'intercambio', 'motivo' => trim($motivo) ?: null,
+                'estado' => 'pendiente_aprobaciones', 'creado_en' => now(), 'aceptada_destinatario_en' => now(),
+                'registrado_por_id' => $gestor->id,
+            ]);
+            $s = DB::table(self::TABLA)->where('id', $id)->lockForUpdate()->first();
+            $this->validarYAplicar($s, $sol, $dest);
+            DB::table(self::TABLA)->where('id', $id)->update([
+                'estado' => 'aprobada', 'aplicada_en' => now(),
+                'aprobacion_supervisor_solicitante_en' => now(), 'aprobacion_supervisor_solicitante_por_id' => $gestor->id,
+            ]);
+
+            return $id;
+        });
+
+        $s = $this->find($id);
+        $quien = self::num($gestor);
+        $this->avisos->campana((int) $sol->id, 'info', "Nº {$quien} ha hecho un cambio de turno entre tú y Nº ".self::num($dest).' ('.Fechas::corta($fSol).' ↔ '.Fechas::corta($fDest).'). Ya está aplicado en el cuadrante.', "/cambios/{$id}", 'cambios');
+        $this->avisos->campana((int) $dest->id, 'info', "Nº {$quien} ha hecho un cambio de turno entre tú y Nº ".self::num($sol).' ('.Fechas::corta($fDest).' ↔ '.Fechas::corta($fSol).'). Ya está aplicado en el cuadrante.', "/cambios/{$id}", 'cambios');
+        $this->avisarAplicado($s, $sol, $dest, 'aprobado');
+
+        return $s;
+    }
+
+    /**
+     * Reglas de un cambio nuevo (pedido por un agente o hecho a mano): turno por turno, ausencias, extras, cuadrante,
+     * antelación, cambios previos, libre del día que recibe, mismo año, descanso y jornada, y sin otra propuesta abierta.
+     * Con $manual, los mensajes nombran a cada agente en lugar de «tú» y «tu compañero».
+     */
+    private function validarPropuesta(Policia $sol, Policia $dest, string $fSol, string $tSol, string $fDest, string $tDest, bool $manual): void
+    {
         $this->assertTurnoPorTurno($tSol, $tDest);
         // Primero las ausencias: dan el mensaje más claro (AP, compensación o vacaciones).
         $this->assertSinAusencias($sol, $dest, $fSol, $fDest);
@@ -579,10 +686,10 @@ class CambioTurnoService
         $this->assertExtrasEmparejados($sol, $fSol, $tSol, $dest, $fDest, $tDest);
         // Lo propuesto tiene que coincidir con lo que hay en el cuadrante (mejora de integridad).
         if (! in_array($tSol, array_column($this->asignaciones((int) $sol->id, $fSol)['opciones'], 'value'), true)) {
-            throw new ErrorNegocio('No tienes '.CuadranteMensual::labelTurno($tSol).' el '.Fechas::corta($fSol).' en el cuadrante.');
+            throw new ErrorNegocio(($manual ? 'Nº '.self::num($sol).' no tiene ' : 'No tienes ').CuadranteMensual::labelTurno($tSol).' el '.Fechas::corta($fSol).' en el cuadrante.');
         }
         if (! in_array($tDest, array_column($this->asignaciones((int) $dest->id, $fDest)['opciones'], 'value'), true)) {
-            throw new ErrorNegocio('Tu compañero no tiene '.CuadranteMensual::labelTurno($tDest).' el '.Fechas::corta($fDest).' en el cuadrante.');
+            throw new ErrorNegocio(($manual ? 'Nº '.self::num($dest) : 'Tu compañero').' no tiene '.CuadranteMensual::labelTurno($tDest).' el '.Fechas::corta($fDest).' en el cuadrante.');
         }
         if ($fSol === $fDest && $tSol === $tDest) {
             throw new ErrorNegocio('Los dos tenéis la misma asignación ese día: no hay nada que intercambiar.');
@@ -605,29 +712,10 @@ class CambioTurnoService
         $abierta = DB::table(self::TABLA)->where('solicitante_id', $sol->id)->whereIn('estado', ['pendiente_destinatario', 'pendiente_aprobaciones'])
             ->where('fecha_solicitante', $fSol)->where('turno_solicitante', $tSol)->exists();
         if ($abierta) {
-            throw new ErrorNegocio('Ya tienes una propuesta de cambio abierta para ese turno. Cancélala antes de pedir otra.');
+            throw new ErrorNegocio($manual
+                ? 'Nº '.self::num($sol).' ya tiene una propuesta de cambio abierta para ese turno. Hay que cancelarla antes.'
+                : 'Ya tienes una propuesta de cambio abierta para ese turno. Cancélala antes de pedir otra.');
         }
-
-        $id = ComoUsuario::run($sol, function () use ($sol, $dest, $fSol, $tSol, $fDest, $tDest, $motivo) {
-            $id = $this->ausencias->siguienteId(self::TABLA, 'solicitudesCambio');
-            DB::table(self::TABLA)->insert([
-                'id' => $id, 'solicitante_id' => $sol->id, 'destinatario_id' => $dest->id,
-                'fecha_solicitante' => $fSol, 'turno_solicitante' => $tSol,
-                'fecha_destinatario' => $fDest, 'turno_destinatario' => $tDest,
-                'tipo' => 'intercambio', 'motivo' => trim($motivo) ?: null,
-                'estado' => 'pendiente_destinatario', 'creado_en' => now(),
-            ]);
-
-            return $id;
-        });
-        $s = $this->find($id);
-
-        $this->avisos->campana((int) $dest->id, 'info', 'Nº '.self::num($sol).' te solicita un cambio de turno ('.Fechas::corta($fSol).' ↔ '.Fechas::corta($fDest).').', "/cambios/{$id}", 'cambios');
-        $this->avisos->telegram($sol, $this->textos->render('cambio.solicitado.solicitante', ['companero' => self::num($dest)] + $this->cedesRecibes($s, 'solicitante')), 'cambios');
-        $this->avisos->telegram($dest, $this->textos->render('cambio.solicitado.companero', ['solicitante' => self::num($sol), 'motivo' => $s->motivo]
-            + $this->cedesRecibes($s, 'destinatario')), 'cambios', TelegramBotService::tecladoInicial('D', $id, (int) $dest->id));
-
-        return $s;
     }
 
     public function puedeVer(Policia $u, object $s): bool
