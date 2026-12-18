@@ -91,6 +91,12 @@ class AppState
         return in_array($id, self::VISIBLES_DEFECTO, true);
     }
 
+    /** ¿Un agente ve este botón en Inicio? Activado en Configuraciones y no oculto siempre (OCULTOS). */
+    public function botonVisibleEnInicio(string $id): bool
+    {
+        return ! in_array($id, self::OCULTOS, true) && $this->moduloVisible($id);
+    }
+
     /**
      * Modifica el payload con la fila bloqueada (evita pisar cambios simultáneos). $fn recibe el payload
      * por referencia.

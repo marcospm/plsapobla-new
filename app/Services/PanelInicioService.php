@@ -28,28 +28,44 @@ class PanelInicioService
     }
 
     /**
-     * Dotación de Día y Tarde desde hoy, día a día.
+     * Primer día desde el que enseñar la dotación: hoy, o, si hoy aún no hay cuadrante de nadie, el primer día que lo
+     * tiene (p. ej. en diciembre, cuando el cuadrante empieza en enero). Sin ningún cuadrante futuro, hoy.
+     */
+    public function inicioDotacion(): string
+    {
+        $hoy = Fechas::hoy();
+        if (DB::table('app_cuadrante_dias')->where('fecha', $hoy)->exists()) {
+            return $hoy;
+        }
+        $primero = DB::table('app_cuadrante_dias')->where('fecha', '>', $hoy)->min('fecha');
+
+        return $primero ? substr((string) $primero, 0, 10) : $hoy;
+    }
+
+    /**
+     * Dotación de Día y Tarde día a día desde inicioDotacion() (hoy, o el primer día con cuadrante).
      *
      * @return list<array{fecha: string, esHoy: bool, festivo: ?string, turnos: array<string, array{disponibles: int, minimo: int, estado: string, faltan: list<string>, publicadas: int}>}>
      */
     public function dotacion(int $dias = 8): array
     {
         $hoy = Fechas::hoy();
-        $fin = (new DateTimeImmutable($hoy))->modify('+'.($dias - 1).' days')->format('Y-m-d');
+        $desde = $this->inicioDotacion();
+        $fin = (new DateTimeImmutable($desde))->modify('+'.($dias - 1).' days')->format('Y-m-d');
         $columnas = [];
         $numeros = [];
-        foreach (array_unique([substr($hoy, 0, 7), substr($fin, 0, 7)]) as $ym) {
+        foreach (array_unique([substr($desde, 0, 7), substr($fin, 0, 7)]) as $ym) {
             $vista = $this->cuadrante->vistaMensual((int) substr($ym, 0, 4), (int) substr($ym, 5, 2), $hoy);
             foreach ($vista['filas'] as $fila) {
                 $numeros[(int) $fila['policiaId']] = $fila['numeroInterno'] ?? '';
             }
             foreach ($vista['columnas'] as $col) {
-                if ($col['fecha'] >= $hoy && $col['fecha'] <= $fin) {
+                if ($col['fecha'] >= $desde && $col['fecha'] <= $fin) {
                     $columnas[$col['fecha']] = $col;
                 }
             }
         }
-        $publicadas = $this->plazasAbiertas($hoy, $fin);
+        $publicadas = $this->plazasAbiertas($desde, $fin);
 
         $salida = [];
         foreach ($columnas as $fecha => $col) {

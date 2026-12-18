@@ -1,0 +1,53 @@
+@extends('guias._guia')
+
+@section('guia-titulo', 'Com demanar un dia de compensació')
+@section('guia-subtitulo', 'Gastar un dia del saldo de compensació en un dels vostres torns')
+
+@section('guia')
+<div class="guia-caja guia-info">
+    <p class="guia-caja-titulo">Què aconseguireu amb aquesta guia</p>
+    <ul class="mb-0">
+        <li>Saber <strong>quants dies de compensació us queden</strong>.</li>
+        <li>Demanar-ne un per a un dels vostres torns.</li>
+        <li>Seguir-ne l'aprovació.</li>
+    </ul>
+</div>
+<div class="guia-caja guia-nota">
+    <p class="guia-caja-titulo">Com s'usa aquesta guia</p>
+    <ol class="mb-0">
+        <li>Seguiu els passos en ordre.</li>
+        <li>A cada foto, el que heu de tocar està <span class="guia-rojo">marcat en vermell</span>.</li>
+    </ol>
+</div>
+
+<h2 class="guia-part">Demanar el dia</h2>
+
+<x-guia-paso numero="1" titulo="Toqueu «Compensación»" img="d01-inicio.png" alt="Inici amb el botó Compensación">
+    <p>A la pantalla d'<strong>Inicio</strong>, a <strong>Permisos y cambios</strong>, toqueu <strong>Compensación</strong>.</p>
+</x-guia-paso>
+
+<x-guia-paso numero="2" titulo="Mirau el saldo i toqueu «Pedir compensación»" img="d02-lista.png" movil alt="Pantalla Días de compensación amb el saldo">
+    <p>A dalt surt el <strong>saldo</strong>: quants dies us queden aquest any (al desembre, també el de l'any següent).</p>
+    <p>Toqueu <strong>Pedir compensación</strong>.</p>
+</x-guia-paso>
+
+<x-guia-paso numero="3" titulo="Triau el dia i toqueu «Enviar»" img="d03-formulario.png" movil alt="Formulari Nuevo día de compensación amb els dies amb torn">
+    <p>A <strong>Tus próximos días con turno</strong>, toqueu el dia que voleu (o escriviu la data a <strong>Fecha</strong>).</p>
+    <p>Comprovau el <strong>Turno</strong>: s'omple tot sol. Si aquell dia en teniu dos, triau quin voleu compensar.</p>
+    <p>El <strong>Motivo</strong> és opcional. Toqueu <strong>Enviar</strong>.</p>
+    <p>Si ja no us queden dies, l'app us diu <strong>«No te quedan días de compensación»</strong>.</p>
+</x-guia-paso>
+
+<x-guia-paso numero="4" titulo="Queda «Pendiente de aprobación»" img="d04-pendiente.png" movil alt="Compensació pendent d'aprovació">
+    <p>El vostre responsable rep un avís. Mentre està pendent, la podeu retirar amb <strong>Eliminar solicitud</strong>.</p>
+    <p>Quan l'aprova, rebeu un avís i a <strong>Mi cuadrante</strong> aquell dia surt amb <strong>DC</strong>.</p>
+</x-guia-paso>
+
+<h2 class="guia-part">Els estats</h2>
+<table class="guia-estados">
+    <tr><td>Pendiente de aprobación</td><td>Falta que l'aprovi un responsable.</td></tr>
+    <tr><td>Aprobada</td><td>Ja està al quadrant (DC) i s'ha descomptat del saldo.</td></tr>
+    <tr><td>Rechazada</td><td>No s'ha aprovat. El motiu surt a la sol·licitud.</td></tr>
+    <tr><td>Cancelada</td><td>S'ha retirat.</td></tr>
+</table>
+@endsection

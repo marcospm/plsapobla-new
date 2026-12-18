@@ -1,0 +1,78 @@
+@extends('guias._guia')
+
+@section('guia-titulo', 'Com demanar vacances')
+@section('guia-subtitulo', 'Demanar un dia solt o un tram de vacances i seguir-ne l\'aprovació')
+
+@section('guia')
+<div class="guia-caja guia-info">
+    <p class="guia-caja-titulo">Què aconseguireu amb aquesta guia</p>
+    <ul class="mb-0">
+        <li>Saber <strong>quants dies de vacances us queden</strong> aquest any.</li>
+        <li>Demanar <strong>un dia solt, un tram o diversos trams</strong> d'una sola vegada.</li>
+        <li>Saber qui les aprova, en quin estat estan i com retirar-les.</li>
+    </ul>
+</div>
+<div class="guia-caja guia-nota">
+    <p class="guia-caja-titulo">Com s'usa aquesta guia</p>
+    <ol class="mb-0">
+        <li>Seguiu els passos en ordre.</li>
+        <li>A cada foto, el que heu de tocar està <span class="guia-rojo">marcat en vermell</span>.</li>
+        <li>Els noms dels botons es mostren tal com surten a l'app (en castellà).</li>
+    </ol>
+</div>
+<div class="guia-caja guia-info">
+    <p class="guia-caja-titulo">Bo de saber</p>
+    <ul class="mb-0">
+        <li>De la quota anual <strong>només es descompten els dies que teníeu servei</strong>. Els dies lliures del tram no compten.</li>
+        <li>No l'ha d'acceptar cap company: l'aprova <strong>el vostre responsable</strong>, un supervisor, un administrador o un responsable del quadrant.</li>
+        <li>Si diversos agents demanen el mateix període, la pantalla us diu la vostra <strong>prioritat per antiguitat</strong>.</li>
+        <li>L'app comprova les normes de Configuraciones (quota anual, màxim d'agents per grup, que el grup no es quedi sense ningú…) i us avisa si alguna cosa no quadra.</li>
+    </ul>
+</div>
+
+<h2 class="guia-part">Demanar les vacances</h2>
+
+<x-guia-paso numero="1" titulo="Toqueu «Vacaciones»" img="v01-inicio.png" alt="Inici amb el botó Vacaciones">
+    <p>A la pantalla d'<strong>Inicio</strong>, a <strong>Permisos y cambios</strong>, toqueu <strong>Vacaciones</strong>.</p>
+</x-guia-paso>
+
+<x-guia-paso numero="2" titulo="Mirau la quota i toqueu «Pedir vacaciones»" img="v02-lista.png" movil alt="Pantalla de vacances amb la quota i el botó Pedir vacaciones">
+    <p>A dalt surt la <strong>quota anual</strong>: quants dies us queden aquest any (i, a final d'any, també el següent).</p>
+    <p>A sota hi ha les vacances que ja heu demanat, amb el seu estat.</p>
+    <p>Toqueu el botó blau <strong>Pedir vacaciones</strong>.</p>
+</x-guia-paso>
+
+<x-guia-paso numero="3" titulo="Posau les dates i toqueu «Enviar»" img="v03-formulario.png" movil alt="Formulari Solicitar vacaciones amb Desde i Hasta">
+    <p>A <strong>Desde</strong> posau el primer dia. A <strong>Hasta</strong>, el darrer. Si el deixau buit, demanau <strong>un sol dia</strong>.</p>
+    <p>Si voleu més trams durant l'any, toqueu <strong>+ Añadir otro día o tramo</strong>: s'envien tots junts. Amb la <strong>×</strong> llevau un tram.</p>
+    <p>Sota cada tram, l'app us diu quants serveis inclou i si hi ha algun problema. Un tram sense cap dia de servei no es pot enviar.</p>
+    <p>Toqueu <strong>Enviar</strong>.</p>
+</x-guia-paso>
+
+<x-guia-paso numero="4" titulo="Queda «Pendiente de aprobación»" img="v04-pendiente.png" movil alt="Vacances pendents d'aprovació">
+    <p>Sortirà el missatge <strong>«Solicitud de vacaciones enviada. Queda pendiente de aprobación.»</strong> i el vostre responsable rep un avís.</p>
+    <p>A la sol·licitud veureu els <strong>Servicios</strong> que inclou (els dies que es descompten) i la vostra prioritat per antiguitat.</p>
+    <p>Mentre està pendent, si us penediu, toqueu <strong>Eliminar solicitud</strong>, escriviu el motiu i confirmau.</p>
+</x-guia-paso>
+
+<h2 class="guia-part">L'aprovació</h2>
+
+<x-guia-paso numero="5" titulo="El responsable toca «Aprobar y aplicar»" img="v05-aprobar.png" movil alt="Botó Aprobar y aplicar de les vacances">
+    <p>El responsable obre la sol·licitud i toca <strong>Aprobar y aplicar</strong>, o <strong>Rechazar</strong> amb el motiu.</p>
+    <p>Vosaltres no podeu aprovar les vostres.</p>
+</x-guia-paso>
+
+<x-guia-paso numero="6" titulo="Fet: «Aprobada»" img="v06-aprobada.png" movil alt="Vacances aprovades">
+    <p>Rebeu un avís i l'estat passa a <strong>Aprobada</strong>.</p>
+    <p>A <strong>Mi cuadrante</strong> aquells dies ja surten amb una <strong>V</strong>.</p>
+    <p>Un cop aprovades, només un administrador les pot anul·lar. Si us cal, parlau amb el vostre responsable.</p>
+</x-guia-paso>
+
+<h2 class="guia-part">Els estats d'una sol·licitud</h2>
+<table class="guia-estados">
+    <tr><td>Pendiente de aprobación</td><td>L'heu enviada i falta que l'aprovi un responsable.</td></tr>
+    <tr><td>Aprobada</td><td>Ja està al quadrant (V).</td></tr>
+    <tr><td>Rechazada</td><td>No s'ha aprovat. El motiu surt a la sol·licitud.</td></tr>
+    <tr><td>Cancelada</td><td>S'ha retirat.</td></tr>
+</table>
+@endsection

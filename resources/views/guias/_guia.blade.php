@@ -38,6 +38,16 @@
     .guia-estados td:first-child { white-space: nowrap; font-weight: 700; }
     .guia-indice a { font-weight: 600; }
     .guia-fin { text-align: center; margin: 2rem 0 1rem; }
+    .guia h2.guia-part { scroll-margin-top: 5rem; }
+    .guia-toc { border: 1px solid #cbd5e1; border-radius: 6px; padding: .7rem 1rem; margin: 0 0 1.25rem; background: #f8fafc; }
+    .guia-toc p { font-weight: 700; color: #1e3f7a; margin: 0 0 .35rem; }
+    .guia-toc ol { margin: 0; padding-left: 1.3rem; }
+    .guia-toc a { font-weight: 600; }
+    .guia-veinas { display: flex; justify-content: space-between; gap: .75rem; flex-wrap: wrap; margin: 1.5rem 0 1rem; }
+    .guia-veinas a { flex: 1 1 14rem; border: 1px solid #cbd5e1; border-radius: 6px; padding: .6rem .85rem; text-decoration: none; background: #fff; }
+    .guia-veinas a:hover, .guia-veinas a:focus { border-color: #1e3f7a; }
+    .guia-veinas small { display: block; color: #64748b; }
+    .guia-veinas .guia-seguent { text-align: right; }
 </style>
 <div class="container">
     <div class="d-flex justify-content-between mb-2 page-actions" style="flex-wrap:wrap;gap:0.75rem">
@@ -49,12 +59,37 @@
             <h1>@yield('guia-titulo')</h1>
             <p>@yield('guia-subtitulo')</p>
         </header>
+        <nav class="guia-toc" id="guia-toc" aria-label="En aquesta guia" hidden><p>En aquesta guia</p><ol></ol></nav>
         @yield('guia')
         <div class="guia-caja guia-info guia-fin">
             <p class="guia-caja-titulo">Si teniu algun problema o dubte</p>
             <p>Contactau amb <strong>David Uribe</strong> o <strong>Marcos Pacheco</strong>.</p>
         </div>
+        @if ($anterior || $siguiente)
+            <nav class="guia-veinas" aria-label="Altres guies">
+                @if ($anterior)<a href="{{ route('guias.show', $anterior['clave']) }}" rel="prev"><small>← Guia anterior</small>{{ $anterior['titulo'] }}</a>@endif
+                @if ($siguiente)<a class="guia-seguent" href="{{ route('guias.show', $siguiente['clave']) }}" rel="next"><small>Guia següent →</small>{{ $siguiente['titulo'] }}</a>@endif
+            </nav>
+        @endif
         <p class="text-center"><a href="{{ route('guias.index') }}" class="btn btn-volver">← Tornar a les guies</a></p>
     </article>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+(function () {
+    // Índex de la guia a partir dels seus apartats (si en té dos o més).
+    var parts = document.querySelectorAll('.guia h2.guia-part'), toc = document.getElementById('guia-toc');
+    if (!toc || parts.length < 2 || document.querySelector('.guia .guia-indice')) return; // la guia ja en té un de propi
+    var ol = toc.querySelector('ol');
+    parts.forEach(function (h, i) {
+        if (!h.id) h.id = 'apartat-' + (i + 1);
+        var li = document.createElement('li'), a = document.createElement('a');
+        a.href = '#' + h.id; a.textContent = h.textContent;
+        li.appendChild(a); ol.appendChild(li);
+    });
+    toc.hidden = false;
+})();
+</script>
+@endpush

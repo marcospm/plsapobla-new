@@ -124,3 +124,14 @@ This project has domain-specific skills available in `**/skills/**`. You MUST ac
 - Run `vendor/bin/phpunit` to call the test runner directly. It accepts the same file path and `--filter=testName` arguments.
 
 </laravel-boost-guidelines>
+
+# Guías de uso (mantenerlas al día)
+
+Las guías para los agentes están en `resources/views/guias/` (en catalán, con capturas en `public/images/guias/`) y se listan en `App\Http\Controllers\GuiaController::GUIAS`. Cada guía va ligada a sus botones de Inicio (`modulos`): solo sale y solo se abre si alguno está activado en Configuraciones.
+
+Siempre que cambies algo que un agente ve en una pantalla que explica una guía (textos de botones o campos, pasos, reglas, plazos, quién aprueba, estados…), en el mismo cambio:
+
+1. Actualiza el texto de la guía afectada (`resources/views/guias/{guia}.blade.php`).
+2. Actualiza `tests/E2E/GuiasAlDiaTest.php::PANTALLAS`: allí cada guía lista las pantallas y los textos que cita. Si cambias un texto citado, esta prueba falla a propósito.
+3. Si cambia lo que se ve, rehaz las capturas: `$env:CAPTURAS_GUIAS=1; php artisan test tests/E2E/CapturasGuiasTest.php` y luego `powershell -File tests/E2E/capturas-guias.ps1`. Revisa los PNG de `storage/app/capturas-guias/png` y copia los que cambien a `public/images/guias/`.
+4. Una funcionalidad nueva que vea un agente lleva su guía: añádela a `GuiaController::GUIAS` (con su apartado y sus `modulos`), a `GuiasAlDiaTest::PANTALLAS` y a las capturas.

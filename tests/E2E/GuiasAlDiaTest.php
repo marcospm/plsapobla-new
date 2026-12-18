@@ -1,0 +1,138 @@
+<?php
+
+namespace Tests\E2E;
+
+use App\Http\Controllers\GuiaController;
+use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\DataProvider;
+
+/**
+ * Conexión entre las guías y la app: cada guía lista aquí las pantallas que explica y los textos de botones y campos
+ * que cita (tal como salen en la app). Si alguien cambia o quita uno de esos textos, esta prueba falla y recuerda que
+ * hay que actualizar la guía (y, si cambia lo que se ve, sus capturas: tests/E2E/CapturasGuiasTest.php).
+ * Una guía nueva tiene que añadir aquí sus pantallas.
+ */
+class GuiasAlDiaTest extends E2ETestCase
+{
+    private const AGENTE = 4;
+
+    /**
+     * Guía => [pantalla => textos que la guía cita y deben seguir saliendo]. Se abren como un agente sin cargos.
+     *
+     * @var array<string, array<string, list<string>>>
+     */
+    public const PANTALLAS = [
+        'pasos-basicos' => [
+            '/perfil' => ['Email', 'Guardar email', 'Chat ID', 'Guardar chat ID', 'Probar Telegram', 'Fecha de antigüedad', 'Guardar antigüedad', 'Cambiar contraseña'],
+        ],
+        'cuadrante' => [
+            '/inicio' => ['Mi cuadrante', 'Ver cuadrante completo'],
+            '/cuadrante?mine=1' => ['Mi cuadrante', 'Ver cuadrante completo', 'Descargar PDF'],
+            '/cuadrante' => ['Cuadrante mensual', 'Descargar PDF', 'Toca un día para ver solo esa columna', 'Día 06–18', 'Tarde 18–06', 'Libre de ciclo', 'Vacaciones', 'Asuntos propios', 'Compensación', 'Baja'],
+        ],
+        'cambio-de-turno' => [
+            '/inicio' => ['Cambios de turno'],
+            '/cambios' => ['Cambios de turno', 'Nuevo cambio'],
+            '/cambios/nueva' => ['Enviar propuesta'],
+        ],
+        'ap' => [
+            '/inicio' => ['Permisos y cambios', 'AP'],
+            '/ap' => ['Pedir AP'],
+            '/ap/nueva' => ['Tus próximos días con turno', 'Turno', 'Motivo', 'Enviar'],
+        ],
+        'vacaciones' => [
+            '/inicio' => ['Permisos y cambios', 'Vacaciones'],
+            '/vacaciones' => ['Cuota anual', 'Pedir vacaciones'],
+            '/vacaciones/nueva' => ['Solicitar vacaciones', 'Desde', 'Hasta (vacío: un solo día)', '+ Añadir otro día o tramo', 'Enviar'],
+        ],
+        'bajas' => [
+            '/inicio' => ['Permisos y cambios', 'Bajas'],
+            '/bajas' => ['Nueva baja'],
+            '/bajas/nueva' => ['Fecha de inicio', 'Fecha de fin', 'Motivo', 'Enviar'],
+        ],
+        'compensacion' => [
+            '/inicio' => ['Permisos y cambios', 'Compensación'],
+            '/compensacion' => ['Saldo', 'Pedir compensación'],
+            '/compensacion/nueva' => ['Tus próximos días con turno', 'Turno', 'Motivo (opcional)', 'Enviar'],
+        ],
+        'turnos-extra' => [
+            '/inicio' => ['Refuerzos y horas', 'Turnos extra'],
+            '/turnos-extra' => ['Turnos extra'],
+            '/hojas-horas-extra' => ['Mis hojas de horas extra'],
+        ],
+        'prioridad' => [
+            '/inicio' => ['Refuerzos y horas', 'Prioridad horas extra'],
+            '/prioridad' => ['Tu posición', 'Año natural', 'Buscar'],
+        ],
+        'prolongacion' => [
+            '/inicio' => ['Refuerzos y horas', 'Prolongación'],
+            '/prolongacion' => ['Reportar'],
+            '/prolongacion/nueva' => ['Comunicar prolongación', 'Fecha del turno prolongado', 'Turno', 'Horas', 'Minutos', 'Motivo', 'Guardar'],
+        ],
+        'turnos-especificos' => [
+            '/inicio' => ['Refuerzos y horas', 'Turnos/horas especiales'],
+            '/turnos-especificos' => ['Reportar horas'],
+            '/turnos-especificos/nuevo' => ['Especialidad', 'Fecha', 'Horas', 'Minutos', 'Detalle (opcional)', 'Guardar'],
+        ],
+        'hojas-servicio' => [
+            '/inicio' => ['Documentación e informes', 'Hojas de servicio'],
+            '/hojas-servicio' => ['Nueva hoja', 'Fecha', 'Turno', 'Crear / abrir hoja'],
+        ],
+        'ordenes-servicio' => [
+            '/inicio' => ['Documentación e informes', 'Órdenes de servicio'],
+            '/ordenes-servicio' => ['Desde', 'Hasta', 'Buscar'],
+        ],
+        'informe-semanal' => [
+            '/inicio' => ['Documentación e informes', 'Informe semanal'],
+            '/informes-fin-de-semana' => ['Nuevo informe'],
+            '/informes-fin-de-semana/nuevo' => ['Fin de semana', 'Idioma', 'Agente que redacta', 'Nombre (opcional)', 'Crear informe'],
+        ],
+        'material' => [
+            '/inicio' => ['Material y buzón', 'Vestuario', 'Armamento'],
+            '/vestuario' => ['Mis peticiones', 'Nueva petición'],
+            '/vestuario/nueva' => ['Articles', 'Observaciones', 'Signatura agent', 'Signar', 'Enviar petición'],
+            '/armamento/nueva' => ['Signar', 'Enviar petición'],
+        ],
+        'sugerencias' => [
+            '/inicio' => ['Material y buzón', 'Buzón de sugerencias'],
+            '/sugerencias?vista=enviadas' => ['Enviadas', 'Nueva sugerencia'],
+            '/sugerencias?vista=nueva' => ['Anónimo', 'Con mi nombre', 'Enviar'],
+        ],
+        'notificaciones' => [
+            '/inicio' => ['Mi cuenta', 'Mis notificaciones'],
+            '/notificaciones' => ['Mis notificaciones', 'Borrar leídas', 'Sin leer', 'Qué avisos quiero recibir', 'Recibir avisos en la aplicación', 'Telegram', 'Guardar preferencias'],
+        ],
+    ];
+
+    protected function preparar(): void
+    {
+        $this->ok(1, '/cuadrantes/generar', ['grupo' => 1, 'desde' => $this->dia(-10), 'hasta' => $this->dia(60), 'fase' => 0]);
+        $this->ok(1, '/especialidades', ['codigo' => 'GUIA', 'nombre' => 'Especialidad de prueba']);
+        $this->ok(1, '/especialidades/'.$this->ultimo('app_especialidades')->id.'/asignar', ['policia_id' => self::AGENTE]);
+        DB::table('policias')->where('id', self::AGENTE)->update(['email' => 'agente@ejemplo.com']);
+    }
+
+    /** @return array<string, array{string}> */
+    public static function guias(): array
+    {
+        return array_combine(array_keys(GuiaController::GUIAS), array_map(fn ($k) => [$k], array_keys(GuiaController::GUIAS)));
+    }
+
+    #[DataProvider('guias')]
+    public function test_los_botones_que_cita_la_guia_siguen_en_la_app(string $guia): void
+    {
+        $this->assertArrayHasKey($guia, self::PANTALLAS, "La guía «{$guia}» no dice qué pantallas explica: añádelas a GuiasAlDiaTest::PANTALLAS");
+        foreach (self::PANTALLAS[$guia] as $url => $textos) {
+            $html = html_entity_decode(strip_tags($this->puedeVer(self::AGENTE, $url)->getContent()));
+            foreach ($textos as $texto) {
+                $this->assertStringContainsString($texto, $html,
+                    "La guía «{$guia}» cita «{$texto}» en {$url}, pero la app ya no lo enseña. Actualiza la guía (resources/views/guias/{$guia}.blade.php) y sus capturas.");
+            }
+        }
+    }
+
+    public function test_no_hay_pantallas_de_guias_que_ya_no_existen(): void
+    {
+        $this->assertSame([], array_values(array_diff(array_keys(self::PANTALLAS), array_keys(GuiaController::GUIAS))));
+    }
+}

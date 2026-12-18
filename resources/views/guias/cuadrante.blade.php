@@ -1,0 +1,58 @@
+@extends('guias._guia')
+
+@section('guia-titulo', 'Com consultar el quadrant')
+@section('guia-subtitulo', 'El vostre quadrant, el de tota la plantilla i què vol dir cada lletra')
+
+@section('guia')
+<div class="guia-caja guia-info">
+    <p class="guia-caja-titulo">Què aconseguireu amb aquesta guia</p>
+    <ul class="mb-0">
+        <li>Veure <strong>els vostres torns</strong> de cada mes.</li>
+        <li>Veure <strong>qui treballa</strong> qualsevol dia.</li>
+        <li>Entendre les lletres i els colors, i descarregar-lo en PDF.</li>
+    </ul>
+</div>
+
+<h2 class="guia-part">El vostre quadrant</h2>
+
+<x-guia-paso numero="1" titulo="Toqueu «Mi cuadrante»" img="q01-inicio.png" alt="Inici amb els botons Mi cuadrante i Ver cuadrante completo">
+    <p>A dalt de la pantalla d'<strong>Inicio</strong> hi ha <strong>Mi cuadrante</strong> (només els vostres torns) i <strong>Ver cuadrante completo</strong> (tota la plantilla).</p>
+    <p>En entrar a l'app també s'obre directament el vostre quadrant.</p>
+</x-guia-paso>
+
+<x-guia-paso numero="2" titulo="Canviau de mes" img="q02-mio.png" movil alt="Mi cuadrante en forma de calendari">
+    <p>Surt com un calendari: cada dia, la lletra del vostre torn. Avui està remarcat.</p>
+    <p>Amb les fletxes <strong>←</strong> i <strong>→</strong>, o triant el mes a la llista, canviau de mes.</p>
+    <p>Amb <strong>Descargar PDF</strong> el descarregau per imprimir-lo o guardar-lo.</p>
+</x-guia-paso>
+
+<h2 class="guia-part">El quadrant de tota la plantilla</h2>
+
+<x-guia-paso numero="3" titulo="Toqueu «Ver cuadrante completo»" img="q03-mensual.png" movil alt="Quadrant mensual de tota la plantilla">
+    <p>Surten tots els agents, per grups, i tots els dies del mes. Al mòbil, llisqueu de costat per veure tots els dies.</p>
+    <p><strong>Toqueu un dia</strong> per veure només aquella columna i qui treballa. Tornau-lo a tocar per veure-ho tot.</p>
+    <p>Quan algú està de vacances, de baixa, té un canvi de torn o un torn extra, ja surt reflectit aquí.</p>
+</x-guia-paso>
+
+<h2 class="guia-part">Què vol dir cada lletra</h2>
+<table class="guia-estados">
+    <tr><td>D</td><td>Dia, de 06:00 a 18:00.</td></tr>
+    <tr><td>T</td><td>Tarda (nit), de 18:00 a 06:00.</td></tr>
+    <tr><td>L</td><td>Lliure de cicle.</td></tr>
+    <tr><td>E · D*</td><td>Torn extra (per hores o de dia/tarda).</td></tr>
+    <tr><td>D+T · D+E</td><td>Dos torns el mateix dia (torn i extra, o dia i tarda).</td></tr>
+    <tr><td>V</td><td>Vacances.</td></tr>
+    <tr><td>AP</td><td>Assumptes propis.</td></tr>
+    <tr><td>DC</td><td>Dia de compensació.</td></tr>
+    <tr><td>B</td><td>Baixa.</td></tr>
+    <tr><td>!</td><td>Aquell torn té menys policies dels mínims.</td></tr>
+</table>
+<p>La llegenda completa sempre surt davall del quadrant.</p>
+
+@if (\App\Http\Controllers\GuiaController::visible('cambio-de-turno'))
+<div class="guia-caja guia-info">
+    <p class="guia-caja-titulo">I si vull canviar un torn?</p>
+    <p class="mb-0">Mirau la guia <a href="{{ route('guias.show', 'cambio-de-turno') }}">Com demanar un canvi de torn</a>.</p>
+</div>
+@endif
+@endsection

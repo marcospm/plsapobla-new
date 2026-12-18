@@ -1,0 +1,229 @@
+<?php
+
+namespace Tests\E2E;
+
+use App\Services\MaterialService;
+use App\Support\Avisos;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Herramienta para rehacer las capturas de las guías (no es una prueba: se salta salvo con CAPTURAS_GUIAS=1).
+ * Prepara datos de ejemplo, abre cada pantalla como un agente y guarda en storage/app/capturas-guias:
+ *  - {pantalla}.txt: el texto de la pantalla, para escribir o revisar la guía;
+ *  - fotos/{captura}.html: solo el bloque de la captura, con lo que hay que tocar marcado en rojo.
+ * Después, tests/E2E/capturas-guias.ps1 convierte cada HTML en PNG con Chrome sin ventana.
+ * Pasos: $env:CAPTURAS_GUIAS=1; php artisan test tests/E2E/CapturasGuiasTest.php y luego
+ * powershell -File tests/E2E/capturas-guias.ps1; revisa los PNG y cópialos a public/images/guias.
+ */
+class CapturasGuiasTest extends E2ETestCase
+{
+    private const AGENTE = 4;
+
+    private static function salida(): string
+    {
+        return str_replace('\\', '/', storage_path('app/capturas-guias'));
+    }
+
+    protected function setUp(): void
+    {
+        if (! getenv('CAPTURAS_GUIAS')) {
+            $this->markTestSkipped('Solo para rehacer las capturas de las guías: CAPTURAS_GUIAS=1.');
+        }
+        parent::setUp();
+    }
+
+    protected function preparar(): void
+    {
+        DB::table('policias')->update(['email' => 'x@ejemplo.com']);
+        DB::table('policias')->whereIn('id', [self::AGENTE, 5])->update(['depende_de_id' => 2, 'fecha_antiguedad' => '2012-05-01']);
+        $this->guardarReglas([
+            'prolongacion' => ['maxHorasPlazoSolicitud' => 24],
+            'turnoEspecifico' => ['maxHorasPlazoSolicitud' => 24],
+            'vestuario' => ['responsablesIds' => [2]],
+            'armamento' => ['responsablesIds' => [2]],
+        ]);
+        $this->ponerRoles(2, ['ROLE_SUPERVISOR', 'ROLE_RESPONSABLE_VESTUARIO', 'ROLE_RESPONSABLE_ARMAMENTO']);
+        $this->ok(1, '/cuadrantes/generar', ['grupo' => 1, 'desde' => $this->dia(-40), 'hasta' => $this->dia(300), 'fase' => 0]);
+        $this->ok(1, '/cuadrantes/generar', ['grupo' => 2, 'desde' => $this->dia(-40), 'hasta' => $this->dia(300), 'fase' => 3]);
+    }
+
+    private function volcar(string $nombre, string $url, int $quien = self::AGENTE): string
+    {
+        $html = $this->como($quien)->get($url)->getContent();
+        $this->ultimoHtml = $html;
+        @mkdir(self::salida(), 0777, true);
+        file_put_contents(self::salida()."/{$nombre}.html", $html);
+        $main = preg_match('#<main[^>]*>(.*)</main>#s', $html, $m) ? $m[1] : $html;
+        $main = preg_replace('#<(script|style)[^>]*>.*?</\1>#s', '', $main);
+        $main = preg_replace('#<(a|button)\b[^>]*>#', '[$1:', $main);
+        $main = preg_replace('#</(a|button)>#', ']', $main);
+        $txt = html_entity_decode(strip_tags(preg_replace('#<(br|/p|/div|/li|/tr|/h\d|/label|/option|/summary)[^>]*>#', "\n", $main)));
+        $txt = preg_replace("/[ \t]+/", ' ', $txt);
+        $txt = preg_replace("/\n\s*\n+/", "\n", $txt);
+        file_put_contents(self::salida()."/{$nombre}.txt", "URL {$url}\n".trim($txt));
+
+        return $html;
+    }
+
+    private string $ultimoHtml = '';
+
+    /** Guarda la pantalla para la captura: solo el bloque $centrar, con $marcar en rojo. */
+    private function foto(string $nombre, string $marcar, string $centrar, ?string $html = null, int $ancho = 400, int $separacion = 3): void
+    {
+        $html ??= $this->ultimoHtml;
+        $html = str_replace(['http://localhost:8000/', 'http://localhost/'], 'file:///'.str_replace('\\', '/', public_path()).'/', $html);
+        $html = preg_replace('#<link href="https://fonts[^>]+>#', '', $html);
+        $extra = '<style>.marca-guia{outline:4px solid #d32f2f !important;outline-offset:'.$separacion.'px;border-radius:8px} html{scroll-behavior:auto !important}</style>'
+            .'<script>window.addEventListener("load",function(){'
+            .'document.querySelectorAll('.json_encode($marcar).').forEach(function(e){e.classList.add("marca-guia")});'
+            .'var c=document.querySelector('.json_encode($centrar).'); if(c){var w=document.createElement("div"); w.className="container"; w.style.cssText="padding:16px 14px 20px;max-width:'.$ancho.'px;width:'.$ancho.'px;margin:0;box-sizing:border-box"; w.appendChild(c.cloneNode(true)); document.body.innerHTML=""; document.body.appendChild(w); document.body.style.background="#fff";}'
+            .'});</script>';
+        @mkdir(self::salida().'/fotos', 0777, true);
+        file_put_contents(self::salida()."/fotos/{$nombre}.html", str_replace('</head>', $extra.'</head>', $html));
+    }
+
+    public function test_paginas(): void
+    {
+        $a = self::AGENTE;
+        $main = 'main > .container';
+
+        // Cuadrante
+        $this->volcar('inicio', '/inicio');
+        $this->foto('q01-inicio', 'nav.inicio-principales a[href$="/cuadrante"], nav.inicio-principales a[href*="mio"], nav.inicio-principales a[href*="mi-cuadrante"]', 'nav.inicio-principales');
+        $this->foto('v01-inicio', 'a[href$="/vacaciones"]', 'section[aria-label="Permisos y cambios"]');
+        $this->foto('k01-inicio', 'a[href$="/bajas"]', 'section[aria-label="Permisos y cambios"]');
+        $this->foto('d01-inicio', 'a[href$="/compensacion"]', 'section[aria-label="Permisos y cambios"]');
+        $this->foto('p01-inicio', 'a[href$="/prolongacion"]', 'section[aria-label="Refuerzos y horas"]');
+        $this->foto('x01-inicio', 'a[href$="/turnos-especificos"]', 'section[aria-label="Refuerzos y horas"]');
+        $this->foto('r01-inicio', 'a[href$="/prioridad"]', 'section[aria-label="Refuerzos y horas"]');
+        $this->foto('h01-inicio', 'a[href$="/hojas-servicio"]', 'section[aria-label="Documentación e informes"]');
+        $this->foto('o01-inicio', 'a[href$="/ordenes-servicio"]', 'section[aria-label="Documentación e informes"]');
+        $this->foto('i01-inicio', 'a[href$="/informes-fin-de-semana"]', 'section[aria-label="Documentación e informes"]');
+        $this->foto('m01-inicio', 'a[href$="/vestuario"], a[href$="/armamento"]', 'section[aria-label="Material y buzón"]');
+        $this->foto('n01-inicio', 'a[href$="/notificaciones"]', 'section[aria-label="Mi cuenta"]');
+        $this->volcar('cuadrante', '/cuadrante');
+        $this->foto('q03-mensual', '.selector-mes, form[action$="/cuadrante"] select', $main, null, 520);
+        $this->volcar('mi-cuadrante', '/cuadrante?mine=1');
+        $this->foto('q02-mio', '.selector-mes, form[action$="/cuadrante"] select', $main, null, 520);
+        $this->volcar('perfil', '/perfil');
+        $this->volcar('reportes', '/reportes');
+
+        // Vacaciones
+        $ini = $this->diaTrabajo($a, $this->dia(60))[0];
+        $this->volcar('vacaciones', '/vacaciones');
+        $this->foto('v02-lista', 'a[href$="/vacaciones/nueva"]', $main);
+        $this->volcar('vacaciones-nueva', '/vacaciones/nueva');
+        $this->foto('v03-formulario', 'button[type="submit"]', $main);
+        $this->ok($a, '/vacaciones', ['fecha_inicio' => $ini, 'fecha_fin' => date('Y-m-d', strtotime("{$ini} +6 days"))]);
+        $v = $this->ultimo('app_solicitudes_vacaciones');
+        $this->volcar('vacaciones-ver', "/vacaciones/{$v->id}");
+        $this->foto('v04-pendiente', '.estado', $main);
+        $this->volcar('vacaciones-aprobar', "/vacaciones/{$v->id}", 2);
+        $this->foto('v05-aprobar', 'form[action$="/aprobar"] button', $main);
+        $this->ok(2, "/vacaciones/{$v->id}/aprobar");
+        $this->volcar('vacaciones-aprobada', "/vacaciones/{$v->id}");
+        $this->foto('v06-aprobada', '.estado', $main);
+
+        // Bajas
+        [$fb] = $this->diaTrabajo($a, $this->dia(20));
+        $this->volcar('bajas', '/bajas');
+        $this->foto('k02-lista', 'a[href$="/bajas/nueva"]', $main);
+        $this->volcar('bajas-nueva', '/bajas/nueva');
+        $this->foto('k03-formulario', 'button[type="submit"]', $main);
+        $this->ok($a, '/bajas', ['fecha_inicio' => $fb, 'fecha_fin' => $fb, 'motivo' => 'Gripe']);
+        $b = $this->ultimo('app_solicitudes_baja');
+        $this->volcar('bajas-ver', "/bajas/{$b->id}");
+        $this->foto('k04-pendiente', '.estado, a[href$="/editar"]', $main);
+
+        // Compensación
+        [$fc, $tc] = $this->diaCompensable($a, $this->dia(30));
+        $this->volcar('compensacion', '/compensacion');
+        $this->foto('d02-lista', 'a[href$="/compensacion/nueva"]', $main);
+        $this->volcar('compensacion-nueva', '/compensacion/nueva');
+        $this->foto('d03-formulario', '.dias-con-turno, button[type="submit"]', $main);
+        $this->ok($a, '/compensacion', ['fecha' => $fc, 'turno' => $tc, 'motivo' => '']);
+        $c = $this->ultimo('app_solicitudes_compensacion');
+        $this->volcar('compensacion-ver', "/compensacion/{$c->id}");
+        $this->foto('d04-pendiente', '.estado', $main);
+
+        // Prolongación de un turno ya hecho.
+        $a = 5;
+        [$fp, $tp] = $this->diaTrabajo($a, $this->dia(-1));
+        $this->volcar('prolongacion', '/prolongacion', $a);
+        $this->foto('p02-lista', 'a[href$="/prolongacion/nueva"]', $main);
+        $this->volcar('prolongacion-nueva', '/prolongacion/nueva', $a);
+        $this->foto('p03-formulario', 'button[type="submit"]', $main);
+        $this->ok($a, '/prolongacion', ['fecha' => $fp, 'turno' => $tp, 'horas' => '1', 'minutos' => '30', 'motivo' => 'Detenido al final del turno']);
+        $p = $this->ultimo('app_solicitudes_prolongacion');
+        $this->volcar('prolongacion-ver', "/prolongacion/{$p->id}", $a);
+        $this->foto('p04-pendiente', '.estado', $main);
+
+        // Turno específico con una especialidad.
+        $this->ok(1, '/especialidades', ['codigo' => 'VIOGEN', 'nombre' => 'VioGén', 'descripcion' => 'Seguimiento de víctimas']);
+        $e = $this->ultimo('app_especialidades');
+        $this->ok(1, "/especialidades/{$e->id}/asignar", ['policia_id' => $a]);
+        $this->volcar('especificos', '/turnos-especificos', $a);
+        $this->foto('x02-lista', 'a[href$="/turnos-especificos/nuevo"]', $main);
+        $this->volcar('especificos-nuevo', '/turnos-especificos/nuevo', $a);
+        $this->foto('x03-formulario', 'button[type="submit"]', $main);
+        $this->ok($a, '/turnos-especificos', ['fecha' => $fp, 'especialidad_id' => $e->id, 'horas' => '2', 'minutos' => '0', 'motivo' => 'Seguimiento de dos casos']);
+        $x = $this->ultimo('app_solicitudes_turno_especifico');
+        $this->volcar('especificos-ver', "/turnos-especificos/{$x->id}", $a);
+        $this->foto('x04-pendiente', '.estado', $main);
+
+        $a = self::AGENTE;
+
+        // Hojas de servicio e informe semanal.
+        $this->volcar('hojas-servicio', '/hojas-servicio');
+        $this->foto('h02-nueva', 'form[action$="/hojas-servicio"] button[type="submit"]', $main);
+        $this->ok($a, '/hojas-servicio', ['fecha' => $this->dia(0), 'turno' => 'dia']);
+        $h = $this->ultimo('app_hojas_servicio');
+        $this->volcar('hoja-editar', "/hojas-servicio/{$h->id}/editar");
+        $this->foto('h03-editar', 'button[type="submit"]', $main, null, 520);
+        $this->volcar('hoja-ver', "/hojas-servicio/{$h->id}");
+        $this->volcar('informes', '/informes-fin-de-semana');
+        $this->foto('i02-lista', 'a[href$="/informes-fin-de-semana/nuevo"]', $main);
+        $this->volcar('informes-nuevo', '/informes-fin-de-semana/nuevo');
+        $this->foto('i03-nuevo', 'button[type="submit"]', $main);
+
+        // Orden de servicio.
+        $pdf = UploadedFile::fake()->createWithContent('orden.pdf', "%PDF-1.4\n%prueba\n");
+        $this->ok(1, '/ordenes-servicio', ['titulo' => 'Dispositivo de Sant Antoni', 'fecha' => $this->dia(20), 'pdf' => $pdf]);
+        $this->volcar('ordenes', '/ordenes-servicio');
+        $this->foto('o02-lista', 'a[href*="/pdf"]', $main);
+
+        // Vestuario y armamento.
+        $this->volcar('vestuario', '/vestuario');
+        $this->foto('m02-lista', 'a[href$="/vestuario/nueva"]', $main);
+        $this->volcar('vestuario-nueva', '/vestuario/nueva');
+        $this->foto('m03-formulario', 'button[type="submit"]', $main);
+        $this->volcar('armamento-nueva', '/armamento/nueva');
+        $art = array_key_first(app(MaterialService::class)->catalogo('vestuario'));
+        $this->ok($a, '/vestuario', ['fecha' => $this->dia(0), 'lineas' => [['articulo' => $art, 'cantidad' => 2, 'talla' => 'L', 'detalle' => '']], 'firma' => 1]);
+        $m = $this->ultimo('app_solicitudes_vestuario');
+        $this->volcar('vestuario-ver', "/vestuario/{$m->id}");
+        $this->foto('m04-pendiente', '.estado', $main);
+
+        // Prioridad.
+        $this->volcar('prioridad', '/prioridad');
+        $this->foto('r02-posicion', '.prioridad-mia, [class*="posicion"]', $main, null, 520);
+
+        // Hoja de horas extra de un turno extra ya hecho.
+        $fe = $this->diaLibre($a, $this->dia(-8));
+        DB::table('app_vacantes')->insert(['fecha' => $fe, 'turno' => 'dia', 'policia_asignado_id' => $a, 'creado_por_id' => 1, 'creado_en' => now()]);
+        $this->volcar('hojas-extra', '/hojas-horas-extra');
+
+        // Notificaciones y mensaje general.
+        app(Avisos::class)->campana($a, 'info', 'Vacaciones aprobadas: del 18/02/2027 al 24/02/2027.', '/vacaciones', 'vacaciones');
+        app(Avisos::class)->campana($a, 'info', 'Hay un turno extra nuevo disponible.', '/turnos-extra', 'turnosExtra');
+        $this->ok(1, '/mensajes-generales', ['titulo' => 'Reunió del dilluns', 'texto' => 'A les 9 a la sala de reunions.']);
+        $this->volcar('inicio-con-avisos', '/inicio');
+        $this->foto('n02-campana', 'a[href$="/notificaciones"].nav-link', 'nav.navbar', null, 520, -4);
+        $this->foto('n05-mensaje-general', '.mensaje-general button', '.mensaje-general');
+        $this->volcar('notificaciones', '/notificaciones');
+        $this->foto('n03-lista', 'a[href*="ver=nuevas"], form[action*="leer-todas"] button', 'main > .container:last-child');
+        $this->foto('n04-preferencias', 'button[type="submit"]', '#preferencias, details.notif-preferencias, form[action$="/preferencias"]');
+        $this->assertTrue(true);
+    }
+}

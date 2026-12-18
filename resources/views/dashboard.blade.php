@@ -18,7 +18,12 @@
         @php $F = \App\Support\Fechas::class; @endphp
         <section class="card panel-dotacion" aria-labelledby="panel-dotacion-titulo"><div class="card-body">
             <div class="panel-dotacion-cab">
-                <h2 id="panel-dotacion-titulo">Dotación: hoy y próximos días</h2>
+                @if ($dotacion[0]['fecha'] > \App\Support\Fechas::hoy())
+                    <h2 id="panel-dotacion-titulo">Dotación: desde el {{ $F::corta($dotacion[0]['fecha']) }}</h2>
+                    <span class="text-muted texto-peq" id="dotacion-sin-cuadrante">Hasta el {{ $F::corta($dotacion[0]['fecha']) }} no hay cuadrante: se enseña desde el primer día que lo tiene.</span>
+                @else
+                    <h2 id="panel-dotacion-titulo">Dotación: hoy y próximos días</h2>
+                @endif
                 @php $minimoDotacion = app(\App\Support\Reglas::class)->dotacionMinima(); $textoMinimo = app(\App\Support\Reglas::class)->textoDotacionMinima(); @endphp
                 <span class="text-muted texto-peq">Policías de servicio · <span class="dotacion-turno dotacion-ok d-inline-flex">{{ $minimoDotacion }} o más</span> <span class="dotacion-turno dotacion-bajo d-inline-flex">menos de {{ $minimoDotacion }}</span>@if ($textoMinimo !== (string) $minimoDotacion) <span title="Excepciones por fechas de Configuraciones">· con excepción: {{ trim(\Illuminate\Support\Str::after($textoMinimo, $minimoDotacion.' '), '()') }}</span>@endif</span>
             </div>
