@@ -4071,3 +4071,21 @@ button[type="submit"]:disabled { opacity: .55; cursor: not-allowed; }
   }
   .btn.btn-gestion { display: flex; width: 100%; min-height: 2.75rem; }
 }
+/* Barra superior: etiquetas de rol. En el móvil se apilan con su texto corto para no montarse sobre el escudo. */
+.nav-roles { display: inline-flex; align-items: center; gap: 0.35rem; }
+.nav-rol-corto { display: none; }
+.navbar-brand .app-logo-sm { flex-shrink: 0; }
+@media (max-width: 768px) {
+  .nav-roles { flex-direction: column; align-items: stretch; gap: 2px; }
+  .nav-roles .nav-rol-badge { justify-content: center; padding: 0.08rem 0.35rem; font-size: 0.56rem; }
+  .nav-rol-largo { display: none; }
+  .nav-rol-corto { display: inline; }
+  .navbar-brand-con-roles .navbar-brand-text { display: none; }
+  .navbar-brand-con-roles { max-width: none; flex-shrink: 0; }
+}
+@media (max-width: 350px) {
+  .nav-roles { display: none; }
+}@media (max-width: 768px) {
+  .navbar-meta { flex-shrink: 1; min-width: 0; }
+  .navbar-meta .nav-user { min-width: 2.6rem; flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}

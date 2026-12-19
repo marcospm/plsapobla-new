@@ -360,3 +360,44 @@ a.nav-user-link[data-perfil-pendiente]:not([data-perfil-pendiente="0"]) { border
 .mi-dia-nota-editar > summary::-webkit-details-marker { display: none; }
 .mi-dia-nota-editar[open] { flex-basis: 100%; }
 .mi-dia-nota-editar form { margin-top: 0.4rem; }
+
+/* Normativa: buscador de la ordenanza con la normativa estatal; solo se remarca lo que puede contradecirla */
+.normativa-lista { display: grid; gap: 0.75rem; }
+.normativa-tarjeta { display: block; color: inherit; text-decoration: none; transition: box-shadow .15s; }
+.normativa-tarjeta:hover { box-shadow: 0 4px 14px rgba(15, 23, 42, .12); }
+.normativa-tarjeta-titulo { font-size: 1.2rem; margin: 0; }
+@media (min-width: 769px) { .normativa-buscador { position: sticky; top: 0.5rem; z-index: 5; } }
+.normativa-campo { font-size: 1.1rem; padding: 0.7rem 0.9rem; }
+.normativa-atajos { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.6rem; }
+.normativa-atajo { border: 1px solid #cbd5e1; background: #f8fafc; color: #334155; border-radius: 999px; padding: 0.2rem 0.65rem; font-size: 0.82rem; cursor: pointer; }
+.normativa-atajo:hover { background: #e2e8f0; }
+.normativa-filtros { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.6rem; }
+.normativa-filtro { border: 1px solid #cbd5e1; background: #fff; border-radius: 8px; padding: 0.3rem 0.7rem; font-size: 0.85rem; cursor: pointer; }
+.normativa-filtro.activo { background: #1e3a8a; border-color: #1e3a8a; color: #fff; font-weight: 600; }
+.normativa-filtro-aviso { color: #991b1b; border-color: #fca5a5; }
+.normativa-filtro-aviso.activo { background: #b91c1c; border-color: #b91c1c; color: #fff; }
+.normativa-seccion { font-size: 1rem; text-transform: uppercase; letter-spacing: .04em; color: #475569; margin: 1.25rem 0 0.6rem; }
+.normativa-art { margin-bottom: 0.65rem; scroll-margin-top: 13rem; }
+.normativa-art:target { box-shadow: 0 0 0 3px #93c5fd; }
+.normativa-art-aviso { border-left: 5px solid #dc2626; }
+.normativa-art-estatal { border-left: 5px solid #94a3b8; }
+.normativa-art-cab { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem; flex-wrap: wrap; }
+.normativa-art-titulo { font-size: 1.02rem; margin: 0 0 0.45rem; }
+.normativa-texto { white-space: pre-line; line-height: 1.55; }
+.normativa mark { background: #fde68a; padding: 0 1px; border-radius: 2px; }
+.normativa-nota { margin-top: 0.6rem; padding: 0.5rem 0.7rem; background: #f8fafc; border-radius: 6px; font-size: 0.92rem; color: #334155; }
+.normativa-nota-aviso { background: #fef2f2; color: #7f1d1d; }
+.normativa-aviso { display: inline-block; padding: 0.15rem 0.6rem; border-radius: 999px; font-size: 0.78rem; font-weight: 700; background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; white-space: nowrap; }
+.normativa-origen { display: inline-block; padding: 0.1rem 0.55rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; }
+.normativa-norma { margin: -0.2rem 0 0.4rem; color: #64748b; }
+.normativa-rel { margin: 0.55rem 0 0; color: #475569; }.normativa-veredicto { margin-top: 0.7rem; padding: 0.6rem 0.8rem; border-radius: 8px; font-size: 0.98rem; line-height: 1.45; }
+.normativa-veredicto-si { background: #dcfce7; color: #14532d; border: 1px solid #86efac; }
+.normativa-veredicto-no { background: #f1f5f9; color: #1e293b; border: 1px solid #cbd5e1; }
+.normativa-veredicto a { font-weight: 700; color: inherit; }
+.normativa-veredicto-ojo { color: #991b1b; font-size: 0.9rem; }.normativa-bloque { font-size: 1.05rem; margin: 1.4rem 0 0.5rem; color: #1e3a8a; }
+.normativa-subbloque { font-size: 0.92rem; margin: 0.9rem 0 0.45rem; color: #475569; font-weight: 600; }
+.normativa-modificat { display: inline-block; padding: 0.1rem 0.55rem; border-radius: 999px; font-size: 0.75rem; font-weight: 700; background: #e0e7ff; color: #3730a3; border: 1px solid #a5b4fc; white-space: nowrap; }
+.normativa-cambios { margin: 0.5rem 0 0; color: #3730a3; }
+.normativa-publicaciones > summary { cursor: pointer; font-weight: 600; padding-top: 0.75rem; padding-bottom: 0.75rem; }
+.normativa-publicaciones ul { margin: 0 1rem 0.5rem; padding-left: 1.1rem; }
+.normativa-publicaciones li + li { margin-top: 0.3rem; }

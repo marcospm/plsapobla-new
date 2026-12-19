@@ -32,6 +32,7 @@ class AppState
         'informeFinDeSemana' => ['Informe semanal', 'Documentación e informes', null],
         'reportes' => ['Reportes', 'Documentación e informes', null],
         'mapa' => ['Mapa policial', 'Documentación e informes', null],
+        'normativa' => ['Normativa', 'Documentación e informes', null],
         'vestuario' => ['Vestuario', 'Material y buzón', null],
         'armamento' => ['Armamento', 'Material y buzón', null],
         'sugerencias' => ['Buzón de sugerencias', 'Material y buzón', null],

@@ -20,6 +20,7 @@ use App\Http\Controllers\InformeFdsController;
 use App\Http\Controllers\MapaController;
 use App\Http\Controllers\MaterialController;
 use App\Http\Controllers\MensajeGeneralController;
+use App\Http\Controllers\NormativaController;
 use App\Http\Controllers\NotaDiaController;
 use App\Http\Controllers\NotificacionController;
 use App\Http\Controllers\OrdenServicioController;
@@ -65,6 +66,11 @@ Route::middleware('guest')->group(function () {
 Route::middleware('auth')->group(function () {
     Route::get('/inicio', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/cuadrante', [CuadranteController::class, 'mensual'])->name('cuadrante');
+    // Normativa de consulta (ordenanza de VMP…) con buscador.
+    Route::middleware('modulo:normativa')->controller(NormativaController::class)->name('normativa.')->group(function () {
+        Route::get('/normativa', 'index')->name('index');
+        Route::get('/normativa/{norma}', 'show')->where('norma', '[a-z0-9-]+')->name('show');
+    });
     // Notas personales de «Mi cuadrante» (solo las ve quien las escribe).
     Route::middleware('modulo:miCuadrante')->controller(NotaDiaController::class)->name('notas-dia.')->group(function () {
         Route::post('/cuadrante/notas', 'store')->name('store');

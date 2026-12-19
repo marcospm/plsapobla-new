@@ -61,6 +61,8 @@ class GuiaController extends Controller
             'descripcion' => 'Crear o abrir la hoja del turno, anotar servicios y órdenes ejecutadas, firmarla e imprimirla.'],
         'ordenes-servicio' => ['titulo' => 'Cómo consultar las órdenes de servicio', 'grupo' => 'documentacion', 'modulos' => ['ordenesServicio'],
             'descripcion' => 'Buscar una orden de servicio y abrir su PDF.'],
+        'normativa' => ['titulo' => 'Cómo buscar en las ordenanzas', 'grupo' => 'documentacion', 'modulos' => ['normativa'],
+            'descripcion' => 'Saber al momento si algo está recogido en una ordenanza municipal y en qué artículo.'],
         'informe-semanal' => ['titulo' => 'Cómo hacer el informe de fin de semana', 'grupo' => 'documentacion', 'modulos' => ['informeFinDeSemana'],
             'descripcion' => 'Crear el comunicado de intervenciones de viernes a domingo, rellenarlo desde las hojas de servicio y notificarlo.'],
         'material' => ['titulo' => 'Cómo pedir vestuario o armamento', 'grupo' => 'material', 'modulos' => ['vestuario', 'armamento'],

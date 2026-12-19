@@ -42,6 +42,7 @@ class DashboardController extends Controller
         'prioridadExtra' => ['prioridad.index', []],
         'historialCambios' => ['cambios.historial', []],
         'guias' => ['guias.index', []],
+        'normativa' => ['normativa.index', []],
         'mensajesGenerales' => ['mensajes-generales.index', []],
     ];
 
@@ -99,7 +100,7 @@ class DashboardController extends Controller
         $usuario = $conBotones([
             $seccion('Permisos y cambios', array_map($boton, ['ap', 'bajas', 'compensacion', 'vacaciones'])),
             $seccion('Refuerzos y horas', array_map($boton, ['prolongacion', 'turnosEspecificos', 'turnosExtra', 'prioridadExtra'])),
-            $seccion('Documentación e informes', array_map($boton, ['hojasServicio', 'ordenesServicio', 'informeFinDeSemana', ...($admin ? [] : ['reportes'])])),
+            $seccion('Documentación e informes', array_map($boton, ['hojasServicio', 'ordenesServicio', 'informeFinDeSemana', 'normativa', ...($admin ? [] : ['reportes'])])),
             $seccion('Material y buzón', array_map($boton, ['vestuario', 'armamento', 'sugerencias'])),
             $seccion('Mi cuenta', array_map($boton, ['perfil', 'notificaciones'])),
             $seccion('Ayuda', [$boton('guias')]),

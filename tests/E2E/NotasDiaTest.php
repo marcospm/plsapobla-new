@@ -81,7 +81,7 @@ class NotasDiaTest extends E2ETestCase
 
     public function test_arriba_salen_todas_las_etiquetas_de_rol_que_tiene(): void
     {
-        $etiquetas = fn (int $pid) => preg_match_all('#<span class="nav-rol-badge[^"]*"[^>]*>([^<]+)</span>#u', $this->puedeVer($pid, '/inicio')->getContent(), $m) ? $m[1] : [];
+        $etiquetas = fn (int $pid) => preg_match_all('#<span class="nav-rol-largo">([^<]+)</span>#u', $this->puedeVer($pid, '/inicio')->getContent(), $m) ? $m[1] : [];
 
         $this->guardarReglas(['cuadrante' => ['ajustadoresIds' => []]]);
         $this->assertSame(['Admin'], $etiquetas(1));

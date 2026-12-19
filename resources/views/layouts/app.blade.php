@@ -26,19 +26,26 @@
     @auth
         <nav class="navbar">
             <div class="navbar-top">
-                <a href="{{ route('dashboard') }}" class="navbar-brand">
+                <a href="{{ route('dashboard') }}" class="navbar-brand @if (auth()->user()->isAdmin() || auth()->user()->isSupervisor() || auth()->user()->esResponsableCuadrante()) navbar-brand-con-roles @endif">
                     <img src="{{ asset('images/logo-policia-sa-pobla.png') }}" alt="Escudo Policía Local de Sa Pobla" class="app-logo app-logo-sm" width="36" height="36">
                     <span class="navbar-brand-text">Policía Local · Sa Pobla</span>
                 </a>
                 <div class="navbar-meta">
-                    {{-- Todas las que tenga: el admin que además está en «Responsables del cuadrante» lleva las dos. --}}
-                    @if (auth()->user()->isAdmin())
-                        <span class="nav-rol-badge nav-rol-badge-admin">Admin</span>
-                    @endif
-                    @if (auth()->user()->esResponsableCuadrante())
-                        <span class="nav-rol-badge nav-rol-badge-oficial" title="Responsable del cuadrante">Resp. cuadrante</span>
-                    @elseif (! auth()->user()->isAdmin() && auth()->user()->isSupervisor())
-                        <span class="nav-rol-badge nav-rol-badge-oficial">Supervisor</span>
+                    {{-- Todas las que tenga: el admin que además está en «Responsables del cuadrante» lleva las dos.
+                         En el móvil se apilan y usan el texto corto para no montarse sobre el escudo. --}}
+                    @php
+                        $rolesNav = array_values(array_filter([
+                            auth()->user()->isAdmin() ? ['Admin', 'Admin', 'admin', null] : null,
+                            auth()->user()->esResponsableCuadrante() ? ['Resp. cuadrante', 'Resp. cuadr.', 'oficial', 'Responsable del cuadrante']
+                                : (! auth()->user()->isAdmin() && auth()->user()->isSupervisor() ? ['Supervisor', 'Superv.', 'oficial', null] : null),
+                        ]));
+                    @endphp
+                    @if ($rolesNav)
+                        <span class="nav-roles">
+                            @foreach ($rolesNav as [$rolLargo, $rolCorto, $rolClase, $rolTitulo])
+                                <span class="nav-rol-badge nav-rol-badge-{{ $rolClase }}" title="{{ $rolTitulo ?? $rolLargo }}"><span class="nav-rol-largo">{{ $rolLargo }}</span><span class="nav-rol-corto" aria-hidden="true">{{ $rolCorto }}</span></span>
+                            @endforeach
+                        </span>
                     @endif
                     @php $faltaPerfil = auth()->user()->datosPerfilPendientes(); @endphp
                     <a href="{{ route('perfil') }}" class="nav-user nav-user-link" data-perfil-pendiente="{{ count($faltaPerfil) }}"

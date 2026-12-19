@@ -100,6 +100,7 @@ class CapturasGuiasTest extends E2ETestCase
         $this->foto('h01-inicio', 'a[href$="/hojas-servicio"]', 'section[aria-label="Documentación e informes"]');
         $this->foto('o01-inicio', 'a[href$="/ordenes-servicio"]', 'section[aria-label="Documentación e informes"]');
         $this->foto('i01-inicio', 'a[href$="/informes-fin-de-semana"]', 'section[aria-label="Documentación e informes"]');
+        $this->foto('u01-inicio', 'a[href$="/normativa"]', 'section[aria-label="Documentación e informes"]');
         $this->foto('m01-inicio', 'a[href$="/vestuario"], a[href$="/armamento"]', 'section[aria-label="Material y buzón"]');
         $this->foto('n01-inicio', 'a[href$="/notificaciones"]', 'section[aria-label="Mi cuenta"]');
         $this->volcar('cuadrante', '/cuadrante');
@@ -196,6 +197,12 @@ class CapturasGuiasTest extends E2ETestCase
         $this->ok(1, '/ordenes-servicio', ['titulo' => 'Dispositivo de Sant Antoni', 'fecha' => $this->dia(20), 'pdf' => $pdf]);
         $this->volcar('ordenes', '/ordenes-servicio');
         $this->foto('o02-lista', 'a[href*="/pdf"]', $main);
+
+        // Normativa
+        $this->volcar('normativa', '/normativa');
+        $this->foto('u02-lista', 'a[href$="/normativa/bon-govern"]', $main);
+        $this->volcar('normativa-buscar', '/normativa/bon-govern?q=perro');
+        $this->foto('u03-buscar', '#normativa-veredicto', '.normativa-buscador', null, 400, 1);
 
         // Vestuario y armamento.
         $this->volcar('vestuario', '/vestuario');

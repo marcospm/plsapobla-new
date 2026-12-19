@@ -92,7 +92,7 @@ class GuiasTest extends E2ETestCase
 
     public function test_con_documentacion_e_informes_apagado_no_sale_ninguna_de_sus_guias(): void
     {
-        $this->guardarReglas(['dashboard' => ['modulos' => ['hojasServicio' => false, 'ordenesServicio' => false, 'informeFinDeSemana' => false, 'reportes' => false]]]);
+        $this->guardarReglas(['dashboard' => ['modulos' => ['hojasServicio' => false, 'ordenesServicio' => false, 'informeFinDeSemana' => false, 'reportes' => false, 'normativa' => false]]]);
 
         $inicio = $this->puedeVer(7, '/inicio')->getContent();
         $this->assertStringNotContainsString('aria-label="Documentación e informes"', $inicio, 'Inicio tampoco enseña el apartado');

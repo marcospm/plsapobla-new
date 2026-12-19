@@ -82,6 +82,11 @@ class GuiasAlDiaTest extends E2ETestCase
             '/inicio' => ['Documentación e informes', 'Órdenes de servicio'],
             '/ordenes-servicio' => ['Desde', 'Hasta', 'Buscar'],
         ],
+        'normativa' => [
+            '/inicio' => ['Documentación e informes', 'Normativa'],
+            '/normativa' => ['Ordenanza General de Circulación', 'Bon Govern', 'VMP (patinetes)', 'publicidad dinámica'],
+            '/normativa/bon-govern' => ['Sí, está en la ordenanza', 'No sale en la ordenanza', 'Modificat', 'Modificados', 'Derogados'],
+        ],
         'informe-semanal' => [
             '/inicio' => ['Documentación e informes', 'Informe semanal'],
             '/informes-fin-de-semana' => ['Nuevo informe'],
