@@ -31,12 +31,13 @@
                     <span class="navbar-brand-text">Policía Local · Sa Pobla</span>
                 </a>
                 <div class="navbar-meta">
+                    {{-- Todas las que tenga: el admin que además está en «Responsables del cuadrante» lleva las dos. --}}
                     @if (auth()->user()->isAdmin())
                         <span class="nav-rol-badge nav-rol-badge-admin">Admin</span>
-                    @elseif (auth()->user()->gestionaCuadrante())
-                        {{-- En la lista «Responsables del cuadrante» de Configuraciones: casi los mismos permisos que el admin. --}}
+                    @endif
+                    @if (auth()->user()->esResponsableCuadrante())
                         <span class="nav-rol-badge nav-rol-badge-oficial" title="Responsable del cuadrante">Resp. cuadrante</span>
-                    @elseif (auth()->user()->isSupervisor())
+                    @elseif (! auth()->user()->isAdmin() && auth()->user()->isSupervisor())
                         <span class="nav-rol-badge nav-rol-badge-oficial">Supervisor</span>
                     @endif
                     @php $faltaPerfil = auth()->user()->datosPerfilPendientes(); @endphp

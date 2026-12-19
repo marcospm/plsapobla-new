@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Services\CuadranteAdminService;
+use App\Support\Reglas;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 
 /**
@@ -95,6 +96,12 @@ class Policia extends Authenticatable
     public function gestionaCuadrante(): bool
     {
         return CuadranteAdminService::puedeAjustar($this);
+    }
+
+    /** Está en la lista «Responsables del cuadrante» de Configuraciones (el admin gestiona el cuadrante sin estar). */
+    public function esResponsableCuadrante(): bool
+    {
+        return in_array((int) $this->id, app(Reglas::class)->ajustadoresCuadrante(), true);
     }
 
     public function etiqueta(): string

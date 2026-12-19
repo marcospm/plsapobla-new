@@ -106,6 +106,10 @@ class CapturasGuiasTest extends E2ETestCase
         $this->foto('q03-mensual', '.selector-mes, form[action$="/cuadrante"] select', $main, null, 520);
         $this->volcar('mi-cuadrante', '/cuadrante?mine=1');
         $this->foto('q02-mio', '.selector-mes, form[action$="/cuadrante"] select', $main, null, 520);
+        $fNota = $this->diaTrabajo($a, $this->dia(3))[0];
+        $this->ok($a, '/cuadrante/notas', ['fecha' => $fNota, 'texto' => 'Portar l\'uniforme de gala per a la processó.']);
+        $this->volcar('mi-cuadrante-notas', '/cuadrante?mine=1&mes='.substr($fNota, 0, 7).'&dia='.$fNota);
+        $this->foto('q04-notas', '#mi-dia-nota-form button[type="submit"], .mi-dia-nota', '#mi-dia');
         $this->volcar('perfil', '/perfil');
         $this->volcar('reportes', '/reportes');
 

@@ -78,6 +78,9 @@
                         <td class="{{ implode(' ', $clases) }} mi-cal-tocable{{ $conTurno ? '' : ' mi-cal-sin-turno' }}" @if ($estilo) style="{{ $estilo }}" @endif @if ($celda) title="{{ $celda['title'] }}" @endif
                             tabindex="0" role="button" data-turno="{{ $conTurno ? 1 : 0 }}" data-fecha="{{ $fecha }}" data-dia="{{ \App\Support\Fechas::conDia($fecha) }}" data-desc="{{ $celda['title'] ?? 'Sin servicio asignado' }}">
                             <div class="cal-day-num">{{ $day }}</div>
+                            @if (! empty($notasPorDia[$day]))
+                                <span class="mi-cal-nota" title="Tienes {{ count($notasPorDia[$day]) }} nota(s) este día" aria-label="Tiene notas">✎</span>
+                            @endif
                             @if ($celda)
                                 <span class="mi-cal-codigos" title="{{ $celda['title'] }}">{{ $celda['codigo'] }}</span>
                             @endif
@@ -107,8 +110,42 @@
             </div>
             <p class="text-muted" id="mi-dia-pasado" style="margin:0.5rem 0 0" hidden>Es un día pasado: solo puedes consultarlo.</p>
             <p class="text-muted" id="mi-dia-sin-turno" style="margin:0.5rem 0 0" hidden>Ese día no tienes turno: no hay nada que pedir.</p>
+
+            <div class="mi-dia-notas" id="mi-dia-notas">
+                <h3 class="mi-dia-trabajan-titulo">Mis notas de este día</h3>
+                <p class="form-help" style="margin-top:0">Solo las ves tú. Los días con notas llevan la marca ✎ en el calendario.</p>
+                <ul class="mi-dia-notas-lista" id="mi-dia-notas-lista"></ul>
+                <form method="POST" action="{{ route('notas-dia.store') }}" id="mi-dia-nota-form">
+                    @csrf
+                    <input type="hidden" name="fecha" id="mi-dia-nota-fecha" value="{{ old('fecha') }}">
+                    <label class="form-label" for="mi-dia-nota-texto">Añadir nota</label>
+                    <textarea class="form-control" name="texto" id="mi-dia-nota-texto" rows="2" maxlength="500" required placeholder="Ej.: cambiar el turno con el 105, llevar el uniforme de gala…">{{ old('texto') }}</textarea>
+                    <button class="btn btn-sm btn-primary" type="submit" style="margin-top:0.5rem">Guardar nota</button>
+                </form>
+            </div>
         </div>
     </div>
+
+    {{-- Una nota de la lista del día (la rellena el JS): editar y borrar. --}}
+    <template id="mi-dia-nota-plantilla">
+        <li class="mi-dia-nota">
+            <p class="mi-dia-nota-texto"></p>
+            <div class="d-flex gap-2" style="flex-wrap:wrap;align-items:flex-start">
+                <details class="mi-dia-nota-editar">
+                    <summary class="btn btn-sm btn-secondary">Editar</summary>
+                    <form method="POST" data-accion="{{ route('notas-dia.update', 987654321) }}">
+                        @csrf
+                        <textarea class="form-control" name="texto" rows="2" maxlength="500" required aria-label="Texto de la nota"></textarea>
+                        <button class="btn btn-sm btn-primary" type="submit" style="margin-top:0.4rem">Guardar</button>
+                    </form>
+                </details>
+                <form method="POST" data-accion="{{ route('notas-dia.destroy', 987654321) }}" data-confirmar="¿Borrar esta nota?" data-confirmar-boton="Borrar" data-confirmar-peligro>
+                    @csrf
+                    <button class="btn btn-sm btn-outline-danger" type="submit">Borrar</button>
+                </form>
+            </div>
+        </li>
+    </template>
 
     @if (!$fila)
         <p class="text-muted text-center">No tienes días asignados en este mes.</p>
@@ -122,23 +159,6 @@
 @include('cuadrante._pdf')
 
 @push('scripts')
-<style>.mi-cal-tocable { cursor: pointer; } .mi-cal-tocable.mi-cal-elegido { outline: 3px solid #1d4ed8; outline-offset: -3px; }
-.mi-dia-trabajan { margin-top: 0.85rem; padding-top: 0.75rem; border-top: 1px solid #e5e7eb; }
-.mi-dia-trabajan-titulo { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; color: #4b5563; margin: 0 0 0.5rem; }
-.mi-dia-turno { display: grid; grid-template-columns: 7.5rem 1fr; gap: 0.5rem; align-items: start; padding: 0.4rem 0; }
-.mi-dia-turno + .mi-dia-turno { border-top: 1px dashed #e5e7eb; }
-.mi-dia-turno-label { display: inline-flex; align-items: center; gap: 0.4rem; font-weight: 600; font-size: 0.9rem; color: #111827; }
-.mi-dia-turno-label::before { content: ""; width: 0.75rem; height: 0.75rem; border-radius: 3px; background: var(--mi-dia-color); border: 1px solid rgba(0, 0, 0, 0.15); flex: 0 0 auto; }
-.mi-dia-turno-dia { --mi-dia-color: var(--cuad-manana-bg); }
-.mi-dia-turno-noche { --mi-dia-color: var(--cuad-noche-bg); }
-.mi-dia-turno-extra { --mi-dia-color: var(--cuad-extra-bg); }
-.mi-dia-agentes { display: flex; flex-wrap: wrap; gap: 0.35rem; }
-.mi-dia-agente { display: inline-block; min-width: 2.6rem; text-align: center; padding: 0.2rem 0.55rem; border-radius: 999px; font-size: 0.88rem; font-weight: 600; background: var(--mi-dia-color); border: 1px solid rgba(0, 0, 0, 0.12); color: #111827; }
-.mi-dia-nadie { margin: 0; color: #6b7280; font-size: 0.9rem; }
-@media (max-width: 480px) { .mi-dia-turno { grid-template-columns: 1fr; gap: 0.35rem; } }
-#mi-dia-acciones a[hidden] { display: none !important; }
-#mi-dia .card-body > .d-flex:first-child { flex-direction: row !important; flex-wrap: nowrap; }
-#mi-dia-cerrar { width: 2.5rem !important; height: 2.5rem; flex: 0 0 auto; padding: 0; font-size: 1.25rem; line-height: 1; }</style>
 <script>
 // Al tocar un día se ve qué hay ese día y accesos directos con la fecha ya puesta.
 (function () {
@@ -179,6 +199,26 @@
             lista.appendChild(p);
         }
     }
+    var notas = @json((object) $notasPorDia);
+    var plantillaNota = document.getElementById('mi-dia-nota-plantilla');
+    function pintarNotas(fecha) {
+        var lista = document.getElementById('mi-dia-notas-lista'), delDia = notas[Number(fecha.slice(8, 10))] || [];
+        lista.textContent = '';
+        delDia.forEach(function (n) {
+            var li = plantillaNota.content.firstElementChild.cloneNode(true);
+            li.querySelector('.mi-dia-nota-texto').textContent = n.texto;
+            li.querySelector('textarea').value = n.texto;
+            li.querySelectorAll('form[data-accion]').forEach(function (f) { f.action = f.getAttribute('data-accion').replace('987654321', String(n.id)); });
+            lista.appendChild(li);
+        });
+        lista.hidden = !delDia.length;
+        // Al cambiar de día se vacía lo que estuviera a medio escribir para otro.
+        var campoFecha = document.getElementById('mi-dia-nota-fecha');
+        if (campoFecha.value !== fecha) {
+            document.getElementById('mi-dia-nota-texto').value = '';
+        }
+        campoFecha.value = fecha;
+    }
     function abrir(td) {
         var f = td.getAttribute('data-fecha'), pasado = f < hoy, conTurno = td.getAttribute('data-turno') === '1';
         document.querySelectorAll('.mi-cal-elegido').forEach(function (x) { x.classList.remove('mi-cal-elegido'); });
@@ -191,6 +231,7 @@
             a.hidden = (pasado || !conTurno) && a.getAttribute('data-futuro') === '1';
         });
         pintarTrabajan(Number(f.slice(8, 10)));
+        pintarNotas(f);
         document.getElementById('mi-dia-pasado').hidden = !pasado;
         document.getElementById('mi-dia-sin-turno').hidden = pasado || conTurno;
         panel.hidden = false;
@@ -200,6 +241,12 @@
         td.addEventListener('click', function () { abrir(td); });
         td.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrir(td); } });
     });
+    // Tras guardar o borrar una nota se vuelve con ese día abierto (?dia=…), o el que tenía errores.
+    var diaAbierto = @json($diaAbierto ?? old('fecha'));
+    if (diaAbierto) {
+        var tdAbierto = document.querySelector('.mi-cal-tocable[data-fecha="' + diaAbierto + '"]');
+        if (tdAbierto) { abrir(tdAbierto); }
+    }
     document.getElementById('mi-dia-cerrar').addEventListener('click', function () {
         panel.hidden = true;
         document.querySelectorAll('.mi-cal-elegido').forEach(function (x) { x.classList.remove('mi-cal-elegido'); });

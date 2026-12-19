@@ -30,7 +30,14 @@
             <div class="dotacion-dias">
                 @foreach ($dotacion as $d)
                     <div @class(['dotacion-dia', 'es-hoy' => $d['esHoy'], 'es-festivo' => $d['festivo']])>
-                        <div class="dotacion-fecha"><span>{{ $d['esHoy'] ? 'Hoy' : $F::conDia($d['fecha']) }}</span>@if ($d['festivo'])<span class="badge-dia-especial" title="{{ $d['festivo'] }}">★</span>@endif</div>
+                        <div class="dotacion-fecha"><span>{{ $d['esHoy'] ? 'Hoy' : $F::conDia($d['fecha']) }}</span></div>
+                        @if ($d['festivo'])
+                            {{-- Botoncito «Festivo» / «Evento»: al tocarlo sale qué fiesta es (el title no se ve en el móvil). --}}
+                            <details class="dotacion-festivo">
+                                <summary>{{ \Illuminate\Support\Str::before($d['festivo'], ':') === $d['festivo'] ? $d['festivo'] : \Illuminate\Support\Str::before($d['festivo'], ':') }}</summary>
+                                <div class="dotacion-festivo-nombre">{{ $d['festivo'] }}</div>
+                            </details>
+                        @endif
                         @forelse ($d['turnos'] as $turno => $t)
                             @php $letra = \App\Support\CuadranteMensual::codigo($turno); @endphp
                             @if ($t['estado'] === 'bajo')

@@ -160,6 +160,13 @@
 .dotacion-dia.es-hoy { border-color: var(--color-primary); box-shadow: 0 0 0 1px var(--color-primary); }
 .dotacion-dia.es-festivo .dotacion-fecha { color: #92400e; }
 .dotacion-fecha { font-weight: 700; margin-bottom: .3rem; display: flex; justify-content: space-between; gap: .25rem; }
+/* Festivo o evento: botoncito que al tocarlo enseña el nombre (sirve en el móvil, a diferencia del title). */
+.dotacion-festivo { margin: -.1rem 0 .3rem; }
+.dotacion-festivo > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: .25rem; padding: .1rem .5rem; border-radius: 999px; background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; font-size: .75rem; font-weight: 700; line-height: 1.4; }
+.dotacion-festivo > summary::-webkit-details-marker { display: none; }
+.dotacion-festivo > summary::after { content: "▾"; font-size: .7rem; }
+.dotacion-festivo[open] > summary::after { content: "▴"; }
+.dotacion-festivo-nombre { margin-top: .25rem; font-size: .75rem; color: #78350f; line-height: 1.3; }
 .dotacion-turno { display: flex; justify-content: space-between; align-items: center; gap: .25rem; padding: .15rem .35rem; border-radius: 6px; margin-top: .2rem; text-decoration: none; color: inherit; }
 .dotacion-ok { background: #dcfce7; color: #14532d; }
 .dotacion-justo { background: #fef3c7; color: #78350f; }
@@ -323,3 +330,33 @@ a.nav-user-link[data-perfil-pendiente]:not([data-perfil-pendiente="0"]) { border
 .exc-fila .exc-motivo { grid-column: 1 / -2; }
 .exc-fila .exc-quitar { justify-self: end; }
 @media (max-width: 600px) { .exc-fila .exc-fecha, .exc-fila .exc-motivo { grid-column: 1 / -1; } }
+
+/* Mi cuadrante: panel del día tocado (quién trabaja, accesos y notas personales) */
+.mi-cal-tocable { cursor: pointer; } .mi-cal-tocable.mi-cal-elegido { outline: 3px solid #1d4ed8; outline-offset: -3px; }
+.mi-dia-trabajan { margin-top: 0.85rem; padding-top: 0.75rem; border-top: 1px solid #e5e7eb; }
+.mi-dia-trabajan-titulo { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; color: #4b5563; margin: 0 0 0.5rem; }
+.mi-dia-turno { display: grid; grid-template-columns: 7.5rem 1fr; gap: 0.5rem; align-items: start; padding: 0.4rem 0; }
+.mi-dia-turno + .mi-dia-turno { border-top: 1px dashed #e5e7eb; }
+.mi-dia-turno-label { display: inline-flex; align-items: center; gap: 0.4rem; font-weight: 600; font-size: 0.9rem; color: #111827; }
+.mi-dia-turno-label::before { content: ""; width: 0.75rem; height: 0.75rem; border-radius: 3px; background: var(--mi-dia-color); border: 1px solid rgba(0, 0, 0, 0.15); flex: 0 0 auto; }
+.mi-dia-turno-dia { --mi-dia-color: var(--cuad-manana-bg); }
+.mi-dia-turno-noche { --mi-dia-color: var(--cuad-noche-bg); }
+.mi-dia-turno-extra { --mi-dia-color: var(--cuad-extra-bg); }
+.mi-dia-agentes { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.mi-dia-agente { display: inline-block; min-width: 2.6rem; text-align: center; padding: 0.2rem 0.55rem; border-radius: 999px; font-size: 0.88rem; font-weight: 600; background: var(--mi-dia-color); border: 1px solid rgba(0, 0, 0, 0.12); color: #111827; }
+.mi-dia-nadie { margin: 0; color: #6b7280; font-size: 0.9rem; }
+@media (max-width: 480px) { .mi-dia-turno { grid-template-columns: 1fr; gap: 0.35rem; } }
+#mi-dia-acciones a[hidden] { display: none !important; }
+#mi-dia .card-body > .d-flex:first-child { flex-direction: row !important; flex-wrap: nowrap; }
+#mi-dia-cerrar { width: 2.5rem !important; height: 2.5rem; flex: 0 0 auto; padding: 0; font-size: 1.25rem; line-height: 1; }
+.mi-cal-day { position: relative; }
+.mi-cal-nota { position: absolute; top: 2px; right: 3px; display: inline-flex; align-items: center; justify-content: center; width: 1.05rem; height: 1.05rem; border-radius: 999px; background: #1d4ed8; color: #fff; font-size: 0.65rem; line-height: 1; }
+.mi-dia-notas { margin-top: 0.85rem; padding-top: 0.75rem; border-top: 1px solid #e5e7eb; }
+.mi-dia-notas-lista { list-style: none; padding: 0; margin: 0 0 0.75rem; }
+.mi-dia-nota { padding: 0.5rem 0.65rem; border: 1px solid #dbeafe; background: #eff6ff; border-radius: 8px; }
+.mi-dia-nota + .mi-dia-nota { margin-top: 0.4rem; }
+.mi-dia-nota-texto { margin: 0 0 0.4rem; white-space: pre-wrap; word-break: break-word; }
+.mi-dia-nota-editar > summary { list-style: none; }
+.mi-dia-nota-editar > summary::-webkit-details-marker { display: none; }
+.mi-dia-nota-editar[open] { flex-basis: 100%; }
+.mi-dia-nota-editar form { margin-top: 0.4rem; }

@@ -20,6 +20,7 @@ use App\Http\Controllers\InformeFdsController;
 use App\Http\Controllers\MapaController;
 use App\Http\Controllers\MaterialController;
 use App\Http\Controllers\MensajeGeneralController;
+use App\Http\Controllers\NotaDiaController;
 use App\Http\Controllers\NotificacionController;
 use App\Http\Controllers\OrdenServicioController;
 use App\Http\Controllers\PendientesController;
@@ -64,6 +65,12 @@ Route::middleware('guest')->group(function () {
 Route::middleware('auth')->group(function () {
     Route::get('/inicio', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/cuadrante', [CuadranteController::class, 'mensual'])->name('cuadrante');
+    // Notas personales de «Mi cuadrante» (solo las ve quien las escribe).
+    Route::middleware('modulo:miCuadrante')->controller(NotaDiaController::class)->name('notas-dia.')->group(function () {
+        Route::post('/cuadrante/notas', 'store')->name('store');
+        Route::post('/cuadrante/notas/{id}', 'update')->whereNumber('id')->name('update');
+        Route::post('/cuadrante/notas/{id}/borrar', 'destroy')->whereNumber('id')->name('destroy');
+    });
 
     Route::get('/perfil', [PerfilController::class, 'show'])->name('perfil');
     Route::post('/perfil/telegram', [PerfilController::class, 'telegram'])->name('perfil.telegram');

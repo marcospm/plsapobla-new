@@ -9,6 +9,7 @@
     <ul class="mb-0">
         <li>Veure <strong>els vostres torns</strong> de cada mes.</li>
         <li>Veure <strong>qui treballa</strong> qualsevol dia.</li>
+        <li>Apuntar-vos <strong>notes</strong> en un dia del vostre quadrant.</li>
         <li>Entendre les lletres i els colors, i descarregar-lo en PDF.</li>
     </ul>
 </div>
@@ -26,9 +27,15 @@
     <p>Amb <strong>Descargar PDF</strong> el descarregau per imprimir-lo o guardar-lo.</p>
 </x-guia-paso>
 
+<x-guia-paso numero="3" titulo="Toqueu un dia per apuntar-hi notes" img="q04-notas.png" movil alt="Dia obert de Mi cuadrante amb Mis notas de este día">
+    <p><strong>Toqueu qualsevol dia</strong> del calendari: surt qui treballa aquell dia i, a <strong>Mis notas de este día</strong>, les vostres notes.</p>
+    <p>Escriviu-la a <strong>Añadir nota</strong> i toqueu <strong>Guardar nota</strong>. Podeu posar-ne més d'una el mateix dia, i cada una es pot <strong>Editar</strong> o <strong>Borrar</strong>.</p>
+    <p>Els dies amb notes duen la marca <strong>✎</strong> al calendari. Les notes són vostres: no les veu ningú més.</p>
+</x-guia-paso>
+
 <h2 class="guia-part">El quadrant de tota la plantilla</h2>
 
-<x-guia-paso numero="3" titulo="Toqueu «Ver cuadrante completo»" img="q03-mensual.png" movil alt="Quadrant mensual de tota la plantilla">
+<x-guia-paso numero="4" titulo="Toqueu «Ver cuadrante completo»" img="q03-mensual.png" movil alt="Quadrant mensual de tota la plantilla">
     <p>Surten tots els agents, per grups, i tots els dies del mes. Al mòbil, llisqueu de costat per veure tots els dies.</p>
     <p><strong>Toqueu un dia</strong> per veure només aquella columna i qui treballa. Tornau-lo a tocar per veure-ho tot.</p>
     <p>Quan algú està de vacances, de baixa, té un canvi de torn o un torn extra, ja surt reflectit aquí.</p>
