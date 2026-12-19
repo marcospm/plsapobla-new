@@ -134,7 +134,7 @@
 <div class="guia-caja guia-nota">
     <p class="guia-caja-titulo">I si us penediu?</p>
     <ul class="mb-0">
-        <li>Mentre està <strong>pendent</strong>, qui l'ha demanat el pot retirar amb <strong>Cancelar solicitud</strong>. El company, un cop l'ha acceptat, també.</li>
+        <li>Mentre està <strong>pendent</strong>, qui l'ha demanat el pot retirar amb <strong>Retirar solicitud</strong>. El company, un cop l'ha acceptat, el pot cancel·lar amb <strong>Cancelar solicitud</strong>.</li>
         <li>Un cop <strong>aprovat</strong>, ja no el podeu desfer vosaltres: demanau-ho a l'administrador o a un responsable del quadrant.</li>
     </ul>
 </div>

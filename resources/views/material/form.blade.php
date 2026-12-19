@@ -19,7 +19,21 @@
             @csrf
             <div class="form-row" style="display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
                 <div class="form-group"><label class="form-label" for="m-fecha">Fecha</label><input class="form-control" type="date" id="m-fecha" name="fecha" min="{{ $hoy }}" value="{{ old('fecha', $hoy) }}" required></div>
-                <div class="form-group"><label class="form-label">Agente</label><input class="form-control" value="{{ ($u->numero_interno ?: $u->username).($u->nombre ? ' · '.$u->nombre : '') }}" disabled></div>
+                @if (! empty($agentes))
+                    <div class="form-group acciones-gestion" style="margin-top:0">
+                        <label class="form-label" for="m-agente"><span class="etiqueta-gestion">Gestión</span> Agente</label>
+                        <select class="form-control" name="policia_id" id="m-agente">
+                            <option value="">— Yo ({{ $u->numero_interno ? 'Nº '.$u->numero_interno : $u->username }}) —</option>
+                            @foreach ($agentes as $a)
+                                @continue((int) $a->id === (int) $u->id)
+                                <option value="{{ $a->id }}" @selected((string) old('policia_id') === (string) $a->id)>Nº {{ $a->numero_interno ?: $a->username }}{{ $a->nombre ? ' · '.$a->nombre : '' }}</option>
+                            @endforeach
+                        </select>
+                        <p class="form-help">Como responsable de {{ $tipo }}, si eliges a otro agente la petición queda aprobada al guardarla (sin su firma) y se le avisa.</p>
+                    </div>
+                @else
+                    <div class="form-group"><label class="form-label">Agente</label><input class="form-control" value="{{ ($u->numero_interno ?: $u->username).($u->nombre ? ' · '.$u->nombre : '') }}" disabled></div>
+                @endif
             </div>
             <h2 style="font-size:1.1rem;margin:1rem 0 .5rem">Articles</h2>
             <p class="form-help">Marca lo que necesitas e indica cantidad{{ $opcional ? '. La '.mb_strtolower($tallaLabel).' es opcional.' : ' y '.mb_strtolower($tallaLabel).'.' }}</p>
@@ -46,7 +60,7 @@
                 </div>
             @endif
             <div class="form-group" style="margin-top:1rem"><label class="form-label" for="m-obs">Observaciones (opcional)</label><textarea class="form-control" id="m-obs" name="observaciones" rows="2" maxlength="1000">{{ old('observaciones') }}</textarea></div>
-            <div class="vestuario-firma-block">
+            <div class="vestuario-firma-block" id="m-bloque-firma">
                 <p class="form-label">Signatura agent</p>
                 <label class="hoja-firma-check"><input type="checkbox" name="firma" value="1" id="m-firma" class="hoja-firma-checkbox"> <span class="hoja-firma-check-text" id="m-firma-label">Signar</span></label>
                 <p class="hoja-firma-ayuda">Marca la casilla para firmar electrónicamente la petición (igual que en las hojas de servicio). Queda registrada la fecha y hora.</p>
@@ -81,9 +95,13 @@
             f.checked = si; l.textContent = si ? 'Signat' : 'Signar';
         });
     });
+    // En nombre de otro agente no se firma: la petición queda aprobada al guardarla.
+    var agente = document.getElementById('m-agente'), bloqueFirma = document.getElementById('m-bloque-firma');
+    function enNombre() { return !!(agente && agente.value); }
+    if (agente) agente.addEventListener('change', function () { bloqueFirma.hidden = enNombre(); });
     form.addEventListener('submit', function (e) {
         if (!form.querySelector('.vestuario-art-check:checked')) { e.preventDefault(); alert('Marca al menos un artículo.'); return; }
-        if (!f.checked) { e.preventDefault(); alert('Firma la petición antes de enviarla (casilla «Signar»).'); }
+        if (!f.checked && !enNombre()) { e.preventDefault(); alert('Firma la petición antes de enviarla (casilla «Signar»).'); }
     });
 })();
 </script>

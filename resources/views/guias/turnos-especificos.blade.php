@@ -37,7 +37,7 @@
 </x-guia-paso>
 
 <x-guia-paso numero="4" titulo="Queda «Pendiente de aprobación»" img="x04-pendiente.png" movil alt="Hores d'especialitat pendents d'aprovació">
-    <p>El vostre responsable (o un administrador o un responsable del quadrant) rep un avís i les aprova o les rebutja. Mentre estan pendents, les podeu retirar amb <strong>Eliminar solicitud</strong>.</p>
+    <p>El vostre responsable (o un administrador o un responsable del quadrant) rep un avís i les aprova o les rebutja. Mentre estan pendents, les podeu corregir amb <strong>Editar</strong> o retirar amb <strong>Retirar solicitud</strong> (sense motiu).</p>
     <p>Les hores aprovades compten a la <strong>Prioridad horas extra</strong> (si el responsable no indica el contrari) i surten als <strong>Reportes</strong>.</p>
 </x-guia-paso>
 

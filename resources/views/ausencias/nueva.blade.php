@@ -10,6 +10,7 @@
     @if ($s && $s->estado === 'aprobada')
         <p class="alert alert-info" id="aviso-aprobada">Esta baja ya está aprobada y aplicada en el cuadrante. Al guardar se vuelve a aplicar con las fechas nuevas: los días que salgan vuelven a ser de trabajo y se avisa al agente.</p>
     @elseif (($cfg['flujoAprobacion'] ?? false) && (! $s || (int) $s->solicitante_id === (int) auth()->id()))
+        <div id="aviso-propia">
         @if (! \App\Support\Responsable::tiene(auth()->user()))
             <p class="text-muted">Como no dependes de nadie, queda aprobada al enviarla. No hace falta que la acepte un compañero.</p>
         @elseif (auth()->user()->gestionaCuadrante())
@@ -17,6 +18,11 @@
         @else
             <p class="text-muted">Queda pendiente hasta que la apruebe tu responsable, un administrador o un responsable del cuadrante. No hace falta que la acepte un compañero, y tú no puedes aprobar la tuya.</p>
         @endif
+        </div>
+    @endif
+    @if (! $s && ! empty($agentes))
+        {{-- Con otro agente elegido (JS): se habla de él y el botón dice lo que pasa al guardar. --}}
+        <p class="alert alert-info" id="aviso-otro" hidden>Se registra en nombre de <strong id="aviso-otro-agente"></strong> con las mismas reglas que si la pidiera él: queda aprobada y aplicada en el cuadrante al guardarla, y se le avisa.</p>
     @endif
     @if (! $s && ! empty($cfg['plazo']))
         <p class="alert alert-info" id="aviso-plazo">{!! $cfg['plazo'] !!}</p>
@@ -24,6 +30,11 @@
     <div class="card"><div class="card-body">
         <form method="POST" action="{{ $s ? route($cfg['ruta'].'.update', $s->id) : route($cfg['ruta'].'.store') }}" id="form-ausencia">
             @csrf
+            @if ($s && (int) $s->solicitante_id !== (int) auth()->id())
+                {{-- Editando la de otro agente: los turnos y avisos que salen son los suyos. --}}
+                <input type="hidden" id="f-agente" value="{{ $s->solicitante_id }}" data-etiqueta="Nº {{ \App\Models\Policia::find($s->solicitante_id)?->etiqueta() }}">
+                @if ($s->estado === 'pendiente_aprobacion')<p class="text-muted" id="aviso-editar-otro">Estás cambiando la solicitud del agente Nº {{ \App\Models\Policia::find($s->solicitante_id)?->etiqueta() }}. Sigue pendiente de aprobación y se comprueban las mismas reglas que si la pidiera él.</p>@endif
+            @endif
             @if (! $s && ! empty($agentes))
                 <div class="form-group acciones-gestion" style="margin-top:0">
                     <label class="form-label" for="f-agente"><span class="etiqueta-gestion">Gestión</span> Agente</label>
@@ -45,7 +56,7 @@
             @elseif ($rango)
                 <div class="form-group">
                     <label class="form-label" for="f-inicio">Fecha de inicio</label>
-                    <input class="form-control" type="date" name="fecha_inicio" id="f-inicio" required @unless($s) min="{{ $hoy }}" @endunless
+                    <input class="form-control" type="date" name="fecha_inicio" id="f-inicio" required @unless($s || ! empty($cfg['fechasPasadas'])) min="{{ $hoy }}" @endunless
                            value="{{ old('fecha_inicio', $s ? substr($s->fecha_inicio, 0, 10) : ($fechaInicial ?? '')) }}">
                 </div>
                 <div class="form-group">
@@ -56,13 +67,13 @@
             @else
                 <div class="form-group">
                     <label class="form-label" for="f-fecha">Fecha</label>
-                    <input class="form-control" type="date" name="fecha" id="f-fecha" required min="{{ $hoy }}" @if (! empty($cfg['fechaMax'])) max="{{ $cfg['fechaMax'] }}" @endif value="{{ old('fecha', $fechaInicial ?? '') }}">
+                    <input class="form-control" type="date" name="fecha" id="f-fecha" required min="{{ $hoy }}" @if (! empty($cfg['fechaMax'])) max="{{ $cfg['fechaMax'] }}" @endif value="{{ old('fecha', $s ? substr((string) $s->fecha, 0, 10) : ($fechaInicial ?? '')) }}">
                     <p class="form-help" id="f-fecha-dia"></p>
                     @unless ($s)@include('partials.dias-con-turno', ['dias' => $diasConTurno ?? [], 'para' => 'f-fecha'])@endunless
                 </div>
                 <div class="form-group">
                     <label class="form-label" for="f-turno">Turno</label>
-                    <select class="form-control" name="turno" id="f-turno" required data-old="{{ old('turno') }}">
+                    <select class="form-control" name="turno" id="f-turno" required data-old="{{ old('turno', $s && ! $rango ? \App\Support\CuadranteMensual::normalizar((string) $s->turno) : '') }}">
                         <option value="">— Elige fecha primero —</option>
                     </select>
                     <p class="form-help" id="f-turno-hint"></p>
@@ -94,6 +105,7 @@
     var url = @json(route($cfg['ruta'].'.turnos'));
     var rango = @json($rango);
     var varios = @json($cfg['varios'] ?? '');
+    var editando = @json($s ? (int) $s->id : 0); // la propia solicitud no cuenta como conflicto
     var conf = document.getElementById('f-conflictos'), enviar = document.getElementById('f-enviar');
     function esc(s) { var d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
     function pintarConflictos(lista) {
@@ -101,8 +113,27 @@
         conf.className = lista.length ? 'form-help turno-hint-warning' : 'form-help';
     }
     var agente = document.getElementById('f-agente');
+    // Nombre del agente en cuyo nombre se pide ('' si es para uno mismo).
+    function otro() {
+        if (!agente || !agente.value) return '';
+        if (agente.dataset.etiqueta) return agente.dataset.etiqueta;
+        return agente.options[agente.selectedIndex].text.split(' · ')[0];
+    }
+    // En nombre de otro: aviso propio fuera, aviso de registro dentro y el botón dice que queda aprobada.
+    var avisoPropia = document.getElementById('aviso-propia'), avisoOtro = document.getElementById('aviso-otro');
+    var textoEnviar = enviar.textContent;
+    function modoAgente() {
+        if (!avisoOtro) return;
+        var nombre = otro();
+        avisoOtro.hidden = !nombre;
+        if (avisoPropia) avisoPropia.hidden = !!nombre;
+        document.getElementById('aviso-otro-agente').textContent = nombre;
+        enviar.textContent = nombre ? 'Registrar y aprobar' : textoEnviar;
+    }
+    if (agente && agente.tagName === 'SELECT') agente.addEventListener('change', modoAgente);
+    modoAgente();
     function pedir(desde, hasta, cb) {
-        fetch(url + '?fecha=' + encodeURIComponent(desde) + (hasta ? '&hasta=' + encodeURIComponent(hasta) : '') + (agente && agente.value ? '&policia_id=' + encodeURIComponent(agente.value) : ''), { headers: { 'Accept': 'application/json' } })
+        fetch(url + '?fecha=' + encodeURIComponent(desde) + (hasta ? '&hasta=' + encodeURIComponent(hasta) : '') + (agente && agente.value ? '&policia_id=' + encodeURIComponent(agente.value) : '') + (editando ? '&excluir=' + editando : ''), { headers: { 'Accept': 'application/json' } })
             .then(function (r) { return r.json(); }).then(cb);
     }
     if (rango) {
@@ -147,8 +178,14 @@
                 : '<option value="">—</option>';
             // En un día libre no se pide nada: sin turno no se puede enviar.
             enviar.disabled = !info.turnos.length;
-            if (!info.turnos.length) { hint.textContent = 'Ese día no tienes turno (libras): no se puede pedir. Elige uno de tus días con turno.'; hint.className = 'form-help turno-hint-warning'; }
-            else if (info.turnos.length > 1) { hint.textContent = info.dia + ': ' + varios; hint.className = 'form-help'; }
+            var quien = otro();
+            if (!info.turnos.length) {
+                hint.textContent = quien
+                    ? 'Ese día ' + quien + ' no tiene turno (libra): no se puede pedir. Elige uno de sus días con turno.'
+                    : 'Ese día no tienes turno (libras): no se puede pedir. Elige uno de tus días con turno.';
+                hint.className = 'form-help turno-hint-warning';
+            }
+            else if (info.turnos.length > 1) { hint.textContent = info.dia + ': ' + (quien ? quien + ' ' + varios.replace(/^tienes /, 'tiene ') : varios); hint.className = 'form-help'; }
             else { hint.textContent = 'Turno en cuadrante: ' + info.turnos[0].label + ' · ' + info.dia; hint.className = 'form-help'; }
             pintarConflictos(info.conflictos);
         });

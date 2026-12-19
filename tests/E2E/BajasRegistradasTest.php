@@ -52,9 +52,8 @@ class BajasRegistradasTest extends E2ETestCase
         $this->assertSame($pendientesAntes, $this->avisos(2, 'Nueva solicitud de baja'), 'No debía avisarse para aprobar');
         $this->puedeVer(5, "/bajas/{$b->id}")->assertSee('Baja médica');
 
-        // Las comprobaciones de siempre: solapes y fechas pasadas.
+        // Las comprobaciones de siempre: no puede solapar con otra (las fechas pasadas sí se aceptan: ver GestionSolicitudesTest).
         $this->assertStringContainsString('solapa', $this->rechazado(1, '/bajas', ['policia_id' => 5, 'fecha_inicio' => $f, 'fecha_fin' => $f, 'motivo' => 'Otra vez']));
-        $this->assertStringContainsString('pasadas', $this->rechazado(1, '/bajas', ['policia_id' => 6, 'fecha_inicio' => $this->dia(-2), 'fecha_fin' => $this->dia(-2), 'motivo' => 'Baja médica']));
 
         // Un responsable del cuadrante (Nº 103, id 4) también la registra aprobada, ve el listado y el detalle.
         $this->guardarReglas(['cuadrante' => ['ajustadoresIds' => [4]]]);

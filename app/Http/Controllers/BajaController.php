@@ -25,6 +25,8 @@ class BajaController extends AusenciaController
             'titulo' => 'Bajas', 'corto' => 'Baja', 'nueva' => 'Nueva baja',
             'boton' => 'Nueva baja', 'aplicada' => 'Si se aprueba, los turnos del periodo se marcan como baja',
             'flujoAprobacion' => true,
+            // Una baja se suele registrar después: si te pones enfermo hoy, la registras mañana.
+            'fechasPasadas' => true,
             'creada' => 'Solicitud de baja creada. Queda pendiente hasta que la apruebe tu responsable.',
             'creadaAprobada' => 'Baja creada y aprobada.',
             'eligeAgente' => 'Si eliges a otro agente, la baja queda aprobada y aplicada al guardarla (sin paso de aprobación) y se le avisa.',

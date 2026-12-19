@@ -132,7 +132,7 @@ class VacacionesVariosTramosTest extends E2ETestCase
         $this->ok(1, self::PLANIFICAR, ['policia_id' => 5, 'periodos' => $tramos, 'avisar_enviado' => 1, 'avisar' => 1]);
         $this->assertStringContainsString('Se ha avisado al agente', $this->ultimoAviso);
         $this->assertCount(3, $this->vacacionesDe(5));
-        $this->assertSame(1, $this->avisos(5, 'Tus vacaciones %han sido aprobadas%'), 'Un solo aviso con todos los tramos');
+        $this->assertSame(1, $this->avisos(5, 'Se te han registrado vacaciones %las ha registrado y aprobado%'), 'Un solo aviso con todos los tramos');
         $this->assertSame(1, $this->avisos(5, '% y %'), 'El aviso enumera los tramos');
 
         // Si uno de los tramos no cabe (ya tiene vacaciones esos días), no se introduce ninguno.

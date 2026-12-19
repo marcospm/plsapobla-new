@@ -162,6 +162,12 @@ class ApService extends AusenciaService
         return $this->registrarEnNombreDe($autor, $agente, fn () => $this->validarNueva($agente, $fecha, $turno, $motivo));
     }
 
+    /** Cambia día, turno o motivo de un AP pendiente (el agente o quien gestiona el cuadrante), con las mismas reglas. */
+    public function editar(Policia $user, int $id, string $fecha, string $turno, string $motivo): object
+    {
+        return $this->editarPendiente($user, $id, fn (Policia $agente) => $this->validarNueva($agente, $fecha, $turno, $motivo));
+    }
+
     /**
      * Reglas para pedir un AP. Devuelve la fila a guardar.
      *
@@ -215,8 +221,9 @@ class ApService extends AusenciaService
         $this->resolver($user, $id, 'aprobar');
         $s = $this->find($id);
 
+        $cuando = Fechas::corta($fecha).' ('.CuadranteMensual::labelTurno($s->turno).')';
         $this->avisos->campana((int) $s->solicitante_id, 'success',
-            'Tu AP del '.Fechas::corta($fecha).' ('.CuadranteMensual::labelTurno($s->turno).') ha sido aprobada.', "/ap/{$id}", 'ap');
+            $this->textoAprobada("Tu AP del {$cuando} ha sido aprobada.", "Se te ha registrado un AP el {$cuando}"), "/ap/{$id}", 'ap');
         if ((int) $user->id !== (int) $s->solicitante_id) {
             $this->avisos->telegram($sol, $this->avisos->texto('ap.aprobada', $this->datosTelegram($s)), 'ap');
         }

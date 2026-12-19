@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\Policia;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -11,6 +12,15 @@ use Illuminate\Support\Facades\DB;
 class Ausencias
 {
     public const ACTIVOS = ['pendiente_aprobacion', 'aprobada'];
+
+    /**
+     * El agente retira lo suyo mientras está pendiente sin tener que explicar por qué; cancelar lo de otro
+     * o deshacer algo ya aprobado sí pide motivo (le llega al agente o a quien lo aprobó).
+     */
+    public static function pideMotivoCancelacion(object $s, Policia $u): bool
+    {
+        return ! ((int) $s->solicitante_id === (int) $u->id && $s->estado === 'pendiente_aprobacion');
+    }
 
     public const ESTADOS = [
         'pendiente_aprobacion' => ['Pendiente de aprobación', 'badge-warning'],

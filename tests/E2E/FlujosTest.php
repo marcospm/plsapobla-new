@@ -213,7 +213,9 @@ class FlujosTest extends E2ETestCase
         $this->ok(7, '/vacaciones', ['fecha_inicio' => $this->dia(200), 'fecha_fin' => $this->dia(211)]);
         $v2 = $this->ultimo('app_solicitudes_vacaciones');
         if ($v2->estado === 'pendiente_aprobacion') {
-            $this->rechazado(7, "/vacaciones/{$v2->id}/editar", ['fecha_inicio' => $this->dia(202), 'fecha_fin' => $this->dia(213)]);
+            // Pendiente: la edita el propio agente (y el admin); otro agente, no.
+            $this->rechazado(5, "/vacaciones/{$v2->id}/editar", ['fecha_inicio' => $this->dia(202), 'fecha_fin' => $this->dia(213)]);
+            $this->ok(7, "/vacaciones/{$v2->id}/editar", ['fecha_inicio' => $this->dia(201), 'fecha_fin' => $this->dia(212)]);
             $this->ok(1, "/vacaciones/{$v2->id}/editar", ['fecha_inicio' => $this->dia(202), 'fecha_fin' => $this->dia(213)]);
             $this->ok(2, "/vacaciones/{$v2->id}/rechazar", ['motivo' => 'Coincide con otro compañero']);
         }

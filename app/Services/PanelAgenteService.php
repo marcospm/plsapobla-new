@@ -29,10 +29,93 @@ class PanelAgenteService
 
         $avisos = [];
         if ($this->state->moduloVisible('turnosExtra')) {
+            // Las hojas de horas extra van con los turnos extra (no tienen botón propio en Configuraciones).
+            array_push($avisos, ...$this->hojasPorRellenar($u));
             array_push($avisos, ...$this->turnosExtra($u));
         }
+        array_push($avisos, ...$this->misSolicitudes($u));
 
         return $avisos;
+    }
+
+    /** Días que se avisa de una solicitud rechazada. */
+    public const DIAS_RECHAZOS = 7;
+
+    /**
+     * Tipos de solicitud del agente: módulo, tabla, estados pendientes, nombre (singular, plural) y ruta.
+     *
+     * @return array<string, array{tabla: string, pendientes: list<string>, nombre: array{0: string, 1: string}, url: string}>
+     */
+    private static function tiposSolicitud(): array
+    {
+        $p = ['pendiente_aprobacion'];
+
+        return [
+            'ap' => ['tabla' => 'app_solicitudes_ap', 'pendientes' => $p, 'nombre' => ['AP', 'AP'], 'url' => route('ap.index')],
+            'compensacion' => ['tabla' => 'app_solicitudes_compensacion', 'pendientes' => $p, 'nombre' => ['día de compensación', 'días de compensación'], 'url' => route('compensacion.index')],
+            'vacaciones' => ['tabla' => 'app_solicitudes_vacaciones', 'pendientes' => $p, 'nombre' => ['solicitud de vacaciones', 'solicitudes de vacaciones'], 'url' => route('vacaciones.index')],
+            'bajas' => ['tabla' => 'app_solicitudes_baja', 'pendientes' => $p, 'nombre' => ['baja', 'bajas'], 'url' => route('bajas.index')],
+            'cambios' => ['tabla' => 'app_solicitudes_cambio', 'pendientes' => ['pendiente_destinatario', 'pendiente_aprobaciones'], 'nombre' => ['cambio de turno', 'cambios de turno'], 'url' => route('cambios.index')],
+            'prolongacion' => ['tabla' => 'app_solicitudes_prolongacion', 'pendientes' => $p, 'nombre' => ['prolongación', 'prolongaciones'], 'url' => route('prolongacion.index')],
+            'turnosEspecificos' => ['tabla' => 'app_solicitudes_turno_especifico', 'pendientes' => $p, 'nombre' => ['turno específico', 'turnos específicos'], 'url' => route('turnos-especificos.index')],
+            'vestuario' => ['tabla' => 'app_solicitudes_vestuario', 'pendientes' => $p, 'nombre' => ['petición de vestuario', 'peticiones de vestuario'], 'url' => route('material.index', 'vestuario')],
+            'armamento' => ['tabla' => 'app_solicitudes_armamento', 'pendientes' => $p, 'nombre' => ['petición de armamento', 'peticiones de armamento'], 'url' => route('material.index', 'armamento')],
+        ];
+    }
+
+    /**
+     * Lo suyo que espera a otro (pendiente) y lo que le han rechazado en los últimos días.
+     *
+     * @return list<array{num: int, texto: string, detalle: ?string, url: string, destacado: bool}>
+     */
+    private function misSolicitudes(Policia $u): array
+    {
+        $pendientes = [];
+        $rechazos = [];
+        $desde = now()->subDays(self::DIAS_RECHAZOS);
+        foreach (self::tiposSolicitud() as $modulo => $t) {
+            if (! $this->state->moduloVisible($modulo)) {
+                continue;
+            }
+            $n = DB::table($t['tabla'])->where('solicitante_id', $u->id)->whereIn('estado', $t['pendientes'])->count();
+            if ($n) {
+                $pendientes[] = ['num' => $n, 'texto' => ($n === 1 ? $t['nombre'][0] : $t['nombre'][1]).' tuya'.($n === 1 ? '' : 's').' pendiente'.($n === 1 ? '' : 's').' de aprobar',
+                    'detalle' => 'Mientras tanto puedes editarla o retirarla', 'url' => $t['url'], 'destacado' => false];
+            }
+            $r = DB::table($t['tabla'])->where('solicitante_id', $u->id)->where('estado', 'rechazada')->where('rechazada_en', '>=', $desde)->count();
+            if ($r) {
+                $rechazos[] = ['num' => $r, 'texto' => ($r === 1 ? $t['nombre'][0] : $t['nombre'][1]).' rechazada'.($r === 1 ? '' : 's').' estos días',
+                    'detalle' => 'Mira el motivo y, si quieres, vuelve a pedirla', 'url' => $t['url'], 'destacado' => true];
+            }
+        }
+
+        return [...$rechazos, ...$pendientes];
+    }
+
+    /**
+     * Turnos extra ya hechos (hasta hoy) sin la hoja de horas extra enviada.
+     *
+     * @return list<array{num: int, texto: string, detalle: ?string, url: string, destacado: bool}>
+     */
+    private function hojasPorRellenar(Policia $u): array
+    {
+        $hojas = app(HojaHorasExtraService::class);
+        $hoy = Fechas::hoy();
+        $faltan = $hojas->asignaciones((int) $u->id)
+            ->filter(fn (array $a) => $a['fecha'] <= $hoy)
+            ->reject(fn (array $a) => in_array($hojas->hojaDe($a['origen'], $a['referencia_id'], (int) $u->id)?->estado, ['enviada', 'procesada'], true));
+        if ($faltan->isEmpty()) {
+            return [];
+        }
+        $n = $faltan->count();
+
+        return [[
+            'num' => $n,
+            'texto' => $n === 1 ? 'hoja de horas extra por rellenar y enviar' : 'hojas de horas extra por rellenar y enviar',
+            'detalle' => 'De turnos extra que ya has hecho',
+            'url' => $n === 1 ? route('hojas.form', [$faltan->first()['origen'], $faltan->first()['referencia_id']]) : route('hojas.index'),
+            'destacado' => true,
+        ]];
     }
 
     /** @return list<array{num: int, texto: string, detalle: ?string, url: string, destacado: bool}> */

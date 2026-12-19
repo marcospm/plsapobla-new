@@ -77,7 +77,7 @@
                                                 <input type="checkbox" name="mod[{{ $id }}]" value="1" @checked($visible($id))>
                                                 <span class="config-toggle-ui" aria-hidden="true"></span>
                                                 <span class="config-toggle-text"><strong>{{ $label }}</strong>
-                                                    @if ($solo === 'admin')<span class="form-help" style="margin:0">Solo administrador</span>@elseif ($solo === 'mando')<span class="form-help" style="margin:0">Administrador o supervisor</span>@endif
+                                                    @if ($solo === 'admin')<span class="form-help" style="margin:0">Solo administrador</span>@elseif ($solo === 'mando')<span class="form-help" style="margin:0">Administrador, responsables del cuadrante o supervisor</span>@endif
                                                 </span>
                                             </label>
                                         @endforeach
@@ -266,7 +266,7 @@
                                 {!! $campo('turnosExtra.minMinutosRango', 'te-min-rango', 'Duración mínima de un turno por horas (minutos)', 'Por defecto: 30 min.') !!}
                             </div>
                             <p class="cfg-subtitulo">Quién puede crearlos</p>
-                            <p class="form-help">Además de admin, responsables del cuadrante y responsables de equipo.</p>
+                            <p class="form-help">Además de admin, responsables del cuadrante y responsables de agentes (quien tiene agentes a su cargo).</p>
                             @include('configuraciones._personas', ['ruta' => 'turnosExtra.creadoresIds', 'label' => 'Pueden crear turnos extra', 'lista' => $agentes, 'extra' => null])
                             <p class="cfg-subtitulo">Quién puede asignar y desasignar personas</p>
                             <p class="form-help">Además de admin y responsables del cuadrante.</p>
@@ -281,7 +281,7 @@
                                 {!! $campo('turnoEspecifico.maxHorasPlazoSolicitud', 'tesp-plazo', 'Plazo para reportar (horas tras fin de turno)', 'Por defecto: 6 h. Horas que tiene el agente tras terminar su turno para reportar horas de especialidad.') !!}
                             </div>
                             <p class="cfg-subtitulo">Quién puede asignarlos a cualquiera</p>
-                            <p class="form-help">Además de admin, responsables del cuadrante y responsables de equipo.</p>
+                            <p class="form-help">Además de admin, responsables del cuadrante y responsables de agentes (quien tiene agentes a su cargo).</p>
                             @include('configuraciones._personas', ['ruta' => 'turnoEspecifico.asignadoresIds', 'label' => 'Pueden asignar turnos específicos', 'lista' => $agentes, 'extra' => null])
                         </div>
                     </div>
@@ -315,8 +315,8 @@
                     <div class="card cfg-card" data-cfg-card>
                         <div class="card-body">
                             <h3 class="cfg-card-titulo">Responsables del cuadrante</h3>
-                            <p class="form-help">Además del administrador, quién puede tocar un día del cuadrante y cambiarlo a mano (día, tarde, libre, AP, vacaciones, policía tutor…). Queda en auditoría. No pueden generar ni borrar cuadrantes.</p>
-                            @include('configuraciones._personas', ['ruta' => 'cuadrante.ajustadoresIds', 'label' => 'Pueden ajustar días del cuadrante', 'lista' => $agentes, 'extra' => null])
+                            <p class="form-help" id="ayuda-responsables-cuadrante">Gestionan el día a día casi como el administrador: cambian a mano un día del cuadrante (queda en auditoría), piden AP, compensación, vacaciones y bajas en nombre de cualquier agente (quedan aprobadas), aprueban, editan, cancelan y deshacen las solicitudes de todos (también las suyas), hacen cambios de turno manuales, planifican las vacaciones, publican turnos extra y ven el historial de cambios. No pueden generar ni borrar cuadrantes, ni tocar Configuraciones ni la plantilla.</p>
+                            @include('configuraciones._personas', ['ruta' => 'cuadrante.ajustadoresIds', 'label' => 'Responsables del cuadrante (además del administrador)', 'lista' => $agentes, 'extra' => null])
                         </div>
                     </div>
 

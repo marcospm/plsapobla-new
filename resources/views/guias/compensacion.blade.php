@@ -39,7 +39,7 @@
 </x-guia-paso>
 
 <x-guia-paso numero="4" titulo="Queda «Pendiente de aprobación»" img="d04-pendiente.png" movil alt="Compensació pendent d'aprovació">
-    <p>El vostre responsable rep un avís. Mentre està pendent, la podeu retirar amb <strong>Eliminar solicitud</strong>.</p>
+    <p>El vostre responsable rep un avís. Mentre està pendent, la podeu canviar amb <strong>Editar</strong> o retirar amb <strong>Retirar solicitud</strong> (sense motiu).</p>
     <p>Quan l'aprova, rebeu un avís i a <strong>Mi cuadrante</strong> aquell dia surt amb <strong>DC</strong>.</p>
 </x-guia-paso>
 

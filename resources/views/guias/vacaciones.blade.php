@@ -52,7 +52,7 @@
 <x-guia-paso numero="4" titulo="Queda «Pendiente de aprobación»" img="v04-pendiente.png" movil alt="Vacances pendents d'aprovació">
     <p>Sortirà el missatge <strong>«Solicitud de vacaciones enviada. Queda pendiente de aprobación.»</strong> i el vostre responsable rep un avís.</p>
     <p>A la sol·licitud veureu els <strong>Servicios</strong> que inclou (els dies que es descompten) i la vostra prioritat per antiguitat.</p>
-    <p>Mentre està pendent, si us penediu, toqueu <strong>Eliminar solicitud</strong>, escriviu el motiu i confirmau.</p>
+    <p>Mentre està pendent, les podeu canviar amb <strong>Editar</strong> o, si us penediu, retirar-les amb <strong>Retirar solicitud</strong> (sense motiu).</p>
 </x-guia-paso>
 
 <h2 class="guia-part">L'aprovació</h2>

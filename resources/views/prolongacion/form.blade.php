@@ -33,7 +33,7 @@
                         <option value="">— Elige agente —</option>
                         @foreach ($agentes as $a)<option value="{{ $a->id }}" @selected(old('policia_id') == $a->id)>Nº {{ $a->numero_interno }}{{ $a->nombre ? ' · '.$a->nombre : '' }}</option>@endforeach
                     </select>
-                    <p class="form-help" id="p-agente-ayuda">Se registra en nombre del agente: queda aprobada al guardarla y se le avisa. El administrador y los responsables del cuadrante pueden elegir a cualquier agente; un jefe de equipo, solo a los suyos.</p>
+                    <p class="form-help" id="p-agente-ayuda">Se registra en nombre del agente: queda aprobada al guardarla y se le avisa. El administrador y los responsables del cuadrante pueden elegir a cualquier agente; el responsable del agente, solo a los que dependen de él.</p>
                 </div>
             @endif
             <div class="form-group">
@@ -62,7 +62,8 @@
                 <label class="form-label" for="p-motivo">Motivo</label>
                 <textarea class="form-control" id="p-motivo" name="motivo" rows="2" required minlength="5">{{ old('motivo', $s->motivo ?? '') }}</textarea>
             </div>
-            @if ($modo !== 'nueva')
+            {{-- Si cuenta para las horas extra lo decide quien la aprueba: al editar una pendiente no se toca. --}}
+            @if ($modo === 'asignar' || ($modo === 'editar' && $s && $s->estado === 'aprobada'))
                 <div class="form-group">
                     <input type="hidden" name="cuenta_para_prioridad" value="0">
                     <label class="d-flex gap-2" style="align-items:center"><input type="checkbox" name="cuenta_para_prioridad" value="1" id="p-cuenta" @checked(old('cuenta_para_prioridad', $s ? (int) $s->cuenta_para_prioridad : 0) == 1)> Cuenta para horas extra</label>

@@ -82,13 +82,52 @@ abstract class AusenciaService
         return $this->esResponsable($s, $user);
     }
 
+    /**
+     * Editar mientras está pendiente: el propio agente, el administrador y los responsables del cuadrante.
+     * Lo ya resuelto no se edita (se cancela y se pide de nuevo). Las bajas tienen sus propias reglas.
+     */
+    public function puedeEditar(object $s, Policia $user): bool
+    {
+        return $s->estado === 'pendiente_aprobacion' && ((int) $s->solicitante_id === (int) $user->id || $user->gestionaCuadrante());
+    }
+
+    /**
+     * Cambia una solicitud pendiente con las mismas reglas que al pedirla. Mientras se comprueban, la propia
+     * solicitud deja de contar (no choca consigo misma); si alguna regla falla, no cambia nada.
+     *
+     * @param  \Closure(Policia): array<string, mixed>  $preparar  valida para el agente y devuelve las columnas nuevas
+     */
+    protected function editarPendiente(Policia $user, int $id, \Closure $preparar): object
+    {
+        $s = $this->find($id) ?? throw new ErrorNegocio('Solicitud no encontrada.');
+        if (! $this->puedeEditar($s, $user)) {
+            throw new ErrorNegocio('No puedes editar esta solicitud: el agente edita la suya mientras está pendiente; el administrador y los responsables del cuadrante, las de todos.');
+        }
+        $agente = Policia::find($s->solicitante_id) ?? throw new ErrorNegocio('Agente no encontrado.');
+        $propia = (int) $agente->id === (int) $user->id;
+        $estado = (string) $s->estado;
+
+        return ComoUsuario::run($user, function () use ($id, $agente, $propia, $preparar, $estado) {
+            DB::table(static::TABLA)->where('id', $id)->where('estado', $estado)->update(['estado' => 'editando'])
+                || throw new ErrorNegocio('La solicitud ha cambiado mientras tanto. Recarga la página.');
+            try {
+                $fila = $preparar($agente);
+            } catch (ErrorNegocio $e) {
+                throw new ErrorNegocio($propia ? $e->getMessage() : 'Nº '.$agente->etiqueta().': '.self::enTercera($e->getMessage()));
+            }
+            DB::table(static::TABLA)->where('id', $id)->update($fila + ['estado' => $estado]);
+
+            return $this->find($id);
+        });
+    }
+
     public function puedeCancelar(object $s, Policia $user): bool
     {
         if (! in_array($s->estado, Ausencias::ACTIVOS, true)) {
             return false;
         }
         if ($s->estado === 'aprobada') {
-            return $user->isAdmin();
+            return $user->gestionaCuadrante();
         }
 
         return (int) $s->solicitante_id === (int) $user->id || $this->esResponsable($s, $user);
@@ -113,7 +152,7 @@ abstract class AusenciaService
         if (! $this->puedeCancelar($s, $user)) {
             throw new ErrorNegocio('No tienes permiso para cancelar esta solicitud.');
         }
-        if (trim($motivo) === '') {
+        if (trim($motivo) === '' && Ausencias::pideMotivoCancelacion($s, $user)) {
             throw new ErrorNegocio('Indica el motivo de la cancelación.');
         }
 
@@ -188,17 +227,49 @@ abstract class AusenciaService
         }
 
         return DB::transaction(function () use ($autor, $agente, $fila, $num) {
-            $id = $this->insertar($agente, $fila);
+            $id = $this->insertar($agente, $fila + ['registrado_por_id' => $autor->id]);
             try {
-                return $this->aprobar($autor, $id);
+                return $this->aprobarRegistrada($autor, $id);
             } catch (ErrorNegocio $e) {
                 throw new ErrorNegocio("Nº {$num}: ".self::enTercera($e->getMessage()));
             }
         });
     }
 
+    /** Quien registra en nombre del agente mientras se aprueba: el aviso al agente dice quién lo hizo. */
+    protected ?Policia $registradaPor = null;
+
+    /** Aprueba una solicitud recién registrada en nombre del agente (el aviso dice quién la registró). */
+    protected function aprobarRegistrada(Policia $autor, int $id): object
+    {
+        $this->registradaPor = $autor;
+        try {
+            return $this->aprobar($autor, $id);
+        } finally {
+            $this->registradaPor = null;
+        }
+    }
+
+    /**
+     * Texto del aviso de «aprobada» al agente. Si la registró otro en su nombre, como en las bajas:
+     * «Se te ha registrado un AP el 12/03 (Día) (lo ha registrado y aprobado Nº 105).»
+     *
+     * @param  string  $normal  «Tu AP del 12/03 (Día) ha sido aprobada.»
+     * @param  string  $registrada  «Se te ha registrado un AP el 12/03 (Día)»
+     * @param  string  $lo  pronombre de «lo ha registrado»: lo | las
+     */
+    protected function textoAprobada(string $normal, string $registrada, string $lo = 'lo'): string
+    {
+        if (! $this->registradaPor) {
+            return $normal;
+        }
+
+        return "{$registrada} ({$lo} ha registrado y aprobado Nº {$this->registradaPor->etiqueta()}). Ya está aplicado en el cuadrante.";
+    }
+
     /** «No tienes turno…» → «no tiene turno…»: los mensajes de reglas, dichos del agente en cuyo nombre se pide. */
-    private static function enTercera(string $msg): string
+    /** Pasa un aviso dicho al agente («No tienes…», «Ya tienes…») a uno sobre él, para quien gestiona en su nombre. */
+    public static function enTercera(string $msg): string
     {
         return strtr($msg, ['No tienes ' => 'no tiene ', 'No te quedan ' => 'no le quedan ', 'Ya tienes ' => 'ya tiene ', 'No puedes ' => 'no se puede ']);
     }

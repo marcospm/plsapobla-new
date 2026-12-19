@@ -61,7 +61,7 @@ class PlanificacionVacacionesTest extends E2ETestCase
             $this->ok(1, self::URL, ['policia_id' => $pid, 'fecha_inicio' => $f, 'fecha_fin' => $f]);
             $this->assertSame('aprobada', $this->solicitud($pid, $f)->estado);
             $this->assertSame('vacaciones', explode(':', $this->tiposDia($pid, $f)[0])[0]);
-            $this->assertTrue(DB::table('app_notificaciones')->where('user_id', $pid)->where('message', 'like', '%han sido aprobadas%')->exists(), "El agente {$pid} debía recibir el aviso");
+            $this->assertTrue(DB::table('app_notificaciones')->where('user_id', $pid)->where('message', 'like', 'Se te han registrado vacaciones%las ha registrado y aprobado Nº%')->exists(), "El agente {$pid} debía recibir el aviso");
         }
         // La tercera no cabe (máximo 2 por grupo): no se guarda y se dice por qué.
         $this->assertStringContainsString('grupo 2', $this->rechazado(1, self::URL, ['policia_id' => 7, 'fecha_inicio' => $f, 'fecha_fin' => $f]));

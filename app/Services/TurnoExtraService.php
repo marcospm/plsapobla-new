@@ -34,7 +34,7 @@ class TurnoExtraService
     // ---------------------------------------------------------------- permisos
 
     /**
-     * El aviso del plantel enlaza a crear el turno solo para el admin
+     * El aviso del plantel enlaza a crear el turno solo para el admin, los responsables del cuadrante
      * o quien esté autorizado en Configuraciones. El supervisor lo ve, sin enlace.
      */
     public function puedeEnlaceDotacion(?Policia $u): bool
@@ -43,7 +43,7 @@ class TurnoExtraService
             return false;
         }
 
-        return $u->isAdmin() || in_array((int) $u->id, $this->reglas->turnosExtra()['creadoresIds'], true);
+        return $u->gestionaCuadrante() || in_array((int) $u->id, $this->reglas->turnosExtra()['creadoresIds'], true);
     }
 
     /** Crear convocatorias: admin, responsables del cuadrante, autorizados en configuración o quien tenga equipo. */

@@ -7,7 +7,7 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Acceso por rol. Uso en rutas: ->middleware('rol:admin') o 'rol:mando' (admin o supervisor).
+ * Acceso por rol. Uso en rutas: ->middleware('rol:admin') o 'rol:mando' (admin, supervisor o responsable del cuadrante).
  * Sin permiso se vuelve al inicio con un aviso, como hacía el router de la app original.
  */
 class Rol
@@ -17,7 +17,7 @@ class Rol
         $user = $request->user();
         $ok = match ($rol) {
             'admin' => (bool) $user?->isAdmin(),
-            'mando' => (bool) ($user?->isAdmin() || $user?->isSupervisor()),
+            'mando' => (bool) ($user?->isAdmin() || $user?->isSupervisor() || $user?->gestionaCuadrante()),
             default => false,
         };
 

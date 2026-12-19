@@ -48,10 +48,8 @@ class BajaService extends AusenciaService
 
     public function crear(Policia $user, string $ini, string $fin, string $motivo): object
     {
+        // Puede empezar en días ya pasados: si te pones enfermo hoy, la registras mañana.
         $this->validarDatos($ini, $fin, $motivo);
-        if ($ini < Fechas::hoy()) {
-            throw new ErrorNegocio('No puedes solicitar baja para fechas pasadas.');
-        }
         if (! $this->diasTrabajoEnRango((int) $user->id, $ini, $fin)) {
             throw new ErrorNegocio('No tienes turnos de trabajo asignados en ese periodo.');
         }
@@ -114,10 +112,8 @@ class BajaService extends AusenciaService
             ?? throw new ErrorNegocio('Agente no encontrado o inactivo.');
         $num = $agente->numero_interno ?: $agente->username;
 
+        // Puede ser con fechas pasadas: la baja se suele registrar el día después.
         $this->validarDatos($ini, $fin, $motivo);
-        if ($ini < Fechas::hoy()) {
-            throw new ErrorNegocio('No se pueden registrar bajas para fechas pasadas.');
-        }
         $solapa = DB::table(self::TABLA)->where('solicitante_id', $agente->id)->whereIn('estado', Ausencias::ACTIVOS)
             ->where('fecha_inicio', '<=', $fin)->where('fecha_fin', '>=', $ini)->exists();
         if ($solapa) {
@@ -129,23 +125,20 @@ class BajaService extends AusenciaService
         $this->ausencias->assertSinConflictos('baja', (int) $agente->id, $ini, $fin);
 
         return DB::transaction(function () use ($autor, $agente, $ini, $fin, $motivo) {
-            $id = $this->insertar($agente, ['fecha_inicio' => $ini, 'fecha_fin' => $fin, 'motivo' => trim($motivo)]);
+            $id = $this->insertar($agente, ['fecha_inicio' => $ini, 'fecha_fin' => $fin, 'motivo' => trim($motivo), 'registrado_por_id' => $autor->id]);
 
             return $this->aprobarYAplicar($autor, $id, 'registrada');
         });
     }
 
     /**
-     * El admin edita cualquier baja (también la suya y las aprobadas). Un responsable del cuadrante, las
-     * activas de los demás, aprobadas incluidas. El agente, la suya mientras está pendiente.
+     * El admin y los responsables del cuadrante editan cualquier baja, en cualquier estado (también la suya y las
+     * aprobadas), como podía el admin. El agente, la suya mientras está pendiente.
      */
     public function puedeEditar(object $s, Policia $user): bool
     {
-        if ($user->isAdmin()) {
+        if ($user->gestionaCuadrante()) {
             return true;
-        }
-        if (self::puedeRegistrarDeOtros($user) && (int) $s->solicitante_id !== (int) $user->id) {
-            return in_array($s->estado, Ausencias::ACTIVOS, true);
         }
 
         return (int) $s->solicitante_id === (int) $user->id && $s->estado === 'pendiente_aprobacion';
@@ -178,9 +171,6 @@ class BajaService extends AusenciaService
         $pid = (int) $s->solicitante_id;
         $iniAnt = substr((string) $s->fecha_inicio, 0, 10);
         $finAnt = substr((string) $s->fecha_fin, 0, 10);
-        if ($ini < Fechas::hoy() && $ini < $iniAnt) {
-            throw new ErrorNegocio('No se pueden añadir a la baja días ya pasados.');
-        }
         $solapa = DB::table(self::TABLA)->where('solicitante_id', $pid)->where('id', '!=', $id)->whereIn('estado', Ausencias::ACTIVOS)
             ->where('fecha_inicio', '<=', $fin)->where('fecha_fin', '>=', $ini)->exists();
         if ($solapa) {
@@ -295,6 +285,11 @@ class BajaService extends AusenciaService
         foreach ($diasBaja as $d) {
             $fecha = substr($d->fecha, 0, 10);
             $turno = (string) CuadranteMensual::normalizar($d->turno);
+            // Un día ya pasado (baja registrada con retraso) solo se marca en el cuadrante: no se reponen turnos,
+            // no se anulan AP de compañeros ni queda «por cubrir».
+            if ($fecha < Fechas::hoy()) {
+                continue;
+            }
 
             // Art. 10: si el turno lo tenía por un cambio, avisar al agente original y reponerle el turno.
             if ($orig = $this->agenteOriginalTrasCambio((int) $sol->id, $fecha)) {

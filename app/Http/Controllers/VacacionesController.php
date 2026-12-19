@@ -107,7 +107,7 @@ class VacacionesController extends AusenciaController
         return response()->json([
             'dia' => Fechas::conDia($ini),
             'turnos' => [],
-            'conflictos' => $ausencias->conflictos('vacaciones', $pid, $ini, $fin),
+            'conflictos' => self::conflictosPara($request, $pid, $ausencias->conflictos('vacaciones', $pid, $ini, $fin, $this->excluirAlEditar($request))),
             'periodo' => $this->vac->describirPeriodo($pid, $ini, $fin),
         ]);
     }
@@ -126,7 +126,7 @@ class VacacionesController extends AusenciaController
     {
         $s = $this->vac->find($id) ?? abort(404);
         if (! $this->vac->puedeEditar($s, $request->user())) {
-            return redirect()->route('vacaciones.show', $id)->withErrors(['solicitud' => 'Las vacaciones aprobadas no se editan: cancélalas (con el motivo) y créalas de nuevo con las fechas buenas.']);
+            return redirect()->route('vacaciones.show', $id)->withErrors(['solicitud' => 'Solo se pueden editar unas vacaciones pendientes. Las ya resueltas no se editan: cancélalas (con el motivo) y pídelas de nuevo con las fechas buenas.']);
         }
 
         return view('ausencias.nueva', ['cfg' => ['nueva' => 'Editar vacaciones'] + $this->cfg(), 'hoy' => Fechas::hoy(), 's' => $s]);

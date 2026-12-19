@@ -60,7 +60,7 @@
 
             <div class="form-group"><label class="form-label" for="f-dep">Depende de</label>
                 <select class="form-control" id="f-dep" name="depende_de_id"><option value="">—</option>@foreach ($responsables as $r)<option value="{{ $r->id }}" @selected((string) $v('depende_de_id') === (string) $r->id)>{{ $r->numero_interno }} ({{ $r->username }})</option>@endforeach</select>
-                <p class="form-help">Responsable de equipo: quien aprueba las solicitudes de este agente (puede ser cualquier policía).</p></div>
+                <p class="form-help">Responsable del agente: quien aprueba las solicitudes de este agente (puede ser cualquier policía).</p></div>
             <div class="form-group"><label class="form-label" for="pol-grupo">Grupo de cuadrante</label>
                 <input class="form-control" type="number" min="1" max="99" step="1" name="grupo" id="pol-grupo" placeholder="ej. 1" value="{{ $v('grupo') }}">
                 <p class="form-help" id="pol-grupo-help">Los agentes del mismo grupo coinciden en el ciclo (misma fase y turno día/tarde). El Subinspector no entra en grupos.</p></div>

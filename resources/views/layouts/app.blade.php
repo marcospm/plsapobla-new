@@ -33,6 +33,9 @@
                 <div class="navbar-meta">
                     @if (auth()->user()->isAdmin())
                         <span class="nav-rol-badge nav-rol-badge-admin">Admin</span>
+                    @elseif (auth()->user()->gestionaCuadrante())
+                        {{-- En la lista «Responsables del cuadrante» de Configuraciones: casi los mismos permisos que el admin. --}}
+                        <span class="nav-rol-badge nav-rol-badge-oficial" title="Responsable del cuadrante">Resp. cuadrante</span>
                     @elseif (auth()->user()->isSupervisor())
                         <span class="nav-rol-badge nav-rol-badge-oficial">Supervisor</span>
                     @endif

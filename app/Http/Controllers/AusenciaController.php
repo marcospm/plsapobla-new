@@ -131,8 +131,68 @@ abstract class AusenciaController extends Controller
         return response()->json([
             'dia' => Fechas::conDia($fecha),
             'turnos' => array_map(fn ($t) => ['value' => $t, 'label' => CuadranteMensual::labelTurno($t)], $ausencias->turnosTrabajo($uid, $fecha)),
-            'conflictos' => $ausencias->conflictos($this->cfg()['clave'], $uid, $fecha, $hasta),
+            'conflictos' => self::conflictosPara($request, $uid, $ausencias->conflictos($this->cfg()['clave'], $uid, $fecha, $hasta, $this->excluirAlEditar($request))),
         ]);
+    }
+
+    /**
+     * Con otro agente elegido, los conflictos hablan de él («Nº 104: ya tiene…») y no de quien rellena el formulario.
+     *
+     * @param  list<string>  $conflictos
+     * @return list<string>
+     */
+    protected static function conflictosPara(Request $request, int $uid, array $conflictos): array
+    {
+        if ($uid === (int) $request->user()->id) {
+            return $conflictos;
+        }
+        $etiqueta = Policia::find($uid)?->etiqueta() ?? (string) $uid;
+
+        return array_map(fn (string $c) => 'Nº '.$etiqueta.': '.AusenciaService::enTercera($c), $conflictos);
+    }
+
+    /**
+     * Al editar, la propia solicitud no sale como conflicto (?excluir=id).
+     *
+     * @return array<string, int>
+     */
+    protected function excluirAlEditar(Request $request): array
+    {
+        $id = (int) $request->query('excluir');
+
+        return $id > 0 ? [$this->cfg()['excluir'] => $id] : [];
+    }
+
+    /** Editar una solicitud pendiente: la suya el agente; cualquiera, el admin y los responsables del cuadrante. */
+    public function edit(Request $request, int $id)
+    {
+        $cfg = $this->cfg();
+        $s = $this->servicio()->find($id) ?? abort(404);
+        if (! $this->servicio()->puedeEditar($s, $request->user())) {
+            return redirect()->route($cfg['ruta'].'.show', $id)->withErrors(['solicitud' => 'Solo se puede editar una solicitud pendiente. Si ya está resuelta, cancélala y pide otra.']);
+        }
+
+        return view('ausencias.nueva', ['cfg' => ['nueva' => 'Editar solicitud de '.$cfg['corto']] + $cfg, 'hoy' => Fechas::hoy(), 's' => $s]);
+    }
+
+    public function update(Request $request, int $id)
+    {
+        $data = $request->validate([
+            'fecha' => ['required', 'date_format:Y-m-d'],
+            'turno' => ['required', 'string', 'max:40'],
+            'motivo' => [$this->cfg()['motivoObligatorio'] ?? true ? 'required' : 'nullable', 'string', 'max:1000'],
+        ], ['turno.required' => 'Indica un día y turno de trabajo válidos.']);
+        $svc = $this->servicio();
+        if (! method_exists($svc, 'editar')) {
+            abort(404);
+        }
+        try {
+            $svc->editar($request->user(), $id, $data['fecha'], $data['turno'], (string) ($data['motivo'] ?? ''));
+        } catch (ErrorNegocio $e) {
+            return back()->withInput()->withErrors(['solicitud' => $e->getMessage()]);
+        }
+
+        return redirect()->route($this->cfg()['ruta'].'.show', $id)->with('status', 'Solicitud actualizada. Sigue pendiente de aprobación.');
     }
 
     public function store(Request $request)
@@ -189,7 +249,7 @@ abstract class AusenciaController extends Controller
             'agente' => Policia::find($s->solicitante_id),
             'puedeAprobar' => $puedeAprobar,
             'puedeCancelar' => $svc->puedeCancelar($s, $user),
-            'puedeEditar' => method_exists($svc, 'puedeEditar') && $svc->puedeEditar($s, $user),
+            'puedeEditar' => $svc->puedeEditar($s, $user),
             'avisos' => $avisos,
             'diaEspecial' => $diaEspecial,
         ]);

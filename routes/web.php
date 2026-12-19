@@ -133,6 +133,9 @@ Route::middleware('auth')->group(function () {
             Route::post('/{id}/aprobar', 'aprobar')->whereNumber('id')->name('aprobar');
             Route::post('/{id}/rechazar', 'rechazar')->whereNumber('id')->name('rechazar');
             Route::post('/{id}/cancelar', 'cancelar')->whereNumber('id')->name('cancelar');
+            // Editar lo pendiente: el agente lo suyo; el admin y los responsables del cuadrante, cualquiera (lo comprueba el servicio).
+            Route::get('/{id}/editar', 'edit')->whereNumber('id')->name('edit');
+            Route::post('/{id}/editar', 'update')->whereNumber('id')->name('update');
         });
     }
     // Planificar las vacaciones de todos: admin y responsables del cuadrante (lo comprueba el servicio).
@@ -142,16 +145,11 @@ Route::middleware('auth')->group(function () {
         Route::post('/{id}/aprobar', 'planificacionAprobar')->whereNumber('id')->name('planificacion.aprobar');
         Route::post('/{id}/rechazar', 'planificacionRechazar')->whereNumber('id')->name('planificacion.rechazar');
     });
-    Route::get('/bajas/{id}/editar', [BajaController::class, 'edit'])->whereNumber('id')->middleware('modulo:bajas')->name('bajas.edit');
-    Route::post('/bajas/{id}/editar', [BajaController::class, 'update'])->whereNumber('id')->middleware('modulo:bajas')->name('bajas.update');
     // Quién recibe los avisos para aprobar de cada apartado (app y Telegram): solo el administrador.
     Route::post('/destinatarios-avisos/{apartado}', [DestinatariosAvisosController::class, 'guardar'])->middleware('rol:admin')
         ->where('apartado', '[a-z-]+')->name('destinatarios-avisos.guardar');
-    Route::middleware('rol:admin')->group(function () {
-        Route::get('/vacaciones/{id}/editar', [VacacionesController::class, 'edit'])->whereNumber('id')->name('vacaciones.edit');
-        Route::post('/vacaciones/{id}/editar', [VacacionesController::class, 'update'])->whereNumber('id')->name('vacaciones.update');
-        Route::post('/vacaciones/{id}/eliminar', [VacacionesController::class, 'destroy'])->whereNumber('id')->name('vacaciones.destroy');
-    });
+    // Borrar del todo unas vacaciones no aprobadas: admin y responsables del cuadrante (lo comprueba el servicio).
+    Route::post('/vacaciones/{id}/eliminar', [VacacionesController::class, 'destroy'])->whereNumber('id')->middleware('modulo:vacaciones')->name('vacaciones.destroy');
 
     // Cambios de turno
     Route::prefix('cambios')->middleware('modulo:cambios')->name('cambios.')->controller(CambioController::class)->group(function () {

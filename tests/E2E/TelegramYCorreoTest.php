@@ -262,7 +262,7 @@ class TelegramYCorreoTest extends E2ETestCase
 
         // Quien la pide la cancela: el responsable lo recibe en la app y en Telegram.
         $v2 = $pedir(21);
-        $this->como(self::SOL)->get("/vestuario/{$v2->id}")->assertSee('Cancelar petición');
+        $this->como(self::SOL)->get("/vestuario/{$v2->id}")->assertSee('Retirar solicitud');
         $this->nuevoFake();
         $this->ok(self::SOL, "/vestuario/{$v2->id}/cancelar");
         $this->assertSame('cancelada', DB::table('app_solicitudes_vestuario')->where('id', $v2->id)->value('estado'));

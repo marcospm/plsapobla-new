@@ -52,9 +52,10 @@ class PendientesController extends Controller
             'cambios.aceptar' => [fn () => app(CambioTurnoService::class)->aceptar($u, $id), 'Has aceptado el cambio.'],
             'cambios.aprobar' => [fn () => app(CambioTurnoService::class)->aprobar($u, $id), 'Cambio aprobado y aplicado en el cuadrante.'],
             'cambios.rechazar' => [fn () => app(CambioTurnoService::class)->rechazar($u, $id, $motivo), 'Cambio rechazado.'],
-            'prolongacion.aprobar' => [fn () => app(ProlongacionService::class)->aprobar($u, $id, true), 'Prolongación aprobada.'],
+            // Desde la bandeja no se elige: por defecto no cuenta para las horas extra (se cambia editándola).
+            'prolongacion.aprobar' => [fn () => app(ProlongacionService::class)->aprobar($u, $id), 'Prolongación aprobada. No cuenta para las horas extra.'],
             'prolongacion.rechazar' => [fn () => app(ProlongacionService::class)->rechazar($u, $id, $motivo), 'Prolongación rechazada.'],
-            'turnos-especificos.aprobar' => [fn () => app(TurnoEspecificoService::class)->aprobar($u, $id, true, null), 'Turno específico aprobado.'],
+            'turnos-especificos.aprobar' => [fn () => app(TurnoEspecificoService::class)->aprobar($u, $id), 'Turno específico aprobado.'],
             'turnos-especificos.rechazar' => [fn () => app(TurnoEspecificoService::class)->rechazar($u, $id, $motivo), 'Turno específico rechazado.'],
         ];
         foreach ($ausencias as $clave => $servicio) {

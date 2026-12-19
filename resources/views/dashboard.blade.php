@@ -89,7 +89,7 @@
         @include('partials.dashboard-grupo', ['titulo' => null, 'secciones' => $usuario, 'clase' => ''])
     @endif
     @if (count($supervisor))
-        @include('partials.dashboard-grupo', ['titulo' => 'Supervisor', 'secciones' => $supervisor, 'clase' => 'oficial'])
+        @include('partials.dashboard-grupo', ['titulo' => $tituloEquipo ?? 'Supervisor', 'secciones' => $supervisor, 'clase' => 'oficial'])
     @endif
     @if (count($adminSecciones))
         @include('partials.dashboard-grupo', ['titulo' => 'Administración', 'secciones' => $adminSecciones, 'clase' => 'admin'])

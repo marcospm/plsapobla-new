@@ -33,7 +33,7 @@
                         <option value="">— Elige agente —</option>
                         @foreach ($agentes as $a)<option value="{{ $a->id }}" @selected(old('policia_id') == $a->id)>Nº {{ $a->numero_interno }}{{ $a->nombre ? ' · '.$a->nombre : '' }}</option>@endforeach
                     </select>
-                    <p class="form-help" id="ts-agente-ayuda">Se registra en nombre del agente: queda aprobado al guardarlo y se le avisa. El administrador y los responsables del cuadrante pueden elegir a cualquier agente con especialidad; un jefe de equipo, solo a los suyos.</p>
+                    <p class="form-help" id="ts-agente-ayuda">Se registra en nombre del agente: queda aprobado al guardarlo y se le avisa. El administrador y los responsables del cuadrante pueden elegir a cualquier agente con especialidad; el responsable del agente, solo a los que dependen de él.</p>
                     @if (! count($agentes))<p class="form-help">Ningún agente de tu equipo tiene especialidades asignadas.</p>@endif
                 </div>
             @endif

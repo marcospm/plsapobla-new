@@ -14,13 +14,17 @@
         @if ($s->estado === 'aprobada')
             <p id="prolongacion-cuenta"><strong>Horas extra:</strong> {{ $s->cuenta_para_prioridad ? 'Cuenta para las horas extra' : 'No cuenta para las horas extra' }}</p>
         @endif
+        @php $propia = (int) $s->solicitante_id === (int) auth()->id(); $ruta = 'prolongacion'; @endphp
+        <x-pasos :pasos="\App\Support\TrazaSolicitud::pasos($s, 'El responsable la aprueba')" class="cambio-pasos" />
         @if ($s->estado === 'pendiente_aprobacion' && ! $puedeAprobar)
             <p class="text-muted">Pendiente de que la apruebe tu responsable, un administrador o un responsable del cuadrante. Quien la apruebe decide si cuenta para las horas extra.</p>
+        @endif
+        @if ($s->estado === 'aprobada' && $propia && ! $puedeCancelar)
+            <p class="text-muted" id="aviso-deshacer">Ya está aprobada. Si necesitas deshacerla, pídeselo al administrador o a un responsable del cuadrante.</p>
         @endif
         @if ($s->motivo_rechazo)<p><strong>Motivo rechazo:</strong> {{ $s->motivo_rechazo }}</p>@endif
         @if ($s->motivo_cancelacion)<p><strong>Motivo cancelación:</strong> {{ $s->motivo_cancelacion }}</p>@endif
 
-        @php $propia = (int) $s->solicitante_id === (int) auth()->id(); @endphp
         <x-gestion>
             @if ($puedeAprobar)
                 <form method="POST" action="{{ route('prolongacion.aprobar', $s->id) }}" class="d-flex gap-2" style="align-items:center;flex-wrap:wrap">

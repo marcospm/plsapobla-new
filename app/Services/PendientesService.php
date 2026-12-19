@@ -6,6 +6,7 @@ use App\Models\Policia;
 use App\Support\AppState;
 use App\Support\Fechas;
 use App\Support\Reglas;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /** Lo que espera una respuesta del usuario (pendientesService.js). */
@@ -65,9 +66,10 @@ class PendientesService
             'bajas' => [BajaService::class, 'Baja por aprobar', 'fecha_inicio'], 'vacaciones' => [VacacionesService::class, 'Vacaciones por aprobar', 'fecha_inicio']];
         foreach ($aus as $ruta => [$cls, $titulo, $col]) {
             $svc = app($cls);
-            foreach (DB::table($cls::TABLA)->where('estado', 'pendiente_aprobacion')->where('solicitante_id', '!=', $u->id)->orderBy($col)->get() as $s) {
+            // También lo propio, si quien mira se lo puede aprobar (admin o responsable del cuadrante): está pendiente de él.
+            foreach (DB::table($cls::TABLA)->where('estado', 'pendiente_aprobacion')->orderBy($col)->get() as $s) {
                 if ($svc->puedeAprobar($s, $u)) {
-                    $item = ['tipo' => $ruta, 'titulo' => $titulo, 'detalle' => 'Nº '.($nums[$s->solicitante_id] ?? '?').' · '.Fechas::corta($s->{$col}), 'url' => route("{$ruta}.show", $s->id), 'id' => (int) $s->id, 'acciones' => ['aprobar', 'rechazar']];
+                    $item = ['tipo' => $ruta, 'titulo' => $titulo, 'detalle' => self::quien($s, $u, $nums).' · '.Fechas::corta($s->{$col}), 'url' => route("{$ruta}.show", $s->id), 'id' => (int) $s->id, 'acciones' => ['aprobar', 'rechazar']];
                     if ($ruta === 'ap' && ($especial = $reglas->etiquetaDiaEspecial((string) $s->fecha))) {
                         $item['diaEspecial'] = $especial;
                     }
@@ -77,9 +79,9 @@ class PendientesService
         }
         foreach (['prolongacion' => [ProlongacionService::class, 'Prolongación por aprobar'], 'turnos-especificos' => [TurnoEspecificoService::class, 'Turno específico por aprobar']] as $ruta => [$cls, $titulo]) {
             $svc = app($cls);
-            foreach (DB::table($cls::TABLA)->where('estado', 'pendiente_aprobacion')->where('solicitante_id', '!=', $u->id)->orderBy('fecha')->get() as $s) {
+            foreach (DB::table($cls::TABLA)->where('estado', 'pendiente_aprobacion')->orderBy('fecha')->get() as $s) {
                 if ($svc->puedeAprobar($s, $u)) {
-                    $out[] = ['tipo' => $ruta, 'titulo' => $titulo, 'detalle' => 'Nº '.($nums[$s->solicitante_id] ?? '?').' · '.Fechas::corta($s->fecha), 'url' => route("{$ruta}.show", $s->id), 'id' => (int) $s->id, 'acciones' => ['aprobar', 'rechazar']];
+                    $out[] = ['tipo' => $ruta, 'titulo' => $titulo, 'detalle' => self::quien($s, $u, $nums).' · '.Fechas::corta($s->fecha), 'url' => route("{$ruta}.show", $s->id), 'id' => (int) $s->id, 'acciones' => ['aprobar', 'rechazar']];
                 }
             }
         }
@@ -88,8 +90,10 @@ class PendientesService
             if (! $mat->esResponsable($tipo, $u)) {
                 continue;
             }
-            foreach (DB::table(MaterialService::TIPOS[$tipo]['tabla'])->where('estado', 'pendiente_aprobacion')->where('solicitante_id', '!=', $u->id)->orderBy('fecha')->get() as $s) {
-                $out[] = ['tipo' => $tipo, 'titulo' => $titulo, 'detalle' => 'Nº '.($nums[$s->solicitante_id] ?? '?').' · '.Fechas::corta($s->fecha), 'url' => route('material.show', [$tipo, $s->id]), 'id' => (int) $s->id, 'acciones' => ['aprobar', 'rechazar']];
+            foreach (DB::table(MaterialService::TIPOS[$tipo]['tabla'])->where('estado', 'pendiente_aprobacion')->orderBy('fecha')->get() as $s) {
+                if ($mat->puedeResolver($tipo, $s, $u)) {
+                    $out[] = ['tipo' => $tipo, 'titulo' => $titulo, 'detalle' => self::quien($s, $u, $nums).' · '.Fechas::corta($s->fecha), 'url' => route('material.show', [$tipo, $s->id]), 'id' => (int) $s->id, 'acciones' => ['aprobar', 'rechazar']];
+                }
             }
         }
         $sug = app(SugerenciaService::class);
@@ -109,5 +113,15 @@ class PendientesService
         }
 
         return $out;
+    }
+
+    /**
+     * «Nº 12», o «Nº 12 (tuya)» si la solicitud es de quien mira.
+     *
+     * @param  Collection<int, mixed>  $nums
+     */
+    private static function quien(object $s, Policia $u, $nums): string
+    {
+        return 'Nº '.($nums[$s->solicitante_id] ?? '?').((int) $s->solicitante_id === (int) $u->id ? ' (tuya)' : '');
     }
 }

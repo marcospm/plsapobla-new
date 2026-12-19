@@ -38,7 +38,8 @@
 
 <x-guia-paso numero="5" titulo="Seguiu-ne l'estat" img="m04-pendiente.png" movil alt="Petició de vestuari pendent d'aprovació">
     <p>La petició queda <strong>Pendiente de aprobación</strong> fins que el responsable l'aprova o la rebutja. Rebeu un avís quan ho fa.</p>
-    <p>Mentre està pendent, la podeu retirar amb <strong>Cancelar petición</strong>.</p>
+    <p>Mentre està pendent, la podeu retirar amb <strong>Retirar solicitud</strong>.</p>
+    <p>El responsable de vestuari (o d'armament) també pot registrar una petició en nom d'un altre agent: queda aprovada en guardar-la, sense la seva firma, i se li avisa.</p>
 </x-guia-paso>
 
 <div class="guia-caja guia-info">

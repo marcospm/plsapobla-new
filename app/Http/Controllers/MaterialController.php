@@ -46,13 +46,27 @@ class MaterialController extends Controller
     {
         $t = self::tipo($request);
 
-        return view('material.form', ['tipo' => $t, 'catalogo' => $this->svc->catalogo($t), 'hoy' => Fechas::hoy()]);
+        // El responsable de este material puede registrarla en nombre de otro agente.
+        $agentes = $this->svc->esResponsable($t, $request->user())
+            ? Policia::query()->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))
+                ->where(fn ($q) => $q->whereNull('activo')->orWhere('activo', true))->whereRaw("lower(coalesce(username,'')) <> 'admin'")
+                ->get()->sortBy(fn ($p) => [is_numeric($p->numero_interno) ? (int) $p->numero_interno : PHP_INT_MAX, (string) $p->nombre])->values()
+            : null;
+
+        return view('material.form', ['tipo' => $t, 'catalogo' => $this->svc->catalogo($t), 'hoy' => Fechas::hoy(), 'agentes' => $agentes]);
     }
 
     public function store(Request $request)
     {
         $t = self::tipo($request);
-        $id = $this->svc->crear($t, $request->user(), (string) $request->input('fecha'), (array) $request->input('lineas', []), $request->input('observaciones'), $request->boolean('firma'));
+        $u = $request->user();
+        $agenteId = (int) $request->input('policia_id');
+        if ($agenteId > 0 && $agenteId !== (int) $u->id) {
+            $id = $this->svc->crearEnNombreDe($t, $u, $agenteId, (string) $request->input('fecha'), (array) $request->input('lineas', []), $request->input('observaciones'));
+
+            return redirect()->route('material.show', [$t, $id])->with('status', 'Petición registrada y aprobada. Se ha avisado al agente.');
+        }
+        $id = $this->svc->crear($t, $u, (string) $request->input('fecha'), (array) $request->input('lineas', []), $request->input('observaciones'), $request->boolean('firma'));
 
         return redirect()->route('material.show', [$t, $id])->with('status', 'Petición enviada.');
     }
@@ -67,7 +81,8 @@ class MaterialController extends Controller
         $otro = $this->svc->responsables($t)->contains(fn ($p) => (int) $p->id !== (int) $u->id);
 
         return view('material.show', ['tipo' => $t, 's' => $s, 'agente' => Policia::find($s->solicitante_id),
-            'responsable' => $this->svc->esResponsable($t, $u) && ((int) $s->solicitante_id !== (int) $u->id || ! $otro)]);
+            'responsable' => $this->svc->esResponsable($t, $u) && ((int) $s->solicitante_id !== (int) $u->id || ! $otro),
+            'puedeCancelar' => $this->svc->puedeCancelar($t, $s, $u)]);
     }
 
     public function accion(Request $request, string $tipo, int $id, string $accion)

@@ -57,7 +57,7 @@ class ResolverAusencia
             if ($pid !== (int) $actor->id && ! $esMando && ! $esResponsable) {
                 throw new ErrorNegocio('No tienes permiso para cancelar esta solicitud.');
             }
-            if ((string) $motivo === '') {
+            if ((string) $motivo === '' && Ausencias::pideMotivoCancelacion($sol, $actor)) {
                 throw new ErrorNegocio('Indica el motivo de la cancelación.');
             }
             if (! in_array($sol->estado, self::ACTIVAS, true)) {
@@ -96,7 +96,7 @@ class ResolverAusencia
                 $this->dias($pid, $ini, $fin, $turno)->where('tipo', $kind)
                     ->update(['tipo' => DB::raw("coalesce(tipo_anterior, 'trabajo')"), 'tipo_anterior' => null, 'actualizado_en' => now()]);
             }
-            DB::table($tabla)->where('id', $id)->update(['estado' => 'cancelada', 'motivo_cancelacion' => $motivo]);
+            DB::table($tabla)->where('id', $id)->update(['estado' => 'cancelada', 'motivo_cancelacion' => $motivo ?: null, 'cancelada_en' => now(), 'cancelada_por_id' => $actor->id]);
         }
     }
 

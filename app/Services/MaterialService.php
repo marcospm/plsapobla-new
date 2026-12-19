@@ -65,7 +65,7 @@ class MaterialService
 
     public function puedeVer(string $tipo, object $s, Policia $u): bool
     {
-        return (int) $s->solicitante_id === (int) $u->id || $this->esResponsable($tipo, $u) || ($s->estado !== 'pendiente_aprobacion' && $this->puedeVerHistorial($tipo, $u));
+        return (int) $s->solicitante_id === (int) $u->id || $this->esResponsable($tipo, $u) || $u->gestionaCuadrante();
     }
 
     public static function lineas(object $s): array
@@ -81,6 +81,37 @@ class MaterialService
         if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha) || $fecha < Fechas::hoy()) {
             throw new ErrorNegocio("No puedes solicitar {$c['nombre']} con fecha pasada.");
         }
+        $lineas = $this->lineasValidas($tipo, $filas);
+        if (! $firmado) {
+            throw new ErrorNegocio('Debes firmar la petición marcando la casilla de firma.');
+        }
+        $id = ComoUsuario::run($u, function () use ($c, $u, $fecha, $lineas, $obs, $tipo) {
+            $id = $this->ausencias->siguienteId($c['tabla'], $tipo === 'vestuario' ? 'solicitudesVestuario' : 'solicitudesArmamento');
+            DB::table($c['tabla'])->insert(['id' => $id, 'solicitante_id' => $u->id, 'fecha' => $fecha, 'lineas' => json_encode(array_values($lineas), JSON_UNESCAPED_UNICODE),
+                'observaciones' => mb_substr(trim((string) $obs), 0, 1000), 'firmado_agente' => true, 'firmado_en' => now(), 'estado' => 'pendiente_aprobacion', 'creado_en' => now()]);
+
+            return $id;
+        });
+        $num = $u->etiqueta();
+        $s = $this->cargar($tipo, $id);
+        $texto = $this->avisos->texto('material.nueva', self::datosTelegram($tipo, $s) + ['agente' => $num, 'observaciones' => $s->observaciones]);
+        foreach ($this->responsables($tipo)->reject(fn ($p) => (int) $p->id === (int) $u->id) as $r) {
+            $this->avisos->campana((int) $r->id, 'info', "Nueva petición de {$c['nombre']} de Nº {$num} (".Fechas::corta($fecha).').', "/{$tipo}/{$id}", $tipo);
+            $this->avisos->telegram($r, $texto, $tipo, TelegramBotService::tecladoMaterial($tipo, $id, (int) $r->id));
+        }
+
+        return $id;
+    }
+
+    /**
+     * Artículos del catálogo con cantidad (y talla o descripción si hace falta), sin repetir.
+     *
+     * @param  array<int, array<string, mixed>>  $filas
+     * @return array<string, array<string, mixed>>
+     */
+    private function lineasValidas(string $tipo, array $filas): array
+    {
+        $c = self::cfg($tipo);
         $cat = $this->catalogo($tipo);
         $lineas = [];
         foreach ($filas as $r) {
@@ -106,25 +137,8 @@ class MaterialService
         if (! $lineas) {
             throw new ErrorNegocio($c['talla'] ? 'Indica al menos un artículo con cantidad y talla / referencia.' : 'Indica al menos un artículo con cantidad.');
         }
-        if (! $firmado) {
-            throw new ErrorNegocio('Debes firmar la petición marcando la casilla de firma.');
-        }
-        $id = ComoUsuario::run($u, function () use ($c, $u, $fecha, $lineas, $obs, $tipo) {
-            $id = $this->ausencias->siguienteId($c['tabla'], $tipo === 'vestuario' ? 'solicitudesVestuario' : 'solicitudesArmamento');
-            DB::table($c['tabla'])->insert(['id' => $id, 'solicitante_id' => $u->id, 'fecha' => $fecha, 'lineas' => json_encode(array_values($lineas), JSON_UNESCAPED_UNICODE),
-                'observaciones' => mb_substr(trim((string) $obs), 0, 1000), 'firmado_agente' => true, 'firmado_en' => now(), 'estado' => 'pendiente_aprobacion', 'creado_en' => now()]);
 
-            return $id;
-        });
-        $num = $u->etiqueta();
-        $s = $this->cargar($tipo, $id);
-        $texto = $this->avisos->texto('material.nueva', self::datosTelegram($tipo, $s) + ['agente' => $num, 'observaciones' => $s->observaciones]);
-        foreach ($this->responsables($tipo)->reject(fn ($p) => (int) $p->id === (int) $u->id) as $r) {
-            $this->avisos->campana((int) $r->id, 'info', "Nueva petición de {$c['nombre']} de Nº {$num} (".Fechas::corta($fecha).').', "/{$tipo}/{$id}", $tipo);
-            $this->avisos->telegram($r, $texto, $tipo, TelegramBotService::tecladoMaterial($tipo, $id, (int) $r->id));
-        }
-
-        return $id;
+        return $lineas;
     }
 
     /**
@@ -185,20 +199,62 @@ class MaterialService
             self::datosTelegram($tipo, $s) + ['motivo_rechazo' => trim((string) $motivo)]), $tipo);
     }
 
+    /**
+     * Retirar la suya mientras está solicitada: el agente. Cancelar la de otro pendiente o deshacer una aprobada:
+     * el administrador y los responsables del cuadrante.
+     */
+    public function puedeCancelar(string $tipo, object $s, Policia $u): bool
+    {
+        return match ($s->estado) {
+            'aprobada' => $u->gestionaCuadrante(),
+            'pendiente_aprobacion' => (int) $s->solicitante_id === (int) $u->id || $u->gestionaCuadrante(),
+            default => false,
+        };
+    }
+
+    /**
+     * El responsable de vestuario (o de armamento) registra una petición en nombre de otro agente: mismas
+     * comprobaciones de artículos, sin firma del agente, y queda aprobada al guardarla. Se avisa al agente.
+     */
+    public function crearEnNombreDe(string $tipo, Policia $autor, int $agenteId, string $fecha, array $filas, ?string $obs): int
+    {
+        $c = self::cfg($tipo);
+        if (! $this->esResponsable($tipo, $autor)) {
+            throw new ErrorNegocio("Solo el responsable de {$c['nombre']} puede registrar peticiones en nombre de otro agente.");
+        }
+        $agente = Policia::query()->whereKey($agenteId)->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))
+            ->where(fn ($q) => $q->whereNull('activo')->orWhere('activo', true))->first() ?? throw new ErrorNegocio('Agente no encontrado o inactivo.');
+        if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha) || $fecha < Fechas::hoy()) {
+            throw new ErrorNegocio("No se puede registrar {$c['nombre']} con fecha pasada.");
+        }
+        $lineas = $this->lineasValidas($tipo, $filas);
+        $id = ComoUsuario::autorizado($autor, function () use ($c, $autor, $agente, $fecha, $lineas, $obs, $tipo) {
+            $id = $this->ausencias->siguienteId($c['tabla'], $tipo === 'vestuario' ? 'solicitudesVestuario' : 'solicitudesArmamento');
+            DB::table($c['tabla'])->insert(['id' => $id, 'solicitante_id' => $agente->id, 'fecha' => $fecha, 'lineas' => json_encode(array_values($lineas), JSON_UNESCAPED_UNICODE),
+                'observaciones' => mb_substr(trim((string) $obs), 0, 1000), 'firmado_agente' => false, 'estado' => 'aprobada', 'creado_en' => now(),
+                'aprobada_en' => now(), 'aprobada_por_id' => $autor->id, 'registrado_por_id' => $autor->id]);
+
+            return $id;
+        });
+        $s = $this->cargar($tipo, $id);
+        $this->avisos->campana((int) $agente->id, 'success', "Se te ha registrado una petición de {$c['nombre']} del ".Fechas::corta($fecha)
+            ." (la ha registrado y aprobado Nº {$autor->etiqueta()}).", "/{$tipo}/{$id}", $tipo);
+        $this->avisos->telegram($agente, $this->avisos->texto('material.aprobada', self::datosTelegram($tipo, $s) + ['motivo_rechazo' => '']), $tipo);
+
+        return $id;
+    }
+
     public function cancelar(string $tipo, Policia $u, int $id): void
     {
         $c = self::cfg($tipo);
         $s = $this->cargar($tipo, $id);
-        $pendiente = $s->estado === 'pendiente_aprobacion';
-        $suya = (int) $s->solicitante_id === (int) $u->id;
-        if ($s->estado === 'aprobada') {
-            if (! $u->isAdmin()) {
-                throw new ErrorNegocio('Solo un administrador puede deshacer una petición ya aprobada.');
-            }
-        } elseif (! $pendiente || (! $suya && ! $u->isAdmin())) {
-            throw new ErrorNegocio('Solo se puede eliminar una petición que todavía está solicitada.');
+        if (! $this->puedeCancelar($tipo, $s, $u)) {
+            throw new ErrorNegocio($s->estado === 'aprobada'
+                ? 'Solo el administrador o un responsable del cuadrante puede deshacer una petición ya aprobada.'
+                : 'Solo se puede retirar una petición que todavía está solicitada.');
         }
-        ComoUsuario::autorizado($u, fn () => DB::table($c['tabla'])->where('id', $id)->where('estado', $s->estado)->update(['estado' => 'cancelada']))
+        ComoUsuario::autorizado($u, fn () => DB::table($c['tabla'])->where('id', $id)->where('estado', $s->estado)
+            ->update(['estado' => 'cancelada', 'cancelada_en' => now(), 'cancelada_por_id' => $u->id]))
             || throw new ErrorNegocio('La solicitud ha cambiado mientras tanto. Recarga la página.');
         $deshecha = $s->estado === 'aprobada';
         $datos = self::datosTelegram($tipo, $s) + ['quien' => $u->etiqueta(), 'agente' => Policia::find($s->solicitante_id)?->etiqueta() ?? (string) $s->solicitante_id];

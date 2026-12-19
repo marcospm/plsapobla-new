@@ -12,8 +12,10 @@
     </details>
 @endif
 @if ($puedeCancelar)
+    {{-- Quien lo propuso y aún no está aplicado lo retira, como el resto de solicitudes. --}}
+    @php $retira = $s->estado !== 'aprobada' && (int) $s->solicitante_id === (int) auth()->id(); @endphp
     <form method="POST" action="{{ route('cambios.cancelar', $s->id) }}"
-          data-confirmar="{{ $s->estado === 'aprobada' ? '¿Deshacer el cambio? El cuadrante volverá a como estaba.' : '¿Cancelar esta solicitud?' }}" data-confirmar-peligro>
-        @csrf<button class="btn btn-outline-danger" type="submit">{{ $s->estado === 'aprobada' ? 'Deshacer cambio' : 'Cancelar solicitud' }}</button>
+          data-confirmar="{{ $s->estado === 'aprobada' ? '¿Deshacer el cambio? El cuadrante volverá a como estaba.' : ($retira ? '¿Retirar esta solicitud? Quedará cancelada.' : '¿Cancelar esta solicitud?') }}" data-confirmar-peligro>
+        @csrf<button class="btn btn-outline-danger" type="submit">{{ $s->estado === 'aprobada' ? 'Deshacer cambio' : ($retira ? 'Retirar solicitud' : 'Cancelar solicitud') }}</button>
     </form>
 @endif

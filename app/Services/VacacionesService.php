@@ -434,9 +434,10 @@ class VacacionesService extends AusenciaService
             $id = $this->insertar($agente, [
                 'anio' => $p['anio'], 'mes' => $p['mes'], 'decena' => null,
                 'fecha_inicio' => $p['inicio'], 'fecha_fin' => $p['fin'], 'dias_bloque' => $servicios,
+                'registrado_por_id' => $autor->id,
             ]);
 
-            return $this->aprobar($autor, $id);
+            return $this->aprobarRegistrada($autor, $id);
         });
     }
 
@@ -551,7 +552,7 @@ class VacacionesService extends AusenciaService
         $creadas = $this->enBloque($lista, fn (array $p) => $this->crearEnNombreDe($autor, $agenteId, $p['inicio'], $p['fin']));
         if ($avisar && ($agente = Policia::find($agenteId))) {
             $tramos = $this->listaTramos($creadas);
-            $this->avisos->campana($agenteId, 'success', "Tus vacaciones {$tramos} han sido aprobadas.", '/vacaciones', 'vacaciones');
+            $this->avisos->campana($agenteId, 'success', "Se te han registrado vacaciones {$tramos} (las ha registrado y aprobado Nº {$autor->etiqueta()}). Ya están aplicadas en el cuadrante.", '/vacaciones', 'vacaciones');
             $this->avisos->telegram($agente, $this->avisos->texto('vacaciones.aprobada', ['fecha' => $this->listaTramos($creadas, true), 'fechas' => $this->listaTramos($creadas, true)] + $this->datosTelegram($creadas[0])), 'vacaciones');
         }
 
@@ -661,7 +662,8 @@ class VacacionesService extends AusenciaService
         });
 
         $s = $this->find($id);
-        $this->avisos->campana((int) $s->solicitante_id, 'success', 'Tus vacaciones '.$this->textoPeriodo($s).' han sido aprobadas.', "/vacaciones/{$id}", 'vacaciones');
+        $this->avisos->campana((int) $s->solicitante_id, 'success',
+            $this->textoAprobada('Tus vacaciones '.$this->textoPeriodo($s).' han sido aprobadas.', 'Se te han registrado vacaciones '.$this->textoPeriodo($s), 'las'), "/vacaciones/{$id}", 'vacaciones');
         if ((int) $user->id !== (int) $s->solicitante_id) {
             $this->avisos->telegram($sol, $this->avisos->texto('vacaciones.aprobada', $this->datosTelegram($s)), 'vacaciones');
         }
@@ -718,37 +720,44 @@ class VacacionesService extends AusenciaService
         return $s;
     }
 
-    /** Solo admin y solo solicitudes no aprobadas. */
-    public function puedeEditar(object $s, Policia $user): bool
+    /** Borrar del todo (sin dejar rastro de cancelada) unas vacaciones no aprobadas: admin y responsables del cuadrante. */
+    public function puedeEliminar(object $s, Policia $user): bool
     {
-        return $user->isAdmin() && $s->estado !== 'aprobada';
+        return $user->gestionaCuadrante() && $s->estado !== 'aprobada';
     }
 
+    /**
+     * Pendientes: las suyas el agente. El admin y los responsables del cuadrante, cualquiera que no esté aprobada
+     * (también rechazadas o canceladas, como podía el admin). Las aprobadas no se editan: se cancelan y se piden de nuevo.
+     */
+    public function puedeEditar(object $s, Policia $user): bool
+    {
+        return parent::puedeEditar($s, $user) || ($user->gestionaCuadrante() && $s->estado !== 'aprobada');
+    }
+
+    /** Mismas reglas que al pedirlas; el estado no cambia. */
     public function editar(Policia $user, int $id, string $ini, string $fin, string $motivo = ''): object
     {
-        $s = $this->find($id) ?? throw new ErrorNegocio('Solicitud no encontrada.');
-        if (! $this->puedeEditar($s, $user)) {
-            throw new ErrorNegocio('Solo se pueden editar solicitudes de vacaciones no aprobadas.');
-        }
-        $sol = Policia::find($s->solicitante_id) ?? throw new ErrorNegocio('Solicitante no encontrado.');
-        $p = $this->resolverPeriodo($ini, $fin);
-        $servicios = $this->contarServicios((int) $sol->id, $p['inicio'], $p['fin']);
-        $this->ausencias->assertFueraSantAntoni($p['inicio'], $p['fin'], 'vacaciones');
-        $this->assertCuposGrupo($sol, $p['inicio'], $p['fin'], $id);
-        $this->assertSinSolapes((int) $sol->id, $p['inicio'], $p['fin'], $id);
-        $this->assertCuotaDias($sol, $p['anio'], $servicios, $id);
-        ComoUsuario::run($user, fn () => DB::table(self::TABLA)->where('id', $id)->update([
-            'anio' => $p['anio'], 'mes' => $p['mes'], 'decena' => null,
-            'fecha_inicio' => $p['inicio'], 'fecha_fin' => $p['fin'], 'dias_bloque' => $servicios,
-        ]));
+        return $this->editarPendiente($user, $id, function (Policia $sol) use ($user, $ini, $fin) {
+            $p = $this->resolverPeriodo($ini, $fin);
+            // Fechas pasadas: solo el agente tiene el límite (como al pedirlas); quien gestiona puede corregirlas.
+            if ($p['inicio'] < Fechas::hoy() && ! $user->gestionaCuadrante()) {
+                throw new ErrorNegocio('No puedes solicitar vacaciones para fechas pasadas.');
+            }
+            $servicios = $this->contarServicios((int) $sol->id, $p['inicio'], $p['fin']);
+            $this->ausencias->assertFueraSantAntoni($p['inicio'], $p['fin'], 'vacaciones');
+            $this->assertCuposGrupo($sol, $p['inicio'], $p['fin']);
+            $this->assertSinSolapes((int) $sol->id, $p['inicio'], $p['fin']);
+            $this->assertCuotaDias($sol, $p['anio'], $servicios);
 
-        return $this->find($id);
+            return ['anio' => $p['anio'], 'mes' => $p['mes'], 'decena' => null, 'fecha_inicio' => $p['inicio'], 'fecha_fin' => $p['fin'], 'dias_bloque' => $servicios];
+        });
     }
 
     public function eliminar(Policia $user, int $id): void
     {
         $s = $this->find($id) ?? throw new ErrorNegocio('Solicitud no encontrada.');
-        if (! $this->puedeEditar($s, $user)) {
+        if (! $this->puedeEliminar($s, $user)) {
             throw new ErrorNegocio('Solo se pueden eliminar solicitudes de vacaciones no aprobadas.');
         }
         $borradas = ComoUsuario::run($user, fn () => DB::table(self::TABLA)->where('id', $id)->where('estado', '!=', 'aprobada')->delete());

@@ -79,7 +79,7 @@ class TurnoEspecificoService
             return false;
         }
         if ($s->estado === 'aprobada') {
-            return $u->isAdmin();
+            return $u->gestionaCuadrante();
         }
 
         return (int) $s->solicitante_id === (int) $u->id
@@ -87,8 +87,14 @@ class TurnoEspecificoService
             || $this->esResponsable($s, $u);
     }
 
+    /** Pendiente: el agente, quien lo registró y quien lo puede aprobar. Aprobado: quien lo puede aprobar. */
     public function puedeEditar(object $s, Policia $u): bool
     {
+        if ($s->estado === 'pendiente_aprobacion') {
+            return (int) $s->solicitante_id === (int) $u->id || (int) $s->creado_por_id === (int) $u->id
+                || $u->gestionaCuadrante() || $this->esResponsable($s, $u);
+        }
+
         return $s->estado === 'aprobada' && $this->esResponsable($s, $u);
     }
 
@@ -296,10 +302,10 @@ class TurnoEspecificoService
         if (! $this->puedeCancelar($s, $u)) {
             throw new ErrorNegocio('No tienes permiso para cancelar esta solicitud.');
         }
-        if (trim($motivo) === '') {
+        if (trim($motivo) === '' && Ausencias::pideMotivoCancelacion($s, $u)) {
             throw new ErrorNegocio('Indica el motivo de la cancelación.');
         }
-        $this->actualizar($u, $id, $s->estado, ['estado' => 'cancelada', 'motivo_cancelacion' => trim($motivo), 'cancelada_en' => now()]);
+        $this->actualizar($u, $id, $s->estado, ['estado' => 'cancelada', 'motivo_cancelacion' => trim($motivo) ?: null, 'cancelada_en' => now(), 'cancelada_por_id' => $u->id]);
         $s = $this->find($id);
         $esp = $this->nombreEsp((int) $s->especialidad_id);
         if ((int) $u->id === (int) $s->solicitante_id) {
@@ -322,11 +328,21 @@ class TurnoEspecificoService
             throw new ErrorNegocio('No tienes permiso para editar este turno específico.');
         }
         $f = self::fecha($f);
-        $this->assertEsp((int) $s->solicitante_id, $espId, false);
+        $propia = (int) $s->solicitante_id === (int) $u->id;
+        $this->assertEsp((int) $s->solicitante_id, $espId, $propia);
         $minutos = ProlongacionService::minutos($horas, $min, $f);
-        $this->actualizar($u, $id, 'aprobada', ['fecha' => $f, 'especialidad_id' => $espId, 'minutos' => $minutos, 'motivo' => trim((string) $motivo),
+        if ($s->estado === 'pendiente_aprobacion' && $propia) {
+            // El agente corrige el suyo: mismas reglas que al reportarlo.
+            if ($f > Fechas::hoy()) {
+                throw new ErrorNegocio('No puedes reportar horas en fechas futuras.');
+            }
+            $this->assertPlazo((int) $u->id, $f, $minutos);
+        }
+        $this->actualizar($u, $id, $s->estado, ['fecha' => $f, 'especialidad_id' => $espId, 'minutos' => $minutos, 'motivo' => trim((string) $motivo),
             'cuenta_para_prioridad' => true]);
-        $this->avisos->campana((int) $s->solicitante_id, 'info', 'Han actualizado tu turno específico del '.Fechas::corta($f).' ('.ProlongacionService::duracion($minutos).').', "/turnos-especificos/{$id}", 'turnos-especificos');
+        if (! $propia) {
+            $this->avisos->campana((int) $s->solicitante_id, 'info', 'Han actualizado tu turno específico del '.Fechas::corta($f).' ('.ProlongacionService::duracion($minutos).').', "/turnos-especificos/{$id}", 'turnos-especificos');
+        }
 
         return $this->find($id);
     }

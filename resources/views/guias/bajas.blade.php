@@ -36,13 +36,14 @@
 
 <x-guia-paso numero="3" titulo="Posau les dates i el motiu" img="k03-formulario.png" movil alt="Formulari Nueva baja">
     <p>Posau la <strong>Fecha de inicio</strong> i la <strong>Fecha de fin</strong>. Si encara no sabeu quan acaba, posau la data prevista: després la podreu corregir.</p>
+    <p>Pot començar en dies ja passats: si us posau malalts avui, la podeu comunicar demà. Els dies passats només es marquen com a baixa al quadrant.</p>
     <p>Escriviu el <strong>Motivo</strong> i toqueu <strong>Enviar</strong>.</p>
     <p>El període ha de tenir algun dia de servei. Si no, l'app us diu <strong>«No tienes turnos de trabajo asignados en ese periodo.»</strong></p>
 </x-guia-paso>
 
-<x-guia-paso numero="4" titulo="Queda pendent: la podeu corregir" img="k04-pendiente.png" movil alt="Baixa pendent amb els botons Editar i Eliminar solicitud">
+<x-guia-paso numero="4" titulo="Queda pendent: la podeu corregir" img="k04-pendiente.png" movil alt="Baixa pendent amb els botons Editar i Retirar solicitud">
     <p>Sortirà el missatge <strong>«Solicitud de baja creada. Queda pendiente hasta que la apruebe tu responsable.»</strong></p>
-    <p>Mentre està pendent podeu tocar <strong>Editar</strong> per canviar les dates o el motiu, o <strong>Eliminar solicitud</strong> per retirar-la.</p>
+    <p>Mentre està pendent podeu tocar <strong>Editar</strong> per canviar les dates o el motiu, o <strong>Retirar solicitud</strong> per retirar-la (sense motiu).</p>
 </x-guia-paso>
 
 <x-guia-paso numero="5" titulo="El responsable l'aprova">

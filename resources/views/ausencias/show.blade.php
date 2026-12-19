@@ -3,24 +3,11 @@
 @section('title', $cfg['corto'].' · Policía Local de Sa Pobla')
 
 @php
-    $resuelta = in_array($s->estado, ['aprobada', 'rechazada', 'cancelada'], true);
     $aprobada = $s->estado === 'aprobada';
     $rango = $cfg['modo'] === 'rango';
     $ruta = $cfg['ruta'];
-    $pendiente = $s->estado === 'pendiente_aprobacion';
-    $cerrada = in_array($s->estado, ['rechazada', 'cancelada'], true);
-    $paso = fn (bool $hecho) => $hecho ? 'hecho' : ($cerrada ? 'cancelado' : ($pendiente ? 'actual' : 'pendiente'));
-    if ($cfg['flujoAprobacion'] ?? false) {
-        $pasos = [['texto' => 'Solicitud enviada', 'estado' => 'hecho'], ['texto' => 'El responsable aprueba y se aplica en el cuadrante', 'estado' => $paso($aprobada)]];
-    } else {
-        $pasos = [['texto' => 'Solicitud registrada', 'estado' => 'hecho'], ['texto' => 'El responsable (o un administrador o responsable del cuadrante) revisa y decide', 'estado' => $resuelta ? 'hecho' : $paso(false)],
-            ['texto' => $cfg['aplicada'], 'estado' => $aprobada ? 'hecho' : ($cerrada ? 'cancelado' : 'pendiente')]];
-    }
-    if ($s->estado === 'rechazada') {
-        $pasos[] = ['texto' => 'Rechazada', 'estado' => 'error'];
-    } elseif ($s->estado === 'cancelada') {
-        $pasos[] = ['texto' => 'Cancelada', 'estado' => 'error'];
-    }
+    // Quién la registró, aprobó, rechazó, canceló o retiró, y cuándo (como en los cambios de turno).
+    $pasos = \App\Support\TrazaSolicitud::pasos($s, 'El responsable aprueba y se aplica en el cuadrante');
 @endphp
 
 @section('content')
@@ -46,8 +33,12 @@
         @endif
         <p><strong>Estado:</strong> @include('partials.estado', ['estado' => $s->estado])</p>
         <x-pasos :pasos="$pasos" class="cambio-pasos" />
-        @if ($s->estado === 'pendiente_aprobacion' && !$puedeAprobar)
-            <p class="text-muted">Tu solicitud está pendiente de revisión por el responsable.</p>
+        @php $propia = (int) $s->solicitante_id === (int) auth()->id(); @endphp
+        @if ($s->estado === 'pendiente_aprobacion' && !$puedeAprobar && $propia)
+            <p class="text-muted">Tu solicitud está pendiente de revisión por el responsable. Mientras tanto puedes editarla o retirarla.</p>
+        @endif
+        @if ($aprobada && $propia && ! $puedeCancelar)
+            <p class="text-muted" id="aviso-deshacer">Ya está aprobada y aplicada. Si necesitas deshacerla, pídeselo al administrador o a un responsable del cuadrante.</p>
         @endif
 
         @if ($s->motivo_rechazo)<p><strong>Motivo rechazo:</strong> {{ $s->motivo_rechazo }}</p>@endif
@@ -56,7 +47,6 @@
             <x-aviso tipo="aviso" titulo="Antes de aprobar"><ul>@foreach ($avisos as $a)<li>{{ $a }}</li>@endforeach</ul></x-aviso>
         @endif
 
-        @php $propia = (int) $s->solicitante_id === (int) auth()->id(); @endphp
         {{-- Lo que hace quien gestiona (aprobar, rechazar y tocar solicitudes de otros) va aparte del agente. --}}
         <x-gestion>
             @if ($puedeAprobar)

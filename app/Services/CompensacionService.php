@@ -113,6 +113,12 @@ class CompensacionService extends AusenciaService
         return $this->registrarEnNombreDe($autor, $agente, fn () => $this->validarNueva($agente, $fecha, $turno, $motivo));
     }
 
+    /** Cambia día, turno o motivo de una compensación pendiente (el agente o quien gestiona el cuadrante), con las mismas reglas. */
+    public function editar(Policia $user, int $id, string $fecha, string $turno, string $motivo): object
+    {
+        return $this->editarPendiente($user, $id, fn (Policia $agente) => $this->validarNueva($agente, $fecha, $turno, $motivo));
+    }
+
     /**
      * Reglas para pedir un día de compensación. Devuelve la fila a guardar.
      *
@@ -155,8 +161,9 @@ class CompensacionService extends AusenciaService
 
         $this->resolver($user, $id, 'aprobar');
         $s = $this->find($id);
+        $cuando = Fechas::corta($fecha).' ('.CuadranteMensual::labelTurno($s->turno).')';
         $this->avisos->campana((int) $s->solicitante_id, 'success',
-            'Tu día de compensación del '.Fechas::corta($fecha).' ('.CuadranteMensual::labelTurno($s->turno).') ha sido aprobado.', "/compensacion/{$id}", null);
+            $this->textoAprobada("Tu día de compensación del {$cuando} ha sido aprobado.", "Se te ha registrado un día de compensación el {$cuando}"), "/compensacion/{$id}", null);
 
         return $s;
     }

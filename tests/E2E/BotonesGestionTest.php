@@ -39,12 +39,12 @@ class BotonesGestionTest extends E2ETestCase
         // El agente: sus botones (editar, eliminar la suya) fuera de cualquier recuadro de gestión.
         $agente = $this->puedeVer(5, "/bajas/{$b->id}")->getContent();
         $this->assertSame('', $this->recuadroGestion($agente));
-        $this->assertStringContainsString('Eliminar solicitud', $agente);
+        $this->assertStringContainsString('Retirar solicitud', $agente);
 
         // Quien aprueba: aprobar, rechazar y tocar la de otro van dentro del recuadro «Gestión».
         $mando = $this->recuadroGestion($this->puedeVer(2, "/bajas/{$b->id}")->getContent());
         $this->assertStringContainsString('Gestión · administrador y mandos', $mando);
-        foreach (['Aprobar y aplicar', 'Rechazar', 'Eliminar solicitud'] as $boton) {
+        foreach (['Aprobar y aplicar', 'Rechazar', 'Cancelar solicitud'] as $boton) {
             $this->assertStringContainsString($boton, $mando, "«{$boton}» debía ir en el recuadro de gestión");
         }
     }

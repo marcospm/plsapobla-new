@@ -49,10 +49,10 @@ class ConfiguracionController extends Controller
 
     /** Listas de agentes: ruta => etiqueta. */
     public const LISTAS = [
-        'turnosExtra.creadoresIds' => 'Pueden crear turnos extra (además de admin, responsables del cuadrante y responsables de equipo)',
+        'turnosExtra.creadoresIds' => 'Pueden crear turnos extra (además de admin, responsables del cuadrante y responsables de agentes)',
         'turnosExtra.asignadoresIds' => 'Pueden asignar y desasignar turnos extra (además de admin y responsables del cuadrante)',
         'turnoEspecifico.asignadoresIds' => 'Pueden asignar turnos específicos a cualquiera',
-        'cuadrante.ajustadoresIds' => 'Pueden ajustar días del cuadrante a mano (además del admin)',
+        'cuadrante.ajustadoresIds' => 'Responsables del cuadrante (además del admin)',
         'ordenesServicio.gestoresIds' => 'Gestionan órdenes de servicio',
         'sugerencias.destinatariosIds' => 'Reciben las sugerencias del buzón',
         'informeFinDeSemana.destinatariosTelegramIds' => 'Reciben el aviso del informe semanal (app y Telegram)',

@@ -49,7 +49,8 @@
 <x-guia-paso numero="4" titulo="Queda «Pendiente de aprobación»" img="a04-pendiente.png" alt="AP pendent d'aprovació">
     <p>Sortirà el missatge <strong>«Solicitud de AP enviada. Queda pendiente de aprobación»</strong>.</p>
     <p>El vostre responsable rep un avís per aprovar-lo.</p>
-    <p>Mentre està pendent, si us penediu, toqueu <strong>Eliminar solicitud</strong>.</p>
+    <p>Mentre està pendent el podeu canviar amb <strong>Editar</strong> (es tornen a comprovar les mateixes regles) o, si us penediu, retirar-lo amb <strong>Retirar solicitud</strong>, sense posar cap motiu.</p>
+    <p>Si ja està aprovat i el voleu desfer, demanau-ho a l'administrador o a un responsable del quadrant.</p>
 </x-guia-paso>
 
 <h2 class="guia-part">L'aprovació</h2>

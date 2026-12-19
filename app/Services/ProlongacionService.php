@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Prolongación de jornada. Quien la comunica la deja pendiente; la aprueba la persona de la que depende,
- * un administrador o un responsable del cuadrante (estos dos, también la suya). Ellos o el jefe de equipo
+ * un administrador o un responsable del cuadrante (estos dos, también la suya). Ellos o el responsable del agente
  * pueden asignarla ya aprobada. Por defecto no cuenta para las horas extra: lo marca quien la aprueba.
  */
 class ProlongacionService
@@ -175,7 +175,7 @@ class ProlongacionService
         }
     }
 
-    /** Admin, responsable del cuadrante o jefe de equipo (responsable de algún agente). */
+    /** Admin, responsable del cuadrante o responsable del agente (tiene algún agente a su cargo). */
     public function puedeAsignar(Policia $u): bool
     {
         return $u->gestionaCuadrante()
@@ -215,7 +215,7 @@ class ProlongacionService
             return false;
         }
         if ($s->estado === 'aprobada') {
-            return $u->isAdmin();
+            return $u->gestionaCuadrante();
         }
 
         return (int) $s->solicitante_id === (int) $u->id
@@ -223,8 +223,14 @@ class ProlongacionService
             || $this->esResponsable($s, $u);
     }
 
+    /** Pendiente: el agente, quien la registró y quien la puede aprobar. Aprobada: quien la puede aprobar. */
     public function puedeEditar(object $s, Policia $u): bool
     {
+        if ($s->estado === 'pendiente_aprobacion') {
+            return (int) $s->solicitante_id === (int) $u->id || (int) $s->creado_por_id === (int) $u->id
+                || $u->gestionaCuadrante() || $this->esResponsable($s, $u);
+        }
+
         return $s->estado === 'aprobada' && $this->esResponsable($s, $u);
     }
 
@@ -283,7 +289,7 @@ class ProlongacionService
     }
 
     /**
-     * Admin, responsable del cuadrante o jefe de equipo la asigna directamente (queda aprobada).
+     * Admin, responsable del cuadrante o responsable del agente la asigna directamente (queda aprobada).
      * $cuentaHorasExtra: si suma para la prioridad de horas extra (por defecto, no).
      */
     public function asignar(Policia $u, int $pid, string $f, string $turno, mixed $horas, mixed $min, string $motivo, bool $cuentaHorasExtra = false): object
@@ -307,7 +313,7 @@ class ProlongacionService
         $this->assertMax16($pid, $f, $turno, $minutos);
         $this->assertSinDuplicado($pid, $f, $turno);
 
-        // Permiso comprobado arriba (también el responsable de equipo, que RLS no contempla).
+        // Permiso comprobado arriba (también el responsable del agente, que RLS no contempla).
         $id = ComoUsuario::autorizado($u, fn () => $this->insertar([
             'solicitante_id' => $pid, 'creado_por_id' => $u->id, 'fecha' => $f, 'turno' => $turno, 'minutos' => $minutos,
             'motivo' => $motivo, 'cuenta_para_prioridad' => $cuentaHorasExtra, 'origen' => 'asignacion', 'estado' => 'aprobada',
@@ -377,10 +383,10 @@ class ProlongacionService
         if (! $this->puedeCancelar($s, $u)) {
             throw new ErrorNegocio('No tienes permiso para cancelar esta solicitud.');
         }
-        if (trim($motivo) === '') {
+        if (trim($motivo) === '' && Ausencias::pideMotivoCancelacion($s, $u)) {
             throw new ErrorNegocio('Indica el motivo de la cancelación.');
         }
-        $this->actualizar($u, $id, $s->estado, ['estado' => 'cancelada', 'motivo_cancelacion' => trim($motivo), 'cancelada_en' => now()]);
+        $this->actualizar($u, $id, $s->estado, ['estado' => 'cancelada', 'motivo_cancelacion' => trim($motivo) ?: null, 'cancelada_en' => now(), 'cancelada_por_id' => $u->id]);
         $s = $this->find($id);
         $num = Policia::whereKey($s->solicitante_id)->value('numero_interno') ?: $s->solicitante_id;
         if ((int) $u->id === (int) $s->solicitante_id) {
@@ -410,10 +416,20 @@ class ProlongacionService
         $motivo = self::motivo($motivo);
         $this->assertMax16((int) $s->solicitante_id, $f, $turno, $minutos);
         $this->assertSinDuplicado((int) $s->solicitante_id, $f, $turno, $id);
-        $this->actualizar($u, $id, 'aprobada', ['fecha' => $f, 'turno' => $turno, 'minutos' => $minutos, 'motivo' => $motivo,
-            'cuenta_para_prioridad' => $cuentaHorasExtra ?? (bool) $s->cuenta_para_prioridad]);
+        $propia = (int) $s->solicitante_id === (int) $u->id;
+        if ($s->estado === 'pendiente_aprobacion' && $propia) {
+            // El agente corrige la suya: mismo plazo que al comunicarla.
+            $this->assertPlazo((int) $u->id, $f, $turno, $minutos);
+        }
+        $cambios = ['fecha' => $f, 'turno' => $turno, 'minutos' => $minutos, 'motivo' => $motivo];
+        if ($s->estado === 'aprobada') {
+            $cambios['cuenta_para_prioridad'] = $cuentaHorasExtra ?? (bool) $s->cuenta_para_prioridad;
+        }
+        $this->actualizar($u, $id, $s->estado, $cambios);
         $s = $this->find($id);
-        $this->avisos->campana((int) $s->solicitante_id, 'info', 'Han actualizado tu prolongación del '.Fechas::corta($f).' ('.self::duracion($minutos).').', "/prolongacion/{$id}", 'prolongacion');
+        if (! $propia) {
+            $this->avisos->campana((int) $s->solicitante_id, 'info', 'Han actualizado tu prolongación del '.Fechas::corta($f).' ('.self::duracion($minutos).').', "/prolongacion/{$id}", 'prolongacion');
+        }
 
         return $s;
     }

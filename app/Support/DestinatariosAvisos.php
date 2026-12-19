@@ -77,7 +77,7 @@ class DestinatariosAvisos
                     $p->isAdmin() ? 'Administrador' : null,
                     $apartado === 'cambios' && $p->isSupervisor() ? 'Supervisor' : null,
                     in_array((int) $p->id, $ajustadores, true) ? 'Responsable del cuadrante' : null,
-                    in_array((int) $p->id, $conAgentes, true) ? 'Responsable de agentes' : null,
+                    in_array((int) $p->id, $conAgentes, true) ? 'Responsable del agente' : null,
                 ]);
 
                 return $motivos ? ['policia' => $p, 'motivo' => implode(' · ', $motivos)] : null;
