@@ -47,6 +47,9 @@ Route::get('/web', [WebController::class, 'home'])->name('web.home');
 Route::get('/vista', [CuadranteController::class, 'vista'])->name('vista');
 Route::get('/vista.html', [CuadranteController::class, 'vista']);
 Route::post('/vista/pin', [CuadranteController::class, 'vistaPin'])->middleware('throttle:10,1')->name('vista.pin');
+// Link para compartir «Mi cuadrante» de un agente (sin sesión, con el PIN que pone él).
+Route::get('/c/{token}', [CuadranteController::class, 'compartido'])->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:60,1')->name('compartido');
+Route::post('/c/{token}/pin', [CuadranteController::class, 'compartidoPin'])->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:10,1')->name('compartido.pin');
 
 // Botones del bot de Telegram (lo llama Telegram, con su clave; sin sesión ni CSRF).
 Route::post('/telegram/webhook', TelegramWebhookController::class)->name('telegram.webhook')->middleware('throttle:120,1')
@@ -76,6 +79,11 @@ Route::middleware('auth')->group(function () {
         Route::post('/cuadrante/notas', 'store')->name('store');
         Route::post('/cuadrante/notas/{id}', 'update')->whereNumber('id')->name('update');
         Route::post('/cuadrante/notas/{id}/borrar', 'destroy')->whereNumber('id')->name('destroy');
+    });
+    // Link para compartir «Mi cuadrante»: crearlo o cambiarle el PIN, y borrarlo.
+    Route::middleware('modulo:miCuadrante')->controller(CuadranteController::class)->name('cuadrante.enlace.')->group(function () {
+        Route::post('/cuadrante/enlace', 'enlaceGuardar')->middleware('throttle:10,1')->name('guardar');
+        Route::post('/cuadrante/enlace/borrar', 'enlaceBorrar')->name('borrar');
     });
 
     Route::get('/perfil', [PerfilController::class, 'show'])->name('perfil');

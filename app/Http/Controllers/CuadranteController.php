@@ -12,6 +12,8 @@ use App\Support\CuadranteRepository;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
 class CuadranteController extends Controller
 {
@@ -63,6 +65,7 @@ class CuadranteController extends Controller
                 'trabajanPorDia' => $this->trabajanPorDia($vista, (int) $user->id),
                 'notasPorDia' => NotaDiaController::delMes((int) $user->id, $vista['mes']),
                 'diaAbierto' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $request->query('dia')) ? (string) $request->query('dia') : null,
+                'enlace' => self::enlaceDe((int) $user->id),
             ]);
         }
 
@@ -91,7 +94,117 @@ class CuadranteController extends Controller
             return true;
         }
 
-        return hash_equals(self::huellaPinVista(), (string) $request->cookie(self::COOKIE_PIN_VISTA, ''));
+        return self::pinRecordado($request, self::COOKIE_PIN_VISTA, self::huellaPinVista());
+    }
+
+    /** El dispositivo ya puso el PIN: su cookie guarda la huella vigente (si el PIN cambia, deja de valer). */
+    private static function pinRecordado(Request $request, string $cookie, string $huella): bool
+    {
+        return hash_equals($huella, (string) $request->cookie($cookie, ''));
+    }
+
+    /** Mes de «?mes=AAAA-MM» o, si no viene o no vale, el que se abre por defecto. */
+    private function mesPedido(Request $request, string $hoy, ?int $pid = null): array
+    {
+        [$year, $month] = $this->mesInicial($hoy, $pid);
+        $mes = (string) $request->input('mes', '');
+        if (preg_match('/^(\d{4})-(\d{2})$/', $mes, $m) && (int) $m[2] >= 1 && (int) $m[2] <= 12) {
+            [$year, $month] = [(int) $m[1], (int) $m[2]];
+        }
+
+        return [$year, $month];
+    }
+
+    // ------------------------------------------------------------------ link para compartir «Mi cuadrante»
+
+    public const TABLA_ENLACES = 'app_cuadrante_enlaces';
+
+    /** El link del agente, o null si no tiene. */
+    public static function enlaceDe(int $policiaId): ?object
+    {
+        return DB::table(self::TABLA_ENLACES)->where('policia_id', $policiaId)->first();
+    }
+
+    /** Crea el link con su PIN o, si ya existe, le cambia el PIN (los dispositivos que lo tenían lo vuelven a pedir). */
+    public function enlaceGuardar(Request $request): RedirectResponse
+    {
+        $d = $request->validate(['pin_enlace' => ['required', 'regex:/^\d{4,8}$/']],
+            ['pin_enlace.required' => 'Escribe el PIN.', 'pin_enlace.regex' => 'El PIN tiene que tener de 4 a 8 cifras.']);
+        $uid = (int) $request->user()->id;
+        $pin = Hash::make($d['pin_enlace']);
+        $existe = self::enlaceDe($uid);
+        if ($existe) {
+            DB::table(self::TABLA_ENLACES)->where('id', $existe->id)->update(['pin_hash' => $pin, 'updated_at' => now()]);
+        } else {
+            DB::table(self::TABLA_ENLACES)->insert(['policia_id' => $uid, 'token' => Str::random(40), 'pin_hash' => $pin, 'created_at' => now(), 'updated_at' => now()]);
+        }
+
+        return redirect()->route('cuadrante', ['mine' => 1])->with('enlaceAbierto', true)
+            ->with('status', $existe ? 'PIN cambiado. Quien ya tenía el link tendrá que poner el nuevo.' : 'Link creado. Cópialo y envíalo junto con el PIN.');
+    }
+
+    public function enlaceBorrar(Request $request): RedirectResponse
+    {
+        DB::table(self::TABLA_ENLACES)->where('policia_id', (int) $request->user()->id)->delete();
+
+        return redirect()->route('cuadrante', ['mine' => 1])->with('status', 'Link borrado: ya nadie puede abrirlo.');
+    }
+
+    /** El link (si existe, su agente sigue activo y «Mi cuadrante» está encendido); si no, 404. */
+    private function enlaceVigente(string $token): array
+    {
+        $enlace = DB::table(self::TABLA_ENLACES)->where('token', $token)->first();
+        $agente = $enlace ? Policia::find($enlace->policia_id) : null;
+        abort_unless($agente && ! $agente->eliminado && $agente->activo && app(AppState::class)->moduloVisible('miCuadrante'), 404);
+
+        return [$enlace, $agente];
+    }
+
+    private static function cookieCompartido(object $enlace): string
+    {
+        return 'cuadrante_compartido_'.$enlace->id;
+    }
+
+    private static function huellaCompartido(object $enlace): string
+    {
+        return hash_hmac('sha256', $enlace->token.'|'.$enlace->pin_hash, (string) config('app.key'));
+    }
+
+    /** Comprueba el PIN del link y lo recuerda en este dispositivo, como el de /vista. */
+    public function compartidoPin(Request $request, string $token): RedirectResponse
+    {
+        [$enlace] = $this->enlaceVigente($token);
+        $mes = (string) $request->input('mes', '');
+        $destino = route('compartido', ['token' => $token] + (preg_match('/^\d{4}-\d{2}$/', $mes) ? ['mes' => $mes] : []));
+        if (! Hash::check(trim((string) $request->input('pin', '')), (string) $enlace->pin_hash)) {
+            return redirect($destino)->withErrors(['pin' => 'PIN incorrecto.']);
+        }
+
+        return redirect($destino)->withCookie(cookie(self::cookieCompartido($enlace), self::huellaCompartido($enlace), 60 * 24 * 365));
+    }
+
+    /** Calendario de un agente para quien tiene su link y su PIN: el de «Mi cuadrante», solo para consultar. */
+    public function compartido(Request $request, string $token, CuadranteRepository $repo)
+    {
+        [$enlace, $agente] = $this->enlaceVigente($token);
+        $etiqueta = 'Nº '.$agente->etiqueta();
+        if (! self::pinRecordado($request, self::cookieCompartido($enlace), self::huellaCompartido($enlace))) {
+            return response()->view('vista-pin', [
+                'mes' => (string) $request->query('mes', ''), 'titulo' => 'Cuadrante de '.$etiqueta, 'compartido' => true,
+                'explicacion' => 'Escribe el PIN que te ha dado el agente. En este dispositivo no se volverá a pedir.',
+                'accion' => route('compartido.pin', $token),
+            ])->header('Cache-Control', 'no-store, no-cache, must-revalidate')->header('X-Robots-Tag', 'noindex');
+        }
+
+        $hoy = now(config('cuadrante.timezone'))->toDateString();
+        [$year, $month] = $this->mesPedido($request, $hoy, (int) $agente->id);
+        $vista = $repo->vistaMensual($year, $month, $hoy, true);
+
+        return response()->view('cuadrante.compartido', [
+            'vista' => $vista, 'token' => $token, 'agente' => $etiqueta,
+            'fila' => collect($vista['filas'])->firstWhere('policiaId', (int) $agente->id),
+            'opcionesMes' => $this->opcionesMes($year),
+        ])->header('Cache-Control', 'no-store, no-cache, must-revalidate')->header('X-Robots-Tag', 'noindex');
     }
 
     /** Comprueba el PIN de /vista y lo recuerda en este dispositivo. */
@@ -120,11 +233,7 @@ class CuadranteController extends Controller
         }
 
         $hoy = now(config('cuadrante.timezone'))->toDateString();
-        [$year, $month] = $this->mesInicial($hoy);
-        $mes = (string) $request->query('mes', '');
-        if (preg_match('/^(\d{4})-(\d{2})$/', $mes, $m) && (int) $m[2] >= 1 && (int) $m[2] <= 12) {
-            [$year, $month] = [(int) $m[1], (int) $m[2]];
-        }
+        [$year, $month] = $this->mesPedido($request, $hoy);
 
         return response()
             ->view('vista', [

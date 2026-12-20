@@ -3,27 +3,8 @@
 @section('title', 'Mi cuadrante · Policía Local de Sa Pobla')
 
 @php
-    $tono = function (?array $celda) {
-        if (!$celda) return null;
-        $c = $celda['clase'];
-        foreach (['compensacion', 'vacaciones', 'baja', 'extra', 'noche', 'libre'] as $t) {
-            if (str_contains($c, $t)) return $t;
-        }
-        if (str_contains($c, 'celda-ap')) return 'ap';
-        if (str_contains($c, 'dia') || str_contains($c, 'manana')) return 'dia';
-        return null;
-    };
-    $colorVar = [
-        'dia' => 'var(--cuad-manana-bg)', 'noche' => 'var(--cuad-noche-bg)', 'extra' => 'var(--cuad-extra-bg)',
-        'libre' => 'var(--cuad-libre-bg)', 'vacaciones' => 'var(--cuad-vacaciones-bg)', 'ap' => 'var(--cuad-ap-bg)',
-        'compensacion' => 'var(--cuad-compensacion-bg)', 'baja' => 'var(--cuad-baja-bg)',
-    ];
-    // Semanas L–D del mes.
-    $primerDow = (int) date('N', strtotime($vista['mes'].'-01'));
-    $celdas = array_merge(array_fill(0, $primerDow - 1, null), range(1, $vista['daysInMonth']));
-    while (count($celdas) % 7) $celdas[] = null;
-    $semanas = array_chunk($celdas, 7);
     $hoy = now(config('cuadrante.timezone'))->toDateString();
+    $abrirCompartir = $errors->has('pin_enlace') || session('enlaceAbierto') || request()->boolean('compartir');
 @endphp
 
 @section('content')
@@ -36,62 +17,50 @@
         <div class="cuadrante-mensual-actions d-flex gap-2 no-print">
             <a href="{{ route('cuadrante', ['mes' => $vista['mes']]) }}" class="btn btn-primary" title="Ver el cuadrante de toda la plantilla">Ver cuadrante completo</a>
             <button type="button" class="btn btn-secondary" id="cuad-pdf" data-orientacion="portrait" data-archivo="Cuadrante {{ $user->etiqueta() }} {{ $vista['mes'] }}.pdf">Descargar PDF</button>
+            <button type="button" class="btn btn-secondary" id="mi-compartir-btn" aria-controls="mi-compartir" aria-expanded="{{ $abrirCompartir ? 'true' : 'false' }}">{{ $enlace ? 'Link para compartir' : 'Generar link para compartir' }}</button>
+        </div>
+    </div>
+
+    {{-- Link para compartir el cuadrante (familia…): quien lo abre tiene que poner el PIN. --}}
+    <div class="card mb-4 no-print mi-compartir" id="mi-compartir" @unless ($abrirCompartir) hidden @endunless>
+        <div class="card-body">
+            <h2 class="mi-dia-trabajan-titulo" style="margin-top:0">Compartir mi cuadrante</h2>
+            <p class="form-help" style="margin-top:0">Quien tenga el link y el PIN verá tu calendario de cada mes, solo para consultar: sin tus notas ni datos de los compañeros.</p>
+            @error('pin_enlace')<div class="alert alert-danger">{{ $message }}</div>@enderror
+            @if ($enlace)
+                <label class="form-label" for="mi-compartir-url">Link</label>
+                <div class="d-flex gap-2" style="flex-wrap:wrap">
+                    <input class="form-control" type="text" id="mi-compartir-url" value="{{ route('compartido', $enlace->token) }}" readonly style="flex:1 1 16rem">
+                    <button type="button" class="btn btn-primary" id="mi-compartir-copiar">Copiar link</button>
+                    <button type="button" class="btn btn-secondary" id="mi-compartir-enviar" hidden>Enviar…</button>
+                </div>
+                <p class="form-help">Envía también el PIN. Si lo olvidas, pon uno nuevo: no se puede consultar.</p>
+                <div class="d-flex gap-2" style="flex-wrap:wrap;align-items:flex-end;margin-top:0.75rem">
+                    <form method="POST" action="{{ route('cuadrante.enlace.guardar') }}" class="d-flex gap-2" style="flex-wrap:wrap;align-items:flex-end">
+                        @csrf
+                        <div><label class="form-label" for="mi-compartir-pin">Nuevo PIN</label>
+                            <input class="form-control" type="password" id="mi-compartir-pin" name="pin_enlace" inputmode="numeric" pattern="\d{4,8}" minlength="4" maxlength="8" autocomplete="new-password" required placeholder="4 a 8 cifras"></div>
+                        <button class="btn btn-secondary" type="submit">Cambiar PIN</button>
+                    </form>
+                    <form method="POST" action="{{ route('cuadrante.enlace.borrar') }}" data-confirmar="¿Borrar el link? Quien lo tenga ya no podrá ver tu cuadrante." data-confirmar-boton="Borrar link" data-confirmar-peligro>
+                        @csrf
+                        <button class="btn btn-outline-danger" type="submit">Borrar link</button>
+                    </form>
+                </div>
+            @else
+                <form method="POST" action="{{ route('cuadrante.enlace.guardar') }}" class="d-flex gap-2" style="flex-wrap:wrap;align-items:flex-end">
+                    @csrf
+                    <div><label class="form-label" for="mi-compartir-pin">PIN para abrir el link</label>
+                        <input class="form-control" type="password" id="mi-compartir-pin" name="pin_enlace" inputmode="numeric" pattern="\d{4,8}" minlength="4" maxlength="8" autocomplete="new-password" required placeholder="4 a 8 cifras"></div>
+                    <button class="btn btn-primary" type="submit">Generar link</button>
+                </form>
+            @endif
         </div>
     </div>
 
     @include('partials.selector-mes')
 
-    <h2 class="cuadrante-mensual-titulo mi-cal-titulo">{{ $vista['monthLabel'] }}</h2>
-    <div class="card cuadrante-show-card mi-cal-card"><div class="card-body cuadrante-cal-table-wrap">
-        <table class="table cuadrante-cal-table mi-cal-table">
-            <thead><tr>@foreach (['L', 'M', 'X', 'J', 'V', 'S', 'D'] as $d)<th>{{ $d }}</th>@endforeach</tr></thead>
-            <tbody>
-            @foreach ($semanas as $semana)
-                <tr>
-                @foreach ($semana as $day)
-                    @if ($day === null)
-                        <td class="mi-cal-day mi-cal-out"></td>
-                    @else
-                        @php
-                            $celda = $fila['celdas'][$day] ?? null;
-                            $fecha = $vista['mes'].'-'.str_pad($day, 2, '0', STR_PAD_LEFT);
-                            $partes = count($celda['partes'] ?? []) > 1
-                                ? array_values(array_filter(array_map(fn ($p) => $tono($p), $celda['partes'])))
-                                : array_values(array_filter([$tono($celda)]));
-                            $clases = ['mi-cal-day'];
-                            if ($fecha === $hoy) $clases[] = 'mi-cal-hoy';
-                            $estilo = '';
-                            if (count($partes) === 1) {
-                                $clases[] = 'mi-cal-bg-'.$partes[0];
-                            } elseif (count($partes) > 1) {
-                                $clases[] = 'mi-cal-bg-combo';
-                                $n = count($partes);
-                                $stops = [];
-                                foreach ($partes as $i => $t) {
-                                    $stops[] = $colorVar[$t].' '.round($i / $n * 100, 1).'% '.round(($i + 1) / $n * 100, 1).'%';
-                                }
-                                $estilo = 'background: linear-gradient(180deg, '.implode(', ', $stops).');';
-                            }
-                        @endphp
-                        @php $conTurno = (bool) array_intersect($partes, ['dia', 'noche', 'extra']); @endphp
-                        {{-- Todos los días se pulsan para ver quién trabaja; en un día sin turno no se ofrece pedir nada. --}}
-                        <td class="{{ implode(' ', $clases) }} mi-cal-tocable{{ $conTurno ? '' : ' mi-cal-sin-turno' }}" @if ($estilo) style="{{ $estilo }}" @endif @if ($celda) title="{{ $celda['title'] }}" @endif
-                            tabindex="0" role="button" data-turno="{{ $conTurno ? 1 : 0 }}" data-fecha="{{ $fecha }}" data-dia="{{ \App\Support\Fechas::conDia($fecha) }}" data-desc="{{ $celda['title'] ?? 'Sin servicio asignado' }}">
-                            <div class="cal-day-num">{{ $day }}</div>
-                            @if (! empty($notasPorDia[$day]))
-                                <span class="mi-cal-nota" title="Tienes {{ count($notasPorDia[$day]) }} nota(s) este día" aria-label="Tiene notas">✎</span>
-                            @endif
-                            @if ($celda)
-                                <span class="mi-cal-codigos" title="{{ $celda['title'] }}">{{ $celda['codigo'] }}</span>
-                            @endif
-                        </td>
-                    @endif
-                @endforeach
-                </tr>
-            @endforeach
-            </tbody>
-        </table>
-    </div></div>
+    @include('cuadrante._calendario', ['interactivo' => true])
 
     <div class="card mb-4 no-print" id="mi-dia" hidden>
         <div class="card-body">
@@ -160,6 +129,33 @@
 
 @push('scripts')
 <script>
+// Link para compartir: abrir el panel, copiar el link y enviarlo con el menú de compartir del móvil.
+(function () {
+    var btn = document.getElementById('mi-compartir-btn'), panel = document.getElementById('mi-compartir');
+    if (!btn || !panel) return;
+    btn.addEventListener('click', function () {
+        panel.hidden = !panel.hidden;
+        btn.setAttribute('aria-expanded', panel.hidden ? 'false' : 'true');
+        if (!panel.hidden) { panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+    });
+    var url = document.getElementById('mi-compartir-url');
+    if (!url) return;
+    var copiar = document.getElementById('mi-compartir-copiar');
+    copiar.addEventListener('click', function () {
+        var hecho = function () { copiar.textContent = 'Copiado ✓'; setTimeout(function () { copiar.textContent = 'Copiar link'; }, 2000); };
+        if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(url.value).then(hecho, function () { url.select(); document.execCommand('copy'); hecho(); });
+        } else { url.select(); document.execCommand('copy'); hecho(); }
+    });
+    var enviar = document.getElementById('mi-compartir-enviar');
+    if (navigator.share) {
+        enviar.hidden = false;
+        enviar.addEventListener('click', function () {
+            navigator.share({ title: 'Mi cuadrante', text: 'Mi cuadrante de turnos (te pedirá el PIN):', url: url.value }).catch(function () {});
+        });
+    }
+})();
+
 // Al tocar un día se ve qué hay ese día y accesos directos con la fecha ya puesta.
 (function () {
     var panel = document.getElementById('mi-dia');

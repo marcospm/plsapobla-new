@@ -28,6 +28,30 @@
             @if ($conFiltros)<div class="balance-toolbar-field"><a class="btn btn-sm btn-secondary" href="{{ route('turnos-extra.index') }}#te-lista">Quitar filtros</a></div>@endif
         </div></form>
 
+        @if ($gestion && ($textoWhatsapp ?? '') !== '')
+            {{-- Mensaje para el grupo de la plantilla con lo que deja el filtro (todas las páginas). --}}
+            <details class="te-whatsapp mb-3" id="te-whatsapp">
+                <summary class="btn btn-sm btn-secondary">Generar texto para WhatsApp</summary>
+                <div style="margin-top:0.5rem">
+                    <p class="form-help" style="margin-top:0">Con los turnos del filtro: los abiertos, para que se apunten, y los que ya tienen agentes, con quién va a cada uno. Es un aviso más para el grupo del cuartel: las notificaciones de la app siguen igual. Puedes retocarlo antes de copiarlo.</p>
+                    <textarea class="form-control" id="te-whatsapp-texto" rows="{{ min(16, $total + 3) }}" aria-label="Texto para WhatsApp">{{ $textoWhatsapp }}</textarea>
+                    <button type="button" class="btn btn-sm btn-primary" id="te-whatsapp-copiar" style="margin-top:0.5rem">Copiar texto</button>
+                </div>
+            </details>
+            <script>
+            (function () {
+                var b = document.getElementById('te-whatsapp-copiar'), t = document.getElementById('te-whatsapp-texto');
+                if (!b || !t) return;
+                b.addEventListener('click', function () {
+                    var hecho = function () { b.textContent = 'Copiado ✓'; setTimeout(function () { b.textContent = 'Copiar texto'; }, 2000); };
+                    if (navigator.clipboard && window.isSecureContext) {
+                        navigator.clipboard.writeText(t.value).then(hecho, function () { t.select(); document.execCommand('copy'); hecho(); });
+                    } else { t.select(); document.execCommand('copy'); hecho(); }
+                });
+            })();
+            </script>
+        @endif
+
         <div class="table-responsive">
             <table class="table table-vacantes table-stack-mobile">
                 <thead><tr><th>Municipio</th><th>Fecha</th><th>Horario</th><th>Plazas</th><th>Asignados</th><th>Estado</th><th></th></tr></thead>

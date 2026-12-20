@@ -2,6 +2,7 @@
 
 namespace Tests\E2E;
 
+use App\Http\Controllers\CuadranteController;
 use App\Services\MaterialService;
 use App\Support\Avisos;
 use Illuminate\Http\UploadedFile;
@@ -111,6 +112,10 @@ class CapturasGuiasTest extends E2ETestCase
         $this->ok($a, '/cuadrante/notas', ['fecha' => $fNota, 'texto' => 'Portar l\'uniforme de gala per a la processó.']);
         $this->volcar('mi-cuadrante-notas', '/cuadrante?mine=1&mes='.substr($fNota, 0, 7).'&dia='.$fNota);
         $this->foto('q04-notas', '#mi-dia-nota-form button[type="submit"], .mi-dia-nota', '#mi-dia');
+        $this->ok($a, '/cuadrante/enlace', ['pin_enlace' => '2468']);
+        $this->volcar('mi-cuadrante-compartir', '/cuadrante?mine=1&compartir=1');
+        $urlEnlace = route('compartido', CuadranteController::enlaceDe($a)->token);
+        $this->foto('q05-compartir', '#mi-compartir-copiar, #mi-compartir-url', '#mi-compartir', str_replace($urlEnlace, 'https://policia-sapobla/c/k3Jd9sQ2xV7…', $this->ultimoHtml));
         $this->volcar('perfil', '/perfil');
         $this->volcar('reportes', '/reportes');
 

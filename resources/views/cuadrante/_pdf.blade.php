@@ -1,8 +1,13 @@
-{{-- Botón «Descargar PDF» del cuadrante: genera el PDF del mes entero en el navegador (html2pdf) y lo descarga. --}}
+{{--
+    Botón «Descargar PDF» del cuadrante: genera el PDF del mes entero en el navegador (html2pdf) y lo descarga.
+    Siempre en una sola hoja A4: la captura se reduce lo que haga falta para que quepa. Lo marcado .no-pdf no sale.
+--}}
 @push('scripts')
 <style>
     .exportando-pdf { background: #fff; padding: 0 !important; }
-    .exportando-pdf .no-print { display: none !important; }
+    .exportando-pdf .no-print,
+    .exportando-pdf .no-pdf { display: none !important; }
+    .exportando-pdf .cuadrante-mensual-titulo { margin: 0 0 4px !important; }
     .exportando-pdf .cuadrante-mensual-wrapper,
     .exportando-pdf .cuadrante-cal-table-wrap { overflow: visible !important; max-height: none !important; }
     .exportando-pdf .cuadrante-mensual-grid { width: 100% !important; table-layout: fixed; font-size: 9px; }
@@ -25,14 +30,25 @@
         btn.disabled = true;
         hoja.classList.add('exportando-pdf');
         var fin = function () { hoja.classList.remove('exportando-pdf'); btn.disabled = false; };
-        window.html2pdf().set({
-            margin: [6, 6, 6, 6],
-            filename: btn.getAttribute('data-archivo'),
+        var orientacion = btn.getAttribute('data-orientacion') || 'portrait', margen = 6;
+        // html2pdf hace la captura al ancho de la hoja; luego se pone entera en una sola página, reducida si no cabe.
+        var trabajo = window.html2pdf().set({
+            margin: margen,
             image: { type: 'jpeg', quality: 0.98 },
             html2canvas: { scale: 2, backgroundColor: '#ffffff' },
-            jsPDF: { unit: 'mm', format: 'a4', orientation: btn.getAttribute('data-orientacion') || 'portrait' },
-            pagebreak: { mode: ['css', 'legacy'], avoid: ['tr'] }
-        }).from(hoja).save().then(fin, function () { fin(); window.print(); });
+            jsPDF: { unit: 'mm', format: 'a4', orientation: orientacion },
+            pagebreak: { mode: 'legacy' }
+        }).from(hoja).toPdf();
+        trabajo.get('canvas').then(function (canvas) {
+            return trabajo.get('pdf').then(function (pdf) {
+                var doc = new pdf.constructor({ unit: 'mm', format: 'a4', orientation: orientacion });
+                var ancho = doc.internal.pageSize.getWidth(), alto = doc.internal.pageSize.getHeight();
+                var k = Math.min((ancho - 2 * margen) / canvas.width, (alto - 2 * margen) / canvas.height);
+                var w = canvas.width * k, h = canvas.height * k;
+                doc.addImage(canvas.toDataURL('image/jpeg', 0.98), 'JPEG', (ancho - w) / 2, margen, w, h);
+                doc.save(btn.getAttribute('data-archivo'));
+            });
+        }).then(fin, function () { fin(); window.print(); });
     });
 })();
 </script>

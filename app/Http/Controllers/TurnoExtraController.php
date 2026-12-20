@@ -152,7 +152,81 @@ class TurnoExtraController extends Controller
             'abiertosOtros' => $vigentes->filter(fn ($it) => $it['origen'] !== 'local' && $it['estado'] === 'abierto' && ! $it['yoAsignado'] && TurnoExtraService::plazoAbierto($it['limite']))
                 ->map(fn ($it) => $it + ['bloqueo' => $this->bloqueo($it, $u)])->values(),
             'conFiltros' => $q !== ['estado' => 'all', 'desde' => '', 'hasta' => '', 'agente' => 'all', 'texto' => ''] || $request->has('page'),
+            'textoWhatsapp' => $this->local->puedeEnlaceDotacion($u) || $this->local->puedeGestionar($u) || $this->local->puedeAsignar($u)
+                ? self::textoWhatsapp($items, $nums, $q) : '',
         ]);
+    }
+
+    /**
+     * Mensaje corto para el grupo de WhatsApp del cuartel con los turnos que deja el filtro (un aviso más: no
+     * sustituye a las notificaciones). Dos bloques, por fecha: los abiertos, para que se apunten (plazas y plazo),
+     * y los que ya tienen agentes, con quién va a cada uno.
+     *
+     * @param  Collection<int, array<string, mixed>>  $items
+     * @param  array<int, string>  $nums
+     * @param  array{estado: string, desde: string, hasta: string, agente: string, texto: string}  $q
+     */
+    public static function textoWhatsapp(Collection $items, array $nums, array $q): string
+    {
+        $ordenados = $items->sortBy(fn ($it) => $it['fecha'].' '.$it['horario'])->values();
+        $abiertos = $ordenados->where('estado', 'abierto')->values();
+        $asignados = $ordenados->filter(fn ($it) => $it['estado'] !== 'abierto' && $it['asignados'])->values();
+        if ($abiertos->isEmpty() && $asignados->isEmpty()) {
+            return '';
+        }
+        $desde = $q['desde'] ?: $ordenados->first()['fecha'];
+        $hasta = $q['hasta'] ?: $ordenados->max('fechaFin');
+        // «enero 2027» si todo cae en un mismo mes; si no, «del 03/01 al 15/02/2027».
+        $periodo = mb_strtoupper(substr($desde, 0, 7) === substr($hasta, 0, 7)
+            ? CuadranteMensual::MESES[(int) substr($desde, 5, 2)].' '.substr($desde, 0, 4)
+            : 'del '.date('d/m', strtotime($desde)).' al '.date('d/m/Y', strtotime($hasta)));
+        $diaCorto = fn (string $f) => mb_convert_case(mb_substr(Fechas::conDia($f), 0, 3), MB_CASE_TITLE).' '.date('d/m', strtotime($f));
+        $cuando = fn (array $it) => $diaCorto($it['fecha']).($it['fechaFin'] !== $it['fecha'] ? ' – '.$diaCorto($it['fechaFin']) : '');
+        $turno = function (array $it): string {
+            if ($it['origen'] !== 'local') {
+                return "{$it['municipio']} {$it['horario']}";
+            }
+            $h = CuadranteMensual::horario($it['turno']);
+            $nombre = ['dia' => 'Día', 'noche' => 'Tarde'][CuadranteMensual::normalizar($it['turno'])] ?? $it['horario'];
+
+            return $nombre.($h ? " {$h[0]}–{$h[1]}" : '');
+        };
+        $quien = fn (array $it) => collect($it['asignados'])->map(fn ($i) => 'Nº '.($nums[$i] ?? $i))->implode(', ');
+        $plazo = fn (?string $limite) => $limite ? (new \DateTimeImmutable($limite))->setTimezone(Fechas::tz())->format('d/m \a \l\a\s H:i') : null;
+
+        $bloques = [];
+        if ($abiertos->isNotEmpty()) {
+            $plazos = $abiertos->map(fn ($it) => $plazo($it['limite']))->unique()->values();
+            $comun = $plazos->count() === 1 ? $plazos->first() : null;
+            $lineas = ["📢 *TURNOS EXTRA ABIERTOS · {$periodo}*"];
+            foreach ($abiertos as $it) {
+                $libres = $it['plazas'] === null ? null : max(0, $it['plazas'] - count($it['asignados']));
+                $detalle = $libres === null ? 'plazas sin límite' : ($libres === 1 ? '1 plaza' : "{$libres} plazas");
+                if ($it['asignados']) {
+                    $detalle .= ' (ya va '.$quien($it).')';
+                }
+                if (! $comun && $plazo($it['limite'])) {
+                    $detalle .= ' · hasta el '.$plazo($it['limite']);
+                }
+                $lineas[] = "▪️ {$cuando($it)} · {$turno($it)}: {$detalle}";
+            }
+            if ($comun) {
+                $lineas[] = "⏳ Plazo para apuntarse: hasta el {$comun}.";
+            }
+            $lineas[] = '👉 Apuntaos desde la app, en Turnos extra.';
+            $bloques[] = implode("\n", $lineas);
+        }
+        if ($asignados->isNotEmpty()) {
+            $lineas = ["✅ *TURNOS EXTRA ASIGNADOS · {$periodo}*"];
+            foreach ($asignados as $it) {
+                $faltan = $it['plazas'] === null ? 0 : max(0, $it['plazas'] - count($it['asignados']));
+                $lineas[] = "▪️ {$cuando($it)} · {$turno($it)}: {$quien($it)}".($faltan ? ($faltan === 1 ? ' (falta 1)' : " (faltan {$faltan})") : '');
+            }
+            $lineas[] = 'Cada uno tiene el detalle en la app.';
+            $bloques[] = implode("\n", $lineas);
+        }
+
+        return implode("\n\n", $bloques);
     }
 
     /** El agente se apunta a varios turnos de una vez (van al final de su lista de preferencia). */

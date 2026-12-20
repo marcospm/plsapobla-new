@@ -60,4 +60,21 @@ class PantallaTurnosExtraTest extends E2ETestCase
         $this->assertMatchesRegularExpression('/<span class="te-resumen-num">2<\/span>\s*<span class="te-resumen-texto">convocado\(s\) sin asignar/u', $html);
         $this->assertStringContainsString('Publicar un turno extra a mano', $html);
     }
+
+    public function test_04_texto_para_whatsapp_con_lo_que_deja_el_filtro(): void
+    {
+        $asignado = DB::table(TurnoExtraService::TABLA)->where('policia_asignado_id', 3)->first();
+        $fecha = substr((string) $asignado->fecha, 0, 10);
+        $html = $this->puedeVer(1, '/turnos-extra?desde='.$fecha.'&hasta='.$fecha)->getContent();
+        $this->assertStringContainsString('Generar texto para WhatsApp', $html);
+        preg_match('#<textarea[^>]*id="te-whatsapp-texto"[^>]*>(.*?)</textarea>#s', $html, $m);
+        $texto = html_entity_decode($m[1] ?? '');
+        $this->assertMatchesRegularExpression('/\*TURNOS EXTRA (ABIERTOS|ASIGNADOS) · /u', $texto);
+        $this->assertStringContainsString(date('d/m', strtotime($fecha)), $texto);
+        $this->assertStringContainsString('Nº 102', $texto, 'Dice quién cubre el turno');
+        $this->assertSame(1, substr_count($texto, '▪️'), 'Una línea por turno del filtro');
+
+        // El agente no lo tiene.
+        $this->assertStringNotContainsString('Generar texto para WhatsApp', $this->puedeVer(3, '/turnos-extra?desde='.$fecha.'&hasta='.$fecha)->getContent());
+    }
 }

@@ -14,7 +14,7 @@
 @section('content')
 <div class="container-wide">
 <div class="cuadrante-mensual-page">
-    <div class="cuadrante-mensual-header d-flex justify-content-between mb-4">
+    <div class="cuadrante-mensual-header d-flex justify-content-between mb-4 no-pdf">
         <div class="cuadrante-mensual-header-text">
             <h1>Cuadrante mensual</h1>
             @include('partials.actualizado')

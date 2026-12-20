@@ -10,6 +10,7 @@
         <li>Veure <strong>els vostres torns</strong> de cada mes.</li>
         <li>Veure <strong>qui treballa</strong> qualsevol dia.</li>
         <li>Apuntar-vos <strong>notes</strong> en un dia del vostre quadrant.</li>
+        <li><strong>Compartir</strong> el vostre quadrant amb la família amb un link i un PIN.</li>
         <li>Entendre les lletres i els colors, i descarregar-lo en PDF.</li>
     </ul>
 </div>
@@ -33,10 +34,18 @@
     <p>Els dies amb notes duen la marca <strong>✎</strong> al calendari. Les notes són vostres: no les veu ningú més.</p>
 </x-guia-paso>
 
+<x-guia-paso numero="4" titulo="Compartiu-lo amb la família" img="q05-compartir.png" movil alt="Requadre Compartir mi cuadrante amb el link i el PIN">
+    <p>Toqueu <strong>Generar link para compartir</strong>, posau un PIN de 4 a 8 xifres i toqueu <strong>Generar link</strong>.</p>
+    <p>Amb <strong>Copiar link</strong> el podeu enviar per WhatsApp a qui vulgueu (parella, pares…). Enviau-li també el PIN: el demana la primera vegada que l'obre.</p>
+    <p>Qui el tengui veu el vostre calendari de cada mes, només per consultar: sense les vostres notes ni dades dels companys.</p>
+    <p>Quan vulgueu, el tornau a obrir amb <strong>Link para compartir</strong>: amb <strong>Cambiar PIN</strong> el canviau (s'haurà de tornar a posar) i amb <strong>Borrar link</strong> ja no el pot obrir ningú.</p>
+</x-guia-paso>
+
 <h2 class="guia-part">El quadrant de tota la plantilla</h2>
 
-<x-guia-paso numero="4" titulo="Toqueu «Ver cuadrante completo»" img="q03-mensual.png" movil alt="Quadrant mensual de tota la plantilla">
+<x-guia-paso numero="5" titulo="Toqueu «Ver cuadrante completo»" img="q03-mensual.png" movil alt="Quadrant mensual de tota la plantilla">
     <p>Surten tots els agents, per grups, i tots els dies del mes. Al mòbil, llisqueu de costat per veure tots els dies.</p>
+    <p>Amb <strong>Descargar PDF</strong> el descarregau en un sol full, amb el mes a dalt.</p>
     <p><strong>Toqueu un dia</strong> per veure només aquella columna i qui treballa. Tornau-lo a tocar per veure-ho tot.</p>
     <p>Quan algú està de vacances, de baixa, té un canvi de torn o un torn extra, ja surt reflectit aquí.</p>
 </x-guia-paso>
