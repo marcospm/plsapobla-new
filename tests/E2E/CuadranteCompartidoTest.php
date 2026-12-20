@@ -83,4 +83,23 @@ class CuadranteCompartidoTest extends E2ETestCase
         $this->visitante()->get(route('compartido', $this->enlace()->token))->assertNotFound();
         DB::table('policias')->where('id', self::AGENTE)->update(['activo' => true]);
     }
+
+    /**
+     * El botón «PDF» genera el PDF en el navegador (html2pdf) y lo descarga en una sola hoja, también en el móvil.
+     * Antes creaba la hoja con `pdf.constructor`, que no es jsPDF: fallaba siempre y caía en window.print()
+     * (en el ordenador salía el diálogo de imprimir y en el móvil no pasaba nada).
+     */
+    public function test_el_boton_pdf_descarga_el_mes_en_una_hoja_sin_depender_de_imprimir(): void
+    {
+        $mes = substr($this->dia(0), 0, 7);
+        $html = $this->puedeVer(self::AGENTE, '/cuadrante?mine=1&mes='.$mes)
+            ->assertSee('id="cuad-pdf"', false)
+            ->assertSee('data-archivo="Cuadrante 103 '.$mes.'.pdf"', false)
+            ->assertSee('html2pdf.bundle.min.js', false)
+            ->getContent();
+
+        $this->assertStringContainsString("doc.addPage('a4', orientacion)", $html, 'Una sola hoja A4 con la orientación del botón');
+        $this->assertStringContainsString("doc.save(btn.getAttribute('data-archivo'))", $html, 'Descarga el PDF con el nombre del botón');
+        $this->assertStringNotContainsString('pdf.constructor', $html, 'jsPDF no se puede crear así: el PDF fallaría y solo quedaría imprimir');
+    }
 }

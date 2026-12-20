@@ -40,8 +40,10 @@
             pagebreak: { mode: 'legacy' }
         }).from(hoja).toPdf();
         trabajo.get('canvas').then(function (canvas) {
-            return trabajo.get('pdf').then(function (pdf) {
-                var doc = new pdf.constructor({ unit: 'mm', format: 'a4', orientation: orientacion });
+            return trabajo.get('pdf').then(function (doc) {
+                // Se reutiliza el PDF de html2pdf (el bundle no expone jsPDF): fuera sus páginas y una sola hoja nueva.
+                for (var n = doc.internal.getNumberOfPages(); n > 0; n--) { doc.deletePage(n); }
+                doc.addPage('a4', orientacion);
                 var ancho = doc.internal.pageSize.getWidth(), alto = doc.internal.pageSize.getHeight();
                 var k = Math.min((ancho - 2 * margen) / canvas.width, (alto - 2 * margen) / canvas.height);
                 var w = canvas.width * k, h = canvas.height * k;
