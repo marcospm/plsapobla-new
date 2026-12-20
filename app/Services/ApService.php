@@ -68,79 +68,6 @@ class ApService extends AusenciaService
         }
     }
 
-    /** Máximo de AP que se pueden unir, entre sí o con descansos, festivos o vacaciones (Art. 42 bis.3). */
-    public const MAX_AP_UNIDOS = 2;
-
-    /**
-     * Art. 42 bis.3 del Reglamento: se pueden unir como mucho dos días de AP, entre sí o con descansos,
-     * festivos o vacaciones. Se recorre el tramo de días seguidos sin trabajo alrededor del AP pedido
-     * (libres y turnos ya cubiertos por AP, vacaciones, compensación o baja) y se cuentan sus AP.
-     * Solo se miran los días en que el agente tiene cuadrante (hasta 60 días antes y después): sin cuadrante no se
-     * sabe si trabaja, así que esos días no cuentan como descanso (p. ej. diciembre cuando el cuadrante empieza en enero).
-     */
-    private function assertMaxApUnidos(Policia $p, string $fecha, string $turno, ?int $excluirId = null): void
-    {
-        $pid = (int) $p->id;
-        $desde = date('Y-m-d', strtotime("{$fecha} -60 days"));
-        $hasta = date('Y-m-d', strtotime("{$fecha} +60 days"));
-        $conCuadrante = DB::table('app_cuadrante_dias as d')->join('app_cuadrantes as c', 'c.id', '=', 'd.cuadrante_id')
-            ->where('c.policia_id', $pid)->whereBetween('d.fecha', [$desde, $hasta])
-            ->selectRaw('min(d.fecha) as primero, max(d.fecha) as ultimo')->first();
-        if ($conCuadrante?->primero) {
-            $desde = min($fecha, max($desde, substr((string) $conCuadrante->primero, 0, 10)));
-            $hasta = max($fecha, min($hasta, substr((string) $conCuadrante->ultimo, 0, 10)));
-        }
-        $clave = fn ($f, $t) => substr((string) $f, 0, 10).'|'.CuadranteMensual::normalizar((string) $t);
-
-        $trabajo = DB::table('app_cuadrante_dias as d')->join('app_cuadrantes as c', 'c.id', '=', 'd.cuadrante_id')
-            ->where('c.policia_id', $pid)->whereBetween('d.fecha', [$desde, $hasta])->where('d.tipo', 'trabajo')->whereNotNull('d.turno')
-            ->get(['d.fecha', 'd.turno'])->groupBy(fn ($d) => substr((string) $d->fecha, 0, 10));
-        $aps = DB::table(self::TABLA)->where('solicitante_id', $pid)->whereIn('estado', Ausencias::ACTIVOS)->whereBetween('fecha', [$desde, $hasta])
-            ->when($excluirId, fn ($q) => $q->where('id', '!=', $excluirId))->get(['fecha', 'turno'])
-            ->mapWithKeys(fn ($a) => [$clave($a->fecha, $a->turno) => substr((string) $a->fecha, 0, 10)])->all();
-        $aps[$clave($fecha, $turno)] = $fecha;
-        $comp = DB::table('app_solicitudes_compensacion')->where('solicitante_id', $pid)->whereIn('estado', Ausencias::ACTIVOS)
-            ->whereBetween('fecha', [$desde, $hasta])->get(['fecha', 'turno'])->mapWithKeys(fn ($c) => [$clave($c->fecha, $c->turno) => true])->all();
-        $rangos = collect(['app_solicitudes_vacaciones', 'app_solicitudes_baja'])->flatMap(fn ($t) => DB::table($t)->where('solicitante_id', $pid)
-            ->whereIn('estado', Ausencias::ACTIVOS)->where('fecha_inicio', '<=', $hasta)->where('fecha_fin', '>=', $desde)->get(['fecha_inicio', 'fecha_fin']))
-            ->map(fn ($r) => [substr((string) $r->fecha_inicio, 0, 10), substr((string) $r->fecha_fin, 0, 10)]);
-
-        $trabaja = function (string $f) use ($trabajo, $aps, $comp, $rangos, $clave): bool {
-            if ($rangos->contains(fn ($r) => $r[0] <= $f && $r[1] >= $f)) {
-                return false;
-            }
-            foreach ($trabajo[$f] ?? [] as $d) {
-                $k = $clave($f, $d->turno);
-                if (! isset($aps[$k]) && ! isset($comp[$k])) {
-                    return true;
-                }
-            }
-
-            return false;
-        };
-        $ini = $fecha;
-        while ($ini > $desde && ! $trabaja($prev = date('Y-m-d', strtotime("{$ini} -1 day")))) {
-            $ini = $prev;
-        }
-        $fin = $fecha;
-        while ($fin < $hasta && ! $trabaja($next = date('Y-m-d', strtotime("{$fin} +1 day")))) {
-            $fin = $next;
-        }
-        $delTramo = array_values(array_filter($aps, fn ($f) => $f >= $ini && $f <= $fin));
-        $unidos = count($delTramo);
-        if ($unidos > self::MAX_AP_UNIDOS) {
-            sort($delTramo);
-            $dias = array_map(fn ($f) => Fechas::corta($f), $delTramo);
-            $lista = implode(', ', array_slice($dias, 0, -1)).' y '.end($dias);
-            $e = new ErrorNegocio('No se pueden juntar más de '.self::MAX_AP_UNIDOS.' AP sin trabajar ningún día entre ellos (Art. 42 bis.3). '
-                .'Los libres, festivos y vacaciones no cuentan como separación. '
-                ."Con este serían {$unidos} AP seguidos: {$lista}, sin ningún día de trabajo entre el ".Fechas::corta($ini).' y el '.Fechas::corta($fin).'. '
-                .'Elige un día que deje al menos un día de trabajo entre medias.');
-            $e->sePuedeJustificar = true;
-            throw $e;
-        }
-    }
-
     private function assertCuota(Policia $p, string $fecha, ?int $excluirId = null): void
     {
         $anio = (int) substr($fecha, 0, 4);
@@ -165,27 +92,22 @@ class ApService extends AusenciaService
         return $this->find($id);
     }
 
-    /** Mínimo de caracteres de la justificación para registrar más de dos AP unidos. */
-    public const MIN_EXCEPCION_UNION = 10;
+    /** Qué hacer si un AP urgente no llega a la antelación mínima. */
+    public const URGENTE = 'Si es urgente, ponte en contacto con el administrador o un responsable del cuadrante: ellos lo pueden registrar sin la antelación mínima.';
 
     /**
      * El administrador o un responsable del cuadrante pide un AP en nombre de otro agente: mismas reglas que si lo
-     * pidiera él, y queda aprobado y aplicado al guardarlo. El suyo propio va como cualquier solicitud.
-     * Con $excepcionUnion (por qué) lo registra aunque queden unidos más de dos AP (Art. 42 bis.3): la justificación
-     * queda guardada en la solicitud. El resto de reglas se comprueban igual.
+     * pidiera él salvo la antelación mínima (urgencias: el Reglamento no la exige si lo autoriza el órgano competente),
+     * y queda aprobado y aplicado al guardarlo. El suyo propio va como cualquier solicitud.
      */
-    public function crearEnNombreDe(Policia $autor, int $agenteId, string $fecha, string $turno, string $motivo, ?string $excepcionUnion = null): object
+    public function crearEnNombreDe(Policia $autor, int $agenteId, string $fecha, string $turno, string $motivo): object
     {
         $agente = $this->agenteEnNombreDe($autor, $agenteId);
         if ((int) $agente->id === (int) $autor->id) {
             return $this->crear($autor, $fecha, $turno, $motivo);
         }
-        $excepcionUnion = trim((string) $excepcionUnion);
-        if ($excepcionUnion !== '' && mb_strlen($excepcionUnion) < self::MIN_EXCEPCION_UNION) {
-            throw new ErrorNegocio('Explica por qué se registra igualmente con más de '.self::MAX_AP_UNIDOS.' AP unidos (mínimo '.self::MIN_EXCEPCION_UNION.' caracteres).');
-        }
 
-        return $this->registrarEnNombreDe($autor, $agente, fn () => $this->validarNueva($agente, $fecha, $turno, $motivo, $excepcionUnion !== '' ? $excepcionUnion : null));
+        return $this->registrarEnNombreDe($autor, $agente, fn () => $this->validarNueva($agente, $fecha, $turno, $motivo, sinMinimo: true));
     }
 
     /** Cambia día, turno o motivo de un AP pendiente (el agente o quien gestiona el cuadrante), con las mismas reglas. */
@@ -195,11 +117,12 @@ class ApService extends AusenciaService
     }
 
     /**
-     * Reglas para pedir un AP. Devuelve la fila a guardar. Con $excepcionUnion no se mira el máximo de AP unidos.
+     * Reglas para pedir un AP. Devuelve la fila a guardar. Con $sinMinimo no se mira la antelación mínima (urgencia que
+     * registra quien gestiona el cuadrante, Art. 42 bis.3). No hay límite de AP seguidos.
      *
-     * @return array{fecha: string, turno: string, motivo: string, excepcion_union?: string}
+     * @return array{fecha: string, turno: string, motivo: string}
      */
-    private function validarNueva(Policia $user, string $fecha, string $turno, string $motivo, ?string $excepcionUnion = null): array
+    private function validarNueva(Policia $user, string $fecha, string $turno, string $motivo, bool $sinMinimo = false): array
     {
         $motivo = trim($motivo);
         if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha) || ! $turno || $turno === 'libre') {
@@ -219,15 +142,12 @@ class ApService extends AusenciaService
 
         $r = $this->reglas->ap();
         $this->ausencias->assertFueraSantAntoni($fecha, $fecha, 'días de asuntos propios');
-        $this->ausencias->assertAntelacionVentana($fecha, $turnoCuadrante, $r['minHorasAntelacion'], $r['maxHorasAntelacion'], 'AP');
+        $this->ausencias->assertAntelacionVentana($fecha, $turnoCuadrante, $sinMinimo ? null : $r['minHorasAntelacion'], $r['maxHorasAntelacion'], 'AP', self::URGENTE);
         $this->assertDotacion($fecha, $turnoCuadrante);
         $this->ausencias->assertSinConflictos('ap', (int) $user->id, $fecha);
-        if ($excepcionUnion === null) {
-            $this->assertMaxApUnidos($user, $fecha, $turnoCuadrante);
-        }
         $this->assertCuota($user, $fecha);
 
-        return ['fecha' => $fecha, 'turno' => $turnoCuadrante, 'motivo' => $motivo] + ($excepcionUnion !== null ? ['excepcion_union' => $excepcionUnion] : []);
+        return ['fecha' => $fecha, 'turno' => $turnoCuadrante, 'motivo' => $motivo];
     }
 
     public function aprobar(Policia $user, int $id): object
@@ -241,9 +161,6 @@ class ApService extends AusenciaService
         $this->ausencias->assertFueraSantAntoni($fecha, $fecha, 'días de asuntos propios');
         $this->assertDotacion($fecha, $s->turno);
         $this->assertCuota($sol, $fecha, $id);
-        if (trim((string) ($s->excepcion_union ?? '')) === '') {
-            $this->assertMaxApUnidos($sol, $fecha, $s->turno, $id);
-        }
         if (! $this->ausencias->turnoTrabajo((int) $sol->id, $fecha, $s->turno)) {
             throw new ErrorNegocio('El turno ya no está asignado en el cuadrante.');
         }

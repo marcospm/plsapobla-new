@@ -201,13 +201,16 @@ class Ausencias
         }
     }
 
-    /** Antelación mínima y máxima en horas respecto al inicio real del turno. */
-    public function assertAntelacionVentana(string $fecha, string $turno, int $minHoras, ?int $maxHoras, string $etiqueta): void
+    /**
+     * Antelación mínima y máxima en horas respecto al inicio real del turno. Sin mínimo ($minHoras null) no se mira
+     * (urgencias que registra quien gestiona el cuadrante). $siNoLlega se añade al aviso del mínimo.
+     */
+    public function assertAntelacionVentana(string $fecha, string $turno, ?int $minHoras, ?int $maxHoras, string $etiqueta, string $siNoLlega = ''): void
     {
         $inicio = Fechas::inicioTurno($fecha, $turno);
         $ahora = new \DateTimeImmutable('now', Fechas::tz());
-        if ($inicio < $ahora->modify("+{$minHoras} hours")) {
-            throw new ErrorNegocio("El {$etiqueta} debe solicitarse con al menos {$minHoras} horas de antelación (inicio del turno: ".Fechas::fechaHora($inicio).').');
+        if ($minHoras !== null && $inicio < $ahora->modify("+{$minHoras} hours")) {
+            throw new ErrorNegocio("El {$etiqueta} debe solicitarse con al menos {$minHoras} horas de antelación (inicio del turno: ".Fechas::fechaHora($inicio).').'.($siNoLlega !== '' ? ' '.$siNoLlega : ''));
         }
         if ($maxHoras !== null && $inicio > $ahora->modify("+{$maxHoras} hours")) {
             throw new ErrorNegocio("El {$etiqueta} no puede solicitarse con más de ".round($maxHoras / 24)." días de antelación (máximo {$maxHoras} horas).");

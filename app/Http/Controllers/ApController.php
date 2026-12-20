@@ -26,7 +26,10 @@ class ApController extends AusenciaController
 
         return [
             'plazo' => 'Hoy puedes pedir AP para turnos que empiecen entre el <strong>'.$desde->format('d/m/Y H:i').'</strong> y el <strong>'.$hasta->format('d/m/Y H:i').'</strong>'
-                .' (de '.self::duracion($r['minHorasAntelacion']).' a '.self::duracion($r['maxHorasAntelacion']).' de antelación).',
+                .' (de '.self::duracion($r['minHorasAntelacion']).' a '.self::duracion($r['maxHorasAntelacion']).' de antelación).'
+                .' <span id="aviso-urgente">'.(auth()->user()?->gestionaCuadrante()
+                    ? 'En nombre de otro agente no hace falta la antelación mínima (urgencias).'
+                    : ApService::URGENTE).'</span>',
             'fechaMax' => $hasta->format('Y-m-d'),
             'ruta' => 'ap', 'modo' => 'turno', 'clave' => 'ap', 'excluir' => 'apId',
             'titulo' => 'Asuntos personales (AP)', 'corto' => 'AP', 'nueva' => 'Nueva solicitud de AP',
@@ -36,7 +39,7 @@ class ApController extends AusenciaController
             'aprobada' => 'AP aprobada y aplicada.', 'confirmarAprobar' => '¿Aprobar esta solicitud de AP? Se aplicará en el cuadrante.',
             'confirmarCancelarAprobada' => '¿Cancelar la AP aprobada? Se restaurará el día a trabajo.',
             'varios' => 'tienes varios turnos; elige cuál solicitas como AP.',
-            'eligeAgente' => 'Si eliges a otro agente, el AP queda aprobado y aplicado al guardarlo (con las mismas reglas que si lo pidiera él) y se le avisa.',
+            'eligeAgente' => 'Si eliges a otro agente, el AP queda aprobado y aplicado al guardarlo (con las mismas reglas que si lo pidiera él, salvo la antelación mínima, por si es urgente) y se le avisa.',
         ];
     }
 
@@ -62,17 +65,12 @@ class ApController extends AusenciaController
         return $txt;
     }
 
-    /**
-     * Con policia_id de otro agente, en su nombre (lo comprueba el servicio: admin o responsable del cuadrante).
-     * excepcion_union: por qué se registra aunque queden unidos más de dos AP (Art. 42 bis.3).
-     */
+    /** Con policia_id de otro agente, en su nombre (lo comprueba el servicio: admin o responsable del cuadrante). */
     protected function crear(Policia $user, array $data): object
     {
         $agenteId = (int) ($data['policia_id'] ?? 0);
         if ($agenteId > 0 && $agenteId !== (int) $user->id) {
-            $excepcion = request()->validate(['excepcion_union' => ['nullable', 'string', 'max:1000']])['excepcion_union'] ?? null;
-
-            return $this->ap->crearEnNombreDe($user, $agenteId, $data['fecha'], $data['turno'], $data['motivo'], $excepcion);
+            return $this->ap->crearEnNombreDe($user, $agenteId, $data['fecha'], $data['turno'], $data['motivo']);
         }
 
         return $this->ap->crear($user, $data['fecha'], $data['turno'], $data['motivo']);

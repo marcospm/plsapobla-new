@@ -90,14 +90,6 @@
                           @if ($cfg['motivoObligatorio'] ?? true) required minlength="5" @endif>{{ old('motivo', $s->motivo ?? '') }}</textarea>
             </div>
             @endunless
-            @if (! $s && ! empty($agentes) && (session('pideJustificacion') || old('excepcion_union')))
-                {{-- Más de dos AP unidos (Art. 42 bis.3): quien gestiona el cuadrante lo puede registrar igualmente explicando por qué. --}}
-                <div class="form-group acciones-gestion" id="f-excepcion" data-agente="{{ old('policia_id') }}">
-                    <label class="form-label" for="f-excepcion-union"><span class="etiqueta-gestion">Gestión</span> Registrar igualmente: justificación</label>
-                    <textarea class="form-control" name="excepcion_union" id="f-excepcion-union" rows="2" required minlength="{{ \App\Services\ApService::MIN_EXCEPCION_UNION }}" maxlength="1000">{{ old('excepcion_union') }}</textarea>
-                    <p class="form-help">Como administrador o responsable del cuadrante puedes registrarlo aunque queden unidos más de dos AP. Explica por qué: queda guardado en la solicitud. El resto de reglas se comprueban igual.</p>
-                </div>
-            @endif
             <div class="form-actions">
                 <button class="btn btn-primary" type="submit" id="f-enviar">{{ $s ? 'Guardar' : 'Enviar' }}</button>
                 <a href="{{ $s ? route($cfg['ruta'].'.show', $s->id) : route($cfg['ruta'].'.index') }}" class="btn btn-secondary">Cancelar</a>
@@ -140,13 +132,6 @@
     }
     if (agente && agente.tagName === 'SELECT') agente.addEventListener('change', modoAgente);
     modoAgente();
-    // La justificación para registrar igualmente es para el agente con el que falló: con otro, no se envía.
-    var excepcion = document.getElementById('f-excepcion');
-    if (excepcion && agente) agente.addEventListener('change', function () {
-        var mismo = agente.value === excepcion.dataset.agente;
-        excepcion.hidden = !mismo;
-        document.getElementById('f-excepcion-union').disabled = !mismo;
-    });
     function pedir(desde, hasta, cb) {
         fetch(url + '?fecha=' + encodeURIComponent(desde) + (hasta ? '&hasta=' + encodeURIComponent(hasta) : '') + (agente && agente.value ? '&policia_id=' + encodeURIComponent(agente.value) : '') + (editando ? '&excluir=' + editando : ''), { headers: { 'Accept': 'application/json' } })
             .then(function (r) { return r.json(); }).then(cb);

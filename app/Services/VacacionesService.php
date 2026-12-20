@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Policia;
+use App\Support\Antiguedad;
 use App\Support\Ausencias;
 use App\Support\ComoUsuario;
 use App\Support\CuadranteMensual;
@@ -281,19 +282,10 @@ class VacacionesService extends AusenciaService
         return ['rank' => $pos + 1, 'total' => $ranking->count()];
     }
 
-    /**
-     * Prioridad de vacaciones (no cuentan las horas): fecha de antigüedad más antigua primero; sin fecha o empate,
-     * número de agente más bajo; si aún empatan, quien no está en prácticas.
-     */
+    /** Prioridad de vacaciones (no cuentan las horas): solo la antigüedad (Antiguedad::comparar). */
     public static function compararAntiguedad(object $a, object $b): int
     {
-        $num = fn ($p) => is_numeric($p->numero_interno) ? (int) $p->numero_interno : PHP_INT_MAX;
-        $rank = fn ($p) => preg_match('/^\d{4}-\d{2}-\d{2}/', (string) $p->fecha_antiguedad)
-            ? substr($p->fecha_antiguedad, 0, 10)
-            : '9999-12-31#'.str_pad((string) $num($p), 20, '0', STR_PAD_LEFT);
-        $practicas = fn ($p) => (bool) ($p->en_practicas ?? false) ? 1 : 0;
-
-        return [$rank($a), $num($a), $practicas($a)] <=> [$rank($b), $num($b), $practicas($b)];
+        return Antiguedad::comparar($a, $b);
     }
 
     /** Introducir vacaciones de otros y resolverlas por prioridad: el admin y los «Responsables del cuadrante». */

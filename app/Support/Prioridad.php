@@ -134,18 +134,10 @@ class Prioridad
 
     private static function fechaAnt(object $p): ?string
     {
-        $f = substr(trim((string) ($p->fecha_antiguedad ?? '')), 0, 10);
-
-        return preg_match('/^\d{4}-\d{2}-\d{2}$/', $f) ? $f : null;
+        return Antiguedad::fecha($p);
     }
 
-    private static function numero(object $p): int
-    {
-        $n = trim((string) ($p->numero_interno ?? ''));
-
-        return ctype_digit($n) ? (int) $n : PHP_INT_MAX;
-    }
-
+    /** Menos horas primero; a igualdad, el más antiguo (Antiguedad::comparar). */
     public static function comparar(object $a, object $b, array $stats): int
     {
         $ta = $stats[(int) $a->id]['total'] ?? 0;
@@ -153,32 +145,13 @@ class Prioridad
         if ($ta != $tb) {
             return $ta <=> $tb;
         }
-        $fa = self::fechaAnt($a);
-        $fb = self::fechaAnt($b);
-        if ($fa !== $fb) {
-            if ($fa && $fb) {
-                return $fa <=> $fb;
-            }
 
-            return $fa ? -1 : 1;
-        }
-        $na = self::numero($a);
-        $nb = self::numero($b);
-        if ($na !== $nb) {
-            return $na <=> $nb;
-        }
-        $pa = (bool) ($a->en_practicas ?? false);
-        $pb = (bool) ($b->en_practicas ?? false);
-        if ($pa !== $pb) {
-            return $pa ? 1 : -1;
-        }
-
-        return (int) $a->id <=> (int) $b->id;
+        return Antiguedad::comparar($a, $b);
     }
 
     /**
      * Por qué $este va detrás de $delante (o por qué va primero, si $delante es null).
-     * Misma regla que comparar(): horas, antigüedad, número y prácticas.
+     * Misma regla que comparar(): horas y después antigüedad.
      */
     public static function motivoFrenteA(?object $delante, object $este, array $stats, int $anio): string
     {
@@ -193,22 +166,11 @@ class Prioridad
         if (($st['total'] ?? 0) != ($sd['total'] ?? 0)) {
             return "Detrás de Nº {$num} porque tiene más horas ({$h} h frente a {$hd} h).";
         }
-        $fa = self::fechaAnt($este);
-        $fb = self::fechaAnt($delante);
-        if ($fa !== $fb) {
-            $ea = $fa ? Fechas::corta($fa) : 'sin fecha';
-            $eb = $fb ? Fechas::corta($fb) : 'sin fecha';
+        $motivo = Antiguedad::motivo($delante, $este);
 
-            return "Empata en horas con Nº {$num} ({$h} h) y va detrás por antigüedad ({$ea} frente a {$eb}).";
-        }
-        if (self::numero($este) !== self::numero($delante)) {
-            return "Empata en horas y antigüedad con Nº {$num}; va detrás por el número de agente.";
-        }
-        if ((bool) ($este->en_practicas ?? false) !== (bool) ($delante->en_practicas ?? false)) {
-            return "Empata en horas, antigüedad y número con Nº {$num}; va detrás porque está en prácticas.";
-        }
-
-        return "Empata en horas, antigüedad, número y prácticas con Nº {$num}.";
+        return $motivo !== null
+            ? "Empata en horas con Nº {$num} ({$h} h) y va detrás {$motivo}."
+            : "Empata en horas, antigüedad, número y prácticas con Nº {$num}.";
     }
 
     /**

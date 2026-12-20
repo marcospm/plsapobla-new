@@ -77,7 +77,7 @@
     <div class="card mb-4"><div class="card-body">
         <h2 style="font-size:1.05rem;margin:0 0 0.5rem">Apuntados (orden de prioridad)</h2>
         @if ($puedeAsignar && $item['estado'] === 'abierto')
-            <p class="form-help extra-prioridad-ayuda">Prioridad: menos <strong>horas</strong> de cobertura en <strong>{{ $anioP }}</strong> (extra, otro municipio, prolongaciones y turnos específicos). Si empatan, más antigüedad; si la fecha coincide, número de agente más bajo; y si aún empatan, quien no está en prácticas.</p>
+            <p class="form-help extra-prioridad-ayuda">Prioridad: menos <strong>horas</strong> de cobertura en <strong>{{ $anioP }}</strong> (extra, otro municipio, prolongaciones y turnos específicos). Si empatan, más antigüedad: la fecha más antigua si los dos la tienen; si a alguno le falta o coincide, número de agente más bajo; y si aún empatan, quien no está en prácticas.</p>
             @if (! $plazoTerminado)
                 <p class="extra-prioridad-resumen">Se reparte cuando termine el plazo para apuntarse, en <a href="{{ route('turnos-extra.reparto', ['mes' => $mesReparto]) }}">Repartir turnos extra</a> ({{ \App\Services\RepartoExtraService::nombreMes($mesReparto) }}).</p>
             @elseif ($repartoSiguiente)

@@ -9,7 +9,4 @@ class ErrorNegocio extends RuntimeException
 {
     /** Id de la solicitud creada si el fallo llegó después de crearla (p. ej. al autoaprobar). */
     public ?int $solicitudId = null;
-
-    /** Regla que el administrador o un responsable del cuadrante puede saltarse justificándolo (p. ej. más de dos AP unidos). */
-    public bool $sePuedeJustificar = false;
 }

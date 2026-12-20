@@ -12,7 +12,7 @@
         <div>
             <h1>Planificar vacaciones {{ $anio }}</h1>
             <p class="text-muted">Las vacaciones que introduces en nombre de un agente quedan aprobadas y aplicadas al guardarlas. Las que piden los agentes quedan pendientes: pulsa «Comprobar reglas y prioridades»
-                y se revisan contra las reglas de vacaciones de Configuraciones en orden de prioridad (fecha de antigüedad; sin fecha o si empatan, número de agente más bajo)
+                y se revisan contra las reglas de vacaciones de Configuraciones en orden de prioridad (fecha de antigüedad si los dos la tienen; si a alguno le falta o coincide, número de agente más bajo)
                 para resolverlas una a una. Al rechazar una, el agente recibe el aviso para introducir otras fechas.</p>
         </div>
         <div class="d-flex gap-2" style="flex-wrap:wrap">

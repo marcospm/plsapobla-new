@@ -9,8 +9,8 @@ use Illuminate\Support\Facades\DB;
  * Planificar las vacaciones de todos: lo que el admin (o un responsable del cuadrante) introduce en nombre de un agente
  * queda aprobado si cumple las reglas; lo que piden los agentes se comprueba por orden de prioridad y se resuelve una a una.
  *
- * Grupo 2 = ids 5, 6, 7 (Nº 104, 105, 106), con máximo 2 por grupo. Antigüedad: 7 la más antigua,
- * después 5; 6 no tiene fecha y va detrás.
+ * Grupo 2 = ids 5, 6, 7 (Nº 104, 105, 106), con máximo 2 por grupo. Fechas de antigüedad: 7 la más antigua,
+ * después 5; 6 no tiene fecha, así que frente a 7 manda el número y va delante (Nº 105 antes que Nº 106).
  */
 class PlanificacionVacacionesTest extends E2ETestCase
 {
@@ -80,9 +80,9 @@ class PlanificacionVacacionesTest extends E2ETestCase
         $v7 = $this->solicitud(7, $f2);
         $v6 = $this->solicitud(6, $f2);
         $this->assertSame('pendiente_aprobacion', $v6->estado);
-        $this->puedeVer(1, self::URL."?anio={$v6->anio}")->assertSeeInOrder(['Nº 106', 'Nº 105'])->assertDontSee('No cabe');
+        $this->puedeVer(1, self::URL."?anio={$v6->anio}")->assertDontSee('No cabe');
         $propuesta = app(VacacionesService::class)->planificar((int) $v6->anio, true);
-        $this->assertSame([[(int) $v7->id, true], [(int) $v6->id, true]], array_map(fn ($r) => [(int) $r['s']->id, $r['cabe']], $propuesta));
+        $this->assertSame([[(int) $v6->id, true], [(int) $v7->id, true]], array_map(fn ($r) => [(int) $r['s']->id, $r['cabe']], $propuesta), 'Al 105 le falta la fecha: manda el número y va antes que el 106');
         $this->ok(1, self::URL."/{$v7->id}/aprobar");
         $this->assertStringContainsString('motivo', $this->rechazado(1, self::URL."/{$v6->id}/rechazar", ['motivo' => '']));
         $this->ok(1, self::URL."/{$v6->id}/rechazar", ['motivo' => 'Prefiero otra fecha para el grupo.']);

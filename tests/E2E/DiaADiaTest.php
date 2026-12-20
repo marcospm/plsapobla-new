@@ -221,67 +221,6 @@ class DiaADiaTest extends E2ETestCase
         DB::table('policias')->where('id', self::AGENTE_G2)->update(['dias_ap_defecto' => null]);
     }
 
-    /** Art. 42 bis.3 del Reglamento: como mucho dos AP unidos, entre sí o con los días de descanso. */
-    public function test_05b_no_se_unen_mas_de_dos_ap(): void
-    {
-        $pid = self::AGENTE_DE_JEFE_EQUIPO;
-        // Los AP que dejan las pruebas anteriores alargarían el tramo unido: se cancelan antes de empezar.
-        foreach (DB::table('app_solicitudes_ap')->where('solicitante_id', $pid)->whereIn('estado', ['pendiente_aprobacion', 'aprobada'])->pluck('id') as $previo) {
-            $this->ok(self::ADMIN, "/ap/{$previo}/cancelar", ['motivo' => 'Limpieza antes de la prueba de AP unidos']);
-        }
-        $fechas = DB::table('app_cuadrante_dias as d')->join('app_cuadrantes as c', 'c.id', '=', 'd.cuadrante_id')
-            ->where('c.policia_id', $pid)->where('d.tipo', 'trabajo')->whereBetween('d.fecha', [$this->dia(3), $this->dia(28)])
-            ->orderBy('d.fecha')->get(['d.fecha', 'd.turno'])->map(fn ($d) => [substr($d->fecha, 0, 10), $d->turno])->values();
-        $sig = fn (string $f) => date('Y-m-d', strtotime("{$f} +1 day"));
-        $libre = fn (string $f) => ! DB::table('app_solicitudes_ap')->where('fecha', $f)->whereIn('estado', ['pendiente_aprobacion', 'aprobada'])->exists();
-        $bloque = null;
-        for ($i = 0; $i + 2 < $fechas->count(); $i++) {
-            [$a, $b, $c] = [$fechas[$i], $fechas[$i + 1], $fechas[$i + 2]];
-            if ($b[0] === $sig($a[0]) && $c[0] > $sig($b[0]) && $libre($a[0]) && $libre($b[0]) && $libre($c[0])) {
-                $bloque = [$a, $b, $c];
-                break;
-            }
-        }
-        $this->assertNotNull($bloque, 'Sin dos servicios seguidos y el siguiente para probar');
-        [[$f1, $t1], [$f2, $t2], [$f3, $t3]] = $bloque;
-        DB::table('policias')->where('id', $pid)->update(['dias_ap_defecto' => 30]);
-
-        // Los dos servicios seguidos se pueden pedir: son dos AP unidos.
-        $this->ok($pid, '/ap', ['fecha' => $f1, 'turno' => $t1, 'motivo' => 'Primer servicio']);
-        $ap1 = $this->ultimo('app_solicitudes_ap');
-        $this->ok($pid, '/ap', ['fecha' => $f2, 'turno' => $t2, 'motivo' => 'Segundo servicio']);
-        $ap2 = $this->ultimo('app_solicitudes_ap');
-
-        // El siguiente servicio queda unido a los dos por los días de descanso: sería el tercero.
-        $this->assertStringContainsString('No se pueden juntar más de 2 AP', $this->rechazado($pid, '/ap', ['fecha' => $f3, 'turno' => $t3, 'motivo' => 'Tercero']));
-        $this->assertNotTrue(session('pideJustificacion'), 'Al agente no se le ofrece saltarse la regla');
-
-        // El administrador, en su nombre: sin justificación tampoco, pero el formulario le pide el porqué.
-        $tercero = ['policia_id' => $pid, 'fecha' => $f3, 'turno' => $t3, 'motivo' => 'Tercero'];
-        $this->assertStringContainsString('No se pueden juntar más de 2 AP', $this->rechazado(self::ADMIN, '/ap', $tercero));
-        $this->assertTrue(session('pideJustificacion'));
-        $this->assertStringContainsString('mínimo', $this->rechazado(self::ADMIN, '/ap', $tercero + ['excepcion_union' => 'Corta']));
-
-        // Con justificación lo registra igualmente: aprobado y con el porqué guardado y visible en la ficha.
-        $this->ok(self::ADMIN, '/ap', $tercero + ['excepcion_union' => 'Juicio citado por el juzgado ese día']);
-        $forzado = $this->ultimo('app_solicitudes_ap');
-        $this->assertSame([$pid, 'aprobada', 'Juicio citado por el juzgado ese día'], [(int) $forzado->solicitante_id, $forzado->estado, $forzado->excepcion_union]);
-        $this->assertStringContainsString('Juicio citado por el juzgado ese día', $this->puedeVer($pid, "/ap/{$forzado->id}")->getContent());
-        $this->ok(self::ADMIN, "/ap/{$forzado->id}/cancelar", ['motivo' => 'Fin de la prueba de excepción']);
-
-        // Si se retira uno, ya caben: hay un día de trabajo en medio.
-        $this->ok($pid, "/ap/{$ap2->id}/cancelar", ['motivo' => 'Cambio de planes']);
-        $this->ok($pid, '/ap', ['fecha' => $f3, 'turno' => $t3, 'motivo' => 'Tercero, separado']);
-        $ap3 = $this->ultimo('app_solicitudes_ap');
-
-        foreach ([$ap1, $ap3] as $ap) {
-            $this->ok($pid, "/ap/{$ap->id}/cancelar", ['motivo' => 'Fin de la prueba']);
-        }
-        DB::table('policias')->where('id', $pid)->update(['dias_ap_defecto' => null]);
-    }
-
-    // ------------------------------------------------------------------ cambios de turno
-
     /**
      * Par de días para un cambio: $sol cede un turno suyo y recibe uno de $dest en un día que $sol libra.
      *

@@ -25,8 +25,8 @@
 <h2 class="guia-part">Com s'ordena</h2>
 <ol>
     <li>Primer qui té <strong>menys hores de cobertura</strong> aquest any: torns extra, torns a un altre municipi, prolongacions i hores d'especialitat aprovades.</li>
-    <li>Si empaten, qui té <strong>més antiguitat</strong>.</li>
-    <li>Si la data d'antiguitat també coincideix, el <strong>número d'agent més baix</strong>.</li>
+    <li>Si empaten, qui té <strong>més antiguitat</strong>: la data d'antiguitat més antiga, si tots dos en tenen.</li>
+    <li>Si a algun dels dos li falta la data d'antiguitat, o coincideix, el <strong>número d'agent més baix</strong>.</li>
     <li>Si encara empaten, qui <strong>no està en pràctiques</strong>.</li>
 </ol>
 
