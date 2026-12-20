@@ -26,16 +26,8 @@ jobs:
         command: bash
         cli_args: ["-lc", "cd /app && php artisan migrate --force --no-interaction"]
 
-  # Cada minuto: avisos de Telegram del turno (órdenes antes de empezar, parte diario antes de acabar).
-  # Cada aviso sale una sola vez; si una ejecución se pierde, la siguiente lo envía.
-  - name: avisos-turno
-    trigger: "* * * * *"
-    timeout: 2m
-    max_schedule_drift: 2m
-    action:
-      execute:
-        command: bash
-        cli_args: ["-lc", "cd /app && php artisan avisos:turno --no-interaction"]
+  # Avisos de Telegram del turno (php artisan avisos:turno cada minuto): quitados de momento porque no se usa
+  # Telegram y cada ejecución ocupa el servidor. Para volver a activarlos, añadir aquí el job con trigger "* * * * *".
 
 # Volumen persistente para los PDF de órdenes de servicio.
 volumes:
