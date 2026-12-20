@@ -45,7 +45,7 @@ class PanelInicioService
     /**
      * Dotación de Día y Tarde día a día desde inicioDotacion() (hoy, o el primer día con cuadrante).
      *
-     * @return list<array{fecha: string, esHoy: bool, festivo: ?string, turnos: array<string, array{disponibles: int, minimo: int, estado: string, faltan: list<string>, publicadas: int}>}>
+     * @return list<array{fecha: string, esHoy: bool, festivo: ?string, turnos: array<string, array{disponibles: int, minimo: int, estado: string, faltan: list<string>, publicadas: int}>, convocatorias: list<array<string, mixed>>}>
      */
     public function dotacion(int $dias = 8): array
     {
@@ -66,6 +66,7 @@ class PanelInicioService
             }
         }
         $publicadas = $this->plazasAbiertas($desde, $fin);
+        $convocatorias = $this->convocatoriasPorDia($desde, $fin);
 
         $salida = [];
         foreach ($columnas as $fecha => $col) {
@@ -84,10 +85,48 @@ class PanelInicioService
                     'publicadas' => $publicadas["{$fecha}|{$turno}"] ?? 0,
                 ];
             }
-            $salida[] = ['fecha' => $fecha, 'esHoy' => $fecha === $hoy, 'festivo' => $this->reglas->etiquetaDiaEspecial($fecha), 'turnos' => $turnos];
+            $salida[] = ['fecha' => $fecha, 'esHoy' => $fecha === $hoy, 'festivo' => $this->reglas->etiquetaDiaEspecial($fecha), 'turnos' => $turnos,
+                'convocatorias' => $convocatorias[$fecha] ?? []];
         }
 
         return $salida;
+    }
+
+    /**
+     * Turnos extra publicados de cada día (para la ventana «i» del panel): turno, plazas, apuntados, plazo y estado.
+     *
+     * @return array<string, list<array{turno: string, letra: string, motivo: string, quedan: int, totales: ?int, apuntados: list<string>,
+     *     asignados: list<string>, limite: ?string, plazoAbierto: bool, estado: string, abierta: bool, url: string}>>
+     */
+    public function convocatoriasPorDia(string $desde, string $hasta): array
+    {
+        $plazas = DB::table(TurnoExtraService::TABLA)->whereBetween('fecha', [$desde, $hasta])->orderBy('fecha')->orderBy('id')->get();
+        $grupos = $plazas->groupBy(fn ($v) => substr((string) $v->fecha, 0, 10).'|'.$v->turno)->map(fn ($vs) => $this->turnosExtra->armar($vs->values()));
+        $asignadosIds = $grupos->flatMap(fn ($g) => $g['asignadas']->pluck('policia_asignado_id'))->map(fn ($id) => (int) $id)->unique()->all();
+        $agentes = Policia::query()->whereIn('id', $asignadosIds)->get()->keyBy('id');
+        $etiqueta = fn (Policia $p) => 'Nº '.($p->numero_interno ?: $p->username).($p->nombre ? ' · '.$p->nombre : '');
+
+        $out = [];
+        foreach ($grupos->sortBy(fn ($g) => $g['fecha'].'|'.(CuadranteMensual::normalizar($g['turno']) === 'dia' ? 0 : 1)) as $g) {
+            $abierta = $g['estado'] === 'abierto';
+            $plazoAbierto = TurnoExtraService::plazoAbierto($g['limite']);
+            $out[$g['fecha']][] = [
+                'turno' => CuadranteMensual::labelTurno($g['turno']),
+                'letra' => CuadranteMensual::codigo($g['turno']),
+                'motivo' => (string) $g['motivo'],
+                'quedan' => $g['pendientes']->count(),
+                'totales' => $g['plazasTotales'],
+                'apuntados' => $abierta ? $this->turnosExtra->inscritos($g)->map(fn ($i) => $etiqueta($i->policia))->values()->all() : [],
+                'asignados' => $g['asignadas']->map(fn ($v) => $agentes->get((int) $v->policia_asignado_id))->filter()->map($etiqueta)->values()->all(),
+                'limite' => $g['limite'] ? (new DateTimeImmutable($g['limite']))->setTimezone(Fechas::tz())->format('d/m/Y H:i') : null,
+                'plazoAbierto' => $plazoAbierto,
+                'estado' => ! $abierta ? 'Cubierto' : ($plazoAbierto ? 'Plazo para apuntarse abierto' : 'Plazo cerrado: falta repartir'),
+                'abierta' => $abierta,
+                'url' => route('turnos-extra.show', 'local-'.$g['rep']),
+            ];
+        }
+
+        return $out;
     }
 
     /** ok (sobra al menos uno), justo (en el mínimo) o bajo (por debajo). */

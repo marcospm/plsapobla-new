@@ -29,8 +29,15 @@
             </div>
             <div class="dotacion-dias">
                 @foreach ($dotacion as $d)
+                    @php $conInfo = $d['convocatorias'] || collect($d['turnos'])->contains(fn ($t) => $t['faltan']); @endphp
                     <div @class(['dotacion-dia', 'es-hoy' => $d['esHoy'], 'es-festivo' => $d['festivo']])>
-                        <div class="dotacion-fecha"><span>{{ $d['esHoy'] ? 'Hoy' : $F::conDia($d['fecha']) }}</span></div>
+                        <div class="dotacion-fecha"><span>{{ $d['esHoy'] ? 'Hoy' : $F::conDia($d['fecha']) }}</span>
+                            @if ($conInfo)
+                                {{-- Quién falta y los turnos extra publicados, en una ventana para que el día ocupe poco. --}}
+                                <button type="button" class="dotacion-info js-dotacion-info" data-ventana="dotacion-info-{{ $d['fecha'] }}" aria-haspopup="dialog"
+                                        aria-label="Información del {{ $F::conDia($d['fecha']) }}" title="Quién falta y turnos extra publicados">i</button>
+                            @endif
+                        </div>
                         @if ($d['festivo'])
                             {{-- Botoncito «Festivo» / «Evento»: al tocarlo sale qué fiesta es (el title no se ve en el móvil). --}}
                             <details class="dotacion-festivo">
@@ -47,7 +54,6 @@
                             @else
                                 <div @class(['dotacion-turno', 'dotacion-'.$t['estado']]) title="{{ \App\Support\CuadranteMensual::labelTurno($turno) }}"><span>{{ $letra }}</span><span>{{ $t['disponibles'] }}/{{ $t['minimo'] }}</span></div>
                             @endif
-                            @if ($t['faltan'])<div class="dotacion-faltan">{{ $letra }}: {{ implode(', ', $t['faltan']) }}@if ($t['publicadas']) · {{ $t['publicadas'] }} plaza(s) publicada(s)@endif</div>@endif
                         @empty
                             <div class="dotacion-turno dotacion-sin">Sin cuadrante</div>
                         @endforelse
@@ -55,6 +61,7 @@
                 @endforeach
             </div>
         </div></section>
+        @include('partials.dotacion-info', ['dotacion' => $dotacion])
     @endif
 
     @if (count($paraTi))

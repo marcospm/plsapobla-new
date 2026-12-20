@@ -172,7 +172,19 @@
 .dotacion-justo { background: #fef3c7; color: #78350f; }
 .dotacion-bajo { background: #fee2e2; color: #7f1d1d; font-weight: 700; }
 .dotacion-sin { background: #f3f4f6; color: #6b7280; }
-.dotacion-faltan { margin-top: .3rem; font-size: .75rem; color: #4b5563; line-height: 1.3; }
+/* Botón «i» del día y su ventana: quién falta y turnos extra publicados. */
+.dotacion-info { flex: none; width: 1.3rem; height: 1.3rem; padding: 0; border-radius: 50%; border: 1px solid var(--color-primary); background: #fff; color: var(--color-primary); font: italic 700 .78rem/1 Georgia, serif; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.dotacion-info:hover, .dotacion-info:focus-visible { background: var(--color-primary); color: #fff; }
+.app-modal-root[hidden] { display: none; }
+.dotacion-info-panel { width: min(36rem, 100%); max-height: calc(100vh - 2.5rem); display: flex; flex-direction: column; }
+.dotacion-info-cuerpo { overflow: auto; }
+.dotacion-info-sub { font-size: .9rem; margin: 0 0 .4rem; color: #374151; text-transform: uppercase; letter-spacing: .03em; }
+.dotacion-info-plaza { border: 1px solid var(--color-border); border-radius: 8px; padding: .55rem .7rem; margin-bottom: .6rem; background: #fff; }
+.dotacion-info-plaza-cab { display: flex; justify-content: space-between; align-items: center; gap: .5rem; flex-wrap: wrap; margin-bottom: .35rem; }
+.dotacion-info-datos { display: grid; grid-template-columns: max-content 1fr; gap: .15rem .75rem; margin: 0 0 .5rem; font-size: .88rem; }
+.dotacion-info-datos dt { color: #4b5563; font-weight: 600; }
+.dotacion-info-datos dd { margin: 0; }
+@media (max-width: 480px) { .dotacion-info-datos { grid-template-columns: 1fr; } .dotacion-info-datos dd { margin-bottom: .25rem; } }
 @media (max-width: 767px) { .dotacion-dias { grid-template-columns: repeat(8, 6.5rem); } }
 
 /* Alertas que piden actuar */
