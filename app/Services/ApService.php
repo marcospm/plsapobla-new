@@ -119,8 +119,10 @@ class ApService extends AusenciaService
         }
         $unidos = count(array_filter($aps, fn ($f) => $f >= $ini && $f <= $fin));
         if ($unidos > self::MAX_AP_UNIDOS) {
-            throw new ErrorNegocio('Solo se pueden unir '.self::MAX_AP_UNIDOS.' días de AP, entre sí o con descansos, festivos o vacaciones (Art. 42 bis.3 del Reglamento). '
+            $e = new ErrorNegocio('Solo se pueden unir '.self::MAX_AP_UNIDOS.' días de AP, entre sí o con descansos, festivos o vacaciones (Art. 42 bis.3 del Reglamento). '
                 .'Entre el '.Fechas::corta($ini).' y el '.Fechas::corta($fin)." quedarían {$unidos} AP sin ningún día de trabajo en medio.");
+            $e->sePuedeJustificar = true;
+            throw $e;
         }
     }
 
@@ -148,18 +150,27 @@ class ApService extends AusenciaService
         return $this->find($id);
     }
 
+    /** Mínimo de caracteres de la justificación para registrar más de dos AP unidos. */
+    public const MIN_EXCEPCION_UNION = 10;
+
     /**
      * El administrador o un responsable del cuadrante pide un AP en nombre de otro agente: mismas reglas que si lo
      * pidiera él, y queda aprobado y aplicado al guardarlo. El suyo propio va como cualquier solicitud.
+     * Con $excepcionUnion (por qué) lo registra aunque queden unidos más de dos AP (Art. 42 bis.3): la justificación
+     * queda guardada en la solicitud. El resto de reglas se comprueban igual.
      */
-    public function crearEnNombreDe(Policia $autor, int $agenteId, string $fecha, string $turno, string $motivo): object
+    public function crearEnNombreDe(Policia $autor, int $agenteId, string $fecha, string $turno, string $motivo, ?string $excepcionUnion = null): object
     {
         $agente = $this->agenteEnNombreDe($autor, $agenteId);
         if ((int) $agente->id === (int) $autor->id) {
             return $this->crear($autor, $fecha, $turno, $motivo);
         }
+        $excepcionUnion = trim((string) $excepcionUnion);
+        if ($excepcionUnion !== '' && mb_strlen($excepcionUnion) < self::MIN_EXCEPCION_UNION) {
+            throw new ErrorNegocio('Explica por qué se registra igualmente con más de '.self::MAX_AP_UNIDOS.' AP unidos (mínimo '.self::MIN_EXCEPCION_UNION.' caracteres).');
+        }
 
-        return $this->registrarEnNombreDe($autor, $agente, fn () => $this->validarNueva($agente, $fecha, $turno, $motivo));
+        return $this->registrarEnNombreDe($autor, $agente, fn () => $this->validarNueva($agente, $fecha, $turno, $motivo, $excepcionUnion !== '' ? $excepcionUnion : null));
     }
 
     /** Cambia día, turno o motivo de un AP pendiente (el agente o quien gestiona el cuadrante), con las mismas reglas. */
@@ -169,11 +180,11 @@ class ApService extends AusenciaService
     }
 
     /**
-     * Reglas para pedir un AP. Devuelve la fila a guardar.
+     * Reglas para pedir un AP. Devuelve la fila a guardar. Con $excepcionUnion no se mira el máximo de AP unidos.
      *
-     * @return array{fecha: string, turno: string, motivo: string}
+     * @return array{fecha: string, turno: string, motivo: string, excepcion_union?: string}
      */
-    private function validarNueva(Policia $user, string $fecha, string $turno, string $motivo): array
+    private function validarNueva(Policia $user, string $fecha, string $turno, string $motivo, ?string $excepcionUnion = null): array
     {
         $motivo = trim($motivo);
         if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha) || ! $turno || $turno === 'libre') {
@@ -196,10 +207,12 @@ class ApService extends AusenciaService
         $this->ausencias->assertAntelacionVentana($fecha, $turnoCuadrante, $r['minHorasAntelacion'], $r['maxHorasAntelacion'], 'AP');
         $this->assertDotacion($fecha, $turnoCuadrante);
         $this->ausencias->assertSinConflictos('ap', (int) $user->id, $fecha);
-        $this->assertMaxApUnidos($user, $fecha, $turnoCuadrante);
+        if ($excepcionUnion === null) {
+            $this->assertMaxApUnidos($user, $fecha, $turnoCuadrante);
+        }
         $this->assertCuota($user, $fecha);
 
-        return ['fecha' => $fecha, 'turno' => $turnoCuadrante, 'motivo' => $motivo];
+        return ['fecha' => $fecha, 'turno' => $turnoCuadrante, 'motivo' => $motivo] + ($excepcionUnion !== null ? ['excepcion_union' => $excepcionUnion] : []);
     }
 
     public function aprobar(Policia $user, int $id): object
@@ -213,7 +226,9 @@ class ApService extends AusenciaService
         $this->ausencias->assertFueraSantAntoni($fecha, $fecha, 'días de asuntos propios');
         $this->assertDotacion($fecha, $s->turno);
         $this->assertCuota($sol, $fecha, $id);
-        $this->assertMaxApUnidos($sol, $fecha, $s->turno, $id);
+        if (trim((string) ($s->excepcion_union ?? '')) === '') {
+            $this->assertMaxApUnidos($sol, $fecha, $s->turno, $id);
+        }
         if (! $this->ausencias->turnoTrabajo((int) $sol->id, $fecha, $s->turno)) {
             throw new ErrorNegocio('El turno ya no está asignado en el cuadrante.');
         }

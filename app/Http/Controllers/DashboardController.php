@@ -44,6 +44,7 @@ class DashboardController extends Controller
         'guias' => ['guias.index', []],
         'normativa' => ['normativa.index', []],
         'mensajesGenerales' => ['mensajes-generales.index', []],
+        'notificacionesEnviadas' => ['notificaciones-enviadas.index', []],
     ];
 
     public function index(Request $request, AppState $state, PanelInicioService $panel, PanelAgenteService $panelAgente)
@@ -64,7 +65,7 @@ class DashboardController extends Controller
         // El menú de gestión se ve siempre al admin: ocultarlo le dejaría sin acceso. Al supervisor, el
         // historial solo si está encendido (y Cambios de turno también, porque la ruta cuelga de ese módulo).
         // «Reportes» va siempre en Administración para el admin (aunque esté desactivado para el plantel).
-        $siempre = $admin ? ['policias', 'especialidades', 'cuadrantes', 'configuraciones', 'configuracionWeb', 'auditoria', 'historialCambios', 'reportes', 'mensajesGenerales'] : [];
+        $siempre = $admin ? ['policias', 'especialidades', 'cuadrantes', 'configuraciones', 'configuracionWeb', 'auditoria', 'historialCambios', 'reportes', 'mensajesGenerales', 'notificacionesEnviadas'] : [];
         $faltaPerfil = count($user->datosPerfilPendientes());
         $boton = function (string $id, string $clase = 'btn-secondary', ?string $etiqueta = null) use ($state, $siempre, $porTipo, $claveTipo, $extraPorTurnos, $faltaPerfil) {
             if (in_array($id, AppState::OCULTOS, true)) {
@@ -113,7 +114,7 @@ class DashboardController extends Controller
             : [];
 
         $adminSecciones = $admin ? $conBotones([
-            $seccion('Personal', [$boton('policias', 'btn-admin'), $boton('especialidades', 'btn-admin'), $boton('mensajesGenerales', 'btn-admin', 'Mensaje general')]),
+            $seccion('Personal', [$boton('policias', 'btn-admin'), $boton('especialidades', 'btn-admin'), $boton('mensajesGenerales', 'btn-admin', 'Mensaje general'), $boton('notificacionesEnviadas', 'btn-admin', 'Notificaciones enviadas')]),
             $seccion('Planificación', [$boton('cuadrantes', 'btn-admin'), $boton('configuraciones', 'btn-admin')]),
             $seccion('Seguimiento', [$boton('historialCambios', 'btn-admin'), $boton('auditoria', 'btn-admin'), $boton('reportes', 'btn-admin')]),
         ]) : [];

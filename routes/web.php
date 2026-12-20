@@ -23,6 +23,7 @@ use App\Http\Controllers\MensajeGeneralController;
 use App\Http\Controllers\NormativaController;
 use App\Http\Controllers\NotaDiaController;
 use App\Http\Controllers\NotificacionController;
+use App\Http\Controllers\NotificacionEnviadaController;
 use App\Http\Controllers\OrdenServicioController;
 use App\Http\Controllers\PendientesController;
 use App\Http\Controllers\PerfilController;
@@ -253,6 +254,11 @@ Route::middleware('auth')->group(function () {
             Route::post('/{id}/borrar', 'destroy')->whereNumber('id')->name('destroy');
             Route::post('/{id}/no-leido/{policia}', 'quitarLeido')->whereNumber(['id', 'policia'])->name('quitar-leido');
         });
+    });
+    // Notificaciones enviadas: el admin ve los avisos de la campana mandados a los agentes y los puede borrar.
+    Route::prefix('notificaciones-enviadas')->name('notificaciones-enviadas.')->middleware('rol:admin')->controller(NotificacionEnviadaController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/borrar', 'destroy')->name('destroy');
     });
     Route::prefix('especialidades')->name('especialidades.')->middleware('rol:admin')->controller(EspecialidadController::class)->group(function () {
         Route::get('/', 'index')->name('index');

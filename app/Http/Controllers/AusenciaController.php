@@ -214,8 +214,11 @@ abstract class AusenciaController extends Controller
             if ($e->solicitudId) {
                 return redirect()->route($this->cfg()['ruta'].'.show', $e->solicitudId)->withErrors(['solicitud' => $e->getMessage()]);
             }
+            // En nombre de otro agente, una regla que se puede saltar justificándolo: el formulario pide el porqué.
+            $otro = (int) ($data['policia_id'] ?? 0) > 0 && (int) $data['policia_id'] !== (int) $request->user()->id;
 
-            return back()->withInput()->withErrors(['solicitud' => $e->getMessage()]);
+            return back()->withInput()->withErrors(['solicitud' => $e->getMessage()])
+                ->with('pideJustificacion', $e->sePuedeJustificar && $otro && $this->puedeElegirAgente($request->user()));
         }
 
         return redirect()->route($this->cfg()['ruta'].'.show', $s->id)

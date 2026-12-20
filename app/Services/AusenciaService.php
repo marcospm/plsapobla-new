@@ -223,7 +223,9 @@ abstract class AusenciaService
         try {
             $fila = $preparar();
         } catch (ErrorNegocio $e) {
-            throw new ErrorNegocio("Nº {$num}: ".self::enTercera($e->getMessage()));
+            $error = new ErrorNegocio("Nº {$num}: ".self::enTercera($e->getMessage()));
+            $error->sePuedeJustificar = $e->sePuedeJustificar;
+            throw $error;
         }
 
         return DB::transaction(function () use ($autor, $agente, $fila, $num) {

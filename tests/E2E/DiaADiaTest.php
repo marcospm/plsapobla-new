@@ -225,6 +225,10 @@ class DiaADiaTest extends E2ETestCase
     public function test_05b_no_se_unen_mas_de_dos_ap(): void
     {
         $pid = self::AGENTE_DE_JEFE_EQUIPO;
+        // Los AP que dejan las pruebas anteriores alargarían el tramo unido: se cancelan antes de empezar.
+        foreach (DB::table('app_solicitudes_ap')->where('solicitante_id', $pid)->whereIn('estado', ['pendiente_aprobacion', 'aprobada'])->pluck('id') as $previo) {
+            $this->ok(self::ADMIN, "/ap/{$previo}/cancelar", ['motivo' => 'Limpieza antes de la prueba de AP unidos']);
+        }
         $fechas = DB::table('app_cuadrante_dias as d')->join('app_cuadrantes as c', 'c.id', '=', 'd.cuadrante_id')
             ->where('c.policia_id', $pid)->where('d.tipo', 'trabajo')->whereBetween('d.fecha', [$this->dia(3), $this->dia(28)])
             ->orderBy('d.fecha')->get(['d.fecha', 'd.turno'])->map(fn ($d) => [substr($d->fecha, 0, 10), $d->turno])->values();
@@ -250,6 +254,20 @@ class DiaADiaTest extends E2ETestCase
 
         // El siguiente servicio queda unido a los dos por los días de descanso: sería el tercero.
         $this->assertStringContainsString('Solo se pueden unir 2 días de AP', $this->rechazado($pid, '/ap', ['fecha' => $f3, 'turno' => $t3, 'motivo' => 'Tercero']));
+        $this->assertNotTrue(session('pideJustificacion'), 'Al agente no se le ofrece saltarse la regla');
+
+        // El administrador, en su nombre: sin justificación tampoco, pero el formulario le pide el porqué.
+        $tercero = ['policia_id' => $pid, 'fecha' => $f3, 'turno' => $t3, 'motivo' => 'Tercero'];
+        $this->assertStringContainsString('Solo se pueden unir 2 días de AP', $this->rechazado(self::ADMIN, '/ap', $tercero));
+        $this->assertTrue(session('pideJustificacion'));
+        $this->assertStringContainsString('mínimo', $this->rechazado(self::ADMIN, '/ap', $tercero + ['excepcion_union' => 'Corta']));
+
+        // Con justificación lo registra igualmente: aprobado y con el porqué guardado y visible en la ficha.
+        $this->ok(self::ADMIN, '/ap', $tercero + ['excepcion_union' => 'Juicio citado por el juzgado ese día']);
+        $forzado = $this->ultimo('app_solicitudes_ap');
+        $this->assertSame([$pid, 'aprobada', 'Juicio citado por el juzgado ese día'], [(int) $forzado->solicitante_id, $forzado->estado, $forzado->excepcion_union]);
+        $this->assertStringContainsString('Juicio citado por el juzgado ese día', $this->puedeVer($pid, "/ap/{$forzado->id}")->getContent());
+        $this->ok(self::ADMIN, "/ap/{$forzado->id}/cancelar", ['motivo' => 'Fin de la prueba de excepción']);
 
         // Si se retira uno, ya caben: hay un día de trabajo en medio.
         $this->ok($pid, "/ap/{$ap2->id}/cancelar", ['motivo' => 'Cambio de planes']);

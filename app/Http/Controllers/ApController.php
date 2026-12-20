@@ -62,12 +62,17 @@ class ApController extends AusenciaController
         return $txt;
     }
 
-    /** Con policia_id de otro agente, en su nombre (lo comprueba el servicio: admin o responsable del cuadrante). */
+    /**
+     * Con policia_id de otro agente, en su nombre (lo comprueba el servicio: admin o responsable del cuadrante).
+     * excepcion_union: por qué se registra aunque queden unidos más de dos AP (Art. 42 bis.3).
+     */
     protected function crear(Policia $user, array $data): object
     {
         $agenteId = (int) ($data['policia_id'] ?? 0);
         if ($agenteId > 0 && $agenteId !== (int) $user->id) {
-            return $this->ap->crearEnNombreDe($user, $agenteId, $data['fecha'], $data['turno'], $data['motivo']);
+            $excepcion = request()->validate(['excepcion_union' => ['nullable', 'string', 'max:1000']])['excepcion_union'] ?? null;
+
+            return $this->ap->crearEnNombreDe($user, $agenteId, $data['fecha'], $data['turno'], $data['motivo'], $excepcion);
         }
 
         return $this->ap->crear($user, $data['fecha'], $data['turno'], $data['motivo']);

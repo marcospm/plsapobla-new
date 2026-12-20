@@ -172,6 +172,34 @@ class RevisionManualTest extends E2ETestCase
         $this->assertFalse(DB::table('app_mensajes_generales_leidos')->where('mensaje_id', $id)->exists());
     }
 
+    /** El admin ve las notificaciones de la campana enviadas a los agentes y las borra para que ya no les salgan. */
+    public function test_notificaciones_enviadas_el_admin_las_ve_y_las_borra(): void
+    {
+        $this->como(1)->get('/inicio')->assertOk()->assertSee('href="'.route('notificaciones-enviadas.index').'"', false);
+        $this->como(3)->get('/inicio')->assertOk()->assertDontSee('href="'.route('notificaciones-enviadas.index').'"', false);
+        $this->noPuedeVer(3, '/notificaciones-enviadas');
+
+        // El mismo aviso a dos agentes va en un solo grupo; otro aviso, aparte.
+        $avisos = app(Avisos::class);
+        $avisos->campana(3, 'info', 'Aviso que no debía salir', '/ap', null);
+        $avisos->campana(4, 'info', 'Aviso que no debía salir', '/ap', null);
+        $avisos->campana(4, 'info', 'Aviso que sí vale', '/bajas', null);
+        [$a3, $a4] = [DB::table('app_notificaciones')->where('user_id', 3)->where('message', 'Aviso que no debía salir')->value('id'),
+            DB::table('app_notificaciones')->where('user_id', 4)->where('message', 'Aviso que no debía salir')->value('id')];
+        $this->puedeVer(1, '/notificaciones-enviadas')->assertSee('Aviso que no debía salir')->assertSee('a 2 agentes')->assertSee('Borrar a todos')->assertSee('Aviso que sí vale');
+        $this->puedeVer(1, '/notificaciones-enviadas?agente=3')->assertSee('Aviso que no debía salir')->assertDontSee('Aviso que sí vale');
+
+        // Un agente no puede borrar. El admin borra la de uno y luego la del otro: ya no les sale.
+        $this->rechazado(4, '/notificaciones-enviadas/borrar', ['ids' => [$a3]]);
+        $this->ok(1, '/notificaciones-enviadas/borrar', ['ids' => [$a3]]);
+        $this->assertStringContainsString('ya no le sale', $this->ultimoAviso);
+        $this->puedeVer(3, '/notificaciones')->assertDontSee('Aviso que no debía salir');
+        $this->ok(1, '/notificaciones-enviadas/borrar', ['ids' => [$a4]]);
+        $this->assertFalse(DB::table('app_notificaciones')->where('message', 'Aviso que no debía salir')->exists());
+        $this->assertTrue(DB::table('app_notificaciones')->where('message', 'Aviso que sí vale')->exists());
+        $this->assertTrue(DB::table('app_auditoria')->where('accion', 'borrar_notificaciones')->exists());
+    }
+
     public function test_reportes_esta_siempre_en_administracion_para_el_admin(): void
     {
         $this->guardarReglas(['dashboard' => ['modulos' => ['reportes' => false]]]);
