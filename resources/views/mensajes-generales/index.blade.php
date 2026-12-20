@@ -5,7 +5,7 @@
 @section('content')
 @php $F = \App\Support\Fechas::class; @endphp
 <div class="container">
-    <x-cabecera titulo="Mensajes generales" ayuda="Un aviso para toda la plantilla (también para ti): a cada uno le sale en una ventana al entrar en la app, y no desaparece hasta que pulsa «Marcar como leído». Si tiene varios sin leer, le salen de uno en uno. En «Ver quién lo ha leído», con «Quitar leído» haces que a un agente le vuelva a salir." :volver="route('dashboard')" />
+    <x-cabecera titulo="Mensajes generales" ayuda="Un aviso para toda la plantilla o solo para los agentes que marques en «A quién le sale»: a cada uno le sale en una ventana al entrar en la app, y no desaparece hasta que pulsa «Marcar como leído». Si tiene varios sin leer, le salen de uno en uno. En «Ver quién lo ha leído», con «Quitar leído» haces que a un agente le vuelva a salir." :volver="route('dashboard')" />
 
     <div class="card mb-4">
         <form method="POST" action="{{ route('mensajes-generales.store') }}" class="card-body">
@@ -19,6 +19,7 @@
                 <label class="form-label" for="mg-texto">Mensaje</label>
                 <textarea class="form-control" id="mg-texto" name="texto" required maxlength="5000" rows="5">{{ old('texto') }}</textarea>
             </div>
+            @include('mensajes-generales.destinatarios', ['clave' => 'nuevo', 'marcados' => old('elegir_destinatarios') && ! old('mg_id') ? (array) old('destinatarios', []) : null])
             <button class="btn btn-primary" type="submit">Publicar mensaje</button>
         </form>
     </div>
@@ -27,8 +28,10 @@
         <h2 class="h5" style="margin-top:0">Mensajes publicados</h2>
         @forelse ($lista as $m)
             @php
-                $lectores = $leidos[$m->id] ?? collect();
-                $sinLeer = $plantilla->reject(fn ($p) => $lectores->contains('policia_id', $p->id));
+                $soloA = $elegidos[$m->id] ?? null;
+                $lectores = ($leidos[$m->id] ?? collect())->when($soloA !== null, fn ($l) => $l->filter(fn ($x) => in_array((int) $x->policia_id, $soloA, true))->values());
+                $sinLeer = $plantilla->when($soloA !== null, fn ($pl) => $pl->filter(fn ($p) => in_array((int) $p->id, $soloA, true)))
+                    ->reject(fn ($p) => $lectores->contains('policia_id', $p->id));
                 $agente = fn ($p) => ($p->numero_interno ? 'Nº '.$p->numero_interno : $p->username).($p->nombre ? ' · '.$p->nombre : '');
             @endphp
             <div class="mb-4" id="mg-{{ $m->id }}" style="border-top:1px solid var(--border-color, #e5e7eb);padding-top:.75rem">
@@ -36,7 +39,7 @@
                     <div>
                         <strong>{{ $m->titulo }}</strong>
                         @if ($m->activo)<span class="badge badge-success">Publicado</span>@else<span class="badge badge-secondary">Retirado</span>@endif
-                        <br><small class="text-muted">{{ (new DateTimeImmutable($m->created_at))->setTimezone($F::tz())->format('d/m/Y H:i') }} · Leído por {{ $lectores->count() }} de {{ $lectores->count() + $sinLeer->count() }} agentes @if ($m->editado_en ?? null) · editado el {{ (new DateTimeImmutable($m->editado_en))->setTimezone($F::tz())->format('d/m/Y H:i') }}@endif</small>
+                        <br><small class="text-muted">{{ (new DateTimeImmutable($m->created_at))->setTimezone($F::tz())->format('d/m/Y H:i') }} · {{ $soloA === null ? 'Para todos' : 'Para '.count($soloA).' '.(count($soloA) === 1 ? 'agente' : 'agentes') }} · Leído por {{ $lectores->count() }} de {{ $lectores->count() + $sinLeer->count() }} agentes @if ($m->editado_en ?? null) · editado el {{ (new DateTimeImmutable($m->editado_en))->setTimezone($F::tz())->format('d/m/Y H:i') }}@endif</small>
                     </div>
                     <div class="d-flex gap-2">
                         <form method="POST" action="{{ route('mensajes-generales.activar', $m->id) }}">@csrf<button class="btn btn-sm btn-secondary" type="submit">{{ $m->activo ? 'Retirar' : 'Volver a publicar' }}</button></form>
@@ -57,6 +60,7 @@
                             <label class="form-label" for="mg-texto-{{ $m->id }}">Mensaje</label>
                             <textarea class="form-control" id="mg-texto-{{ $m->id }}" name="texto" required maxlength="5000" rows="5">{{ old('mg_id') == $m->id ? old('texto') : $m->texto }}</textarea>
                         </div>
+                        @include('mensajes-generales.destinatarios', ['clave' => $m->id, 'marcados' => old('mg_id') == $m->id && old('elegir_destinatarios') ? (array) old('destinatarios', []) : $soloA])
                         <p class="form-help">Quien aún no lo ha leído verá el texto nuevo al momento. A quien ya lo marcó como leído no le vuelve a salir.</p>
                         <button class="btn btn-primary" type="submit">Guardar cambios</button>
                     </div></form>
@@ -101,4 +105,23 @@
         @endforelse
     </div></div>
 </div>
+<script>
+    document.querySelectorAll('[data-mg-destinatarios]').forEach(function (caja) {
+        var casillas = caja.querySelectorAll('input[name="destinatarios[]"]');
+        var cuenta = caja.querySelector('[data-mg-cuenta]');
+        var contar = function () {
+            var marcadas = Array.prototype.filter.call(casillas, function (c) { return c.checked; }).length;
+            cuenta.textContent = '(' + marcadas + ' de ' + casillas.length + ')';
+            casillas[0] && casillas[0].setCustomValidity(marcadas ? '' : 'Marca al menos un agente al que le salga el mensaje.');
+        };
+        caja.querySelectorAll('[data-mg-marcar]').forEach(function (b) {
+            b.addEventListener('click', function () {
+                casillas.forEach(function (c) { c.checked = b.dataset.mgMarcar === '1'; });
+                contar();
+            });
+        });
+        casillas.forEach(function (c) { c.addEventListener('change', contar); });
+        contar();
+    });
+</script>
 @endsection

@@ -14,6 +14,7 @@ use App\Support\Avisos;
 use App\Support\ErrorNegocio;
 use App\Support\Reglas;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -67,7 +68,24 @@ class PoliciaAdminController extends Controller
 
         return view('policias.index', ['lista' => $lista, 'grupos' => $lista->pluck('grupo')->filter(fn ($g) => $g !== null && $g !== '')->unique()->sort()->values(),
             'nums' => $lista->pluck('numero_interno', 'id'), 'resp' => $resp, 'cupos' => $cupos, 'yo' => (int) auth()->id(),
-            'cuotaPropia' => fn ($p) => PoliciaAdminService::tieneCuotaPropia($p)]);
+            'cuotaPropia' => fn ($p) => PoliciaAdminService::tieneCuotaPropia($p), 'datosQueFaltan' => self::datosQueFaltan($lista)]);
+    }
+
+    /**
+     * Agentes activos (sin la cuenta «admin») a los que les falta el email o la fecha de antigüedad en la ficha.
+     *
+     * @param  Collection<int, Policia>  $lista
+     * @return Collection<int, array{policia: Policia, faltan: list<string>}>
+     */
+    private static function datosQueFaltan(Collection $lista): Collection
+    {
+        return $lista->filter(fn (Policia $p) => $p->activo === null || (bool) $p->activo)
+            ->reject(fn (Policia $p) => strtolower((string) $p->username) === 'admin')
+            ->map(fn (Policia $p) => ['policia' => $p, 'faltan' => array_values(array_filter([
+                trim((string) $p->email) === '' ? 'email' : null,
+                empty($p->fecha_antiguedad) ? 'fecha de antigüedad' : null,
+            ]))])
+            ->filter(fn (array $f) => $f['faltan'] !== [])->values();
     }
 
     /** Imprimir / PDF con la distribución de grupos (activos salvo la cuenta admin). */

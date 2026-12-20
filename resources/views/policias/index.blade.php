@@ -30,6 +30,19 @@
         </div>
     </div>
 
+    @if ($datosQueFaltan->isNotEmpty())
+        <div class="alert alert-warning policia-datos-que-faltan">
+            <strong>A {{ $datosQueFaltan->count() === 1 ? '1 agente le faltan' : $datosQueFaltan->count().' agentes les faltan' }} datos en la ficha.</strong>
+            Pulsa en cada uno para completarlos:
+            <ul class="m-0" style="padding-left:1.2rem;margin-top:.35rem">
+                @foreach ($datosQueFaltan as $f)
+                    <li><a href="{{ route('policias.edit', $f['policia']->id) }}">Nº {{ $f['policia']->numero_interno ?: $f['policia']->username }}@if ($f['policia']->nombre) · {{ $f['policia']->nombre }}@endif</a>
+                        <span class="text-muted">— {{ count($f['faltan']) > 1 ? 'faltan' : 'falta' }} {{ implode(' y ', $f['faltan']) }}</span></li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
     <div class="card policia-gestion-page">
         <div class="card-body">
             <div class="policia-filtros" id="policia-filtros">

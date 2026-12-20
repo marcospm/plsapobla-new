@@ -172,6 +172,99 @@ class RevisionManualTest extends E2ETestCase
         $this->assertFalse(DB::table('app_mensajes_generales_leidos')->where('mensaje_id', $id)->exists());
     }
 
+    /** El admin elige a qué agentes les sale un mensaje general; los recuentos solo cuentan a esos. */
+    public function test_mensaje_general_solo_sale_a_los_agentes_elegidos(): void
+    {
+        foreach (DB::table('app_mensajes_generales')->pluck('id') as $anterior) {
+            foreach ([3, 4, 5] as $agente) {
+                DB::table('app_mensajes_generales_leidos')->insertOrIgnore(['mensaje_id' => $anterior, 'policia_id' => $agente, 'leido_en' => now()]);
+            }
+        }
+
+        // En la pantalla, todos marcados por defecto, con botones para marcar y desmarcar todos.
+        $html = $this->puedeVer(1, '/mensajes-generales')->assertSee('A quién le sale')->assertSee('Marcar todos')->assertSee('Desmarcar todos')->getContent();
+        foreach ([2, 3, 4, 5, 6, 7] as $agente) {
+            $this->assertMatchesRegularExpression('/value="'.$agente.'" id="mg-dest-nuevo-'.$agente.'" checked/', $html, "Agente {$agente} marcado");
+        }
+        $this->assertStringNotContainsString('id="mg-dest-nuevo-1"', $html, 'La cuenta admin no sale en la lista');
+
+        // Sin ningún agente marcado, o con uno que no es de la plantilla, no se publica.
+        $this->rechazado(1, '/mensajes-generales', ['titulo' => 'A nadie', 'texto' => 'No.', 'elegir_destinatarios' => 1]);
+        $this->rechazado(1, '/mensajes-generales', ['titulo' => 'A la cuenta admin', 'texto' => 'No.', 'elegir_destinatarios' => 1, 'destinatarios' => [1]]);
+        $this->assertFalse(DB::table('app_mensajes_generales')->whereIn('titulo', ['A nadie', 'A la cuenta admin'])->exists());
+
+        $this->ok(1, '/mensajes-generales', ['titulo' => 'Solo para algunos', 'texto' => 'Revisad la emisora.', 'elegir_destinatarios' => 1, 'destinatarios' => [3, 5]]);
+        $this->assertStringContainsString('para 2 agentes', $this->ultimoAviso);
+        $id = (int) DB::table('app_mensajes_generales')->where('titulo', 'Solo para algunos')->value('id');
+        $this->puedeVer(3, '/inicio')->assertSee('Solo para algunos')->assertSee('mensaje-general-modal', false);
+        $this->puedeVer(5, '/inicio')->assertSee('Solo para algunos');
+        $this->puedeVer(4, '/inicio')->assertDontSee('Solo para algunos');
+        $this->puedeVer(1, '/inicio')->assertDontSee('Solo para algunos');
+
+        // Recuentos: solo los elegidos.
+        $this->puedeVer(1, '/mensajes-generales')->assertSee('Para 2 agentes · Leído por 0 de 2 agentes');
+        $this->puedeVer(3, '/inicio');
+        $this->ok(3, "/mensajes-generales/{$id}/leer");
+        $n5 = DB::table('policias')->where('id', 5)->value('numero_interno');
+        $n4 = DB::table('policias')->where('id', 4)->value('numero_interno');
+        $lista = $this->puedeVer(1, '/mensajes-generales')->assertSee('Leído por 1 de 2 agentes')
+            ->assertSeeInOrder(['Solo para algunos', 'Lo han leído (1)', 'Aún no lo han leído (1)', 'Nº '.$n5])->getContent();
+        $bloque = substr($lista, (int) strpos($lista, 'class="mb-4" id="mg-'.$id.'"'));
+        $bloque = substr($bloque, 0, (int) strpos($bloque, 'class="mb-4" id="mg-', 10) ?: strlen($bloque));
+        $this->assertStringNotContainsString('<li>Nº '.$n4, $bloque, 'Quien no es destinatario no sale en «Aún no lo han leído»');
+        $this->assertMatchesRegularExpression('/value="5" id="mg-dest-'.$id.'-5" checked/', $bloque);
+        $this->assertDoesNotMatchRegularExpression('/value="4" id="mg-dest-'.$id.'-4" checked/', $bloque);
+
+        // Al editar se cambian los destinatarios: ahora solo al 4; al 5 deja de salirle. La lectura del 3 ya no cuenta.
+        $this->ok(1, "/mensajes-generales/{$id}/editar", ['titulo' => 'Solo para algunos', 'texto' => 'Revisad la emisora.', 'elegir_destinatarios' => 1, 'destinatarios' => [4]]);
+        $this->assertStringContainsString('Destinatarios cambiados', $this->ultimoAviso);
+        $this->assertNull(DB::table('app_mensajes_generales')->where('id', $id)->value('editado_en'), 'Cambiar solo los destinatarios no marca el texto como editado');
+        $this->puedeVer(4, '/inicio')->assertSee('Solo para algunos');
+        $this->puedeVer(5, '/inicio')->assertDontSee('Solo para algunos');
+        $this->puedeVer(1, '/mensajes-generales')->assertSee('Para 1 agente · Leído por 0 de 1 agentes');
+
+        // Editar sin las casillas (otro formulario) deja los destinatarios como estaban.
+        $this->ok(1, "/mensajes-generales/{$id}/editar", ['titulo' => 'Solo para algunos', 'texto' => 'Revisad la emisora hoy.']);
+        $this->assertSame([4], DB::table('app_mensajes_generales_destinatarios')->where('mensaje_id', $id)->pluck('policia_id')->map(fn ($i) => (int) $i)->all());
+
+        // Con todos marcados vuelve a ser para toda la plantilla (sin filas).
+        $todos = DB::table('policias')->where(fn ($w) => $w->whereNull('eliminado')->orWhere('eliminado', false))->whereRaw("lower(coalesce(username,'')) <> 'admin'")->pluck('id')->all();
+        $this->ok(1, "/mensajes-generales/{$id}/editar", ['titulo' => 'Solo para algunos', 'texto' => 'Revisad la emisora hoy.', 'elegir_destinatarios' => 1, 'destinatarios' => $todos]);
+        $this->assertFalse(DB::table('app_mensajes_generales_destinatarios')->where('mensaje_id', $id)->exists());
+        $this->puedeVer(5, '/inicio')->assertSee('Solo para algunos');
+        $this->puedeVer(1, '/mensajes-generales')->assertSee('Para todos · Leído por 1 de');
+
+        $this->ok(1, "/mensajes-generales/{$id}/borrar");
+        $this->assertFalse(DB::table('app_mensajes_generales_destinatarios')->where('mensaje_id', $id)->exists());
+    }
+
+    /** En la lista de policías, un aviso con los agentes a los que les falta el email o la fecha de antigüedad. */
+    public function test_lista_de_policias_avisa_de_email_o_antiguedad_que_faltan(): void
+    {
+        $antes = DB::table('policias')->get(['id', 'email', 'fecha_antiguedad', 'activo']);
+        DB::table('policias')->update(['email' => 'agente@example.com', 'fecha_antiguedad' => '2010-01-01']);
+        $this->como(1)->get('/policias')->assertOk()->assertDontSee('policia-datos-que-faltan', false);
+
+        DB::table('policias')->where('id', 5)->update(['email' => null]);
+        DB::table('policias')->where('id', 6)->update(['email' => '', 'fecha_antiguedad' => null]);
+        DB::table('policias')->where('id', 7)->update(['fecha_antiguedad' => null, 'activo' => false]);
+        DB::table('policias')->where('id', 1)->update(['email' => null, 'fecha_antiguedad' => null]);
+        $n = DB::table('policias')->pluck('numero_interno', 'id');
+
+        $html = $this->como(1)->get('/policias')->assertOk()
+            ->assertSee('A 2 agentes les faltan datos en la ficha.')
+            ->assertSeeInOrder(['href="'.route('policias.edit', 5).'"', 'Nº '.$n[5], 'falta email', 'href="'.route('policias.edit', 6).'"', 'Nº '.$n[6], 'faltan email y fecha de antigüedad'], false)
+            ->getContent();
+        $aviso = substr($html, (int) strpos($html, 'policia-datos-que-faltan'), 2000);
+        $aviso = substr($aviso, 0, (int) strpos($aviso, '</div>'));
+        $this->assertStringNotContainsString(route('policias.edit', 7).'"', $aviso, 'Un agente inactivo no sale');
+        $this->assertStringNotContainsString(route('policias.edit', 1).'"', $aviso, 'La cuenta admin no sale');
+
+        foreach ($antes as $p) {
+            DB::table('policias')->where('id', $p->id)->update(['email' => $p->email, 'fecha_antiguedad' => $p->fecha_antiguedad, 'activo' => $p->activo]);
+        }
+    }
+
     /** El admin ve las notificaciones de la campana enviadas a los agentes y las borra para que ya no les salgan. */
     public function test_notificaciones_enviadas_el_admin_las_ve_y_las_borra(): void
     {
