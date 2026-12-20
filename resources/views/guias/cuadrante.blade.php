@@ -56,7 +56,7 @@
     <tr><td>T</td><td>Tarda (nit), de 18:00 a 06:00.</td></tr>
     <tr><td>L</td><td>Lliure de cicle.</td></tr>
     <tr><td>E · D*</td><td>Torn extra (per hores o de dia/tarda).</td></tr>
-    <tr><td>D+T · D+E</td><td>Dos torns el mateix dia (torn i extra, o dia i tarda).</td></tr>
+    <tr><td>D+E · E+T</td><td>Un torn i unes hores extra el mateix dia.</td></tr>
     <tr><td>V</td><td>Vacances.</td></tr>
     <tr><td>AP</td><td>Assumptes propis.</td></tr>
     <tr><td>DC</td><td>Dia de compensació.</td></tr>
@@ -64,6 +64,7 @@
     <tr><td>!</td><td>Aquell torn té menys policies dels mínims.</td></tr>
 </table>
 <p>La llegenda completa sempre surt davall del quadrant. Si <strong>passau el ratolí per damunt d'un color o el tocau</strong>, just davall us diu què vol dir. Tornau-lo a tocar per amagar-ho.</p>
+<p><strong>Podeu triar els vostres colors</strong>: al costat de cada color de la llegenda hi ha un cercle; tocau-lo i triau el color que vulgueu (per exemple, el dels lliures o el de les tardes). Es guarda tot sol i el veureu a <strong>Mi cuadrante</strong>, al quadrant general i a l'Inici. Només el veis vosaltres. Amb <strong>Volver a los colores de siempre</strong> tornen els colors de sempre.</p>
 
 @if (\App\Http\Controllers\GuiaController::visible('cambio-de-turno'))
 <div class="guia-caja guia-info">

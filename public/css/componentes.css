@@ -469,3 +469,28 @@ a.nav-user-link[data-perfil-pendiente]:not([data-perfil-pendiente="0"]) { border
 @media (max-width: 768px) {
     .is-mine-calendar .cuadrante-mensual-actions { grid-template-columns: repeat(3, 1fr); }
 }
+
+/* Color propio de cada elemento: el círculo de al lado abre el selector de color. */
+.leyenda-par { display: inline-flex; align-items: center; gap: 0.3rem; }
+.leyenda-color-elegir {
+    width: 1.35rem; height: 1.35rem; padding: 0; border: 2px solid #fff; border-radius: 50%;
+    box-shadow: 0 0 0 1px #94a3b8; background: none; cursor: pointer; flex: none;
+}
+.leyenda-color-elegir::-webkit-color-swatch-wrapper { padding: 0; }
+.leyenda-color-elegir::-webkit-color-swatch { border: 0; border-radius: 50%; }
+.leyenda-color-elegir::-moz-color-swatch { border: 0; border-radius: 50%; }
+.leyenda-color-elegir:hover, .leyenda-color-elegir:focus-visible { box-shadow: 0 0 0 2px var(--color-primary); outline: none; }
+.leyenda-colores-ayuda { flex-basis: 100%; margin: 0; font-size: 0.85rem; color: var(--color-text-light); }
+.leyenda-colores-defecto {
+    background: none; border: 0; padding: 0; margin-left: 0.25rem; color: var(--color-primary);
+    text-decoration: underline; cursor: pointer; font: inherit;
+}
+@media print { .leyenda-color-elegir, .leyenda-colores-ayuda { display: none !important; } }
+
+/* Policía tutor: color por variable, para que cada agente lo pueda cambiar desde la leyenda (ColoresCuadrante). */
+:root { --cuad-tutor-bg: #15803d; --cuad-tutor-text: #ffffff; --cuad-tutor-border: #166534; }
+.turno-tutor,
+.cuadrante-mensual-grid .celda-tutor,
+.mini-cuadrante .celda-tutor,
+.cuadrante-cal-table td.cal-bg-tutor { background: var(--cuad-tutor-bg); color: var(--cuad-tutor-text); }
+.is-mine-calendar .mi-cal-table td.mi-cal-bg-tutor { background: var(--cuad-tutor-bg); border-color: var(--cuad-tutor-border); color: var(--cuad-tutor-text); }

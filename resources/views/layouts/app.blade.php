@@ -13,6 +13,8 @@
     <link rel="stylesheet" href="{{ asset('css/app.css') }}">
     <link rel="stylesheet" href="{{ asset('css/extra.css') }}?v={{ @filemtime(public_path('css/extra.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/componentes.css') }}?v={{ @filemtime(public_path('css/componentes.css')) }}">
+    {{-- Colores del cuadrante que ha elegido el agente (leyenda): solo los ve él. --}}
+    <style id="colores-cuadrante">{!! \App\Support\ColoresCuadrante::css(auth()->user()) !!}</style>
     <style>
         /* Botón que despliega un formulario con motivo (rechazar / cancelar). */
         details.accion-motivo > summary { list-style: none; cursor: pointer; display: inline-block; }

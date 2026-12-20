@@ -6,6 +6,7 @@ use App\Http\Controllers\Auth\ContrasenaOlvidadaController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\BajaController;
 use App\Http\Controllers\CambioController;
+use App\Http\Controllers\ColoresCuadranteController;
 use App\Http\Controllers\CompensacionController;
 use App\Http\Controllers\ConfiguracionController;
 use App\Http\Controllers\CuadranteAdminController;
@@ -92,6 +93,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/perfil/email', [PerfilController::class, 'email'])->name('perfil.email')->middleware('throttle:10,1');
     Route::post('/perfil/telegram/probar', [PerfilController::class, 'probarTelegram'])->name('perfil.telegram.probar')->middleware('throttle:5,1');
     Route::post('/perfil/antiguedad', [PerfilController::class, 'antiguedad'])->name('perfil.antiguedad');
+    Route::post('/perfil/colores-cuadrante', [ColoresCuadranteController::class, 'guardar'])->name('perfil.colores-cuadrante');
     Route::post('/perfil/password', [PerfilController::class, 'password'])->name('perfil.password')->middleware('throttle:5,1');
 
     // Vestuario y armamento
