@@ -33,7 +33,7 @@ class CuadranteCompartidoTest extends E2ETestCase
 
     public function test_el_agente_crea_el_link_y_quien_tiene_el_pin_ve_su_calendario(): void
     {
-        $this->puedeVer(self::AGENTE, '/cuadrante?mine=1')->assertSee('Generar link para compartir');
+        $this->puedeVer(self::AGENTE, '/cuadrante?mine=1')->assertSee('Generar un link con PIN para compartir tu cuadrante');
         $this->como(self::AGENTE)->post('/cuadrante/enlace', ['pin_enlace' => '12'])->assertSessionHasErrors('pin_enlace');
         $this->assertNull($this->enlace());
 
@@ -42,7 +42,7 @@ class CuadranteCompartidoTest extends E2ETestCase
         $this->assertNotNull($e);
         $this->assertNotSame('4321', $e->pin_hash, 'El PIN no se guarda tal cual');
         $url = route('compartido', $e->token);
-        $this->puedeVer(self::AGENTE, '/cuadrante?mine=1')->assertSee('Link para compartir')->assertSee($url, false);
+        $this->puedeVer(self::AGENTE, '/cuadrante?mine=1')->assertSee('Ver, cambiar el PIN o borrar el link para compartir')->assertSee($url, false);
 
         // Sin el PIN no se ve el calendario.
         $this->visitante()->get($url)->assertOk()->assertSee('Escribe el PIN que te ha dado el agente')->assertDontSee('mi-cal-table');

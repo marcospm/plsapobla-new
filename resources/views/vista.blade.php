@@ -9,8 +9,8 @@
 
 @section('content')
 <div class="container-wide">
-<div class="cuadrante-mensual-page">
-    <div class="cuadrante-mensual-header d-flex justify-content-between mb-4">
+<div class="cuadrante-mensual-page cuadrante-imprimible">
+    <div class="cuadrante-mensual-header d-flex justify-content-between mb-4 no-pdf">
         <div class="cuadrante-mensual-header-text">
             <h1>Cuadrante mensual</h1>
             <p class="text-muted">Consulta rápida (sin iniciar sesión). Se actualiza sola cada minuto.</p>
@@ -118,6 +118,8 @@
 </div>
 </div>
 @endsection
+
+@include('cuadrante._imprimir')
 
 @push('scripts')
 <script>

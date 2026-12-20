@@ -15,9 +15,9 @@
             <h1>Mi cuadrante · {{ $user->etiqueta() }}</h1>
         </div>
         <div class="cuadrante-mensual-actions d-flex gap-2 no-print">
-            <a href="{{ route('cuadrante', ['mes' => $vista['mes']]) }}" class="btn btn-primary" title="Ver el cuadrante de toda la plantilla">Ver cuadrante completo</a>
-            <button type="button" class="btn btn-secondary" id="cuad-pdf" data-orientacion="portrait" data-archivo="Cuadrante {{ $user->etiqueta() }} {{ $vista['mes'] }}.pdf">Descargar PDF</button>
-            <button type="button" class="btn btn-secondary" id="mi-compartir-btn" aria-controls="mi-compartir" aria-expanded="{{ $abrirCompartir ? 'true' : 'false' }}">{{ $enlace ? 'Link para compartir' : 'Generar link para compartir' }}</button>
+            <a href="{{ route('cuadrante', ['mes' => $vista['mes']]) }}" class="btn btn-primary" title="Ver el cuadrante de toda la plantilla">Plantilla</a>
+            <button type="button" class="btn btn-secondary" id="cuad-pdf" data-orientacion="portrait" data-archivo="Cuadrante {{ $user->etiqueta() }} {{ $vista['mes'] }}.pdf" title="Descargar este mes en PDF">PDF</button>
+            <button type="button" class="btn btn-secondary" id="mi-compartir-btn" aria-controls="mi-compartir" aria-expanded="{{ $abrirCompartir ? 'true' : 'false' }}" title="{{ $enlace ? 'Ver, cambiar el PIN o borrar el link para compartir' : 'Generar un link con PIN para compartir tu cuadrante' }}">Compartir</button>
         </div>
     </div>
 

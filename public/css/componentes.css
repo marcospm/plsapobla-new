@@ -401,3 +401,38 @@ a.nav-user-link[data-perfil-pendiente]:not([data-perfil-pendiente="0"]) { border
 .normativa-publicaciones > summary { cursor: pointer; font-weight: 600; padding-top: 0.75rem; padding-bottom: 0.75rem; }
 .normativa-publicaciones ul { margin: 0 1rem 0.5rem; padding-left: 1.1rem; }
 .normativa-publicaciones li + li { margin-top: 0.3rem; }
+/* ---------- Cuadrante completo al imprimir (Ctrl+P / Imprimir): una sola hoja A4 apaisada, solo el mes y la tabla ----------
+   La altura de cada fila (--fila-print) la calcula el JS de la página según cuántas filas hay, para que quepa todo. */
+@page cuadrante { size: A4 landscape; margin: 6mm; }
+@media print {
+    .cuadrante-imprimible { page: cuadrante; padding: 0 !important; --fila-print: 4.4mm; }
+    .cuadrante-imprimible .no-pdf,
+    .cuadrante-imprimible .cuadrante-mensual-leyenda,
+    .cuadrante-imprimible .cuadrante-totales,
+    .cuadrante-imprimible .dia-dotacion-link,
+    .cuadrante-imprimible .dia-dotacion-marca,
+    .cuadrante-imprimible #cuad-nadie,
+    .cuadrante-imprimible .cuadrante-mensual-grid tr.fila-vacantes { display: none !important; }
+    .cuadrante-imprimible .cuadrante-mensual-titulo { margin: 0 0 1.5mm !important; font-size: 13pt !important; text-align: center; }
+    .cuadrante-imprimible .cuadrante-mensual-wrapper { overflow: visible !important; max-height: none !important; margin: 0 !important; padding: 0 !important; border: 0 !important; box-shadow: none !important; break-inside: avoid; }
+    .cuadrante-imprimible .cuadrante-mensual-grid .col-celda,
+    .cuadrante-imprimible .cuadrante-mensual-grid .col-agente,
+    .cuadrante-imprimible .cuadrante-mensual-grid .col-dia { height: var(--fila-print) !important; line-height: 1 !important; font-size: inherit !important; padding: 0 !important; min-width: 0 !important; width: auto; }
+    .cuadrante-imprimible .cuadrante-mensual-grid .col-agente { width: 14mm !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cuadrante-imprimible .cuadrante-mensual-grid { min-width: 0 !important; width: 100% !important; table-layout: fixed; border-collapse: collapse; font-size: calc(var(--fila-print) * .58) !important; line-height: 1 !important; }
+    .cuadrante-imprimible .cuadrante-mensual-grid th,
+    .cuadrante-imprimible .cuadrante-mensual-grid td { position: static !important; padding: 0 !important; min-width: 0 !important; height: var(--fila-print); box-shadow: none !important; outline: 0 !important; }
+    .cuadrante-imprimible .cuadrante-mensual-grid tr { display: table-row !important; break-inside: avoid; }
+    .cuadrante-imprimible .cuadrante-mensual-grid td[data-day],
+    .cuadrante-imprimible .cuadrante-mensual-grid th[data-day] { display: table-cell !important; }
+    .cuadrante-imprimible .cuadrante-mensual-grid .col-agente { width: 11mm; }
+    .cuadrante-imprimible .cuadrante-mensual-grid .dia-toggle-btn { padding: 0 !important; font-size: inherit !important; line-height: 1 !important; min-height: 0 !important; }
+    .cuadrante-imprimible .cuadrante-mensual-grid .col-dia-inicial { font-size: inherit !important; line-height: 1 !important; margin: 0 !important; }
+    .cuadrante-imprimible .cuadrante-mensual-grid th.dia-dotacion-baja { background: inherit !important; border-color: inherit !important; }
+    .cuadrante-imprimible .cuadrante-mensual-grid .celda-enlace { color: inherit !important; text-decoration: none !important; }
+}
+
+/* Mi cuadrante en el móvil: los tres botones (Plantilla, PDF, Compartir) en una sola fila. */
+@media (max-width: 768px) {
+    .is-mine-calendar .cuadrante-mensual-actions { grid-template-columns: repeat(3, 1fr); }
+}

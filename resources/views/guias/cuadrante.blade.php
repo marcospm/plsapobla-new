@@ -25,7 +25,7 @@
 <x-guia-paso numero="2" titulo="Canviau de mes" img="q02-mio.png" movil alt="Mi cuadrante en forma de calendari">
     <p>Surt com un calendari: cada dia, la lletra del vostre torn. Avui està remarcat.</p>
     <p>Amb les fletxes <strong>←</strong> i <strong>→</strong>, o triant el mes a la llista, canviau de mes.</p>
-    <p>Amb <strong>Descargar PDF</strong> el descarregau per imprimir-lo o guardar-lo.</p>
+    <p>Amb <strong>PDF</strong> el descarregau per imprimir-lo o guardar-lo, i amb <strong>Plantilla</strong> veieu el de tota la plantilla.</p>
 </x-guia-paso>
 
 <x-guia-paso numero="3" titulo="Toqueu un dia per apuntar-hi notes" img="q04-notas.png" movil alt="Dia obert de Mi cuadrante amb Mis notas de este día">
@@ -35,10 +35,10 @@
 </x-guia-paso>
 
 <x-guia-paso numero="4" titulo="Compartiu-lo amb la família" img="q05-compartir.png" movil alt="Requadre Compartir mi cuadrante amb el link i el PIN">
-    <p>Toqueu <strong>Generar link para compartir</strong>, posau un PIN de 4 a 8 xifres i toqueu <strong>Generar link</strong>.</p>
+    <p>Toqueu <strong>Compartir</strong>, posau un PIN de 4 a 8 xifres i toqueu <strong>Generar link</strong>.</p>
     <p>Amb <strong>Copiar link</strong> el podeu enviar per WhatsApp a qui vulgueu (parella, pares…). Enviau-li també el PIN: el demana la primera vegada que l'obre.</p>
     <p>Qui el tengui veu el vostre calendari de cada mes, només per consultar: sense les vostres notes ni dades dels companys.</p>
-    <p>Quan vulgueu, el tornau a obrir amb <strong>Link para compartir</strong>: amb <strong>Cambiar PIN</strong> el canviau (s'haurà de tornar a posar) i amb <strong>Borrar link</strong> ja no el pot obrir ningú.</p>
+    <p>Quan vulgueu, el tornau a obrir amb <strong>Compartir</strong>: amb <strong>Cambiar PIN</strong> el canviau (s'haurà de tornar a posar) i amb <strong>Borrar link</strong> ja no el pot obrir ningú.</p>
 </x-guia-paso>
 
 <h2 class="guia-part">El quadrant de tota la plantilla</h2>
