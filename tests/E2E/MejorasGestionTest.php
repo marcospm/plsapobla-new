@@ -103,7 +103,13 @@ class MejorasGestionTest extends E2ETestCase
         $this->assertStringContainsString('crearTurno=', $html, 'Desde el cuadrante se sigue pudiendo crear el turno extra');
 
         $agente = $this->puedeVer(self::AGENTE, "/cuadrante?mes={$mes}")->getContent();
-        $this->assertStringNotContainsString('class="cuadrante-totales"', $agente, 'El agente no ve los totales');
+        $this->assertStringContainsString('dia-dotacion-link', $html, 'Quien gestiona ve los avisos «!»');
+        $this->assertStringContainsString('class="cuadrante-totales"', $agente, 'El agente ve los totales (p. ej. 2/3)');
+        $this->assertStringContainsString('total-bajo', $agente);
+        $this->assertStringNotContainsString('dia-dotacion-', $agente, 'Pero no los avisos «!» de dotación');
+        $this->assertStringNotContainsString('leyenda-dotacion', $agente);
+        $supervisor = $this->puedeVer(2, "/cuadrante?mes={$mes}")->getContent();
+        $this->assertMatchesRegularExpression('/dia-dotacion-(link|marca)/', $supervisor, 'El supervisor ve los avisos «!»');
         $this->assertStringNotContainsString('id="panel-celda"', $agente);
 
         // Historial del día: solo quien puede ajustar.

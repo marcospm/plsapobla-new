@@ -64,6 +64,7 @@ class CuadranteController extends Controller
                 'accionesDia' => $this->accionesDia($user),
                 'trabajanPorDia' => $this->trabajanPorDia($vista, (int) $user->id),
                 'notasPorDia' => NotaDiaController::delMes((int) $user->id, $vista['mes']),
+                'recordatorios' => NotaDiaController::recordatoriosPendientes((int) $user->id),
                 'diaAbierto' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $request->query('dia')) ? (string) $request->query('dia') : null,
                 'enlace' => self::enlaceDe((int) $user->id),
             ]);

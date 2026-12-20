@@ -28,6 +28,10 @@
     }
     $usuarioColores = auth()->user();
 @endphp
+@if (! empty($plegable))
+<details class="leyenda-plegable no-print">
+    <summary>Ver leyenda</summary>
+@endif
 <div class="cuadrante-mensual-leyenda {{ $clase ?? '' }}" data-leyenda>
     @foreach ($leyenda as [$texto, $claseColor, $estilo, $explica, $claveColor])
         <span class="leyenda-par">
@@ -52,6 +56,9 @@
     @endif
 </div>
 
+@if (! empty($plegable))
+</details>
+@endif
 @once
     @push('scripts')
         <script>

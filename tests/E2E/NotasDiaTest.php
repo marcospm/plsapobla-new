@@ -70,6 +70,45 @@ class NotasDiaTest extends E2ETestCase
         $this->assertNull($this->nota(self::AGENTE, $f));
     }
 
+    public function test_recordarmelo_avisa_en_mi_cuadrante_los_dias_antes_y_a_la_hora_elegidos(): void
+    {
+        $f = $this->dia(3);
+        $this->puedeVer(self::AGENTE, '/cuadrante?mine=1')->assertSee('+ Nota')->assertSee('Recordármelo')->assertSee('Días antes');
+
+        // Sin marcar «Recordármelo», no hay recordatorio.
+        $this->ok(self::AGENTE, '/cuadrante/notas', ['fecha' => $f, 'texto' => 'Sin aviso', 'recordar_dias' => 1, 'recordar_hora' => '09:00']);
+        $this->assertNull($this->nota(self::AGENTE, $f)->recordar_en);
+
+        // Tres días antes a las 00:00 (hoy, ya pasado): toca; otro a un día antes, todavía no.
+        $this->ok(self::AGENTE, '/cuadrante/notas', ['fecha' => $f, 'texto' => 'Pedir el AP del día 3', 'recordar' => 1, 'recordar_dias' => 3, 'recordar_hora' => '00:00']);
+        $n = $this->nota(self::AGENTE, $f);
+        $this->assertSame($this->dia(0).' 00:00:00', (string) $n->recordar_en);
+        $this->ok(self::AGENTE, '/cuadrante/notas', ['fecha' => $f, 'texto' => 'Todavía no', 'recordar' => 1, 'recordar_dias' => 1, 'recordar_hora' => '09:00']);
+
+        $html = $this->puedeVer(self::AGENTE, '/cuadrante?mine=1')->getContent();
+        $this->assertStringContainsString('🔔 Recordatorio', $html);
+        $this->assertStringContainsString('Pedir el AP del día 3', $html);
+        $this->assertSame(1, substr_count($html, 'nota-aviso no-print'), 'Solo el que ya toca');
+        $this->como(self::OTRO)->get('/cuadrante?mine=1')->assertDontSee('Pedir el AP del día 3');
+
+        // Solo él lo puede dar por visto; después deja de salir.
+        $this->como(self::OTRO)->post("/cuadrante/notas/{$n->id}/visto")->assertNotFound();
+        $this->ok(self::AGENTE, "/cuadrante/notas/{$n->id}/visto");
+        $this->assertStringNotContainsString('nota-aviso no-print', $this->puedeVer(self::AGENTE, '/cuadrante?mine=1')->getContent());
+
+        // Al editarla se puede cambiar o quitar el recordatorio.
+        $this->ok(self::AGENTE, "/cuadrante/notas/{$n->id}", ['texto' => 'Pedir el AP', 'recordar' => 1, 'recordar_dias' => 0, 'recordar_hora' => '21:15']);
+        $this->assertSame($f.' 21:15:00', (string) DB::table(NotaDiaController::TABLA)->where('id', $n->id)->value('recordar_en'));
+        $this->assertNull(DB::table(NotaDiaController::TABLA)->where('id', $n->id)->value('recordatorio_visto_en'));
+        $this->ok(self::AGENTE, "/cuadrante/notas/{$n->id}", ['texto' => 'Pedir el AP']);
+        $this->assertNull(DB::table(NotaDiaController::TABLA)->where('id', $n->id)->value('recordar_en'));
+
+        // Valores raros: no se guarda.
+        $this->rechazado(self::AGENTE, '/cuadrante/notas', ['fecha' => $f, 'texto' => 'Mal', 'recordar' => 1, 'recordar_dias' => 99, 'recordar_hora' => '09:00']);
+        $this->rechazado(self::AGENTE, '/cuadrante/notas', ['fecha' => $f, 'texto' => 'Mal', 'recordar' => 1, 'recordar_dias' => 1, 'recordar_hora' => '25:00']);
+        $this->assertSame(0, DB::table(NotaDiaController::TABLA)->where('texto', 'Mal')->count());
+    }
+
     public function test_el_festivo_del_carrusel_es_un_boton_que_dice_que_fiesta_es(): void
     {
         $f = $this->dia(2);

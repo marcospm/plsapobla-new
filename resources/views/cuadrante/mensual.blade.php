@@ -8,7 +8,9 @@
     $ultimoGrupo = false;
     // Quien gestiona: al tocar una celda se abre un panel con lo que puede hacer en ese día.
     $conPanel = $puedeAjustar || $puedeCrearExtra || $puedeBaja;
-    $conTotales = $puedeAjustar || $puedeCrearExtra;
+    // Los avisos «!» de dotación baja, solo para quien gestiona (supervisor, admin, responsable del cuadrante o quien crea turnos extra);
+    // la fila de totales (p. ej. 2/3) la ve todo el mundo.
+    $verAvisosDotacion = $puedeAjustar || $puedeCrearExtra || $user->isSupervisor();
 @endphp
 
 @section('content')
@@ -39,11 +41,11 @@
                 @foreach ($vista['columnas'] as $col)
                     @php
                         $dot = $col['dotacion'] ?? ['partes' => [], 'texto' => ''];
-                        $bajo = count($dot['partes']) > 0;
+                        $bajo = $verAvisosDotacion && count($dot['partes']) > 0;
                         $aviso = $dot['texto'];
                         $turnoAviso = count($dot['partes']) === 1 ? $dot['partes'][0]['turno'] : null;
                     @endphp
-                    <th data-day="{{ $col['day'] }}" @class(['col-dia', 'dia-sabado' => $col['isSabado'], 'dia-domingo' => $col['isDomingo'], 'dia-hoy' => $col['isHoy'], 'dia-dotacion-baja' => $bajo]) @if ($aviso) title="{{ $aviso }}" @endif>
+                    <th data-day="{{ $col['day'] }}" @class(['col-dia', 'dia-sabado' => $col['isSabado'], 'dia-domingo' => $col['isDomingo'], 'dia-hoy' => $col['isHoy'], 'dia-dotacion-baja' => $bajo]) @if ($bajo) title="{{ $aviso }}" @endif>
                         <button type="button" class="dia-toggle-btn" data-day="{{ $col['day'] }}" title="Filtrar por día {{ $col['day'] }}">
                             <div>{{ $col['day'] }}</div>
                         </button>
@@ -109,7 +111,7 @@
                 @endforeach
             @endif
             </tbody>
-            @if ($conTotales && count($vista['filas']))
+            @if (count($vista['filas']))
                 <tfoot class="cuadrante-totales">
                 @foreach (['dia', 'noche'] as $turnoTotal)
                     <tr>
@@ -132,7 +134,7 @@
         </table>
     </div>
 
-    @include('partials.leyenda', ['clase' => 'no-print', 'conCap' => count($vista['caps']) > 0, 'dotacion' => true, 'puedeCrearExtra' => $puedeCrearExtra])
+    @include('partials.leyenda', ['clase' => 'no-print', 'conCap' => count($vista['caps']) > 0, 'dotacion' => $verAvisosDotacion, 'puedeCrearExtra' => $puedeCrearExtra])
 
     @if ($conPanel)
         <dialog class="panel-celda" id="panel-celda" aria-labelledby="panel-celda-titulo">

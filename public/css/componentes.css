@@ -465,9 +465,10 @@ a.nav-user-link[data-perfil-pendiente]:not([data-perfil-pendiente="0"]) { border
     .cuadrante-imprimible .cuadrante-mensual-grid .celda-enlace { color: inherit !important; text-decoration: none !important; }
 }
 
-/* Mi cuadrante en el móvil: los tres botones (Plantilla, PDF, Compartir) en una sola fila. */
+/* Mi cuadrante en el móvil: los cuatro botones (Plantilla, PDF, + Nota, Compartir) en una sola fila. */
 @media (max-width: 768px) {
-    .is-mine-calendar .cuadrante-mensual-actions { grid-template-columns: repeat(3, 1fr); }
+    .is-mine-calendar .cuadrante-mensual-actions { grid-template-columns: repeat(4, 1fr); gap: 0.35rem; }
+    .is-mine-calendar .cuadrante-mensual-actions .btn { padding: 0.5rem 0.2rem; font-size: 0.8rem; }
 }
 
 /* Color propio de cada elemento: el círculo de al lado abre el selector de color. */
@@ -494,3 +495,35 @@ a.nav-user-link[data-perfil-pendiente]:not([data-perfil-pendiente="0"]) { border
 .mini-cuadrante .celda-tutor,
 .cuadrante-cal-table td.cal-bg-tutor { background: var(--cuad-tutor-bg); color: var(--cuad-tutor-text); }
 .is-mine-calendar .mi-cal-table td.mi-cal-bg-tutor { background: var(--cuad-tutor-bg); border-color: var(--cuad-tutor-border); color: var(--cuad-tutor-text); }
+
+/* Notas de «Mi cuadrante»: recordatorio (días antes y hora) y aviso cuando toca. */
+.nota-recordar { margin-top: 0.6rem; }
+.nota-recordar-casilla { display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 600; cursor: pointer; min-height: 2.25rem; }
+.nota-recordar-casilla input { width: 1.25rem; height: 1.25rem; }
+.nota-recordar-cuando { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: flex-end; margin-top: 0.35rem; }
+.nota-recordar-cuando label { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.85rem; }
+.nota-recordar-cuando input[type="number"] { width: 5.5rem; }
+.nota-recordar-cuando input[type="time"] { width: 8rem; }
+.nota-recordar-cuando[hidden] { display: none; }
+.nota-recordar-ayuda { flex-basis: 100%; margin: 0; }
+.mi-dia-nota-guardar { margin-top: 0.75rem; }
+.mi-dia-nota-recordar { margin: 0.15rem 0 0.4rem; font-size: 0.85rem; color: var(--color-text-light); }
+.nota-aviso { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; justify-content: space-between; }
+.nota-aviso-texto { display: flex; flex-direction: column; gap: 0.15rem; flex: 1 1 14rem; }
+.nota-aviso-texto span { white-space: pre-line; }
+.nota-aviso-acciones { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+@media (max-width: 640px) {
+    .mi-dia-nota-guardar { width: 100%; padding: 0.7rem; font-size: 1rem; }
+    #mi-dia-nota-texto { font-size: 16px; }
+    .nota-aviso-acciones { width: 100%; }
+    .nota-aviso-acciones > * { flex: 1; }
+    .nota-aviso-acciones .btn { width: 100%; }
+}
+
+/* Leyenda plegable (Mi cuadrante): cerrada por defecto, «Ver leyenda» la abre. */
+.leyenda-plegable { margin-top: 1rem; border: 1px solid var(--color-border, #e2e8f0); border-radius: 10px; background: #fff; }
+.leyenda-plegable > summary { cursor: pointer; padding: 0.7rem 1rem; font-weight: 600; color: var(--color-primary); list-style: none; display: flex; align-items: center; gap: 0.5rem; }
+.leyenda-plegable > summary::-webkit-details-marker { display: none; }
+.leyenda-plegable > summary::before { content: '▸'; transition: transform 0.15s; }
+.leyenda-plegable[open] > summary::before { transform: rotate(90deg); }
+.leyenda-plegable > .cuadrante-mensual-leyenda { margin: 0; padding: 0 1rem 1rem; }

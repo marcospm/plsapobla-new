@@ -32,6 +32,10 @@ class ColoresCuadranteTest extends E2ETestCase
             $this->assertMatchesRegularExpression('#<style id="colores-cuadrante"></style>#', $html, 'Sin colores propios no se añade nada');
         }
 
+        // En Mi cuadrante la leyenda va plegada («Ver leyenda»); en el general, abierta.
+        $this->assertMatchesRegularExpression('#<details class="leyenda-plegable no-print">\s*<summary>Ver leyenda</summary>#', $this->puedeVer(self::AGENTE, '/cuadrante?mine=1')->getContent());
+        $this->puedeVer(self::AGENTE, '/cuadrante')->assertDontSee('leyenda-plegable');
+
         // Elige el color de los libres y el de las tardes: se guardan y la respuesta trae el CSS para aplicarlo ya.
         $res = $this->guardar(self::AGENTE, ['clave' => 'libre', 'color' => '#1E3A8A']);
         $this->assertStringContainsString('--cuad-libre-bg:#1e3a8a', $res['css']);

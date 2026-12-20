@@ -29,8 +29,9 @@
 </x-guia-paso>
 
 <x-guia-paso numero="3" titulo="Toqueu un dia per apuntar-hi notes" img="q04-notas.png" movil alt="Dia obert de Mi cuadrante amb Mis notas de este día">
-    <p><strong>Toqueu qualsevol dia</strong> del calendari: surt qui treballa aquell dia i, a <strong>Mis notas de este día</strong>, les vostres notes.</p>
+    <p><strong>Toqueu qualsevol dia</strong> del calendari: surten les vostres notes (<strong>Mis notas de este día</strong>) i qui treballa aquell dia. Des del mòbil és més ràpid amb el botó <strong>+ Nota</strong> de dalt: obre el dia triat (o avui) amb el cursor ja posat per escriure.</p>
     <p>Escriviu-la a <strong>Añadir nota</strong> i toqueu <strong>Guardar nota</strong>. Podeu posar-ne més d'una el mateix dia, i cada una es pot <strong>Editar</strong> o <strong>Borrar</strong>.</p>
+    <p>Si marcau <strong>Recordármelo</strong>, triau quants dies abans (<strong>Días antes</strong>, 0 = el mateix dia) i a quina hora (<strong>A las</strong>). A partir d'aquell moment us surt un avís a dalt de <strong>Mi cuadrante</strong> amb la nota, fins que toqueu <strong>Entendido</strong>.</p>
     <p>Els dies amb notes duen la marca <strong>✎</strong> al calendari. Les notes són vostres: no les veu ningú més.</p>
 </x-guia-paso>
 
@@ -61,9 +62,10 @@
     <tr><td>AP</td><td>Assumptes propis.</td></tr>
     <tr><td>DC</td><td>Dia de compensació.</td></tr>
     <tr><td>B</td><td>Baixa.</td></tr>
-    <tr><td>!</td><td>Aquell torn té menys policies dels mínims.</td></tr>
+    <tr><td>2/3</td><td>A baix del quadrant de tota la plantilla: policies de servei aquell dia i torn, i els mínims.</td></tr>
+    <tr><td>!</td><td>Aquell torn té menys policies dels mínims (només ho veuen els supervisors, l'administrador i els responsables del quadrant).</td></tr>
 </table>
-<p>La llegenda completa sempre surt davall del quadrant. Si <strong>passau el ratolí per damunt d'un color o el tocau</strong>, just davall us diu què vol dir. Tornau-lo a tocar per amagar-ho.</p>
+<p>La llegenda completa surt davall del quadrant; a <strong>Mi cuadrante</strong> està plegada per guanyar espai: toqueu <strong>Ver leyenda</strong> per obrir-la. Si <strong>passau el ratolí per damunt d'un color o el tocau</strong>, just davall us diu què vol dir. Tornau-lo a tocar per amagar-ho.</p>
 <p><strong>Podeu triar els vostres colors</strong>: al costat de cada color de la llegenda hi ha un cercle; tocau-lo i triau el color que vulgueu (per exemple, el dels lliures o el de les tardes). Es guarda tot sol i el veureu a <strong>Mi cuadrante</strong>, al quadrant general i a l'Inici. Només el veis vosaltres. Amb <strong>Volver a los colores de siempre</strong> tornen els colors de sempre.</p>
 
 @if (\App\Http\Controllers\GuiaController::visible('cambio-de-turno'))

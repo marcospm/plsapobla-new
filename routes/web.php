@@ -81,6 +81,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/cuadrante/notas', 'store')->name('store');
         Route::post('/cuadrante/notas/{id}', 'update')->whereNumber('id')->name('update');
         Route::post('/cuadrante/notas/{id}/borrar', 'destroy')->whereNumber('id')->name('destroy');
+        Route::post('/cuadrante/notas/{id}/visto', 'visto')->whereNumber('id')->name('visto');
     });
     // Link para compartir «Mi cuadrante»: crearlo o cambiarle el PIN, y borrarlo.
     Route::middleware('modulo:miCuadrante')->controller(CuadranteController::class)->name('cuadrante.enlace.')->group(function () {

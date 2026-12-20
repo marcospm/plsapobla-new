@@ -220,11 +220,10 @@ class BarridoPerfilesTest extends E2ETestCase
             $cuadrante = $this->puedeVer($pid, '/cuadrante?mes='.$this->mes(10))->getContent();
             if (in_array($pid, $gestiona, true)) {
                 $this->assertStringContainsString('Dotación: hoy y próximos días', $inicio, self::PERFILES[$pid].' ve la dotación');
-                $this->assertStringContainsString('class="cuadrante-totales"', $cuadrante, self::PERFILES[$pid].' ve los totales');
             } else {
                 $this->assertStringNotContainsString('Dotación: hoy y próximos días', $inicio, self::PERFILES[$pid].' no ve la dotación');
-                $this->assertStringNotContainsString('class="cuadrante-totales"', $cuadrante, self::PERFILES[$pid].' no ve los totales');
             }
+            $this->assertStringContainsString('class="cuadrante-totales"', $cuadrante, self::PERFILES[$pid].' ve los totales (p. ej. 2/3)');
             $this->assertSame(in_array($pid, [1, 14], true), str_contains($cuadrante, 'id="pc-ajustar"'), self::PERFILES[$pid].': ajustar desde la celda solo si puede');
         }
         // El supervisor tiene a quién aprobar: lo ve con su número en Inicio.

@@ -17,9 +17,28 @@
         <div class="cuadrante-mensual-actions d-flex gap-2 no-print">
             <a href="{{ route('cuadrante', ['mes' => $vista['mes']]) }}" class="btn btn-primary" title="Ver el cuadrante de toda la plantilla">Plantilla</a>
             <button type="button" class="btn btn-secondary" id="cuad-pdf" data-orientacion="portrait" data-archivo="Cuadrante {{ $user->etiqueta() }} {{ $vista['mes'] }}.pdf" title="Descargar este mes en PDF">PDF</button>
+            <button type="button" class="btn btn-secondary" id="mi-nota-btn" title="Apuntar una nota en un día de tu cuadrante">+ Nota</button>
             <button type="button" class="btn btn-secondary" id="mi-compartir-btn" aria-controls="mi-compartir" aria-expanded="{{ $abrirCompartir ? 'true' : 'false' }}" title="{{ $enlace ? 'Ver, cambiar el PIN o borrar el link para compartir' : 'Generar un link con PIN para compartir tu cuadrante' }}">Compartir</button>
         </div>
     </div>
+
+    {{-- Recordatorios de notas que ya tocan: salen hasta que el agente los da por vistos. --}}
+    @foreach ($recordatorios as $r)
+        @php($fr = \Illuminate\Support\Carbon::parse($r['fecha'])->locale('es'))
+        <div class="alert alert-warning nota-aviso no-print" role="status">
+            <div class="nota-aviso-texto">
+                <strong>🔔 Recordatorio · {{ $fr->isoFormat('dddd D [de] MMMM') }}</strong>
+                <span>{{ $r['texto'] }}</span>
+            </div>
+            <div class="nota-aviso-acciones">
+                <a class="btn btn-sm btn-secondary" href="{{ route('cuadrante', ['mine' => 1, 'mes' => substr($r['fecha'], 0, 7), 'dia' => $r['fecha']]) }}">Ver el día</a>
+                <form method="POST" action="{{ route('notas-dia.visto', $r['id']) }}">
+                    @csrf
+                    <button class="btn btn-sm btn-primary" type="submit">Entendido</button>
+                </form>
+            </div>
+        </div>
+    @endforeach
 
     {{-- Link para compartir el cuadrante (familia…): quien lo abre tiene que poner el PIN. --}}
     <div class="card mb-4 no-print mi-compartir" id="mi-compartir" @unless ($abrirCompartir) hidden @endunless>
@@ -68,6 +87,19 @@
                 <div><h2 id="mi-dia-titulo" style="font-size:1.1rem;margin:0"></h2><p class="text-muted" id="mi-dia-desc" style="margin:0.25rem 0 0"></p></div>
                 <button type="button" class="btn btn-sm btn-secondary" id="mi-dia-cerrar" aria-label="Cerrar">×</button>
             </div>
+            <div class="mi-dia-notas" id="mi-dia-notas">
+                <h3 class="mi-dia-trabajan-titulo">Mis notas de este día</h3>
+                <p class="form-help" style="margin-top:0">Solo las ves tú. Los días con notas llevan la marca ✎ en el calendario.</p>
+                <ul class="mi-dia-notas-lista" id="mi-dia-notas-lista"></ul>
+                <form method="POST" action="{{ route('notas-dia.store') }}" id="mi-dia-nota-form">
+                    @csrf
+                    <input type="hidden" name="fecha" id="mi-dia-nota-fecha" value="{{ old('fecha') }}">
+                    <label class="form-label" for="mi-dia-nota-texto">Añadir nota</label>
+                    <textarea class="form-control" name="texto" id="mi-dia-nota-texto" rows="3" maxlength="500" required enterkeyhint="done" placeholder="Ej.: cambiar el turno con el 105, llevar el uniforme de gala…">{{ old('texto') }}</textarea>
+                    @include('cuadrante._nota-recordar', ['id' => 'mi-dia-nota'])
+                    <button class="btn btn-primary mi-dia-nota-guardar" type="submit">Guardar nota</button>
+                </form>
+            </div>
             <div class="mi-dia-trabajan" aria-live="polite">
                 <h3 class="mi-dia-trabajan-titulo">Quién trabaja ese día</h3>
                 <div id="mi-dia-trabajan-lista"></div>
@@ -80,18 +112,6 @@
             <p class="text-muted" id="mi-dia-pasado" style="margin:0.5rem 0 0" hidden>Es un día pasado: solo puedes consultarlo.</p>
             <p class="text-muted" id="mi-dia-sin-turno" style="margin:0.5rem 0 0" hidden>Ese día no tienes turno: no hay nada que pedir.</p>
 
-            <div class="mi-dia-notas" id="mi-dia-notas">
-                <h3 class="mi-dia-trabajan-titulo">Mis notas de este día</h3>
-                <p class="form-help" style="margin-top:0">Solo las ves tú. Los días con notas llevan la marca ✎ en el calendario.</p>
-                <ul class="mi-dia-notas-lista" id="mi-dia-notas-lista"></ul>
-                <form method="POST" action="{{ route('notas-dia.store') }}" id="mi-dia-nota-form">
-                    @csrf
-                    <input type="hidden" name="fecha" id="mi-dia-nota-fecha" value="{{ old('fecha') }}">
-                    <label class="form-label" for="mi-dia-nota-texto">Añadir nota</label>
-                    <textarea class="form-control" name="texto" id="mi-dia-nota-texto" rows="2" maxlength="500" required placeholder="Ej.: cambiar el turno con el 105, llevar el uniforme de gala…">{{ old('texto') }}</textarea>
-                    <button class="btn btn-sm btn-primary" type="submit" style="margin-top:0.5rem">Guardar nota</button>
-                </form>
-            </div>
         </div>
     </div>
 
@@ -99,12 +119,14 @@
     <template id="mi-dia-nota-plantilla">
         <li class="mi-dia-nota">
             <p class="mi-dia-nota-texto"></p>
+            <p class="mi-dia-nota-recordar" hidden>🔔 <span></span></p>
             <div class="d-flex gap-2" style="flex-wrap:wrap;align-items:flex-start">
                 <details class="mi-dia-nota-editar">
                     <summary class="btn btn-sm btn-secondary">Editar</summary>
                     <form method="POST" data-accion="{{ route('notas-dia.update', 987654321) }}">
                         @csrf
-                        <textarea class="form-control" name="texto" rows="2" maxlength="500" required aria-label="Texto de la nota"></textarea>
+                        <textarea class="form-control" name="texto" rows="3" maxlength="500" required aria-label="Texto de la nota"></textarea>
+                        @include('cuadrante._nota-recordar')
                         <button class="btn btn-sm btn-primary" type="submit" style="margin-top:0.4rem">Guardar</button>
                     </form>
                 </details>
@@ -120,7 +142,8 @@
         <p class="text-muted text-center">No tienes días asignados en este mes.</p>
     @endif
 
-    @include('partials.leyenda')
+    {{-- En el móvil ocupa mucho: plegada, se abre con «Ver leyenda». --}}
+    @include('partials.leyenda', ['plegable' => true])
 </div>
 </div>
 @endsection
@@ -204,6 +227,15 @@
             var li = plantillaNota.content.firstElementChild.cloneNode(true);
             li.querySelector('.mi-dia-nota-texto').textContent = n.texto;
             li.querySelector('textarea').value = n.texto;
+            if (n.recordar_en) {
+                var aviso = li.querySelector('.mi-dia-nota-recordar');
+                aviso.hidden = false;
+                aviso.querySelector('span').textContent = 'Te la recordaremos el ' + n.recordar_en + '.';
+                li.querySelector('[data-recordar-casilla]').checked = true;
+                li.querySelector('[data-recordar-cuando]').hidden = false;
+                li.querySelector('[name="recordar_dias"]').value = n.recordar_dias;
+                li.querySelector('[name="recordar_hora"]').value = n.recordar_hora;
+            }
             li.querySelectorAll('form[data-accion]').forEach(function (f) { f.action = f.getAttribute('data-accion').replace('987654321', String(n.id)); });
             lista.appendChild(li);
         });
@@ -243,6 +275,21 @@
         var tdAbierto = document.querySelector('.mi-cal-tocable[data-fecha="' + diaAbierto + '"]');
         if (tdAbierto) { abrir(tdAbierto); }
     }
+    // «+ Nota»: abre el día elegido (o hoy, o el primero del mes) y deja el cursor en la nota, sin tener que bajar.
+    document.getElementById('mi-nota-btn').addEventListener('click', function () {
+        var td = document.querySelector('.mi-cal-tocable.mi-cal-elegido') || document.querySelector('.mi-cal-tocable[data-fecha="' + hoy + '"]') || document.querySelector('.mi-cal-tocable');
+        if (!td) return;
+        abrir(td);
+        var campo = document.getElementById('mi-dia-nota-texto');
+        document.getElementById('mi-dia-notas').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        campo.focus({ preventScroll: true });
+    });
+    // «Recordármelo»: al marcarlo salen los días antes y la hora.
+    document.addEventListener('change', function (e) {
+        if (!e.target.matches('[data-recordar-casilla]')) return;
+        var cuando = e.target.closest('.nota-recordar').querySelector('[data-recordar-cuando]');
+        cuando.hidden = !e.target.checked;
+    });
     document.getElementById('mi-dia-cerrar').addEventListener('click', function () {
         panel.hidden = true;
         document.querySelectorAll('.mi-cal-elegido').forEach(function (x) { x.classList.remove('mi-cal-elegido'); });
