@@ -3,12 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Models\Policia;
+use App\Support\TextoConFormato;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 /**
@@ -21,6 +23,9 @@ use Illuminate\View\View;
  */
 class MensajeGeneralController extends Controller
 {
+    /** Máximo de caracteres del texto del mensaje, sin contar el formato. */
+    public const MAX_TEXTO = 5000;
+
     /** Lista de mensajes con quién los ha leído y quién no (solo admin; la ruta lleva rol:admin). */
     public function index(): View
     {
@@ -163,7 +168,7 @@ class MensajeGeneralController extends Controller
     {
         $d = $request->validate([
             'titulo' => ['required', 'string', 'max:150'],
-            'texto' => ['required', 'string', 'max:5000'],
+            'texto' => ['required', 'string', 'max:30000'],
             'destinatarios' => [Rule::requiredIf($request->boolean('elegir_destinatarios')), 'array', 'min:1'],
             'destinatarios.*' => ['integer', Rule::in(self::plantilla()->pluck('id')->map(fn ($id) => (int) $id)->all())],
         ], [
@@ -172,6 +177,14 @@ class MensajeGeneralController extends Controller
             'destinatarios.*.in' => 'Uno de los agentes marcados ya no está en la plantilla.',
         ]);
         $d['destinatarios'] = array_key_exists('destinatarios', $d) ? array_map('intval', $d['destinatarios']) : null;
+        // El texto llega del editor con formato: se guarda limpio (solo el formato permitido).
+        $d['texto'] = TextoConFormato::limpiar($d['texto']);
+        if (TextoConFormato::estaVacio($d['texto'])) {
+            throw ValidationException::withMessages(['texto' => 'Escribe el mensaje.']);
+        }
+        if (mb_strlen(strip_tags($d['texto'])) > self::MAX_TEXTO) {
+            throw ValidationException::withMessages(['texto' => 'El mensaje es demasiado largo (máximo '.self::MAX_TEXTO.' caracteres).']);
+        }
 
         return $d;
     }

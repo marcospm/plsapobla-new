@@ -17,7 +17,7 @@
             </div>
             <div class="form-group">
                 <label class="form-label" for="mg-texto">Mensaje</label>
-                <textarea class="form-control" id="mg-texto" name="texto" required maxlength="5000" rows="5">{{ old('texto') }}</textarea>
+                @include('mensajes-generales.editor', ['id' => 'mg-texto', 'valor' => old('mg_id') ? '' : (string) old('texto')])
             </div>
             @include('mensajes-generales.destinatarios', ['clave' => 'nuevo', 'marcados' => old('elegir_destinatarios') && ! old('mg_id') ? (array) old('destinatarios', []) : null])
             <button class="btn btn-primary" type="submit">Publicar mensaje</button>
@@ -46,7 +46,7 @@
                         <form method="POST" action="{{ route('mensajes-generales.destroy', $m->id) }}" onsubmit="return confirm('¿Borrar este mensaje? No se puede deshacer.')">@csrf<button class="btn btn-sm btn-danger" type="submit">Borrar</button></form>
                     </div>
                 </div>
-                <p style="white-space:pre-line;margin:.5rem 0 0">{{ $m->texto }}</p>
+                <div class="mg-texto" style="margin:.5rem 0 0">{!! \App\Support\TextoConFormato::html($m->texto) !!}</div>
                 <details class="mt-2 mg-editar" @if (old('mg_id') == $m->id) open @endif>
                     <summary class="btn btn-sm btn-secondary">Editar</summary>
                     <form method="POST" action="{{ route('mensajes-generales.update', $m->id) }}" class="card" style="margin-top:.5rem"><div class="card-body">
@@ -58,7 +58,7 @@
                         </div>
                         <div class="form-group">
                             <label class="form-label" for="mg-texto-{{ $m->id }}">Mensaje</label>
-                            <textarea class="form-control" id="mg-texto-{{ $m->id }}" name="texto" required maxlength="5000" rows="5">{{ old('mg_id') == $m->id ? old('texto') : $m->texto }}</textarea>
+                            @include('mensajes-generales.editor', ['id' => 'mg-texto-'.$m->id, 'valor' => old('mg_id') == $m->id ? (string) old('texto') : $m->texto])
                         </div>
                         @include('mensajes-generales.destinatarios', ['clave' => $m->id, 'marcados' => old('mg_id') == $m->id && old('elegir_destinatarios') ? (array) old('destinatarios', []) : $soloA])
                         <p class="form-help">Quien aún no lo ha leído verá el texto nuevo al momento. A quien ya lo marcó como leído no le vuelve a salir.</p>
@@ -122,6 +122,55 @@
         });
         casillas.forEach(function (c) { c.addEventListener('change', contar); });
         contar();
+    });
+
+    // Editor con formato: la barra aplica el formato a lo seleccionado y al enviar se copia al campo «texto».
+    document.querySelectorAll('[data-mg-editor]').forEach(function (editor) {
+        var area = editor.querySelector('.mg-editor-area');
+        var campo = editor.querySelector('textarea[name="texto"]');
+        var form = editor.closest('form');
+        var copiar = function () { campo.value = area.innerHTML; };
+        var aplicar = function (cmd, valor) {
+            area.focus();
+            document.execCommand('styleWithCSS', false, false);
+            document.execCommand(cmd, false, valor);
+            copiar();
+        };
+        // Sin perder la selección del texto al pulsar un botón.
+        editor.querySelectorAll('.mg-editor-barra button').forEach(function (b) {
+            b.addEventListener('mousedown', function (e) { e.preventDefault(); });
+        });
+        editor.querySelectorAll('[data-mg-cmd]').forEach(function (b) {
+            b.addEventListener('click', function () {
+                var cmd = b.dataset.mgCmd;
+                if (cmd === 'createLink') {
+                    var url = window.prompt('Dirección del enlace (https://…):', 'https://');
+                    if (!url || url === 'https://') { return; }
+                    if (!/^(https?:\/\/|mailto:)/i.test(url)) { url = 'https://' + url; }
+                    aplicar('createLink', url);
+                    return;
+                }
+                if (cmd === 'removeFormat') {
+                    aplicar('removeFormat');
+                    aplicar('unlink');
+                    return;
+                }
+                aplicar(cmd);
+            });
+        });
+        editor.querySelectorAll('[data-mg-color]').forEach(function (b) {
+            b.addEventListener('click', function () { aplicar('foreColor', b.dataset.mgColor); });
+        });
+        area.addEventListener('input', copiar);
+        form.addEventListener('submit', function (e) {
+            copiar();
+            if (!area.innerText.trim()) {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                alert('Escribe el mensaje.');
+                area.focus();
+            }
+        }, true);
     });
 </script>
 @endsection

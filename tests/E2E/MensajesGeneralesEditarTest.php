@@ -43,7 +43,7 @@ class MensajesGeneralesEditarTest extends E2ETestCase
         $this->assertStringContainsString('Quien aún no lo ha leído ya ve el texto nuevo', $this->ultimoAviso);
 
         $this->puedeVer(4, '/inicio')->assertSee('Reunión del lunes (cambio de hora)')->assertSee('A las 10 en la sala.')
-            ->assertDontSee('A las 9 en la sala.')->assertSee('editado el');
+            ->assertDontSee('A las 9 en la sala.')->assertDontSee('editado el');
         $this->puedeVer(3, '/inicio')->assertDontSee('Reunión del lunes');
         $this->assertTrue(DB::table('app_mensajes_generales_leidos')->where('mensaje_id', $id)->where('policia_id', 3)->exists(), 'Editar no borra las lecturas');
 

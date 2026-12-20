@@ -154,11 +154,11 @@ class RevisionManualTest extends E2ETestCase
         $this->ok(3, "/mensajes-generales/{$id}/leer");
         $this->puedeVer(3, '/inicio')->assertDontSee('Reunión del lunes');
 
-        // Varios sin leer: salen de uno en uno, el más antiguo primero, con «1 de 2».
+        // Varios sin leer: salen de uno en uno, el más antiguo primero, con una nota de cuántos quedan.
         $this->ok(1, '/mensajes-generales', ['titulo' => 'Segundo aviso', 'texto' => 'Revisad los chalecos.']);
-        $this->puedeVer(4, '/inicio')->assertSee('Reunión del lunes')->assertSee('1 de 2')->assertDontSee('Revisad los chalecos.');
+        $this->puedeVer(4, '/inicio')->assertSee('Reunión del lunes')->assertSee('Tienes 2 mensajes sin leer')->assertDontSee('Revisad los chalecos.');
         $this->ok(4, "/mensajes-generales/{$id}/leer");
-        $this->puedeVer(4, '/inicio')->assertSee('Segundo aviso')->assertDontSee('1 de 2');
+        $this->puedeVer(4, '/inicio')->assertSee('Segundo aviso')->assertDontSee('mensajes sin leer');
         $segundo = (int) DB::table('app_mensajes_generales')->where('titulo', 'Segundo aviso')->value('id');
         $this->ok(4, "/mensajes-generales/{$segundo}/leer");
         $this->puedeVer(4, '/inicio')->assertDontSee('mensaje-general-modal', false);

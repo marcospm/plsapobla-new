@@ -53,7 +53,7 @@
 
 <x-guia-paso numero="4" titulo="Llegiu-lo i toqueu «Marcar como leído»" img="n05-mensaje-general.png" alt="Missatge general en una finestra amb el botó Marcar como leído">
     <p>Quan l'administració publica un avís per a tota la plantilla, us surt <strong>en una finestra al damunt de qualsevol pantalla</strong> i no podeu fer res més fins que el marcau com a llegit. També li surt a qui l'ha escrit.</p>
-    <p>Si el modifiquen abans que el llegiu, veureu directament el text nou, amb la data de l'edició.</p>
-    <p>Toqueu <strong>Marcar como leído</strong> i ja no us tornarà a sortir. Si en teniu més d'un sense llegir, surten d'un en un (per exemple <strong>1 de 2</strong>): en tocar <strong>Marcar como leído</strong> surt el següent. L'administració veu qui l'ha llegit i quan, i us el pot tornar a mostrar (us tornarà a sortir fins que torneu a tocar <strong>Marcar como leído</strong>).</p>
+    <p>Si el modifiquen abans que el llegiu, veureu directament el text nou.</p>
+    <p>Toqueu <strong>Marcar como leído</strong> i ja no us tornarà a sortir. Si en teniu més d'un sense llegir, surten d'un en un (a baix us diu quants en teniu): en tocar <strong>Marcar como leído</strong> surt el següent. L'administració veu qui l'ha llegit i quan, i us el pot tornar a mostrar (us tornarà a sortir fins que torneu a tocar <strong>Marcar como leído</strong>).</p>
 </x-guia-paso>
 @endsection

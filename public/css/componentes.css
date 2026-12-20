@@ -173,6 +173,26 @@
 .dotacion-justo { background: #fef3c7; color: #78350f; }
 .dotacion-bajo { background: #fee2e2; color: #7f1d1d; font-weight: 700; }
 .dotacion-sin { background: #f3f4f6; color: #6b7280; }
+/* Mensajes generales: texto con formato y su editor (barra de botones). */
+.mg-texto { line-height: 1.5; overflow-wrap: anywhere; }
+.mg-texto p { margin: 0 0 .5rem; }
+.mg-texto p:last-child { margin-bottom: 0; }
+.mg-texto ul, .mg-texto ol { margin: .25rem 0 .5rem; padding-left: 1.4rem; }
+.mg-texto a { color: var(--color-primary); text-decoration: underline; }
+.mg-color-rojo { color: #b91c1c; }
+.mg-color-azul { color: #1d4ed8; }
+.mg-color-verde { color: #15803d; }
+.mg-color-naranja { color: #c2410c; }
+.mg-color-morado { color: #7e22ce; }
+.mg-editor-barra { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; padding: .35rem; border: 1px solid var(--color-border); border-bottom: 0; border-radius: 8px 8px 0 0; background: #f9fafb; }
+.mg-editor-boton { border: 1px solid var(--color-border); background: #fff; border-radius: 6px; padding: .2rem .55rem; font-size: .85rem; line-height: 1.3; cursor: pointer; color: #1f2937; }
+.mg-editor-boton:hover, .mg-editor-boton:focus-visible { border-color: var(--color-primary); }
+.mg-editor-sep { width: 1px; align-self: stretch; background: var(--color-border); margin: 0 .15rem; }
+.mg-editor-colores { display: inline-flex; gap: .25rem; }
+.mg-editor-color { width: 1.4rem; height: 1.4rem; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px var(--color-border); cursor: pointer; padding: 0; }
+.mg-editor-color:hover, .mg-editor-color:focus-visible { box-shadow: 0 0 0 2px var(--color-primary); }
+.mg-editor-area { min-height: 8rem; height: auto; border-radius: 0 0 8px 8px; overflow-y: auto; max-height: 24rem; }
+.mg-editor-area:focus { outline: none; border-color: var(--color-primary); }
 /* Botón «i» del día y su ventana: quién falta y turnos extra publicados. */
 .dotacion-info { flex: none; width: 1.15rem; height: 1.15rem; padding: 0; border-radius: 50%; border: 1px solid var(--color-primary); background: #fff; color: var(--color-primary); font: italic 700 .78rem/1 Georgia, serif; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
 .dotacion-info:hover, .dotacion-info:focus-visible { background: var(--color-primary); color: #fff; }

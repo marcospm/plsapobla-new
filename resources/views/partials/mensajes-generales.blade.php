@@ -1,6 +1,7 @@
 {{--
     Mensajes generales sin leer: tapan la pantalla en una ventana que no se puede cerrar hasta pulsar «Marcar como leído».
-    Si hay varios, salen de uno en uno (el más antiguo primero) con «1 de 3»; al marcar uno, sale el siguiente.
+    Si hay varios, salen de uno en uno (el más antiguo primero), con una nota de cuántos quedan; al marcar uno, sale el siguiente.
+    El texto puede llevar formato (negrita, listas, enlaces, colores), ya limpio al guardarlo.
 --}}
 @php
     $mgPendientes = \App\Http\Controllers\MensajeGeneralController::pendientes(auth()->user());
@@ -11,13 +12,8 @@
          aria-labelledby="mensaje-general-titulo" aria-describedby="mensaje-general-texto" data-mensajes-pendientes="{{ $mgPendientes->count() }}">
         <div class="app-modal-backdrop"></div>
         <div class="app-modal-panel mensaje-general" style="width:min(36rem,100%);max-height:calc(100vh - 2.5rem);display:flex;flex-direction:column">
-            <div class="texto-peq text-muted" style="margin-bottom:.35rem">
-                Mensaje general
-                @if ($mgPendientes->count() > 1) · <strong class="mensaje-general-contador">1 de {{ $mgPendientes->count() }}</strong>@endif
-                · {{ (new DateTimeImmutable($mg->created_at))->setTimezone(\App\Support\Fechas::tz())->format('d/m/Y') }}@if ($mg->editado_en ?? null) · editado el {{ (new DateTimeImmutable($mg->editado_en))->setTimezone(\App\Support\Fechas::tz())->format('d/m/Y H:i') }}@endif
-            </div>
             <h2 class="app-modal-title" id="mensaje-general-titulo">{{ $mg->titulo }}</h2>
-            <div class="app-modal-body" id="mensaje-general-texto" style="white-space:pre-line;overflow:auto">{{ $mg->texto }}</div>
+            <div class="app-modal-body mg-texto" id="mensaje-general-texto" style="overflow:auto">{!! \App\Support\TextoConFormato::html($mg->texto) !!}</div>
             @if ($mgPendientes->count() > 1)
                 <p class="app-modal-note" style="margin-bottom:.75rem">Tienes {{ $mgPendientes->count() }} mensajes sin leer. Al pulsar «Marcar como leído» sale el siguiente.</p>
             @endif
