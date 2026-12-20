@@ -253,12 +253,12 @@ class DiaADiaTest extends E2ETestCase
         $ap2 = $this->ultimo('app_solicitudes_ap');
 
         // El siguiente servicio queda unido a los dos por los días de descanso: sería el tercero.
-        $this->assertStringContainsString('Solo se pueden unir 2 días de AP', $this->rechazado($pid, '/ap', ['fecha' => $f3, 'turno' => $t3, 'motivo' => 'Tercero']));
+        $this->assertStringContainsString('No se pueden juntar más de 2 AP', $this->rechazado($pid, '/ap', ['fecha' => $f3, 'turno' => $t3, 'motivo' => 'Tercero']));
         $this->assertNotTrue(session('pideJustificacion'), 'Al agente no se le ofrece saltarse la regla');
 
         // El administrador, en su nombre: sin justificación tampoco, pero el formulario le pide el porqué.
         $tercero = ['policia_id' => $pid, 'fecha' => $f3, 'turno' => $t3, 'motivo' => 'Tercero'];
-        $this->assertStringContainsString('Solo se pueden unir 2 días de AP', $this->rechazado(self::ADMIN, '/ap', $tercero));
+        $this->assertStringContainsString('No se pueden juntar más de 2 AP', $this->rechazado(self::ADMIN, '/ap', $tercero));
         $this->assertTrue(session('pideJustificacion'));
         $this->assertStringContainsString('mínimo', $this->rechazado(self::ADMIN, '/ap', $tercero + ['excepcion_union' => 'Corta']));
 

@@ -31,12 +31,15 @@
                 @foreach ($dotacion as $d)
                     @php $conInfo = $d['convocatorias'] || collect($d['turnos'])->contains(fn ($t) => $t['faltan']); @endphp
                     <div @class(['dotacion-dia', 'es-hoy' => $d['esHoy'], 'es-festivo' => $d['festivo']])>
-                        <div class="dotacion-fecha"><span>{{ $d['esHoy'] ? 'Hoy' : $F::conDia($d['fecha']) }}</span>
+                        @php $nombreDia = $d['esHoy'] ? 'Hoy' : \Illuminate\Support\Str::before($F::conDia($d['fecha']), ' '); @endphp
+                        {{-- Día de la semana y, a su lado, la «i»; la fecha debajo, para que el botón quepa en la tarjeta. --}}
+                        <div class="dotacion-fecha"><div class="dotacion-fecha-cab"><span>{{ $nombreDia }}</span>
                             @if ($conInfo)
                                 {{-- Quién falta y los turnos extra publicados, en una ventana para que el día ocupe poco. --}}
                                 <button type="button" class="dotacion-info js-dotacion-info" data-ventana="dotacion-info-{{ $d['fecha'] }}" aria-haspopup="dialog"
                                         aria-label="Información del {{ $F::conDia($d['fecha']) }}" title="Quién falta y turnos extra publicados">i</button>
                             @endif
+                            </div>@unless ($d['esHoy'])<span>{{ $F::corta($d['fecha']) }}</span>@endunless
                         </div>
                         @if ($d['festivo'])
                             {{-- Botoncito «Festivo» / «Evento»: al tocarlo sale qué fiesta es (el title no se ve en el móvil). --}}

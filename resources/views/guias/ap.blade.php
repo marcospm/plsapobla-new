@@ -25,7 +25,7 @@
         <li>Un AP <strong>no l'ha d'acceptar cap company</strong>: només l'ha d'aprovar un responsable (el vostre, un administrador o un responsable del quadrant).</li>
         <li>Es demana amb <strong>antelació</strong>: la pantalla us diu entre quines dates el podeu demanar (ara mateix, d'entre 24 hores i 30 dies abans del torn).</li>
         <li>A la pantalla d'AP veureu <strong>quants dies us queden</strong> aquest any.</li>
-        <li>Com a molt podeu <strong>unir dos dies d'AP</strong>, entre ells o amb descansos, festius o vacances (Art. 42 bis.3). Si en quedarien més sense cap dia de feina enmig, no el deixa demanar.</li>
+        <li>Com a molt podeu tenir <strong>dos AP seguits sense treballar cap dia entremig</strong> (Art. 42 bis.3). Els lliures, festius i vacances no els separen: per exemple, AP l'1, lliures del 2 al 5 i AP el 6 compten com dos AP seguits, i un tercer el 7 ja no el deixa demanar. Perquè el tercer sí que es pugui, hi ha d'haver almenys un dia de feina abans.</li>
     </ul>
 </div>
 
@@ -77,7 +77,7 @@
     <p class="guia-caja-titulo">Si sou administrador o responsable del quadrant</p>
     <ul class="mb-0">
         <li>Al formulari podeu triar un altre <strong>agent</strong> i demanar-ho <strong>en nom seu</strong>: es comproven les mateixes regles que si ho demanàs ell, queda <strong>aprovat i aplicat</strong> en guardar-ho i li arriba un avís.</li>
-        <li>Si en nom d'un agent surt l'error de <strong>«Solo se pueden unir 2 días de AP»</strong>, apareix el camp <strong>Registrar igualmente: justificación</strong>: escriviu-hi per què i tornau a tocar <strong>Registrar y aprobar</strong>. La justificació queda guardada a la sol·licitud. La resta de regles es comproven igual.</li>
+        <li>Si en nom d'un agent surt l'error de <strong>«No se pueden juntar más de 2 AP»</strong>, apareix el camp <strong>Registrar igualmente: justificación</strong>: escriviu-hi per què i tornau a tocar <strong>Registrar y aprobar</strong>. La justificació queda guardada a la sol·licitud. La resta de regles es comproven igual.</li>
         <li>Les vostres pròpies sol·licituds queden pendents i les podeu <strong>aprovar vosaltres mateixos</strong> quan vulgueu.</li>
     </ul>
 </div>

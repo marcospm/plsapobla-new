@@ -159,7 +159,8 @@
 .dotacion-dia { border: 1px solid var(--color-border); border-radius: 8px; padding: .45rem .5rem; background: #fff; font-size: .85rem; min-width: 6.5rem; }
 .dotacion-dia.es-hoy { border-color: var(--color-primary); box-shadow: 0 0 0 1px var(--color-primary); }
 .dotacion-dia.es-festivo .dotacion-fecha { color: #92400e; }
-.dotacion-fecha { font-weight: 700; margin-bottom: .3rem; display: flex; justify-content: space-between; gap: .25rem; }
+.dotacion-fecha { font-weight: 700; margin-bottom: .3rem; line-height: 1.3; }
+.dotacion-fecha-cab { display: flex; justify-content: space-between; align-items: center; gap: .25rem; min-height: 1.2rem; }
 /* Festivo o evento: botoncito que al tocarlo enseña el nombre (sirve en el móvil, a diferencia del title). */
 .dotacion-festivo { margin: -.1rem 0 .3rem; }
 .dotacion-festivo > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: .25rem; padding: .1rem .5rem; border-radius: 999px; background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; font-size: .75rem; font-weight: 700; line-height: 1.4; }
@@ -173,7 +174,7 @@
 .dotacion-bajo { background: #fee2e2; color: #7f1d1d; font-weight: 700; }
 .dotacion-sin { background: #f3f4f6; color: #6b7280; }
 /* Botón «i» del día y su ventana: quién falta y turnos extra publicados. */
-.dotacion-info { flex: none; width: 1.3rem; height: 1.3rem; padding: 0; border-radius: 50%; border: 1px solid var(--color-primary); background: #fff; color: var(--color-primary); font: italic 700 .78rem/1 Georgia, serif; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.dotacion-info { flex: none; width: 1.15rem; height: 1.15rem; padding: 0; border-radius: 50%; border: 1px solid var(--color-primary); background: #fff; color: var(--color-primary); font: italic 700 .78rem/1 Georgia, serif; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
 .dotacion-info:hover, .dotacion-info:focus-visible { background: var(--color-primary); color: #fff; }
 .app-modal-root[hidden] { display: none; }
 .dotacion-info-panel { width: min(36rem, 100%); max-height: calc(100vh - 2.5rem); display: flex; flex-direction: column; }

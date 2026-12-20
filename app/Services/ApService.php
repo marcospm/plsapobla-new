@@ -75,12 +75,21 @@ class ApService extends AusenciaService
      * Art. 42 bis.3 del Reglamento: se pueden unir como mucho dos días de AP, entre sí o con descansos,
      * festivos o vacaciones. Se recorre el tramo de días seguidos sin trabajo alrededor del AP pedido
      * (libres y turnos ya cubiertos por AP, vacaciones, compensación o baja) y se cuentan sus AP.
+     * Solo se miran los días en que el agente tiene cuadrante (hasta 60 días antes y después): sin cuadrante no se
+     * sabe si trabaja, así que esos días no cuentan como descanso (p. ej. diciembre cuando el cuadrante empieza en enero).
      */
     private function assertMaxApUnidos(Policia $p, string $fecha, string $turno, ?int $excluirId = null): void
     {
         $pid = (int) $p->id;
         $desde = date('Y-m-d', strtotime("{$fecha} -60 days"));
         $hasta = date('Y-m-d', strtotime("{$fecha} +60 days"));
+        $conCuadrante = DB::table('app_cuadrante_dias as d')->join('app_cuadrantes as c', 'c.id', '=', 'd.cuadrante_id')
+            ->where('c.policia_id', $pid)->whereBetween('d.fecha', [$desde, $hasta])
+            ->selectRaw('min(d.fecha) as primero, max(d.fecha) as ultimo')->first();
+        if ($conCuadrante?->primero) {
+            $desde = min($fecha, max($desde, substr((string) $conCuadrante->primero, 0, 10)));
+            $hasta = max($fecha, min($hasta, substr((string) $conCuadrante->ultimo, 0, 10)));
+        }
         $clave = fn ($f, $t) => substr((string) $f, 0, 10).'|'.CuadranteMensual::normalizar((string) $t);
 
         $trabajo = DB::table('app_cuadrante_dias as d')->join('app_cuadrantes as c', 'c.id', '=', 'd.cuadrante_id')
@@ -117,10 +126,16 @@ class ApService extends AusenciaService
         while ($fin < $hasta && ! $trabaja($next = date('Y-m-d', strtotime("{$fin} +1 day")))) {
             $fin = $next;
         }
-        $unidos = count(array_filter($aps, fn ($f) => $f >= $ini && $f <= $fin));
+        $delTramo = array_values(array_filter($aps, fn ($f) => $f >= $ini && $f <= $fin));
+        $unidos = count($delTramo);
         if ($unidos > self::MAX_AP_UNIDOS) {
-            $e = new ErrorNegocio('Solo se pueden unir '.self::MAX_AP_UNIDOS.' días de AP, entre sí o con descansos, festivos o vacaciones (Art. 42 bis.3 del Reglamento). '
-                .'Entre el '.Fechas::corta($ini).' y el '.Fechas::corta($fin)." quedarían {$unidos} AP sin ningún día de trabajo en medio.");
+            sort($delTramo);
+            $dias = array_map(fn ($f) => Fechas::corta($f), $delTramo);
+            $lista = implode(', ', array_slice($dias, 0, -1)).' y '.end($dias);
+            $e = new ErrorNegocio('No se pueden juntar más de '.self::MAX_AP_UNIDOS.' AP sin trabajar ningún día entre ellos (Art. 42 bis.3). '
+                .'Los libres, festivos y vacaciones no cuentan como separación. '
+                ."Con este serían {$unidos} AP seguidos: {$lista}, sin ningún día de trabajo entre el ".Fechas::corta($ini).' y el '.Fechas::corta($fin).'. '
+                .'Elige un día que deje al menos un día de trabajo entre medias.');
             $e->sePuedeJustificar = true;
             throw $e;
         }
