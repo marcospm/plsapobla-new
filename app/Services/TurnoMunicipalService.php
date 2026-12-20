@@ -276,9 +276,35 @@ class TurnoMunicipalService
         return Prioridad::snapshot($anio, $stats, $part);
     }
 
-    public function inscribirse(Policia $u, int $id): void
+    /**
+     * Quien gestiona el cuadrante apunta a un agente mientras el plazo está abierto, con las mismas reglas que si
+     * se apuntara él. Queda como un apuntado más y se le avisa.
+     */
+    public function inscribirEnNombreDe(Policia $autor, int $id, int $pid): void
     {
-        ComoUsuario::run($u, function () use ($u, $id) {
+        $agente = TurnoExtraService::agenteParaApuntar($autor, $pid);
+        try {
+            $this->inscribirse($agente, $id, $autor);
+        } catch (ErrorNegocio $e) {
+            throw new ErrorNegocio(TurnoExtraService::enTercera($agente, $e->getMessage()));
+        }
+        $t = $this->find($id);
+        $quien = $autor->numero_interno ?: $autor->username;
+        $this->avisos->campana((int) $agente->id, 'info', "Nº {$quien} te ha apuntado al turno extra en {$t->municipio} del ".Fechas::corta($t->fecha_inicio).'. Se asignará por prioridad entre los apuntados. Si no puedes, desapúntate.',
+            "/turnos-extra/mun-{$id}", 'turnos-extra');
+        try {
+            DB::table('app_auditoria')->insert(['accion' => 'extra_apuntar_otro', 'actor_id' => $autor->id, 'actor_label' => $autor->nombre ?: $autor->username,
+                'objetivo_id' => $agente->id, 'objetivo_label' => (string) ($agente->numero_interno ?: $agente->username),
+                'resumen' => "Apuntado al turno extra en {$t->municipio} del ".Fechas::corta($t->fecha_inicio), 'detalle' => "Nº {$quien} apunta a Nº ".($agente->numero_interno ?: $agente->username).'.', 'canal' => 'app']);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+    }
+
+    /** @param  Policia|null  $autor  quien lo apunta en su nombre (null si se apunta él) */
+    public function inscribirse(Policia $u, int $id, ?Policia $autor = null): void
+    {
+        ComoUsuario::run($autor ?? $u, function () use ($u, $id) {
             $t = $this->find($id, true);
             if (! $t || ! $t->activo) {
                 throw new ErrorNegocio('Este turno extra en otro municipio no está disponible.');

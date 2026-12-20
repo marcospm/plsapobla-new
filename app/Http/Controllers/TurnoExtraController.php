@@ -415,7 +415,7 @@ class TurnoExtraController extends Controller
     {
         [$origen, $id] = self::ref($ref);
         $u = $request->user();
-        $base = ['ref' => $ref, 'puedeAsignar' => $this->local->puedeAsignar($u), 'puedeEditar' => $origen === 'local' ? $this->local->puedeEliminar($u) : $this->mun->puedeCrear($u),
+        $base = ['ref' => $ref, 'puedeAsignar' => $this->local->puedeAsignar($u), 'puedeApuntarOtros' => TurnoExtraService::puedeApuntarOtros($u), 'puedeEditar' => $origen === 'local' ? $this->local->puedeEliminar($u) : $this->mun->puedeCrear($u),
             'agentes' => Policia::query()->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))->where(fn ($q) => $q->whereNull('activo')->orWhere('activo', true))
                 ->whereRaw("lower(coalesce(username,'')) <> 'admin'")->get()->sortBy(fn ($p) => str_pad((string) $p->numero_interno, 10, '0', STR_PAD_LEFT))->values()];
 
@@ -496,6 +496,8 @@ class TurnoExtraController extends Controller
         return redirect()->route('turnos-extra.show', $ref)->with('status', 'Turno extra actualizado.');
     }
 
+    private const APUNTADO = 'Agente apuntado. Se le ha avisado y se asignará por prioridad entre los apuntados, como si se hubiera apuntado él.';
+
     private const ANULADA = 'Asignación anulada. La plaza ha quedado libre y no se ha avisado a nadie: si quieres que la plantilla se apunte, pulsa «Avisar de nuevo a la plantilla».';
 
     /** Acciones POST sobre una convocatoria; los errores de negocio vuelven al detalle. */
@@ -507,6 +509,7 @@ class TurnoExtraController extends Controller
         $acciones = $origen === 'local' ? [
             'apuntarse' => [fn () => $this->local->inscribirse($u, $id), 'Te has apuntado. Se asignará por prioridad entre los apuntados.'],
             'desapuntarse' => [fn () => $this->local->cancelarInscripcion($u, $id), 'Ya no estás apuntado a este turno.'],
+            'apuntar' => [fn () => $this->local->inscribirEnNombreDe($u, $id, $pid), self::APUNTADO],
             'asignar' => [fn () => $this->local->asignar($u, $id, $pid, $request->boolean('manual'), $request->boolean('forzar'), mb_substr(trim((string) $request->input('motivo')), 0, 500)), 'Plaza asignada.'],
             'desasignar' => [fn () => $this->local->desasignar($u, $this->plazaDe($id, (int) $request->input('vacante_id'))), self::ANULADA],
             'reanunciar' => [fn () => $this->local->reanunciar($u, $id, $request->input('inscripcion_hasta')), 'Se ha avisado de nuevo a la plantilla para que se apunte.'],
@@ -516,6 +519,7 @@ class TurnoExtraController extends Controller
         ] : [
             'apuntarse' => [fn () => $this->mun->inscribirse($u, $id), 'Te has apuntado. Se asignará por prioridad entre los apuntados.'],
             'desapuntarse' => [fn () => $this->mun->cancelarInscripcion($u, $id), 'Ya no estás apuntado a este turno.'],
+            'apuntar' => [fn () => $this->mun->inscribirEnNombreDe($u, $id, $pid), self::APUNTADO],
             'asignar' => [fn () => $request->boolean('manual')
                 ? $this->mun->asignarManual($u, $id, $pid, $request->boolean('forzar'))
                 : $this->mun->asignar($u, $this->inscripcionDe($id, (int) $request->input('inscripcion_id'))), 'Plaza asignada.'],

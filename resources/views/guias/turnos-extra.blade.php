@@ -149,4 +149,12 @@
     <tr><td>Pendiente de reparto</td><td>El termini ha acabat i s'està repartint.</td></tr>
     <tr><td>Quitarme</td><td>Us llevau d'aquell torn.</td></tr>
 </table>
+
+<div class="guia-caja guia-info">
+    <p class="guia-caja-titulo">Si sou administrador o responsable del quadrant</p>
+    <ul class="mb-0">
+        <li>Mentre el termini és obert, podeu <strong>apuntar un agent en nom seu</strong>: a la fitxa del torn, a <strong>Apuntar a un agente</strong>, triau l'agent i toqueu <strong>Apuntar</strong>. També hi arribau des de <strong>Turnos por cubrir</strong> amb el botó <strong>Apuntar agente</strong> (o <strong>Ver ficha</strong> per veure qui hi ha apuntat).</li>
+        <li>Es comproven les mateixes regles que si s'apuntàs ell, queda com un apuntat més (es reparteix igual, per prioritat) i li arriba un avís. Ell es pot llevar.</li>
+    </ul>
+</div>
 @endsection

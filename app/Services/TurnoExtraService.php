@@ -286,12 +286,64 @@ class TurnoExtraService
 
     // ---------------------------------------------------------------- inscripción
 
-    public function inscribirse(Policia $u, int $vacanteId): void
+    /** Apuntar a otro agente a un turno extra abierto: el administrador y los responsables del cuadrante. */
+    public static function puedeApuntarOtros(?Policia $u): bool
+    {
+        return $u !== null && ! $u->eliminado && $u->gestionaCuadrante();
+    }
+
+    /**
+     * Agente activo (no la cuenta técnica «admin») al que quien gestiona el cuadrante apunta en su nombre.
+     */
+    public static function agenteParaApuntar(Policia $autor, int $pid): Policia
+    {
+        if (! self::puedeApuntarOtros($autor)) {
+            throw new ErrorNegocio('Solo el administrador o un responsable del cuadrante puede apuntar a otro agente.');
+        }
+
+        return Policia::query()->whereKey($pid)
+            ->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))
+            ->where(fn ($q) => $q->whereNull('activo')->orWhere('activo', true))
+            ->whereRaw("lower(coalesce(username,'')) <> 'admin'")->first()
+            ?? throw new ErrorNegocio('Agente no encontrado o inactivo.');
+    }
+
+    /** «Ya estás apuntado…» → «Nº 105: ya está apuntado…», para quien apunta a otro agente. */
+    public static function enTercera(Policia $agente, string $msg): string
+    {
+        return 'Nº '.self::num($agente).': '.strtr($msg, [
+            'Ya estás ' => 'ya está ', 'No puedes apuntarte' => 'no se puede apuntar', 'No estás ' => 'no está ', 'Tu inscripción' => 'su inscripción',
+            ' ya tienes ' => ' ya tiene ', ' estás de ' => ' está de ', 'tu usuario' => 'su usuario', 'no tienes ' => 'no tiene ',
+        ]);
+    }
+
+    /**
+     * Quien gestiona el cuadrante apunta a un agente mientras el plazo está abierto, con las mismas reglas que si
+     * se apuntara él. Queda como un apuntado más (se reparte igual) y se le avisa.
+     */
+    public function inscribirEnNombreDe(Policia $autor, int $vacanteId, int $pid): void
+    {
+        $agente = self::agenteParaApuntar($autor, $pid);
+        try {
+            $this->inscribirse($agente, $vacanteId, $autor);
+        } catch (ErrorNegocio $e) {
+            throw new ErrorNegocio(self::enTercera($agente, $e->getMessage()));
+        }
+        $g = $this->grupo($vacanteId);
+        $label = CuadranteMensual::labelTurno($g['turno']);
+        $this->avisos->campana((int) $agente->id, 'info', 'Nº '.self::num($autor)." te ha apuntado al turno extra {$label} del ".Fechas::corta($g['fecha']).'. Se asignará por prioridad entre los apuntados. Si no puedes, desapúntate.',
+            "/turnos-extra/local-{$vacanteId}", 'turnos-extra');
+        $this->auditar($autor, 'extra_apuntar_otro', (int) $agente->id, self::num($agente), "Apuntado al turno extra {$label} del ".Fechas::corta($g['fecha']),
+            'Nº '.self::num($autor).' apunta a Nº '.self::num($agente).'.');
+    }
+
+    /** @param  Policia|null  $autor  quien lo apunta en su nombre (null si se apunta él) */
+    public function inscribirse(Policia $u, int $vacanteId, ?Policia $autor = null): void
     {
         if ($u->eliminado || ! $u->activo) {
             throw new ErrorNegocio('Usuario no válido.');
         }
-        ComoUsuario::run($u, function () use ($u, $vacanteId) {
+        ComoUsuario::run($autor ?? $u, function () use ($u, $vacanteId, $autor) {
             $g = $this->grupo($vacanteId, true) ?? throw new ErrorNegocio('Turno extra no encontrado.');
             if ($g['estado'] === 'cubierto') {
                 throw new ErrorNegocio('Este turno extra ya está cubierto.');
@@ -315,7 +367,7 @@ class TurnoExtraService
             $ahora = date(DATE_ATOM);
             foreach ($g['pendientes'] as $v) {
                 $l = array_values(array_filter(self::inscripciones($v), fn ($i) => (int) ($i['policiaId'] ?? 0) !== (int) $u->id || ($i['estado'] ?? '') === 'asignado'));
-                $l[] = ['policiaId' => (int) $u->id, 'estado' => 'inscrito', 'inscritoEn' => $ahora];
+                $l[] = ['policiaId' => (int) $u->id, 'estado' => 'inscrito', 'inscritoEn' => $ahora] + ($autor ? ['apuntadoPorId' => (int) $autor->id] : []);
                 DB::table(self::TABLA)->where('id', $v->id)->update(['inscripciones' => json_encode($l), 'actualizado_en' => now()]);
             }
         });
@@ -1362,7 +1414,7 @@ class TurnoExtraService
      * La fila desaparece cuando el turno ya tiene a su gente (con los extras asignados).
      *
      * @return list<array{valor:string, fecha:string, turno:string, mes:string, disponibles:int, minimo:int, bajo:bool,
-     *     ausentes:list<string>, motivo:string, pendientes:int, publicadas:int, elementos:list<string>}>
+     *     ausentes:list<string>, motivo:string, pendientes:int, publicadas:int, elementos:list<string>, limite:?string, vacanteId:?int}>
      */
     public function turnosPorCubrir(): array
     {
@@ -1404,13 +1456,16 @@ class TurnoExtraService
         usort($filas, fn ($a, $b) => [$a['fecha'], $a['turno'] === 'dia' ? 0 : 1] <=> [$b['fecha'], $b['turno'] === 'dia' ? 0 : 1]);
 
         // Plazo para apuntarse de lo ya publicado sin asignar (el más temprano, si hubiera varios).
-        $plazos = DB::table(self::TABLA)->where('fecha', '>=', Fechas::hoy())->whereNull('policia_asignado_id')->whereNotNull('inscripcion_hasta')->get()
+        // Y una plaza de cada convocatoria, para abrir su ficha (ver los apuntados o apuntar a un agente).
+        $abiertas = DB::table(self::TABLA)->where('fecha', '>=', Fechas::hoy())->whereNull('policia_asignado_id')->get()
             ->reject(fn ($v) => self::bool($v->cubierto_manual))
-            ->groupBy(fn ($v) => substr($v->fecha, 0, 10).'|'.CuadranteMensual::normalizar($v->turno))
-            ->map(fn ($vs) => $vs->min('inscripcion_hasta'));
+            ->groupBy(fn ($v) => substr($v->fecha, 0, 10).'|'.CuadranteMensual::normalizar($v->turno));
+        $plazos = $abiertas->map(fn ($vs) => $vs->whereNotNull('inscripcion_hasta')->min('inscripcion_hasta'));
+        $plazaDe = $abiertas->map(fn ($vs) => (int) $vs->min('id'));
 
         return array_map(fn ($f) => $f + ['valor' => "tur|{$f['fecha']}|{$f['turno']}", 'mes' => substr($f['fecha'], 0, 7),
-            'limite' => $f['publicadas'] > 0 ? ($plazos[$f['fecha'].'|'.$f['turno']] ?? null) : null], $filas);
+            'limite' => $f['publicadas'] > 0 ? ($plazos[$f['fecha'].'|'.$f['turno']] ?? null) : null,
+            'vacanteId' => $f['publicadas'] > 0 ? ($plazaDe[$f['fecha'].'|'.$f['turno']] ?? null) : null], $filas);
     }
 
     /**

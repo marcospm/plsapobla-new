@@ -20,6 +20,7 @@
     $hasta = fn ($l) => $l ? (new DateTimeImmutable($l))->setTimezone($F::tz())->format('d/m/Y H:i') : null;
     $porMes = $lista->groupBy('mes');
     $minimo = app(\App\Support\Reglas::class)->textoDotacionMinima();
+    $apuntarOtros = \App\Services\TurnoExtraService::puedeApuntarOtros(auth()->user());
 @endphp
 <details class="card card-gestion te-plegable mb-4" id="card-por-cubrir" @if ($plazoMarcados || $errorPlazo) open @endif>
     <summary>
@@ -62,6 +63,15 @@
                                         @else
                                             <span class="badge badge-secondary">Convocado, falta asignar</span>
                                             @if ($hasta($t['limite']))<div class="text-muted" style="font-size:0.85rem;margin-top:0.25rem">Apuntarse hasta {{ $hasta($t['limite']) }}</div>@endif
+                                        @endif
+                                        @if ($t['vacanteId'] ?? null)
+                                            {{-- Lo ya publicado: su ficha (apuntados) y, con el plazo abierto, apuntar a un agente. --}}
+                                            <div class="d-flex gap-2 te-por-cubrir-ficha" style="flex-wrap:wrap;margin-top:0.35rem">
+                                                <a class="btn btn-sm btn-secondary" href="{{ route('turnos-extra.show', 'local-'.$t['vacanteId']) }}">Ver ficha</a>
+                                                @if ($apuntarOtros && \App\Services\TurnoExtraService::plazoAbierto($t['limite']))
+                                                    <a class="btn btn-sm btn-gestion" href="{{ route('turnos-extra.show', 'local-'.$t['vacanteId']) }}#apuntar-agente">Apuntar agente</a>
+                                                @endif
+                                            </div>
                                         @endif
                                     </td>
                                 </tr>

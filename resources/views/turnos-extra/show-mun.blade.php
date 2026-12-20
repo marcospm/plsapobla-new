@@ -114,6 +114,11 @@
         @if ($rechazadas->count())<p class="text-muted" style="margin:0">Rechazados: Nº {{ $rechazadas->map(fn ($i) => $nums[$i->policia_id] ?? $i->policia_id)->implode(', ') }}</p>@endif
     </div></div>
 
+    @if ($puedeApuntarOtros && $estado === 'abierto' && $plazoAbierto && ! $empezado)
+        @include('turnos-extra._apuntar-otro', ['hidden' => '',
+            'excluir' => $insc->whereIn('estado', ['inscrito', 'asignado', 'rechazado'])->map(fn ($i) => (int) $i->policia_id)->values()->all()])
+    @endif
+
     @if ($estado !== 'abierto')
         @include('turnos-extra._snapshot', ['snap' => $snapshot])
     @endif

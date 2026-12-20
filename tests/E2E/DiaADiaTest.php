@@ -627,6 +627,59 @@ class DiaADiaTest extends E2ETestCase
         $this->assertSame('procesada', $this->estado('app_hojas_horas_extra', $h->id));
     }
 
+    /** Con el plazo abierto, el admin o un responsable del cuadrante apunta a un agente en su nombre, con las mismas reglas. */
+    public function test_09b_apuntar_a_un_agente_a_un_turno_extra(): void
+    {
+        $f = null;
+        for ($d = 62; $d < 100 && ! $f; $d++) {
+            $x = $this->dia($d);
+            if (collect([-1, 0, 1])->every(fn ($k) => $this->tiposDia(self::AGENTE_G2, date('Y-m-d', strtotime("{$x} {$k} day"))) === ['libre'])) {
+                $f = $x;
+            }
+        }
+        $this->assertNotNull($f);
+        $trabaja = collect(range(3, 9))->first(fn ($pid) => in_array('trabajo:dia', $this->tiposDia($pid, $f), true));
+        $this->ok(self::ADMIN, '/turnos-extra', ['municipio' => 'Sa Pobla', 'inscripcion_hasta' => $this->plazo(), 'modalidad' => 'turno12', 'fecha' => $f, 'turno' => 'dia', 'plazas' => 1, 'motivo' => 'Concierto']);
+        $v = $this->ultimo('app_vacantes');
+        $ref = "local-{$v->id}";
+
+        // Un agente no puede apuntar a otro ni ve el formulario; el admin sí.
+        $this->rechazado(self::AGENTE_DE_JEFE_EQUIPO, "/turnos-extra/{$ref}/apuntar", ['policia_id' => self::AGENTE_G2]);
+        $this->puedeVer(self::AGENTE_DE_JEFE_EQUIPO, "/turnos-extra/{$ref}")->assertDontSee('Apuntar a un agente');
+        $this->puedeVer(self::ADMIN, "/turnos-extra/{$ref}")->assertSee('Apuntar a un agente')->assertSee('id="apuntar-agente"', false);
+
+        // Queda apuntado como si lo hubiera hecho él, con quién lo apuntó, y se le avisa.
+        $this->ok(self::ADMIN, "/turnos-extra/{$ref}/apuntar", ['policia_id' => self::AGENTE_G2]);
+        $this->assertStringContainsString('Agente apuntado', $this->ultimoAviso);
+        $insc = collect(json_decode(DB::table('app_vacantes')->where('id', $v->id)->value('inscripciones'), true))->firstWhere('policiaId', self::AGENTE_G2);
+        $this->assertSame(['inscrito', self::ADMIN], [$insc['estado'], $insc['apuntadoPorId']]);
+        $this->assertTrue($this->tieneAviso(self::AGENTE_G2, 'te ha apuntado al turno extra'));
+        $this->assertTrue(DB::table('app_auditoria')->where('accion', 'extra_apuntar_otro')->where('objetivo_id', self::AGENTE_G2)->exists());
+
+        // Mismas reglas que si se apuntara él, dichas del agente.
+        $this->assertStringContainsString('ya está apuntado', $this->rechazado(self::ADMIN, "/turnos-extra/{$ref}/apuntar", ['policia_id' => self::AGENTE_G2]));
+        if ($trabaja) {
+            $this->assertStringContainsString('no se puede apuntar', $this->rechazado(self::ADMIN, "/turnos-extra/{$ref}/apuntar", ['policia_id' => $trabaja]));
+        }
+        // Él se puede desapuntar.
+        $this->ok(self::AGENTE_G2, "/turnos-extra/{$ref}/desapuntarse");
+
+        // Terminado el plazo, ya no.
+        $this->terminarPlazo($ref);
+        $this->assertStringContainsString('plazo', $this->rechazado(self::ADMIN, "/turnos-extra/{$ref}/apuntar", ['policia_id' => self::AGENTE_G2]));
+        $this->puedeVer(self::ADMIN, "/turnos-extra/{$ref}")->assertDontSee('Apuntar a un agente');
+        $this->ok(self::ADMIN, "/turnos-extra/{$ref}/eliminar");
+
+        // También en un turno de otro municipio.
+        $this->ok(self::ADMIN, '/turnos-extra', ['municipio' => 'Muro', 'modalidad' => 'rango', 'fecha' => $f, 'fecha_fin' => $f, 'hora_inicio' => '10:00', 'hora_fin' => '14:00', 'plazas' => 1, 'motivo' => 'Fira']);
+        $m = $this->ultimo('turnos_municipales');
+        $this->puedeVer(self::ADMIN, "/turnos-extra/mun-{$m->id}")->assertSee('Apuntar a un agente');
+        $this->ok(self::ADMIN, "/turnos-extra/mun-{$m->id}/apuntar", ['policia_id' => self::AGENTE_G2]);
+        $this->assertSame('inscrito', DB::table('turnos_municipales_inscripciones')->where('turno_municipal_id', $m->id)->where('policia_id', self::AGENTE_G2)->value('estado'));
+        $this->assertStringContainsString('ya está apuntado', $this->rechazado(self::ADMIN, "/turnos-extra/mun-{$m->id}/apuntar", ['policia_id' => self::AGENTE_G2]));
+        $this->ok(self::AGENTE_G2, "/turnos-extra/mun-{$m->id}/desapuntarse");
+    }
+
     public function test_10_turno_extra_en_otro_municipio_con_su_hoja(): void
     {
         $f = $this->diaLibreHolgado(self::AGENTE_G2, $this->dia(70));
@@ -708,6 +761,13 @@ class DiaADiaTest extends E2ETestCase
         $caja = $this->cajaPocosAgentes(self::ADMIN);
         $this->assertStringContainsString($fila, $caja);
         $this->assertStringContainsString('Convocado, falta asignar', $caja);
+        // Desde la lista: su ficha y, a quien gestiona el cuadrante, ir directo a apuntar a un agente.
+        $ficha = route('turnos-extra.show', "local-{$v->id}");
+        $this->assertStringContainsString('href="'.$ficha.'">Ver ficha', $caja);
+        $this->assertStringContainsString('href="'.$ficha.'#apuntar-agente">Apuntar agente', $caja);
+        $cajaCreador = $this->cajaPocosAgentes(self::JEFE_EQUIPO);
+        $this->assertStringContainsString('href="'.$ficha.'">Ver ficha', $cajaCreador);
+        $this->assertStringNotContainsString('Apuntar agente', $cajaCreador, 'Quien solo puede crear turnos no apunta a otros');
 
         // Se asigna: ya son 3 y el día desaparece del aviso.
         $this->ok(self::AGENTE, "/turnos-extra/local-{$v->id}/apuntarse");

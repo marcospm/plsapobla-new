@@ -143,6 +143,11 @@
         </table>
     </div></div>
 
+    @if ($puedeApuntarOtros && $item['estado'] === 'abierto' && $plazoAbierto && ! $empezado)
+        @include('turnos-extra._apuntar-otro', ['hidden' => $oculto,
+            'excluir' => $candidatos->map(fn ($c) => (int) $c->policia->id)->merge($g['asignadas']->map(fn ($v) => (int) $v->policia_asignado_id))->all()])
+    @endif
+
     @if ($item['estado'] === 'cubierto')
         @include('turnos-extra._snapshot', ['snap' => $g['snapshot']])
     @endif
