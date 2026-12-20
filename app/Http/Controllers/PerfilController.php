@@ -95,18 +95,25 @@ class PerfilController extends Controller
         return back()->with('status', 'Mensaje de prueba enviado a tu Telegram.');
     }
 
+    /** Aviso para quien ya tiene la antigüedad guardada y quiere cambiarla. */
+    public const ANTIGUEDAD_BLOQUEADA = 'Tu fecha de antigüedad ya está guardada y no la puedes cambiar tú. Si no es correcta, pídele al administrador o a un responsable del cuadrante que la corrija.';
+
+    /** El agente pone su fecha de antigüedad una sola vez: después solo la cambia el admin o un responsable del cuadrante. */
     public function antiguedad(Request $request)
     {
-        $data = $request->validate(['fecha_antiguedad' => ['nullable', 'date_format:Y-m-d']], [
+        if ($request->user()->fecha_antiguedad) {
+            return back()->withErrors(['fecha_antiguedad' => self::ANTIGUEDAD_BLOQUEADA]);
+        }
+        $data = $request->validate(['fecha_antiguedad' => ['required', 'date_format:Y-m-d', 'before_or_equal:today']], [
+            'fecha_antiguedad.required' => 'Pon tu fecha de antigüedad.',
             'fecha_antiguedad.date_format' => 'Fecha de antigüedad no válida.',
+            'fecha_antiguedad.before_or_equal' => 'La fecha de antigüedad no puede ser futura.',
         ]);
-        $fecha = $data['fecha_antiguedad'] ?? null;
+        $fecha = $data['fecha_antiguedad'];
 
         $this->actualizarPolicia($request, ['fecha_antiguedad' => $fecha]);
 
-        return back()->with('status', $fecha
-            ? 'Antigüedad actualizada ('.date('d/m/Y', strtotime($fecha)).').'
-            : 'Antigüedad borrada.');
+        return back()->with('status', 'Antigüedad guardada ('.date('d/m/Y', strtotime($fecha)).'). A partir de ahora solo la puede cambiar el administrador o un responsable del cuadrante.');
     }
 
     /** Cambia la contraseña con la que se entra. */

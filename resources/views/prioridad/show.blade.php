@@ -18,6 +18,19 @@
             prol. {{ $h($st['prol']) }} h ·
             esp. {{ $h($st['esp']) }} h
             · antigüedad {{ preg_match('/^\d{4}-\d{2}-\d{2}/', (string) $p->fecha_antiguedad) ? \App\Support\Fechas::corta($p->fecha_antiguedad) : '—' }}</p>
+        @if (auth()->user()->gestionaCuadrante())
+            {{-- El agente solo la pone una vez en Mi perfil; después la corrige aquí el admin o un responsable del cuadrante. --}}
+            <form method="POST" action="{{ route('prioridad.antiguedad', $p->id) }}" class="d-flex gap-2 mt-3" id="cambiar-antiguedad" style="flex-wrap:wrap;align-items:flex-end">
+                @csrf
+                <div class="form-group" style="margin:0;max-width:14rem">
+                    <label class="form-label" for="cob-antiguedad">Fecha de antigüedad</label>
+                    <input class="form-control" type="date" id="cob-antiguedad" name="fecha_antiguedad" max="{{ \App\Support\Fechas::hoy() }}"
+                           value="{{ old('fecha_antiguedad', preg_match('/^\d{4}-\d{2}-\d{2}/', (string) $p->fecha_antiguedad) ? substr($p->fecha_antiguedad, 0, 10) : '') }}">
+                </div>
+                <button type="submit" class="btn btn-secondary" data-confirmar="¿Cambiar la fecha de antigüedad de Nº {{ $p->numero_interno ?: $p->username }}? Cambia su orden en la prioridad de horas extra y de vacaciones.">Cambiar antigüedad</button>
+                <p class="form-help" style="flex-basis:100%;margin:0">El agente la pone una sola vez desde Mi perfil; si se equivoca, la corriges aquí. Queda en la auditoría.</p>
+            </form>
+        @endif
     </div></div>
 
     <form method="GET" class="card mb-3"><div class="card-body"><div class="balance-toolbar">

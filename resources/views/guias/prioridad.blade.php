@@ -34,7 +34,8 @@
     <p class="guia-caja-titulo">Bo de saber</p>
     <ul class="mb-0">
         <li>Cada <strong>1 de gener</strong> tothom torna a 0 hores: no s'arrosseguen hores de l'any anterior.</li>
-        <li>La vostra <strong>data d'antiguitat</strong> la posau a <strong>Mi perfil</strong>. Es fa servir per desempatar.</li>
+        <li>La vostra <strong>data d'antiguitat</strong> la posau a <strong>Mi perfil</strong>, <strong>una sola vegada</strong>. Es fa servir per desempatar. Si està malament, demanau a l'administrador o a un responsable del quadrant que la corregeixi.</li>
+        <li>Si sou administrador o responsable del quadrant, la corregiu al detall de l'agent (tocant el seu número a la llista): canviau la data a <strong>Fecha de antigüedad</strong> i toqueu <strong>Cambiar antigüedad</strong>. Queda a l'auditoria.</li>
         <li>L'administrador i la categoria de subinspector no compten en aquesta llista.</li>
         @if (\App\Http\Controllers\GuiaController::visible('turnos-extra'))<li>Com es reparteixen els torns extra amb aquesta llista ho explica la guia <a href="{{ route('guias.show', 'turnos-extra') }}">Com apuntar-se a un torn extra</a>.</li>@endif
     </ul>

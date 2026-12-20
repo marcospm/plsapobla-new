@@ -78,6 +78,34 @@ class PrioridadController extends Controller
         ]);
     }
 
+    /**
+     * El admin o un responsable del cuadrante cambia la fecha de antigüedad de un agente (el agente solo la pone la
+     * primera vez, desde Mi perfil). Queda en la auditoría.
+     */
+    public function guardarAntiguedad(Request $request, int $id)
+    {
+        $u = $request->user();
+        abort_unless($u->gestionaCuadrante(), 403);
+        $p = Policia::find($id) ?? abort(404);
+        $data = $request->validate(['fecha_antiguedad' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today']], [
+            'fecha_antiguedad.date_format' => 'Fecha de antigüedad no válida.',
+            'fecha_antiguedad.before_or_equal' => 'La fecha de antigüedad no puede ser futura.',
+        ]);
+        $nueva = $data['fecha_antiguedad'] ?? null;
+        $antes = $p->fecha_antiguedad ? substr((string) $p->fecha_antiguedad, 0, 10) : null;
+        if ($nueva === $antes) {
+            return back()->with('status', 'La fecha de antigüedad no ha cambiado.');
+        }
+        DB::table('policias')->where('id', $id)->update(['fecha_antiguedad' => $nueva, 'actualizado_en' => now()]);
+        $txt = fn (?string $f) => $f ? Fechas::corta($f) : 'sin fecha';
+        $num = $p->numero_interno ?: $p->username;
+        DB::table('app_auditoria')->insert(['accion' => 'cambiar_antiguedad', 'actor_id' => $u->id, 'actor_label' => $u->nombre ?: $u->username,
+            'objetivo_id' => $p->id, 'objetivo_label' => "Nº {$num}", 'resumen' => "Antigüedad de Nº {$num}: {$txt($antes)} → {$txt($nueva)}",
+            'detalle' => json_encode(['antes' => $antes, 'despues' => $nueva]), 'canal' => 'app']);
+
+        return back()->with('status', "Antigüedad de Nº {$num} guardada: {$txt($nueva)}.");
+    }
+
     public const TIPOS = ['all' => 'Todos', 'extra' => 'Turno extra (Sa Pobla)', 'municipal' => 'Otro municipio', 'prolongacion' => 'Prolongación', 'especifico' => 'Turno específico'];
 
     /** Detalle de coberturas de un agente (renderCoberturaAgente). */

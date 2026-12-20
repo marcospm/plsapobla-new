@@ -7,7 +7,7 @@
     <div class="d-flex justify-content-between mb-4 page-actions" style="flex-wrap:wrap;gap:0.75rem">
         <div>
             <h1>Mi perfil</h1>
-            <p class="text-muted">Puedes actualizar tu email, tu chat de Telegram, tu fecha de antigüedad y tu contraseña.</p>
+            <p class="text-muted">Puedes actualizar tu email, tu chat de Telegram y tu contraseña, y poner tu fecha de antigüedad (una sola vez).</p>
         </div>
         <a href="{{ route('dashboard') }}" class="btn btn-volver">← Volver</a>
     </div>
@@ -81,16 +81,25 @@
         <h2 style="margin:0 0 1rem;font-size:1.1rem">Fecha de antigüedad @isset($faltan['fecha_antiguedad'])<span class="perfil-falta-etiqueta">Falta</span>@endisset</h2>
         <p class="text-muted">Se usa para el desempate de horas extra. Si las horas y la antigüedad empatan, tiene prioridad quien no está en prácticas.</p>
         <p class="form-help">En prácticas: {{ $user->en_practicas ? 'sí' : 'no' }}. Lo cambia un administrador en la ficha del policía.</p>
-        <form method="POST" action="{{ route('perfil.antiguedad') }}">
-            @csrf
+        @if ($user->fecha_antiguedad)
+            {{-- Ya guardada: el agente no la puede cambiar; la corrige el admin o un responsable del cuadrante. --}}
             <div class="form-group" style="max-width:16rem">
                 <label class="form-label" for="perfil-antiguedad">Fecha</label>
-                <input class="form-control" type="date" id="perfil-antiguedad" name="fecha_antiguedad"
-                       value="{{ old('fecha_antiguedad', $user->fecha_antiguedad ? substr($user->fecha_antiguedad, 0, 10) : '') }}">
+                <input class="form-control" id="perfil-antiguedad" value="{{ date('d/m/Y', strtotime($user->fecha_antiguedad)) }}" readonly>
             </div>
-            <p class="form-help">Actual: {{ $user->fecha_antiguedad ? date('d/m/Y', strtotime($user->fecha_antiguedad)) : 'sin indicar' }}.</p>
-            <button type="submit" class="btn btn-primary">Guardar antigüedad</button>
-        </form>
+            <p class="form-help" id="perfil-antiguedad-bloqueada">Ya está guardada y no la puedes cambiar tú. Si no es correcta, pídele al administrador o a un responsable del cuadrante que la corrija.</p>
+        @else
+            <form method="POST" action="{{ route('perfil.antiguedad') }}">
+                @csrf
+                <div class="form-group" style="max-width:16rem">
+                    <label class="form-label" for="perfil-antiguedad">Fecha</label>
+                    <input class="form-control" type="date" id="perfil-antiguedad" name="fecha_antiguedad" max="{{ \App\Support\Fechas::hoy() }}" required
+                           value="{{ old('fecha_antiguedad') }}">
+                </div>
+                <p class="form-help">Revísala bien antes de guardar: una vez guardada solo la puede cambiar el administrador o un responsable del cuadrante.</p>
+                <button type="submit" class="btn btn-primary" data-confirmar="¿Guardar esta fecha de antigüedad? Después no la podrás cambiar tú: tendrás que pedírselo al administrador o a un responsable del cuadrante.">Guardar antigüedad</button>
+            </form>
+        @endif
     </div></div>
 
     <div class="card mb-4"><div class="card-body">

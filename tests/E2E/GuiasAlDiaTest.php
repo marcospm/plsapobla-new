@@ -23,7 +23,7 @@ class GuiasAlDiaTest extends E2ETestCase
      */
     public const PANTALLAS = [
         'pasos-basicos' => [
-            '/perfil' => ['Email', 'Guardar email', 'Chat ID', 'Guardar chat ID', 'Probar Telegram', 'Fecha de antigüedad', 'Guardar antigüedad', 'Cambiar contraseña'],
+            '/perfil' => ['Email', 'Guardar email', 'Chat ID', 'Guardar chat ID', 'Probar Telegram', 'Fecha de antigüedad', 'Guardar antigüedad', 'una vez guardada solo la puede cambiar el administrador o un responsable del cuadrante', 'Cambiar contraseña'],
         ],
         'cuadrante' => [
             '/inicio' => ['Mi cuadrante', 'Ver cuadrante completo'],

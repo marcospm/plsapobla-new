@@ -85,7 +85,8 @@
 <x-guia-paso numero="5" titulo="Posau la vostra data d'antiguitat i guardau-la" img="b05-antiguedad.jpg" alt="Apartat Fecha de antigüedad">
     <p>Més avall hi ha l'apartat <strong>Fecha de antigüedad</strong>.</p>
     <p>Posau el <strong>mes i l'any</strong> en què vau entrar. El dia no importa: podeu posar <strong>1</strong> (per exemple, 01/01/2026).</p>
-    <p>Toqueu el botó <strong>Guardar antigüedad</strong>.</p>
+    <p>Toqueu el botó <strong>Guardar antigüedad</strong> i confirmau-ho.</p>
+    <p><strong>Revisau-la bé abans de guardar:</strong> només la podeu posar <strong>una vegada</strong>. Després ja no la podreu canviar vosaltres; si està malament, demanau a l'administrador o a un responsable del quadrant que la corregeixi.</p>
 </x-guia-paso>
 
 <div class="guia-caja guia-nota">

@@ -228,6 +228,7 @@ Route::middleware('auth')->group(function () {
     });
     Route::get('/prioridad', [PrioridadController::class, 'index'])->middleware('modulo:prioridadExtra')->name('prioridad.index');
     Route::get('/prioridad/{id}', [PrioridadController::class, 'show'])->whereNumber('id')->middleware('modulo:prioridadExtra')->name('prioridad.show');
+    Route::post('/prioridad/{id}/antiguedad', [PrioridadController::class, 'guardarAntiguedad'])->whereNumber('id')->middleware('modulo:prioridadExtra')->name('prioridad.antiguedad');
 
     // Turnos específicos (horas de especialidad) y especialidades (admin)
     Route::prefix('turnos-especificos')->middleware('modulo:turnosEspecificos')->name('turnos-especificos.')->controller(TurnoEspecificoController::class)->group(function () {
