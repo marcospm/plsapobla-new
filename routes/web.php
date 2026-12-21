@@ -316,6 +316,7 @@ Route::middleware('auth')->group(function () {
     Route::prefix('reportes')->middleware('modulo:reportes')->name('reportes.')->controller(ReporteController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::get('/balance-servicios', 'balance')->name('balance');
+        Route::get('/permisos-ausencias-cambios', 'solicitudes')->name('solicitudes');
         Route::get('/fin-de-semana', fn () => redirect()->route('informes-fds.index'));
         Route::get('/{tipo}', 'ver')->where('tipo', 'turnos-extra|prolongacion|turnos-especificos|policia-tutor')->name('ver');
     });

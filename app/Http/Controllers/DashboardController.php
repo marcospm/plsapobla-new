@@ -91,11 +91,11 @@ class DashboardController extends Controller
         $seccion = fn (string $titulo, array $botones) => ['titulo' => $titulo, 'botones' => array_values(array_filter($botones))];
         $conBotones = fn (array $secciones) => array_values(array_filter($secciones, fn ($s) => $s['botones']));
 
-        // Accesos grandes: lo que se usa casi a diario. No se repiten abajo, en su grupo.
+        // Accesos grandes: lo que se usa casi a diario, los tres en azul para que destaquen. No se repiten abajo, en su grupo.
         $principales = array_values(array_filter([
             $boton('miCuadrante', 'btn-primary'),
-            $boton('cuadrante', 'btn-secondary', 'Ver cuadrante completo'),
-            $boton('cambios'),
+            $boton('cuadrante', 'btn-primary', 'Ver cuadrante completo'),
+            $boton('cambios', 'btn-primary'),
         ]));
 
         $usuario = $conBotones([

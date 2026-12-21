@@ -17,8 +17,8 @@
 
 <h2 class="guia-part">El vostre quadrant</h2>
 
-<x-guia-paso numero="1" titulo="Toqueu «Mi cuadrante»" img="q01-inicio.png" alt="Inici amb els botons Mi cuadrante i Ver cuadrante completo">
-    <p>A dalt de la pantalla d'<strong>Inicio</strong> hi ha <strong>Mi cuadrante</strong> (només els vostres torns) i <strong>Ver cuadrante completo</strong> (tota la plantilla).</p>
+<x-guia-paso numero="1" titulo="Toqueu «Mi cuadrante»" img="q01-inicio.png" alt="Inici amb els botons grossos Mi cuadrante, Ver cuadrante completo i Cambios de turno">
+    <p>A dalt de la pantalla d'<strong>Inicio</strong>, grossos i en blau perquè són els que més s'usen, hi ha <strong>Mi cuadrante</strong> (només els vostres torns), <strong>Ver cuadrante completo</strong> (tota la plantilla) i <strong>Cambios de turno</strong>.</p>
     <p>En entrar a l'app també s'obre directament el vostre quadrant.</p>
 </x-guia-paso>
 
@@ -29,7 +29,7 @@
 </x-guia-paso>
 
 <x-guia-paso numero="3" titulo="Toqueu un dia per apuntar-hi notes" img="q04-notas.png" movil alt="Dia obert de Mi cuadrante amb Mis notas de este día">
-    <p><strong>Toqueu qualsevol dia</strong> del calendari: primer surten, grossos i en blau, els botons més usats: <strong>Pedir cambio de turno</strong>, <strong>Quién trabaja ese día</strong> (obre el quadrant de tota la plantilla en aquell dia) i <strong>Turnos extra de ese día</strong>. Davall, més petits, la resta (AP, vacances, compensació), i després qui treballa aquell dia. Al final, plegat, hi ha <strong>Mis notas de este día</strong> (amb quantes en teniu entre parèntesis): toqueu-lo per obrir-lo i veure, afegir o esborrar notes. Des del mòbil és més ràpid amb el botó <strong>+ Nota</strong> de dalt: obre el dia triat (o avui) amb les notes obertes i el cursor ja posat per escriure.</p>
+    <p><strong>Toqueu qualsevol dia</strong> del calendari: primer surten, grossos i en blau, dos botons: <strong>Pedir cambio de turno</strong> i <strong>Quién trabaja ese día</strong> (obre el quadrant de tota la plantilla en aquell dia). Davall, qui treballa aquell dia. Al final, dins un requadre blau amb la marca ✎ i plegat, hi ha <strong>Mis notas de este día</strong> (amb quantes en teniu entre parèntesis): toqueu-lo per obrir-lo i veure, afegir o esborrar notes. Des del mòbil és més ràpid amb el botó <strong>+ Nota</strong> de dalt: obre el dia triat (o avui) amb les notes obertes i el cursor ja posat per escriure.</p>
     <p>Escriviu-la a <strong>Añadir nota</strong> i toqueu <strong>Guardar nota</strong>. Podeu posar-ne més d'una el mateix dia, i cada una es pot <strong>Editar</strong> o <strong>Borrar</strong>.</p>
     <p>Si marcau <strong>Recordármelo</strong>, triau quants dies abans (<strong>Días antes</strong>, 0 = el mateix dia) i a quina hora (<strong>A las</strong>). A partir d'aquell moment us surt un avís a dalt de <strong>Mi cuadrante</strong> amb la nota, fins que toqueu <strong>Entendido</strong>.</p>
     <p>Els dies amb notes duen la marca <strong>✎</strong> al calendari. Les notes són vostres: no les veu ningú més.</p>

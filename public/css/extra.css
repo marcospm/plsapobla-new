@@ -3725,9 +3725,8 @@ a.nav-user-link:focus {
 .inicio-principales-1 { grid-template-columns: 1fr; }
 .inicio-principales-2 { grid-template-columns: repeat(2, 1fr); }
 .inicio-principales-3 { grid-template-columns: repeat(3, 1fr); }
-.inicio-principales .inicio-principal { display: flex; align-items: center; justify-content: center; text-align: center; min-height: 4.25rem; padding: .75rem 1rem; font-size: 1.05rem; font-weight: 700; border-radius: 10px; }
-.inicio-principales .btn-secondary { background: #fff; color: var(--color-primary); box-shadow: inset 0 0 0 1px #cbd5e1; }
-.inicio-principales .btn-secondary:hover { background: #eff6ff; box-shadow: inset 0 0 0 1px #93c5fd; }
+.inicio-principales .inicio-principal { display: flex; align-items: center; justify-content: center; text-align: center; min-height: 5rem; padding: .85rem 1rem; font-size: 1.15rem; font-weight: 800; border-radius: 12px; color: #fff; background: linear-gradient(180deg, #2563eb 0%, var(--color-primary) 100%); box-shadow: 0 4px 12px rgba(26, 68, 128, .35); transition: transform .1s, box-shadow .1s; }
+.inicio-principales .inicio-principal:hover { color: #fff; background: linear-gradient(180deg, #1d4ed8 0%, #12325f 100%); box-shadow: 0 6px 16px rgba(26, 68, 128, .45); transform: translateY(-1px); }
 
 .inicio-bloque { margin-bottom: 1.25rem; padding: 1rem 1.1rem; background: #fff; border: 1px solid var(--color-border); border-radius: 10px; }
 .inicio-bloque-oficial { background: #f8fbff; border-color: #bfdbfe; }

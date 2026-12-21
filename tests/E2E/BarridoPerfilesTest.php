@@ -30,7 +30,7 @@ class BarridoPerfilesTest extends E2ETestCase
 
     /** Páginas de gestión que un agente raso nunca puede abrir. */
     private const SOLO_GESTION = ['/cuadrantes', '/cuadrantes/ajuste', '/policias', '/policias/nuevo', '/policias/grupos', '/auditoria', '/configuraciones',
-        '/configuracion-web', '/turnos-extra/reparto', '/vacaciones/planificacion', '/hojas-servicio/planificar', '/prolongacion/asignar', '/turnos-especificos/asignar'];
+        '/configuracion-web', '/turnos-extra/reparto', '/vacaciones/planificacion', '/hojas-servicio/planificar', '/prolongacion/asignar', '/turnos-especificos/asignar', '/reportes/permisos-ausencias-cambios'];
 
     /** Acciones que no se barren: cambian quién ha iniciado sesión o son entradas externas. */
     private const SIN_BARRER = ['login', 'login/verificar', 'logout', 'policias/{id}/impersonar', 'impersonacion/salir', 'telegram/webhook',
@@ -136,7 +136,7 @@ class BarridoPerfilesTest extends E2ETestCase
             '/ordenes-servicio', "/ordenes-servicio/{$i['orden']}/pdf", '/sugerencias', "/sugerencias/{$i['sugerencia']}",
             '/vestuario', '/vestuario/nueva', "/vestuario/{$i['vestuario']}", '/armamento', '/armamento/nueva', "/armamento/{$i['armamento']}",
             '/prioridad', '/prioridad?formato=csv', "/prioridad/{$pid}", '/prioridad/7', '/reportes', '/reportes/balance-servicios', '/reportes/balance-servicios?formato=csv',
-            '/reportes/turnos-extra', '/reportes/turnos-extra?formato=csv', '/reportes/prolongacion', '/reportes/turnos-especificos', '/reportes/policia-tutor', '/reportes/fin-de-semana',
+            '/reportes/turnos-extra', '/reportes/turnos-extra?formato=csv', '/reportes/prolongacion', '/reportes/turnos-especificos', '/reportes/policia-tutor', '/reportes/fin-de-semana', '/reportes/permisos-ausencias-cambios', '/reportes/permisos-ausencias-cambios?formato=csv',
             '/especialidades', '/mapa', '/mapa/nuevo', '/mapa/tipos',
             '/cuadrantes', '/cuadrantes/ajuste', "/cuadrantes/ajuste?policia=7&fecha={$f}", "/cuadrantes/ajuste?policia=15&fecha={$this->dia(5)}", "/cuadrantes/ajuste/historial?policia=7&fecha={$f}",
             '/policias', '/policias/nuevo', '/policias/grupos', '/policias/7', '/policias/15', '/auditoria', '/auditoria?agente=7', '/auditoria?formato=csv', '/configuraciones', '/configuracion-web',

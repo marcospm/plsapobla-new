@@ -93,7 +93,7 @@ class FlujosTest extends E2ETestCase
         $this->get('/vista?mes='.$this->mes(30))->assertOk();
 
         // Mi cuadrante: cada día se puede tocar y los accesos directos llevan la fecha puesta.
-        $this->puedeVer(3, '/cuadrante?mine=1&mes='.$this->mes(30))->assertSee('data-fecha="'.$this->mes(30).'-01"', false)->assertSee('Pedir AP');
+        $this->puedeVer(3, '/cuadrante?mine=1&mes='.$this->mes(30))->assertSee('data-fecha="'.$this->mes(30).'-01"', false)->assertSee('Pedir cambio de turno')->assertSee('Quién trabaja ese día')->assertDontSee('Pedir AP');
         // También un día libre se puede tocar, y el detalle dice qué compañeros trabajan (sin contarse uno mismo).
         $libre3 = $this->diaLibre(3, $this->dia(30));
         [$trabajo3, $turno3] = $this->diaTrabajo(3, $libre3);

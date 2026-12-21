@@ -89,13 +89,8 @@
             </div>
             <div id="mi-dia-acciones">
                 <div class="mi-dia-acciones-principales">
-                    @foreach (array_filter($accionesDia, fn ($a) => $a['destacado']) as $a)
+                    @foreach ($accionesDia as $a)
                         <a class="btn btn-primary mi-dia-accion-principal" data-url="{{ $a['url'] }}" data-futuro="{{ $a['futuro'] ? 1 : 0 }}" href="#">{{ $a['label'] }}</a>
-                    @endforeach
-                </div>
-                <div class="mi-dia-acciones-otras">
-                    @foreach (array_filter($accionesDia, fn ($a) => ! $a['destacado']) as $a)
-                        <a class="btn btn-sm btn-secondary mi-dia-accion-otra" data-url="{{ $a['url'] }}" data-futuro="{{ $a['futuro'] ? 1 : 0 }}" href="#">{{ $a['label'] }}</a>
                     @endforeach
                 </div>
             </div>
@@ -107,7 +102,7 @@
             </div>
             {{-- Las notas van al final y plegadas: se abren para añadir, editar o borrar. --}}
             <details class="mi-dia-notas" id="mi-dia-notas">
-                <summary><span class="mi-dia-trabajan-titulo">Mis notas de este día</span> <span class="mi-dia-notas-cuenta" id="mi-dia-notas-cuenta"></span></summary>
+                <summary><span class="mi-dia-notas-icono" aria-hidden="true">✎</span> <span class="mi-dia-trabajan-titulo">Mis notas de este día</span> <span class="mi-dia-notas-cuenta" id="mi-dia-notas-cuenta"></span></summary>
                 <p class="form-help" style="margin-top:0">Solo las ves tú. Los días con notas llevan la marca ✎ en el calendario.</p>
                 <ul class="mi-dia-notas-lista" id="mi-dia-notas-lista"></ul>
                 <form method="POST" action="{{ route('notas-dia.store') }}" id="mi-dia-nota-form">

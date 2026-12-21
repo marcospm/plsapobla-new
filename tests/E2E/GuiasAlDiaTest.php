@@ -26,8 +26,8 @@ class GuiasAlDiaTest extends E2ETestCase
             '/perfil' => ['Email', 'Guardar email', 'Chat ID', 'Guardar chat ID', 'Probar Telegram', 'Fecha de antigüedad', 'Guardar antigüedad', 'una vez guardada solo la puede cambiar el administrador o un responsable del cuadrante', 'Cambiar contraseña'],
         ],
         'cuadrante' => [
-            '/inicio' => ['Mi cuadrante', 'Ver cuadrante completo'],
-            '/cuadrante?mine=1' => ['Mi cuadrante', 'Plantilla', 'PDF', 'Ver leyenda', 'Pasa el ratón o toca un color para ver qué significa.', 'Puedes elegir tus propios colores', 'Pedir cambio de turno', 'Quién trabaja ese día', 'Turnos extra de ese día', 'Mis notas de este día', '+ Nota', 'Recordármelo', 'Días antes', 'A las', 'Añadir nota', 'Guardar nota', 'Editar', 'Borrar', 'Compartir', 'Generar link'],
+            '/inicio' => ['Mi cuadrante', 'Ver cuadrante completo', 'Cambios de turno'],
+            '/cuadrante?mine=1' => ['Mi cuadrante', 'Plantilla', 'PDF', 'Ver leyenda', 'Pasa el ratón o toca un color para ver qué significa.', 'Puedes elegir tus propios colores', 'Pedir cambio de turno', 'Quién trabaja ese día', 'Mis notas de este día', '+ Nota', 'Recordármelo', 'Días antes', 'A las', 'Añadir nota', 'Guardar nota', 'Editar', 'Borrar', 'Compartir', 'Generar link'],
             '/cuadrante' => ['Cuadrante mensual', 'Descargar PDF', 'Pasa el ratón o toca un color para ver qué significa.', 'Puedes elegir tus propios colores', 'Toca un día para ver solo esa columna', 'Día 06–18', 'Tarde 18–06', 'Libre de ciclo', 'Vacaciones', 'Asuntos propios', 'Compensación', 'Baja'],
         ],
         'cambio-de-turno' => [
