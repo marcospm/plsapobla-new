@@ -43,6 +43,38 @@ class PermisosTest extends E2ETestCase
             ->firstWhere('policiaId', $pid)['celdas'][(int) substr($f, 8, 2)]['clase'];
     }
 
+    public function test_la_lista_y_el_reporte_se_filtran_por_tipo_de_permiso(): void
+    {
+        [$f1] = $this->diaTrabajo(self::AGENTE, $this->dia(85));
+        [$f2] = $this->diaTrabajo(self::AGENTE, $this->dia(95));
+        $medico = $this->tipo('Consulta médica');
+        $formacion = $this->tipo('Formación');
+        $this->ok(self::AGENTE, '/permisos', ['tipo_permiso_id' => $medico, 'fecha_inicio' => $f1, 'fecha_fin' => $f1, 'motivo' => 'Filtro médico']);
+        $this->ok(self::AGENTE, '/permisos', ['tipo_permiso_id' => $formacion, 'fecha_inicio' => $f2, 'fecha_fin' => $f2, 'motivo' => 'Filtro curso']);
+        $idMedico = (int) DB::table('app_solicitudes_permiso')->where('motivo', 'Filtro médico')->value('id');
+        $idCurso = (int) DB::table('app_solicitudes_permiso')->where('motivo', 'Filtro curso')->value('id');
+
+        // El agente, en su lista; el admin, viendo todos (el suyo puede salir arriba, en «espera tu aprobación»).
+        foreach ([self::AGENTE, 1] as $quien) {
+            $this->puedeVer($quien, '/permisos')->assertSee('id="flt-tipo"', false)->assertSee("/permisos/{$idMedico}\"", false)->assertSee("/permisos/{$idCurso}\"", false);
+            $this->puedeVer($quien, "/permisos?tipo={$medico}")->assertSee("/permisos/{$idMedico}\"", false)->assertDontSee("/permisos/{$idCurso}\"", false);
+            $this->puedeVer($quien, "/permisos?tipo={$formacion}")->assertSee("/permisos/{$idCurso}\"", false)->assertDontSee("/permisos/{$idMedico}\"", false);
+        }
+
+        // Reporte: por defecto, todos los tipos de permiso marcados; se puede dejar solo alguno.
+        $url = '/reportes/permisos-ausencias-cambios?tipos[]=permisos';
+        $todos = (string) $this->puedeVer(1, $url)->getContent();
+        $this->assertStringContainsString('value="permisos-'.$idMedico.'"', $todos);
+        $this->assertStringContainsString('value="permisos-'.$idCurso.'"', $todos);
+        $this->assertSame(DB::table('app_tipos_permiso')->count(), preg_match_all('/name="ptipos\[\]" value="\d+"/', $todos));
+        $this->assertSame(DB::table('app_tipos_permiso')->count(), preg_match_all('/name="ptipos\[\]" value="\d+" checked/', $todos));
+
+        $soloMedico = (string) $this->puedeVer(1, $url."&ptipos[]={$medico}")->getContent();
+        $this->assertStringContainsString('value="permisos-'.$idMedico.'"', $soloMedico);
+        $this->assertStringNotContainsString('value="permisos-'.$idCurso.'"', $soloMedico);
+        $this->assertSame(1, preg_match_all('/name="ptipos\[\]" value="\d+" checked/', $soloMedico));
+    }
+
     public function test_el_agente_lo_pide_con_documento_o_explicando_por_que_no_lo_tiene(): void
     {
         [$f] = $this->diaTrabajo(self::AGENTE, $this->dia(15));

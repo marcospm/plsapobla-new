@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Policia;
 use App\Services\ReporteService;
 use App\Services\ReporteSolicitudesService;
+use App\Services\TipoPermisoService;
 use App\Support\Csv;
 use App\Support\Fechas;
 use Illuminate\Http\Request;
@@ -64,8 +65,13 @@ class ReporteController extends Controller
         $estado = isset(ReporteSolicitudesService::ESTADOS[$request->query('estado')]) ? $request->query('estado') : null;
         $desde = self::fecha($request->query('desde'));
         $hasta = self::fecha($request->query('hasta'));
-        $filtros = array_filter(['tipos' => $tipos === $todos ? null : $tipos, 'agente' => $agente, 'estado' => $estado, 'desde' => $desde, 'hasta' => $hasta]);
-        $lineas = $svc->lineas($tipos, $agente, $estado, $desde, $hasta);
+        // De los permisos, qué tipos (por defecto todos; si se marcan todos, es como no filtrar).
+        $tiposPermiso = TipoPermisoService::nombres();
+        $todosPermiso = array_map('intval', array_keys($tiposPermiso));
+        $permisoElegidos = array_values(array_intersect($todosPermiso, array_map('intval', (array) $request->query('ptipos', $todosPermiso)))) ?: $todosPermiso;
+        $filtroPermiso = in_array('permisos', $tipos, true) && count($permisoElegidos) < count($todosPermiso) ? $permisoElegidos : null;
+        $filtros = array_filter(['tipos' => $tipos === $todos ? null : $tipos, 'ptipos' => $filtroPermiso, 'agente' => $agente, 'estado' => $estado, 'desde' => $desde, 'hasta' => $hasta]);
+        $lineas = $svc->lineas($tipos, $agente, $estado, $desde, $hasta, $filtroPermiso);
         $nums = Policia::pluck('numero_interno', 'id');
 
         if ($request->query('formato') === 'csv') {
@@ -87,7 +93,8 @@ class ReporteController extends Controller
             ->get(['id', 'numero_interno', 'nombre', 'username'])->sortBy(fn ($p) => [(int) $p->numero_interno, (string) $p->numero_interno])->values();
 
         return view('reportes.solicitudes', ['lineas' => $lineas, 'resumen' => $resumen, 'sel' => $sel, 'tipos' => $tipos, 'agente' => $agente,
-            'estado' => $estado, 'desde' => $desde, 'hasta' => $hasta, 'filtros' => $filtros, 'nums' => $nums, 'agentes' => $agentes]);
+            'estado' => $estado, 'desde' => $desde, 'hasta' => $hasta, 'filtros' => $filtros, 'nums' => $nums, 'agentes' => $agentes,
+            'tiposPermiso' => $tiposPermiso, 'permisoElegidos' => $permisoElegidos]);
     }
 
     public function balance(Request $request)

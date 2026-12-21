@@ -28,7 +28,7 @@
 <x-guia-paso numero="2" titulo="Canviau de mes" img="q02-mio.png" movil alt="Mi cuadrante en forma de calendari">
     <p>Surt com un calendari: cada dia, la lletra del vostre torn. Avui està remarcat.</p>
     <p>Amb les fletxes <strong>←</strong> i <strong>→</strong>, o triant el mes a la llista, canviau de mes. Al mòbil també podeu lliscar el calendari cap a l'esquerra (mes següent) o cap a la dreta (mes anterior).</p>
-    <p>Amb <strong>PDF</strong> el descarregau per imprimir-lo o guardar-lo, i amb <strong>Plantilla</strong> veieu el de tota la plantilla.</p>
+    <p>A <strong>Más ▾</strong>, amb <strong>Descargar PDF</strong> el descarregau per imprimir-lo o guardar-lo, i amb <strong>Plantilla</strong> veieu el de tota la plantilla.</p>
 </x-guia-paso>
 
 <x-guia-paso numero="3" titulo="Toqueu un dia per apuntar-hi notes" img="q04-notas.png" movil alt="Dia obert de Mi cuadrante amb Mis notas de este día">
@@ -39,7 +39,7 @@
 </x-guia-paso>
 
 <x-guia-paso numero="4" titulo="Compartiu-lo amb la família" img="q05-compartir.png" movil alt="Requadre Compartir mi cuadrante amb el link i el PIN">
-    <p>Toqueu <strong>Compartir</strong>, posau un PIN de 4 a 8 xifres i toqueu <strong>Generar link</strong>.</p>
+    <p>Toqueu <strong>Más ▾</strong> → <strong>Compartir</strong>, posau un PIN de 4 a 8 xifres i toqueu <strong>Generar link</strong>.</p>
     <p>Amb <strong>Copiar link</strong> el podeu enviar per WhatsApp a qui vulgueu (parella, pares…). Enviau-li també el PIN: el demana la primera vegada que l'obre.</p>
     <p>Qui el tengui veu el vostre calendari de cada mes, només per consultar: sense les vostres notes ni dades dels companys.</p>
     <p>Quan vulgueu, el tornau a obrir amb <strong>Compartir</strong>: amb <strong>Cambiar PIN</strong> el canviau (s'haurà de tornar a posar) i amb <strong>Borrar link</strong> ja no el pot obrir ningú.</p>
@@ -49,7 +49,7 @@
 
 @if (\App\Services\CalendarioExternoService::activo())
 <x-guia-paso numero="5" titulo="Vegeu-hi el vostre calendari de Google o d'Apple">
-    <p>Si voleu, toqueu <strong>Mis calendarios</strong> per veure al vostre quadrant els esdeveniments del vostre Google Calendar o del calendari d'Apple. Només els veis vosaltres, i es canvien a Google o a l'iPhone.</p>
+    <p>Si voleu, toqueu <strong>Más ▾</strong> → <strong>Mis calendarios</strong> per veure al vostre quadrant els esdeveniments del vostre Google Calendar o del calendari d'Apple. Només els veis vosaltres, i es canvien a Google o a l'iPhone.</p>
     <p><strong>Google Calendar:</strong> a l'ordinador, a calendar.google.com, roda ⚙️ → Configuració → el vostre calendari → Integra el calendari, i copiau l'<strong>adreça secreta en format iCal</strong> (acaba en <code>basic.ics</code>).</p>
     <p><strong>Calendari d'Apple:</strong> a l'iPhone, Calendari → Calendaris → la ⓘ del calendari → activau <strong>Calendari públic</strong> i copiau l'enllaç (comença per <code>webcal://</code>).</p>
     <p>Aferrau l'enllaç a <strong>Enlace del calendario</strong> i toqueu <strong>Conectar</strong>. Els dies amb esdeveniments duen la marca <strong>C</strong>; en tocar el dia, surten a <strong>De tus calendarios</strong>. S'actualitzen tots sols cada mitja hora, o amb <strong>Actualizar ahora</strong>. Amb <strong>Desconectar</strong> deixen de sortir.</p>

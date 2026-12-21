@@ -19,13 +19,30 @@
 
     <div class="card mb-4 no-print"><div class="card-body">
         <form method="GET" class="d-flex gap-2" style="flex-wrap:wrap;align-items:flex-end">
-            <fieldset class="form-group" style="margin:0;border:0;padding:0;flex-basis:100%">
-                <legend class="form-label" style="font-size:inherit;margin-bottom:.25rem">Qué incluir</legend>
-                <div class="d-flex gap-2" style="flex-wrap:wrap">
+            <fieldset class="rep-incluir">
+                <legend class="form-label">Qué incluir</legend>
+                <div class="rep-chips">
                     @foreach ($S::TIPOS as $k => [$label])
-                        <label style="display:inline-flex;align-items:center;gap:.35rem;margin-right:.5rem"><input type="checkbox" name="tipos[]" value="{{ $k }}" @checked(in_array($k, $tipos, true))> {{ $label }}</label>
+                        <label class="rep-chip"><input type="checkbox" name="tipos[]" value="{{ $k }}" @checked(in_array($k, $tipos, true)) @if ($k === 'permisos') id="rep-tipo-permisos" @endif><span>{{ $label }}</span></label>
                     @endforeach
                 </div>
+                {{-- De los permisos, qué tipos: por defecto todos; se dejan solo los que se quieran. --}}
+                @if ($tiposPermiso)
+                    <div class="rep-subtipos" id="rep-subtipos" @unless (in_array('permisos', $tipos, true)) hidden @endunless>
+                        <div class="rep-subtipos-cabecera">
+                            <span class="form-label" style="margin:0">Tipos de permiso</span>
+                            <span class="d-flex gap-2">
+                                <button type="button" class="btn btn-sm btn-secondary" data-rep-subtipos="1">Todos</button>
+                                <button type="button" class="btn btn-sm btn-secondary" data-rep-subtipos="0">Ninguno</button>
+                            </span>
+                        </div>
+                        <div class="rep-chips">
+                            @foreach ($tiposPermiso as $id => $nombre)
+                                <label class="rep-chip rep-chip-sub"><input type="checkbox" name="ptipos[]" value="{{ $id }}" @checked(in_array((int) $id, $permisoElegidos, true))><span>{{ $nombre }}</span></label>
+                            @endforeach
+                        </div>
+                    </div>
+                @endif
             </fieldset>
             <div class="form-group" style="margin:0"><label for="r-agente">Agente</label>
                 <select id="r-agente" class="form-control" name="agente">
@@ -62,6 +79,7 @@
                     {{ $resumen['lineas'] }} línea(s) · {{ count($resumen['agentes']) }} agente(s) ·
                     {{ collect($resumen['porTipo'])->map(fn ($n, $t) => "{$t}: {$n}")->implode(' · ') }} ·
                     <b>{{ $resumen['dias'] }} día(s)</b> de AP, vacaciones, compensación, bajas y permisos
+                    @if (! empty($filtros['ptipos'])) · Permisos: {{ collect($filtros['ptipos'])->map(fn ($id) => $tiposPermiso[$id] ?? $id)->implode(', ') }}@endif
                     @if ($agente) · Nº {{ $nums[$agente] ?? $agente }}@endif
                     @if ($estado) · {{ $S::ESTADOS[$estado] }}@endif
                     @if ($desde || $hasta) · {{ $desde ? $F::corta($desde) : '…' }} → {{ $hasta ? $F::corta($hasta) : '…' }}@endif
@@ -118,3 +136,24 @@
     </form>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+// Tipos de permiso: salen al marcar «Permiso»; «Todos» y «Ninguno» los marcan o desmarcan de golpe.
+(function () {
+    var permisos = document.getElementById('rep-tipo-permisos'), caja = document.getElementById('rep-subtipos');
+    if (!permisos || !caja) return;
+    permisos.addEventListener('change', function () { caja.hidden = !permisos.checked; });
+    // Sin ningún tipo de permiso marcado, es que no se quieren permisos.
+    permisos.form.addEventListener('submit', function () {
+        if (!caja.querySelector('input[name="ptipos[]"]:checked')) { permisos.checked = false; }
+    });
+    caja.querySelectorAll('[data-rep-subtipos]').forEach(function (b) {
+        b.addEventListener('click', function () {
+            var marcar = b.getAttribute('data-rep-subtipos') === '1';
+            caja.querySelectorAll('input[name="ptipos[]"]').forEach(function (c) { c.checked = marcar; });
+        });
+    });
+})();
+</script>
+@endpush

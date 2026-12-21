@@ -27,7 +27,7 @@ class GuiasAlDiaTest extends E2ETestCase
         ],
         'cuadrante' => [
             '/inicio' => ['Mi cuadrante', 'Ver cuadrante completo', 'Cambios de turno'],
-            '/cuadrante?mine=1' => ['Mi cuadrante', 'Plantilla', 'PDF', 'Ver leyenda', 'Pasa el ratón o toca un color para ver qué significa.', 'Puedes elegir tus propios colores', 'Pedir cambio de turno', 'Quién trabaja ese día', 'Mis notas de este día', '+ Nota', 'Recordármelo', 'Días antes', 'A las', 'Añadir nota', 'Guardar nota', 'Editar', 'Borrar', 'Compartir', 'Generar link'],
+            '/cuadrante?mine=1' => ['Mi cuadrante', 'Plantilla', 'Más ▾', 'Descargar PDF', 'Ver leyenda', 'Pasa el ratón o toca un color para ver qué significa.', 'Puedes elegir tus propios colores', 'Pedir cambio de turno', 'Quién trabaja ese día', 'Mis notas de este día', '+ Nota', 'Recordármelo', 'Días antes', 'A las', 'Añadir nota', 'Guardar nota', 'Editar', 'Borrar', 'Compartir', 'Generar link'],
             '/cuadrante' => ['Cuadrante mensual', 'Descargar PDF', 'Pasa el ratón o toca un color para ver qué significa.', 'Puedes elegir tus propios colores', 'Toca un día para ver solo esa columna', 'Día 06–18', 'Tarde 18–06', 'Libre de ciclo', 'Vacaciones', 'Asuntos propios', 'Compensación', 'Baja', 'Permiso'],
         ],
         'cambio-de-turno' => [
@@ -52,7 +52,7 @@ class GuiasAlDiaTest extends E2ETestCase
         ],
         'permisos' => [
             '/inicio' => ['Permisos y cambios', 'Permisos'],
-            '/permisos' => ['Pedir permiso'],
+            '/permisos' => ['Pedir permiso', 'Tipo'],
             '/permisos/nueva' => ['Tipo de permiso', 'Fecha de inicio', 'Fecha de fin', 'Documento que justifica el permiso', 'Si no tienes documento, explica por qué', 'Enviar'],
         ],
         'compensacion' => [
@@ -129,8 +129,9 @@ class GuiasAlDiaTest extends E2ETestCase
             '/prolongacion/asignar' => ['Agente', 'Cuenta para horas extra'],
         ],
         'permisos' => [
-            '/permisos' => ['Pedir permiso', 'Tipos de permiso'],
+            '/permisos' => ['Pedir permiso', 'Tipos de permiso', 'Tipo'],
             '/permisos/tipos' => ['Tipos de permiso', 'Añadir tipo', 'Guardar nombre', 'Eliminar'],
+            '/reportes/permisos-ausencias-cambios' => ['Permisos, ausencias y cambios', 'Permiso', 'Tipos de permiso', 'Ninguno'],
             '/permisos/nueva' => ['Agente'],
             '/cuadrantes/ajuste' => ['Ajustar días a mano', 'Permiso', 'Tipo de permiso'],
         ],

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Policia;
 use App\Services\AusenciaService;
+use App\Services\TipoPermisoService;
 use App\Support\Ausencias;
 use App\Support\CuadranteMensual;
 use App\Support\Deshacer;
@@ -74,6 +75,8 @@ abstract class AusenciaController extends Controller
             'desde' => (string) $request->query('desde', ''),
             'hasta' => (string) $request->query('hasta', ''),
             'texto' => trim((string) $request->query('texto', '')),
+            // Permisos: filtrar por tipo de permiso.
+            'tipo' => ! empty($cfg['permiso']) && ctype_digit((string) $request->query('tipo', '')) ? (string) $request->query('tipo') : '',
         ];
         $fecha = fn ($v) => preg_match('/^\d{4}-\d{2}-\d{2}$/', $v);
 
@@ -89,6 +92,7 @@ abstract class AusenciaController extends Controller
                 ->where('p.numero_interno', 'like', '%'.$q['texto'].'%')
                 ->orWhere('p.nombre', 'like', '%'.$q['texto'].'%')
                 ->when($this->tieneMotivo(), fn ($w) => $w->orWhere('s.motivo', 'like', '%'.$q['texto'].'%'))))
+            ->when($q['tipo'] !== '', fn ($w) => $w->where('s.tipo_permiso_id', (int) $q['tipo']))
             ->orderByDesc('s.id');
 
         // Arriba, lo que espera tu aprobación (sin el paso del compañero de un cambio de turno).
@@ -104,6 +108,7 @@ abstract class AusenciaController extends Controller
 
         return view('ausencias.index', [
             'lista' => $lista, 'pendientes' => $pendientes, 'q' => $q, 'cfg' => $cfg, 'resumen' => $this->resumen($user),
+            'tiposFiltro' => ! empty($cfg['permiso']) ? TipoPermisoService::nombres() : null,
         ]);
     }
 

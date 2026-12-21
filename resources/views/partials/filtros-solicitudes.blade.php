@@ -17,6 +17,15 @@
             <label class="form-label" for="flt-hasta">Hasta</label>
             <input class="form-control" type="date" id="flt-hasta" name="hasta" value="{{ $q['hasta'] }}" onchange="this.form.submit()">
         </div>
+        @isset($tiposFiltro)
+            <div class="balance-toolbar-field">
+                <label class="form-label" for="flt-tipo">Tipo</label>
+                <select class="form-control" id="flt-tipo" name="tipo" onchange="this.form.submit()">
+                    <option value="" @selected(($q['tipo'] ?? '') === '')>Todos</option>
+                    @foreach ($tiposFiltro as $id => $nombre)<option value="{{ $id }}" @selected((string) ($q['tipo'] ?? '') === (string) $id)>{{ $nombre }}</option>@endforeach
+                </select>
+            </div>
+        @endisset
         @isset($agentesFiltro)
             <div class="balance-toolbar-field">
                 <label class="form-label" for="flt-agente">Agente</label>

@@ -49,9 +49,10 @@ class ReporteSolicitudesService
      * Líneas que cumplen los filtros, de la más reciente a la más antigua.
      *
      * @param  list<string>  $tipos
+     * @param  list<int>|null  $tiposPermiso  de los permisos, solo estos tipos (null = todos)
      * @return list<array{id: string, tipo: string, tipoLabel: string, fecha: string, orden: string, detalle: string, estado: string, estadoLabel: string, dias: ?int, agentes: list<int>}>
      */
-    public function lineas(array $tipos, ?int $agente, ?string $estado, ?string $desde, ?string $hasta): array
+    public function lineas(array $tipos, ?int $agente, ?string $estado, ?string $desde, ?string $hasta, ?array $tiposPermiso = null): array
     {
         if ($desde && $hasta && $hasta < $desde) {
             return [];
@@ -62,6 +63,9 @@ class ReporteSolicitudesService
             $q = DB::table(self::TIPOS[$tipo][1])->orderByDesc('id');
             if ($estado) {
                 $estado === 'pendiente' ? $q->where('estado', 'like', 'pendiente%') : $q->where('estado', $estado);
+            }
+            if ($tipo === 'permisos' && $tiposPermiso !== null) {
+                $q->whereIn('tipo_permiso_id', $tiposPermiso);
             }
             $lineas = match ($tipo) {
                 'ap', 'compensacion' => $this->deUnDia($q, $tipo, $agente, $desde, $hasta),

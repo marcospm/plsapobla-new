@@ -43,6 +43,7 @@
 
 <x-guia-paso numero="4" titulo="Queda pendent: el podeu corregir" img="g04-pendiente.png" movil alt="Permís pendent amb el document adjunt">
     <p>Mentre està pendent podeu tocar <strong>Editar</strong> per canviar el tipus, les dates o el document, o <strong>Retirar solicitud</strong> per retirar-lo.</p>
+    <p>A la llista de <strong>Permisos</strong>, amb <strong>Tipo</strong> podeu veure només els d'un tipus (per exemple, <strong>Consulta médica</strong>).</p>
 </x-guia-paso>
 
 <x-guia-paso numero="5" titulo="El responsable l'aprova o el denega">
@@ -64,7 +65,8 @@
         <li>Al formulari podeu triar un altre <strong>Agent</strong> i demanar-lo en nom seu: el document no és obligatori, queda <strong>aprovat i aplicat</strong> en guardar-ho i li arriba un avís.</li>
         <li>També el podeu posar des del <strong>quadrant general</strong> (<strong>Ajustar días a mano</strong>, opció <strong>Permiso</strong>, triant el tipus): és el mateix que registrar-lo en nom seu, sense document.</li>
         <li>Els dies de permís compten per a la dotació mínima com qualsevol absència, però no impedeixen aprovar-lo.</li>
-        <li>Els permisos surten a l'informe <strong>Permisos, ausencias y cambios</strong>, que es pot imprimir.</li>
+        <li>A la llista de <strong>Permisos</strong> veis els de tothom i amb <strong>Tipo</strong> els podeu filtrar per tipus.</li>
+        <li>Els permisos surten a l'informe <strong>Permisos, ausencias y cambios</strong>, que es pot imprimir. Si hi marcau <strong>Permiso</strong>, a <strong>Tipos de permiso</strong> surten tots els tipus marcats: desmarcau els que no vulgueu (o <strong>Ninguno</strong> i triau-ne només un).</li>
     </ul>
 </div>
 @endsection

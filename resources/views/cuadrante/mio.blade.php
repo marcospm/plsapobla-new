@@ -17,12 +17,18 @@
         </div>
         <div class="cuadrante-mensual-actions d-flex gap-2 no-print">
             <a href="{{ route('cuadrante', ['mes' => $vista['mes']]) }}" class="btn btn-primary" title="Ver el cuadrante de toda la plantilla">Plantilla</a>
-            <button type="button" class="btn btn-secondary" id="cuad-pdf" data-orientacion="portrait" data-archivo="Cuadrante {{ $user->etiqueta() }} {{ $vista['mes'] }}.pdf" title="Descargar este mes en PDF">PDF</button>
             <button type="button" class="btn btn-secondary" id="mi-nota-btn" title="Apuntar una nota en un día de tu cuadrante">+ Nota</button>
-            <button type="button" class="btn btn-secondary" id="mi-compartir-btn" aria-controls="mi-compartir" aria-expanded="{{ $abrirCompartir ? 'true' : 'false' }}" title="{{ $enlace ? 'Ver, cambiar el PIN o borrar el link para compartir' : 'Generar un link con PIN para compartir tu cuadrante' }}">Compartir</button>
-            @if ($complementoGoogle)
-                <button type="button" class="btn btn-secondary" id="mi-google-btn" aria-controls="mi-google" aria-expanded="{{ $abrirGoogle ? 'true' : 'false' }}" title="Ver en tu cuadrante los eventos de tu calendario de Google o de Apple">Mis calendarios</button>
-            @endif
+            {{-- Lo que se usa menos va en «Más», para que en el móvil quepa todo en una línea. --}}
+            <details class="mi-mas" id="mi-mas">
+                <summary class="btn btn-secondary" aria-label="Más opciones">Más ▾</summary>
+                <div class="mi-mas-menu" role="menu">
+                    <button type="button" class="mi-mas-opcion" role="menuitem" id="cuad-pdf" data-orientacion="portrait" data-archivo="Cuadrante {{ $user->etiqueta() }} {{ $vista['mes'] }}.pdf" title="Descargar este mes en PDF">Descargar PDF</button>
+                    <button type="button" class="mi-mas-opcion" role="menuitem" id="mi-compartir-btn" aria-controls="mi-compartir" aria-expanded="{{ $abrirCompartir ? 'true' : 'false' }}" title="{{ $enlace ? 'Ver, cambiar el PIN o borrar el link para compartir' : 'Generar un link con PIN para compartir tu cuadrante' }}">Compartir</button>
+                    @if ($complementoGoogle)
+                        <button type="button" class="mi-mas-opcion" role="menuitem" id="mi-google-btn" aria-controls="mi-google" aria-expanded="{{ $abrirGoogle ? 'true' : 'false' }}" title="Ver en tu cuadrante los eventos de tu calendario de Google o de Apple">Mis calendarios</button>
+                    @endif
+                </div>
+            </details>
         </div>
     </div>
 
@@ -246,6 +252,15 @@
             navigator.share({ title: 'Mi cuadrante', text: 'Mi cuadrante de turnos (te pedirá el PIN):', url: url.value }).catch(function () {});
         });
     }
+})();
+
+// «Más»: se cierra al elegir una opción, al tocar fuera o con Esc.
+(function () {
+    var mas = document.getElementById('mi-mas');
+    if (!mas) return;
+    mas.querySelectorAll('.mi-mas-opcion').forEach(function (b) { b.addEventListener('click', function () { mas.open = false; }); });
+    document.addEventListener('click', function (e) { if (mas.open && !mas.contains(e.target)) { mas.open = false; } });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && mas.open) { mas.open = false; mas.querySelector('summary').focus(); } });
 })();
 
 // Google Calendar: abrir y cerrar el panel.
