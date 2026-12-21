@@ -55,7 +55,7 @@
     </div>
     <article class="guia" lang="ca">
         <header class="guia-portada">
-            <img src="{{ asset('images/logo-policia-sa-pobla.png') }}" alt="Policia Local de Sa Pobla" width="110" height="110">
+            <img src="{{ \App\Support\Recurso::url('images/logo-policia-sa-pobla-md.png') }}" alt="Policia Local de Sa Pobla" width="110" height="110">
             <h1>@yield('guia-titulo')</h1>
             <p>@yield('guia-subtitulo')</p>
         </header>

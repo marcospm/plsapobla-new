@@ -17,8 +17,8 @@
 
 <h2 class="guia-part">El vostre quadrant</h2>
 
-<x-guia-paso numero="1" titulo="Toqueu «Mi cuadrante»" img="q01-inicio.png" alt="Inici amb els botons grossos Mi cuadrante, Ver cuadrante completo i Cambios de turno">
-    <p>A dalt de la pantalla d'<strong>Inicio</strong>, grossos i en blau perquè són els que més s'usen, hi ha <strong>Mi cuadrante</strong> (només els vostres torns), <strong>Ver cuadrante completo</strong> (tota la plantilla) i <strong>Cambios de turno</strong>.</p>
+<x-guia-paso numero="1" titulo="Toqueu «Mi cuadrante»" img="q01-inicio.png" alt="Inici amb els botons blaus Mi cuadrante, Ver cuadrante completo i Cambios de turno">
+    <p>A dalt de la pantalla d'<strong>Inicio</strong>, en blau perquè són els que més s'usen, hi ha <strong>Mi cuadrante</strong> (només els vostres torns), <strong>Ver cuadrante completo</strong> (tota la plantilla) i <strong>Cambios de turno</strong>.</p>
     <p>En entrar a l'app també s'obre directament el vostre quadrant.</p>
 </x-guia-paso>
 

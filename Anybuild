@@ -2,7 +2,8 @@
 #
 # TEMPORAL: la generada pide PHP con «ubi:adwinying/php», y las versiones nuevas de mise ya no tienen el backend ubi
 # (el build falla desde el 18/12/2026). Aquí se pide con «github:adwinying/php», el mismo paquete por otra vía.
-# Cuando Wasmer lo arregle, se puede borrar este archivo y vuelve a generarse solo.
+# Cuando Wasmer lo arregle, se puede volver a la generada, pero conservando composer_build_script = "wasmer-build"
+# (si no, se pierden la caché de rutas y vistas y las huellas de CSS e imágenes calculadas al construir).
 
 load("//anybuild:serve.bzl", crear_build = "build")
 load("//anybuild/tools:laravel.bzl", "laravel_build", "laravel_config", "laravel_serve")
@@ -15,7 +16,9 @@ config = laravel_config(
     npm_version = "11",
     php_framework = "laravel",
     composer_enable = True,
-    composer_build_script = "post-update-cmd",
+    # «wasmer-build» (composer.json): lo de post-update-cmd y además rutas, eventos y vistas en caché, que no dependen
+    # de las variables de entorno. La configuración no se cachea aquí: los secretos solo existen al ejecutar la app.
+    composer_build_script = "wasmer-build",
     php_version = "8.3.29",
     php_public_dir = "public",
 )

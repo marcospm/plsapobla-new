@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Policia;
+use App\Services\ApService;
 use App\Services\BajaService;
 use App\Services\VacacionesService;
 use Illuminate\Database\Query\Builder;
@@ -140,8 +141,13 @@ class ResolverAusencia
                 throw new ErrorNegocio("No quedan días de compensación en {$anio}.");
             }
         } elseif ($kind === 'ap') {
+            // El AP gasta días del año que indica la solicitud (puede ser el anterior al de su fecha).
+            $anio = ApService::anioDe($sol);
+            $cuota = fn (string $col) => DB::table('app_cuotas')->where('policia_id', $pid)->where('anio', $anio)->value($col);
             $cupo = $entero($p?->dias_ap_defecto) ?? $entero($cuota('dias_ap')) ?? $entero($rules['ap']['diasApDefecto'] ?? null) ?? 5;
-            if ($delAnio(self::TABLAS['ap']) + 1 > $cupo) {
+            $usados = ApService::delAnio(DB::table(self::TABLAS['ap']), $anio)->where('solicitante_id', $pid)->where('id', '!=', $id)
+                ->whereIn('estado', self::ACTIVAS)->count();
+            if ($usados + 1 > $cupo) {
                 throw new ErrorNegocio("No quedan días de AP en {$anio}.");
             }
         } elseif ($kind === 'vacaciones') {

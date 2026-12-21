@@ -146,6 +146,10 @@ class CapturasGuiasTest extends E2ETestCase
         $this->volcar('bajas-ver', "/bajas/{$b->id}");
         $this->foto('k04-pendiente', '.estado, a[href$="/editar"]', $main);
 
+        // AP: el formulario, con el año de los AP.
+        $this->volcar('ap-nueva', '/ap/nueva?fecha='.$this->diaTrabajo($a, $this->dia(12))[0]);
+        $this->foto('a03-formulario', '.dias-con-turno, #f-anio, button[type="submit"]', $main);
+
         // Compensación
         [$fc, $tc] = $this->diaCompensable($a, $this->dia(30));
         $this->volcar('compensacion', '/compensacion');

@@ -70,7 +70,7 @@
 <x-guia-paso numero="3" titulo="Toqueu el vostre número (Perfil)">
     <p>Ja sou dins de l'app.</p>
     <p>A la barra blava de dalt, toqueu el botó amb la <strong>icona de persona i el vostre número</strong> (marcat en vermell). S'obrirà <strong>Mi perfil</strong>.</p>
-    <figure class="guia-captura"><img src="{{ asset('images/guias/b03-barra.jpg') }}" alt="Barra de dalt amb el botó del perfil" loading="lazy"></figure>
+    <figure class="guia-captura"><img src="{{ \App\Support\Recurso::url('images/guias/b03-barra.jpg') }}" alt="Barra de dalt amb el botó del perfil" loading="lazy"></figure>
 </x-guia-paso>
 
 <x-guia-paso numero="4" titulo="Escriviu el vostre email i guardau-lo" img="b04-email.jpg" alt="Apartat Email de Mi perfil">
@@ -129,7 +129,7 @@
     <p>Per fer-ho tot (perfil, quadrant, permisos…). Cal iniciar sessió.</p>
     <p class="mb-1"><strong>2. Vista directa del quadrant</strong>: <strong>policialocalsapobla.es/vista</strong></p>
     <p>Per consultar ràpidament el quadrant del mes <strong>sense iniciar sessió</strong>, amb un <strong>PIN</strong>. S'actualitza tota sola cada minut.</p>
-    <figure class="guia-captura"><img src="{{ asset('images/guias/b07-vista.jpg') }}" alt="Vista directa del quadrant" loading="lazy"></figure>
+    <figure class="guia-captura"><img src="{{ \App\Support\Recurso::url('images/guias/b07-vista.jpg') }}" alt="Vista directa del quadrant" loading="lazy"></figure>
     <p class="text-muted texto-peq">Així es veu la vista directa del quadrant (policialocalsapobla.es/vista).</p>
 </div>
 <div class="guia-caja guia-nota" id="pin-vista">
@@ -244,7 +244,7 @@
     <div class="guia-caja guia-ok">
         <p class="guia-caja-titulo">✔ HO HEU FET BÉ SI…</p>
         <p>…al Telegram, al xat de plsapobla, us arriba un missatge de prova com aquest.</p>
-        <figure class="guia-captura guia-captura-movil"><img src="{{ asset('images/guias/b-tg-13b.jpg') }}" alt="Missatge de prova a Telegram" loading="lazy"></figure>
+        <figure class="guia-captura guia-captura-movil"><img src="{{ \App\Support\Recurso::url('images/guias/b-tg-13b.jpg') }}" alt="Missatge de prova a Telegram" loading="lazy"></figure>
     </div>
     <p>Si no us arriba, comprovau que heu fet el pas 11 (enviar «hola» a plsapobla) i que el número del pas 12 és correcte.</p>
 </x-guia-paso>

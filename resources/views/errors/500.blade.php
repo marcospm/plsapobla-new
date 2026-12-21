@@ -3,9 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="any">
-    <link rel="icon" href="{{ asset('favicon-32.png') }}" type="image/png" sizes="32x32">
-    <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}">
+    <link rel="icon" href="{{ \App\Support\Recurso::url('favicon.ico') }}" sizes="any">
+    <link rel="icon" href="{{ \App\Support\Recurso::url('favicon-32.png') }}" type="image/png" sizes="32x32">
+    <link rel="apple-touch-icon" href="{{ \App\Support\Recurso::url('apple-touch-icon.png') }}">
     <title>Algo ha fallado · Policía Local de Sa Pobla</title>
     <link rel="stylesheet" href="/css/app.css">
 </head>

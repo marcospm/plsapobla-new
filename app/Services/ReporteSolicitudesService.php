@@ -81,8 +81,9 @@ class ReporteSolicitudesService
             ->when($desde, fn ($w) => $w->where('fecha', '>=', $desde))
             ->when($hasta, fn ($w) => $w->where('fecha', '<=', $hasta));
 
+        // Del AP se dice también de qué año son los días que gasta.
         return $q->get()->map(fn ($s) => $this->linea($s, $tipo, substr($s->fecha, 0, 10), Fechas::corta($s->fecha),
-            trim(CuadranteMensual::labelTurno($s->turno).($s->motivo ? ' · '.$s->motivo : '')), 1, [(int) $s->solicitante_id]))->all();
+            trim(($tipo === 'ap' ? 'AP de '.ApService::anioDe($s).' · ' : '').CuadranteMensual::labelTurno($s->turno).($s->motivo ? ' · '.$s->motivo : '')), 1, [(int) $s->solicitante_id]))->all();
     }
 
     /**

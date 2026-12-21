@@ -62,13 +62,13 @@
 <div class="guia-caja guia-nota">
     <p class="guia-caja-titulo">Per què un torn diu «No puedes»?</p>
     <p>L'app comprova el vostre quadrant. Si aquell dia ja treballau, o si fer el torn suposaria massa hores seguides, no us hi deixa apuntar i us n'explica el motiu.</p>
-    <figure class="guia-captura guia-captura-movil"><img src="{{ asset('images/guias/e03c-no-puedes.png') }}" alt="Torn on no us podeu apuntar, amb el motiu" loading="lazy"></figure>
+    <figure class="guia-captura guia-captura-movil"><img src="{{ \App\Support\Recurso::url('images/guias/e03c-no-puedes.png') }}" alt="Torn on no us podeu apuntar, amb el motiu" loading="lazy"></figure>
 </div>
 
 <div class="guia-caja guia-info">
     <p class="guia-caja-titulo">Apuntar-vos a tots els torns d'un mes</p>
     <p>Al costat del nom del mes hi ha el botó <strong>Apuntarme a todos</strong>, que us apunta d'un cop a tots els torns d'aquell mes que podeu fer. L'app us demanarà que ho confirmeu.</p>
-    <figure class="guia-captura guia-captura-movil"><img src="{{ asset('images/guias/e03b-todos.png') }}" alt="Botó Apuntarme a todos" loading="lazy"></figure>
+    <figure class="guia-captura guia-captura-movil"><img src="{{ \App\Support\Recurso::url('images/guias/e03b-todos.png') }}" alt="Botó Apuntarme a todos" loading="lazy"></figure>
 </div>
 
 <h2 class="guia-part">Segona part: ordenar els torns d'un mes</h2>

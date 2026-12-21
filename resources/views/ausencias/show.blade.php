@@ -25,6 +25,9 @@
                 @if (!empty($diaEspecial))<span class="badge-dia-especial" title="Marcado en Configuraciones → Festivos y eventos">★ {{ $diaEspecial }}</span>@endif
             </p>
             <p><strong>Turno:</strong> {{ \App\Support\CuadranteMensual::labelTurno($s->turno) }}</p>
+            @if ($cfg['anio'] ?? false)
+                <p id="ap-anio"><strong>Año de los AP:</strong> {{ \App\Services\ApService::anioDe($s) }}</p>
+            @endif
         @endif
         @if (isset($s->dias_bloque) && $s->dias_bloque)<p><strong>Servicios:</strong> {{ $s->dias_bloque }}</p>@endif
         @if (trim((string) ($s->motivo ?? '')) !== '')<p><strong>Motivo:</strong> {{ $s->motivo }}</p>@endif
@@ -68,6 +71,23 @@
                 </details>
             @endif
             @include('ausencias._editar-cancelar', ['parte' => 'gestion'])
+            @if (($cfg['anio'] ?? false) && auth()->user()->gestionaCuadrante() && $s->fecha && in_array($s->estado, ['pendiente_aprobacion', 'aprobada'], true))
+                {{-- Cambiar el año también con el AP aprobado: así uno que se arrastra del año pasado no gasta días del nuevo. --}}
+                <details class="accion-motivo" id="cambiar-anio">
+                    <summary class="btn btn-secondary">Cambiar año</summary>
+                    <form method="POST" action="{{ route('ap.anio', $s->id) }}" class="card mt-2"><div class="card-body">
+                        @csrf
+                        <label class="form-label" for="ap-anio-nuevo">Año de los AP</label>
+                        <select class="form-control" id="ap-anio-nuevo" name="anio">
+                            @foreach (\App\Services\ApService::aniosPosibles(substr((string) $s->fecha, 0, 10)) as $y)
+                                <option value="{{ $y }}" @selected($y === \App\Services\ApService::anioDe($s))>{{ $y }}</option>
+                            @endforeach
+                        </select>
+                        <p class="form-help">Descuenta un día de AP de ese año y no del otro. No cambia nada del cuadrante.</p>
+                        <button class="btn btn-primary mt-2" type="submit">Guardar año</button>
+                    </div></form>
+                </details>
+            @endif
         </x-gestion>
 
         <div class="actions d-flex gap-2 flex-wrap items-start mt-4">

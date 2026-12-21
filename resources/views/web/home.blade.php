@@ -4,14 +4,14 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ $w['hero']['title'] }}</title>
-    <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="any">
-    <link rel="icon" href="{{ asset('favicon-32.png') }}" type="image/png" sizes="32x32">
-    <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}">
+    <link rel="icon" href="{{ \App\Support\Recurso::url('favicon.ico') }}" sizes="any">
+    <link rel="icon" href="{{ \App\Support\Recurso::url('favicon-32.png') }}" type="image/png" sizes="32x32">
+    <link rel="apple-touch-icon" href="{{ \App\Support\Recurso::url('apple-touch-icon.png') }}">
     <link rel="stylesheet" href="{{ \App\Support\Recurso::url('css/app.css') }}">
     <link rel="stylesheet" href="{{ \App\Support\Recurso::url('css/extra.css') }}">
 </head>
 <body>
-@php $logo = preg_match('#^https?://#', $w['hero']['logoSrc']) ? $w['hero']['logoSrc'] : asset(ltrim($w['hero']['logoSrc'], '/')); @endphp
+@php $logo = preg_match('#^https?://#', $w['hero']['logoSrc']) ? $w['hero']['logoSrc'] : \App\Support\Recurso::url($w['hero']['logoSrc']); @endphp
 <div class="pl-home">
     <header class="pl-home-top">
         <a class="pl-home-top-brand" href="{{ route('web.home') }}"><img src="{{ $logo }}" alt="" width="40" height="40"><span>{{ $w['brandShort'] }}</span></a>

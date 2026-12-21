@@ -19,15 +19,18 @@
     .exportando-pdf .cuadrante-mensual-grid td[data-day],
     .exportando-pdf .cuadrante-mensual-grid th[data-day] { display: table-cell !important; }
 </style>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" defer></script>
+@include('partials.html2pdf')
 <script>
 (function () {
     var btn = document.getElementById('cuad-pdf');
     var hoja = document.querySelector('.cuadrante-mensual-page');
     if (!btn || !hoja) return;
+    window.precargarHtml2pdf(btn);
     btn.addEventListener('click', function () {
-        if (typeof window.html2pdf !== 'function') { window.print(); return; }
         btn.disabled = true;
+        window.cargarHtml2pdf().then(generar, function () { btn.disabled = false; window.print(); });
+    });
+    function generar() {
         hoja.classList.add('exportando-pdf');
         var fin = function () { hoja.classList.remove('exportando-pdf'); btn.disabled = false; };
         var orientacion = btn.getAttribute('data-orientacion') || 'portrait', margen = 6;
@@ -51,7 +54,7 @@
                 doc.save(btn.getAttribute('data-archivo'));
             });
         }).then(fin, function () { fin(); window.print(); });
-    });
+    }
 })();
 </script>
 @endpush

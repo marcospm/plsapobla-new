@@ -131,7 +131,7 @@
                 </form>
             @endif
             <div class="fds-preview-wrap"><div class="fds-preview-page" id="fds-preview">
-                <div class="fds-preview-logos"><img src="{{ asset('images/logo-policia-sa-pobla.png') }}" alt="Escudo Policía Local"></div>
+                <div class="fds-preview-logos"><img src="{{ \App\Support\Recurso::url('images/logo-policia-sa-pobla.png') }}" alt="Escudo Policía Local"></div>
                 <p class="fds-preview-titulo">{{ $doc['titulo'] }}</p>
                 <p class="fds-preview-subtitulo" id="fds-sub">{{ $doc['subtitulo'] }}</p>
                 <p id="fds-intro">{!! sprintf(e($doc['introTpl']), '<strong>'.e($doc['num']).'</strong>', '<strong>'.e($doc['f1']).'</strong>', '<strong>'.e($doc['f2']).'</strong>') !!}</p>
@@ -158,7 +158,7 @@
 @endsection
 
 @push('scripts')
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" defer></script>
+@include('partials.html2pdf')
 <script>
 (function () {
     var L = @json($L), R = @json($rango), F = { viernes: @json($S::es($rango['viernes'])), sabado: @json($S::es($rango['sabado'])), domingo: @json($S::es($rango['domingo'])) };
@@ -193,14 +193,15 @@
             if (sucio) { e.preventDefault(); aviso('Guarda antes de notificar: los destinatarios verán lo guardado.', false); return; }
         });
     }
-    function pdf() {
-        if (typeof window.html2pdf !== 'function') return Promise.reject(new Error('No está cargado el generador de PDF. Recarga la página.'));
-        return window.html2pdf().set({ margin: [18, 16, 20, 16], filename: archivo, image: { type: 'jpeg', quality: 0.98 }, html2canvas: { scale: 2, backgroundColor: '#ffffff' }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }, pagebreak: { mode: ['css', 'legacy'], avoid: ['.fds-preview-bloque'] } })
-            .from(document.getElementById('fds-preview'));
+    /** Carga html2pdf si hace falta y pasa el trabajo a hacer(w): el trabajo es «thenable» y no se puede devolver tal cual en un then. */
+    function pdf(hacer) {
+        return window.cargarHtml2pdf().then(function (html2pdf) { return hacer(html2pdf().set({ margin: [18, 16, 20, 16], filename: archivo, image: { type: 'jpeg', quality: 0.98 }, html2canvas: { scale: 2, backgroundColor: '#ffffff' }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }, pagebreak: { mode: ['css', 'legacy'], avoid: ['.fds-preview-bloque'] } })
+            .from(document.getElementById('fds-preview'))); });
     }
+    window.precargarHtml2pdf(document.getElementById('fds-pdf'));
     function aviso(t, ok) { status.textContent = t; status.style.color = ok === false ? '#b91c1c' : ''; }
     document.getElementById('fds-pdf').addEventListener('click', function () {
-        function generar() { aviso('Generando PDF…'); pdf().then(function (w) { return w.save(); }).then(function () { aviso('PDF descargado.'); }).catch(function (e) { aviso(e.message, false); }); }
+        function generar() { aviso('Generando PDF…'); pdf(function (w) { return w.save(); }).then(function () { aviso('PDF descargado.'); }).catch(function (e) { aviso(e.message, false); }); }
         if (!sucio) { generar(); return; }
         confirmarDialogo('Hay cambios sin guardar. El PDF mostrará lo que ves en la vista previa. ¿Continuar?', { boton: 'Generar PDF' }).then(function (si) { if (si) { generar(); } });
     });
@@ -215,7 +216,7 @@
         e.preventDefault();
         if (sucio) { aviso('Guarda antes de enviar por Telegram.', false); return; }
         var b = document.getElementById('fds-tg-enviar'); b.disabled = true; b.textContent = 'Generando PDF…';
-        pdf().then(function (w) { return w.outputPdf('blob'); }).then(function (blob) {
+        pdf(function (w) { return w.outputPdf('blob'); }).then(function (blob) {
             var dt = new DataTransfer(); dt.items.add(new File([blob], archivo, { type: 'application/pdf' })); inp.files = dt.files;
             b.textContent = 'Enviando…'; tg.submit();
         }).catch(function (err) { b.disabled = false; b.textContent = 'Enviar PDF'; aviso(err.message || 'No se pudo generar el PDF.', false); });

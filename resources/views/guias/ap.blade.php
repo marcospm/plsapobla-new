@@ -43,6 +43,7 @@
     <p>A dalt, el requadre blau us diu <strong>entre quines dates</strong> el podeu demanar avui.</p>
     <p>A <strong>Tus próximos días con turno</strong>, toqueu el dia que voleu (o escriviu la data).</p>
     <p>Comprovau el <strong>Turno</strong> (s'omple tot sol) i escriviu el <strong>Motivo</strong>.</p>
+    <p>A <strong>Año de los AP</strong> triau de quin any són els dies d'AP que gastau: surt l'any del dia triat, però si us en queda algun de l'any anterior, triau aquell any.</p>
     <p>Toqueu <strong>Enviar</strong>.</p>
 </x-guia-paso>
 
@@ -76,6 +77,7 @@
     <p class="guia-caja-titulo">Si sou administrador o responsable del quadrant</p>
     <ul class="mb-0">
         <li>Al formulari podeu triar un altre <strong>agent</strong> i demanar-ho <strong>en nom seu</strong>: es comproven les mateixes regles que si ho demanàs ell, <strong>excepte l'antelació mínima</strong> (per a les urgències), queda <strong>aprovat i aplicat</strong> en guardar-ho i li arriba un avís.</li>
+        <li>Dins un AP, amb <strong>Cambiar año</strong> podeu canviar de quin any són els dies que gasta, també si ja està aprovat (per exemple, un AP de l'any passat que es fa ara). No toca el quadrant.</li>
         <li>Les vostres pròpies sol·licituds queden pendents i les podeu <strong>aprovar vosaltres mateixos</strong> quan vulgueu.</li>
     </ul>
 </div>

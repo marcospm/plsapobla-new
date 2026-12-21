@@ -181,13 +181,16 @@ abstract class AusenciaController extends Controller
             'fecha' => ['required', 'date_format:Y-m-d'],
             'turno' => ['required', 'string', 'max:40'],
             'motivo' => [$this->cfg()['motivoObligatorio'] ?? true ? 'required' : 'nullable', 'string', 'max:1000'],
+            'anio' => ['nullable', 'integer'],
         ], ['turno.required' => 'Indica un día y turno de trabajo válidos.']);
         $svc = $this->servicio();
         if (! method_exists($svc, 'editar')) {
             abort(404);
         }
+        // Los AP llevan además el año al que corresponden.
+        $extra = ($this->cfg()['anio'] ?? false) ? [isset($data['anio']) ? (int) $data['anio'] : null] : [];
         try {
-            $svc->editar($request->user(), $id, $data['fecha'], $data['turno'], (string) ($data['motivo'] ?? ''));
+            $svc->editar($request->user(), $id, $data['fecha'], $data['turno'], (string) ($data['motivo'] ?? ''), ...$extra);
         } catch (ErrorNegocio $e) {
             return back()->withInput()->withErrors(['solicitud' => $e->getMessage()]);
         }
@@ -206,6 +209,7 @@ abstract class AusenciaController extends Controller
             'fecha' => ['required', 'date_format:Y-m-d'],
             'turno' => ['required', 'string', 'max:40'],
             'motivo' => [$this->cfg()['motivoObligatorio'] ?? true ? 'required' : 'nullable', 'string', 'max:1000'],
+            'anio' => ['nullable', 'integer'],
         ]), ['turno.required' => 'Indica un día y turno de trabajo válidos.']);
 
         try {

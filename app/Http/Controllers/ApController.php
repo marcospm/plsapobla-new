@@ -7,6 +7,7 @@ use App\Services\ApService;
 use App\Services\AusenciaService;
 use App\Support\Fechas;
 use App\Support\Reglas;
+use Illuminate\Http\Request;
 
 class ApController extends AusenciaController
 {
@@ -33,7 +34,7 @@ class ApController extends AusenciaController
             'fechaMax' => $hasta->format('Y-m-d'),
             'ruta' => 'ap', 'modo' => 'turno', 'clave' => 'ap', 'excluir' => 'apId',
             'titulo' => 'Asuntos personales (AP)', 'corto' => 'AP', 'nueva' => 'Nueva solicitud de AP',
-            'flujoAprobacion' => true,
+            'flujoAprobacion' => true, 'anio' => true,
             'boton' => 'Pedir AP', 'aplicada' => 'Si se aprueba, se aplica en el cuadrante como AP',
             'creada' => 'Solicitud de AP enviada. Queda pendiente de aprobación.', 'creadaAprobada' => 'Solicitud de AP creada y aprobada.',
             'aprobada' => 'AP aprobada y aplicada.', 'confirmarAprobar' => '¿Aprobar esta solicitud de AP? Se aplicará en el cuadrante.',
@@ -69,10 +70,19 @@ class ApController extends AusenciaController
     protected function crear(Policia $user, array $data): object
     {
         $agenteId = (int) ($data['policia_id'] ?? 0);
+        $anio = isset($data['anio']) ? (int) $data['anio'] : null;
         if ($agenteId > 0 && $agenteId !== (int) $user->id) {
-            return $this->ap->crearEnNombreDe($user, $agenteId, $data['fecha'], $data['turno'], $data['motivo']);
+            return $this->ap->crearEnNombreDe($user, $agenteId, $data['fecha'], $data['turno'], $data['motivo'], $anio);
         }
 
-        return $this->ap->crear($user, $data['fecha'], $data['turno'], $data['motivo']);
+        return $this->ap->crear($user, $data['fecha'], $data['turno'], $data['motivo'], $anio);
+    }
+
+    /** El administrador o un responsable del cuadrante cambia el año al que corresponde un AP (también aprobado). */
+    public function cambiarAnio(Request $request, int $id)
+    {
+        $anio = (int) $request->validate(['anio' => ['required', 'integer']])['anio'];
+
+        return $this->accion(fn () => $this->ap->cambiarAnio($request->user(), $id, $anio), $id, "Año del AP cambiado a {$anio}.");
     }
 }

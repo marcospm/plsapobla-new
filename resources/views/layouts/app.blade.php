@@ -4,9 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>@yield('title', 'Policía Local de Sa Pobla')</title>
-    <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="any">
-    <link rel="icon" href="{{ asset('favicon-32.png') }}" type="image/png" sizes="32x32">
-    <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}">
+    <link rel="icon" href="{{ \App\Support\Recurso::url('favicon.ico') }}" sizes="any">
+    <link rel="icon" href="{{ \App\Support\Recurso::url('favicon-32.png') }}" type="image/png" sizes="32x32">
+    <link rel="apple-touch-icon" href="{{ \App\Support\Recurso::url('apple-touch-icon.png') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
@@ -29,7 +29,7 @@
         <nav class="navbar">
             <div class="navbar-top">
                 <a href="{{ route('dashboard') }}" class="navbar-brand @if (auth()->user()->isAdmin() || auth()->user()->isSupervisor() || auth()->user()->esResponsableCuadrante()) navbar-brand-con-roles @endif">
-                    <img src="{{ asset('images/logo-policia-sa-pobla.png') }}" alt="Escudo Policía Local de Sa Pobla" class="app-logo app-logo-sm" width="36" height="36">
+                    <img src="{{ \App\Support\Recurso::url('images/logo-policia-sa-pobla-sm.png') }}" alt="Escudo Policía Local de Sa Pobla" class="app-logo app-logo-sm" width="36" height="36">
                     <span class="navbar-brand-text">Policía Local · Sa Pobla</span>
                 </a>
                 <div class="navbar-meta">

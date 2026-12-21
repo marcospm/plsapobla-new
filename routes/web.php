@@ -163,6 +163,8 @@ Route::middleware('auth')->group(function () {
             Route::post('/{id}/editar', 'update')->whereNumber('id')->name('update');
         });
     }
+    // Año al que corresponde un AP (también aprobado): admin y responsables del cuadrante (lo comprueba el servicio).
+    Route::post('ap/{id}/anio', [ApController::class, 'cambiarAnio'])->middleware('modulo:ap')->whereNumber('id')->name('ap.anio');
     // Planificar las vacaciones de todos: admin y responsables del cuadrante (lo comprueba el servicio).
     Route::prefix('vacaciones/planificacion')->middleware('modulo:vacaciones')->name('vacaciones.')->controller(VacacionesController::class)->group(function () {
         Route::get('/', 'planificacion')->name('planificacion');

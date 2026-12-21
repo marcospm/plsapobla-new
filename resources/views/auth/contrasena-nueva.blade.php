@@ -6,7 +6,7 @@
 <div class="container">
     <div class="login-page">
         <div class="login-brand">
-            <img src="{{ asset('images/logo-policia-sa-pobla.png') }}" alt="Policía Local de Sa Pobla" class="app-logo app-logo-lg" width="140" height="140">
+            <img src="{{ \App\Support\Recurso::url('images/logo-policia-sa-pobla-md.png') }}" alt="Policía Local de Sa Pobla" class="app-logo app-logo-lg" width="140" height="140">
             <h1 class="login-brand-title">Contraseña nueva</h1>
             <p class="text-muted login-brand-subtitle">Mínimo 8 caracteres.</p>
         </div>

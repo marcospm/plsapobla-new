@@ -38,7 +38,7 @@ class GuiasAlDiaTest extends E2ETestCase
         'ap' => [
             '/inicio' => ['Permisos y cambios', 'AP'],
             '/ap' => ['Pedir AP'],
-            '/ap/nueva' => ['Tus próximos días con turno', 'Turno', 'Motivo', 'Enviar'],
+            '/ap/nueva' => ['Tus próximos días con turno', 'Turno', 'Año de los AP', 'Motivo', 'Enviar'],
         ],
         'vacaciones' => [
             '/inicio' => ['Permisos y cambios', 'Vacaciones'],

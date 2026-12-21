@@ -15,7 +15,7 @@
         <div class="guia-paso-texto">{{ $slot }}</div>
         @if ($img)
             <figure @class(['guia-captura', 'guia-captura-movil' => $movil])>
-                <img src="{{ asset('images/guias/'.$img) }}" alt="{{ $alt }}" loading="lazy">
+                <img src="{{ \App\Support\Recurso::url('images/guias/'.$img) }}" alt="{{ $alt }}" loading="lazy">
             </figure>
         @endif
     </div>

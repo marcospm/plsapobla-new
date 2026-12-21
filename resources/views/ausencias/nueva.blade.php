@@ -78,6 +78,22 @@
                     </select>
                     <p class="form-help" id="f-turno-hint"></p>
                 </div>
+                @if ($cfg['anio'] ?? false)
+                    @php
+                        $fechaAnio = old('fecha', $s ? substr((string) $s->fecha, 0, 10) : ($fechaInicial ?? ''));
+                        $anios = \App\Services\ApService::aniosPosibles($fechaAnio ?: null);
+                        $anioElegido = (int) old('anio', $s ? \App\Services\ApService::anioDe($s) : ($fechaAnio ? substr($fechaAnio, 0, 4) : max($anios)));
+                    @endphp
+                    <div class="form-group">
+                        <label class="form-label" for="f-anio">Año de los AP</label>
+                        <select class="form-control" name="anio" id="f-anio" data-elegido="{{ old('anio', $s ? \App\Services\ApService::anioDe($s) : '') }}">
+                            @foreach ($anios as $y)
+                                <option value="{{ $y }}" @selected($y === $anioElegido)>{{ $y }}</option>
+                            @endforeach
+                        </select>
+                        <p class="form-help">De qué año son los días de AP que gastas. Si te queda alguno del año anterior, elige ese año.</p>
+                    </div>
+                @endif
             @endif
             @if (!empty($cfg['periodo']) && ! $variosPeriodos)
                 <div id="f-periodo" class="form-help" style="display:none"></div>
@@ -188,6 +204,17 @@
             else if (info.turnos.length > 1) { hint.textContent = info.dia + ': ' + (quien ? quien + ' ' + varios.replace(/^tienes /, 'tiene ') : varios); hint.className = 'form-help'; }
             else { hint.textContent = 'Turno en cuadrante: ' + info.turnos[0].label + ' · ' + info.dia; hint.className = 'form-help'; }
             pintarConflictos(info.conflictos);
+        });
+    }
+    // AP: el año sale de la fecha (ese año o el anterior); se respeta el que haya elegido la persona si sigue valiendo.
+    var anio = document.getElementById('f-anio');
+    if (anio) {
+        anio.addEventListener('change', function () { anio.setAttribute('data-elegido', anio.value); });
+        fecha.addEventListener('change', function () {
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha.value)) return;
+            var y = parseInt(fecha.value.slice(0, 4), 10), elegido = parseInt(anio.getAttribute('data-elegido'), 10);
+            var sel = (elegido === y - 1 || elegido === y) ? elegido : y;
+            anio.innerHTML = [y - 1, y].map(function (a) { return '<option value="' + a + '"' + (a === sel ? ' selected' : '') + '>' + a + '</option>'; }).join('');
         });
     }
     fecha.addEventListener('change', cargar);

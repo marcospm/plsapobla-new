@@ -56,6 +56,13 @@
         "post-update-cmd": [
             "@php artisan vendor:publish --tag=laravel-assets --ansi --force"
         ],
+        "wasmer-build": [
+            "@php artisan vendor:publish --tag=laravel-assets --ansi --force",
+            "@php artisan route:cache --ansi",
+            "@php artisan event:cache --ansi",
+            "@php artisan view:cache --ansi",
+            "@php artisan recursos:huellas"
+        ],
         "post-root-package-install": [
             "@php -r \"file_exists('.env') || copy('.env.example', '.env');\""
         ],
