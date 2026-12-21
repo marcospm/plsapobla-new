@@ -248,23 +248,24 @@ class CuadranteController extends Controller
 
     /**
      * Accesos directos al tocar un día de «Mi cuadrante». «FECHA» se sustituye por el día tocado.
+     * Los tres más usados (cambio de turno, quién trabaja y turnos extra) van primero y destacados.
      *
-     * @return list<array{label: string, url: string, futuro: bool}>
+     * @return list<array{label: string, url: string, futuro: bool, destacado: bool}>
      */
     private function accionesDia(Policia $user): array
     {
         $state = app(AppState::class);
         $visible = fn (string $modulo) => $user->isAdmin() || $state->moduloVisible($modulo);
         $acciones = [
-            ['cambios', 'Pedir cambio de turno', 'cambios.create', true],
-            ['ap', 'Pedir AP', 'ap.create', true],
-            ['vacaciones', 'Pedir vacaciones', 'vacaciones.create', true],
-            ['compensacion', 'Pedir compensación', 'compensacion.create', true],
-            ['turnosExtra', 'Turnos extra de ese día', 'turnos-extra.index', false],
-            ['cuadrante', 'Quién trabaja ese día', 'cuadrante', false],
+            ['cambios', 'Pedir cambio de turno', 'cambios.create', true, true],
+            ['cuadrante', 'Quién trabaja ese día', 'cuadrante', false, true],
+            ['turnosExtra', 'Turnos extra de ese día', 'turnos-extra.index', false, true],
+            ['ap', 'Pedir AP', 'ap.create', true, false],
+            ['vacaciones', 'Pedir vacaciones', 'vacaciones.create', true, false],
+            ['compensacion', 'Pedir compensación', 'compensacion.create', true, false],
         ];
         $out = [];
-        foreach ($acciones as [$modulo, $label, $ruta, $futuro]) {
+        foreach ($acciones as [$modulo, $label, $ruta, $futuro, $destacado]) {
             if (! $visible($modulo)) {
                 continue;
             }
@@ -273,7 +274,7 @@ class CuadranteController extends Controller
                 'cuadrante' => ['mes' => 'MES', 'dia' => 'DIA'],
                 default => ['fecha' => 'FECHA'],
             };
-            $out[] = ['label' => $label, 'url' => route($ruta, $params), 'futuro' => $futuro];
+            $out[] = ['label' => $label, 'url' => route($ruta, $params), 'futuro' => $futuro, 'destacado' => $destacado];
         }
 
         return $out;

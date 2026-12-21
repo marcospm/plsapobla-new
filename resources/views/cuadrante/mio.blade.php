@@ -87,8 +87,27 @@
                 <div><h2 id="mi-dia-titulo" style="font-size:1.1rem;margin:0"></h2><p class="text-muted" id="mi-dia-desc" style="margin:0.25rem 0 0"></p></div>
                 <button type="button" class="btn btn-sm btn-secondary" id="mi-dia-cerrar" aria-label="Cerrar">×</button>
             </div>
-            <div class="mi-dia-notas" id="mi-dia-notas">
-                <h3 class="mi-dia-trabajan-titulo">Mis notas de este día</h3>
+            <div id="mi-dia-acciones">
+                <div class="mi-dia-acciones-principales">
+                    @foreach (array_filter($accionesDia, fn ($a) => $a['destacado']) as $a)
+                        <a class="btn btn-primary mi-dia-accion-principal" data-url="{{ $a['url'] }}" data-futuro="{{ $a['futuro'] ? 1 : 0 }}" href="#">{{ $a['label'] }}</a>
+                    @endforeach
+                </div>
+                <div class="mi-dia-acciones-otras">
+                    @foreach (array_filter($accionesDia, fn ($a) => ! $a['destacado']) as $a)
+                        <a class="btn btn-sm btn-secondary mi-dia-accion-otra" data-url="{{ $a['url'] }}" data-futuro="{{ $a['futuro'] ? 1 : 0 }}" href="#">{{ $a['label'] }}</a>
+                    @endforeach
+                </div>
+            </div>
+            <p class="text-muted" id="mi-dia-pasado" style="margin:0.5rem 0 0" hidden>Es un día pasado: solo puedes consultarlo.</p>
+            <p class="text-muted" id="mi-dia-sin-turno" style="margin:0.5rem 0 0" hidden>Ese día no tienes turno: no hay nada que pedir.</p>
+            <div class="mi-dia-trabajan" aria-live="polite">
+                <h3 class="mi-dia-trabajan-titulo">Quién trabaja ese día</h3>
+                <div id="mi-dia-trabajan-lista"></div>
+            </div>
+            {{-- Las notas van al final y plegadas: se abren para añadir, editar o borrar. --}}
+            <details class="mi-dia-notas" id="mi-dia-notas">
+                <summary><span class="mi-dia-trabajan-titulo">Mis notas de este día</span> <span class="mi-dia-notas-cuenta" id="mi-dia-notas-cuenta"></span></summary>
                 <p class="form-help" style="margin-top:0">Solo las ves tú. Los días con notas llevan la marca ✎ en el calendario.</p>
                 <ul class="mi-dia-notas-lista" id="mi-dia-notas-lista"></ul>
                 <form method="POST" action="{{ route('notas-dia.store') }}" id="mi-dia-nota-form">
@@ -99,19 +118,7 @@
                     @include('cuadrante._nota-recordar', ['id' => 'mi-dia-nota'])
                     <button class="btn btn-primary mi-dia-nota-guardar" type="submit">Guardar nota</button>
                 </form>
-            </div>
-            <div class="mi-dia-trabajan" aria-live="polite">
-                <h3 class="mi-dia-trabajan-titulo">Quién trabaja ese día</h3>
-                <div id="mi-dia-trabajan-lista"></div>
-            </div>
-            <div class="d-flex gap-2" id="mi-dia-acciones" style="flex-wrap:wrap;margin-top:0.75rem">
-                @foreach ($accionesDia as $a)
-                    <a class="btn btn-sm {{ $a['futuro'] ? 'btn-primary' : 'btn-secondary' }}" data-url="{{ $a['url'] }}" data-futuro="{{ $a['futuro'] ? 1 : 0 }}" href="#">{{ $a['label'] }}</a>
-                @endforeach
-            </div>
-            <p class="text-muted" id="mi-dia-pasado" style="margin:0.5rem 0 0" hidden>Es un día pasado: solo puedes consultarlo.</p>
-            <p class="text-muted" id="mi-dia-sin-turno" style="margin:0.5rem 0 0" hidden>Ese día no tienes turno: no hay nada que pedir.</p>
-
+            </details>
         </div>
     </div>
 
@@ -240,10 +247,12 @@
             lista.appendChild(li);
         });
         lista.hidden = !delDia.length;
-        // Al cambiar de día se vacía lo que estuviera a medio escribir para otro.
+        document.getElementById('mi-dia-notas-cuenta').textContent = delDia.length ? '(' + delDia.length + ')' : '';
+        // Al cambiar de día se vacía lo que estuviera a medio escribir para otro y las notas vuelven a plegarse.
         var campoFecha = document.getElementById('mi-dia-nota-fecha');
         if (campoFecha.value !== fecha) {
             document.getElementById('mi-dia-nota-texto').value = '';
+            document.getElementById('mi-dia-notas').open = false;
         }
         campoFecha.value = fecha;
     }
@@ -273,7 +282,10 @@
     var diaAbierto = @json($diaAbierto ?? old('fecha'));
     if (diaAbierto) {
         var tdAbierto = document.querySelector('.mi-cal-tocable[data-fecha="' + diaAbierto + '"]');
-        if (tdAbierto) { abrir(tdAbierto); }
+        if (tdAbierto) {
+            abrir(tdAbierto);
+            document.getElementById('mi-dia-notas').open = true;
+        }
     }
     // «+ Nota»: abre el día elegido (o hoy, o el primero del mes) y deja el cursor en la nota, sin tener que bajar.
     document.getElementById('mi-nota-btn').addEventListener('click', function () {
@@ -281,6 +293,7 @@
         if (!td) return;
         abrir(td);
         var campo = document.getElementById('mi-dia-nota-texto');
+        document.getElementById('mi-dia-notas').open = true;
         document.getElementById('mi-dia-notas').scrollIntoView({ behavior: 'smooth', block: 'start' });
         campo.focus({ preventScroll: true });
     });
