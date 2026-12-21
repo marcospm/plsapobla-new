@@ -1417,11 +1417,18 @@ class TurnoExtraService
         return $partes ? implode(' · ', $partes) : "Cubrir dotación mínima ({$disponibles} de {$minimo} policías)";
     }
 
-    public function turnosConPocosAgentes(int $meses = 3): array
+    /**
+     * Turnos por debajo de la dotación mínima (menos de 3 policías), de hoy hasta el último día con cuadrante
+     * (o $meses meses), con cuántas plazas faltan quitando las ya publicadas sin asignar.
+     *
+     * @return list<array{fecha:string, turno:string, disponibles:int, minimo:int, motivo:string, publicadas:int, faltan:int}>
+     */
+    public function turnosConPocosAgentes(?int $meses = null): array
     {
         $ahora = new DateTimeImmutable('now', Fechas::tz());
         $repo = app(CuadranteRepository::class);
         $hoy = Fechas::hoy();
+        $meses ??= $this->mesesConCuadrante($hoy);
         $out = [];
         $mes = new DateTimeImmutable(substr($hoy, 0, 7).'-01', Fechas::tz());
         for ($i = 0; $i < $meses; $i++, $mes = $mes->modify('+1 month')) {
@@ -1450,10 +1457,23 @@ class TurnoExtraService
         }, $out);
     }
 
+    /** Meses desde el de hoy hasta el último día con cuadrante generado (al menos 1, como mucho 24). */
+    private function mesesConCuadrante(string $hoy): int
+    {
+        $ultimo = (string) DB::table('app_cuadrante_dias')->where('fecha', '>=', $hoy)->max('fecha');
+        if ($ultimo === '') {
+            return 1;
+        }
+        $meses = ((int) substr($ultimo, 0, 4) - (int) substr($hoy, 0, 4)) * 12 + (int) substr($ultimo, 5, 2) - (int) substr($hoy, 5, 2) + 1;
+
+        return max(1, min(24, $meses));
+    }
+
     /**
-     * Una sola lista de lo que queda por cubrir, una fila por día y turno: los turnos por debajo del mínimo de
-     * policías y los que tienen ausencias aprobadas (vacaciones, AP, compensación, baja) sin turno extra publicado.
-     * En un turno bajo mínimo manda la dotación (las plazas que faltan); si no, una plaza por ausencia sin cubrir.
+     * Una sola lista de lo que queda por cubrir, una fila por día y turno: todo turno con menos policías que la
+     * dotación mínima (3), en todo el cuadrante que hay generado, pide tantas plazas como le faltan (1 de 3: 2 plazas),
+     * quitando las ya publicadas sin asignar. Lleva quién falta (vacaciones, AP, compensación, baja, permiso). Una
+     * ausencia en un turno que sigue con su mínimo no pide plazas; solo sale si ya tenía un turno extra publicado.
      * La fila desaparece cuando el turno ya tiene a su gente (con los extras asignados).
      *
      * @return list<array{valor:string, fecha:string, turno:string, mes:string, disponibles:int, minimo:int, bajo:bool,
@@ -1486,13 +1506,17 @@ class TurnoExtraService
             if ($sinCubrir->isEmpty() && $publicadas === 0) {
                 continue; // cubierto y asignado: ya no hay nada que hacer
             }
+            // El turno sigue con su dotación mínima (no salió arriba): la ausencia no pide plazas. Solo se muestra si
+            // ya tiene un turno extra publicado sin asignar, para poder cambiarle el plazo.
+            if ($publicadas === 0) {
+                continue;
+            }
             $disponibles = count($this->ausencias->agentesEnTurno($fecha, $turno));
             $minimo = $this->reglas->dotacionMinima($fecha, $turno);
             $filas[$clave] = ['fecha' => $fecha, 'turno' => $turno, 'disponibles' => $disponibles, 'minimo' => $minimo,
                 'bajo' => $disponibles < $minimo, 'ausentes' => $nombres,
                 'motivo' => self::motivoCobertura($sinCubrir->map(fn ($a) => ['policiaId' => (int) $a['agente']->id, 'tipo' => $a['tipo']])->all(), 0, $minimo),
-                'pendientes' => $sinCubrir->count(), 'publicadas' => $publicadas,
-                'elementos' => $sinCubrir->map(fn ($a) => "aus|{$a['tipo']}|{$a['fecha']}|{$a['turno']}|{$a['agente']->id}")->all()];
+                'pendientes' => 0, 'publicadas' => $publicadas, 'elementos' => []];
         }
 
         $filas = array_values($filas);

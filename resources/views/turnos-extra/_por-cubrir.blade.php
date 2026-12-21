@@ -28,7 +28,7 @@
         <span class="text-muted te-plegable-meta">{{ $porPublicar }} por publicar @if ($convocados) · {{ $convocados }} convocado(s) sin asignar @endif</span>
     </summary>
     <div class="te-plegable-body">
-        <p class="text-muted" style="margin-top:0">Turnos con menos de {{ $minimo }} policías (próximos tres meses) y con alguien de vacaciones, AP, compensación o baja. Cada día y turno sale una sola vez, con quién falta y cuántas plazas hay que publicar. Marca los que quieras, o un mes entero, y publícalos abajo con el mismo plazo. Cuando el turno tiene a su gente, desaparece de la lista.</p>
+        <p class="text-muted" style="margin-top:0">Todos los turnos del cuadrante con menos de {{ $minimo }} policías, por vacaciones, AP, compensación, baja, permiso o lo que sea: cada uno pide tantas plazas como le faltan para llegar a {{ $minimo }} (con 1 de {{ $minimo }}, {{ $minimo - 1 }} plazas). Cada día y turno sale una sola vez, con quién falta y cuántas plazas hay que publicar. Marca los que quieras, o un mes entero, y publícalos abajo con el mismo plazo. Cuando el turno tiene a su gente, desaparece de la lista.</p>
         @if ($lista->isEmpty())
             <p class="text-muted" style="margin-bottom:0">No hay nada por cubrir: todos los turnos tienen al menos {{ $minimo }} policías y no hay ausencias sin cubrir.</p>
         @else
