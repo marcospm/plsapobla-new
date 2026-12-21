@@ -18,7 +18,7 @@ class ColoresCuadrante
         'tarde' => ['noche', 'Tarde', '#93c5fd'],
         'extra' => ['extra', 'Extra', '#f87171'],
         'libre' => ['libre', 'Libre', '#d9f99d'],
-        'vacaciones' => ['vacaciones', 'Vacaciones', '#38bdf8'],
+        'vacaciones' => ['vacaciones', 'Vacaciones', '#d946ef'],
         'ap' => ['ap', 'Asuntos propios', '#c4b5fd'],
         'compensacion' => ['compensacion', 'Compensación', '#5eead4'],
         'baja' => ['baja', 'Baja', '#fda4af'],
