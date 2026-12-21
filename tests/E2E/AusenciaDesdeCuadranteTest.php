@@ -96,6 +96,11 @@ class AusenciaDesdeCuadranteTest extends E2ETestCase
         $this->assertCount(1, $v);
         $this->assertSame([$desde, $hasta, 2, 1], [substr($v[0]->fecha_inicio, 0, 10), substr($v[0]->fecha_fin, 0, 10), (int) $v[0]->dias_bloque, (int) $v[0]->registrado_por_id]);
         $this->puedeVer(1, '/vacaciones')->assertSee("/vacaciones/{$v[0]->id}", false);
+        // La búsqueda por número también va en vacaciones, que no tienen motivo (en estado pendiente salían con error).
+        $num = DB::table('policias')->where('id', self::AGENTE)->value('numero_interno');
+        $this->puedeVer(1, "/vacaciones?texto={$num}")->assertSee("/vacaciones/{$v[0]->id}", false);
+        $this->puedeVer(1, "/vacaciones?texto={$num}&estado=pendiente_aprobacion")->assertDontSee("/vacaciones/{$v[0]->id}\"", false);
+        $this->puedeVer(1, "/ap?texto={$num}");
 
         // El Día pasa a libre: queda la tarde (el libre de antes no tiene servicio y no queda solo).
         $this->ok(1, '/cuadrantes/ajuste', ['policia_id' => self::AGENTE, 'fecha' => $dia, 'modo' => 'libre']);

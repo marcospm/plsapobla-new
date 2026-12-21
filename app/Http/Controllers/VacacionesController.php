@@ -16,6 +16,12 @@ class VacacionesController extends AusenciaController
 {
     public function __construct(private VacacionesService $vac) {}
 
+    /** Las vacaciones no llevan motivo: la búsqueda del listado es solo por número o nombre. */
+    protected function tieneMotivo(): bool
+    {
+        return false;
+    }
+
     protected function servicio(): AusenciaService
     {
         return $this->vac;

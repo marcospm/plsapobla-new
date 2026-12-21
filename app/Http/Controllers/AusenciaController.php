@@ -47,6 +47,12 @@ abstract class AusenciaController extends Controller
         return $user->gestionaCuadrante();
     }
 
+    /** La solicitud guarda un motivo (la búsqueda del listado también mira en él). Las vacaciones no tienen. */
+    protected function tieneMotivo(): bool
+    {
+        return true;
+    }
+
     /** Agentes activos de la plantilla, sin la cuenta técnica «admin», por número. */
     protected function plantilla()
     {
@@ -82,7 +88,7 @@ abstract class AusenciaController extends Controller
             ->when($q['texto'] !== '', fn ($w) => $w->where(fn ($w) => $w
                 ->where('p.numero_interno', 'like', '%'.$q['texto'].'%')
                 ->orWhere('p.nombre', 'like', '%'.$q['texto'].'%')
-                ->orWhere('s.motivo', 'like', '%'.$q['texto'].'%')))
+                ->when($this->tieneMotivo(), fn ($w) => $w->orWhere('s.motivo', 'like', '%'.$q['texto'].'%'))))
             ->orderByDesc('s.id');
 
         // Arriba, lo que espera tu aprobación (sin el paso del compañero de un cambio de turno).
