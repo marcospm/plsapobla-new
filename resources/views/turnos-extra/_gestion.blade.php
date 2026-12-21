@@ -7,12 +7,10 @@
     $nPorPublicar = $cubrir->where('pendientes', '>', 0)->count();
     $nConvocados = $cubrir->filter(fn ($t) => $t['pendientes'] === 0 && $t['publicadas'] > 0)->count();
     // Para cuadrar: policías que faltan en los turnos bajo mínimo (= plazas por publicar + ya convocadas sin asignar), y por qué.
-    $bajos = $cubrir->where('bajo', true);
-    $plazasPorPublicar = (int) $bajos->sum('pendientes');
-    $plazasConvocadas = (int) $bajos->sum(fn ($t) => min($t['publicadas'], max(0, $t['minimo'] - $t['disponibles'])));
-    $faltanPolicias = $plazasPorPublicar + $plazasConvocadas;
-    $porMotivo = $bajos->flatMap(fn ($t) => $t['ausentes'])->map(fn ($a) => \Illuminate\Support\Str::after($a, ' · '))->countBy()->sortDesc();
-    $sinAusencia = max(0, $faltanPolicias - $porMotivo->sum());
+    $cuadre = \App\Services\TurnoExtraService::cuadre($porCubrir);
+    $plazasPorPublicar = $cuadre['porPublicar'];
+    $plazasConvocadas = $cuadre['convocadas'];
+    $faltanPolicias = $cuadre['faltan'];
 @endphp
 <div class="te-resumen" aria-label="Resumen de gestión">
     @if ($puedeRevisar)
@@ -21,8 +19,8 @@
             <span class="te-resumen-num">{{ $faltanPolicias }}</span>
             <span class="te-resumen-texto">policías faltan en turnos bajo mínimo</span>
             <span class="te-resumen-pie">{{ $plazasPorPublicar }} plazas por publicar · {{ $plazasConvocadas }} convocadas sin asignar</span>
-            @if ($faltanPolicias)
-                <span class="te-resumen-pie te-cuadre-motivos">Faltan por: {{ $porMotivo->map(fn ($n, $m) => mb_strtolower($m).' '.$n)->implode(' · ') }}{{ $sinAusencia ? ($porMotivo->isNotEmpty() ? ' · ' : '')."otros (policía tutor, grupo corto) {$sinAusencia}" : '' }}</span>
+            @if ($cuadre['texto'] !== '')
+                <span class="te-resumen-pie te-cuadre-motivos">{{ $cuadre['texto'] }}</span>
             @endif
         </a>
         <a class="te-resumen-caja {{ $nPorPublicar ? 'te-resumen-aviso' : '' }}" href="#card-por-cubrir" data-te-abrir="card-por-cubrir">

@@ -63,7 +63,8 @@ class DashboardController extends Controller
         // Quien gestiona el cuadrante: dotación de los próximos días y alertas que piden actuar.
         $verPanel = $panel->puedeVer($user);
         $alertas = $verPanel ? $panel->alertas($user, $porTipo) : [];
-        $extraPorTurnos = collect($alertas)->filter(fn ($a) => str_contains($a['url'], '/turnos-extra'))->sum('num');
+        // El recuento para cuadrar (policías que faltan) no es un pendiente más: no suma al número del botón.
+        $extraPorTurnos = collect($alertas)->filter(fn ($a) => str_contains($a['url'], '/turnos-extra') && empty($a['cuadre']))->sum('num');
         // El menú de gestión se ve siempre al admin: ocultarlo le dejaría sin acceso. Al supervisor, el
         // historial solo si está encendido (y Cambios de turno también, porque la ruta cuelga de ese módulo).
         // «Reportes» va siempre en Administración para el admin (aunque esté desactivado para el plantel).

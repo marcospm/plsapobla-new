@@ -139,7 +139,7 @@ class PanelInicioService
      * Lo que pide actuar a este usuario, con su número y a dónde ir. Solo lo que tiene algo pendiente.
      *
      * @param  array<string, int>  $pendientesPorTipo  pendientes de su bandeja por tipo
-     * @return list<array{num: int, texto: string, url: string, urgente: bool}>
+     * @return list<array{num: int, texto: string, url: string, urgente: bool, cuadre?: bool, detalle?: list<string>}>
      */
     public function alertas(Policia $u, array $pendientesPorTipo = []): array
     {
@@ -150,6 +150,11 @@ class PanelInicioService
             $cubrir = collect($this->turnosExtra->turnosPorCubrir());
             $porPublicar = $cubrir->where('pendientes', '>', 0)->count();
             $convocados = $cubrir->filter(fn ($t) => $t['pendientes'] === 0 && $t['publicadas'] > 0)->count();
+            // Lo mismo que la primera casilla de Gestión de turnos extra: para cuadrar con las ausencias.
+            $cuadre = TurnoExtraService::cuadre($cubrir->all());
+            $alertas[] = ['num' => $cuadre['faltan'], 'texto' => 'policías faltan en turnos bajo mínimo', 'url' => route('turnos-extra.index').'#te-cuadre',
+                'urgente' => false, 'cuadre' => true,
+                'detalle' => array_values(array_filter(["{$cuadre['porPublicar']} plazas por publicar · {$cuadre['convocadas']} convocadas sin asignar", $cuadre['texto']]))];
             $alertas[] = ['num' => $porPublicar, 'texto' => $porPublicar === 1 ? 'turno bajo mínimo sin publicar' : 'turnos bajo mínimo sin publicar',
                 'url' => route('turnos-extra.index').'#card-por-cubrir', 'urgente' => true];
             // Convocados sin asignar y listos para repartir son casi siempre los mismos: una sola tarjeta.

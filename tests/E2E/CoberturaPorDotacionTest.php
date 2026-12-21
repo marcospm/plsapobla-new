@@ -46,6 +46,9 @@ class CoberturaPorDotacionTest extends E2ETestCase
         $html = html_entity_decode(strip_tags($this->como(1)->get('/turnos-extra')->assertOk()->getContent()));
         $this->assertMatchesRegularExpression('/policías faltan en turnos bajo mínimo\s+\d+ plazas por publicar · \d+ convocadas sin asignar/u', $html);
         $this->assertMatchesRegularExpression('/Faltan por: [^\n]*vacaciones \d+/u', $html);
+        // En Inicio, el mismo recuento (sin sumarse al número del botón de turnos extra).
+        $inicio = html_entity_decode(strip_tags($this->como(1)->get('/inicio')->assertOk()->getContent()));
+        $this->assertMatchesRegularExpression('/policías faltan en turnos bajo mínimo →\s+\d+ plazas por publicar · \d+ convocadas sin asignar\s*Faltan por: [^\n]*vacaciones \d+/u', $inicio);
         // La línea de cada mes lleva también las plazas.
         $this->assertMatchesRegularExpression('/\d+ por publicar \(\d+ plazas?\)/u', $html);
         // «Ver por agente» también filtra «Turnos por cubrir» a los turnos en que falta él.

@@ -9,7 +9,13 @@
     @if (count($alertas))
         <nav class="alertas-gestion" aria-label="Lo que pide actuar">
             @foreach ($alertas as $a)
-                <a href="{{ $a['url'] }}" @class(['alerta-gestion', 'alerta-roja' => $a['urgente']])><span class="alerta-gestion-num">{{ $a['num'] }}</span><span>{{ $a['texto'] }} →</span></a>
+                @if (! empty($a['cuadre']))
+                    {{-- Para cuadrar con las ausencias: policías que faltan, plazas y por qué (lo mismo que en Gestión de turnos extra). --}}
+                    <a href="{{ $a['url'] }}" class="alerta-gestion alerta-cuadre" id="inicio-cuadre"><span class="alerta-gestion-num">{{ $a['num'] }}</span><span>{{ $a['texto'] }} →
+                        @foreach ($a['detalle'] ?? [] as $linea)<span class="alerta-cuadre-detalle">{{ $linea }}</span>@endforeach</span></a>
+                @else
+                    <a href="{{ $a['url'] }}" @class(['alerta-gestion', 'alerta-roja' => $a['urgente']])><span class="alerta-gestion-num">{{ $a['num'] }}</span><span>{{ $a['texto'] }} →</span></a>
+                @endif
             @endforeach
         </nav>
     @endif

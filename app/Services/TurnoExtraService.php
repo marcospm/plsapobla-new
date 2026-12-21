@@ -19,6 +19,7 @@ use DateTimeImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 /**
  * Turnos extra de Sa Pobla (turnoExtraService.js). Cada plaza es una fila de app_vacantes; las plazas
@@ -1455,6 +1456,30 @@ class TurnoExtraService
 
             return $t;
         }, $out);
+    }
+
+    /**
+     * Para cuadrar con las ausencias: policías que faltan en los turnos bajo mínimo de «Turnos por cubrir» (= plazas por
+     * publicar + plazas ya convocadas sin asignar) y por qué faltan (vacaciones, AP…; «otros» = policía tutor, grupo corto).
+     * Sale en Gestión de turnos extra y en Inicio.
+     *
+     * @param  list<array<string, mixed>>  $porCubrir  turnosPorCubrir()
+     * @return array{faltan:int, porPublicar:int, convocadas:int, texto:string}
+     */
+    public static function cuadre(array $porCubrir): array
+    {
+        $bajos = collect($porCubrir)->where('bajo', true);
+        $porPublicar = (int) $bajos->sum('pendientes');
+        $convocadas = (int) $bajos->sum(fn ($t) => min($t['publicadas'], max(0, $t['minimo'] - $t['disponibles'])));
+        $faltan = $porPublicar + $convocadas;
+        $motivos = $bajos->flatMap(fn ($t) => $t['ausentes'])->map(fn ($a) => mb_strtolower(Str::after($a, ' · ')))->countBy()->sortDesc()->all();
+        $partes = array_map(fn ($m, $n) => "{$m} {$n}", array_keys($motivos), $motivos);
+        if (($otros = $faltan - array_sum($motivos)) > 0) {
+            $partes[] = "otros (policía tutor, grupo corto) {$otros}";
+        }
+
+        return ['faltan' => $faltan, 'porPublicar' => $porPublicar, 'convocadas' => $convocadas,
+            'texto' => $partes ? 'Faltan por: '.implode(' · ', $partes) : ''];
     }
 
     /** Meses desde el de hoy hasta el último día con cuadrante generado (al menos 1, como mucho 24). */

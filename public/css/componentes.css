@@ -217,6 +217,9 @@
 .alerta-gestion-num { font-size: 1.35rem; font-weight: 800; min-width: 2rem; text-align: center; }
 .alerta-gestion.alerta-roja { border-color: #fca5a5; background: #fef2f2; color: #7f1d1d; }
 .alerta-gestion.alerta-roja:hover { background: #fee2e2; }
+/* Inicio: recuento para cuadrar (policías que faltan, plazas y por qué), con dos líneas de detalle. */
+.alerta-gestion.alerta-cuadre { align-items: flex-start; }
+.alerta-cuadre-detalle { display: block; margin-top: .2rem; font-size: .8rem; opacity: .9; }
 
 /* ---------- Dotación (antes / después) ---------- */
 .tabla-dotacion { width: 100%; border-collapse: collapse; font-size: .92rem; margin-top: .25rem; }
