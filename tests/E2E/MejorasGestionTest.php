@@ -141,15 +141,15 @@ class MejorasGestionTest extends E2ETestCase
         $this->rechazado(1, '/cuadrantes/ajuste/varios', ['policias' => [4], 'desde' => $hasta, 'hasta' => $desde, 'modo' => 'libre']);
         $this->rechazado(1, '/cuadrantes/ajuste/varios', ['desde' => $desde, 'hasta' => $hasta, 'modo' => 'libre']);
 
-        $antes = DB::table('app_auditoria')->where('accion', 'ajuste_vacaciones')->count();
-        $this->ok(1, '/cuadrantes/ajuste/varios', ['policias' => [4, 6], 'desde' => $desde, 'hasta' => $hasta, 'modo' => 'vacaciones', 'motivo' => 'Curso', 'sin_cupo' => 1]);
+        $antes = DB::table('app_auditoria')->where('accion', 'ajuste_libre')->count();
+        $this->ok(1, '/cuadrantes/ajuste/varios', ['policias' => [4, 6], 'desde' => $desde, 'hasta' => $hasta, 'modo' => 'libre', 'motivo' => 'Curso']);
         $this->assertStringContainsString('6 días cambiados', $this->ultimoAviso);
         foreach ([4, 6] as $pid) {
             foreach ([$desde, $this->dia(51), $hasta] as $f) {
-                $this->assertSame(['vacaciones'], $this->tiposDia($pid, $f), "Nº {$pid} el {$f}");
+                $this->assertSame(['libre'], $this->tiposDia($pid, $f), "Nº {$pid} el {$f}");
             }
         }
-        $this->assertSame($antes + 6, DB::table('app_auditoria')->where('accion', 'ajuste_vacaciones')->count(), 'Cada día queda en la auditoría');
+        $this->assertSame($antes + 6, DB::table('app_auditoria')->where('accion', 'ajuste_libre')->count(), 'Cada día queda en la auditoría');
     }
 
     public function test_08_la_auditoria_filtra_por_agente_enlaza_y_se_descarga(): void

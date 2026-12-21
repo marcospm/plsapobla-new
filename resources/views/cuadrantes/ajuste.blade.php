@@ -11,8 +11,8 @@
 
 @section('content')
 <div class="container">
-    <x-cabecera titulo="Ajustar días a mano" ayuda="Sustituye el día de un agente sin cupos, descansos ni antelación. Solo cambia el cuadrante y queda en auditoría.">
-        <x-slot:mas>No crea ni cancela solicitudes (AP, vacaciones, bajas…). Si el día ya tenía un ajuste, «Quitar ajuste» lo devuelve a como estaba antes del primero. Al poner Día o Tarde puedes cambiar el horario de la jornada (por ejemplo, una tarde de 14:00 a 18:00): la jornada y los descansos se comprueban con esas horas, así que deja más margen para turnos extra. Para varios días o varios agentes a la vez, usa «Ajustar varios días o agentes» al final.</x-slot:mas>
+    <x-cabecera titulo="Ajustar días a mano" ayuda="Día, Tarde, Día y tarde o Libre sustituyen el día sin cupos, descansos ni antelación: solo cambian el cuadrante y quedan en auditoría. AP, vacaciones, compensación y baja se registran como si las pidieras en nombre del agente desde su apartado.">
+        <x-slot:mas>AP, vacaciones, compensación y baja siguen las mismas reglas que en su apartado (antelación, días que le quedan, dotación mínima, otras ausencias…): si no se cumple alguna, no se pone y te dice por qué. Si se cumplen, quedan aprobadas, salen en su lista, gastan días y se avisa al agente; para quitarlas, cancélalas desde la lista. El AP y la baja piden motivo (mínimo 5 caracteres). Si pones otra cosa en un día que tenía un AP, vacaciones, compensación o baja aprobada, esa solicitud deja de cubrir ese día. Si el día ya tenía un ajuste, «Quitar ajuste» lo devuelve a como estaba antes del primero. Al poner Día o Tarde puedes cambiar el horario de la jornada (por ejemplo, una tarde de 14:00 a 18:00): la jornada y los descansos se comprueban con esas horas, así que deja más margen para turnos extra. Para varios días o varios agentes a la vez, usa «Ajustar varios días o agentes» al final.</x-slot:mas>
     </x-cabecera>
     <form method="GET" class="card mb-4"><div class="card-body d-flex gap-2 flex-wrap items-end">
         <div class="form-group"><label class="form-label" for="aj-agente">Agente</label><select class="form-control" id="aj-agente" name="policia" required><option value="">— Elige —</option>@foreach ($agentes as $a)<option value="{{ $a->id }}" @selected($p && $p->id === $a->id)>Nº {{ $a->numero_interno }} {{ $a->nombre }}</option>@endforeach</select></div>
@@ -100,8 +100,7 @@
                     </div>
                     <label class="d-flex gap-2 items-center mb-3"><input type="checkbox" name="publicar_extras" value="1"> Si tapa un turno de trabajo, crear ahora el turno extra para cubrirlo</label>
                 </div>
-                <div class="form-group"><label class="form-label" for="aj-motivo">Motivo</label><input class="form-control" id="aj-motivo" name="motivo" maxlength="300" value="{{ old('motivo') }}"></div>
-                <label class="d-flex gap-2 items-center mb-3"><input type="checkbox" name="sin_cupo" value="1"> Aplicar sin cupo (si no le quedan días de AP, vacaciones o compensación)</label>
+                <div class="form-group"><label class="form-label" for="aj-motivo">Motivo <small class="text-muted">(obligatorio para AP y baja)</small></label><input class="form-control" id="aj-motivo" name="motivo" maxlength="300" value="{{ old('motivo') }}"></div>
                 <div class="actions d-flex gap-2 flex-wrap">
                     <button class="btn btn-primary" type="submit">Aplicar</button>
                 </div>
@@ -151,9 +150,8 @@
                     <div class="form-group"><label class="form-label" for="av-jf">Termina <small class="text-muted">(opcional)</small></label><input class="form-control" type="time" id="av-jf" name="jornada_fin" value="{{ old('policias') ? old('jornada_fin') : '' }}" title="Solo para Día o Tarde: deja vacío para el horario normal"></div>
                     <div class="form-group flex-1"><label class="form-label" for="av-motivo">Motivo</label><input class="form-control" id="av-motivo" name="motivo" maxlength="300" value="{{ old('policias') ? old('motivo') : '' }}"></div>
                 </div>
-                <label class="d-flex gap-2 items-center mb-3"><input type="checkbox" name="sin_cupo" value="1"> Aplicar sin cupo</label>
-                <button class="btn btn-primary" type="submit">Aplicar a todos</button>
-                <p class="form-help mt-2">Con Día o Tarde puedes poner otro horario de jornada (por ejemplo, 14:00–18:00); vacío, el horario normal. Como mucho 62 días seguidos. Si un día no se puede (por ejemplo, sin cuadrante), se salta y se avisa al terminar.</p>
+                <button class="btn btn-primary mt-2" type="submit">Aplicar a todos</button>
+                <p class="form-help mt-2">Con Día o Tarde puedes poner otro horario de jornada (por ejemplo, 14:00–18:00); vacío, el horario normal. Como mucho 62 días seguidos. Si un día no se puede (por ejemplo, sin cuadrante), se salta y se avisa al terminar. Vacaciones y baja se registran como una sola solicitud del tramo para cada agente; AP y compensación, una por cada turno de trabajo (los días libres se saltan). Todas con las reglas de su apartado.</p>
             </form>
         </div>
     </details>

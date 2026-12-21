@@ -175,7 +175,8 @@ class CuadranteRepository
                         $c = ['codigo' => 'PT', 'clase' => 'celda-tutor', 'title' => "Policía tutor {$t->hora_inicio}–{$t->hora_fin}"];
                     }
                 }
-                if (isset($ajustes["{$pid}|{$f}"]) && ! $publica) {
+                // AP, vacaciones, compensación y baja son solicitudes de su lista: solo su color, sin marca de ajuste.
+                if (isset($ajustes["{$pid}|{$f}"]) && ! $publica && ! in_array($c['clase'] ?? '', ['celda-ap', 'celda-compensacion', 'celda-baja', 'celda-vacaciones'], true)) {
                     $c['manual'] = true;
                     $c['title'] = ($c['title'] ?? '').' · Ajuste manual'.(! empty($ajustes["{$pid}|{$f}"]['motivo']) ? ': '.$ajustes["{$pid}|{$f}"]['motivo'] : '');
                 }

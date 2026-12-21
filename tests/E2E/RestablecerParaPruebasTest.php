@@ -68,7 +68,7 @@ class RestablecerParaPruebasTest extends E2ETestCase
         $this->ok(1, '/turnos-extra', ['municipio' => 'Muro', 'modalidad' => 'rango', 'fecha' => $this->dia(45), 'fecha_fin' => $this->dia(45), 'hora_inicio' => '10:00', 'hora_fin' => '14:00', 'plazas' => 1, 'motivo' => 'Concierto']);
         DB::table('app_turnos_extra_preferencias')->insert(['policia_id' => 4, 'fecha' => $fExtra, 'turno' => 'dia', 'orden' => 1]);
         $fAjuste = $this->diaLibre(2, $this->dia(70));
-        app(CuadranteAdminService::class)->aplicarAjuste(Policia::find(1), 2, $fAjuste, 'doble', 'Prueba', true);
+        app(CuadranteAdminService::class)->aplicarAjuste(Policia::find(1), 2, $fAjuste, 'doble', 'Prueba');
         $this->assertNotEquals(self::$original, $this->foto(), 'El cuadrante tiene cambios');
 
         // Lo demás que también se borra: orden de servicio con su PDF, hoja de servicio, sugerencia y todas las notificaciones.
@@ -142,7 +142,7 @@ class RestablecerParaPruebasTest extends E2ETestCase
         DB::table('app_solicitudes_cambio')->insert(['solicitante_id' => 7, 'destinatario_id' => 4, 'fecha_solicitante' => $fCambio, 'turno_solicitante' => $tCambio,
             'fecha_destinatario' => $fCambio, 'turno_destinatario' => $tCambio, 'estado' => 'aprobada', 'creado_en' => now()]);
         $fAjuste = $this->diaLibre(2, $this->dia(70));
-        app(CuadranteAdminService::class)->aplicarAjuste(Policia::find(1), 2, $fAjuste, 'doble', 'Prueba', true);
+        app(CuadranteAdminService::class)->aplicarAjuste(Policia::find(1), 2, $fAjuste, 'doble', 'Prueba');
 
         // Se borra: una baja y una sugerencia.
         [$fBaja] = $this->diaTrabajo(5, $this->dia(20));

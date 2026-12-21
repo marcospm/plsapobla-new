@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\Policia;
 use App\Services\ApService;
 use App\Services\BajaService;
+use App\Services\CuadranteAdminService;
 use App\Services\VacacionesService;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -93,7 +94,10 @@ class ResolverAusencia
         } elseif ($accion === 'rechazar') {
             DB::table($tabla)->where('id', $id)->update(['estado' => 'rechazada', 'rechazada_en' => now(), 'rechazada_por_id' => $actor->id, 'motivo_rechazo' => $motivo]);
         } else {
-            if ($sol->estado === 'aprobada') {
+            if ($sol->estado === 'aprobada' && ! empty($sol->desde_cuadrante)) {
+                // Puesta desde el cuadrante general: el día vuelve a como estaba antes del ajuste.
+                app(CuadranteAdminService::class)->restaurarDias($actor, $pid, $ini, $fin, $kind);
+            } elseif ($sol->estado === 'aprobada') {
                 $this->dias($pid, $ini, $fin, $turno)->where('tipo', $kind)
                     ->update(['tipo' => DB::raw("coalesce(tipo_anterior, 'trabajo')"), 'tipo_anterior' => null, 'actualizado_en' => now()]);
             }

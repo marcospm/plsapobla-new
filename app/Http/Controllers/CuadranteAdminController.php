@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Policia;
+use App\Services\AusenciaDesdeCuadrante;
 use App\Services\CuadranteAdminService;
 use App\Services\PoliciaTutorService;
 use App\Support\Deshacer;
@@ -94,10 +95,21 @@ class CuadranteAdminController extends Controller
         $habiaAjuste = $this->svc->ajuste((int) $d['policia_id'], $d['fecha']) !== null;
         try {
             $medida = $request->boolean('horario_medida');
-            $this->svc->aplicarAjuste($request->user(), (int) $d['policia_id'], $d['fecha'], $d['modo'], $d['motivo'] ?? null, $request->boolean('sin_cupo'),
+            $creadas = $this->svc->aplicarAjuste($request->user(), (int) $d['policia_id'], $d['fecha'], $d['modo'], $d['motivo'] ?? null,
                 $medida ? (string) $request->input('jornada_inicio') : null, $medida ? (string) $request->input('jornada_fin') : null);
         } catch (ErrorNegocio $e) {
             return $volver->withErrors(['ajuste' => $e->getMessage()])->withInput();
+        }
+        // AP, vacaciones, compensación o baja: registrada como en nombre del agente; deshacer es cancelarla.
+        if ($creadas) {
+            $tipo = AusenciaDesdeCuadrante::TIPOS[$d['modo']];
+            $volver->with('status', 'Registrado y aprobado como si se hubiera pedido en nombre del agente: ya sale en la lista de '.$tipo['nombre'].'.');
+            if (count($creadas) === 1) {
+                $volver->with('deshacer', Deshacer::datos(route($tipo['ruta'].'.cancelar', $creadas[0]->id), ['motivo' => Deshacer::MOTIVO],
+                    '¿Deshacer? La solicitud quedará cancelada y el día volverá a como estaba. Se avisará al agente.'));
+            }
+
+            return $volver;
         }
         $volver->with('status', 'Día cambiado y registrado en auditoría.');
         // Si el día no tenía ajuste, quitarlo lo deja exactamente como estaba.
@@ -122,12 +134,14 @@ class CuadranteAdminController extends Controller
         ]);
         $volver = redirect()->route('cuadrantes.ajuste', array_filter(['policia' => $request->input('volver_policia'), 'fecha' => $request->input('volver_fecha')]))->withFragment('ajuste-varios');
         try {
-            $r = $this->svc->aplicarVarios($request->user(), array_map('intval', $d['policias']), $d['desde'], $d['hasta'], $d['modo'], $d['motivo'] ?? null, $request->boolean('sin_cupo'),
+            $r = $this->svc->aplicarVarios($request->user(), array_map('intval', $d['policias']), $d['desde'], $d['hasta'], $d['modo'], $d['motivo'] ?? null,
                 $request->input('jornada_inicio'), $request->input('jornada_fin'));
         } catch (ErrorNegocio $e) {
             return $volver->withErrors(['ajuste' => $e->getMessage()])->withInput();
         }
-        $volver->with('status', $r['hechos'] === 1 ? '1 día cambiado y registrado en auditoría.' : "{$r['hechos']} días cambiados y registrados en auditoría.");
+        $volver->with('status', AusenciaDesdeCuadrante::esAusencia($d['modo'])
+            ? ($r['solicitudes'] === 1 ? '1 solicitud registrada y aprobada' : "{$r['solicitudes']} solicitudes registradas y aprobadas").' como en nombre de los agentes: ya salen en la lista de '.AusenciaDesdeCuadrante::TIPOS[$d['modo']]['nombre'].'.'
+            : ($r['hechos'] === 1 ? '1 día cambiado y registrado en auditoría.' : "{$r['hechos']} días cambiados y registrados en auditoría."));
 
         return $r['errores'] ? $volver->withErrors(['ajuste' => "No se han podido cambiar:\n".implode("\n", $r['errores'])])->withInput() : $volver;
     }

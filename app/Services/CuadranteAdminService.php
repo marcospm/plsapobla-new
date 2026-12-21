@@ -93,8 +93,8 @@ class CuadranteAdminService
 
     public const MODOS = [
         'dia' => ['Día', 'Cambio de turno · 06:00–18:00'], 'noche' => ['Tarde', 'Cambio de turno · 18:00–06:00'], 'doble' => ['Día y tarde', 'Dos turnos seguidos, sin límite'],
-        'libre' => ['Libre', 'Sin servicio'], 'vacaciones' => ['Vacaciones', 'Marca el día como V'], 'ap' => ['AP', 'Asuntos propios'],
-        'compensacion' => ['Compensación', 'Día de compensación'], 'baja' => ['Baja', 'Baja'],
+        'libre' => ['Libre', 'Sin servicio'], 'vacaciones' => ['Vacaciones', 'Se registra en Vacaciones, con sus reglas'], 'ap' => ['AP', 'Se registra en AP, con sus reglas'],
+        'compensacion' => ['Compensación', 'Se registra en Compensación, con sus reglas'], 'baja' => ['Baja', 'Se registra en Bajas, con sus reglas'],
     ];
 
     public function __construct(private AppState $state, private Ausencias $ausencias) {}
@@ -581,7 +581,14 @@ class CuadranteAdminService
         return [$inicio, $fin] === $normal ? null : [$inicio, $fin];
     }
 
-    public function aplicarAjuste(Policia $u, int $pid, string $f, string $modo, ?string $motivo, bool $sinCupo, ?string $horaInicio = null, ?string $horaFin = null): void
+    /**
+     * Pone a mano lo que lleva un día. AP, vacaciones, compensación y baja no se ponen a mano: se registran como si se
+     * pidieran en nombre del agente desde su apartado (mismas reglas, aprobadas, en su lista) y se devuelven las
+     * solicitudes creadas. Lo demás (día, tarde, doble, libre) solo cambia el cuadrante y devuelve una lista vacía.
+     *
+     * @return list<object>
+     */
+    public function aplicarAjuste(Policia $u, int $pid, string $f, string $modo, ?string $motivo, ?string $horaInicio = null, ?string $horaFin = null): array
     {
         $this->assertAjustar($u);
         $f = self::fecha($f, 'Fecha no válida.');
@@ -591,11 +598,13 @@ class CuadranteAdminService
         if (! $p || $p->eliminado) {
             throw new ErrorNegocio('Ese agente no existe.');
         }
-        $c = $this->cupo($p, $f, $modo);
-        if ($c && ! $c['ya'] && $c['restantes'] < 1 && ! $sinCupo) {
-            throw new ErrorNegocio("Nº {$p->numero_interno} no tiene días de {$c['etiqueta']} restantes en ".substr($f, 0, 4).'. Marca «Aplicar sin cupo» para hacerlo igualmente.');
-        }
         $nota = mb_substr(trim((string) $motivo), 0, 300);
+        if (AusenciaDesdeCuadrante::esAusencia($modo)) {
+            $creadas = app(AusenciaDesdeCuadrante::class)->poner($u, $pid, $modo, $f, $f, $nota)['creadas'];
+            $this->auditarAusencia($u, $p, $modo, $f, $f, $nota, $creadas);
+
+            return $creadas;
+        }
         $antes = null;
         ComoUsuario::run($u, function () use ($pid, $f, $nuevas, $horario, &$antes) {
             $cuad = DB::table('app_cuadrantes')->where('policia_id', $pid)->where('fecha_inicio', '<=', $f)->where('fecha_fin', '>=', $f)->orderBy('id')->value('id')
@@ -619,14 +628,55 @@ class CuadranteAdminService
         });
         $label = self::MODOS[$modo][0].($horario ? " {$horario[0]}–{$horario[1]}" : '');
         $this->auditar($u, "ajuste_{$modo}", $pid, (string) $p->numero_interno, "{$label} · {$p->numero_interno} · {$f}",
-            "Tipo de cambio: {$label}".($horario ? ' (horario a medida)' : '').". Agente {$p->numero_interno}, día {$f}. ".($nota !== '' ? "Motivo: {$nota}" : 'Sin motivo.').($sinCupo ? ' Sin días restantes: aplicado bajo criterio del administrador.' : ''));
+            "Tipo de cambio: {$label}".($horario ? ' (horario a medida)' : '').". Agente {$p->numero_interno}, día {$f}. ".($nota !== '' ? "Motivo: {$nota}" : 'Sin motivo.'));
+        // Un AP, vacaciones, compensación o baja aprobada de ese día deja de cubrirlo.
+        app(AusenciaDesdeCuadrante::class)->liberarDia($u, $pid, $f);
+
+        return [];
     }
 
-    /** Devuelve el día a como estaba antes del primer ajuste manual. */
+    /**
+     * Auditoría de un AP, vacaciones, compensación o baja puesta desde el cuadrante (también sale en el historial del día).
+     *
+     * @param  list<object>  $creadas
+     */
+    private function auditarAusencia(Policia $u, Policia $p, string $modo, string $ini, string $fin, string $nota, array $creadas): void
+    {
+        if (! $creadas) {
+            return;
+        }
+        $label = self::MODOS[$modo][0];
+        $dias = $ini === $fin ? $ini : "{$ini} – {$fin}";
+        $this->auditar($u, "ajuste_{$modo}", (int) $p->id, (string) $p->numero_interno, "{$label} · {$p->numero_interno} · {$dias}",
+            "Tipo de cambio: {$label}, registrado desde el cuadrante como en nombre del agente (solicitud ".collect($creadas)->map(fn ($s) => "#{$s->id}")->implode(', ')."). Agente {$p->numero_interno}, {$dias}. "
+            .($nota !== '' ? "Motivo: {$nota}" : 'Sin motivo.'));
+    }
+
+    /** Devuelve el día a como estaba antes del primer ajuste manual. Lo puesto desde el cuadrante deja de cubrir ese día. */
     public function quitarAjuste(Policia $u, int $pid, string $f): void
     {
         $this->assertAjustar($u);
         $f = self::fecha($f, 'Fecha no válida.');
+        $this->restaurarDia($u, $pid, $f);
+        app(AusenciaDesdeCuadrante::class)->liberarDia($u, $pid, $f);
+    }
+
+    /**
+     * Al cancelar una solicitud puesta desde el cuadrante: cada día que siga teniendo ese ajuste vuelve a como estaba
+     * antes. Los días que después se cambiaron a otra cosa se dejan como están.
+     */
+    public function restaurarDias(Policia $u, int $pid, string $ini, string $fin, string $modo): void
+    {
+        for ($d = new DateTimeImmutable($ini); $d->format('Y-m-d') <= $fin; $d = $d->modify('+1 day')) {
+            $f = $d->format('Y-m-d');
+            if (($this->ajuste($pid, $f)['modo'] ?? null) === $modo) {
+                $this->restaurarDia($u, $pid, $f);
+            }
+        }
+    }
+
+    private function restaurarDia(Policia $u, int $pid, string $f): void
+    {
         $aj = $this->state->meta()['ajustesManuales']["{$pid}|{$f}"] ?? throw new ErrorNegocio('Ese día no tiene un ajuste manual.');
         ComoUsuario::run($u, function () use ($pid, $f, $aj) {
             $existentes = $this->diasDe($pid, $f);
@@ -653,10 +703,13 @@ class CuadranteAdminService
     /**
      * Mismo ajuste para varios agentes y/o varios días seguidos. Sigue con el resto si uno falla.
      *
+     * AP, vacaciones, compensación y baja: se registran como en nombre de cada agente desde su apartado (vacaciones y
+     * bajas, una solicitud del tramo; AP y compensación, una por turno de trabajo) y se cuentan en «solicitudes».
+     *
      * @param  list<int>  $pids
-     * @return array{hechos: int, errores: list<string>}
+     * @return array{hechos: int, solicitudes: int, errores: list<string>}
      */
-    public function aplicarVarios(Policia $u, array $pids, string $desde, string $hasta, string $modo, ?string $motivo, bool $sinCupo, ?string $horaInicio = null, ?string $horaFin = null): array
+    public function aplicarVarios(Policia $u, array $pids, string $desde, string $hasta, string $modo, ?string $motivo, ?string $horaInicio = null, ?string $horaFin = null): array
     {
         $this->horarioAMedida($modo, $horaInicio, $horaFin);
         $this->assertAjustar($u);
@@ -675,19 +728,35 @@ class CuadranteAdminService
             throw new ErrorNegocio('Demasiados días a la vez: como mucho 62 días y 400 días-agente. Hazlo por tramos.');
         }
         $hechos = 0;
+        $solicitudes = 0;
         $errores = [];
+        $nota = mb_substr(trim((string) $motivo), 0, 300);
         foreach ($pids as $pid) {
+            $num = Policia::whereKey($pid)->value('numero_interno') ?? $pid;
+            if (AusenciaDesdeCuadrante::esAusencia($modo)) {
+                try {
+                    $p = Policia::find($pid) ?? throw new ErrorNegocio('Ese agente no existe.');
+                    $r = app(AusenciaDesdeCuadrante::class)->poner($u, $pid, $modo, $desde, $hasta, $nota);
+                    $this->auditarAusencia($u, $p, $modo, $desde, $hasta, $nota, $r['creadas']);
+                    $solicitudes += count($r['creadas']);
+                    $errores = [...$errores, ...$r['errores']];
+                } catch (ErrorNegocio $e) {
+                    $errores[] = "Nº {$num}: ".AusenciaDesdeCuadrante::sinNumero($e->getMessage());
+                }
+
+                continue;
+            }
             for ($d = new DateTimeImmutable($desde); $d->format('Y-m-d') <= $hasta; $d = $d->modify('+1 day')) {
                 try {
-                    $this->aplicarAjuste($u, $pid, $d->format('Y-m-d'), $modo, $motivo, $sinCupo, $horaInicio, $horaFin);
+                    $this->aplicarAjuste($u, $pid, $d->format('Y-m-d'), $modo, $motivo, $horaInicio, $horaFin);
                     $hechos++;
                 } catch (ErrorNegocio $e) {
-                    $errores[] = 'Nº '.(Policia::whereKey($pid)->value('numero_interno') ?? $pid).' · '.Fechas::corta($d->format('Y-m-d')).': '.$e->getMessage();
+                    $errores[] = 'Nº '.$num.' · '.Fechas::corta($d->format('Y-m-d')).': '.$e->getMessage();
                 }
             }
         }
 
-        return ['hechos' => $hechos, 'errores' => $errores];
+        return ['hechos' => $hechos, 'solicitudes' => $solicitudes, 'errores' => $errores];
     }
 
     /**

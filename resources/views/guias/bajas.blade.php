@@ -67,6 +67,7 @@
     <p class="guia-caja-titulo">Si sou administrador o responsable del quadrant</p>
     <ul class="mb-0">
         <li>Al formulari podeu triar un altre <strong>agent</strong> i demanar-ho <strong>en nom seu</strong>: es comproven les mateixes regles que si ho demanàs ell, queda <strong>aprovat i aplicat</strong> en guardar-ho i li arriba un avís.</li>
+        <li>Si posau una baixa directament al <strong>quadrant general</strong> (canviant els dies a mà), és el mateix que registrar-la en nom seu, amb les mateixes regles (motiu, torns de feina en aquells dies, altres absències…). Si en falla alguna, no es posa i us diu per què; si no, surt en aquesta llista <strong>aprovada</strong> (els dies seguits, en una sola baixa) i li arriba un avís. Si la cancel·lau des de la llista, els dies del quadrant tornen a com estaven.</li>
         <li>Les vostres pròpies sol·licituds queden pendents i les podeu <strong>aprovar vosaltres mateixos</strong> quan vulgueu.</li>
     </ul>
 </div>

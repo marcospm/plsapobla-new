@@ -48,8 +48,11 @@ class RepartoTurnosExtraTest extends E2ETestCase
     public function test_01_se_publican_varios_a_la_vez_con_el_mismo_plazo_y_un_solo_aviso(): void
     {
         $this->app->forgetScopedInstances();
+        // Todos del mismo mes (el primero que tenga varios): el orden de preferencia y el reparto van por mes, y así la
+        // prueba no depende del día en que se pase (a final de mes, los primeros caerían en dos meses).
         $porCubrir = collect($this->te()->turnosConPocosAgentes())->where('faltan', '>', 0)
-            ->filter(fn ($t) => $t['fecha'] >= $this->dia(10))->take(4)->values();
+            ->filter(fn ($t) => $t['fecha'] >= $this->dia(10))->groupBy(fn ($t) => substr($t['fecha'], 0, 7))
+            ->first(fn ($delMes) => $delMes->count() >= 4, collect())->take(4)->values();
         $this->assertGreaterThanOrEqual(2, $porCubrir->count(), 'Hacen falta al menos dos turnos con menos policías del mínimo');
         $marcados = $porCubrir->map(fn ($t) => "dot|{$t['fecha']}|{$t['turno']}")->all();
 
