@@ -1431,9 +1431,8 @@ class TurnoExtraService
         $hoy = Fechas::hoy();
         $meses ??= $this->mesesConCuadrante($hoy);
         $out = [];
-        $mes = new DateTimeImmutable(substr($hoy, 0, 7).'-01', Fechas::tz());
-        for ($i = 0; $i < $meses; $i++, $mes = $mes->modify('+1 month')) {
-            $vista = $repo->vistaMensual((int) $mes->format('Y'), (int) $mes->format('n'), $hoy);
+        // Todos los meses con una sola lectura de la base (antes eran ~10 consultas por mes: lento con 24 meses).
+        foreach ($repo->vistasMensuales(substr($hoy, 0, 7), $meses, $hoy) as $vista) {
             foreach ($vista['columnas'] as $col) {
                 foreach ($col['dotacion']['partes'] ?? [] as $p) {
                     if ($col['fecha'] >= $hoy && Fechas::inicioTurno($col['fecha'], $p['turno']) > $ahora) {

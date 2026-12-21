@@ -10,6 +10,44 @@ use Throwable;
  */
 class CuadranteRepository
 {
+    /**
+     * Datos de varios meses leídos de una vez (vistasMensuales): mientras está puesto, cada mes los toma de aquí en
+     * lugar de volver a la base. Así 24 meses son unas pocas consultas, no unas 250.
+     *
+     * @var array{dias: array<string, list<array>>, ausencias: list<array>, caps: list<object>, payload: mixed, tutor: list<object>, asignadas: list<object>}|null
+     */
+    private ?array $lote = null;
+
+    /**
+     * La vista mensual de $meses meses seguidos desde $desdeMes (AAAA-MM), igual que vistaMensual() de cada uno pero
+     * leyendo la base una sola vez.
+     *
+     * @return list<array> una vista por mes, en orden
+     */
+    public function vistasMensuales(string $desdeMes, int $meses, string $hoy): array
+    {
+        $ini = $desdeMes.'-01';
+        $fin = date('Y-m-t', strtotime($ini.' +'.max(0, $meses - 1).' months'));
+        $dias = [];
+        foreach ($this->diasEntre($ini, $fin) as $d) {
+            $dias[substr((string) $d['fecha'], 0, 7)][] = $d;
+        }
+        $this->lote = ['dias' => $dias, 'ausencias' => $this->ausenciasEntre($ini, $fin), 'caps' => $this->capsSinFiltrar(),
+            'payload' => rescue(fn () => $this->payload(), null), 'tutor' => rescue(fn () => $this->tutorEntre($ini, $fin), []),
+            'asignadas' => rescue(fn () => $this->asignadasEntre($ini, $fin), [])];
+        try {
+            $out = [];
+            $mes = new \DateTimeImmutable($ini);
+            for ($i = 0; $i < $meses; $i++, $mes = $mes->modify('+1 month')) {
+                $out[] = $this->vistaMensual((int) $mes->format('Y'), (int) $mes->format('n'), $hoy);
+            }
+
+            return $out;
+        } finally {
+            $this->lote = null;
+        }
+    }
+
     /** $publica: consulta sin sesión (vista.html): sin nombres ni motivos, solo números y turnos. */
     public function vistaMensual(int $year, int $month, string $hoy, bool $publica = false): array
     {
@@ -17,10 +55,37 @@ class CuadranteRepository
         $mesInicio = sprintf('%04d-%02d-01', $year, $month);
         $mesFin = sprintf('%04d-%02d-%02d', $year, $month, $nDays);
 
-        $dias = DB::table('app_cuadrante_dias as d')
+        $dias = $this->lote !== null ? ($this->lote['dias'][substr($mesInicio, 0, 7)] ?? []) : $this->diasEntre($mesInicio, $mesFin);
+        $ausencias = $this->ausenciasEntre($mesInicio, $mesFin);
+
+        // Cap de Policía: subinspectores activos sin grupo (no tienen turno).
+        $caps = collect($this->capsSinFiltrar())
+            // Fuera la cuenta técnica "admin" (esCuentaAdminSistema en la app original).
+            ->reject(fn ($r) => strtolower(trim((string) $r->username)) === 'admin' || strtolower(trim((string) $r->nombre)) === 'admin')
+            ->map(fn ($r) => $publica ? ['nombre' => null, 'username' => null] + (array) $r : (array) $r)
+            ->values()
+            ->all();
+
+        $ultima = $this->lote !== null ? null : DB::table('app_cuadrante_dias')
+            ->whereBetween('fecha', [$mesInicio, $mesFin])
+            ->max('actualizado_en');
+
+        $vista = CuadranteMensual::build($year, $month, $hoy, $dias, $ausencias, $caps, $this->ordenMiembros());
+        $vista['ultimaActualizacion'] = $ultima;
+        $this->marcarTutorYAjustes($vista, $mesInicio, $mesFin, $publica);
+        $this->marcarServiciosExtra($vista, $mesInicio, $mesFin);
+        $this->marcarDotacion($vista, $dias, $ausencias, $mesInicio, $mesFin);
+
+        return $vista;
+    }
+
+    /** @return list<array> días del cuadrante entre dos fechas, de los agentes no eliminados */
+    private function diasEntre(string $ini, string $fin): array
+    {
+        return DB::table('app_cuadrante_dias as d')
             ->join('app_cuadrantes as c', 'c.id', '=', 'd.cuadrante_id')
             ->join('policias as p', 'p.id', '=', 'c.policia_id')
-            ->whereBetween('d.fecha', [$mesInicio, $mesFin])
+            ->whereBetween('d.fecha', [$ini, $fin])
             ->where(fn ($q) => $q->whereNull('p.eliminado')->orWhere('p.eliminado', false))
             ->select([
                 'p.id as policia_id',
@@ -42,43 +107,76 @@ class CuadranteRepository
             // Día o tarde con horario a medida: «noche@14:00-18:00» (se ve en la celda y cuenta igual en la dotación).
             ->map(fn ($r) => ['turno' => $r->tipo === 'trabajo' ? CuadranteMensual::conHorario($r->turno, $r->hora_inicio, $r->hora_fin) : $r->turno] + (array) $r)
             ->all();
+    }
 
+    /** @return list<array{policia_id:mixed, fecha_inicio:mixed, fecha_fin:mixed, tipo:string}> bajas y vacaciones aprobadas que tocan esas fechas */
+    private function ausenciasEntre(string $ini, string $fin): array
+    {
+        if ($this->lote !== null) {
+            return array_values(array_filter($this->lote['ausencias'],
+                fn ($a) => substr((string) $a['fecha_inicio'], 0, 10) <= $fin && substr((string) $a['fecha_fin'], 0, 10) >= $ini));
+        }
         $ausencias = [];
         foreach (['app_solicitudes_baja' => 'baja', 'app_solicitudes_vacaciones' => 'vacaciones'] as $tabla => $tipo) {
             $rows = DB::table($tabla)
                 ->where('estado', 'aprobada')
-                ->where('fecha_inicio', '<=', $mesFin)
-                ->where('fecha_fin', '>=', $mesInicio)
+                ->where('fecha_inicio', '<=', $fin)
+                ->where('fecha_fin', '>=', $ini)
                 ->get(['solicitante_id as policia_id', 'fecha_inicio', 'fecha_fin']);
             foreach ($rows as $r) {
                 $ausencias[] = (array) $r + ['tipo' => $tipo];
             }
         }
 
-        // Cap de Policía: subinspectores activos sin grupo (no tienen turno).
-        $caps = DB::table('policias')
+        return $ausencias;
+    }
+
+    /** @return list<object> subinspectores activos sin grupo (sin quitar aún la cuenta «admin») */
+    private function capsSinFiltrar(): array
+    {
+        if ($this->lote !== null) {
+            return $this->lote['caps'];
+        }
+
+        return DB::table('policias')
             ->where('categoria', 'Subinspector')
             ->whereNull('grupo')
             ->where(fn ($q) => $q->whereNull('activo')->orWhere('activo', true))
             ->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))
             ->get(['id as policia_id', 'numero_interno', 'nombre', 'username'])
-            // Fuera la cuenta técnica "admin" (esCuentaAdminSistema en la app original).
-            ->reject(fn ($r) => strtolower(trim((string) $r->username)) === 'admin' || strtolower(trim((string) $r->nombre)) === 'admin')
-            ->map(fn ($r) => $publica ? ['nombre' => null, 'username' => null] + (array) $r : (array) $r)
-            ->values()
             ->all();
+    }
 
-        $ultima = DB::table('app_cuadrante_dias')
-            ->whereBetween('fecha', [$mesInicio, $mesFin])
-            ->max('actualizado_en');
+    /** payload de cuadrante_app_state (orden de los grupos, ajustes a mano…). */
+    private function payload(): mixed
+    {
+        if ($this->lote !== null) {
+            return $this->lote['payload'];
+        }
 
-        $vista = CuadranteMensual::build($year, $month, $hoy, $dias, $ausencias, $caps, $this->ordenMiembros());
-        $vista['ultimaActualizacion'] = $ultima;
-        $this->marcarTutorYAjustes($vista, $mesInicio, $mesFin, $publica);
-        $this->marcarServiciosExtra($vista, $mesInicio, $mesFin);
-        $this->marcarDotacion($vista, $dias, $ausencias, $mesInicio, $mesFin);
+        return DB::table('cuadrante_app_state')->where('id', 1)->value('payload');
+    }
 
-        return $vista;
+    /** @return list<object> policía tutor que toca esas fechas */
+    private function tutorEntre(string $ini, string $fin): array
+    {
+        if ($this->lote !== null) {
+            return array_values(array_filter($this->lote['tutor'],
+                fn ($t) => substr((string) $t->fecha_inicio, 0, 10) <= $fin && substr((string) $t->fecha_fin, 0, 10) >= $ini));
+        }
+
+        return DB::table('app_policia_tutor')->where('fecha_inicio', '<=', $fin)->where('fecha_fin', '>=', $ini)->get()->all();
+    }
+
+    /** @return list<object> plazas de turno extra asignadas entre esas fechas */
+    private function asignadasEntre(string $ini, string $fin): array
+    {
+        if ($this->lote !== null) {
+            return array_values(array_filter($this->lote['asignadas'],
+                fn ($v) => substr((string) $v->fecha, 0, 10) >= $ini && substr((string) $v->fecha, 0, 10) <= $fin));
+        }
+
+        return DB::table('app_vacantes')->whereNotNull('policia_asignado_id')->whereBetween('fecha', [$ini, $fin])->get(['policia_asignado_id', 'fecha', 'turno'])->all();
     }
 
     /**
@@ -124,7 +222,7 @@ class CuadranteRepository
     private function ordenMiembros(): array
     {
         try {
-            $payload = DB::table('cuadrante_app_state')->where('id', 1)->value('payload');
+            $payload = $this->payload();
             $data = is_string($payload) ? json_decode($payload, true) : (array) $payload;
             $grupos = $data['meta']['gruposCuadrante'] ?? $data['gruposCuadrante'] ?? [];
         } catch (Throwable) {
@@ -148,7 +246,7 @@ class CuadranteRepository
     {
         $tutor = [];
         try {
-            foreach (DB::table('app_policia_tutor')->where('fecha_inicio', '<=', $fin)->where('fecha_fin', '>=', $ini)->get() as $t) {
+            foreach ($this->tutorEntre($ini, $fin) as $t) {
                 $tutor[(int) $t->policia_id][] = $t;
             }
         } catch (Throwable $e) {
@@ -156,7 +254,7 @@ class CuadranteRepository
         }
         $ajustes = [];
         try {
-            $raw = DB::table('cuadrante_app_state')->where('id', 1)->value('payload');
+            $raw = $this->payload();
             $ajustes = (array) ((is_string($raw) ? json_decode($raw, true) : (array) $raw)['meta']['ajustesManuales'] ?? []);
         } catch (Throwable $e) {
             report($e);
@@ -194,7 +292,7 @@ class CuadranteRepository
     {
         $marcas = [];
         try {
-            foreach (DB::table('app_vacantes')->whereNotNull('policia_asignado_id')->whereBetween('fecha', [$ini, $fin])->get(['policia_asignado_id', 'fecha', 'turno']) as $v) {
+            foreach ($this->asignadasEntre($ini, $fin) as $v) {
                 $t = CuadranteMensual::normalizar($v->turno);
                 if (in_array($t, ['dia', 'noche'], true)) {
                     $marcas[(int) $v->policia_asignado_id][(int) substr((string) $v->fecha, 8, 2)][$t] = true;
@@ -235,7 +333,7 @@ class CuadranteRepository
     {
         $tutor = [];
         try {
-            foreach (DB::table('app_policia_tutor')->where('fecha_inicio', '<=', $fin)->where('fecha_fin', '>=', $ini)->get() as $t) {
+            foreach ($this->tutorEntre($ini, $fin) as $t) {
                 $tutor[(int) $t->policia_id][] = [substr((string) $t->fecha_inicio, 0, 10), substr((string) $t->fecha_fin, 0, 10)];
             }
         } catch (Throwable) {
