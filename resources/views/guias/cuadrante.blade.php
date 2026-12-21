@@ -24,7 +24,7 @@
 
 <x-guia-paso numero="2" titulo="Canviau de mes" img="q02-mio.png" movil alt="Mi cuadrante en forma de calendari">
     <p>Surt com un calendari: cada dia, la lletra del vostre torn. Avui està remarcat.</p>
-    <p>Amb les fletxes <strong>←</strong> i <strong>→</strong>, o triant el mes a la llista, canviau de mes.</p>
+    <p>Amb les fletxes <strong>←</strong> i <strong>→</strong>, o triant el mes a la llista, canviau de mes. Al mòbil també podeu lliscar el calendari cap a l'esquerra (mes següent) o cap a la dreta (mes anterior).</p>
     <p>Amb <strong>PDF</strong> el descarregau per imprimir-lo o guardar-lo, i amb <strong>Plantilla</strong> veieu el de tota la plantilla.</p>
 </x-guia-paso>
 

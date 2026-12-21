@@ -389,6 +389,10 @@ a.nav-user-link[data-perfil-pendiente]:not([data-perfil-pendiente="0"]) { border
 #mi-dia .card-body > .d-flex:first-child { flex-direction: row !important; flex-wrap: nowrap; }
 #mi-dia-cerrar { width: 2.5rem !important; height: 2.5rem; flex: 0 0 auto; padding: 0; font-size: 1.25rem; line-height: 1; }
 .mi-cal-day { position: relative; }
+/* Deslizar el calendario para cambiar de mes: el scroll vertical sigue siendo de la página. La ayuda, solo en pantallas táctiles. */
+.mi-cal-card { touch-action: pan-y; will-change: transform; }
+.mi-cal-deslizar-ayuda { display: none; margin: 0.35rem 0 0.75rem; text-align: center; font-size: 0.8rem; color: var(--text-muted, #6b7280); }
+@media (hover: none) and (pointer: coarse) { .mi-cal-deslizar-ayuda { display: block; } }
 .mi-cal-nota { position: absolute; top: 2px; right: 3px; display: inline-flex; align-items: center; justify-content: center; width: 1.05rem; height: 1.05rem; border-radius: 999px; background: #1d4ed8; color: #fff; font-size: 0.65rem; line-height: 1; }
 .mi-dia-notas { margin-top: 1rem; padding: 0.35rem 0.85rem; background: #eff6ff; border: 1px solid #bfdbfe; border-left: 4px solid #1d4ed8; border-radius: 10px; }
 .mi-dia-notas[open] { padding-bottom: 0.85rem; }

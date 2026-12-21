@@ -82,3 +82,50 @@
         </tbody>
     </table>
 </div></div>
+<p class="mi-cal-deslizar-ayuda no-print">Desliza el calendario a los lados para cambiar de mes.</p>
+{{-- En el móvil: deslizar el calendario a la izquierda pasa al mes siguiente y a la derecha, al anterior (las flechas del selector de mes). --}}
+<script>
+(function () {
+    var card = document.querySelector('.mi-cal-card');
+    var flechas = document.querySelectorAll('.cuadrante-mes-flecha');
+    if (!card || flechas.length < 2 || card.dataset.deslizar) return;
+    card.dataset.deslizar = '1';
+    var anterior = flechas[0].href, siguiente = flechas[flechas.length - 1].href;
+    var x0 = 0, y0 = 0, t0 = 0, dx = 0, horizontal = null, activo = false, recienDeslizado = false;
+    function mover(px, animar) {
+        card.style.transition = animar ? 'transform 0.2s ease, opacity 0.2s ease' : 'none';
+        card.style.transform = px ? 'translateX(' + px + 'px)' : '';
+        card.style.opacity = px ? String(Math.max(0.4, 1 - Math.abs(px) / 400)) : '';
+    }
+    card.addEventListener('touchstart', function (e) {
+        if (e.touches.length !== 1) { activo = false; return; }
+        x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = Date.now(); dx = 0; horizontal = null; activo = true;
+    }, { passive: true });
+    card.addEventListener('touchmove', function (e) {
+        if (!activo) return;
+        dx = e.touches[0].clientX - x0;
+        var dy = e.touches[0].clientY - y0;
+        // Se decide al primer movimiento claro: en vertical se deja hacer scroll a la página.
+        if (horizontal === null && (Math.abs(dx) > 10 || Math.abs(dy) > 10)) horizontal = Math.abs(dx) > Math.abs(dy) * 1.3;
+        if (horizontal) { e.preventDefault(); mover(dx * 0.6, false); }
+    }, { passive: false });
+    function terminar() {
+        if (!activo) return;
+        activo = false;
+        if (!horizontal) return;
+        var rapido = Math.abs(dx) > 40 && Date.now() - t0 < 350;
+        if (Math.abs(dx) > Math.min(110, card.offsetWidth * 0.25) || rapido) {
+            recienDeslizado = true;
+            mover(dx < 0 ? -card.offsetWidth : card.offsetWidth, true);
+            window.location.href = dx < 0 ? siguiente : anterior;
+        } else {
+            mover(0, true);
+        }
+    }
+    card.addEventListener('touchend', terminar);
+    card.addEventListener('touchcancel', function () { activo = false; mover(0, true); });
+    // Tras deslizar no se abre el día que había debajo del dedo.
+    card.addEventListener('click', function (e) { if (recienDeslizado) { e.stopPropagation(); e.preventDefault(); } }, true);
+    window.addEventListener('pageshow', function () { recienDeslizado = false; mover(0, false); });
+})();
+</script>
