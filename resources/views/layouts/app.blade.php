@@ -10,9 +10,9 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v={{ @filemtime(public_path('css/app.css')) }}">
-    <link rel="stylesheet" href="{{ asset('css/extra.css') }}?v={{ @filemtime(public_path('css/extra.css')) }}">
-    <link rel="stylesheet" href="{{ asset('css/componentes.css') }}?v={{ @filemtime(public_path('css/componentes.css')) }}">
+    <link rel="stylesheet" href="{{ \App\Support\Recurso::url('css/app.css') }}">
+    <link rel="stylesheet" href="{{ \App\Support\Recurso::url('css/extra.css') }}">
+    <link rel="stylesheet" href="{{ \App\Support\Recurso::url('css/componentes.css') }}">
     {{-- Colores del cuadrante que ha elegido el agente (leyenda): solo los ve él. --}}
     <style id="colores-cuadrante">{!! \App\Support\ColoresCuadrante::css(auth()->user()) !!}</style>
     <style>

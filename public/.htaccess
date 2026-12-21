@@ -24,8 +24,8 @@
     RewriteRule ^ index.php [L]
 </IfModule>
 
-# CSS, JS, imágenes y fuentes: el navegador los guarda (las páginas los piden con ?v=fecha del archivo,
-# así que al cambiar un archivo cambia la dirección y se descarga el nuevo). Menos peticiones al servidor.
+# CSS, JS, imágenes y fuentes: el navegador los guarda (las páginas piden el CSS con ?v=huella del contenido,
+# App\Support\Recurso, así que al cambiar un archivo cambia la dirección y se descarga el nuevo). Menos peticiones al servidor.
 <IfModule mod_headers.c>
     <FilesMatch "\.(css|js|png|jpe?g|gif|svg|webp|ico|woff2?)$">
         Header set Cache-Control "public, max-age=604800"
