@@ -11,6 +11,7 @@ use App\Support\Deshacer;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
 use App\Support\Prioridad;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -316,10 +317,16 @@ class TurnoExtraController extends Controller
         return $r['errores'] ? $volver->withErrors(['lote' => "No se han podido publicar:\n".implode("\n", $r['errores'])]) : $volver;
     }
 
-    /** Nuevo plazo para apuntarse a los turnos convocados marcados en «Turnos por cubrir». */
+    /**
+     * Nuevo plazo para apuntarse a los turnos convocados marcados en «Turnos por cubrir», o cerrarlo ya con los botones
+     * «Cerrar periodo» (cerrar = día del grupo) y «Cerrar periodo de inscripción» (cerrar = marcados).
+     */
     public function cambiarPlazoLote(Request $request)
     {
         $volver = redirect()->to(route('turnos-extra.index').'#card-plazo');
+        if ($request->filled('cerrar')) {
+            return $this->cerrarPlazoLote($request, $volver);
+        }
         try {
             $r = $this->local->cambiarPlazoLote($request->user(), (array) $request->input('plazo_turnos', []), $request->input('nuevo_plazo'), (array) $request->input('plazo_grupo', []), $request->filled('aplicar_grupo') ? (string) $request->input('aplicar_grupo') : null);
         } catch (ErrorNegocio $e) {
@@ -329,6 +336,21 @@ class TurnoExtraController extends Controller
         $volver = $n ? $volver->with('status', $n === 1 ? 'Plazo para apuntarse cambiado en 1 turno.' : "Plazo para apuntarse cambiado en {$n} turnos.") : $volver;
 
         return $r['errores'] ? $volver->withErrors(['plazo' => "No se ha podido cambiar el plazo de:\n".implode("\n", $r['errores'])])->withInput() : $volver;
+    }
+
+    /** Cierra ya la inscripción de los convocados marcados (todos o los de un grupo). */
+    private function cerrarPlazoLote(Request $request, RedirectResponse $volver): RedirectResponse
+    {
+        $grupo = (string) $request->input('cerrar');
+        try {
+            $r = $this->local->cerrarPlazoLote($request->user(), (array) $request->input('plazo_turnos', []), $grupo === 'marcados' ? null : $grupo);
+        } catch (ErrorNegocio $e) {
+            return $volver->withErrors(['plazo' => $e->getMessage()])->withInput();
+        }
+        $n = $r['cerrados'];
+        $volver = $n ? $volver->with('status', 'Periodo de inscripción cerrado en '.($n === 1 ? '1 turno' : "{$n} turnos").'. Ya puedes repartir las plazas entre los apuntados.') : $volver;
+
+        return $r['errores'] ? $volver->withErrors(['plazo' => "No se ha podido cerrar el periodo de:\n".implode("\n", $r['errores'])])->withInput() : $volver;
     }
 
     /** Reparto por meses de los turnos con el plazo terminado. */

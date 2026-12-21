@@ -26,6 +26,9 @@
     $porMes = $lista->groupBy('mes');
     $minimo = app(\App\Support\Reglas::class)->textoDotacionMinima();
     $apuntarOtros = \App\Services\TurnoExtraService::puedeApuntarOtros(auth()->user());
+    // Cerrar ya la inscripción de los convocados: quien puede hacerlo en la ficha del turno.
+    $inscAbierta = fn ($t) => \App\Services\TurnoExtraService::plazoAbierto($t['limite']);
+    $puedeCerrar = app(\App\Services\TurnoExtraService::class)->puedeEliminar(auth()->user());
 @endphp
 <details class="card card-gestion te-plegable mb-4" id="card-por-cubrir" @if ($plazoMarcados || $errorPlazo || $numFiltro !== null) open @endif>
     <summary>
@@ -63,7 +66,7 @@
                             <tbody>
                             @foreach ($filas as $t)
                                 <tr @class(['te-fila-no' => $t['pendientes'] === 0])>
-                                    <td data-label="Marcar">@if ($t['pendientes'] > 0)<input type="checkbox" class="js-lote" form="te-lote" name="turnos[]" value="{{ $t['valor'] }}" data-mes="{{ $ym }}" aria-label="Marcar {{ $F::corta($t['fecha']) }} {{ $CM::labelTurno($t['turno']) }}" @checked(in_array($t['valor'], (array) old('turnos', []), true))>@elseif ($conPlazo($t))<input type="checkbox" class="js-plazo" form="te-plazo" name="plazo_turnos[]" value="{{ $t['valor'] }}" data-mes="{{ $ym }}" data-grupo="{{ $diaPlazo($t) }}" aria-label="Cambiar el plazo del {{ $F::corta($t['fecha']) }} {{ $CM::labelTurno($t['turno']) }}" @checked(in_array($t['valor'], (array) old('plazo_turnos', []), true))>@endif</td>
+                                    <td data-label="Marcar">@if ($t['pendientes'] > 0)<input type="checkbox" class="js-lote" form="te-lote" name="turnos[]" value="{{ $t['valor'] }}" data-mes="{{ $ym }}" aria-label="Marcar {{ $F::corta($t['fecha']) }} {{ $CM::labelTurno($t['turno']) }}" @checked(in_array($t['valor'], (array) old('turnos', []), true))>@elseif ($conPlazo($t))<input type="checkbox" class="js-plazo" form="te-plazo" name="plazo_turnos[]" value="{{ $t['valor'] }}" data-mes="{{ $ym }}" data-grupo="{{ $diaPlazo($t) }}" aria-label="Cambiar el plazo del {{ $F::corta($t['fecha']) }} {{ $CM::labelTurno($t['turno']) }}" @if ($inscAbierta($t)) data-abierto="1" @endif @checked(in_array($t['valor'], (array) old('plazo_turnos', []), true))>@endif</td>
                                     <td data-label="Fecha">{{ $F::conDia($t['fecha']) }}</td>
                                     <td data-label="Turno"><span class="turno-badge turno-{{ $t['turno'] }}">{{ $CM::labelTurno($t['turno']) }}</span></td>
                                     <td data-label="Policías"><strong>{{ $t['disponibles'] }}</strong> de {{ $t['minimo'] }}@if ($t['bajo']) <span class="badge badge-danger">Bajo mínimo</span>@endif</td>
@@ -117,7 +120,7 @@
             @if ($nConPlazo)
                 <div class="acciones-gestion te-lote" id="card-plazo" style="margin-top:1rem">
                     <p class="acciones-gestion-titulo">Cambiar el plazo de los convocados marcados</p>
-                    <p class="text-muted" style="margin-top:0">Para corregir el plazo de turnos ya publicados que siguen sin asignar. Lo rápido: en la fila del día en que terminan, pon el nuevo plazo y pulsa «Aplicar» (a los marcados de ese día o, si no has marcado ninguno, a todos los de ese día). También puedes marcarlos a mano o por meses y cambiarlos todos de una vez abajo. Si pones una fecha y hora que ya han pasado, las inscripciones quedan cerradas y el turno pasa a «Repartir turnos extra». Los apuntados siguen apuntados y no se avisa a nadie.</p>
+                    <p class="text-muted" style="margin-top:0">Para corregir el plazo de turnos ya publicados que siguen sin asignar. Lo rápido: en la fila del día en que terminan, pon el nuevo plazo y pulsa «Aplicar» (a los marcados de ese día o, si no has marcado ninguno, a todos los de ese día). También puedes marcarlos a mano o por meses y cambiarlos todos de una vez abajo. @if ($puedeCerrar)Para no esperar a que termine el plazo, «Cerrar periodo» lo cierra ya, sin poner ninguna fecha: el turno pasa a «Repartir turnos extra».@else Si pones una fecha y hora que ya han pasado, las inscripciones quedan cerradas y el turno pasa a «Repartir turnos extra».@endif Los apuntados siguen apuntados y no se avisa a nadie.</p>
                     <form method="POST" action="{{ route('turnos-extra.cambiarPlazoLote') }}" id="te-plazo">
                         @csrf
                         @if ($errorPlazo)<div class="alert alert-danger" role="alert" style="white-space:pre-line">{{ $errorPlazo }}</div>@endif
@@ -128,14 +131,16 @@
                                     <thead><tr><th>Plazo actual</th><th>Marcados</th><th>Nuevo plazo: apuntarse hasta</th><th></th></tr></thead>
                                     <tbody>
                                     @foreach ($gruposPlazo as $dia => $delGrupo)
-                                        @php $horas = $delGrupo->pluck('limite')->filter()->map(fn ($l) => (new DateTimeImmutable($l))->setTimezone($F::tz())->format('H:i'))->unique()->sort()->values(); @endphp
                                         <tr class="js-plazo-grupo" data-grupo="{{ $dia }}">
-                                            <td data-label="Plazo actual">@if ($dia === 'sin')<span class="text-muted">Sin plazo</span>@else<strong>Terminan el {{ $F::conDia($dia) }}</strong>@if ($horas->isNotEmpty()) <span class="text-muted">a las {{ $horas->implode(', ') }}</span>@endif @endif</td>
+                                            <td data-label="Plazo actual">@if ($dia === 'sin')<span class="text-muted">Sin plazo</span>@else<strong>Terminan el {{ $F::conDia($dia) }}</strong>@endif</td>
                                             <td data-label="Marcados"><span class="js-plazo-grupo-cuenta">0</span> de {{ $delGrupo->count() }}</td>
                                             <td data-label="Nuevo plazo"><input class="form-control" type="datetime-local" name="plazo_grupo[{{ $dia }}]" value="{{ old('plazo_grupo.'.$dia) }}" aria-label="Nuevo plazo de los que {{ $dia === 'sin' ? 'no tienen plazo' : 'terminan el '.$F::corta($dia) }}"></td>
                                             <td data-label="" style="white-space:nowrap">
                                                 <button type="submit" class="btn btn-sm btn-primary js-plazo-grupo-aplicar" name="aplicar_grupo" value="{{ $dia }}" data-total="{{ $delGrupo->count() }}">Aplicar</button>
                                                 <button type="button" class="btn btn-sm btn-secondary js-plazo-grupo-marcar" data-grupo="{{ $dia }}">Marcar {{ $delGrupo->count() === 1 ? 'este' : 'estos '.$delGrupo->count() }}</button>
+                                                @if ($puedeCerrar && $delGrupo->contains($inscAbierta))
+                                                    <button type="submit" class="btn btn-sm btn-gestion js-plazo-cerrar" name="cerrar" value="{{ $dia }}">Cerrar periodo</button>
+                                                @endif
                                             </td>
                                         </tr>
                                     @endforeach
@@ -149,6 +154,9 @@
                                 <input class="form-control" type="datetime-local" id="te-plazo-nuevo" name="nuevo_plazo" value="{{ old('nuevo_plazo') }}">
                             </div>
                             <button class="btn btn-primary" type="submit" id="te-plazo-boton" disabled>Cambiar el plazo</button>
+                            @if ($puedeCerrar && $lista->filter($conPlazo)->contains($inscAbierta))
+                                <button class="btn btn-gestion js-plazo-cerrar" type="submit" id="te-plazo-cerrar" name="cerrar" value="marcados" disabled>Cerrar periodo de inscripción</button>
+                            @endif
                             <button type="button" class="btn btn-volver js-plazo-ninguno">Quitar la selección</button>
                             <span class="text-muted" id="te-plazo-cuenta" aria-live="polite">Ningún convocado marcado.</span>
                         </div>
@@ -184,6 +192,12 @@
         bp.disabled = n === 0;
         bp.textContent = n === 0 ? 'Cambiar el plazo' : (n === 1 ? 'Cambiar el plazo de 1 turno' : 'Cambiar el plazo de ' + n + ' turnos');
         cp.textContent = n === 0 ? 'Ningún convocado marcado.' : (n === 1 ? '1 convocado marcado.' : n + ' convocados marcados.');
+        var bc = document.getElementById('te-plazo-cerrar');
+        if (bc) {
+            var abiertos = casillas().filter(function (c) { return c.checked && c.hasAttribute('data-abierto'); }).length;
+            bc.disabled = abiertos === 0;
+            bc.textContent = 'Cerrar periodo de inscripción' + (abiertos === 0 ? '' : (abiertos === 1 ? ' de 1 turno' : ' de ' + abiertos + ' turnos'));
+        }
         grupos().forEach(function (fila) {
             var m = marcadasDe(fila.getAttribute('data-grupo'));
             var aplicar = fila.querySelector('.js-plazo-grupo-aplicar'), total = +aplicar.getAttribute('data-total');
@@ -225,6 +239,21 @@
     fp.addEventListener('submit', function (e) {
         if (fp.dataset.confirmado === '1') { delete fp.dataset.confirmado; bp.disabled = true; return; }
         var boton = e.submitter;
+        if (boton && boton.classList.contains('js-plazo-cerrar')) {
+            // Cerrar ya: abajo, los marcados; en una fila, los marcados de ese día o, sin marcados, todos los de ese día.
+            e.preventDefault();
+            var filaCerrar = filaDe(boton);
+            var candidatos = casillas().filter(function (c) { return filaCerrar ? c.getAttribute('data-grupo') === filaCerrar.getAttribute('data-grupo') : c.checked; });
+            if (candidatos.some(function (c) { return c.checked; })) { candidatos = candidatos.filter(function (c) { return c.checked; }); }
+            var aCerrar = candidatos.filter(function (c) { return c.hasAttribute('data-abierto'); });
+            if (!aCerrar.length) { alert('El periodo de inscripción de los turnos marcados ya está cerrado.'); return; }
+            confirmarDialogo((aCerrar.length === 1 ? '¿Cerrar ya el periodo de inscripción de este turno?' : '¿Cerrar ya el periodo de inscripción de estos ' + aCerrar.length + ' turnos?') + ' Nadie más podrá apuntarse y podrás asignar las plazas entre los apuntados.', { boton: 'Cerrar periodo' }).then(function (si) {
+                if (!si) { return; }
+                aCerrar.forEach(function (c) { c.checked = true; });
+                enviarConfirmado(fp, boton);
+            });
+            return;
+        }
         if (boton && boton.classList.contains('js-plazo-grupo-aplicar')) {
             // «Aplicar» de una fila: solo ese día; sin marcados en él, todos los de ese día.
             var fila = filaDe(boton), g = fila.getAttribute('data-grupo'), valor = campoDe(fila).value || global.value;

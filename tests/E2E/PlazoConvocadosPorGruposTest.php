@@ -130,4 +130,68 @@ class PlazoConvocadosPorGruposTest extends E2ETestCase
         $this->assertStringContainsString('value="'.$a.'" data-mes="'.substr($a, 4, 7).'" data-grupo="'.$this->dia(11).'" aria-label', $html);
         $this->assertMatchesRegularExpression('/value="'.preg_quote($a, '/').'"[^>]*checked/', $html);
     }
+
+    public function test_06_cerrar_periodo_cierra_ya_los_del_grupo_o_los_marcados(): void
+    {
+        [$a, $b, $c] = self::$valores;
+        $this->ok(1, '/turnos-extra/lote/plazo', ['plazo_turnos' => [$a, $b, $c], 'nuevo_plazo' => $this->dia(8).'T09:00']);
+        $this->ok(1, '/turnos-extra/lote/plazo', ['plazo_turnos' => [$c], 'nuevo_plazo' => $this->dia(9).'T09:00']);
+        $tarjeta = (string) str($this->puedeVer(1, '/turnos-extra')->getContent())->after('id="card-plazo"')->before('</form>');
+        $this->assertStringContainsString('name="cerrar" value="'.$this->dia(8).'"', $tarjeta);
+        $this->assertStringContainsString('name="cerrar" value="marcados"', $tarjeta);
+
+        // Un agente no puede; sin nada marcado, tampoco se hace nada.
+        $this->rechazado(4, '/turnos-extra/lote/plazo', ['plazo_turnos' => [$a], 'cerrar' => 'marcados']);
+        $this->assertStringContainsString('Marca al menos un turno', $this->rechazado(1, '/turnos-extra/lote/plazo', ['cerrar' => 'marcados']));
+        $this->assertTrue($this->abierto($a));
+
+        // En la fila de un día: solo los de ese día, sin hacer caso de las fechas escritas.
+        $this->ok(1, '/turnos-extra/lote/plazo', ['plazo_turnos' => [$a, $c], 'cerrar' => $this->dia(8), 'nuevo_plazo' => $this->dia(12).'T09:00']);
+        $this->assertStringContainsString('Periodo de inscripción cerrado en 1 turno.', $this->ultimoAviso);
+        $this->assertFalse($this->abierto($a));
+        $this->assertTrue($this->abierto($b), 'No estaba marcado');
+        $this->assertTrue($this->abierto($c), 'Es de otro día');
+
+        // Los marcados: el que ya estaba cerrado se queda como estaba y no cuenta.
+        $antes = $this->limite($a);
+        $this->travel(5)->seconds();
+        $this->ok(1, '/turnos-extra/lote/plazo', ['plazo_turnos' => [$a, $b, $c], 'cerrar' => 'marcados']);
+        $this->assertStringContainsString('Periodo de inscripción cerrado en 2 turnos.', $this->ultimoAviso);
+        $this->assertSame($antes, $this->limite($a));
+        $this->assertFalse($this->abierto($b));
+        $this->assertFalse($this->abierto($c));
+
+        // Todos cerrados: se dice y ya no salen los botones.
+        $this->assertStringContainsString('ya está cerrado', $this->rechazado(1, '/turnos-extra/lote/plazo', ['plazo_turnos' => [$a, $b, $c], 'cerrar' => 'marcados']));
+        $tarjeta = (string) str($this->puedeVer(1, '/turnos-extra')->getContent())->after('id="card-plazo"')->before('</form>');
+        $this->assertStringNotContainsString('name="cerrar"', $tarjeta);
+    }
+
+    public function test_07_el_mismo_dia_con_horas_distintas_es_un_solo_grupo_y_no_ensena_la_hora(): void
+    {
+        [$a, $b] = self::$valores;
+        $this->ok(1, '/turnos-extra/lote/plazo', ['plazo_turnos' => [$a], 'nuevo_plazo' => $this->dia(7).'T09:15']);
+        $this->ok(1, '/turnos-extra/lote/plazo', ['plazo_turnos' => [$b], 'nuevo_plazo' => $this->dia(7).'T20:45']);
+        $tarjeta = (string) str($this->puedeVer(1, '/turnos-extra')->getContent())->after('id="card-plazo"')->before('</form>');
+        $this->assertSame(1, substr_count($tarjeta, 'name="plazo_grupo['.$this->dia(7).']"'));
+        $this->assertStringContainsString('Marcar estos 2', $tarjeta);
+        $this->assertStringNotContainsString('09:15', $tarjeta);
+        $this->assertStringNotContainsString('20:45', $tarjeta);
+
+        $this->ok(1, '/turnos-extra/lote/plazo', ['plazo_turnos' => [$a, $b], 'cerrar' => $this->dia(7)]);
+        $this->assertFalse($this->abierto($a));
+        $this->assertFalse($this->abierto($b));
+    }
+
+    private function limite(string $valor): ?string
+    {
+        [, $fecha, $turno] = explode('|', $valor);
+
+        return DB::table('app_vacantes')->where('fecha', $fecha)->where('turno', $turno)->whereNull('policia_asignado_id')->min('inscripcion_hasta');
+    }
+
+    private function abierto(string $valor): bool
+    {
+        return TurnoExtraService::plazoAbierto($this->limite($valor));
+    }
 }

@@ -158,6 +158,7 @@
         <li>A <strong>Gestión</strong>, la primera casella diu quants <strong>policías faltan en turnos bajo mínimo</strong> a tot el quadrant: són les places per publicar més les ja convocades sense assignar, i per què falten (vacances, AP…). Serveix per comprovar que el compte quadra amb les absències. El mateix compte surt també a <strong>Inicio</strong>, damunt de tot.</li>
         <li>A <strong>Ver por agente</strong>, escriviu el número o el nom de l'agent i triau-lo de la llista per veure tot el que té a veure amb ell: quants torns extra han <strong>generats per les seves absències</strong> (i quantes places ja tenen agent), les <strong>absències seves per publicar</strong> a <strong>Turnos por cubrir</strong>, i els torns on està assignat o apuntat. La llista <strong>Todos los turnos convocados</strong> queda filtrada amb els seus torns.</li>
         <li>Si voleu repartir abans que acabi el termini, a la fitxa del torn toqueu <strong>Cerrar periodo de inscripción</strong> i confirmau-ho: ningú més s'hi podrà apuntar i ja podeu assignar les places entre els apuntats, sense haver de canviar la data.</li>
+        <li>Per tancar-ne uns quants de cop, anau a <strong>Turnos por cubrir</strong>, a <strong>Cambiar el plazo de los convocados marcados</strong>: a la fila del dia en què acaben, tocau <strong>Cerrar periodo</strong> (els marcats d'aquell dia o, si no n'heu marcat cap, tots els d'aquell dia), o marcau els que vulgueu i tocau <strong>Cerrar periodo de inscripción</strong> a baix.</li>
     </ul>
 </div>
 @endsection

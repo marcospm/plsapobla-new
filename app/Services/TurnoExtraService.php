@@ -1082,12 +1082,82 @@ class TurnoExtraService
         }
         ComoUsuario::autorizado($u, function () use ($vacanteId) {
             $g = $this->grupo($vacanteId, true) ?? throw new ErrorNegocio('Turno extra no encontrado.');
-            if ($g['limite'] === null || ! self::plazoAbierto($g['limite'])) {
+            if (! self::inscripcionAbierta($g['pendientes'])) {
                 throw new ErrorNegocio('El periodo de inscripción ya está cerrado.');
             }
             DB::table(self::TABLA)->whereIn('id', $g['vacantes']->pluck('id'))
                 ->update(['inscripcion_hasta' => self::ahoraCerrado(), 'actualizado_en' => now()]);
         });
+    }
+
+    /**
+     * Cierra ya el periodo para apuntarse de los convocados marcados en «Turnos por cubrir» (con $soloGrupo, solo los
+     * del día en que termina su plazo actual, como «Aplicar»). Los que ya estaban cerrados se dejan como están.
+     *
+     * @param  list<string>  $elementos  'tur|fecha|turno'
+     * @return array{cerrados: int, errores: list<string>}
+     */
+    public function cerrarPlazoLote(Policia $u, array $elementos, ?string $soloGrupo = null): array
+    {
+        if (! $this->puedeEliminar($u)) {
+            throw new ErrorNegocio('Solo el administrador o un responsable del cuadrante pueden cerrar el periodo de inscripción.');
+        }
+        $elementos = array_values(array_unique(array_filter(array_map('strval', $elementos))));
+        if (! $elementos) {
+            throw new ErrorNegocio('Marca al menos un turno convocado para cerrar su periodo de inscripción.');
+        }
+        $cerrados = 0;
+        $errores = [];
+        foreach ($elementos as $el) {
+            $partes = explode('|', $el);
+            $txt = isset($partes[1], $partes[2]) ? Fechas::corta($partes[1]).' '.CuadranteMensual::labelTurno($partes[2]) : $el;
+            try {
+                $plazas = $this->plazasSinAsignar($partes);
+                if ($soloGrupo !== null && self::diaDelPlazo($plazas->whereNotNull('inscripcion_hasta')->min('inscripcion_hasta')) !== $soloGrupo) {
+                    continue;
+                }
+                if (! self::inscripcionAbierta($plazas)) {
+                    continue;
+                }
+                $this->cerrarPlazo($u, (int) $plazas->first()->id);
+                $cerrados++;
+            } catch (ErrorNegocio $e) {
+                $errores[] = $txt.': '.rtrim($e->getMessage(), '.');
+            }
+        }
+        if ($cerrados === 0 && ! $errores) {
+            throw new ErrorNegocio('El periodo de inscripción de esos turnos ya está cerrado.');
+        }
+
+        return ['cerrados' => $cerrados, 'errores' => $errores];
+    }
+
+    /** ¿Queda alguna de estas plazas sin asignar con el plazo abierto? Las que no tienen plazo siguen a las que sí. */
+    private static function inscripcionAbierta(Collection $plazas): bool
+    {
+        $limites = $plazas->pluck('inscripcion_hasta')->filter();
+
+        return $plazas->isNotEmpty() && ($limites->isEmpty() || $limites->contains(fn ($l) => self::plazoAbierto($l)));
+    }
+
+    /**
+     * Plazas publicadas sin asignar de un turno marcado en «Turnos por cubrir».
+     *
+     * @param  list<string>  $partes  ['tur', fecha, turno]
+     */
+    private function plazasSinAsignar(array $partes): Collection
+    {
+        if (count($partes) !== 3 || $partes[0] !== 'tur' || ! preg_match('/^\d{4}-\d{2}-\d{2}$/', $partes[1])) {
+            throw new ErrorNegocio('el turno marcado no es válido');
+        }
+        [, $fecha, $turno] = $partes;
+        $plazas = DB::table(self::TABLA)->where('fecha', $fecha)->whereNull('policia_asignado_id')->get()
+            ->filter(fn ($v) => CuadranteMensual::normalizar($v->turno) === $turno && ! self::bool($v->cubierto_manual))->values();
+        if ($plazas->isEmpty()) {
+            throw new ErrorNegocio('no tiene plazas publicadas sin asignar');
+        }
+
+        return $plazas;
     }
 
     /** Límite para dar el plazo por terminado ya: un segundo antes de ahora, en UTC y sin zona como limite(). */
@@ -1603,16 +1673,9 @@ class TurnoExtraService
             $partes = explode('|', $el);
             $txt = isset($partes[1], $partes[2]) ? Fechas::corta($partes[1]).' '.CuadranteMensual::labelTurno($partes[2]) : $el;
             try {
-                if (count($partes) !== 3 || $partes[0] !== 'tur' || ! preg_match('/^\d{4}-\d{2}-\d{2}$/', $partes[1])) {
-                    throw new ErrorNegocio('el turno marcado no es válido');
-                }
+                $plazas = $this->plazasSinAsignar($partes);
                 [, $fecha, $turno] = $partes;
-                $plazas = DB::table(self::TABLA)->where('fecha', $fecha)->whereNull('policia_asignado_id')->get()
-                    ->filter(fn ($v) => CuadranteMensual::normalizar($v->turno) === $turno && ! self::bool($v->cubierto_manual));
                 $ids = $plazas->pluck('id');
-                if ($ids->isEmpty()) {
-                    throw new ErrorNegocio('no tiene plazas publicadas sin asignar');
-                }
                 $grupo = self::diaDelPlazo($plazas->whereNotNull('inscripcion_hasta')->min('inscripcion_hasta'));
                 if ($soloGrupo !== null && $grupo !== $soloGrupo) {
                     continue;
