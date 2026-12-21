@@ -3,6 +3,7 @@
 namespace Tests\E2E;
 
 use App\Http\Controllers\Auth\ContrasenaOlvidadaController;
+use App\Http\Controllers\TurnoExtraController;
 use App\Mail\EnlaceCambiarContrasena;
 use App\Models\Policia;
 use App\Services\CuadranteAdminService;
@@ -206,6 +207,12 @@ class FlujosTest extends E2ETestCase
         $this->como(1)->get('/turnos-extra/vacaciones?desde='.$this->dia(160).'&hasta='.$this->dia(200))->assertOk();
         $this->ok(1, '/turnos-extra/vacaciones', ['fecha' => $fT, 'turno' => $tT, 'policia_id' => 6, 'inscripcion_hasta' => $this->plazo(), 'desde' => $this->dia(160), 'hasta' => $this->dia(200)]);
         $this->assertTrue(DB::table('app_vacantes')->where('fecha', $fT)->where('turno', $tT)->exists());
+        // En Gestión, por agente: el turno que han generado sus vacaciones sale en su lista y en el recuento.
+        $porAgente = $this->como(1)->get('/turnos-extra?agente=6')->assertOk()->assertSee('Cubre su ausencia');
+        $resumen = TurnoExtraController::resumenAgente(collect($porAgente->viewData('items')), (object) ['id' => 6, 'numero' => (string) DB::table('policias')->where('id', 6)->value('numero_interno')], []);
+        $this->assertGreaterThanOrEqual(1, $porAgente->viewData('resumenAgente')['generados']);
+        $this->assertSame(1, $resumen['generados']);
+        $this->como(1)->get('/turnos-extra?agente=7')->assertOk()->assertDontSee('Cubre su ausencia');
 
         $this->ok(1, "/vacaciones/{$v->id}/cancelar", ['motivo' => 'Cambio de fechas']);
         $this->assertSame(['trabajo:'.$tT], $this->tiposDia(6, $fT));

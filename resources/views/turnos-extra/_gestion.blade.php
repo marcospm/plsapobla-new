@@ -41,6 +41,28 @@
     <a href="{{ route('prioridad.index') }}" class="btn btn-secondary">Prioridad horas extra</a>
 </div>
 
+{{-- Por agente: sus turnos (los que han generado sus ausencias, asignado y apuntado) en la lista de abajo, con un recuento. --}}
+<form method="GET" action="{{ route('turnos-extra.index') }}#te-agente-resumen" class="card card-gestion mb-4" id="te-agente-resumen">
+    <div class="balance-toolbar">
+        <div class="balance-toolbar-field"><label class="form-label" for="te-ver-agente">Ver por agente</label>
+            <select class="form-control" id="te-ver-agente" name="agente" onchange="this.form.submit()"><option value="all">Elige un agente…</option>
+                @foreach ($agentes as $a)<option value="{{ $a->id }}" @selected((string) $q['agente'] === (string) $a->id)>{{ $a->numero_interno ?: $a->username }}{{ $a->nombre ? ' · '.$a->nombre : '' }}</option>@endforeach</select></div>
+        @if ($filtroAgente)<div class="balance-toolbar-field"><a class="btn btn-sm btn-secondary" href="{{ route('turnos-extra.index') }}">Quitar</a></div>@endif
+    </div>
+    @if ($filtroAgente && $resumenAgente)
+        @php $r = $resumenAgente; $numAg = $filtroAgente->numero_interno ?: $filtroAgente->username; @endphp
+        <div class="te-resumen te-resumen-agente" aria-label="Turnos extra de Nº {{ $numAg }}" style="margin-top:0.75rem">
+            <div class="te-resumen-caja"><span class="te-resumen-num">{{ $r['generados'] }}</span><span class="te-resumen-texto">generados por sus ausencias</span>
+                <span class="te-resumen-pie">{{ $r['plazas'] }} plaza(s) · {{ $r['cubiertas'] }} ya con agente</span></div>
+            <div class="te-resumen-caja {{ $r['porPublicar'] ? 'te-resumen-aviso' : '' }}"><span class="te-resumen-num">{{ $r['porPublicar'] }}</span><span class="te-resumen-texto">ausencias suyas por publicar</span>
+                <span class="te-resumen-pie">En «Turnos por cubrir»</span></div>
+            <div class="te-resumen-caja"><span class="te-resumen-num">{{ $r['asignado'] }}</span><span class="te-resumen-texto">asignado</span><span class="te-resumen-pie">Turnos extra que hace</span></div>
+            <div class="te-resumen-caja"><span class="te-resumen-num">{{ $r['apuntado'] }}</span><span class="te-resumen-texto">apuntado sin asignar</span><span class="te-resumen-pie">Esperan el reparto</span></div>
+        </div>
+        <p class="form-help" style="margin-bottom:0">Los turnos de Nº {{ $numAg }} están en <a href="#te-lista" data-te-abrir="te-lista">«Todos los turnos convocados»</a>, abajo. Con los filtros de estado y fechas de esa lista, el recuento cambia.</p>
+    @endif
+</form>
+
 @if ($puedeRevisar)
     @include('turnos-extra._por-cubrir')
 @endif

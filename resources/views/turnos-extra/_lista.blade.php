@@ -66,6 +66,11 @@
                         <td data-label="Plazas">@if ($it['plazas'] === null){{ count($it['asignados']) }} asignado(s) · sin límite @else{{ count($it['asignados']) }}/{{ $it['plazas'] }}{{ $libres ? " · {$libres} libre(s)" : '' }}@endif</td>
                         <td data-label="Asignados">{{ collect($it['asignados'])->map(fn ($i) => $nums[$i] ?? $i)->implode(', ') ?: '—' }}</td>
                         <td data-label="Estado"><x-estado :valor="$it['estado']" />@if ($it['urgente']) <span class="badge badge-danger" title="Convocatoria urgente">Urgente</span>@endif
+                            @if ($gestion && ! empty($filtroAgente))
+                                @php $ag = (int) $filtroAgente->id; @endphp
+                                @if (($it['generadas'] ?? 0) > 0) <span class="badge badge-info" title="Turno publicado para cubrir una ausencia suya">Cubre su ausencia{{ $it['generadas'] > 1 ? " ({$it['generadas']})" : '' }}</span>@endif
+                                @if (in_array($ag, $it['asignados'], true)) <span class="badge badge-success">Asignado</span>@elseif (in_array($ag, $it['inscritos'], true)) <span class="badge badge-warning">Apuntado</span>@endif
+                            @endif
                             @if ($gestion && ! empty($it['fueraDeOrden'])) <span class="badge badge-warning" title="{{ collect($it['fueraDeOrden'])->pluck('motivo')->implode(' · ') }}">Fuera de orden</span>@endif
                             @if ($it['yoAsignado']) <span class="badge badge-success">Tú: asignado</span>@elseif ($it['yoInscrito']) <span class="badge badge-warning">Tú: apuntado</span>@elseif ($it['bloqueo']) <span class="badge badge-secondary" title="{{ $it['bloqueo'] }}">Tú: no puedes</span><small class="text-muted d-block">{{ \Illuminate\Support\Str::after($it['bloqueo'], ': ') }}</small>@endif</td>
                         <td data-label=""><a href="{{ route('turnos-extra.show', $it['ref']) }}" class="btn btn-sm btn-primary">Ver</a></td>

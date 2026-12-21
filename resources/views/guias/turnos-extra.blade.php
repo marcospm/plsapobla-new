@@ -155,6 +155,7 @@
     <ul class="mb-0">
         <li>Mentre el termini és obert, podeu <strong>apuntar un agent en nom seu</strong>: a la fitxa del torn, a <strong>Apuntar a un agente</strong>, triau l'agent i toqueu <strong>Apuntar</strong>. També hi arribau des de <strong>Turnos por cubrir</strong> amb el botó <strong>Apuntar agente</strong> (o <strong>Ver ficha</strong> per veure qui hi ha apuntat).</li>
         <li>Es comproven les mateixes regles que si s'apuntàs ell, queda com un apuntat més (es reparteix igual, per prioritat) i li arriba un avís. Ell es pot llevar.</li>
+        <li>A <strong>Gestión</strong>, a <strong>Ver por agente</strong>, triau un agent per veure tot el que té a veure amb ell: quants torns extra han <strong>generats per les seves absències</strong> (i quantes places ja tenen agent), les <strong>absències seves per publicar</strong> a <strong>Turnos por cubrir</strong>, i els torns on està assignat o apuntat. La llista <strong>Todos los turnos convocados</strong> queda filtrada amb els seus torns.</li>
         <li>Si voleu repartir abans que acabi el termini, a la fitxa del torn toqueu <strong>Cerrar periodo de inscripción</strong> i confirmau-ho: ningú més s'hi podrà apuntar i ja podeu assignar les places entre els apuntats, sense haver de canviar la data.</li>
     </ul>
 </div>

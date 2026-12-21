@@ -98,12 +98,18 @@ class TurnoExtraController extends Controller
             'desde' => $fecha($request->query('desde')), 'hasta' => $fecha($request->query('hasta')),
             'agente' => (string) $request->query('agente', 'all'), 'texto' => trim((string) $request->query('texto', ''))];
 
+        // Filtro por agente (solo gestión): sus turnos son los que cubren sus ausencias, en los que está asignado y a los que se ha apuntado.
+        $filtroAgente = ctype_digit($q['agente']) ? Policia::find((int) $q['agente']) : null;
+        $agente = $filtroAgente ? (object) ['id' => (int) $filtroAgente->id, 'numero' => (string) ($filtroAgente->numero_interno ?: $filtroAgente->id)] : null;
+
         $items = [];
         $vac = DB::table(TurnoExtraService::TABLA)->when($q['desde'], fn ($w) => $w->where('fecha', '>=', $q['desde']))->when($q['hasta'], fn ($w) => $w->where('fecha', '<=', $q['hasta']))
             ->orderBy('fecha')->orderBy('id')->get();
         foreach ($vac->groupBy(fn ($v) => substr($v->fecha, 0, 10).'|'.$v->turno) as $filas) {
             $g = $this->local->grupoDe(substr($filas->first()->fecha, 0, 10), (string) $filas->first()->turno);
-            $items[] = $this->itemLocal($g, $yo);
+            $generadas = $agente ? $g['vacantes']->filter(fn ($v) => TurnoExtraService::generadaPor($v, $agente)) : collect();
+            $items[] = $this->itemLocal($g, $yo) + ['generadas' => $generadas->count(),
+                'generadasCubiertas' => $generadas->whereNotNull('policia_asignado_id')->count()];
         }
         $turnos = DB::table(TurnoMunicipalService::T)->when($q['desde'], fn ($w) => $w->where('fecha_fin', '>=', $q['desde']))->when($q['hasta'], fn ($w) => $w->where('fecha_inicio', '<=', $q['hasta']))->get();
         $insc = $turnos->isEmpty() ? collect() : DB::table(TurnoMunicipalService::I)->whereIn('turno_municipal_id', $turnos->pluck('id'))->get()->groupBy('turno_municipal_id');
@@ -117,7 +123,7 @@ class TurnoExtraController extends Controller
             if ($q['estado'] !== 'all' && $it['estado'] !== $q['estado']) {
                 return false;
             }
-            if (is_numeric($q['agente']) && ! in_array((int) $q['agente'], array_merge($it['asignados'], $it['inscritos']), true)) {
+            if (is_numeric($q['agente']) && ! in_array((int) $q['agente'], array_merge($it['asignados'], $it['inscritos']), true) && ! ($it['generadas'] ?? 0)) {
                 return false;
             }
             if ($q['texto'] !== '') {
@@ -132,6 +138,9 @@ class TurnoExtraController extends Controller
         $paginas = max(1, (int) ceil($items->count() / 10));
         $pagina = min($pagina, $paginas);
 
+        $porCubrir = $this->local->puedeEnlaceDotacion($u) ? $this->local->turnosPorCubrir() : [];
+        $resumenAgente = $agente ? self::resumenAgente($items, $agente, $porCubrir) : null;
+
         $visibles = $items->slice(($pagina - 1) * 10, 10)->map(fn ($it) => $it + ['bloqueo' => $this->bloqueo($it, $u)])->values();
 
         return view('turnos-extra.index', [
@@ -144,7 +153,7 @@ class TurnoExtraController extends Controller
             'crearPlazas' => max(1, min(50, (int) $request->query('crearPlazas', 1))),
             'crearMotivo' => mb_substr(trim((string) $request->query('crearMotivo', '')), 0, 500) ?: null,
             'puedeRevisar' => $this->local->puedeEnlaceDotacion($u),
-            'porCubrir' => $this->local->puedeEnlaceDotacion($u) ? $this->local->turnosPorCubrir() : [],
+            'porCubrir' => $porCubrir, 'filtroAgente' => $filtroAgente, 'resumenAgente' => $resumenAgente,
             'puedeRepartir' => $this->local->puedeAsignar($u),
             'porRepartir' => $this->local->puedeAsignar($u) ? (int) collect($this->reparto->meses())->sum('repartibles') : 0,
             'mis' => strtolower((string) $u->username) === 'admin' ? null : $this->reparto->misTurnos($u),
@@ -155,6 +164,31 @@ class TurnoExtraController extends Controller
             'textoWhatsapp' => $this->local->puedeEnlaceDotacion($u) || $this->local->puedeGestionar($u) || $this->local->puedeAsignar($u)
                 ? self::textoWhatsapp($items, $nums, $q) : '',
         ]);
+    }
+
+    /**
+     * Recuento de los turnos extra de un agente (con los filtros de estado y fechas): los que han generado sus ausencias
+     * (turnos y plazas, y cuántas ya tienen a alguien), en los que está asignado, a los que está apuntado sin asignar y
+     * sus ausencias que aún esperan en «Turnos por cubrir».
+     *
+     * @param  Collection<int, array<string, mixed>>  $items
+     * @param  object{id:int, numero:string}  $agente
+     * @param  list<array<string, mixed>>  $porCubrir
+     * @return array{generados:int, plazas:int, cubiertas:int, asignado:int, apuntado:int, porPublicar:int}
+     */
+    public static function resumenAgente(Collection $items, object $agente, array $porCubrir): array
+    {
+        $generados = $items->filter(fn ($it) => ($it['generadas'] ?? 0) > 0);
+
+        return [
+            'generados' => $generados->count(),
+            'plazas' => (int) $generados->sum('generadas'),
+            'cubiertas' => (int) $generados->sum('generadasCubiertas'),
+            'asignado' => $items->filter(fn ($it) => in_array($agente->id, $it['asignados'], true))->count(),
+            'apuntado' => $items->filter(fn ($it) => in_array($agente->id, $it['inscritos'], true) && ! in_array($agente->id, $it['asignados'], true))->count(),
+            'porPublicar' => collect($porCubrir)->filter(fn ($f) => $f['pendientes'] > 0
+                && collect($f['ausentes'])->contains(fn ($a) => str_starts_with($a, "Nº {$agente->numero} ·")))->count(),
+        ];
     }
 
     /**

@@ -134,6 +134,10 @@ class GuiasAlDiaTest extends E2ETestCase
             '/permisos/nueva' => ['Agente'],
             '/cuadrantes/ajuste' => ['Ajustar días a mano', 'Permiso', 'Tipo de permiso'],
         ],
+        'turnos-extra' => [
+            '/turnos-extra' => ['Gestión', 'Ver por agente', 'Turnos por cubrir'],
+            '/turnos-extra?agente=6' => ['generados por sus ausencias', 'ausencias suyas por publicar', 'Todos los turnos convocados'],
+        ],
         'turnos-especificos' => [
             '/turnos-especificos' => ['Asignar'],
             '/turnos-especificos/asignar' => ['Agente', 'Se registra en nombre del agente'],

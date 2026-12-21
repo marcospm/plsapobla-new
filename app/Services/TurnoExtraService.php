@@ -1353,6 +1353,22 @@ class TurnoExtraService
     }
 
     /** Plaza publicada para cubrir una ausencia concreta (no un turno extra genérico ni uno cerrado a mano). */
+    /**
+     * La plaza se publicó para cubrir una ausencia (vacaciones, AP, compensación, baja o permiso) de ese agente.
+     *
+     * @param  object{id:int, numero:string}  $agente
+     */
+    public static function generadaPor(object $v, object $agente): bool
+    {
+        foreach (['vacaciones', 'ap', 'compensacion', 'baja', 'permiso'] as $tipo) {
+            if (self::cubreAusencia($v, $tipo, $agente)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private static function esCoberturaDe(object $v, string $tipo): bool
     {
         if (self::bool($v->cubierto_manual) && $v->policia_asignado_id === null) {
