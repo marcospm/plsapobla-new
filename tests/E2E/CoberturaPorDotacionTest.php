@@ -42,6 +42,15 @@ class CoberturaPorDotacionTest extends E2ETestCase
         $this->assertSame(2, $fila['pendientes'], '1 de 3: faltan 2 plazas');
         $this->assertCount(2, $fila['ausentes']);
 
+        // En Gestión, el recuento para cuadrar: los que faltan cuentan como plazas por publicar, y por qué faltan.
+        $html = html_entity_decode(strip_tags($this->como(1)->get('/turnos-extra')->assertOk()->getContent()));
+        $this->assertMatchesRegularExpression('/policías faltan en turnos bajo mínimo\s+\d+ plazas por publicar · \d+ convocadas sin asignar/u', $html);
+        $this->assertMatchesRegularExpression('/Faltan por: [^\n]*vacaciones \d+/u', $html);
+        // «Ver por agente» también filtra «Turnos por cubrir» a los turnos en que falta él.
+        $num = (string) DB::table('policias')->where('id', 5)->value('numero_interno');
+        $this->como(1)->get('/turnos-extra?agente=5')->assertOk()->assertSee("Solo los turnos en que falta Nº {$num}", false)
+            ->assertSee('value="tur|'.$f.'|'.$t.'"', false);
+
         // Publicadas, ya no queda nada por publicar.
         $this->ok(1, '/turnos-extra/lote', ['turnos' => ["tur|{$f}|{$t}"], 'inscripcion_hasta' => $this->dia(20).'T10:00']);
         $this->assertSame(2, DB::table('app_vacantes')->where('fecha', $f)->where('turno', $t)->count(), 'Una fila por plaza');

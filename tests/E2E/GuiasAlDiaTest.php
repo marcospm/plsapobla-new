@@ -135,7 +135,7 @@ class GuiasAlDiaTest extends E2ETestCase
             '/cuadrantes/ajuste' => ['Ajustar días a mano', 'Permiso', 'Tipo de permiso'],
         ],
         'turnos-extra' => [
-            '/turnos-extra' => ['Gestión', 'Ver por agente', 'Turnos por cubrir'],
+            '/turnos-extra' => ['Gestión', 'policías faltan en turnos bajo mínimo', 'Ver por agente', 'Turnos por cubrir'],
             '/turnos-extra?agente=6' => ['generados por sus ausencias', 'ausencias suyas por publicar', 'Todos los turnos convocados'],
         ],
         'turnos-especificos' => [

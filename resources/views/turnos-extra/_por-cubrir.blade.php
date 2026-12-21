@@ -6,6 +6,11 @@
     $F = \App\Support\Fechas::class;
     $CM = \App\Support\CuadranteMensual::class;
     $lista = collect($porCubrir);
+    // Con «Ver por agente»: solo los turnos en que falta ese agente.
+    $numFiltro = ! empty($filtroAgente) ? (string) ($filtroAgente->numero_interno ?: $filtroAgente->id) : null;
+    if ($numFiltro !== null) {
+        $lista = $lista->filter(fn ($t) => collect($t['ausentes'])->contains(fn ($a) => str_starts_with($a, "Nº {$numFiltro} ·")))->values();
+    }
     $porPublicar = $lista->where('pendientes', '>', 0)->count();
     $convocados = $lista->where('pendientes', 0)->count();
     // Ya publicados sin asignar: se les puede cambiar el plazo para apuntarse (marcándolos, también un mes entero).
@@ -22,14 +27,19 @@
     $minimo = app(\App\Support\Reglas::class)->textoDotacionMinima();
     $apuntarOtros = \App\Services\TurnoExtraService::puedeApuntarOtros(auth()->user());
 @endphp
-<details class="card card-gestion te-plegable mb-4" id="card-por-cubrir" @if ($plazoMarcados || $errorPlazo) open @endif>
+<details class="card card-gestion te-plegable mb-4" id="card-por-cubrir" @if ($plazoMarcados || $errorPlazo || $numFiltro !== null) open @endif>
     <summary>
-        <span>Turnos por cubrir</span>
+        <span>Turnos por cubrir{{ $numFiltro !== null ? " · Nº {$numFiltro}" : '' }}</span>
         <span class="text-muted te-plegable-meta">{{ $porPublicar }} por publicar @if ($convocados) · {{ $convocados }} convocado(s) sin asignar @endif</span>
     </summary>
     <div class="te-plegable-body">
         <p class="text-muted" style="margin-top:0">Todos los turnos del cuadrante con menos de {{ $minimo }} policías, por vacaciones, AP, compensación, baja, permiso o lo que sea: cada uno pide tantas plazas como le faltan para llegar a {{ $minimo }} (con 1 de {{ $minimo }}, {{ $minimo - 1 }} plazas). Cada día y turno sale una sola vez, con quién falta y cuántas plazas hay que publicar. Marca los que quieras, o un mes entero, y publícalos abajo con el mismo plazo. Cuando el turno tiene a su gente, desaparece de la lista.</p>
-        @if ($lista->isEmpty())
+        @if ($numFiltro !== null)
+            <p class="aviso-dotacion-nota">Solo los turnos en que falta Nº {{ $numFiltro }}. <a href="{{ route('turnos-extra.index') }}#card-por-cubrir">Ver todos</a></p>
+        @endif
+        @if ($lista->isEmpty() && $numFiltro !== null)
+            <p class="text-muted" style="margin-bottom:0">Nº {{ $numFiltro }} no falta en ningún turno por cubrir.</p>
+        @elseif ($lista->isEmpty())
             <p class="text-muted" style="margin-bottom:0">No hay nada por cubrir: todos los turnos tienen al menos {{ $minimo }} policías y no hay ausencias sin cubrir.</p>
         @else
             @foreach ($porMes as $ym => $filas)
