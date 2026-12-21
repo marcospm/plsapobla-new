@@ -4,6 +4,7 @@ namespace Tests\E2E;
 
 use App\Models\Policia;
 use App\Services\ApService;
+use App\Services\PoliciaAdminService;
 use App\Services\VacacionesService;
 use Illuminate\Support\Facades\DB;
 
@@ -74,5 +75,24 @@ class CupoPropioTest extends E2ETestCase
         $this->assertSame(0, app(VacacionesService::class)->diasRestantes($p, $anio));
         $this->assertSame($apTotal, app(ApService::class)->totalDias($p, $anio), 'El AP no se toca si no lo superaba');
         $this->assertSame(2, (int) $p->dias_compensacion);
+
+        // Y queda marcado como cupo propio, como si el administrador lo hubiera puesto en la ficha (con su auditoría).
+        (require database_path('migrations/2026_12_21_144622_cupo_propio_marcado_como_desde_la_ficha.php'))->up();
+        $p->refresh();
+        $this->assertTrue(PoliciaAdminService::tieneCuotaPropia($p));
+        $this->assertNull($p->dias_ap_defecto, 'El AP no superaba: no se toca');
+        $this->assertSame($cupo + 3, (int) $p->bloques_anuales_defecto * (int) $p->dias_por_bloque);
+        $this->assertSame($cupo + 3, app(VacacionesService::class)->maxDiasAnuales($p, $anio));
+        $this->assertSame(0, app(VacacionesService::class)->diasRestantes($p, $anio));
+        $aud = DB::table('app_auditoria')->where('objetivo_id', $pid)->where('accion', 'update')->latest('id')->first();
+        $this->assertNotNull($aud);
+        $this->assertSame('admin', DB::table('policias')->where('id', $aud->actor_id)->value('username'));
+        $this->assertStringContainsString('Cupo propio de Nº', $aud->resumen);
+        $this->puedeVer(1, "/policias/{$pid}")->assertSee('Tiene cuota propia', false);
+
+        // Volver a ejecutarla no cambia nada más.
+        $n = DB::table('app_auditoria')->where('objetivo_id', $pid)->where('accion', 'update')->count();
+        (require database_path('migrations/2026_12_21_144622_cupo_propio_marcado_como_desde_la_ficha.php'))->up();
+        $this->assertSame($n, DB::table('app_auditoria')->where('objetivo_id', $pid)->where('accion', 'update')->count());
     }
 }
