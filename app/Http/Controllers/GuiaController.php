@@ -49,6 +49,8 @@ class GuiaController extends Controller
             'descripcion' => 'Registrar los días de baja, corregirlos mientras está pendiente y cuándo sale en el cuadrante.'],
         'compensacion' => ['titulo' => 'Cómo pedir un día de compensación', 'grupo' => 'permisos', 'modulos' => ['compensacion'],
             'descripcion' => 'Ver tu saldo de días de compensación y gastar uno en uno de tus turnos.'],
+        'permisos' => ['titulo' => 'Cómo pedir un permiso', 'grupo' => 'permisos', 'modulos' => ['permisos'],
+            'descripcion' => 'Pedir un permiso (familiar, mudanza, exámenes…) con su tipo y el documento que lo justifica.'],
         'turnos-extra' => ['titulo' => 'Cómo apuntarse a un turno extra', 'grupo' => 'refuerzos', 'modulos' => ['turnosExtra'],
             'descripcion' => 'Apuntarse a un turno suelto, ordenar por preferencia los de un mes (por ejemplo, enero), cómo se reparten y por qué conviene apuntarse a varios.'],
         'prioridad' => ['titulo' => 'La prioridad de horas extra', 'grupo' => 'refuerzos', 'modulos' => ['prioridadExtra'],

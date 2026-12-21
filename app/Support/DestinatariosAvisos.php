@@ -22,6 +22,7 @@ class DestinatariosAvisos
         'ap' => ['Asuntos propios (AP)', 'ap.index'],
         'vacaciones' => ['Vacaciones', 'vacaciones.index'],
         'bajas' => ['Bajas', 'bajas.index'],
+        'permisos' => ['Permisos', 'permisos.index'],
         'compensacion' => ['Días de compensación', 'compensacion.index'],
         'prolongacion' => ['Prolongaciones de jornada', 'prolongacion.index'],
         'turnos-especificos' => ['Turnos específicos', 'turnos-especificos.index'],

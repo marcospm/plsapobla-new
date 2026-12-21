@@ -19,6 +19,7 @@ class DashboardController extends Controller
         'compensacion' => ['compensacion.index', []],
         'bajas' => ['bajas.index', []],
         'vacaciones' => ['vacaciones.index', []],
+        'permisos' => ['permisos.index', []],
         'cambios' => ['cambios.index', []],
         'prolongacion' => ['prolongacion.index', []],
         'turnosExtra' => ['turnos-extra.index', []],
@@ -100,7 +101,7 @@ class DashboardController extends Controller
         ]));
 
         $usuario = $conBotones([
-            $seccion('Permisos y cambios', array_map($boton, ['ap', 'bajas', 'compensacion', 'vacaciones'])),
+            $seccion('Permisos y cambios', array_map($boton, ['ap', 'bajas', 'compensacion', 'vacaciones', 'permisos'])),
             $seccion('Refuerzos y horas', array_map($boton, ['prolongacion', 'turnosEspecificos', 'turnosExtra', 'prioridadExtra'])),
             $seccion('Documentación e informes', array_map($boton, ['hojasServicio', 'ordenesServicio', 'informeFinDeSemana', 'normativa', ...($admin ? [] : ['reportes'])])),
             $seccion('Material y buzón', array_map($boton, ['vestuario', 'armamento', 'sugerencias'])),

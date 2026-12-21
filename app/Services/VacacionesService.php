@@ -8,6 +8,7 @@ use App\Support\Ausencias;
 use App\Support\ComoUsuario;
 use App\Support\CuadranteMensual;
 use App\Support\DestinatariosAvisos;
+use App\Support\ErrorCupo;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
 use App\Support\ResolverAusencia;
@@ -179,7 +180,7 @@ class VacacionesService extends AusenciaService
         $max = $this->maxDiasAnuales($p, $anio);
         $usados = $this->diasUsados((int) $p->id, $anio, $excluirId);
         if ($usados + $dias > $max) {
-            throw new ErrorNegocio("No te quedan días de vacaciones suficientes para {$anio} (quedan ".max(0, $max - $usados)." de {$max}; solicitas {$dias}).");
+            throw new ErrorCupo("No te quedan días de vacaciones suficientes para {$anio} (quedan ".max(0, $max - $usados)." de {$max}; solicitas {$dias}).", 'vacaciones', $anio);
         }
     }
 
@@ -213,14 +214,15 @@ class VacacionesService extends AusenciaService
         if (! self::turnosTrabajo($dias)) {
             return false;
         }
-        if (array_filter($dias, fn ($d) => in_array($d->tipo, ['ap', 'baja', 'compensacion'], true))) {
+        if (array_filter($dias, fn ($d) => in_array($d->tipo, ['ap', 'baja', 'compensacion', 'permiso'], true))) {
             return false;
         }
         $activa = fn (string $t) => DB::table($t)->where('solicitante_id', $pid)->whereIn('estado', Ausencias::ACTIVOS);
 
         return ! ($activa('app_solicitudes_ap')->where('fecha', $f)->exists()
             || $activa('app_solicitudes_compensacion')->where('fecha', $f)->exists()
-            || $activa('app_solicitudes_baja')->where('fecha_inicio', '<=', $f)->where('fecha_fin', '>=', $f)->exists());
+            || $activa('app_solicitudes_baja')->where('fecha_inicio', '<=', $f)->where('fecha_fin', '>=', $f)->exists()
+            || $activa('app_solicitudes_permiso')->where('fecha_inicio', '<=', $f)->where('fecha_fin', '>=', $f)->exists());
     }
 
     /** Art. 16 (máximo por grupo) y que el grupo no se quede sin nadie de servicio. */
@@ -417,7 +419,8 @@ class VacacionesService extends AusenciaService
         $max = $this->maxDiasAnuales($agente, $p['anio']);
         $usados = $this->diasUsados((int) $agente->id, $p['anio']);
         if ($usados + $servicios > $max) {
-            throw new ErrorNegocio("A Nº {$num} no le quedan días suficientes para {$p['anio']} (quedan ".max(0, $max - $usados)." de {$max}; se introducen {$servicios}).");
+            $e = new ErrorCupo('', 'vacaciones', (int) $p['anio']);
+            throw new ErrorNegocio("A Nº {$num} no le quedan días suficientes para {$p['anio']} (quedan ".max(0, $max - $usados)." de {$max}; se introducen {$servicios}). ".$e->pista());
         }
         $this->ausencias->assertSinConflictos('vacaciones', (int) $agente->id, $p['inicio'], $p['fin']);
 

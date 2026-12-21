@@ -501,6 +501,21 @@ class TurnoMunicipalService
         $this->avisarCubierto($t, $insc);
     }
 
+    /** Cierra ya el periodo para apuntarse (como si el plazo terminara ahora). Lo puede quien puede editar el turno. */
+    public function cerrarPlazo(Policia $u, int $id): void
+    {
+        if (! $this->puedeCrear($u)) {
+            throw new ErrorNegocio('Solo el administrador o un responsable del cuadrante pueden cerrar el periodo de inscripción.');
+        }
+        ComoUsuario::autorizado($u, function () use ($id) {
+            $t = $this->find($id, true) ?? throw new ErrorNegocio('Turno no encontrado.');
+            if (! $t->inscripcion_hasta || ! TurnoExtraService::plazoAbierto($t->inscripcion_hasta)) {
+                throw new ErrorNegocio('El periodo de inscripción ya está cerrado.');
+            }
+            DB::table(self::T)->where('id', $id)->update(['inscripcion_hasta' => TurnoExtraService::ahoraCerrado()]);
+        });
+    }
+
     /** Quita una asignación (mando, o el propio agente antes de empezar). */
     public function desasignar(Policia $u, int $inscripcionId): void
     {

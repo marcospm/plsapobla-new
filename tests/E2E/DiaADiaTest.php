@@ -525,7 +525,14 @@ class DiaADiaTest extends E2ETestCase
 
         // Con el plazo abierto todavía no se reparte; al terminar, se asigna a uno: entra en su cuadrante y el turno queda cubierto.
         $this->rechazado(self::ADMIN, "/turnos-extra/{$ref}/asignar", ['policia_id' => self::AGENTE_DE_JEFE_EQUIPO]);
-        $this->terminarPlazo($ref);
+        // «Cerrar periodo de inscripción» lo termina ya, sin tocar la fecha (un agente no puede).
+        $this->puedeVer(self::ADMIN, "/turnos-extra/{$ref}")->assertSee('Cerrar periodo de inscripción');
+        $this->puedeVer(self::AGENTE, "/turnos-extra/{$ref}")->assertDontSee('Cerrar periodo de inscripción');
+        $this->rechazado(self::AGENTE, "/turnos-extra/{$ref}/cerrarplazo");
+        $this->ok(self::ADMIN, "/turnos-extra/{$ref}/cerrarplazo");
+        $this->assertStringContainsString('Periodo de inscripción cerrado', $this->ultimoAviso);
+        $this->puedeVer(self::ADMIN, "/turnos-extra/{$ref}")->assertSee('Plazo terminado')->assertDontSee('Cerrar periodo de inscripción');
+        $this->rechazado(self::ADMIN, "/turnos-extra/{$ref}/cerrarplazo");
         $this->ok(self::ADMIN, "/turnos-extra/{$ref}/asignar", ['policia_id' => self::AGENTE_DE_JEFE_EQUIPO]);
         $this->assertSame(self::AGENTE_DE_JEFE_EQUIPO, (int) DB::table('app_vacantes')->where('id', $v->id)->value('policia_asignado_id'));
         $this->assertContains('trabajo:dia', $this->tiposDia(self::AGENTE_DE_JEFE_EQUIPO, $f));

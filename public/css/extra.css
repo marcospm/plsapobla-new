@@ -124,11 +124,18 @@
 .cuadrante-cal-table td.cal-bg-ap { background: var(--cuad-ap-bg); color: var(--cuad-ap-text); }
 .cuadrante-cal-table td.cal-bg-compensacion { background: var(--cuad-compensacion-bg); color: var(--cuad-compensacion-text); }
 .cuadrante-cal-table td.cal-bg-baja { background: var(--cuad-baja-bg); color: var(--cuad-baja-text); }
+.cuadrante-cal-table td.cal-bg-permiso { background: var(--cuad-permiso-bg); color: var(--cuad-permiso-text); }
 
 .is-mine-calendar .mi-cal-table td.mi-cal-bg-baja {
   background: var(--cuad-baja-bg);
   border-color: var(--cuad-baja-border);
   color: var(--cuad-baja-text);
+}
+
+.is-mine-calendar .mi-cal-table td.mi-cal-bg-permiso {
+  background: var(--cuad-permiso-bg);
+  border-color: var(--cuad-permiso-border);
+  color: var(--cuad-permiso-text);
 }
 
 .is-mine-calendar .mi-cal-table td.mi-cal-bg-combo {

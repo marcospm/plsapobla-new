@@ -28,7 +28,7 @@
         <p class="alert alert-info" id="aviso-plazo">{!! $cfg['plazo'] !!}</p>
     @endif
     <div class="card"><div class="card-body">
-        <form method="POST" action="{{ $s ? route($cfg['ruta'].'.update', $s->id) : route($cfg['ruta'].'.store') }}" id="form-ausencia">
+        <form method="POST" action="{{ $s ? route($cfg['ruta'].'.update', $s->id) : route($cfg['ruta'].'.store') }}" id="form-ausencia" @if (! empty($cfg['permiso'])) enctype="multipart/form-data" @endif>
             @csrf
             @if ($s && (int) $s->solicitante_id !== (int) auth()->id())
                 {{-- Editando la de otro agente: los turnos y avisos que salen son los suyos. --}}
@@ -48,6 +48,18 @@
                     @if (! empty($cfg['eligeAgente']))
                         <p class="form-help">{{ $cfg['eligeAgente'] }}</p>
                     @endif
+                </div>
+            @endif
+            @if (! empty($cfg['permiso']))
+                <div class="form-group">
+                    <label class="form-label" for="f-tipo">Tipo de permiso</label>
+                    <select class="form-control" name="tipo_permiso_id" id="f-tipo" required>
+                        <option value="">— Elige —</option>
+                        @foreach ($tipos ?? [] as $idTipo => $nombreTipo)
+                            <option value="{{ $idTipo }}" @selected((string) old('tipo_permiso_id', $s->tipo_permiso_id ?? '') === (string) $idTipo)>{{ $nombreTipo }}</option>
+                        @endforeach
+                    </select>
+                    @if (empty($tipos))<p class="form-help turno-hint-warning">Todavía no hay tipos de permiso. Pide al administrador o a un responsable del cuadrante que los cree.</p>@endif
                 </div>
             @endif
             @if ($variosPeriodos)
@@ -99,7 +111,23 @@
                 <div id="f-periodo" class="form-help" style="display:none"></div>
             @endif
             <p class="form-help" id="f-conflictos"></p>
-            @unless (!empty($cfg['sinMotivo']))
+            @if (! empty($cfg['permiso']))
+                {{-- Documento obligatorio para el agente; sin documento, el motivo de no tenerlo. Quien registra en nombre de otro, ninguno de los dos. --}}
+                <div class="form-group" id="f-documento-grupo">
+                    <label class="form-label" for="f-documento">Documento que justifica el permiso</label>
+                    @if ($s && ! empty($s->documento_nombre))
+                        <p class="form-help" id="f-documento-actual">Ya adjuntado: <a href="{{ route('permisos.documento', $s->id) }}">{{ $s->documento_nombre }}</a>. Si adjuntas otro, sustituye a este.</p>
+                    @endif
+                    <input class="form-control" type="file" name="documento" id="f-documento" data-tiene="{{ $s && ! empty($s->documento_ruta) ? 1 : 0 }}">
+                    <p class="form-help">Cualquier tipo de archivo: PDF, Word, una foto… Como mucho {{ (int) (\App\Services\PermisoService::MAX_KB / 1024) }} MB.</p>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="f-motivo">Si no tienes documento, explica por qué</label>
+                    <textarea class="form-control" name="motivo" id="f-motivo" rows="3" maxlength="1000">{{ old('motivo', $s->motivo ?? '') }}</textarea>
+                    <p class="form-help" id="f-motivo-ayuda">Hace falta el documento o este motivo (mínimo 5 caracteres).</p>
+                </div>
+            @endif
+            @unless (!empty($cfg['sinMotivo']) || ! empty($cfg['permiso']))
             <div class="form-group">
                 <label class="form-label" for="f-motivo">Motivo{{ ($cfg['motivoObligatorio'] ?? true) ? '' : ' (opcional)' }}</label>
                 <textarea class="form-control" name="motivo" id="f-motivo" rows="3"
@@ -148,6 +176,20 @@
     }
     if (agente && agente.tagName === 'SELECT') agente.addEventListener('change', modoAgente);
     modoAgente();
+    // Permisos: sin documento, el motivo es obligatorio (no si se registra en nombre de otro agente).
+    var doc = document.getElementById('f-documento'), motivoPermiso = document.getElementById('f-motivo-ayuda') ? document.getElementById('f-motivo') : null;
+    function pideMotivo() {
+        if (!doc || !motivoPermiso) return;
+        var hace = !otro() && !(doc.files && doc.files.length) && doc.getAttribute('data-tiene') !== '1';
+        motivoPermiso.required = hace;
+        if (hace) motivoPermiso.setAttribute('minlength', '5'); else motivoPermiso.removeAttribute('minlength');
+        document.getElementById('f-motivo-ayuda').textContent = otro()
+            ? 'Al registrarlo en nombre de otro agente, el documento y el motivo son opcionales.'
+            : (hace ? 'Hace falta el documento o este motivo (mínimo 5 caracteres).' : 'Con el documento adjunto, el motivo es opcional.');
+    }
+    if (doc) doc.addEventListener('change', pideMotivo);
+    if (agente && agente.tagName === 'SELECT') agente.addEventListener('change', pideMotivo);
+    pideMotivo();
     function pedir(desde, hasta, cb) {
         fetch(url + '?fecha=' + encodeURIComponent(desde) + (hasta ? '&hasta=' + encodeURIComponent(hasta) : '') + (agente && agente.value ? '&policia_id=' + encodeURIComponent(agente.value) : '') + (editando ? '&excluir=' + editando : ''), { headers: { 'Accept': 'application/json' } })
             .then(function (r) { return r.json(); }).then(cb);

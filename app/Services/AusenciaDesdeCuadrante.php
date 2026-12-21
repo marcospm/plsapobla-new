@@ -35,6 +35,7 @@ class AusenciaDesdeCuadrante
         'compensacion' => ['tabla' => CompensacionService::TABLA, 'coleccion' => CompensacionService::COLECCION, 'rango' => false, 'ruta' => 'compensacion', 'nombre' => 'compensación'],
         'vacaciones' => ['tabla' => VacacionesService::TABLA, 'coleccion' => VacacionesService::COLECCION, 'rango' => true, 'ruta' => 'vacaciones', 'nombre' => 'vacaciones'],
         'baja' => ['tabla' => BajaService::TABLA, 'coleccion' => BajaService::COLECCION, 'rango' => true, 'ruta' => 'bajas', 'nombre' => 'bajas'],
+        'permiso' => ['tabla' => PermisoService::TABLA, 'coleccion' => PermisoService::COLECCION, 'rango' => true, 'ruta' => 'permisos', 'nombre' => 'permisos'],
     ];
 
     /** Motivo de los ajustes de antes que no tenían. */
@@ -56,21 +57,27 @@ class AusenciaDesdeCuadrante
     }
 
     /**
-     * Registra lo puesto desde el cuadrante como si se pidiera en nombre del agente desde su apartado. Vacaciones y
-     * bajas: una solicitud del tramo. AP y compensación: una por cada turno de trabajo de cada día; en un tramo, los días
+     * Registra lo puesto desde el cuadrante como si se pidiera en nombre del agente desde su apartado. Vacaciones,
+     * bajas y permisos (con su tipo): una solicitud del tramo. AP y compensación: una por cada turno de trabajo de cada día; en un tramo, los días
      * sin turno se saltan y lo que no cumple una regla se apunta en errores (un solo día: lanza el error).
      *
      * @return array{creadas: list<object>, errores: list<string>}
      */
-    public function poner(Policia $autor, int $pid, string $modo, string $ini, string $fin, string $motivo): array
+    public function poner(Policia $autor, int $pid, string $modo, string $ini, string $fin, string $motivo, ?int $tipoPermisoId = null): array
     {
         $tipo = self::TIPOS[$modo] ?? throw new ErrorNegocio('Elige qué poner en ese día.');
         $num = Policia::whereKey($pid)->value('numero_interno') ?? $pid;
         $motivo = trim($motivo);
         if ($tipo['rango']) {
-            return ['creadas' => [$this->crear($autor, $pid, $modo, fn ($svc) => $modo === 'vacaciones'
-                ? $svc->crearEnNombreDe($autor, $pid, $ini, $fin)
-                : $svc->registrarDeOtro($autor, $pid, $ini, $fin, $motivo))], 'errores' => []];
+            if ($modo === 'permiso' && ! $tipoPermisoId) {
+                throw new ErrorNegocio('Elige el tipo de permiso.');
+            }
+
+            return ['creadas' => [$this->crear($autor, $pid, $modo, fn ($svc) => match ($modo) {
+                'vacaciones' => $svc->crearEnNombreDe($autor, $pid, $ini, $fin),
+                'permiso' => $svc->registrarDeOtro($autor, $pid, (int) $tipoPermisoId, $ini, $fin, null, $motivo),
+                default => $svc->registrarDeOtro($autor, $pid, $ini, $fin, $motivo),
+            })], 'errores' => []];
         }
 
         $creadas = [];
@@ -110,7 +117,7 @@ class AusenciaDesdeCuadrante
     {
         $svc = app(match ($modo) {
             'ap' => ApService::class, 'compensacion' => CompensacionService::class,
-            'vacaciones' => VacacionesService::class, default => BajaService::class,
+            'vacaciones' => VacacionesService::class, 'permiso' => PermisoService::class, default => BajaService::class,
         });
 
         return DB::transaction(function () use ($svc, $alta, $autor) {
@@ -177,14 +184,15 @@ class AusenciaDesdeCuadrante
         foreach ((array) (app(AppState::class)->meta()['ajustesManuales'] ?? []) as $clave => $aj) {
             [$pid, $f] = array_pad(explode('|', (string) $clave, 2), 2, '');
             $modo = (string) ($aj['modo'] ?? '');
-            if (! self::esAusencia($modo) || ! preg_match('/^\d{4}-\d{2}-\d{2}$/', $f) || ! Policia::whereKey((int) $pid)->exists()
+            // Los permisos no se podían poner a mano antes: no hay ajustes de antes que pasar.
+            if (! self::esAusencia($modo) || $modo === 'permiso' || ! preg_match('/^\d{4}-\d{2}-\d{2}$/', $f) || ! Policia::whereKey((int) $pid)->exists()
                 || ! $cuadrante->ajuste((int) $pid, $f) || $this->cubren($modo, (int) $pid, $f)->exists()) {
                 continue;
             }
             $porAgente[(int) $pid][$modo][$f] = $aj;
         }
 
-        $n = array_fill_keys(array_keys(self::TIPOS), 0);
+        $n = array_fill_keys(array_diff(array_keys(self::TIPOS), ['permiso']), 0);
         foreach ($porAgente as $pid => $modos) {
             foreach ($modos as $modo => $dias) {
                 ksort($dias);
@@ -276,6 +284,7 @@ class AusenciaDesdeCuadrante
             'ap' => 'Tu AP del '.Fechas::corta($f).' ha quedado sin efecto.',
             'compensacion' => 'Tu día de compensación del '.Fechas::corta($f).' ha quedado cancelado.',
             'vacaciones' => 'Tus vacaciones del '.Fechas::corta($f).' han quedado sin efecto.',
+            'permiso' => 'Tu permiso del '.Fechas::corta($f).' ha quedado sin efecto.',
             default => 'Tu baja del '.Fechas::corta($f).' ha quedado sin efecto.',
         };
     }

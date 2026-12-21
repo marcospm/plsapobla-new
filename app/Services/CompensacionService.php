@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Policia;
 use App\Support\Ausencias;
 use App\Support\CuadranteMensual;
+use App\Support\ErrorCupo;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
 use Illuminate\Support\Facades\DB;
@@ -43,7 +44,7 @@ class CompensacionService extends AusenciaService
         $propia = $excluirId && DB::table(self::TABLA)->where('id', $excluirId)->where('solicitante_id', $p->id)
             ->whereIn('estado', Ausencias::ACTIVOS)->whereBetween('fecha', ["{$anio}-01-01", "{$anio}-12-31"])->exists() ? 1 : 0;
         if ($saldo['restantes'] + $propia < 1) {
-            throw new ErrorNegocio("No te quedan días de compensación en {$anio} (saldo {$saldo['total']}).");
+            throw new ErrorCupo("No te quedan días de compensación en {$anio} (saldo {$saldo['total']}).", 'compensación', $anio);
         }
     }
 
@@ -65,7 +66,8 @@ class CompensacionService extends AusenciaService
         return $pend('app_solicitudes_ap')->where('fecha', $f)->exists()
             || $pend(self::TABLA)->where('fecha', $f)->exists()
             || $pend('app_solicitudes_baja')->where('fecha_inicio', '<=', $f)->where('fecha_fin', '>=', $f)->exists()
-            || $pend('app_solicitudes_vacaciones')->where('fecha_inicio', '<=', $f)->where('fecha_fin', '>=', $f)->exists();
+            || $pend('app_solicitudes_vacaciones')->where('fecha_inicio', '<=', $f)->where('fecha_fin', '>=', $f)->exists()
+            || $pend('app_solicitudes_permiso')->where('fecha_inicio', '<=', $f)->where('fecha_fin', '>=', $f)->exists();
     }
 
     private function assertMinimoTrasConcesion(string $fecha, string $turno, int $pid): void

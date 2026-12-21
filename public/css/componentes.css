@@ -264,6 +264,7 @@
 .mini-cuadrante .celda-compensacion { background: var(--cuad-compensacion-bg); color: var(--cuad-compensacion-text); }
 .mini-cuadrante .celda-ap { background: var(--cuad-ap-bg); color: var(--cuad-ap-text); }
 .mini-cuadrante .celda-baja { background: var(--cuad-baja-bg); color: var(--cuad-baja-text); }
+.mini-cuadrante .celda-permiso { background: var(--cuad-permiso-bg); color: var(--cuad-permiso-text); }
 .mini-cuadrante .celda-vacaciones { background: var(--cuad-vacaciones-bg); color: var(--cuad-vacaciones-text); }
 .mini-cuadrante .celda-tutor { background: #15803d; color: #fff; }
 .opcion-caja { border: 1px solid #e5e7eb; border-radius: 8px; padding: .4rem .6rem; }

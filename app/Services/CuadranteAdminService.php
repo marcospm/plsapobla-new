@@ -41,6 +41,7 @@ class CuadranteAdminService
     public const TABLAS_RESTABLECER = [
         'app_solicitudes_cambio' => 'cambios de turno',
         'app_solicitudes_baja' => 'bajas',
+        'app_solicitudes_permiso' => 'permisos',
         'app_solicitudes_vacaciones' => 'vacaciones',
         'app_solicitudes_ap' => 'AP',
         'app_solicitudes_compensacion' => 'compensaciones',
@@ -75,6 +76,7 @@ class CuadranteAdminService
         'vacaciones' => ['Vacaciones', ['app_solicitudes_vacaciones']],
         'ap' => ['AP', ['app_solicitudes_ap']],
         'bajas' => ['Bajas', ['app_solicitudes_baja']],
+        'permisos' => ['Permisos', ['app_solicitudes_permiso']],
         'compensaciones' => ['Compensaciones', ['app_solicitudes_compensacion']],
         'prolongaciones' => ['Prolongaciones', ['app_solicitudes_prolongacion']],
         'turnos_especificos' => ['Turnos específicos', ['app_solicitudes_turno_especifico']],
@@ -89,12 +91,13 @@ class CuadranteAdminService
     ];
 
     /** Al conservar estas cosas, los días del cuadrante con ese tipo se quedan como están. */
-    private const TIPO_DIA_CONSERVABLE = ['vacaciones' => 'vacaciones', 'ap' => 'ap', 'bajas' => 'baja', 'compensaciones' => 'compensacion'];
+    private const TIPO_DIA_CONSERVABLE = ['vacaciones' => 'vacaciones', 'ap' => 'ap', 'bajas' => 'baja', 'permisos' => 'permiso', 'compensaciones' => 'compensacion'];
 
     public const MODOS = [
         'dia' => ['Día', 'Cambio de turno · 06:00–18:00'], 'noche' => ['Tarde', 'Cambio de turno · 18:00–06:00'], 'doble' => ['Día y tarde', 'Dos turnos seguidos, sin límite'],
         'libre' => ['Libre', 'Sin servicio'], 'vacaciones' => ['Vacaciones', 'Se registra en Vacaciones, con sus reglas'], 'ap' => ['AP', 'Se registra en AP, con sus reglas'],
         'compensacion' => ['Compensación', 'Se registra en Compensación, con sus reglas'], 'baja' => ['Baja', 'Se registra en Bajas, con sus reglas'],
+        'permiso' => ['Permiso', 'Se registra en Permisos, con el tipo que elijas'],
     ];
 
     public function __construct(private AppState $state, private Ausencias $ausencias) {}
@@ -193,7 +196,7 @@ class CuadranteAdminService
         $n = [];
         $n['AP'] = DB::table('app_solicitudes_ap')->whereIn('solicitante_id', $pids)->whereIn('estado', $vivas)->whereBetween('fecha', [$ini, $fin])->count();
         $n['compensación'] = DB::table('app_solicitudes_compensacion')->whereIn('solicitante_id', $pids)->whereIn('estado', $vivas)->whereBetween('fecha', [$ini, $fin])->count();
-        foreach (['app_solicitudes_baja' => 'bajas', 'app_solicitudes_vacaciones' => 'vacaciones'] as $t => $k) {
+        foreach (['app_solicitudes_baja' => 'bajas', 'app_solicitudes_vacaciones' => 'vacaciones', 'app_solicitudes_permiso' => 'permisos'] as $t => $k) {
             $n[$k] = DB::table($t)->whereIn('solicitante_id', $pids)->whereIn('estado', $vivas)->where('fecha_inicio', '<=', $fin)->where('fecha_fin', '>=', $ini)->count();
         }
         $n['cambios de turno'] = DB::table('app_solicitudes_cambio')->where(fn ($q) => $q->whereIn('solicitante_id', $pids)->orWhereIn('destinatario_id', $pids))->whereIn('estado', $vivas)
@@ -399,14 +402,18 @@ class CuadranteAdminService
                 $n['dias'] += count($filas);
             }
             $archivosOrdenes = in_array('ordenes', $conservar, true) ? [] : DB::table('ordenes_servicio')->pluck('storage_path')->filter()->all();
+            $borrarDocumentosPermisos = ! in_array('permisos', $conservar, true);
             foreach (self::TABLAS_RESTABLECER as $tabla => $concepto) {
                 if (! in_array($tabla, $tablasConservadas, true)) {
                     $n[$concepto] = DB::table($tabla)->delete();
                 }
             }
-            DB::afterCommit(function () use ($archivosOrdenes) {
+            DB::afterCommit(function () use ($archivosOrdenes, $borrarDocumentosPermisos) {
                 foreach ($archivosOrdenes as $ruta) {
                     Storage::disk('uploads')->delete(OrdenServicioController::CARPETA.'/'.$ruta);
+                }
+                if ($borrarDocumentosPermisos) {
+                    Storage::disk('uploads')->deleteDirectory(PermisoService::CARPETA);
                 }
             });
         });
@@ -511,7 +518,7 @@ class CuadranteAdminService
         return match ($modo) {
             'dia' => [['trabajo', 'dia']], 'noche' => [['trabajo', 'noche']], 'doble' => [['trabajo', 'dia'], ['trabajo', 'noche']],
             'libre' => [['libre', null]], 'vacaciones' => [['vacaciones', null]], 'ap' => [['ap', null]],
-            'compensacion' => [['compensacion', null]], 'baja' => [['baja', null]],
+            'compensacion' => [['compensacion', null]], 'baja' => [['baja', null]], 'permiso' => [['permiso', null]],
             default => throw new ErrorNegocio('Elige qué poner en ese día.'),
         };
     }
@@ -588,7 +595,7 @@ class CuadranteAdminService
      *
      * @return list<object>
      */
-    public function aplicarAjuste(Policia $u, int $pid, string $f, string $modo, ?string $motivo, ?string $horaInicio = null, ?string $horaFin = null): array
+    public function aplicarAjuste(Policia $u, int $pid, string $f, string $modo, ?string $motivo, ?string $horaInicio = null, ?string $horaFin = null, ?int $tipoPermisoId = null): array
     {
         $this->assertAjustar($u);
         $f = self::fecha($f, 'Fecha no válida.');
@@ -600,7 +607,7 @@ class CuadranteAdminService
         }
         $nota = mb_substr(trim((string) $motivo), 0, 300);
         if (AusenciaDesdeCuadrante::esAusencia($modo)) {
-            $creadas = app(AusenciaDesdeCuadrante::class)->poner($u, $pid, $modo, $f, $f, $nota)['creadas'];
+            $creadas = app(AusenciaDesdeCuadrante::class)->poner($u, $pid, $modo, $f, $f, $nota, $tipoPermisoId)['creadas'];
             $this->auditarAusencia($u, $p, $modo, $f, $f, $nota, $creadas);
 
             return $creadas;
@@ -709,7 +716,7 @@ class CuadranteAdminService
      * @param  list<int>  $pids
      * @return array{hechos: int, solicitudes: int, errores: list<string>}
      */
-    public function aplicarVarios(Policia $u, array $pids, string $desde, string $hasta, string $modo, ?string $motivo, ?string $horaInicio = null, ?string $horaFin = null): array
+    public function aplicarVarios(Policia $u, array $pids, string $desde, string $hasta, string $modo, ?string $motivo, ?string $horaInicio = null, ?string $horaFin = null, ?int $tipoPermisoId = null): array
     {
         $this->horarioAMedida($modo, $horaInicio, $horaFin);
         $this->assertAjustar($u);
@@ -736,7 +743,7 @@ class CuadranteAdminService
             if (AusenciaDesdeCuadrante::esAusencia($modo)) {
                 try {
                     $p = Policia::find($pid) ?? throw new ErrorNegocio('Ese agente no existe.');
-                    $r = app(AusenciaDesdeCuadrante::class)->poner($u, $pid, $modo, $desde, $hasta, $nota);
+                    $r = app(AusenciaDesdeCuadrante::class)->poner($u, $pid, $modo, $desde, $hasta, $nota, $tipoPermisoId);
                     $this->auditarAusencia($u, $p, $modo, $desde, $hasta, $nota, $r['creadas']);
                     $solicitudes += count($r['creadas']);
                     $errores = [...$errores, ...$r['errores']];
@@ -780,7 +787,7 @@ class CuadranteAdminService
                 $out[] = ['orden' => (string) ($s->creado_en ?? ''), 'cuando' => $cuando($s->creado_en ?? null), 'texto' => "{$nombre}: ".$estado($s->estado), 'url' => route($ruta, $s->id)];
             }
         }
-        foreach (['app_solicitudes_baja' => ['Baja', 'bajas.show'], 'app_solicitudes_vacaciones' => ['Vacaciones', 'vacaciones.show']] as $tabla => [$nombre, $ruta]) {
+        foreach (['app_solicitudes_baja' => ['Baja', 'bajas.show'], 'app_solicitudes_vacaciones' => ['Vacaciones', 'vacaciones.show'], 'app_solicitudes_permiso' => ['Permiso', 'permisos.show']] as $tabla => [$nombre, $ruta]) {
             foreach (DB::table($tabla)->where('solicitante_id', $pid)->where('fecha_inicio', '<=', $f)->where('fecha_fin', '>=', $f)->get() as $s) {
                 $out[] = ['orden' => (string) ($s->creado_en ?? ''), 'cuando' => $cuando($s->creado_en ?? null),
                     'texto' => "{$nombre} ".Fechas::corta($s->fecha_inicio).' – '.Fechas::corta($s->fecha_fin).': '.$estado($s->estado), 'url' => route($ruta, $s->id)];

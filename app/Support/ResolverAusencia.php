@@ -6,6 +6,7 @@ use App\Models\Policia;
 use App\Services\ApService;
 use App\Services\BajaService;
 use App\Services\CuadranteAdminService;
+use App\Services\PermisoService;
 use App\Services\VacacionesService;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -22,6 +23,7 @@ class ResolverAusencia
         'baja' => 'app_solicitudes_baja',
         'vacaciones' => 'app_solicitudes_vacaciones',
         'compensacion' => 'app_solicitudes_compensacion',
+        'permiso' => 'app_solicitudes_permiso',
     ];
 
     private const ACTIVAS = ['pendiente_aprobacion', 'aprobada'];
@@ -50,7 +52,9 @@ class ResolverAusencia
             // Las vacaciones de los demás también las resuelve quien las planifica (admin o responsable del cuadrante).
             || ($kind === 'vacaciones' && (int) $solicitante->id !== (int) $actor->id && VacacionesService::puedePlanificar($actor))
             // Las bajas de los demás, quien puede registrarlas (admin o responsable del cuadrante).
-            || ($kind === 'baja' && (int) $solicitante->id !== (int) $actor->id && BajaService::puedeRegistrarDeOtros($actor)));
+            || ($kind === 'baja' && (int) $solicitante->id !== (int) $actor->id && BajaService::puedeRegistrarDeOtros($actor))
+            // Los permisos de los demás, quien puede registrarlos en su nombre (admin o responsable del cuadrante).
+            || ($kind === 'permiso' && (int) $solicitante->id !== (int) $actor->id && PermisoService::puedePedirPorOtros($actor)));
 
         if (in_array($accion, ['aprobar', 'rechazar'], true) && ! $esMando && ! $esResponsable) {
             throw new ErrorNegocio('No tienes permiso para esta acción.');
@@ -124,7 +128,8 @@ class ResolverAusencia
         $hay = $otras('ap')->whereBetween('fecha', [$ini, $fin])->exists()
             || $otras('compensacion')->whereBetween('fecha', [$ini, $fin])->exists()
             || $otras('baja')->where('fecha_inicio', '<=', $fin)->where('fecha_fin', '>=', $ini)->exists()
-            || $otras('vacaciones')->where('fecha_inicio', '<=', $fin)->where('fecha_fin', '>=', $ini)->exists();
+            || $otras('vacaciones')->where('fecha_inicio', '<=', $fin)->where('fecha_fin', '>=', $ini)->exists()
+            || $otras('permiso')->where('fecha_inicio', '<=', $fin)->where('fecha_fin', '>=', $ini)->exists();
         if ($hay) {
             throw new ErrorNegocio('Hay otra ausencia activa en esas fechas.');
         }

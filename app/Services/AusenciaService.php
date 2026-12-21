@@ -8,6 +8,7 @@ use App\Support\Avisos;
 use App\Support\ComoUsuario;
 use App\Support\CuadranteMensual;
 use App\Support\DestinatariosAvisos;
+use App\Support\ErrorCupo;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
 use App\Support\Reglas;
@@ -113,7 +114,7 @@ abstract class AusenciaService
             try {
                 $fila = $preparar($agente);
             } catch (ErrorNegocio $e) {
-                throw new ErrorNegocio($propia ? $e->getMessage() : 'Nº '.$agente->etiqueta().': '.self::enTercera($e->getMessage()));
+                throw new ErrorNegocio($propia ? $e->getMessage() : 'Nº '.$agente->etiqueta().': '.self::paraQuienRegistra($e));
             }
             DB::table(static::TABLA)->where('id', $id)->update($fila + ['estado' => $estado]);
 
@@ -223,7 +224,7 @@ abstract class AusenciaService
         try {
             $fila = $preparar();
         } catch (ErrorNegocio $e) {
-            throw new ErrorNegocio("Nº {$num}: ".self::enTercera($e->getMessage()));
+            throw new ErrorNegocio("Nº {$num}: ".self::paraQuienRegistra($e));
         }
 
         return DB::transaction(function () use ($autor, $agente, $fila, $num) {
@@ -231,7 +232,7 @@ abstract class AusenciaService
             try {
                 return $this->aprobarRegistrada($autor, $id);
             } catch (ErrorNegocio $e) {
-                throw new ErrorNegocio("Nº {$num}: ".self::enTercera($e->getMessage()));
+                throw new ErrorNegocio("Nº {$num}: ".self::paraQuienRegistra($e));
             }
         });
     }
@@ -269,6 +270,17 @@ abstract class AusenciaService
 
     /** «No tienes turno…» → «no tiene turno…»: los mensajes de reglas, dichos del agente en cuyo nombre se pide. */
     /** Pasa un aviso dicho al agente («No tienes…», «Ya tienes…») a uno sobre él, para quien gestiona en su nombre. */
+    /**
+     * El error, dicho a quien lo pone en nombre del agente: en tercera persona y, si es de cupo, con dónde
+     * aumentarlo antes de poner esos días.
+     */
+    public static function paraQuienRegistra(ErrorNegocio $e): string
+    {
+        $msg = self::enTercera($e->getMessage());
+
+        return $e instanceof ErrorCupo ? $msg.' '.$e->pista() : $msg;
+    }
+
     public static function enTercera(string $msg): string
     {
         return strtr($msg, ['No tienes ' => 'no tiene ', 'No te quedan ' => 'no le quedan ', 'Ya tienes ' => 'ya tiene ', 'No puedes ' => 'no se puede ']);

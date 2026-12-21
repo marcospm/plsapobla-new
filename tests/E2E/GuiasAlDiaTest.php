@@ -28,7 +28,7 @@ class GuiasAlDiaTest extends E2ETestCase
         'cuadrante' => [
             '/inicio' => ['Mi cuadrante', 'Ver cuadrante completo', 'Cambios de turno'],
             '/cuadrante?mine=1' => ['Mi cuadrante', 'Plantilla', 'PDF', 'Ver leyenda', 'Pasa el ratón o toca un color para ver qué significa.', 'Puedes elegir tus propios colores', 'Pedir cambio de turno', 'Quién trabaja ese día', 'Mis notas de este día', '+ Nota', 'Recordármelo', 'Días antes', 'A las', 'Añadir nota', 'Guardar nota', 'Editar', 'Borrar', 'Compartir', 'Generar link'],
-            '/cuadrante' => ['Cuadrante mensual', 'Descargar PDF', 'Pasa el ratón o toca un color para ver qué significa.', 'Puedes elegir tus propios colores', 'Toca un día para ver solo esa columna', 'Día 06–18', 'Tarde 18–06', 'Libre de ciclo', 'Vacaciones', 'Asuntos propios', 'Compensación', 'Baja'],
+            '/cuadrante' => ['Cuadrante mensual', 'Descargar PDF', 'Pasa el ratón o toca un color para ver qué significa.', 'Puedes elegir tus propios colores', 'Toca un día para ver solo esa columna', 'Día 06–18', 'Tarde 18–06', 'Libre de ciclo', 'Vacaciones', 'Asuntos propios', 'Compensación', 'Baja', 'Permiso'],
         ],
         'cambio-de-turno' => [
             '/inicio' => ['Cambios de turno'],
@@ -50,8 +50,13 @@ class GuiasAlDiaTest extends E2ETestCase
             '/bajas' => ['Nueva baja'],
             '/bajas/nueva' => ['Fecha de inicio', 'Fecha de fin', 'Motivo', 'Enviar'],
         ],
+        'permisos' => [
+            '/inicio' => ['Permisos y cambios', 'Permisos'],
+            '/permisos' => ['Pedir permiso'],
+            '/permisos/nueva' => ['Tipo de permiso', 'Fecha de inicio', 'Fecha de fin', 'Documento que justifica el permiso', 'Si no tienes documento, explica por qué', 'Enviar'],
+        ],
         'compensacion' => [
-            '/inicio' => ['Permisos y cambios', 'Compensación'],
+            '/inicio' => ['Permisos y cambios', 'Días de compensación'],
             '/compensacion' => ['Saldo', 'Pedir compensación'],
             '/compensacion/nueva' => ['Tus próximos días con turno', 'Turno', 'Motivo (opcional)', 'Enviar'],
         ],
@@ -122,6 +127,12 @@ class GuiasAlDiaTest extends E2ETestCase
         'prolongacion' => [
             '/prolongacion' => ['Asignar'],
             '/prolongacion/asignar' => ['Agente', 'Cuenta para horas extra'],
+        ],
+        'permisos' => [
+            '/permisos' => ['Pedir permiso', 'Tipos de permiso'],
+            '/permisos/tipos' => ['Tipos de permiso', 'Añadir tipo', 'Guardar nombre', 'Eliminar'],
+            '/permisos/nueva' => ['Agente'],
+            '/cuadrantes/ajuste' => ['Ajustar días a mano', 'Permiso', 'Tipo de permiso'],
         ],
         'turnos-especificos' => [
             '/turnos-especificos' => ['Asignar'],

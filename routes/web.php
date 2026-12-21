@@ -29,12 +29,14 @@ use App\Http\Controllers\NotificacionEnviadaController;
 use App\Http\Controllers\OrdenServicioController;
 use App\Http\Controllers\PendientesController;
 use App\Http\Controllers\PerfilController;
+use App\Http\Controllers\PermisoController;
 use App\Http\Controllers\PoliciaAdminController;
 use App\Http\Controllers\PrioridadController;
 use App\Http\Controllers\ProlongacionController;
 use App\Http\Controllers\ReporteController;
 use App\Http\Controllers\SugerenciaController;
 use App\Http\Controllers\TelegramWebhookController;
+use App\Http\Controllers\TipoPermisoController;
 use App\Http\Controllers\TurnoEspecificoController;
 use App\Http\Controllers\TurnoExtraController;
 use App\Http\Controllers\VacacionesController;
@@ -148,6 +150,7 @@ Route::middleware('auth')->group(function () {
         'compensacion' => CompensacionController::class,
         'bajas' => BajaController::class,
         'vacaciones' => VacacionesController::class,
+        'permisos' => PermisoController::class,
     ];
     foreach ($ausencias as $ruta => $ctrl) {
         Route::prefix($ruta)->middleware("modulo:{$ruta}")->name("{$ruta}.")->controller($ctrl)->group(function () {
@@ -164,6 +167,14 @@ Route::middleware('auth')->group(function () {
             Route::post('/{id}/editar', 'update')->whereNumber('id')->name('update');
         });
     }
+    // Permisos: el documento de cada uno y los tipos (admin y responsables del cuadrante, lo comprueba el controlador).
+    Route::prefix('permisos')->middleware('modulo:permisos')->name('permisos.')->group(function () {
+        Route::get('/{id}/documento', [PermisoController::class, 'documento'])->whereNumber('id')->name('documento');
+        Route::get('/tipos', [TipoPermisoController::class, 'index'])->name('tipos');
+        Route::post('/tipos', [TipoPermisoController::class, 'guardar'])->name('tipos.store');
+        Route::post('/tipos/{id}', [TipoPermisoController::class, 'guardar'])->whereNumber('id')->name('tipos.update');
+        Route::post('/tipos/{id}/eliminar', [TipoPermisoController::class, 'eliminar'])->whereNumber('id')->name('tipos.destroy');
+    });
     // Año al que corresponde un AP (también aprobado): admin y responsables del cuadrante (lo comprueba el servicio).
     Route::post('ap/{id}/anio', [ApController::class, 'cambiarAnio'])->middleware('modulo:ap')->whereNumber('id')->name('ap.anio');
     // Planificar las vacaciones de todos: admin y responsables del cuadrante (lo comprueba el servicio).

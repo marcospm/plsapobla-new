@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\DB;
 class PendientesService
 {
     /** Tipo de pendiente => módulo del menú del inicio que lo contiene. */
-    public const MODULO_DE_TIPO = ['ap' => 'ap', 'bajas' => 'bajas', 'compensacion' => 'compensacion', 'vacaciones' => 'vacaciones', 'cambios' => 'cambios',
+    public const MODULO_DE_TIPO = ['ap' => 'ap', 'bajas' => 'bajas', 'compensacion' => 'compensacion', 'vacaciones' => 'vacaciones', 'permisos' => 'permisos', 'cambios' => 'cambios',
         'prolongacion' => 'prolongacion', 'turnos-especificos' => 'turnosEspecificos', 'vestuario' => 'vestuario', 'armamento' => 'armamento',
         'sugerencias' => 'sugerencias', 'hojasHorasExtra' => 'hojasHorasExtra'];
 
@@ -63,7 +63,8 @@ class PendientesService
             }
         }
         $aus = ['ap' => [ApService::class, 'AP por aprobar', 'fecha'], 'compensacion' => [CompensacionService::class, 'Compensación por aprobar', 'fecha'],
-            'bajas' => [BajaService::class, 'Baja por aprobar', 'fecha_inicio'], 'vacaciones' => [VacacionesService::class, 'Vacaciones por aprobar', 'fecha_inicio']];
+            'bajas' => [BajaService::class, 'Baja por aprobar', 'fecha_inicio'], 'vacaciones' => [VacacionesService::class, 'Vacaciones por aprobar', 'fecha_inicio'],
+            'permisos' => [PermisoService::class, 'Permiso por aprobar', 'fecha_inicio']];
         foreach ($aus as $ruta => [$cls, $titulo, $col]) {
             $svc = app($cls);
             // También lo propio, si quien mira se lo puede aprobar (admin o responsable del cuadrante): está pendiente de él.

@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 class NotificacionController extends Controller
 {
     public const CLAVES = [
-        'cuadrante' => 'Cuadrante', 'cambios' => 'Cambios de turno', 'ap' => 'AP', 'bajas' => 'Bajas', 'compensacion' => 'Compensación', 'vacaciones' => 'Vacaciones',
+        'cuadrante' => 'Cuadrante', 'cambios' => 'Cambios de turno', 'ap' => 'AP', 'bajas' => 'Bajas', 'compensacion' => 'Días de compensación', 'vacaciones' => 'Vacaciones', 'permisos' => 'Permisos',
         'prolongacion' => 'Prolongación', 'turnos-especificos' => 'Turnos/horas especiales', 'turnos-extra' => 'Turnos extra',
         'hojas-servicio' => 'Hojas de servicio', 'informes-fds' => 'Informe semanal', 'ordenes-servicio' => 'Órdenes de servicio', 'vestuario' => 'Vestuario',
         'armamento' => 'Armamento', 'sugerencias' => 'Buzón de sugerencias', 'configuraciones' => 'Configuraciones', 'policias' => 'Policías',
@@ -20,7 +20,7 @@ class NotificacionController extends Controller
 
     /** Tipo de aviso según la pantalla a la que lleva (primer tramo de la ruta guardada). */
     public const TIPOS_RUTA = [
-        'cambios' => 'Cambios de turno', 'ap' => 'AP', 'compensacion' => 'Compensación', 'bajas' => 'Bajas', 'vacaciones' => 'Vacaciones',
+        'cambios' => 'Cambios de turno', 'ap' => 'AP', 'compensacion' => 'Días de compensación', 'bajas' => 'Bajas', 'vacaciones' => 'Vacaciones', 'permisos' => 'Permisos',
         'turnos-extra' => 'Turnos extra', 'hojas-horas-extra' => 'Turnos extra', 'prolongacion' => 'Prolongación', 'turnos-especificos' => 'Turnos específicos',
         'cuadrante' => 'Cuadrante', 'cuadrantes' => 'Cuadrante', 'ordenes-servicio' => 'Órdenes de servicio', 'vestuario' => 'Material', 'armamento' => 'Material',
         'sugerencias' => 'Sugerencias', 'informes-fin-de-semana' => 'Informes', 'hojas-servicio' => 'Hojas de servicio',

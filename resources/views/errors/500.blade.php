@@ -7,7 +7,7 @@
     <link rel="icon" href="{{ \App\Support\Recurso::url('favicon-32.png') }}" type="image/png" sizes="32x32">
     <link rel="apple-touch-icon" href="{{ \App\Support\Recurso::url('apple-touch-icon.png') }}">
     <title>Algo ha fallado · Policía Local de Sa Pobla</title>
-    <link rel="stylesheet" href="/css/app.css">
+    <link rel="stylesheet" href="{{ \App\Support\Recurso::url('css/app.css') }}">
 </head>
 <body>
 <div class="container" style="padding-top:2rem;padding-bottom:3rem;max-width:960px">

@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\DB;
 class PanelInicioService
 {
     /** Por qué un agente programado no cuenta en la dotación. */
-    public const MOTIVOS = ['ap' => 'AP', 'vacaciones' => 'vacaciones', 'baja' => 'baja', 'compensacion' => 'compensación', 'tutor' => 'policía tutor'];
+    public const MOTIVOS = ['ap' => 'AP', 'vacaciones' => 'vacaciones', 'baja' => 'baja', 'compensacion' => 'compensación', 'permiso' => 'permiso', 'tutor' => 'policía tutor'];
 
     public function __construct(private CuadranteRepository $cuadrante, private TurnoExtraService $turnosExtra, private Reglas $reglas) {}
 

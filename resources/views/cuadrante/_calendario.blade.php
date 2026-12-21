@@ -8,7 +8,7 @@
     $tono = function (?array $celda) {
         if (!$celda) return null;
         $c = $celda['clase'];
-        foreach (['compensacion', 'vacaciones', 'baja', 'extra', 'noche', 'libre'] as $t) {
+        foreach (['compensacion', 'vacaciones', 'baja', 'permiso', 'extra', 'noche', 'libre'] as $t) {
             if (str_contains($c, $t)) return $t;
         }
         if (str_contains($c, 'celda-ap')) return 'ap';
@@ -18,7 +18,7 @@
     $colorVar = [
         'dia' => 'var(--cuad-manana-bg)', 'noche' => 'var(--cuad-noche-bg)', 'extra' => 'var(--cuad-extra-bg)',
         'libre' => 'var(--cuad-libre-bg)', 'vacaciones' => 'var(--cuad-vacaciones-bg)', 'ap' => 'var(--cuad-ap-bg)',
-        'compensacion' => 'var(--cuad-compensacion-bg)', 'baja' => 'var(--cuad-baja-bg)',
+        'compensacion' => 'var(--cuad-compensacion-bg)', 'baja' => 'var(--cuad-baja-bg)', 'permiso' => 'var(--cuad-permiso-bg)',
     ];
     // Semanas L–D del mes.
     $primerDow = (int) date('N', strtotime($vista['mes'].'-01'));

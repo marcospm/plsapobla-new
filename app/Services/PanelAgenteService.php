@@ -55,6 +55,7 @@ class PanelAgenteService
             'compensacion' => ['tabla' => 'app_solicitudes_compensacion', 'pendientes' => $p, 'nombre' => ['día de compensación', 'días de compensación'], 'url' => route('compensacion.index')],
             'vacaciones' => ['tabla' => 'app_solicitudes_vacaciones', 'pendientes' => $p, 'nombre' => ['solicitud de vacaciones', 'solicitudes de vacaciones'], 'url' => route('vacaciones.index')],
             'bajas' => ['tabla' => 'app_solicitudes_baja', 'pendientes' => $p, 'nombre' => ['baja', 'bajas'], 'url' => route('bajas.index')],
+            'permisos' => ['tabla' => 'app_solicitudes_permiso', 'pendientes' => $p, 'nombre' => ['permiso', 'permisos'], 'url' => route('permisos.index')],
             'cambios' => ['tabla' => 'app_solicitudes_cambio', 'pendientes' => ['pendiente_destinatario', 'pendiente_aprobaciones'], 'nombre' => ['cambio de turno', 'cambios de turno'], 'url' => route('cambios.index')],
             'prolongacion' => ['tabla' => 'app_solicitudes_prolongacion', 'pendientes' => $p, 'nombre' => ['prolongación', 'prolongaciones'], 'url' => route('prolongacion.index')],
             'turnosEspecificos' => ['tabla' => 'app_solicitudes_turno_especifico', 'pendientes' => $p, 'nombre' => ['turno específico', 'turnos específicos'], 'url' => route('turnos-especificos.index')],

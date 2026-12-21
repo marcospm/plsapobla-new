@@ -7,6 +7,7 @@ use App\Support\Ausencias;
 use App\Support\ComoUsuario;
 use App\Support\CuadranteMensual;
 use App\Support\DestinatariosAvisos;
+use App\Support\ErrorCupo;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
 use App\Support\Reglas;
@@ -149,7 +150,7 @@ class ApService extends AusenciaService
     private function assertCuota(Policia $p, int $anio, ?int $excluirId = null): void
     {
         if ($this->diasRestantes($p, $anio, $excluirId) < 1) {
-            throw new ErrorNegocio("No te quedan días de AP disponibles para {$anio}.");
+            throw new ErrorCupo("No te quedan días de AP disponibles para {$anio}.", 'AP', $anio);
         }
     }
 

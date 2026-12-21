@@ -6,6 +6,7 @@ use App\Models\Policia;
 use App\Services\AusenciaDesdeCuadrante;
 use App\Services\CuadranteAdminService;
 use App\Services\PoliciaTutorService;
+use App\Services\TipoPermisoService;
 use App\Support\Deshacer;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
@@ -64,6 +65,7 @@ class CuadranteAdminController extends Controller
             'historial' => $valida ? $this->svc->historialDia($pid, $f) : [],
             'cupos' => $valida ? collect(['ap', 'vacaciones', 'compensacion'])->mapWithKeys(fn ($m) => [$m => $this->svc->cupo($p, $f, $m)])->all() : [],
             'esTutor' => PoliciaTutorService::esTutor($p),
+            'tiposPermiso' => TipoPermisoService::nombres(),
             'tutor' => $valida ? DB::table('app_policia_tutor')->where('policia_id', $pid)->where('fecha_inicio', '<=', $f)->where('fecha_fin', '>=', $f)->first() : null,
             'agentes' => Policia::query()->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))->whereRaw("lower(coalesce(username,'')) <> 'admin'")->get()
                 ->sortBy(fn ($x) => str_pad((string) $x->numero_interno, 10, '0', STR_PAD_LEFT)),
@@ -96,11 +98,11 @@ class CuadranteAdminController extends Controller
         try {
             $medida = $request->boolean('horario_medida');
             $creadas = $this->svc->aplicarAjuste($request->user(), (int) $d['policia_id'], $d['fecha'], $d['modo'], $d['motivo'] ?? null,
-                $medida ? (string) $request->input('jornada_inicio') : null, $medida ? (string) $request->input('jornada_fin') : null);
+                $medida ? (string) $request->input('jornada_inicio') : null, $medida ? (string) $request->input('jornada_fin') : null, $request->integer('tipo_permiso_id') ?: null);
         } catch (ErrorNegocio $e) {
             return $volver->withErrors(['ajuste' => $e->getMessage()])->withInput();
         }
-        // AP, vacaciones, compensación o baja: registrada como en nombre del agente; deshacer es cancelarla.
+        // AP, vacaciones, compensación, baja o permiso: registrado como en nombre del agente; deshacer es cancelarlo.
         if ($creadas) {
             $tipo = AusenciaDesdeCuadrante::TIPOS[$d['modo']];
             $volver->with('status', 'Registrado y aprobado como si se hubiera pedido en nombre del agente: ya sale en la lista de '.$tipo['nombre'].'.');
@@ -135,7 +137,7 @@ class CuadranteAdminController extends Controller
         $volver = redirect()->route('cuadrantes.ajuste', array_filter(['policia' => $request->input('volver_policia'), 'fecha' => $request->input('volver_fecha')]))->withFragment('ajuste-varios');
         try {
             $r = $this->svc->aplicarVarios($request->user(), array_map('intval', $d['policias']), $d['desde'], $d['hasta'], $d['modo'], $d['motivo'] ?? null,
-                $request->input('jornada_inicio'), $request->input('jornada_fin'));
+                $request->input('jornada_inicio'), $request->input('jornada_fin'), $request->integer('tipo_permiso_id') ?: null);
         } catch (ErrorNegocio $e) {
             return $volver->withErrors(['ajuste' => $e->getMessage()])->withInput();
         }

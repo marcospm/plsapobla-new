@@ -135,8 +135,8 @@ class Ausencias
     /**
      * Conflictos de planificación (getConflictosSolicitud).
      *
-     * @param  'ap'|'compensacion'|'baja'|'vacaciones'  $tipo
-     * @param  array{apId?:int, bajaId?:int, vacacionesId?:int, compensacionId?:int}  $excluir
+     * @param  'ap'|'compensacion'|'baja'|'vacaciones'|'permiso'  $tipo
+     * @param  array{apId?:int, bajaId?:int, vacacionesId?:int, compensacionId?:int, permisoId?:int}  $excluir
      */
     public function conflictos(string $tipo, int $pid, string $inicio, ?string $fin = null, array $excluir = []): array
     {
@@ -150,6 +150,7 @@ class Ausencias
         $comp = $activas('app_solicitudes_compensacion', $excluir['compensacionId'] ?? null)->whereBetween('fecha', [$inicio, $fin])->exists();
         $baja = $activas('app_solicitudes_baja', $excluir['bajaId'] ?? null)->where('fecha_inicio', '<=', $fin)->where('fecha_fin', '>=', $inicio)->exists();
         $vac = $activas('app_solicitudes_vacaciones', $excluir['vacacionesId'] ?? null)->where('fecha_inicio', '<=', $fin)->where('fecha_fin', '>=', $inicio)->exists();
+        $perm = $activas('app_solicitudes_permiso', $excluir['permisoId'] ?? null)->where('fecha_inicio', '<=', $fin)->where('fecha_fin', '>=', $inicio)->exists();
 
         $out = [];
         if (in_array($tipo, ['ap', 'compensacion'], true)) {
@@ -166,6 +167,9 @@ class Ausencias
             if ($comp) {
                 $out[] = "Ya tienes un día de compensación activo o pendiente el {$f}.";
             }
+            if ($perm) {
+                $out[] = "Ya tienes un permiso activo o pendiente el {$f}.";
+            }
         } else {
             if ($ap) {
                 $out[] = 'Ya tienes AP activa/pendiente entre '.Fechas::corta($inicio).' y '.Fechas::corta($fin).'.';
@@ -178,6 +182,9 @@ class Ausencias
             }
             if ($comp) {
                 $out[] = 'Ya tienes un día de compensación activo o pendiente en esas fechas.';
+            }
+            if ($perm) {
+                $out[] = 'Ya tienes un permiso activo o pendiente en esas fechas.';
             }
         }
 

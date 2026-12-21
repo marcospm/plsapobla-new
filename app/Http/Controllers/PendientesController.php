@@ -9,6 +9,7 @@ use App\Services\CambioTurnoService;
 use App\Services\CompensacionService;
 use App\Services\MaterialService;
 use App\Services\PendientesService;
+use App\Services\PermisoService;
 use App\Services\ProlongacionService;
 use App\Services\TurnoEspecificoService;
 use App\Services\VacacionesService;
@@ -24,8 +25,8 @@ class PendientesController extends Controller
 {
     /** Títulos de los grupos de la bandeja, en este orden. */
     public const GRUPOS = [
-        'cambios' => 'Cambios de turno', 'ap' => 'Asuntos propios', 'vacaciones' => 'Vacaciones', 'compensacion' => 'Compensación',
-        'bajas' => 'Bajas', 'prolongacion' => 'Prolongaciones', 'turnos-especificos' => 'Turnos específicos',
+        'cambios' => 'Cambios de turno', 'ap' => 'Asuntos propios', 'vacaciones' => 'Vacaciones', 'compensacion' => 'Días de compensación',
+        'bajas' => 'Bajas', 'permisos' => 'Permisos', 'prolongacion' => 'Prolongaciones', 'turnos-especificos' => 'Turnos específicos',
         'vestuario' => 'Vestuario', 'armamento' => 'Armamento', 'hojasHorasExtra' => 'Hojas de horas extra', 'sugerencias' => 'Sugerencias',
     ];
 
@@ -45,7 +46,7 @@ class PendientesController extends Controller
         $modulo = PendientesService::MODULO_DE_TIPO[$tipo] ?? abort(404);
         abort_unless($u->isAdmin() || ! isset(AppState::MODULOS[$modulo]) || app(AppState::class)->moduloVisible($modulo), 403);
         $motivo = trim((string) $request->input('motivo', ''));
-        $ausencias = ['ap' => ApService::class, 'compensacion' => CompensacionService::class, 'bajas' => BajaService::class, 'vacaciones' => VacacionesService::class];
+        $ausencias = ['ap' => ApService::class, 'compensacion' => CompensacionService::class, 'bajas' => BajaService::class, 'vacaciones' => VacacionesService::class, 'permisos' => PermisoService::class];
 
         /** @var array<string, array{0: \Closure(): mixed, 1: string}> $acciones «tipo.acción» => [qué hace, mensaje] */
         $acciones = [
@@ -86,7 +87,7 @@ class PendientesController extends Controller
     {
         $servicios = [
             'cambios' => CambioTurnoService::class, 'ap' => ApService::class, 'compensacion' => CompensacionService::class,
-            'bajas' => BajaService::class, 'vacaciones' => VacacionesService::class,
+            'bajas' => BajaService::class, 'vacaciones' => VacacionesService::class, 'permisos' => PermisoService::class,
             'prolongacion' => ProlongacionService::class, 'turnos-especificos' => TurnoEspecificoService::class,
         ];
         if (! isset($servicios[$tipo])) {

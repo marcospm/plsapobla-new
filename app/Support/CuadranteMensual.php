@@ -105,9 +105,11 @@ class CuadranteMensual
                 // Baja / vacaciones aprobadas prevalecen sobre turnos y libres, pero no sobre AP ni compensación.
                 $aus = $mapaAusencias[$fila['policiaId']][$day] ?? null;
                 if ($aus && ! in_array($celda['clase'] ?? '', ['celda-ap', 'celda-compensacion'], true)) {
-                    $celda = $aus === 'vacaciones'
-                        ? ['codigo' => 'V', 'clase' => 'celda-vacaciones', 'title' => 'Vacaciones']
-                        : ['codigo' => 'B', 'clase' => 'celda-baja', 'title' => 'Baja'];
+                    $celda = match ($aus) {
+                        'vacaciones' => ['codigo' => 'V', 'clase' => 'celda-vacaciones', 'title' => 'Vacaciones'],
+                        'permiso' => ['codigo' => 'P', 'clase' => 'celda-permiso', 'title' => 'Permiso'],
+                        default => ['codigo' => 'B', 'clase' => 'celda-baja', 'title' => 'Baja'],
+                    };
                 }
                 $celdas[$day] = $celda;
             }
@@ -148,6 +150,7 @@ class CuadranteMensual
             'compensacion' => ['DC', 'celda-compensacion', 'Compensación'],
             'ap' => ['AP', 'celda-ap', 'Asuntos personales'],
             'baja' => ['B', 'celda-baja', 'Baja'],
+            'permiso' => ['P', 'celda-permiso', 'Permiso'],
             'vacaciones' => ['V', 'celda-vacaciones', 'Vacaciones'],
         ];
         foreach ($especiales as $tipo => [$codigo, $clase, $label]) {

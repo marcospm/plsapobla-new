@@ -14,6 +14,9 @@
         </div>
         <div class="d-flex gap-2" style="flex-wrap:wrap">
             <a href="{{ route($cfg['ruta'].'.create') }}" class="btn btn-primary">{{ $cfg['boton'] }}</a>
+            @if (! empty($cfg['permiso']) && \App\Services\TipoPermisoService::puedeGestionar(auth()->user()))
+                <a href="{{ route('permisos.tipos') }}" class="btn btn-gestion" title="Solo administración y responsables del cuadrante">Tipos de permiso</a>
+            @endif
             @if ($cfg['ruta'] === 'vacaciones' && \App\Services\VacacionesService::puedePlanificar(auth()->user()))
                 <a href="{{ route('vacaciones.planificacion') }}" class="btn btn-gestion" title="Solo administración y responsables del cuadrante">Planificar vacaciones de todos</a>
             @endif
@@ -54,6 +57,7 @@
         <table class="table table-stack-mobile">
             <thead><tr>
                 <th>Agente</th>
+                @if (! empty($cfg['permiso']))<th>Tipo</th>@endif
                 @if ($cfg['ruta'] === 'vacaciones')<th>Periodo</th><th>Prioridad bloque</th>@elseif ($cfg['modo'] === 'rango')<th>Inicio</th><th>Fin</th>@else<th>Fecha</th><th>Turno</th>@endif
                 <th>Estado</th><th></th>
             </tr></thead>
@@ -61,6 +65,7 @@
             @forelse ($lista as $s)
                 <tr>
                     <td data-label="Agente">{{ $s->numero_interno ?: '—' }}</td>
+                    @if (! empty($cfg['permiso']))<td data-label="Tipo">{{ ($tiposPermiso ??= \App\Services\TipoPermisoService::nombres())[$s->tipo_permiso_id] ?? '—' }}</td>@endif
                     @if ($cfg['ruta'] === 'vacaciones')
                         @php $pr = app(\App\Services\VacacionesService::class)->prioridad($s); $a = substr($s->fecha_inicio, 0, 10); $b = substr((string) ($s->fecha_fin ?: $a), 0, 10); @endphp
                         <td data-label="Periodo">{{ \App\Support\Fechas::corta($a) }}@if ($b !== $a) — {{ \App\Support\Fechas::corta($b) }}@endif</td>

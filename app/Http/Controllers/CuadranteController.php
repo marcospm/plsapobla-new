@@ -311,7 +311,7 @@ class CuadranteController extends Controller
     /** Turno de trabajo que representa la clase CSS de una celda, o null si es libre, ausencia o tutor. */
     private function turnoDeClase(string $clase): ?string
     {
-        foreach (['compensacion', 'vacaciones', 'baja', 'libre', 'celda-ap', 'tutor', 'vacia'] as $noTrabaja) {
+        foreach (['compensacion', 'vacaciones', 'baja', 'permiso', 'libre', 'celda-ap', 'tutor', 'vacia'] as $noTrabaja) {
             if (str_contains($clase, $noTrabaja)) {
                 return null;
             }

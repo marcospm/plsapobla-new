@@ -18,6 +18,7 @@
         ['AP Asuntos propios', '', 'background:var(--cuad-ap-bg);color:var(--cuad-ap-text)', 'Día de asuntos propios aprobado.', 'ap'],
         ['DC Compensación', '', 'background:var(--cuad-compensacion-bg);color:var(--cuad-compensacion-text)', 'Día de compensación aprobado.', 'compensacion'],
         ['B Baja', '', 'background:var(--cuad-baja-bg);color:var(--cuad-baja-text)', 'Ese día el agente está de baja.', 'baja'],
+        ['P Permiso', '', 'background:var(--cuad-permiso-bg);color:var(--cuad-permiso-text)', 'Permiso aprobado (familiar, mudanza…). No gasta días.', 'permiso'],
         ['D* Extra', 'turno-manana', '', 'Día o tarde que el agente hace por un turno extra.', null],
     ]);
     if (\App\Support\ColoresCuadrante::hayTutor(auth()->user())) {

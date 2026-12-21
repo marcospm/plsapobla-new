@@ -95,6 +95,7 @@ class CapturasGuiasTest extends E2ETestCase
         $this->foto('v01-inicio', 'a[href$="/vacaciones"]', 'section[aria-label="Permisos y cambios"]');
         $this->foto('k01-inicio', 'a[href$="/bajas"]', 'section[aria-label="Permisos y cambios"]');
         $this->foto('d01-inicio', 'a[href$="/compensacion"]', 'section[aria-label="Permisos y cambios"]');
+        $this->foto('g01-inicio', 'a[href$="/permisos"]', 'section[aria-label="Permisos y cambios"]');
         $this->foto('p01-inicio', 'a[href$="/prolongacion"]', 'section[aria-label="Refuerzos y horas"]');
         $this->foto('x01-inicio', 'a[href$="/turnos-especificos"]', 'section[aria-label="Refuerzos y horas"]');
         $this->foto('r01-inicio', 'a[href$="/prioridad"]', 'section[aria-label="Refuerzos y horas"]');
@@ -145,6 +146,19 @@ class CapturasGuiasTest extends E2ETestCase
         $b = $this->ultimo('app_solicitudes_baja');
         $this->volcar('bajas-ver', "/bajas/{$b->id}");
         $this->foto('k04-pendiente', '.estado, a[href$="/editar"]', $main);
+
+        // Permisos: con un documento adjunto.
+        [$fpe] = $this->diaTrabajo($a, $this->dia(25));
+        $this->volcar('permisos', '/permisos');
+        $this->foto('g02-lista', 'a[href$="/permisos/nueva"]', $main);
+        $this->volcar('permisos-nueva', '/permisos/nueva');
+        $this->foto('g03-formulario', '#f-tipo, #f-documento, button[type="submit"]', $main);
+        $tipo = DB::table('app_tipos_permiso')->where('nombre', 'Traslado de domicilio (mudanza)')->value('id');
+        $this->ok($a, '/permisos', ['tipo_permiso_id' => $tipo, 'fecha_inicio' => $fpe, 'fecha_fin' => $fpe,
+            'documento' => UploadedFile::fake()->createWithContent('certificat-empadronament.pdf', "%PDF-1.4\n%prueba\n")]);
+        $pe = $this->ultimo('app_solicitudes_permiso');
+        $this->volcar('permisos-ver', "/permisos/{$pe->id}");
+        $this->foto('g04-pendiente', '.estado, #permiso-documento', $main);
 
         // AP: el formulario, con el año de los AP.
         $this->volcar('ap-nueva', '/ap/nueva?fecha='.$this->diaTrabajo($a, $this->dia(12))[0]);

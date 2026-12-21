@@ -3,7 +3,7 @@
 @section('title', 'Ajuste manual · Policía Local de Sa Pobla')
 
 @php
-    $tipoTxt = ['libre' => 'Libre', 'ap' => 'AP', 'baja' => 'Baja', 'vacaciones' => 'Vacaciones', 'compensacion' => 'Compensación'];
+    $tipoTxt = ['libre' => 'Libre', 'ap' => 'AP', 'baja' => 'Baja', 'vacaciones' => 'Vacaciones', 'compensacion' => 'Compensación', 'permiso' => 'Permiso'];
     $F = \App\Support\Fechas::class;
     $CM = \App\Support\CuadranteMensual::class;
     $modos = \App\Services\CuadranteAdminService::MODOS;
@@ -11,8 +11,8 @@
 
 @section('content')
 <div class="container">
-    <x-cabecera titulo="Ajustar días a mano" ayuda="Día, Tarde, Día y tarde o Libre sustituyen el día sin cupos, descansos ni antelación: solo cambian el cuadrante y quedan en auditoría. AP, vacaciones, compensación y baja se registran como si las pidieras en nombre del agente desde su apartado.">
-        <x-slot:mas>AP, vacaciones, compensación y baja siguen las mismas reglas que en su apartado (antelación, días que le quedan, dotación mínima, otras ausencias…): si no se cumple alguna, no se pone y te dice por qué. Si se cumplen, quedan aprobadas, salen en su lista, gastan días y se avisa al agente; para quitarlas, cancélalas desde la lista. El AP y la baja piden motivo (mínimo 5 caracteres). Si pones otra cosa en un día que tenía un AP, vacaciones, compensación o baja aprobada, esa solicitud deja de cubrir ese día. Si el día ya tenía un ajuste, «Quitar ajuste» lo devuelve a como estaba antes del primero. Al poner Día o Tarde puedes cambiar el horario de la jornada (por ejemplo, una tarde de 14:00 a 18:00): la jornada y los descansos se comprueban con esas horas, así que deja más margen para turnos extra. Para varios días o varios agentes a la vez, usa «Ajustar varios días o agentes» al final.</x-slot:mas>
+    <x-cabecera titulo="Ajustar días a mano" ayuda="Día, Tarde, Día y tarde o Libre sustituyen el día sin cupos, descansos ni antelación: solo cambian el cuadrante y quedan en auditoría. AP, vacaciones, compensación, baja y permiso se registran como si los pidieras en nombre del agente desde su apartado.">
+        <x-slot:mas>AP, vacaciones, compensación, baja y permiso siguen las mismas reglas que en su apartado (antelación, días que le quedan, dotación mínima, otras ausencias…): si no se cumple alguna, no se pone y te dice por qué. Si se cumplen, quedan aprobadas, salen en su lista, gastan días y se avisa al agente; para quitarlas, cancélalas desde la lista. El AP y la baja piden motivo (mínimo 5 caracteres); el permiso, su tipo (el documento no hace falta). Si pones otra cosa en un día que tenía un AP, vacaciones, compensación o baja aprobada, esa solicitud deja de cubrir ese día. Si el día ya tenía un ajuste, «Quitar ajuste» lo devuelve a como estaba antes del primero. Al poner Día o Tarde puedes cambiar el horario de la jornada (por ejemplo, una tarde de 14:00 a 18:00): la jornada y los descansos se comprueban con esas horas, así que deja más margen para turnos extra. Para varios días o varios agentes a la vez, usa «Ajustar varios días o agentes» al final.</x-slot:mas>
     </x-cabecera>
     <form method="GET" class="card mb-4"><div class="card-body d-flex gap-2 flex-wrap items-end">
         <div class="form-group"><label class="form-label" for="aj-agente">Agente</label><select class="form-control" id="aj-agente" name="policia" required><option value="">— Elige —</option>@foreach ($agentes as $a)<option value="{{ $a->id }}" @selected($p && $p->id === $a->id)>Nº {{ $a->numero_interno }} {{ $a->nombre }}</option>@endforeach</select></div>
@@ -93,6 +93,13 @@
                     </div>
                     <p class="form-help" id="aj-horario-ayuda" @unless ($medida) hidden @endunless>Si termina antes de empezar, acaba al día siguiente. Con menos horas de jornada, el agente tiene más margen de descanso para turnos extra.</p>
                 </div>
+                <div id="aj-permiso" class="form-group" @if (old('modo', $modoInicial) !== 'permiso') hidden @endif>
+                    <label class="form-label" for="aj-tipo-permiso">Tipo de permiso</label>
+                    <select class="form-control" id="aj-tipo-permiso" name="tipo_permiso_id">
+                        <option value="">— Elige —</option>
+                        @foreach ($tiposPermiso as $idTipo => $nombreTipo)<option value="{{ $idTipo }}" @selected((string) old('tipo_permiso_id') === (string) $idTipo)>{{ $nombreTipo }}</option>@endforeach
+                    </select>
+                </div>
                 <div id="aj-tutor" @if (old('modo') !== 'tutor') hidden @endif>
                     <div class="d-flex gap-2 flex-wrap">
                         <div class="form-group"><label class="form-label" for="aj-hi">Hora inicio</label><input class="form-control" type="time" id="aj-hi" name="hora_inicio" value="{{ old('hora_inicio', '08:00') }}"></div>
@@ -148,10 +155,12 @@
                         <select class="form-control" id="av-modo" name="modo" required><option value="">— Elige —</option>@foreach ($modos as $k => [$l])<option value="{{ $k }}" @selected(old('modo') === $k && old('policias'))>{{ $l }}</option>@endforeach</select></div>
                     <div class="form-group"><label class="form-label" for="av-ji">Empieza <small class="text-muted">(opcional)</small></label><input class="form-control" type="time" id="av-ji" name="jornada_inicio" value="{{ old('policias') ? old('jornada_inicio') : '' }}" title="Solo para Día o Tarde: deja vacío para el horario normal"></div>
                     <div class="form-group"><label class="form-label" for="av-jf">Termina <small class="text-muted">(opcional)</small></label><input class="form-control" type="time" id="av-jf" name="jornada_fin" value="{{ old('policias') ? old('jornada_fin') : '' }}" title="Solo para Día o Tarde: deja vacío para el horario normal"></div>
+                    <div class="form-group" id="av-permiso" @if (old('modo') !== 'permiso' || ! old('policias')) hidden @endif><label class="form-label" for="av-tipo-permiso">Tipo de permiso</label>
+                        <select class="form-control" id="av-tipo-permiso" name="tipo_permiso_id"><option value="">— Elige —</option>@foreach ($tiposPermiso as $idTipo => $nombreTipo)<option value="{{ $idTipo }}" @selected(old('policias') && (string) old('tipo_permiso_id') === (string) $idTipo)>{{ $nombreTipo }}</option>@endforeach</select></div>
                     <div class="form-group flex-1"><label class="form-label" for="av-motivo">Motivo</label><input class="form-control" id="av-motivo" name="motivo" maxlength="300" value="{{ old('policias') ? old('motivo') : '' }}"></div>
                 </div>
                 <button class="btn btn-primary mt-2" type="submit">Aplicar a todos</button>
-                <p class="form-help mt-2">Con Día o Tarde puedes poner otro horario de jornada (por ejemplo, 14:00–18:00); vacío, el horario normal. Como mucho 62 días seguidos. Si un día no se puede (por ejemplo, sin cuadrante), se salta y se avisa al terminar. Vacaciones y baja se registran como una sola solicitud del tramo para cada agente; AP y compensación, una por cada turno de trabajo (los días libres se saltan). Todas con las reglas de su apartado.</p>
+                <p class="form-help mt-2">Con Día o Tarde puedes poner otro horario de jornada (por ejemplo, 14:00–18:00); vacío, el horario normal. Como mucho 62 días seguidos. Si un día no se puede (por ejemplo, sin cuadrante), se salta y se avisa al terminar. Vacaciones, baja y permiso se registran como una sola solicitud del tramo para cada agente; AP y compensación, una por cada turno de trabajo (los días libres se saltan). Todas con las reglas de su apartado.</p>
             </form>
         </div>
     </details>
@@ -176,6 +185,11 @@
         var marcado = document.querySelector('#form-ajuste input[name=modo]:checked');
         var caja = document.getElementById('aj-tutor');
         if (caja) caja.hidden = !marcado || marcado.value !== 'tutor';
+        var permiso = document.getElementById('aj-permiso');
+        if (permiso) {
+            permiso.hidden = !marcado || marcado.value !== 'permiso';
+            document.getElementById('aj-tipo-permiso').required = !permiso.hidden;
+        }
         var horario = document.getElementById('aj-horario');
         if (horario) horario.hidden = !marcado || (marcado.value !== 'dia' && marcado.value !== 'noche');
         var medida = document.getElementById('aj-horario-medida');
@@ -211,6 +225,15 @@
     if (enfocar) {
         enfocar.scrollIntoView({ block: 'center' });
         document.getElementById('aj-ji').focus();
+    }
+    var avModo = document.getElementById('av-modo'), avPermiso = document.getElementById('av-permiso');
+    if (avModo && avPermiso) {
+        var verAvPermiso = function () {
+            avPermiso.hidden = avModo.value !== 'permiso';
+            document.getElementById('av-tipo-permiso').required = !avPermiso.hidden;
+        };
+        avModo.addEventListener('change', verAvPermiso);
+        verAvPermiso();
     }
     var buscar = document.getElementById('av-buscar');
     if (buscar) {

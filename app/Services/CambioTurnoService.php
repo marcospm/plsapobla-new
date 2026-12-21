@@ -1180,10 +1180,10 @@ class CambioTurnoService
         return $salida;
     }
 
-    /** No está de baja ni de vacaciones aprobadas ni de policía tutor esa fecha. */
+    /** No está de baja, de vacaciones ni de permiso aprobados, ni de policía tutor esa fecha. */
     private function disponibleEse(Policia $p, string $fecha): bool
     {
-        foreach (['app_solicitudes_baja', 'app_solicitudes_vacaciones'] as $tabla) {
+        foreach (['app_solicitudes_baja', 'app_solicitudes_vacaciones', 'app_solicitudes_permiso'] as $tabla) {
             if (DB::table($tabla)->where('solicitante_id', $p->id)->where('estado', 'aprobada')->where('fecha_inicio', '<=', $fecha)->where('fecha_fin', '>=', $fecha)->exists()) {
                 return false;
             }

@@ -81,7 +81,7 @@
                             <td data-day="{{ $col['day'] }}" class="col-celda celda-vacia">—</td>
                         @else
                             <td data-day="{{ $col['day'] }}"
-                                @if (! preg_match('/\bcelda-(libre|vacia|vacaciones|baja|ap|compensacion)\b/', $celda['clase'])) data-trabaja="1" @endif
+                                @if (! preg_match('/\bcelda-(libre|vacia|vacaciones|baja|permiso|ap|compensacion)\b/', $celda['clase'])) data-trabaja="1" @endif
                                 class="col-celda {{ $celda['clase'] }}{{ count($celda['partes'] ?? []) > 1 ? ' is-combo' : '' }}{{ ! empty($celda['manual']) ? ' celda-ajuste-manual' : '' }}"
                                 @if ($estilo = \App\Support\CuadranteMensual::estiloCombo($celda)) style="{{ $estilo }}" @endif
                                 title="{{ $celda['title'] }}">@if ($conPanel)<a href="{{ $puedeAjustar ? route('cuadrantes.ajuste', ['policia' => $fila['policiaId'], 'fecha' => $col['fecha']]) : '#' }}" class="celda-enlace js-celda" data-policia="{{ $fila['policiaId'] }}" data-numero="{{ $fila['numeroInterno'] }}" data-fecha="{{ $col['fecha'] }}" data-codigo="{{ $celda['codigo'] }}" data-detalle="{{ trim($celda['title'] ?? '') }}">{{ $celda['codigo'] }}</a>@else{{ $celda['codigo'] }}@endif</td>

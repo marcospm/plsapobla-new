@@ -11,7 +11,7 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Reporte «Permisos, ausencias y cambios»: AP, vacaciones, cambios de turno, compensación y bajas de toda la
+ * Reporte «Permisos, ausencias y cambios»: AP, vacaciones, cambios de turno, compensación, bajas y permisos de toda la
  * plantilla en un solo listado, filtrable por tipo, agente, estado y fechas. Como los demás reportes, devuelve
  * líneas seleccionables y un resumen por agente. Solo lo ven el administrador, los supervisores y los
  * responsables del cuadrante (las bajas son datos delicados).
@@ -25,6 +25,7 @@ class ReporteSolicitudesService
         'cambios' => ['Cambio de turno', 'app_solicitudes_cambio'],
         'compensacion' => ['Compensación', 'app_solicitudes_compensacion'],
         'bajas' => ['Baja', 'app_solicitudes_baja'],
+        'permisos' => ['Permiso', 'app_solicitudes_permiso'],
     ];
 
     /** @var array<string, string> Estados del filtro: los «pendiente…» de cada tipo cuentan como «pendiente». */
@@ -37,7 +38,7 @@ class ReporteSolicitudesService
 
     public const TITULO = 'Permisos, ausencias y cambios';
 
-    public const DESCRIPCION = 'AP, vacaciones, cambios de turno, compensación y bajas. Filtra por agente, estado y fechas.';
+    public const DESCRIPCION = 'AP, vacaciones, cambios de turno, compensación, bajas y permisos. Filtra por agente, estado y fechas.';
 
     public static function puedeVer(Policia $user): bool
     {
@@ -64,7 +65,7 @@ class ReporteSolicitudesService
             }
             $lineas = match ($tipo) {
                 'ap', 'compensacion' => $this->deUnDia($q, $tipo, $agente, $desde, $hasta),
-                'vacaciones', 'bajas' => $this->dePeriodo($q, $tipo, $agente, $desde, $hasta),
+                'vacaciones', 'bajas', 'permisos' => $this->dePeriodo($q, $tipo, $agente, $desde, $hasta),
                 'cambios' => $this->cambios($q, $agente, $desde, $hasta, $nums->all()),
             };
             array_push($out, ...$lineas);
@@ -87,8 +88,9 @@ class ReporteSolicitudesService
     }
 
     /**
-     * Vacaciones y bajas: los días se cuentan dentro del periodo filtrado. Una baja sin fecha de fin cuenta
-     * hasta «Hasta» o, si no hay, hasta hoy. De las bajas no se enseña el motivo.
+     * Vacaciones, bajas y permisos: los días se cuentan dentro del periodo filtrado. Una baja sin fecha de fin cuenta
+     * hasta «Hasta» o, si no hay, hasta hoy. De las bajas no se enseña el motivo; de los permisos, su tipo y si
+     * llevan documento.
      *
      * @return list<array<string, mixed>>
      */
@@ -98,6 +100,7 @@ class ReporteSolicitudesService
             ->when($desde, fn ($w) => $w->where(fn ($o) => $o->where('fecha_fin', '>=', $desde)->orWhereNull('fecha_fin')))
             ->when($hasta, fn ($w) => $w->where('fecha_inicio', '<=', $hasta));
         $out = [];
+        $tiposPermiso = $tipo === 'permisos' ? TipoPermisoService::nombres() : [];
         foreach ($q->get() as $s) {
             $ini = substr($s->fecha_inicio, 0, 10);
             $fin = $s->fecha_fin ? substr($s->fecha_fin, 0, 10) : null;
@@ -105,7 +108,11 @@ class ReporteSolicitudesService
             $b = min($fin ?? ($hasta ?: max(Fechas::hoy(), $ini)), $hasta ?: '9999-12-31');
             $dias = $b < $a ? 0 : (int) (new DateTimeImmutable($a))->diff(new DateTimeImmutable($b))->days + 1;
             $fecha = Fechas::corta($ini).($fin === null ? ' – sin fecha de fin' : ($fin !== $ini ? ' – '.Fechas::corta($fin) : ''));
-            $detalle = $tipo === 'vacaciones' ? 'Vacaciones' : 'Baja';
+            $detalle = match ($tipo) {
+                'vacaciones' => 'Vacaciones',
+                'permisos' => ($tiposPermiso[$s->tipo_permiso_id] ?? 'Permiso').(empty($s->documento_ruta) ? ' · sin documento' : ' · con documento'),
+                default => 'Baja',
+            };
             $out[] = $this->linea($s, $tipo, $ini, $fecha, $detalle, $dias, [(int) $s->solicitante_id]);
         }
 
@@ -155,7 +162,7 @@ class ReporteSolicitudesService
 
     /**
      * Resumen por agente de las líneas elegidas: sus líneas, cuántas de cada tipo y los días (AP, vacaciones,
-     * compensación y bajas). Primero quien más líneas tiene.
+     * compensación, bajas y permisos). Primero quien más líneas tiene.
      *
      * @param  list<array<string, mixed>>  $lineas
      * @return array{agentes: list<array{label: string, total: int, dias: int, porTipo: array<string, int>, lineas: list<array<string, mixed>>}>, porTipo: array<string, int>, dias: int, lineas: int}

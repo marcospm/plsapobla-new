@@ -61,7 +61,7 @@
                 <div style="font-size:12px;color:#444;margin:0 0 10px">
                     {{ $resumen['lineas'] }} línea(s) · {{ count($resumen['agentes']) }} agente(s) ·
                     {{ collect($resumen['porTipo'])->map(fn ($n, $t) => "{$t}: {$n}")->implode(' · ') }} ·
-                    <b>{{ $resumen['dias'] }} día(s)</b> de AP, vacaciones, compensación y bajas
+                    <b>{{ $resumen['dias'] }} día(s)</b> de AP, vacaciones, compensación, bajas y permisos
                     @if ($agente) · Nº {{ $nums[$agente] ?? $agente }}@endif
                     @if ($estado) · {{ $S::ESTADOS[$estado] }}@endif
                     @if ($desde || $hasta) · {{ $desde ? $F::corta($desde) : '…' }} → {{ $hasta ? $F::corta($hasta) : '…' }}@endif

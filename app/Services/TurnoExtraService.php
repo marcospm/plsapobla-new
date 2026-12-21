@@ -174,7 +174,7 @@ class TurnoExtraService
         if ($dias->isEmpty()) {
             return 'Sin asignación';
         }
-        $txt = ['libre' => 'Libre', 'ap' => 'AP', 'baja' => 'Baja', 'vacaciones' => 'Vacaciones', 'compensacion' => 'Compensación'];
+        $txt = ['libre' => 'Libre', 'ap' => 'AP', 'baja' => 'Baja', 'vacaciones' => 'Vacaciones', 'compensacion' => 'Compensación', 'permiso' => 'Permiso'];
 
         return $dias->map(fn ($d) => $d->tipo === 'trabajo' ? CuadranteMensual::labelTurno($d->turno) : ($txt[$d->tipo] ?? ucfirst((string) $d->tipo)))->unique()->implode(' · ');
     }
@@ -216,12 +216,12 @@ class TurnoExtraService
     private function ausenciaEseDia(int $pid, string $f): ?string
     {
         $tipos = DB::table('app_cuadrante_dias as d')->join('app_cuadrantes as c', 'c.id', '=', 'd.cuadrante_id')
-            ->where('c.policia_id', $pid)->where('d.fecha', $f)->whereIn('d.tipo', ['ap', 'baja', 'vacaciones', 'compensacion'])->pluck('d.tipo');
-        $txt = ['ap' => 'AP', 'baja' => 'baja', 'vacaciones' => 'vacaciones', 'compensacion' => 'compensación'];
+            ->where('c.policia_id', $pid)->where('d.fecha', $f)->whereIn('d.tipo', ['ap', 'baja', 'vacaciones', 'compensacion', 'permiso'])->pluck('d.tipo');
+        $txt = ['ap' => 'AP', 'baja' => 'baja', 'vacaciones' => 'vacaciones', 'compensacion' => 'compensación', 'permiso' => 'permiso'];
         if ($tipos->isNotEmpty()) {
             return $txt[$tipos->first()];
         }
-        foreach (['app_solicitudes_baja' => 'baja', 'app_solicitudes_vacaciones' => 'vacaciones'] as $tabla => $label) {
+        foreach (['app_solicitudes_baja' => 'baja', 'app_solicitudes_vacaciones' => 'vacaciones', 'app_solicitudes_permiso' => 'permiso'] as $tabla => $label) {
             if (DB::table($tabla)->where('solicitante_id', $pid)->whereIn('estado', Ausencias::ACTIVOS)
                 ->where('fecha_inicio', '<=', $f)->where('fecha_fin', '>=', $f)->exists()) {
                 return $label;
@@ -476,8 +476,9 @@ class TurnoExtraService
             throw new ErrorNegocio('El plazo para apuntarse ya habría terminado.');
         }
 
-        // En UTC: aunque la columna no guarde la zona horaria, se lee igual (la app trabaja en UTC).
-        return $d->setTimezone(new \DateTimeZone('UTC'))->format(DATE_ATOM);
+        // En UTC y sin zona: la columna es DATETIME y MySQL movería una fecha con «+00:00» a la zona de su sesión
+        // (en un servidor con hora local, una hora más tarde). Se lee en UTC, que es la zona de la app.
+        return $d->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s');
     }
 
     /** @return int id de la plaza representativa */
@@ -1069,6 +1070,31 @@ class TurnoExtraService
         $this->anunciar($g['fecha'], $g['turno'], $g['sinLimite'] ? null : $g['pendientes']->count(), $g['motivo'], $limite, false, (int) $g['pendientes']->first()->id, (int) $u->id, true);
     }
 
+    /**
+     * Cierra ya el periodo para apuntarse (como si el plazo terminara ahora), para repartir las plazas sin tener que
+     * cambiar la fecha a mano. Lo puede quien puede editar el turno.
+     */
+    public function cerrarPlazo(Policia $u, int $vacanteId): void
+    {
+        if (! $this->puedeEliminar($u)) {
+            throw new ErrorNegocio('Solo el administrador o un responsable del cuadrante pueden cerrar el periodo de inscripción.');
+        }
+        ComoUsuario::autorizado($u, function () use ($vacanteId) {
+            $g = $this->grupo($vacanteId, true) ?? throw new ErrorNegocio('Turno extra no encontrado.');
+            if ($g['limite'] === null || ! self::plazoAbierto($g['limite'])) {
+                throw new ErrorNegocio('El periodo de inscripción ya está cerrado.');
+            }
+            DB::table(self::TABLA)->whereIn('id', $g['vacantes']->pluck('id'))
+                ->update(['inscripcion_hasta' => self::ahoraCerrado(), 'actualizado_en' => now()]);
+        });
+    }
+
+    /** Límite para dar el plazo por terminado ya: un segundo antes de ahora, en UTC y sin zona como limite(). */
+    public static function ahoraCerrado(): string
+    {
+        return gmdate('Y-m-d H:i:s', time() - 1);
+    }
+
     /** Elimina toda la convocatoria (desasigna y quita los días del cuadrante). */
     public function eliminar(Policia $u, int $vacanteId): array
     {
@@ -1311,7 +1337,7 @@ class TurnoExtraService
         if (self::esCoberturaDe($v, $tipo) && self::cubreA($v, $agente)) {
             return true;
         }
-        $nombre = ['baja' => 'baja', 'ap' => 'AP', 'vacaciones' => 'vacaciones', 'compensacion' => 'compensación'][$tipo] ?? null;
+        $nombre = ['baja' => 'baja', 'ap' => 'AP', 'vacaciones' => 'vacaciones', 'compensacion' => 'compensación', 'permiso' => 'permiso'][$tipo] ?? null;
         if ($nombre === null || (self::bool($v->cubierto_manual) && $v->policia_asignado_id === null)
             || ! preg_match('/Cubrir '.preg_quote($nombre, '/').' \(([^)]*)\)/iu', (string) $v->motivo, $m)) {
             return false;
@@ -1339,6 +1365,7 @@ class TurnoExtraService
             'ap' => $v->solicitud_ap_id !== null || str_starts_with($motivo, 'Cobertura por AP'),
             'compensacion' => str_starts_with($motivo, 'Cobertura por compensación') || str_starts_with($motivo, 'Cobertura por compensacion'),
             'baja' => $v->solicitud_baja_id !== null || str_starts_with($motivo, 'Cobertura por baja'),
+            'permiso' => str_starts_with($motivo, 'Cobertura por permiso'),
             default => false,
         };
     }
@@ -1358,7 +1385,7 @@ class TurnoExtraService
      */
     public static function motivoCobertura(array $ausentes, int $disponibles, int $minimo): string
     {
-        $nombres = ['baja' => 'baja', 'ap' => 'AP', 'vacaciones' => 'vacaciones', 'compensacion' => 'compensación', 'tutor' => 'policía tutor'];
+        $nombres = ['baja' => 'baja', 'ap' => 'AP', 'vacaciones' => 'vacaciones', 'compensacion' => 'compensación', 'permiso' => 'permiso', 'tutor' => 'policía tutor'];
         $nums = Policia::query()->whereIn('id', array_column($ausentes, 'policiaId'))->pluck('numero_interno', 'id');
         $porTipo = [];
         foreach ($ausentes as $a) {
@@ -1562,7 +1589,7 @@ class TurnoExtraService
     {
         $hoy = Fechas::hoy();
         $ahora = new DateTimeImmutable('now', Fechas::tz());
-        $tipos = ['vacaciones' => 'Vacaciones', 'ap' => 'AP', 'compensacion' => 'Compensación', 'baja' => 'Baja'];
+        $tipos = ['vacaciones' => 'Vacaciones', 'ap' => 'AP', 'compensacion' => 'Compensación', 'baja' => 'Baja', 'permiso' => 'Permiso'];
         $dias = DB::table('app_cuadrante_dias as d')
             ->join('app_cuadrantes as c', 'c.id', '=', 'd.cuadrante_id')
             ->join('policias as p', 'p.id', '=', 'c.policia_id')
@@ -1740,6 +1767,7 @@ class TurnoExtraService
             'ap' => ['dia' => 'ap', 'falta' => 'un AP aprobado', 'motivo' => 'Cobertura por AP'],
             'compensacion' => ['dia' => 'compensacion', 'falta' => 'compensación aprobada', 'motivo' => 'Cobertura por compensación'],
             'baja' => ['dia' => 'baja', 'falta' => 'una baja aprobada', 'motivo' => 'Cobertura por baja'],
+            'permiso' => ['dia' => 'permiso', 'falta' => 'un permiso aprobado', 'motivo' => 'Cobertura por permiso'],
         ];
         $cfg = $tipos[$tipo] ?? throw new ErrorNegocio('El turno sugerido no es válido.');
         if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha) || ! in_array($turno, ['dia', 'noche'], true)) {
@@ -1793,7 +1821,7 @@ class TurnoExtraService
             $plazo = $ahora->modify('+'.max(1, intdiv($inicio->getTimestamp() - $ahora->getTimestamp(), 2)).' seconds');
         }
 
-        return $plazo->setTimezone(new \DateTimeZone('UTC'))->format(DATE_ATOM);
+        return $plazo->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s');
     }
 
     /** Plaza para cubrir los turnos que tapa un periodo de policía tutor (marca [[PT:id]] para no duplicar). */

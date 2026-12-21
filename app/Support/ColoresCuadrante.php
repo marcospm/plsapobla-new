@@ -22,6 +22,7 @@ class ColoresCuadrante
         'ap' => ['ap', 'Asuntos propios', '#c4b5fd'],
         'compensacion' => ['compensacion', 'Compensación', '#5eead4'],
         'baja' => ['baja', 'Baja', '#fda4af'],
+        'permiso' => ['permiso', 'Permiso', '#fb923c'],
         'tutor' => ['tutor', 'Policía tutor', '#15803d'],
     ];
 

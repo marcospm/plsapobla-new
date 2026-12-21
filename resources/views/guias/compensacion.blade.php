@@ -22,8 +22,8 @@
 
 <h2 class="guia-part">Demanar el dia</h2>
 
-<x-guia-paso numero="1" titulo="Toqueu «Compensación»" img="d01-inicio.png" alt="Inici amb el botó Compensación">
-    <p>A la pantalla d'<strong>Inicio</strong>, a <strong>Permisos y cambios</strong>, toqueu <strong>Compensación</strong>.</p>
+<x-guia-paso numero="1" titulo="Toqueu «Días de compensación»" img="d01-inicio.png" alt="Inici amb el botó Días de compensación">
+    <p>A la pantalla d'<strong>Inicio</strong>, a <strong>Permisos y cambios</strong>, toqueu <strong>Días de compensación</strong>.</p>
 </x-guia-paso>
 
 <x-guia-paso numero="2" titulo="Mirau el saldo i toqueu «Pedir compensación»" img="d02-lista.png" movil alt="Pantalla Días de compensación amb el saldo">
@@ -55,6 +55,7 @@
     <ul class="mb-0">
         <li>Al formulari podeu triar un altre <strong>agent</strong> i demanar-ho <strong>en nom seu</strong>: es comproven les mateixes regles que si ho demanàs ell, queda <strong>aprovat i aplicat</strong> en guardar-ho i li arriba un avís.</li>
         <li>Si posau una compensació directament al <strong>quadrant general</strong> (canviant el dia a mà), és el mateix que demanar-la en nom seu, amb les mateixes regles (dies que li queden, mínim d'agents, altres absències…). Si en falla alguna, no es posa i us diu per què; si no, surt en aquesta llista <strong>aprovada</strong>, gasta un dia de compensació i li arriba un avís. Si la cancel·lau des de la llista, el dia del quadrant torna a com estava.</li>
+        <li>Si ja no li queden dies, l'app no la posa i us avisa: primer li heu d'augmentar els <strong>Días de compensación / año</strong> a la seva fitxa (<strong>Policías</strong>).</li>
         <li>Les vostres pròpies sol·licituds queden pendents i les podeu <strong>aprovar vosaltres mateixos</strong> quan vulgueu.</li>
     </ul>
 </div>
