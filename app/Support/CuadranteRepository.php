@@ -147,15 +147,21 @@ class CuadranteRepository
             ->all();
     }
 
-    /** payload de cuadrante_app_state (orden de los grupos, ajustes a mano…). */
+    /**
+     * payload de cuadrante_app_state (orden de los grupos, ajustes a mano…): el que ya ha leído AppState en esta
+     * petición, sin volver a la base.
+     */
     private function payload(): mixed
     {
         if ($this->lote !== null) {
             return $this->lote['payload'];
         }
 
-        return DB::table('cuadrante_app_state')->where('id', 1)->value('payload');
+        return app(AppState::class)->payload();
     }
+
+    /** Última lectura de policía tutor (fechas => filas): el mes la pide dos veces (marcas y dotación). */
+    private ?array $tutorLeido = null;
 
     /** @return list<object> policía tutor que toca esas fechas */
     private function tutorEntre(string $ini, string $fin): array
@@ -164,8 +170,11 @@ class CuadranteRepository
             return array_values(array_filter($this->lote['tutor'],
                 fn ($t) => substr((string) $t->fecha_inicio, 0, 10) <= $fin && substr((string) $t->fecha_fin, 0, 10) >= $ini));
         }
+        if (($this->tutorLeido['clave'] ?? null) !== "{$ini}|{$fin}") {
+            $this->tutorLeido = ['clave' => "{$ini}|{$fin}", 'filas' => DB::table('app_policia_tutor')->where('fecha_inicio', '<=', $fin)->where('fecha_fin', '>=', $ini)->get()->all()];
+        }
 
-        return DB::table('app_policia_tutor')->where('fecha_inicio', '<=', $fin)->where('fecha_fin', '>=', $ini)->get()->all();
+        return $this->tutorLeido['filas'];
     }
 
     /** @return list<object> plazas de turno extra asignadas entre esas fechas */

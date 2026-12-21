@@ -73,17 +73,15 @@ class PanelAgenteService
     {
         $pendientes = [];
         $rechazos = [];
-        $desde = now()->subDays(self::DIAS_RECHAZOS);
-        foreach (self::tiposSolicitud() as $modulo => $t) {
-            if (! $this->state->moduloVisible($modulo)) {
-                continue;
-            }
-            $n = DB::table($t['tabla'])->where('solicitante_id', $u->id)->whereIn('estado', $t['pendientes'])->count();
+        $tipos = array_filter(self::tiposSolicitud(), fn ($m) => $this->state->moduloVisible($m), ARRAY_FILTER_USE_KEY);
+        $cuentas = $this->cuentasSolicitudes($u, $tipos);
+        foreach ($tipos as $modulo => $t) {
+            $n = $cuentas[$modulo]['pendientes'];
             if ($n) {
                 $pendientes[] = ['num' => $n, 'texto' => ($n === 1 ? $t['nombre'][0] : $t['nombre'][1]).' tuya'.($n === 1 ? '' : 's').' pendiente'.($n === 1 ? '' : 's').' de aprobar',
                     'detalle' => 'Mientras tanto puedes editarla o retirarla', 'url' => $t['url'], 'destacado' => false];
             }
-            $r = DB::table($t['tabla'])->where('solicitante_id', $u->id)->where('estado', 'rechazada')->where('rechazada_en', '>=', $desde)->count();
+            $r = $cuentas[$modulo]['rechazos'];
             if ($r) {
                 $rechazos[] = ['num' => $r, 'texto' => ($r === 1 ? $t['nombre'][0] : $t['nombre'][1]).' rechazada'.($r === 1 ? '' : 's').' estos días',
                     'detalle' => 'Mira el motivo y, si quieres, vuelve a pedirla', 'url' => $t['url'], 'destacado' => true];
@@ -91,6 +89,33 @@ class PanelAgenteService
         }
 
         return [...$rechazos, ...$pendientes];
+    }
+
+    /**
+     * Cuántas solicitudes suyas de cada tipo esperan a otro y cuántas le han rechazado en los últimos días, con una sola
+     * consulta para todos los tipos (antes eran dos por tipo).
+     *
+     * @param  array<string, array{tabla: string, pendientes: list<string>}>  $tipos
+     * @return array<string, array{pendientes: int, rechazos: int}>
+     */
+    private function cuentasSolicitudes(Policia $u, array $tipos): array
+    {
+        $out = array_map(fn () => ['pendientes' => 0, 'rechazos' => 0], $tipos);
+        $desde = now()->subDays(self::DIAS_RECHAZOS);
+        $consulta = null;
+        foreach ($tipos as $modulo => $t) {
+            $marcas = implode(',', array_fill(0, count($t['pendientes']), '?'));
+            $q = DB::table($t['tabla'])->where('solicitante_id', $u->id)
+                ->selectRaw('? as modulo', [$modulo])
+                ->selectRaw("COALESCE(SUM(CASE WHEN estado IN ({$marcas}) THEN 1 ELSE 0 END), 0) as pendientes", $t['pendientes'])
+                ->selectRaw("COALESCE(SUM(CASE WHEN estado = 'rechazada' AND rechazada_en >= ? THEN 1 ELSE 0 END), 0) as rechazos", [$desde]);
+            $consulta = $consulta ? $consulta->unionAll($q) : $q;
+        }
+        foreach ($consulta?->get() ?? [] as $fila) {
+            $out[$fila->modulo] = ['pendientes' => (int) $fila->pendientes, 'rechazos' => (int) $fila->rechazos];
+        }
+
+        return $out;
     }
 
     /**

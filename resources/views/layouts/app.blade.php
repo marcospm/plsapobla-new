@@ -7,9 +7,6 @@
     <link rel="icon" href="{{ \App\Support\Recurso::url('favicon.ico') }}" sizes="any">
     <link rel="icon" href="{{ \App\Support\Recurso::url('favicon-32.png') }}" type="image/png" sizes="32x32">
     <link rel="apple-touch-icon" href="{{ \App\Support\Recurso::url('apple-touch-icon.png') }}">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ \App\Support\Recurso::url('css/app.css') }}">
     <link rel="stylesheet" href="{{ \App\Support\Recurso::url('css/extra.css') }}">
     <link rel="stylesheet" href="{{ \App\Support\Recurso::url('css/componentes.css') }}">

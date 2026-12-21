@@ -21,6 +21,9 @@ class MaterialService
         'armamento' => ['tabla' => 'app_solicitudes_armamento', 'rol' => 'ROLE_RESPONSABLE_ARMAMENTO', 'nombre' => 'armamento', 'talla' => false, 'tallaOpcional' => true],
     ];
 
+    /** Plantilla leída para saber quién es responsable de vestuario y de armamento. */
+    private ?Collection $plantilla = null;
+
     public function __construct(private AppState $state, private Ausencias $ausencias, private Avisos $avisos) {}
 
     private static function cfg(string $tipo): array
@@ -49,7 +52,10 @@ class MaterialService
         // Como idsResponsableMaterial(): la lista de Configuraciones manda; el rol solo cuenta si la lista está vacía.
         $ids = array_values(array_filter(array_map('intval', (array) ($this->state->rules()[$tipo]['destinatariosIds'] ?? [])), fn ($n) => $n > 0));
 
-        return Policia::query()->get()->filter(fn ($p) => ! $p->eliminado && (bool) $p->activo
+        // La plantilla se lee una vez aunque se pregunte por vestuario y por armamento.
+        $this->plantilla ??= Policia::query()->get();
+
+        return $this->plantilla->filter(fn ($p) => ! $p->eliminado && (bool) $p->activo
             && ($ids ? in_array((int) $p->id, $ids, true) : in_array($c['rol'], $p->roles(), true)))->values();
     }
 
