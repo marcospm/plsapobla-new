@@ -30,7 +30,8 @@
 <details class="card card-gestion te-plegable mb-4" id="card-por-cubrir" @if ($plazoMarcados || $errorPlazo || $numFiltro !== null) open @endif>
     <summary>
         <span>Turnos por cubrir{{ $numFiltro !== null ? " · Nº {$numFiltro}" : '' }}</span>
-        <span class="text-muted te-plegable-meta">{{ $porPublicar }} por publicar @if ($convocados) · {{ $convocados }} convocado(s) sin asignar @endif</span>
+        @php $plazasTot = (int) $lista->sum('pendientes'); $plazasConvTot = (int) $lista->filter($conPlazo)->sum('publicadas'); @endphp
+        <span class="text-muted te-plegable-meta">{{ $porPublicar }} por publicar ({{ $plazasTot }} {{ $plazasTot === 1 ? 'plaza' : 'plazas' }}) @if ($convocados) · {{ $convocados }} convocado(s) sin asignar ({{ $plazasConvTot }} {{ $plazasConvTot === 1 ? 'plaza' : 'plazas' }}) @endif</span>
     </summary>
     <div class="te-plegable-body">
         <p class="text-muted" style="margin-top:0">Todos los turnos del cuadrante con menos de {{ $minimo }} policías, por vacaciones, AP, compensación, baja, permiso o lo que sea: cada uno pide tantas plazas como le faltan para llegar a {{ $minimo }} (con 1 de {{ $minimo }}, {{ $minimo - 1 }} plazas). Cada día y turno sale una sola vez, con quién falta y cuántas plazas hay que publicar. Marca los que quieras, o un mes entero, y publícalos abajo con el mismo plazo. Cuando el turno tiene a su gente, desaparece de la lista.</p>
@@ -43,9 +44,13 @@
             <p class="text-muted" style="margin-bottom:0">No hay nada por cubrir: todos los turnos tienen al menos {{ $minimo }} policías y no hay ausencias sin cubrir.</p>
         @else
             @foreach ($porMes as $ym => $filas)
-                @php $nPend = $filas->where('pendientes', '>', 0)->count(); $nConv = $filas->filter($conPlazo)->count(); @endphp
+                @php
+                    $nPend = $filas->where('pendientes', '>', 0)->count(); $nConv = $filas->filter($conPlazo)->count();
+                    $plazasPend = (int) $filas->sum('pendientes'); $plazasConv = (int) $filas->filter($conPlazo)->sum('publicadas');
+                    $txtPlazas = fn (int $n) => $n === 1 ? '1 plaza' : "{$n} plazas";
+                @endphp
                 <details class="te-mes" @if ($nPend || $filas->pluck('valor')->intersect($plazoMarcados)->isNotEmpty()) open @endif>
-                    <summary>{{ ucfirst(\App\Services\RepartoExtraService::nombreMes($ym)) }} <span class="text-muted">· {{ $nPend }} por publicar @if ($nConv) · {{ $nConv }} convocado(s)@endif</span></summary>
+                    <summary>{{ ucfirst(\App\Services\RepartoExtraService::nombreMes($ym)) }} <span class="text-muted">· {{ $nPend }} por publicar ({{ $txtPlazas($plazasPend) }}) @if ($nConv) · {{ $nConv }} convocado(s) ({{ $txtPlazas($plazasConv) }})@endif</span></summary>
                     @if ($nPend || $nConv)
                         <div class="mb-2 d-flex gap-2" style="flex-wrap:wrap">
                             @if ($nPend)<button type="button" class="btn btn-sm btn-secondary js-lote-mes" data-mes="{{ $ym }}">Marcar todo {{ \App\Services\RepartoExtraService::nombreMes($ym) }}</button>@endif
