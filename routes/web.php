@@ -18,6 +18,7 @@ use App\Http\Controllers\GuiaController;
 use App\Http\Controllers\HojaHorasExtraController;
 use App\Http\Controllers\HojaServicioController;
 use App\Http\Controllers\InformeFdsController;
+use App\Http\Controllers\LogController;
 use App\Http\Controllers\MapaController;
 use App\Http\Controllers\MaterialController;
 use App\Http\Controllers\MensajeGeneralController;
@@ -378,6 +379,9 @@ Route::middleware('auth')->group(function () {
         Route::match(['get', 'post'], '/configuraciones/pin', fn () => redirect()->route('configuraciones'))->middleware('pin.config')->name('configuraciones.pin');
         Route::get('/configuraciones', [ConfiguracionController::class, 'index'])->middleware('pin.config')->name('configuraciones');
         Route::get('/auditoria', [AuditoriaController::class, 'index'])->name('auditoria');
+        Route::get('/logs', [LogController::class, 'index'])->name('logs.index');
+        Route::get('/logs/descargar', [LogController::class, 'descargar'])->name('logs.descargar');
+        Route::post('/logs/vaciar', [LogController::class, 'vaciar'])->middleware('throttle:10,1')->name('logs.vaciar');
         Route::get('/configuracion-web', [WebController::class, 'edit'])->middleware('pin.config')->name('web.edit');
         Route::post('/configuracion-web', [WebController::class, 'update'])->middleware('pin.config')->name('web.update');
         Route::post('/configuraciones', [ConfiguracionController::class, 'guardar'])->middleware('pin.config')->name('configuraciones.guardar');

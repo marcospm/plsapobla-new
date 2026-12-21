@@ -9,6 +9,7 @@
     <x-cabecera titulo="Auditoría" ayuda="Quién hizo qué y cuándo: impersonar, ajustes manuales del cuadrante, repartos y cambios de configuración." :volver="route('dashboard')">
         <a href="{{ route('auditoria', array_filter($q) + ['formato' => 'csv']) }}" class="btn btn-secondary">Descargar CSV</a>
         <a href="{{ route('auditoria', ['accion' => 'error_app']) }}" class="btn btn-secondary">Ver errores de la app</a>
+        <a href="{{ route('logs.index') }}" class="btn btn-secondary">Ver logs</a>
         <x-slot:mas>Este listado es de solo lectura: no se puede editar ni borrar desde la aplicación. El CSV descarga lo que coincide con los filtros (como mucho 20 000 filas).</x-slot:mas>
     </x-cabecera>
     <form method="GET" class="card mb-3"><div class="card-body"><div class="balance-toolbar">
