@@ -397,6 +397,21 @@ a.nav-user-link[data-perfil-pendiente]:not([data-perfil-pendiente="0"]) { border
 .mi-cal-deslizar-ayuda { display: none; margin: 0.35rem 0 0.75rem; text-align: center; font-size: 0.8rem; color: var(--text-muted, #6b7280); }
 @media (hover: none) and (pointer: coarse) { .mi-cal-deslizar-ayuda { display: block; } }
 .mi-cal-nota { position: absolute; top: 2px; right: 3px; display: inline-flex; align-items: center; justify-content: center; width: 1.05rem; height: 1.05rem; border-radius: 999px; background: #1d4ed8; color: #fff; font-size: 0.65rem; line-height: 1; }
+/* Complemento «Google Calendar»: marca en el día, lista del día y panel para conectar. */
+.mi-cal-google { position: absolute; top: calc(2px + 1.2rem); right: 3px; display: inline-flex; align-items: center; justify-content: center; width: 1.05rem; height: 1.05rem; border-radius: 999px; background: #0f766e; color: #fff; font-size: 0.62rem; font-weight: 800; line-height: 1; }
+.mi-cal-google.mi-cal-google-ejemplo { position: static; vertical-align: middle; }
+.mi-dia-google { margin-top: 1rem; padding: 0.5rem 0.85rem; background: #f0fdfa; border: 1px solid #99f6e4; border-left: 4px solid #0f766e; border-radius: 10px; }
+.mi-dia-google .mi-dia-trabajan-titulo { margin: 0 0 0.35rem; color: #115e59; }
+.mi-dia-google-lista { list-style: none; margin: 0; padding: 0; }
+.mi-dia-google-evento { display: flex; gap: 0.6rem; padding: 0.25rem 0; border-top: 1px solid #ccfbf1; word-break: break-word; }
+.mi-dia-google-evento:first-child { border-top: 0; }
+.mi-dia-google-hora { flex: 0 0 auto; min-width: 6.5rem; font-weight: 700; color: #115e59; font-variant-numeric: tabular-nums; }
+.mi-google-lista { list-style: none; margin: 0 0 0.75rem; padding: 0; }
+.mi-google-calendario { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 0.5rem 0; border-bottom: 1px solid #e5e7eb; }
+.mi-google-calendario > div { display: flex; flex-direction: column; }
+.mi-google-error { color: #b91c1c; font-size: 0.85rem; }
+.mi-google-como > summary { cursor: pointer; font-weight: 700; margin-bottom: 0.5rem; }
+.mi-google-pasos { padding-left: 1.2rem; margin: 0 0 0.75rem; }
 .mi-dia-notas { margin-top: 1rem; padding: 0.35rem 0.85rem; background: #eff6ff; border: 1px solid #bfdbfe; border-left: 4px solid #1d4ed8; border-radius: 10px; }
 .mi-dia-notas[open] { padding-bottom: 0.85rem; }
 .mi-dia-notas > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 0.4rem; min-height: 2.75rem; }

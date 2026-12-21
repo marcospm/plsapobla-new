@@ -5,6 +5,7 @@
 @php
     $hoy = now(config('cuadrante.timezone'))->toDateString();
     $abrirCompartir = $errors->has('pin_enlace') || session('enlaceAbierto') || request()->boolean('compartir');
+    $abrirGoogle = $complementoGoogle && ($errors->has('calendario_url') || request()->boolean('google'));
 @endphp
 
 @section('content')
@@ -19,6 +20,9 @@
             <button type="button" class="btn btn-secondary" id="cuad-pdf" data-orientacion="portrait" data-archivo="Cuadrante {{ $user->etiqueta() }} {{ $vista['mes'] }}.pdf" title="Descargar este mes en PDF">PDF</button>
             <button type="button" class="btn btn-secondary" id="mi-nota-btn" title="Apuntar una nota en un día de tu cuadrante">+ Nota</button>
             <button type="button" class="btn btn-secondary" id="mi-compartir-btn" aria-controls="mi-compartir" aria-expanded="{{ $abrirCompartir ? 'true' : 'false' }}" title="{{ $enlace ? 'Ver, cambiar el PIN o borrar el link para compartir' : 'Generar un link con PIN para compartir tu cuadrante' }}">Compartir</button>
+            @if ($complementoGoogle)
+                <button type="button" class="btn btn-secondary" id="mi-google-btn" aria-controls="mi-google" aria-expanded="{{ $abrirGoogle ? 'true' : 'false' }}" title="Ver en tu cuadrante los eventos de tu calendario de Google o de Apple">Mis calendarios</button>
+            @endif
         </div>
     </div>
 
@@ -77,6 +81,63 @@
         </div>
     </div>
 
+    {{-- Complemento «Mis calendarios» (Google y Apple): sus eventos salen en el calendario, solo para ver. --}}
+    @if ($complementoGoogle)
+        <div class="card mb-4 no-print mi-compartir" id="mi-google" @unless ($abrirGoogle) hidden @endunless>
+            <div class="card-body">
+                <h2 class="mi-dia-trabajan-titulo" style="margin-top:0">Mis calendarios de Google y Apple</h2>
+                <p class="form-help" style="margin-top:0">Los eventos de tu Google Calendar o de tu calendario de Apple salen en tu cuadrante con la marca <span class="mi-cal-google mi-cal-google-ejemplo" aria-hidden="true">C</span>. Solo los ves tú, y se cambian en Google o en el iPhone. Se actualizan solos cada media hora.</p>
+                @error('calendario_url')<div class="alert alert-danger">{{ $message }}</div>@enderror
+                @if ($calendariosGoogle)
+                    <ul class="mi-google-lista">
+                        @foreach ($calendariosGoogle as $c)
+                            <li class="mi-google-calendario">
+                                <div>
+                                    <strong>{{ $c['nombre'] }}</strong>
+                                    <span class="form-help" style="margin:0">{{ $c['eventos'] }} {{ $c['eventos'] === 1 ? 'evento' : 'eventos' }}@if ($c['leido_en']) · leído el {{ $c['leido_en'] }}@endif</span>
+                                    @if ($c['error'])<span class="mi-google-error">⚠ {{ $c['error'] }}</span>@endif
+                                </div>
+                                <form method="POST" action="{{ route('calendarios.destroy', $c['id']) }}" data-confirmar="¿Desconectar «{{ $c['nombre'] }}»? Sus eventos dejarán de salir en tu cuadrante." data-confirmar-boton="Desconectar" data-confirmar-peligro>
+                                    @csrf
+                                    <button class="btn btn-sm btn-outline-danger" type="submit">Desconectar</button>
+                                </form>
+                            </li>
+                        @endforeach
+                    </ul>
+                    <form method="POST" action="{{ route('calendarios.actualizar') }}" style="margin-bottom:1rem">
+                        @csrf
+                        <button class="btn btn-secondary" type="submit">Actualizar ahora</button>
+                    </form>
+                @endif
+                @if (count($calendariosGoogle) < \App\Services\CalendarioExternoService::MAX_CALENDARIOS)
+                    <details class="mi-google-como" @unless ($calendariosGoogle) open @endunless>
+                        <summary>{{ $calendariosGoogle ? 'Añadir otro calendario' : 'Conectar un calendario' }}</summary>
+                        <p class="form-help mi-google-sistema"><strong>Google Calendar</strong></p>
+                        <ol class="form-help mi-google-pasos">
+                            <li>En el ordenador, abre <strong>calendar.google.com</strong> (en la app del móvil no sale).</li>
+                            <li>Rueda ⚙️ → <strong>Configuración</strong> → a la izquierda, tu calendario → <strong>Integrar el calendario</strong>.</li>
+                            <li>Copia la <strong>Dirección secreta en formato iCal</strong> (acaba en <code>basic.ics</code>).</li>
+                        </ol>
+                        <p class="form-help mi-google-sistema"><strong>Calendario de Apple (iCloud)</strong></p>
+                        <ol class="form-help mi-google-pasos">
+                            <li>En el iPhone, abre <strong>Calendario</strong> → <strong>Calendarios</strong> (abajo) → la <strong>ⓘ</strong> del calendario.</li>
+                            <li>Activa <strong>Calendario público</strong> y toca <strong>Compartir enlace…</strong> → <strong>Copiar</strong> (empieza por <code>webcal://</code>).</li>
+                        </ol>
+                        <p class="form-help">Pega el enlace aquí. No se lo des a nadie: quien lo tenga ve tu calendario.</p>
+                        <form method="POST" action="{{ route('calendarios.store') }}" class="d-flex gap-2" style="flex-wrap:wrap;align-items:flex-end">
+                            @csrf
+                            <div style="flex:2 1 18rem"><label class="form-label" for="mi-google-url">Enlace del calendario</label>
+                                <input class="form-control" type="text" inputmode="url" id="mi-google-url" name="calendario_url" required maxlength="500" autocomplete="off" spellcheck="false" placeholder="https://calendar.google.com/… o webcal://…icloud.com/…"></div>
+                            <div style="flex:1 1 9rem"><label class="form-label" for="mi-google-nombre">Nombre (opcional)</label>
+                                <input class="form-control" type="text" id="mi-google-nombre" name="calendario_nombre" maxlength="60" value="{{ old('calendario_nombre') }}" placeholder="Personal"></div>
+                            <button class="btn btn-primary" type="submit">Conectar</button>
+                        </form>
+                    </details>
+                @endif
+            </div>
+        </div>
+    @endif
+
     @include('partials.selector-mes')
 
     @include('cuadrante._calendario', ['interactivo' => true])
@@ -100,6 +161,12 @@
                 <h3 class="mi-dia-trabajan-titulo">Quién trabaja ese día</h3>
                 <div id="mi-dia-trabajan-lista"></div>
             </div>
+            @if ($complementoGoogle)
+                <div class="mi-dia-google" id="mi-dia-google" hidden>
+                    <h3 class="mi-dia-trabajan-titulo">De tus calendarios</h3>
+                    <ul class="mi-dia-google-lista" id="mi-dia-google-lista"></ul>
+                </div>
+            @endif
             {{-- Las notas van al final y plegadas: se abren para añadir, editar o borrar. --}}
             <details class="mi-dia-notas" id="mi-dia-notas">
                 <summary><span class="mi-dia-notas-icono" aria-hidden="true">✎</span> <span class="mi-dia-trabajan-titulo">Mis notas de este día</span> <span class="mi-dia-notas-cuenta" id="mi-dia-notas-cuenta"></span></summary>
@@ -181,6 +248,17 @@
     }
 })();
 
+// Google Calendar: abrir y cerrar el panel.
+(function () {
+    var btn = document.getElementById('mi-google-btn'), panel = document.getElementById('mi-google');
+    if (!btn || !panel) return;
+    btn.addEventListener('click', function () {
+        panel.hidden = !panel.hidden;
+        btn.setAttribute('aria-expanded', panel.hidden ? 'false' : 'true');
+        if (!panel.hidden) { panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+    });
+})();
+
 // Al tocar un día se ve qué hay ese día y accesos directos con la fecha ya puesta.
 (function () {
     var panel = document.getElementById('mi-dia');
@@ -251,6 +329,27 @@
         }
         campoFecha.value = fecha;
     }
+    // Eventos de Google Calendar del día (solo para ver).
+    var eventos = @json((object) $eventosPorDia), varios = @json(count($calendariosGoogle) > 1);
+    function pintarGoogle(dia) {
+        var caja = document.getElementById('mi-dia-google');
+        if (!caja) return;
+        var lista = document.getElementById('mi-dia-google-lista'), delDia = eventos[dia] || [];
+        lista.textContent = '';
+        delDia.forEach(function (e) {
+            var li = document.createElement('li');
+            li.className = 'mi-dia-google-evento';
+            var hora = document.createElement('span');
+            hora.className = 'mi-dia-google-hora';
+            hora.textContent = e.hora ? e.hora + (e.fin ? '–' + e.fin : '') : 'Todo el día';
+            var titulo = document.createElement('span');
+            titulo.textContent = e.titulo + (varios ? ' · ' + e.calendario : '');
+            li.appendChild(hora);
+            li.appendChild(titulo);
+            lista.appendChild(li);
+        });
+        caja.hidden = !delDia.length;
+    }
     function abrir(td) {
         var f = td.getAttribute('data-fecha'), pasado = f < hoy, conTurno = td.getAttribute('data-turno') === '1';
         document.querySelectorAll('.mi-cal-elegido').forEach(function (x) { x.classList.remove('mi-cal-elegido'); });
@@ -264,6 +363,7 @@
         });
         pintarTrabajan(Number(f.slice(8, 10)));
         pintarNotas(f);
+        pintarGoogle(Number(f.slice(8, 10)));
         document.getElementById('mi-dia-pasado').hidden = !pasado;
         document.getElementById('mi-dia-sin-turno').hidden = pasado || conTurno;
         panel.hidden = false;

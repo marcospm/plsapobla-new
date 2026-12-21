@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Policia;
 use App\Services\BajaService;
+use App\Services\CalendarioExternoService;
 use App\Services\CuadranteAdminService;
 use App\Services\TurnoExtraService;
 use App\Support\AppState;
@@ -58,8 +59,16 @@ class CuadranteController extends Controller
 
         if ($soloMio) {
             $fila = collect($vista['filas'])->firstWhere('policiaId', (int) $user->id);
+            // Complemento «Google Calendar»: se renueva la copia si tiene más de media hora y salen sus eventos del mes.
+            $google = CalendarioExternoService::activo();
+            if ($google) {
+                app(CalendarioExternoService::class)->actualizarSiToca((int) $user->id);
+            }
 
             return view('cuadrante.mio', $datos + [
+                'complementoGoogle' => $google,
+                'calendariosGoogle' => $google ? CalendarioExternoService::delAgente((int) $user->id) : [],
+                'eventosPorDia' => $google ? CalendarioExternoService::delMes((int) $user->id, $vista['mes']) : [],
                 'fila' => $fila,
                 'accionesDia' => $this->accionesDia($user),
                 'trabajanPorDia' => $this->trabajanPorDia($vista, (int) $user->id),

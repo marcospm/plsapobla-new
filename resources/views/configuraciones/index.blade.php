@@ -107,6 +107,21 @@
 
                     <div class="card cfg-card" data-cfg-card>
                         <div class="card-body">
+                            <h3 class="cfg-card-titulo">Complementos</h3>
+                            <div class="form-group">
+                                <label class="config-toggle">
+                                    <input type="checkbox" name="complemento_calendarios" value="1" @checked($leer('complementos.calendarioGoogle') === true)>
+                                    <span class="config-toggle-ui" aria-hidden="true"></span>
+                                    <span class="config-toggle-text"><strong>Mis calendarios de Google y Apple en «Mi cuadrante»</strong>
+                                        <span class="form-help" style="margin:0">Apagado (por defecto). Encendido: en «Mi cuadrante» sale el botón «Mis calendarios» y quien quiera puede conectar su Google Calendar o su calendario de Apple; sus eventos salen en su calendario mensual, solo para él.</span>
+                                    </span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card cfg-card" data-cfg-card>
+                        <div class="card-body">
                             <h3 class="cfg-card-titulo">Festivos y eventos</h3>
                             <p class="form-help">Esos días no se puede disfrutar un día de compensación en el turno de tarde (18:00–06:00). El turno de día sí, si queda la dotación mínima.</p>
                             <div id="dias-especiales">

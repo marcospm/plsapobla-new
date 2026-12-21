@@ -11,6 +11,9 @@
         <li>Veure <strong>qui treballa</strong> qualsevol dia.</li>
         <li>Apuntar-vos <strong>notes</strong> en un dia del vostre quadrant.</li>
         <li><strong>Compartir</strong> el vostre quadrant amb la família amb un link i un PIN.</li>
+        @if (\App\Services\CalendarioExternoService::activo())
+            <li>Veure-hi els esdeveniments del vostre calendari de Google o d'Apple (<strong>Mis calendarios</strong>).</li>
+        @endif
         <li>Entendre les lletres i els colors, i descarregar-lo en PDF.</li>
     </ul>
 </div>
@@ -44,7 +47,17 @@
 
 <h2 class="guia-part">El quadrant de tota la plantilla</h2>
 
-<x-guia-paso numero="5" titulo="Toqueu «Ver cuadrante completo»" img="q03-mensual.png" movil alt="Quadrant mensual de tota la plantilla">
+@if (\App\Services\CalendarioExternoService::activo())
+<x-guia-paso numero="5" titulo="Vegeu-hi el vostre calendari de Google o d'Apple">
+    <p>Si voleu, toqueu <strong>Mis calendarios</strong> per veure al vostre quadrant els esdeveniments del vostre Google Calendar o del calendari d'Apple. Només els veis vosaltres, i es canvien a Google o a l'iPhone.</p>
+    <p><strong>Google Calendar:</strong> a l'ordinador, a calendar.google.com, roda ⚙️ → Configuració → el vostre calendari → Integra el calendari, i copiau l'<strong>adreça secreta en format iCal</strong> (acaba en <code>basic.ics</code>).</p>
+    <p><strong>Calendari d'Apple:</strong> a l'iPhone, Calendari → Calendaris → la ⓘ del calendari → activau <strong>Calendari públic</strong> i copiau l'enllaç (comença per <code>webcal://</code>).</p>
+    <p>Aferrau l'enllaç a <strong>Enlace del calendario</strong> i toqueu <strong>Conectar</strong>. Els dies amb esdeveniments duen la marca <strong>C</strong>; en tocar el dia, surten a <strong>De tus calendarios</strong>. S'actualitzen tots sols cada mitja hora, o amb <strong>Actualizar ahora</strong>. Amb <strong>Desconectar</strong> deixen de sortir.</p>
+    <p>No passeu l'enllaç a ningú: qui el tengui veu el vostre calendari.</p>
+</x-guia-paso>
+@endif
+
+<x-guia-paso numero="{{ \App\Services\CalendarioExternoService::activo() ? 6 : 5 }}" titulo="Toqueu «Ver cuadrante completo»" img="q03-mensual.png" movil alt="Quadrant mensual de tota la plantilla">
     <p>Surten tots els agents, per grups, i tots els dies del mes. Al mòbil, llisqueu de costat per veure tots els dies.</p>
     <p>Amb <strong>Descargar PDF</strong> el descarregau en un sol full, amb el mes a dalt.</p>
     <p><strong>Toqueu un dia</strong> per veure només aquella columna i qui treballa. Tornau-lo a tocar per veure-ho tot.</p>

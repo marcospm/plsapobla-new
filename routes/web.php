@@ -5,6 +5,7 @@ use App\Http\Controllers\AuditoriaController;
 use App\Http\Controllers\Auth\ContrasenaOlvidadaController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\BajaController;
+use App\Http\Controllers\CalendarioExternoController;
 use App\Http\Controllers\CambioController;
 use App\Http\Controllers\ColoresCuadranteController;
 use App\Http\Controllers\CompensacionController;
@@ -90,6 +91,12 @@ Route::middleware('auth')->group(function () {
     Route::middleware('modulo:miCuadrante')->controller(CuadranteController::class)->name('cuadrante.enlace.')->group(function () {
         Route::post('/cuadrante/enlace', 'enlaceGuardar')->middleware('throttle:10,1')->name('guardar');
         Route::post('/cuadrante/enlace/borrar', 'enlaceBorrar')->name('borrar');
+    });
+    // Complemento «Google Calendar»: sus eventos en «Mi cuadrante» (si está encendido en Configuraciones).
+    Route::middleware('modulo:miCuadrante')->controller(CalendarioExternoController::class)->name('calendarios.')->group(function () {
+        Route::post('/cuadrante/google', 'store')->middleware('throttle:10,1')->name('store');
+        Route::post('/cuadrante/google/actualizar', 'actualizar')->middleware('throttle:10,1')->name('actualizar');
+        Route::post('/cuadrante/google/{id}/borrar', 'destroy')->whereNumber('id')->name('destroy');
     });
 
     Route::get('/perfil', [PerfilController::class, 'show'])->name('perfil');

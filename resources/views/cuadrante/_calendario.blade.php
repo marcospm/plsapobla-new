@@ -1,10 +1,12 @@
 {{--
     Calendario mensual (semanas de lunes a domingo) de un agente: el de «Mi cuadrante» y el del link compartido.
-    $vista (vistaMensual), $fila (la del agente o null), $notasPorDia (opcional) y $interactivo (los días se tocan).
+    $vista (vistaMensual), $fila (la del agente o null), $notasPorDia y $eventosPorDia (Google Calendar; opcionales) y
+    $interactivo (los días se tocan).
 --}}
 @php
     $interactivo ??= false;
     $notasPorDia ??= [];
+    $eventosPorDia ??= [];
     $tono = function (?array $celda) {
         if (!$celda) return null;
         $c = $celda['clase'];
@@ -70,6 +72,9 @@
                         <div class="cal-day-num">{{ $day }}</div>
                         @if (! empty($notasPorDia[$day]))
                             <span class="mi-cal-nota" title="Tienes {{ count($notasPorDia[$day]) }} nota(s) este día" aria-label="Tiene notas">✎</span>
+                        @endif
+                        @if (! empty($eventosPorDia[$day]))
+                            <span class="mi-cal-google" title="{{ count($eventosPorDia[$day]) }} evento(s) de tus calendarios" aria-label="Tiene eventos de tus calendarios">C</span>
                         @endif
                         @if ($celda)
                             <span class="mi-cal-codigos" title="{{ $celda['title'] }}">{{ $celda['codigo'] }}</span>
