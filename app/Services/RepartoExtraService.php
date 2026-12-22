@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Policia;
+use App\Support\AgendaAgentes;
 use App\Support\ComoUsuario;
 use App\Support\CuadranteMensual;
 use App\Support\ErrorNegocio;
@@ -119,6 +120,7 @@ class RepartoExtraService
     {
         $pid = (int) $u->id;
         $abiertas = $this->abiertas();
+        $datos = $abiertas->isEmpty() ? null : new AgendaAgentes([$pid], $abiertas->pluck('fecha')->all());
         $abiertos = [];
         $mios = collect();
         foreach ($abiertas as $g) {
@@ -132,7 +134,7 @@ class RepartoExtraService
             if (! TurnoExtraService::plazoAbierto($g['limite'])) {
                 continue;
             }
-            $val = $apuntado ? ['ok' => true] : $this->te->validar($g['fecha'], $g['turno'], $u);
+            $val = $apuntado ? ['ok' => true] : $this->te->validar($g['fecha'], $g['turno'], $u, $datos);
             $abiertos[] = ['g' => $g, 'apuntado' => $apuntado, 'puede' => $val['ok'], 'motivo' => $val['ok'] ? null : $val['motivo'], 'mes' => substr($g['fecha'], 0, 7)];
         }
         $lista = $this->enSuOrden($pid, $mios, $this->ordenes([$pid]))
@@ -257,6 +259,9 @@ class RepartoExtraService
             ->orderBy('fecha')->get(['policia_asignado_id', 'fecha', 'turno'])->groupBy('policia_asignado_id');
         $ordenes = $this->ordenes(array_keys($porAgente));
 
+        // Cuadrantes y ausencias de todos los apuntados, leídos de una vez.
+        $datos = $porAgente ? new AgendaAgentes(array_keys($porAgente), $repartibles->pluck('fecha')->all()) : null;
+
         $agentes = [];
         foreach ($porAgente as $pid => $gs) {
             $p = $policias[$pid];
@@ -268,7 +273,7 @@ class RepartoExtraService
 
                     continue;
                 }
-                $val = $this->te->validar($x['g']['fecha'], $x['g']['turno'], $p);
+                $val = $this->te->validar($x['g']['fecha'], $x['g']['turno'], $p, $datos);
                 if ($val['ok']) {
                     $primera = $x['g'];
                     $opciones[] = $x + ['estado' => 'siguiente', 'motivo' => null];
@@ -299,7 +304,7 @@ class RepartoExtraService
             $turnos = [];
             foreach ($primero['opciones'] as &$o) {
                 if ($o['estado'] === 'espera') {
-                    $val = $this->te->validar($o['g']['fecha'], $o['g']['turno'], $primero['policia']);
+                    $val = $this->te->validar($o['g']['fecha'], $o['g']['turno'], $primero['policia'], $datos);
                     $o = $val['ok'] ? ['estado' => 'posible'] + $o : ['estado' => 'salta', 'motivo' => $val['motivo']] + $o;
                 }
                 if (in_array($o['estado'], ['siguiente', 'posible'], true)) {

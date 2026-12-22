@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Policia;
+use App\Support\AgendaAgentes;
 use App\Support\Avisos;
 use App\Support\Bloqueo;
 use App\Support\ComoUsuario;
@@ -91,8 +92,9 @@ class TurnoMunicipalService
         }
         $f = substr($t->fecha_inicio, 0, 10);
         $fin = substr($t->fecha_fin, 0, 10);
+        $datos = new AgendaAgentes([(int) $p->id], [$f, $fin]);
         for ($i = 0; $f <= $fin && $i < 31; $i++) {
-            Jornada::assertAlAnadir($p, $f, $b, 'el turno extra de otro municipio');
+            Jornada::assertAlAnadir($p, $f, $b, 'el turno extra de otro municipio', $datos);
             $f = (new DateTimeImmutable($f))->modify('+1 day')->format('Y-m-d');
         }
     }

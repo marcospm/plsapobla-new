@@ -215,14 +215,19 @@ class Jornada
         }
     }
 
-    /** Añadir un bloque (p. ej. turno extra) a la agenda del agente. */
-    public static function assertAlAnadir(object $p, string $fecha, string $turno, string $contexto = 'la asignación'): void
+    /**
+     * Añadir un bloque (p. ej. turno extra) a la agenda del agente.
+     *
+     * @param  AgendaAgentes|null  $datos  cuadrante ya leído (si no, se leen aquí sus días de una vez)
+     */
+    public static function assertAlAnadir(object $p, string $fecha, string $turno, string $contexto = 'la asignación', ?AgendaAgentes $datos = null): void
     {
         $pid = (int) $p->id;
+        $datos = $datos?->cubre($pid, $fecha) ? $datos : new AgendaAgentes([$pid], [$fecha]);
         $fechas = [self::sumar($fecha, -2), self::sumar($fecha, -1), $fecha, self::sumar($fecha, 1), self::sumar($fecha, 2)];
         try {
             self::assertAgenda((string) ($p->numero_interno ?: $p->id), $fechas,
-                fn ($f) => $f === $fecha ? [...self::agenda($pid, $f), $turno] : self::agenda($pid, $f));
+                fn ($f) => $f === $fecha ? [...$datos->agenda($pid, $f), $turno] : $datos->agenda($pid, $f));
         } catch (ErrorNegocio $e) {
             $msg = preg_replace('/^Nº [^:]+:\s*/u', '', $e->getMessage());
             $msg = str_replace('el cambio encadenaría', "{$contexto} encadenaría", $msg);

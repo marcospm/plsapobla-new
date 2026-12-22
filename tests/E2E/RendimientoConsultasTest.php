@@ -5,6 +5,8 @@ namespace Tests\E2E;
 use App\Models\Policia;
 use App\Services\PanelInicioService;
 use App\Services\PendientesService;
+use App\Services\TurnoExtraService;
+use App\Support\AgendaAgentes;
 use App\Support\CuadranteRepository;
 use App\Support\Fechas;
 use Illuminate\Support\Facades\DB;
@@ -89,6 +91,53 @@ class RendimientoConsultasTest extends E2ETestCase
         $leidas = fn (string $tabla) => count(array_filter($consultas, fn (string $q) => str_starts_with($q, "select * from `{$tabla}`")));
         $this->assertSame(1, $leidas('app_solicitudes_ap'));
         $this->assertSame(0, $leidas('app_solicitudes_vacaciones'));
+    }
+
+    public function test_la_ficha_de_un_turno_extra_no_hace_mas_consultas_por_cada_apuntado(): void
+    {
+        $this->ok(1, '/cuadrantes/generar', ['grupo' => 2, 'desde' => $this->dia(40), 'hasta' => $this->dia(120), 'fase' => 3]);
+        $f = $this->diaLibreHolgado(3, $this->dia(50));
+        $this->ok(1, '/turnos-extra', ['municipio' => 'Sa Pobla', 'modalidad' => 'turno12', 'fecha' => $f, 'turno' => 'dia', 'plazas' => 1, 'motivo' => 'Refuerzo', 'inscripcion_hasta' => $this->plazo()]);
+        $id = (int) $this->ultimo('app_vacantes')->id;
+        $this->terminarPlazo("local-{$id}");
+        $apuntar = fn (array $pids) => DB::table('app_vacantes')->where('id', $id)
+            ->update(['inscripciones' => json_encode(array_map(fn ($p) => ['policiaId' => $p, 'estado' => 'inscrito'], $pids))]);
+        $abrir = function () use ($id): int {
+            $this->como(1);
+
+            return count($this->consultas(fn () => $this->get("/turnos-extra/local-{$id}")->assertOk()));
+        };
+
+        $apuntar([3]);
+        $abrir();
+        $conUno = $abrir();
+        $apuntar([3, 4, 5, 6, 7]);
+        $this->assertLessThanOrEqual($conUno, $abrir(), 'Con cinco apuntados, las mismas consultas que con uno');
+        $this->assertLessThan(60, $conUno);
+    }
+
+    public function test_leer_a_varios_agentes_a_la_vez_da_lo_mismo_que_uno_a_uno(): void
+    {
+        $f = $this->diaLibreHolgado(3, $this->dia(60));
+        DB::table('app_solicitudes_baja')->insert(['solicitante_id' => 3, 'fecha_inicio' => $f, 'fecha_fin' => $f, 'estado' => 'pendiente_aprobacion']);
+        $te = app(TurnoExtraService::class);
+        $fechas = array_map(fn (int $i) => date('Y-m-d', strtotime("{$f} {$i} days")), range(-12, 12));
+        $datos = new AgendaAgentes([3, 4, 5, 6, 7], $fechas);
+        $vistos = [];
+        foreach (Policia::findMany([3, 4, 5, 6, 7]) as $p) {
+            foreach ($fechas as $fecha) {
+                foreach (['dia', 'noche', 'extra@14:00-20:00'] as $turno) {
+                    $solo = $te->validar($fecha, $turno, $p);
+                    $this->assertSame($solo, $te->validar($fecha, $turno, $p, $datos), "Nº {$p->numero_interno} {$fecha} {$turno}");
+                    $vistos[$solo['ok'] ? 'puede' : 'no puede'] = true;
+                }
+            }
+        }
+        $this->assertCount(2, $vistos, 'Hay casos que pueden y casos que no');
+        $this->assertSame('No puedes apuntarte a este turno extra: el '.Fechas::corta($f).' estás de baja.', $te->validar($f, 'dia', Policia::find(3), $datos)['self']);
+        // Un agente o un día que no se han leído no se dan por libres: se leen aparte.
+        $this->assertFalse($te->validar($f, 'dia', Policia::find(3), new AgendaAgentes([4], [$f]))['ok']);
+        $this->assertFalse($te->validar($f, 'dia', Policia::find(3), new AgendaAgentes([3], [$this->dia(100)]))['ok']);
     }
 
     public function test_el_diagnostico_de_la_base_solo_lo_abre_el_admin_y_no_ensena_datos_de_conexion(): void

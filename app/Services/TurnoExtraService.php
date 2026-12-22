@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Policia;
+use App\Support\AgendaAgentes;
 use App\Support\Ausencias;
 use App\Support\Avisos;
 use App\Support\Bloqueo;
@@ -216,26 +217,15 @@ class TurnoExtraService
     /** Ausencia (aprobada o pendiente) que impide trabajar ese día. */
     private function ausenciaEseDia(int $pid, string $f): ?string
     {
-        $tipos = DB::table('app_cuadrante_dias as d')->join('app_cuadrantes as c', 'c.id', '=', 'd.cuadrante_id')
-            ->where('c.policia_id', $pid)->where('d.fecha', $f)->whereIn('d.tipo', ['ap', 'baja', 'vacaciones', 'compensacion', 'permiso'])->pluck('d.tipo');
-        $txt = ['ap' => 'AP', 'baja' => 'baja', 'vacaciones' => 'vacaciones', 'compensacion' => 'compensación', 'permiso' => 'permiso'];
-        if ($tipos->isNotEmpty()) {
-            return $txt[$tipos->first()];
-        }
-        foreach (['app_solicitudes_baja' => 'baja', 'app_solicitudes_vacaciones' => 'vacaciones', 'app_solicitudes_permiso' => 'permiso'] as $tabla => $label) {
-            if (DB::table($tabla)->where('solicitante_id', $pid)->whereIn('estado', Ausencias::ACTIVOS)
-                ->where('fecha_inicio', '<=', $f)->where('fecha_fin', '>=', $f)->exists()) {
-                return $label;
-            }
-        }
-
-        return null;
+        return (new AgendaAgentes([$pid], [$f]))->ausencia($pid, $f);
     }
 
     /**
      * ¿Puede el agente cubrir este turno? ['ok', 'error' (3.ª persona), 'self' (2.ª persona), 'motivo', 'cuadrante'].
+     *
+     * @param  AgendaAgentes|null  $datos  cuadrantes y ausencias ya leídos, al comprobar a varios agentes o turnos seguidos
      */
-    public function validar(string $fecha, string $turno, ?Policia $p): array
+    public function validar(string $fecha, string $turno, ?Policia $p, ?AgendaAgentes $datos = null): array
     {
         $no = fn (string $motivo, string $self) => ['ok' => false, 'motivo' => $motivo, 'error' => ($p ? 'Nº '.self::num($p).' no puede cubrir este turno extra: ' : '').$motivo.'.', 'self' => $self];
         if (! $p || $p->eliminado || ! $p->activo) {
@@ -245,36 +235,40 @@ class TurnoExtraService
         if (! in_array($n, ['dia', 'noche', 'extra'], true) || ($n === 'extra' && ! preg_match('/^extra@\d{2}:\d{2}-\d{2}:\d{2}$/', $turno))) {
             return $no('Turno no válido', 'No puedes apuntarte: el turno extra no es válido.');
         }
-        $tiene = collect(Jornada::turnosTrabajo((int) $p->id, $fecha))->contains(fn ($t) => $n === 'extra' ? $t === $turno : CuadranteMensual::normalizar($t) === $n);
+        $pid = (int) $p->id;
+        $datos = $datos?->cubre($pid, $fecha) ? $datos : new AgendaAgentes([$pid], [$fecha]);
+        $tiene = collect($datos->turnosTrabajo($pid, $fecha))->contains(fn ($t) => $n === 'extra' ? $t === $turno : CuadranteMensual::normalizar($t) === $n);
         if ($tiene) {
             return $no('El '.Fechas::corta($fecha).' ya tiene '.CuadranteMensual::labelTurno($turno).' en el cuadrante',
                 'No puedes apuntarte a este turno extra: el '.Fechas::corta($fecha).' ya tienes '.CuadranteMensual::labelTurno($turno).' en el cuadrante.');
         }
-        if ($aus = $this->ausenciaEseDia((int) $p->id, $fecha)) {
+        if ($aus = $datos->ausencia($pid, $fecha)) {
             return $no('El '.Fechas::corta($fecha)." está de {$aus}", 'No puedes apuntarte a este turno extra: el '.Fechas::corta($fecha)." estás de {$aus}.");
         }
         try {
-            Jornada::assertAlAnadir($p, $fecha, $turno, 'el turno extra');
+            Jornada::assertAlAnadir($p, $fecha, $turno, 'el turno extra', $datos);
         } catch (ErrorNegocio $e) {
             $m = rtrim(preg_replace('/^Nº [^:]+:\s*/u', '', $e->getMessage()), '.');
 
             return $no($m, "No puedes apuntarte a este turno extra: {$m}.");
         }
-        $cuad = DB::table('app_cuadrantes')->where('policia_id', $p->id)->where('fecha_inicio', '<=', $fecha)->where('fecha_fin', '>=', $fecha)->orderBy('id')->value('id');
+        $cuad = $datos->cuadrante($pid, $fecha);
         if (! $cuad) {
             return $no('Sin cuadrante vigente el '.Fechas::corta($fecha), 'No puedes apuntarte: no tienes cuadrante vigente el '.Fechas::corta($fecha).'.');
         }
 
-        return ['ok' => true, 'cuadrante' => (int) $cuad];
+        return ['ok' => true, 'cuadrante' => $cuad];
     }
 
     /** Inscritos ordenados: elegibles por prioridad y después los no elegibles. */
     public function candidatos(array $g, ?array $stats = null): Collection
     {
         $stats ??= Prioridad::stats((int) substr($g['fecha'], 0, 4));
-        $lista = $this->inscritos($g)->filter(fn ($i) => (bool) $i->policia->activo && strtolower((string) $i->policia->username) !== 'admin')
-            ->map(function ($i) use ($g, $stats) {
-                $val = $this->validar($g['fecha'], $g['turno'], $i->policia);
+        $apuntados = $this->inscritos($g)->filter(fn ($i) => (bool) $i->policia->activo && strtolower((string) $i->policia->username) !== 'admin');
+        $datos = new AgendaAgentes($apuntados->map(fn ($i) => (int) $i->policia->id)->all(), [$g['fecha']]);
+        $lista = $apuntados
+            ->map(function ($i) use ($g, $stats, $datos) {
+                $val = $this->validar($g['fecha'], $g['turno'], $i->policia, $datos);
 
                 return (object) ['policia' => $i->policia, 'inscritoEn' => $i->inscritoEn, 'ok' => $val['ok'], 'motivo' => $val['ok'] ? null : $val['motivo'],
                     'stats' => $stats[(int) $i->policia->id] ?? Prioridad::vacio()];
