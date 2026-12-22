@@ -66,12 +66,8 @@ class CuadranteRepository
             ->values()
             ->all();
 
-        $ultima = $this->lote !== null ? null : DB::table('app_cuadrante_dias')
-            ->whereBetween('fecha', [$mesInicio, $mesFin])
-            ->max('actualizado_en');
-
         $vista = CuadranteMensual::build($year, $month, $hoy, $dias, $ausencias, $caps, $this->ordenMiembros());
-        $vista['ultimaActualizacion'] = $ultima;
+        $vista['ultimaActualizacion'] = $dias ? max(array_column($dias, 'actualizado_en')) : null;
         $this->marcarTutorYAjustes($vista, $mesInicio, $mesFin, $publica);
         $this->marcarServiciosExtra($vista, $mesInicio, $mesFin);
         $this->marcarDotacion($vista, $dias, $ausencias, $mesInicio, $mesFin);
@@ -99,6 +95,7 @@ class CuadranteRepository
                 'd.turno',
                 'd.hora_inicio',
                 'd.hora_fin',
+                'd.actualizado_en',
                 'p.activo',
             ])
             ->orderBy('d.fecha')

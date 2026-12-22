@@ -28,8 +28,9 @@ class CuadranteController extends Controller
     private function mesInicial(string $hoy, ?int $pid = null): array
     {
         $ini = substr($hoy, 0, 7).'-01';
-        $q = fn () => DB::table('app_cuadrante_dias as d')->join('app_cuadrantes as c', 'c.id', '=', 'd.cuadrante_id')
-            ->when($pid, fn ($q) => $q->where('c.policia_id', $pid));
+        // Sin agente no hace falta unir con app_cuadrantes: MySQL saca la fecha directamente del índice.
+        $q = fn () => DB::table('app_cuadrante_dias as d')
+            ->when($pid, fn ($q) => $q->join('app_cuadrantes as c', 'c.id', '=', 'd.cuadrante_id')->where('c.policia_id', $pid));
         $fecha = $q()->where('d.fecha', '>=', $ini)->min('d.fecha') ?? $q()->max('d.fecha');
         $ym = $fecha ? substr((string) $fecha, 0, 7) : substr($hoy, 0, 7);
 
@@ -41,12 +42,7 @@ class CuadranteController extends Controller
         $hoy = now(config('cuadrante.timezone'))->toDateString();
         $user = $request->user();
         $soloMio = $request->query('mine') === '1';
-        [$year, $month] = $this->mesInicial($hoy, $soloMio ? (int) $user->id : null);
-
-        $mes = (string) $request->query('mes', '');
-        if (preg_match('/^(\d{4})-(\d{2})$/', $mes, $m) && (int) $m[2] >= 1 && (int) $m[2] <= 12) {
-            [$year, $month] = [(int) $m[1], (int) $m[2]];
-        }
+        [$year, $month] = $this->mesPedido($request, $hoy, $soloMio ? (int) $user->id : null);
 
         $vista = $repo->vistaMensual($year, $month, $hoy);
 
@@ -59,11 +55,9 @@ class CuadranteController extends Controller
 
         if ($soloMio) {
             $fila = collect($vista['filas'])->firstWhere('policiaId', (int) $user->id);
-            // Complemento «Google Calendar»: se renueva la copia si tiene más de media hora y salen sus eventos del mes.
+            // Complemento «Mis calendarios»: salen los eventos de la copia; si tiene más de media hora, la página ya
+            // abierta pide renovarla (calendarios.renovar).
             $google = CalendarioExternoService::activo();
-            if ($google) {
-                app(CalendarioExternoService::class)->actualizarSiToca((int) $user->id);
-            }
 
             return view('cuadrante.mio', $datos + [
                 'complementoGoogle' => $google,
@@ -116,13 +110,12 @@ class CuadranteController extends Controller
     /** Mes de «?mes=AAAA-MM» o, si no viene o no vale, el que se abre por defecto. */
     private function mesPedido(Request $request, string $hoy, ?int $pid = null): array
     {
-        [$year, $month] = $this->mesInicial($hoy, $pid);
         $mes = (string) $request->input('mes', '');
         if (preg_match('/^(\d{4})-(\d{2})$/', $mes, $m) && (int) $m[2] >= 1 && (int) $m[2] <= 12) {
-            [$year, $month] = [(int) $m[1], (int) $m[2]];
+            return [(int) $m[1], (int) $m[2]];
         }
 
-        return [$year, $month];
+        return $this->mesInicial($hoy, $pid);
     }
 
     // ------------------------------------------------------------------ link para compartir «Mi cuadrante»

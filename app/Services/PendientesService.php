@@ -43,7 +43,8 @@ class PendientesService
         $out = [];
         $cambios = app(CambioTurnoService::class);
         $reglas = app(Reglas::class);
-        foreach (DB::table(CambioTurnoService::TABLA)->whereIn('estado', ['pendiente_destinatario', 'pendiente_aprobaciones'])->orderBy('id')->get() as $s) {
+        $hay = $this->tablasConPendientes();
+        foreach ($hay[CambioTurnoService::TABLA] ? DB::table(CambioTurnoService::TABLA)->whereIn('estado', ['pendiente_destinatario', 'pendiente_aprobaciones'])->orderBy('id')->get() : [] as $s) {
             $item = null;
             if ($s->estado === 'pendiente_destinatario' && $cambios->puedeAceptar($s, $u)) {
                 $item = ['tipo' => 'cambios', 'titulo' => 'Cambio de turno por responder', 'detalle' => 'Nº '.($nums[$s->solicitante_id] ?? '?').' · '.Fechas::corta($s->fecha_solicitante), 'url' => route('cambios.show', $s->id), 'id' => (int) $s->id, 'acciones' => ['aceptar', 'rechazar']];
@@ -66,6 +67,9 @@ class PendientesService
             'bajas' => [BajaService::class, 'Baja por aprobar', 'fecha_inicio'], 'vacaciones' => [VacacionesService::class, 'Vacaciones por aprobar', 'fecha_inicio'],
             'permisos' => [PermisoService::class, 'Permiso por aprobar', 'fecha_inicio']];
         foreach ($aus as $ruta => [$cls, $titulo, $col]) {
+            if (! $hay[$cls::TABLA]) {
+                continue;
+            }
             $svc = app($cls);
             // También lo propio, si quien mira se lo puede aprobar (admin o responsable del cuadrante): está pendiente de él.
             foreach (DB::table($cls::TABLA)->where('estado', 'pendiente_aprobacion')->orderBy($col)->get() as $s) {
@@ -79,6 +83,9 @@ class PendientesService
             }
         }
         foreach (['prolongacion' => [ProlongacionService::class, 'Prolongación por aprobar'], 'turnos-especificos' => [TurnoEspecificoService::class, 'Turno específico por aprobar']] as $ruta => [$cls, $titulo]) {
+            if (! $hay[$cls::TABLA]) {
+                continue;
+            }
             $svc = app($cls);
             foreach (DB::table($cls::TABLA)->where('estado', 'pendiente_aprobacion')->orderBy('fecha')->get() as $s) {
                 if ($svc->puedeAprobar($s, $u)) {
@@ -114,6 +121,24 @@ class PendientesService
         }
 
         return $out;
+    }
+
+    /**
+     * Qué tablas de solicitudes tienen alguna pendiente, con una sola consulta: las demás no hace falta leerlas.
+     *
+     * @return array<string, bool>
+     */
+    private function tablasConPendientes(): array
+    {
+        $estados = [CambioTurnoService::TABLA => ['pendiente_destinatario', 'pendiente_aprobaciones']]
+            + array_fill_keys([ApService::TABLA, CompensacionService::TABLA, BajaService::TABLA, VacacionesService::TABLA,
+                PermisoService::TABLA, ProlongacionService::TABLA, TurnoEspecificoService::TABLA], ['pendiente_aprobacion']);
+        $consulta = DB::query();
+        foreach ($estados as $tabla => $pendientes) {
+            $consulta->selectSub(DB::table($tabla)->selectRaw('count(*)')->whereIn('estado', $pendientes), $tabla);
+        }
+
+        return array_map(fn ($n) => (int) $n > 0, (array) $consulta->first());
     }
 
     /**

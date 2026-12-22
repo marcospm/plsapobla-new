@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\CalendarioExternoService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -37,6 +38,14 @@ class CalendarioExternoController extends Controller
         $calendarios->actualizarSiToca((int) $request->user()->id, true);
 
         return $this->volver()->with('status', 'Calendarios actualizados.');
+    }
+
+    /** Lo pide «Mi cuadrante» ya abierto si la copia tiene más de media hora: así el agente no espera a Google ni a Apple. */
+    public function renovar(Request $request, CalendarioExternoService $calendarios): JsonResponse
+    {
+        abort_unless(CalendarioExternoService::activo(), 404);
+
+        return response()->json(['cambios' => $calendarios->actualizarSiToca((int) $request->user()->id)]);
     }
 
     /** Desconectar: borra la dirección y la copia de los eventos. */

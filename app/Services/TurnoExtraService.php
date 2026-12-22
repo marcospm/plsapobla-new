@@ -1492,17 +1492,15 @@ class TurnoExtraService
      * Turnos por debajo de la dotación mínima (menos de 3 policías), de hoy hasta el último día con cuadrante
      * (o $meses meses), con cuántas plazas faltan quitando las ya publicadas sin asignar.
      *
+     * @param  list<array<string, mixed>>|null  $vistas  las de vistasConCuadrante(), si ya se han leído
      * @return list<array{fecha:string, turno:string, disponibles:int, minimo:int, motivo:string, publicadas:int, faltan:int}>
      */
-    public function turnosConPocosAgentes(?int $meses = null): array
+    public function turnosConPocosAgentes(?int $meses = null, ?array $vistas = null): array
     {
         $ahora = new DateTimeImmutable('now', Fechas::tz());
-        $repo = app(CuadranteRepository::class);
         $hoy = Fechas::hoy();
-        $meses ??= $this->mesesConCuadrante($hoy);
         $out = [];
-        // Todos los meses con una sola lectura de la base (antes eran ~10 consultas por mes: lento con 24 meses).
-        foreach ($repo->vistasMensuales(substr($hoy, 0, 7), $meses, $hoy) as $vista) {
+        foreach ($vistas ?? $this->vistasConCuadrante($meses) as $vista) {
             foreach ($vista['columnas'] as $col) {
                 foreach ($col['dotacion']['partes'] ?? [] as $p) {
                     if ($col['fecha'] >= $hoy && Fechas::inicioTurno($col['fecha'], $p['turno']) > $ahora) {
@@ -1551,6 +1549,18 @@ class TurnoExtraService
             'texto' => $partes ? 'Faltan por: '.implode(' · ', $partes) : ''];
     }
 
+    /**
+     * Vista de cada mes desde el de hoy hasta el último con cuadrante (o $meses meses), con una sola lectura de la base.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function vistasConCuadrante(?int $meses = null): array
+    {
+        $hoy = Fechas::hoy();
+
+        return app(CuadranteRepository::class)->vistasMensuales(substr($hoy, 0, 7), $meses ?? $this->mesesConCuadrante($hoy), $hoy);
+    }
+
     /** Meses desde el de hoy hasta el último día con cuadrante generado (al menos 1, como mucho 24). */
     private function mesesConCuadrante(string $hoy): int
     {
@@ -1570,13 +1580,14 @@ class TurnoExtraService
      * ausencia en un turno que sigue con su mínimo no pide plazas; solo sale si ya tenía un turno extra publicado.
      * La fila desaparece cuando el turno ya tiene a su gente (con los extras asignados).
      *
+     * @param  list<array<string, mixed>>|null  $vistas  las de vistasConCuadrante(), si ya se han leído
      * @return list<array{valor:string, fecha:string, turno:string, mes:string, disponibles:int, minimo:int, bajo:bool,
      *     ausentes:list<string>, motivo:string, pendientes:int, publicadas:int, elementos:list<string>, limite:?string, vacanteId:?int}>
      */
-    public function turnosPorCubrir(): array
+    public function turnosPorCubrir(?array $vistas = null): array
     {
         $filas = [];
-        foreach ($this->turnosConPocosAgentes() as $t) {
+        foreach ($this->turnosConPocosAgentes(null, $vistas) as $t) {
             $filas[$t['fecha'].'|'.$t['turno']] = ['fecha' => $t['fecha'], 'turno' => $t['turno'], 'disponibles' => $t['disponibles'], 'minimo' => $t['minimo'],
                 'bajo' => true, 'ausentes' => [], 'motivo' => $t['motivo'], 'pendientes' => $t['faltan'], 'publicadas' => $t['publicadas'],
                 'elementos' => $t['faltan'] > 0 ? ["dot|{$t['fecha']}|{$t['turno']}"] : []];

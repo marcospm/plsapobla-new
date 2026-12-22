@@ -19,6 +19,13 @@ class PanelInicioService
     /** Por qué un agente programado no cuenta en la dotación. */
     public const MOTIVOS = ['ap' => 'AP', 'vacaciones' => 'vacaciones', 'baja' => 'baja', 'compensacion' => 'compensación', 'permiso' => 'permiso', 'tutor' => 'policía tutor'];
 
+    /**
+     * Meses que han leído las alertas, por «AAAA-MM»: la dotación los aprovecha en lugar de volver a la base.
+     *
+     * @var array<string, array<string, mixed>>
+     */
+    private array $vistasLeidas = [];
+
     public function __construct(private CuadranteRepository $cuadrante, private TurnoExtraService $turnosExtra, private Reglas $reglas) {}
 
     /** Ve el panel quien ajusta el cuadrante o revisa la dotación para publicar turnos extra. */
@@ -55,7 +62,7 @@ class PanelInicioService
         $columnas = [];
         $numeros = [];
         foreach (array_unique([substr($desde, 0, 7), substr($fin, 0, 7)]) as $ym) {
-            $vista = $this->cuadrante->vistaMensual((int) substr($ym, 0, 4), (int) substr($ym, 5, 2), $hoy);
+            $vista = $this->vistasLeidas[$ym] ?? $this->cuadrante->vistaMensual((int) substr($ym, 0, 4), (int) substr($ym, 5, 2), $hoy);
             foreach ($vista['filas'] as $fila) {
                 $numeros[(int) $fila['policiaId']] = $fila['numeroInterno'] ?? '';
             }
@@ -147,7 +154,9 @@ class PanelInicioService
         $puedeRepartir = $this->turnosExtra->puedeAsignar($u);
         $repartir = $puedeRepartir ? (int) collect(app(RepartoExtraService::class)->meses())->sum('repartibles') : 0;
         if ($this->turnosExtra->puedeEnlaceDotacion($u)) {
-            $cubrir = collect($this->turnosExtra->turnosPorCubrir());
+            $vistas = $this->turnosExtra->vistasConCuadrante();
+            $this->vistasLeidas = array_column($vistas, null, 'mes');
+            $cubrir = collect($this->turnosExtra->turnosPorCubrir($vistas));
             $porPublicar = $cubrir->where('pendientes', '>', 0)->count();
             $convocados = $cubrir->filter(fn ($t) => $t['pendientes'] === 0 && $t['publicadas'] > 0)->count();
             // Lo mismo que la primera casilla de Gestión de turnos extra: para cuadrar con las ausencias.

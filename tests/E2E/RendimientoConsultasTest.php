@@ -1,0 +1,103 @@
+<?php
+
+namespace Tests\E2E;
+
+use App\Models\Policia;
+use App\Services\PanelInicioService;
+use App\Services\PendientesService;
+use App\Support\CuadranteRepository;
+use App\Support\Fechas;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Menos consultas en Inicio y en el cuadrante sin cambiar lo que se ve, y la página temporal que mide los tiempos con
+ * la base de datos (solo admin).
+ */
+class RendimientoConsultasTest extends E2ETestCase
+{
+    protected function preparar(): void
+    {
+        $this->ok(1, '/cuadrantes/generar', ['grupo' => 1, 'desde' => $this->dia(40), 'hasta' => $this->dia(120), 'fase' => 0]);
+    }
+
+    /** @return list<string> consultas que hace $accion */
+    private function consultas(callable $accion): array
+    {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $accion();
+        DB::disableQueryLog();
+
+        return array_column(DB::getQueryLog(), 'query');
+    }
+
+    public function test_sin_mes_se_abre_el_primero_con_cuadrante_y_con_mes_el_pedido(): void
+    {
+        $primero = $this->mes(40);
+        $this->assertSame($primero, $this->puedeVer(1, '/cuadrante')->viewData('vista')['mes']);
+        $this->assertSame($primero, $this->puedeVer(3, '/cuadrante?mine=1')->viewData('vista')['mes']);
+        // Un agente sin cuadrante propio se queda en el mes de hoy.
+        $this->assertSame($this->mes(0), $this->puedeVer(7, '/cuadrante?mine=1')->viewData('vista')['mes']);
+
+        $this->assertSame('2027-03', $this->puedeVer(1, '/cuadrante?mes=2027-03')->viewData('vista')['mes']);
+        $this->assertSame($primero, $this->puedeVer(1, '/cuadrante?mes=2027-13')->viewData('vista')['mes'], 'Un mes que no existe no vale');
+
+        $this->como(1);
+        $conMes = $this->consultas(fn () => $this->get('/cuadrante?mes=2027-03')->assertOk());
+        $this->assertSame([], array_values(array_filter($conMes, fn (string $q) => str_contains($q, 'min(`d`.`fecha`)'))), 'Con el mes pedido no se busca el inicial');
+    }
+
+    public function test_la_ultima_actualizacion_es_la_del_dia_cambiado_mas_tarde_en_el_mes(): void
+    {
+        $mes = $this->mes(70);
+        $dia = DB::table('app_cuadrante_dias')->where('fecha', 'like', $mes.'-%')->orderBy('id')->first();
+        DB::table('app_cuadrante_dias')->where('id', $dia->id)->update(['actualizado_en' => '2030-05-06 07:08:09']);
+
+        $repo = app(CuadranteRepository::class);
+        [$anio, $numero] = array_map('intval', explode('-', $mes));
+        $this->assertSame('2030-05-06 07:08:09', $repo->vistaMensual($anio, $numero, Fechas::hoy())['ultimaActualizacion']);
+        $this->assertNull($repo->vistaMensual(2020, 1, Fechas::hoy())['ultimaActualizacion'], 'Un mes sin cuadrante no la tiene');
+    }
+
+    public function test_la_dotacion_de_inicio_es_la_misma_aprovechando_los_meses_de_las_alertas(): void
+    {
+        $sola = app(PanelInicioService::class)->dotacion();
+
+        $panel = app(PanelInicioService::class);
+        $panel->alertas(Policia::findOrFail(1));
+        $consultas = $this->consultas(function () use ($panel, &$aprovechada): void {
+            $aprovechada = $panel->dotacion();
+        });
+
+        $this->assertNotEmpty(array_filter(array_column($sola, 'turnos')));
+        $this->assertSame($sola, $aprovechada);
+        $this->assertSame([], array_values(array_filter($consultas, fn (string $q) => str_contains($q, 'inner join `policias`'))), 'No se vuelven a leer los días');
+    }
+
+    public function test_los_pendientes_salen_igual_y_no_se_leen_las_tablas_vacias(): void
+    {
+        $admin = Policia::findOrFail(1);
+        $servicio = app(PendientesService::class);
+        $this->assertSame([], $servicio->items($admin));
+
+        DB::table('app_solicitudes_ap')->insert(['solicitante_id' => 3, 'fecha' => $this->dia(45), 'turno' => 'dia', 'estado' => 'pendiente_aprobacion']);
+        $consultas = $this->consultas(function () use ($servicio, $admin, &$items): void {
+            $items = $servicio->items($admin);
+        });
+
+        $this->assertSame(['ap'], array_column($items, 'tipo'));
+        $leidas = fn (string $tabla) => count(array_filter($consultas, fn (string $q) => str_starts_with($q, "select * from `{$tabla}`")));
+        $this->assertSame(1, $leidas('app_solicitudes_ap'));
+        $this->assertSame(0, $leidas('app_solicitudes_vacaciones'));
+    }
+
+    public function test_el_diagnostico_de_la_base_solo_lo_abre_el_admin_y_no_ensena_datos_de_conexion(): void
+    {
+        $this->noPuedeVer(3, '/diagnostico-base');
+        $this->noPuedeVer(2, '/diagnostico-base');
+
+        $this->puedeVer(1, '/diagnostico-base')->assertSee('Conectar, intento 3')->assertSee('Montar el cuadrante de este mes')
+            ->assertSee('¿Venía abierta de una visita anterior?')->assertDontSee('<strong>Error</strong>', false)
+            ->assertDontSee((string) config('database.connections.mysql.host'))->assertDontSee('plsapobla_pruebas');
+    }
+}

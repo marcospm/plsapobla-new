@@ -52,7 +52,7 @@
     <p>Si voleu, toqueu <strong>Más ▾</strong> → <strong>Mis calendarios</strong> per veure al vostre quadrant els esdeveniments del vostre Google Calendar o del calendari d'Apple. Només els veis vosaltres, i es canvien a Google o a l'iPhone.</p>
     <p><strong>Google Calendar:</strong> a l'ordinador, a calendar.google.com, roda ⚙️ → Configuració → el vostre calendari → Integra el calendari, i copiau l'<strong>adreça secreta en format iCal</strong> (acaba en <code>basic.ics</code>).</p>
     <p><strong>Calendari d'Apple:</strong> a l'iPhone, Calendari → Calendaris → la ⓘ del calendari → activau <strong>Calendari públic</strong> i copiau l'enllaç (comença per <code>webcal://</code>).</p>
-    <p>Aferrau l'enllaç a <strong>Enlace del calendario</strong> i toqueu <strong>Conectar</strong>. Els dies amb esdeveniments duen la marca <strong>C</strong>; en tocar el dia, surten a <strong>De tus calendarios</strong>. S'actualitzen tots sols cada mitja hora, o amb <strong>Actualizar ahora</strong>. Amb <strong>Desconectar</strong> deixen de sortir.</p>
+    <p>Aferrau l'enllaç a <strong>Enlace del calendario</strong> i toqueu <strong>Conectar</strong>. Els dies amb esdeveniments duen la marca <strong>C</strong>; en tocar el dia, surten a <strong>De tus calendarios</strong>. S'actualitzen tots sols cada mitja hora en obrir el quadrant (si hi ha canvis, surt un avís amb <strong>Verlos</strong>), o amb <strong>Actualizar ahora</strong>. Amb <strong>Desconectar</strong> deixen de sortir.</p>
     <p>No passeu l'enllaç a ningú: qui el tengui veu el vostre calendari.</p>
 </x-guia-paso>
 @endif

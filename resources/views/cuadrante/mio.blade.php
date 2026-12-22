@@ -87,6 +87,10 @@
         </div>
     </div>
 
+    @if (collect($calendariosGoogle)->contains('caducado', true))
+        <div class="alert alert-info no-print" id="mi-google-nuevos" role="status" hidden>Hay cambios en los eventos de tus calendarios. <a href="{{ request()->fullUrl() }}">Verlos</a></div>
+    @endif
+
     {{-- Complemento «Mis calendarios» (Google y Apple): sus eventos salen en el calendario, solo para ver. --}}
     @if ($complementoGoogle)
         <div class="card mb-4 no-print mi-compartir" id="mi-google" @unless ($abrirGoogle) hidden @endunless>
@@ -272,6 +276,20 @@
         btn.setAttribute('aria-expanded', panel.hidden ? 'false' : 'true');
         if (!panel.hidden) { panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
     });
+})();
+
+// Copia de los calendarios con más de media hora: se renueva con la página ya abierta y se avisa si hay cambios.
+(function () {
+    var aviso = document.getElementById('mi-google-nuevos');
+    if (!aviso || !window.fetch || !window.AbortController) return;
+    var corte = new AbortController(), cortar = function () { corte.abort(); };
+    // Al salir de la página se corta, para que una respuesta tardía no pise la sesión (p. ej. al cerrarla).
+    window.addEventListener('pagehide', cortar);
+    document.addEventListener('submit', cortar);
+    fetch(@json(route('calendarios.renovar')), { method: 'POST', credentials: 'same-origin', signal: corte.signal, headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': @json(csrf_token()) } })
+        .then(function (r) { return r.ok ? r.json() : {}; })
+        .then(function (d) { aviso.hidden = !d.cambios; })
+        .catch(function () {});
 })();
 
 // Al tocar un día se ve qué hay ese día y accesos directos con la fecha ya puesta.

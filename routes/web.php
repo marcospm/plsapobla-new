@@ -14,6 +14,7 @@ use App\Http\Controllers\CuadranteAdminController;
 use App\Http\Controllers\CuadranteController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DestinatariosAvisosController;
+use App\Http\Controllers\DiagnosticoBaseController;
 use App\Http\Controllers\EspecialidadController;
 use App\Http\Controllers\GuiaController;
 use App\Http\Controllers\HojaHorasExtraController;
@@ -96,6 +97,7 @@ Route::middleware('auth')->group(function () {
     Route::middleware('modulo:miCuadrante')->controller(CalendarioExternoController::class)->name('calendarios.')->group(function () {
         Route::post('/cuadrante/google', 'store')->middleware('throttle:10,1')->name('store');
         Route::post('/cuadrante/google/actualizar', 'actualizar')->middleware('throttle:10,1')->name('actualizar');
+        Route::post('/cuadrante/google/renovar', 'renovar')->middleware('throttle:10,1')->name('renovar');
         Route::post('/cuadrante/google/{id}/borrar', 'destroy')->whereNumber('id')->name('destroy');
     });
 
@@ -397,6 +399,8 @@ Route::middleware('auth')->group(function () {
         Route::match(['get', 'post'], '/configuraciones/pin', fn () => redirect()->route('configuraciones'))->middleware('pin.config')->name('configuraciones.pin');
         Route::get('/configuraciones', [ConfiguracionController::class, 'index'])->middleware('pin.config')->name('configuraciones');
         Route::get('/auditoria', [AuditoriaController::class, 'index'])->name('auditoria');
+        // TEMPORAL: tiempos con la base de datos, para saber por qué producción va lenta. Quitar cuando se resuelva.
+        Route::get('/diagnostico-base', DiagnosticoBaseController::class)->name('diagnostico-base');
         Route::get('/logs', [LogController::class, 'index'])->name('logs.index');
         Route::get('/logs/descargar', [LogController::class, 'descargar'])->name('logs.descargar');
         Route::post('/logs/vaciar', [LogController::class, 'vaciar'])->middleware('throttle:10,1')->name('logs.vaciar');

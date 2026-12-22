@@ -128,6 +128,38 @@ class MisCalendariosTest extends E2ETestCase
         $this->como(6)->get('/cuadrante?mine=1&google=1')->assertSee('No se puede leer ese calendario');
     }
 
+    public function test_mi_cuadrante_no_espera_al_calendario_y_la_copia_se_renueva_despues(): void
+    {
+        $nuevo = str_replace('Dentista', 'Oculista', $this->ics());
+        Http::fake([self::GOOGLE => Http::sequence()->push($this->ics(), 200)->push($nuevo, 200)->push($nuevo, 200)]);
+        $this->ok(6, '/cuadrante/google', ['calendario_url' => self::GOOGLE]);
+        $url = '/cuadrante?mine=1&mes='.$this->mes(4);
+        $caducar = fn () => DB::table(CalendarioExternoService::TABLA)->update(['leido_en' => now()->subMinutes(31)]);
+
+        // Con la copia reciente no se pide nada.
+        $this->puedeVer(6, $url)->assertDontSee('id="mi-google-nuevos"', false);
+        $this->como(6)->postJson('/cuadrante/google/renovar')->assertOk()->assertExactJson(['cambios' => false]);
+        Http::assertSentCount(1);
+
+        // Caducada: la página sale con la copia, sin llamar a Google, y lleva lo necesario para renovarla.
+        $caducar();
+        $this->puedeVer(6, $url)->assertSee('Dentista')->assertSee('id="mi-google-nuevos"', false);
+        Http::assertSentCount(1);
+
+        // Otro agente no renueva los de este.
+        $this->como(7)->postJson('/cuadrante/google/renovar')->assertExactJson(['cambios' => false]);
+        Http::assertSentCount(1);
+
+        $this->como(6)->postJson('/cuadrante/google/renovar')->assertOk()->assertExactJson(['cambios' => true]);
+        $this->puedeVer(6, $url)->assertSee('Oculista')->assertDontSee('Dentista');
+
+        $caducar();
+        $this->como(6)->postJson('/cuadrante/google/renovar')->assertExactJson(['cambios' => false]);
+
+        $this->guardarReglas(['complementos' => ['calendarioGoogle' => false]]);
+        $this->como(6)->postJson('/cuadrante/google/renovar')->assertNotFound();
+    }
+
     public function test_solo_lo_desconecta_su_dueno(): void
     {
         Http::fake([self::GOOGLE => Http::response($this->ics(), 200)]);

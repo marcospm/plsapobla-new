@@ -18,8 +18,8 @@ use Throwable;
  * Complemento «Mis calendarios» de «Mi cuadrante»: el agente pega la dirección iCal de su Google Calendar (la secreta)
  * o de un calendario público de Apple (iCloud), y sus eventos salen en su calendario mensual, como notas que no se
  * editan aquí. Se guarda la dirección cifrada y una
- * copia de los eventos (de dos meses atrás a un año vista), que se renueva al abrir «Mi cuadrante» si tiene más de
- * media hora o con «Actualizar ahora». Solo los ve el propio agente.
+ * copia de los eventos (de dos meses atrás a un año vista), que se renueva si tiene más de media hora al abrir «Mi
+ * cuadrante» (la página sale con la copia que haya y la pide después, sin esperar) o con «Actualizar ahora». Solo los ve el propio agente.
  */
 class CalendarioExternoService
 {
@@ -95,7 +95,8 @@ class CalendarioExternoService
     {
         try {
             $eventos = self::eventos($this->descargar(Crypt::decryptString((string) $calendario->url_cifrada)));
-            DB::table(self::TABLA)->where('id', $calendario->id)->update(['eventos' => json_encode($eventos, JSON_UNESCAPED_UNICODE),
+            $calendario->eventos = json_encode($eventos, JSON_UNESCAPED_UNICODE);
+            DB::table(self::TABLA)->where('id', $calendario->id)->update(['eventos' => $calendario->eventos,
                 'leido_en' => now(), 'error' => null, 'updated_at' => now()]);
 
             return true;
@@ -107,27 +108,41 @@ class CalendarioExternoService
         }
     }
 
-    /** Renueva los calendarios del agente cuya copia tiene más de media hora (o todos, con $todos). */
-    public function actualizarSiToca(int $policiaId, bool $todos = false): void
+    /**
+     * Renueva los calendarios del agente cuya copia tiene más de media hora (o todos, con $todos).
+     *
+     * @return bool si ha cambiado algún evento
+     */
+    public function actualizarSiToca(int $policiaId, bool $todos = false): bool
     {
         $limite = now()->subMinutes(self::MINUTOS_COPIA);
-        DB::table(self::TABLA)->where('policia_id', $policiaId)
+        $calendarios = DB::table(self::TABLA)->where('policia_id', $policiaId)
             ->when(! $todos, fn ($q) => $q->where(fn ($q) => $q->whereNull('leido_en')->orWhere('leido_en', '<', $limite)))
-            ->get()->each(fn (object $c) => $this->actualizar($c));
+            ->get();
+        $cambios = false;
+        foreach ($calendarios as $calendario) {
+            $antes = $calendario->eventos;
+            $this->actualizar($calendario);
+            $cambios = $cambios || $calendario->eventos !== $antes;
+        }
+
+        return $cambios;
     }
 
     /**
      * Calendarios del agente, para la pantalla de conectar (sin la dirección).
      *
-     * @return list<array{id:int, nombre:string, eventos:int, leido_en:?string, error:?string}>
+     * @return list<array{id:int, nombre:string, eventos:int, leido_en:?string, error:?string, caducado:bool}>
      */
     public static function delAgente(int $policiaId): array
     {
+        $limite = now()->subMinutes(self::MINUTOS_COPIA);
+
         return DB::table(self::TABLA)->where('policia_id', $policiaId)->orderBy('id')->get()
             ->map(fn (object $c) => ['id' => (int) $c->id, 'nombre' => (string) $c->nombre,
                 'eventos' => count(json_decode((string) $c->eventos, true) ?: []),
                 'leido_en' => $c->leido_en ? Carbon::parse($c->leido_en)->timezone(config('cuadrante.timezone'))->format('d/m/Y H:i') : null,
-                'error' => $c->error])->all();
+                'error' => $c->error, 'caducado' => ! $c->leido_en || Carbon::parse($c->leido_en)->lt($limite)])->all();
     }
 
     /**
