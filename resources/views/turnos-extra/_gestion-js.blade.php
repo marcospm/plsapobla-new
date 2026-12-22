@@ -96,7 +96,7 @@
     (function () {
         var form = document.getElementById('te-plazo'), seccion = document.getElementById('card-plazo');
         if (!form) { return; }
-        var titulo = document.getElementById('te-plazo-titulo'), guardar = document.getElementById('te-plazo-boton'), varios = document.getElementById('te-varios');
+        var titulo = document.getElementById('te-plazo-titulo'), guardar = document.getElementById('te-plazo-boton');
         var caja = seccion.querySelector('[data-te-meses]');
         function todas() { return lista(seccion, 'input.js-plazo'); }
         var m = caja ? meses(caja, 'js-plazo', function (total) {
@@ -104,10 +104,14 @@
         }) : { actualizar: function () {} };
         // Un plazo ya pasado cierra las inscripciones: para eso está «Cerrar ya», así que aquí no se admite.
         var plazo = elegirPlazo(form, function () { return marcadas(todas()); }, false, function (v) { guardar.disabled = !v; });
-        function ponerVarios(si) {
-            seccion.classList.toggle('tg-varios', si);
-            if (varios) { varios.setAttribute('aria-pressed', si ? 'true' : 'false'); varios.textContent = si ? 'Dejar de seleccionar' : 'Seleccionar varios'; }
+        // Con alguno marcado sale la barra para todos ellos y se esconden los botones de plazo de cada fila.
+        function ponerVarios(si) { seccion.classList.toggle('tg-varios', si); }
+        function alMarcar() {
+            form.hidden = true;
+            todas().forEach(function (c) { if (!caja || !caja.contains(c)) { c.checked = false; } }); // los de plazo terminado van solo de uno en uno
+            ponerVarios(marcadas(todas()).length > 0);
         }
+        function soltarUno() { if (!seccion.classList.contains('tg-varios')) { todas().forEach(function (c) { c.checked = false; }); m.actualizar(); } }
         function soloUno(valor) { ponerVarios(false); todas().forEach(function (c) { c.checked = c.value === valor; }); m.actualizar(); }
         function abrir() {
             var sel = marcadas(todas());
@@ -119,12 +123,11 @@
         function cerrar() {
             var sel = marcadas(todas());
             confirmarDialogo((sel.length === 1 ? '¿Cerrar ya el plazo del ' + sel[0].getAttribute('data-texto') + '?' : '¿Cerrar ya el plazo de estos ' + sel.length + ' turnos?') + ' Nadie más podrá apuntarse y se podrá repartir.', { boton: 'Cerrar ya' }).then(function (si) {
-                if (!si) { return; }
+                if (!si) { soltarUno(); return; }
                 document.getElementById('te-plazo-cerrar').value = 'marcados';
                 form.submit();
             });
         }
-        if (varios) { varios.addEventListener('click', function () { form.hidden = true; todas().forEach(function (c) { c.checked = false; }); ponerVarios(!seccion.classList.contains('tg-varios')); m.actualizar(); }); }
         seccion.addEventListener('click', function (e) {
             var b = e.target.closest('button');
             if (!b) { return; }
@@ -134,13 +137,13 @@
             if (b.classList.contains('js-plazo-cerrar')) { form.hidden = true; cerrar(); }
             if (b.classList.contains('js-plazo-dia')) {
                 lista(caja, 'input.js-plazo').forEach(function (c) { if (c.getAttribute('data-grupo') === b.getAttribute('data-grupo')) { c.checked = true; } });
-                m.actualizar();
+                alMarcar(); m.actualizar();
             }
         });
-        seccion.addEventListener('change', function (e) { if (e.target.classList.contains('js-plazo') || e.target.classList.contains('js-todos')) { form.hidden = true; } });
-        document.getElementById('te-plazo-cancelar').addEventListener('click', function () { form.hidden = true; });
+        seccion.addEventListener('change', function (e) { if (e.target.classList.contains('js-plazo') || e.target.classList.contains('js-todos')) { alMarcar(); } });
+        document.getElementById('te-plazo-cancelar').addEventListener('click', function () { form.hidden = true; soltarUno(); });
         form.addEventListener('submit', function (e) { if (guardar.disabled) { e.preventDefault(); return; } guardar.disabled = true; guardar.textContent = 'Guardando…'; });
-        ponerVarios(marcadas(todas()).length > 1);
+        ponerVarios(caja !== null && marcadas(lista(caja, 'input.js-plazo')).length > 0);
         m.actualizar();
         if (!form.hidden) { abrir(); }
     })();

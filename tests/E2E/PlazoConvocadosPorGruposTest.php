@@ -129,6 +129,7 @@ class PlazoConvocadosPorGruposTest extends E2ETestCase
         $this->ok(1, '/turnos-extra/lote/plazo', ['plazo_turnos' => [$a, $b, $c], 'nuevo_plazo' => $this->dia(8).'T09:00']);
         $this->ok(1, '/turnos-extra/lote/plazo', ['plazo_turnos' => [$c], 'nuevo_plazo' => $this->dia(9).'T09:00']);
         $tarjeta = (string) str($this->puedeVer(1, '/turnos-extra')->getContent())->after('id="card-plazo"')->before('</form>');
+        $this->assertStringContainsString('class="js-todos"', $tarjeta, 'Se pueden marcar todos los del mes');
         $this->assertSame(3, substr_count($tarjeta, 'js-plazo-cerrar-uno'), 'Cada turno abierto se puede cerrar ya');
 
         // Un agente no puede; sin nada marcado, tampoco se hace nada.

@@ -59,6 +59,10 @@ class PantallaTurnosExtraTest extends E2ETestCase
         $this->assertStringNotContainsString('te-que-hacer', $html);
         $this->assertStringContainsString('data-te-paso="2" data-n="2"', $html, 'Dos turnos abiertos en el paso 2');
         $this->assertStringContainsString('Publicar un turno extra a mano', $html);
+        // El paso 1 dice cuántos policías faltan en total, además de en cuántos turnos.
+        $faltan = collect(app(TurnoExtraService::class)->turnosPorCubrir())->where('pendientes', '>', 0);
+        $this->assertGreaterThan(1, $faltan->count());
+        $this->assertStringContainsString('Faltan '.$faltan->sum('pendientes').' policías en '.$faltan->count().' turnos', $html);
     }
 
     /** Se entra por la portada; cada enlace, filtro o error abre su vista, y solo una. */

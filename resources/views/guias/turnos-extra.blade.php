@@ -155,7 +155,7 @@
     <p>A <strong>Gestión</strong> hi ha <strong>tres passos</strong>, i l'app marca per quin heu de començar:</p>
     <ol>
         <li><strong>Publicar turnos:</strong> triau el mes, marcau els torns (o <strong>Seleccionar todos los de…</strong> per marcar tot el mes) i toqueu <strong>Continuar</strong>. Triau el termini (<strong>3 días</strong>, <strong>1 semana</strong> u <strong>Otra fecha</strong>), comprovau el resum i publicau. La plantilla rep un sol avís.</li>
-        <li><strong>Turnos abiertos:</strong> veis qui s'hi ha apuntat. Amb <strong>Cambiar plazo</strong> posau un altre termini i amb <strong>Cerrar ya</strong> l'acabau en aquell moment, per repartir abans. Per fer-ho amb més d'un torn, toqueu <strong>Seleccionar varios</strong>.</li>
+        <li><strong>Turnos abiertos:</strong> veis qui s'hi ha apuntat. Amb <strong>Cambiar plazo</strong> posau un altre termini i amb <strong>Cerrar ya</strong> l'acabau en aquell moment, per repartir abans. Per fer-ho amb més d'un torn, marcau-los (o <strong>Seleccionar todos los de…</strong>) i usau els mateixos botons a la barra de davall.</li>
         <li><strong>Repartir:</strong> hi ha els agents per ordre, un per línia. El que li toca surt obert amb els seus torns per preferència: toqueu <strong>Asignar</strong> al que li voleu donar i la llista es torna a ordenar tota sola. Per veure els torns d'un altre agent, toqueu la seva línia. Si us equivocau, toqueu <strong>Deshacer</strong>. També hi surten els torns d'altres municipis amb el termini acabat.</li>
     </ol>
     <ul class="mb-0">

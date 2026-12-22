@@ -1,6 +1,6 @@
 {{--
     Paso 2, «Turnos abiertos»: los publicados que esperan apuntados, con quién se ha apuntado. Cada uno (o varios a la vez)
-    puede cambiar de plazo o cerrarse ya. Los que tienen el plazo terminado van aparte, por si hay que volver a abrirlos.
+    puede cambiar de plazo o cerrarse ya; la barra con los botones para varios sale al marcar el primero. Los que tienen el plazo terminado van aparte, por si hay que volver a abrirlos.
     Un solo formulario (te-plazo): los botones de una fila marcan solo ese turno.
 --}}
 @php
@@ -25,16 +25,13 @@
 
     @if ($enPlazo->isNotEmpty())
         <div data-te-meses>
-            <div class="tg-cab">
-                <div class="tg-botones" role="group" aria-label="Mes">
-                    @foreach ($mesesAbiertos as $ym => $filas)
-                        <button type="button" class="btn btn-volver" data-te-mes="{{ $ym }}" aria-pressed="{{ $ym === $mesAbierto ? 'true' : 'false' }}">{{ ucfirst($nombreMes($ym)) }} ({{ $filas->count() }})</button>
-                    @endforeach
-                </div>
-                @if ($enPlazo->whereNotNull('valor')->count() > 1)<button type="button" class="btn btn-volver" id="te-varios" aria-pressed="false">Seleccionar varios</button>@endif
+            <div class="tg-botones mb-2" role="group" aria-label="Mes">
+                @foreach ($mesesAbiertos as $ym => $filas)
+                    <button type="button" class="btn btn-volver" data-te-mes="{{ $ym }}" aria-pressed="{{ $ym === $mesAbierto ? 'true' : 'false' }}">{{ ucfirst($nombreMes($ym)) }} ({{ $filas->count() }})</button>
+                @endforeach
             </div>
             @if ($porDia->count() > 1)
-                <div class="tg-botones mb-2" data-te-solo-varios role="group" aria-label="Seleccionar por el día en que termina el plazo">
+                <div class="tg-botones mb-2" role="group" aria-label="Seleccionar por el día en que termina el plazo">
                     @foreach ($porDia as $dia => $delDia)
                         <button type="button" class="btn btn-sm btn-volver js-plazo-dia" data-grupo="{{ $dia }}">{{ $dia === 'sin' ? 'Los que no tienen plazo' : 'Los que terminan el '.$F::conDia($dia) }} ({{ $delDia->count() }})</button>
                     @endforeach
@@ -42,7 +39,7 @@
             @endif
             @foreach ($mesesAbiertos as $ym => $filas)
                 <div data-te-mes-lista="{{ $ym }}" data-nombre="{{ $nombreMes($ym) }}" @if ($ym !== $mesAbierto) hidden @endif>
-                    @if ($filas->whereNotNull('valor')->isNotEmpty())<label class="tg-todos" data-te-solo-varios><input type="checkbox" class="js-todos"> Seleccionar todos los de {{ $nombreMes($ym) }} ({{ $filas->whereNotNull('valor')->count() }})</label>@endif
+                    @if ($filas->whereNotNull('valor')->isNotEmpty())<label class="tg-todos"><input type="checkbox" class="js-todos"> Seleccionar todos los de {{ $nombreMes($ym) }} ({{ $filas->whereNotNull('valor')->count() }})</label>@endif
                     @foreach ($filas as $t)
                         @include('turnos-extra._abierto-fila', ['t' => $t, 'cerrado' => false])
                     @endforeach
