@@ -39,9 +39,9 @@ class TurnoExtraController extends Controller
     }
 
     /** Fila de listado común a los dos orígenes. */
-    private function itemLocal(array $g, int $yo): array
+    private function itemLocal(array $g, int $yo, ?Collection $insc = null): array
     {
-        $insc = $this->local->inscritos($g);
+        $insc ??= $this->local->inscritos($g);
 
         return [
             'ref' => "local-{$g['rep']}", 'origen' => 'local', 'turno' => $g['turno'], 'municipio' => 'Sa Pobla', 'fecha' => $g['fecha'], 'fechaFin' => $g['fecha'],
@@ -554,29 +554,39 @@ class TurnoExtraController extends Controller
         return redirect()->route('turnos-extra.show', $ref)->with('status', 'Turno extra publicado. Se ha avisado a la plantilla.');
     }
 
+    /**
+     * Ficha de un turno extra: solo lee lo que enseña. A los apuntados ya se les comprobó al apuntarse; se vuelve a
+     * mirar (puede haber cambiado su cuadrante) únicamente cuando quien la abre puede asignar la plaza en ese momento.
+     */
     public function show(Request $request, string $ref)
     {
         [$origen, $id] = self::ref($ref);
         $u = $request->user();
         $base = ['ref' => $ref, 'puedeAsignar' => $this->local->puedeAsignar($u), 'puedeApuntarOtros' => TurnoExtraService::puedeApuntarOtros($u), 'puedeEditar' => $origen === 'local' ? $this->local->puedeEliminar($u) : $this->mun->puedeCrear($u),
-            'agentes' => Policia::query()->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))->where(fn ($q) => $q->whereNull('activo')->orWhere('activo', true))
+            // Para «Apuntar a un agente» y «Asignar por urgencia».
+            'agentes' => ! $this->local->puedeAsignar($u) && ! TurnoExtraService::puedeApuntarOtros($u) ? collect() : Policia::query()->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))->where(fn ($q) => $q->whereNull('activo')->orWhere('activo', true))
                 ->whereRaw("lower(coalesce(username,'')) <> 'admin'")->get()->sortBy(fn ($p) => str_pad((string) $p->numero_interno, 10, '0', STR_PAD_LEFT))->values()];
 
         if ($origen === 'local') {
             $g = $this->local->grupo($id) ?? abort(404);
             $stats = Prioridad::stats((int) substr($g['fecha'], 0, 4));
             $empezado = Fechas::inicioTurno($g['fecha'], $g['turno']) <= new \DateTimeImmutable('now', Fechas::tz());
-            $otros = $base['puedeAsignar'] ? DB::table(TurnoExtraService::TABLA)->whereNotNull('policia_asignado_id')->where('fecha', '>=', Fechas::hoy())
+            $otros = $base['puedeAsignar'] && $g['asignadas']->isNotEmpty() ? DB::table(TurnoExtraService::TABLA)->whereNotNull('policia_asignado_id')->where('fecha', '>=', Fechas::hoy())
                 ->whereNotIn('id', $g['asignadas']->pluck('id'))->orderBy('fecha')->limit(60)->get() : collect();
 
             $plazoTerminado = RepartoExtraService::plazoTerminado($g);
-            $siguiente = $base['puedeAsignar'] && $plazoTerminado && $g['estado'] === 'abierto' && ! $empezado ? $this->reparto->estado(substr($g['fecha'], 0, 7))['siguiente'] : null;
+            $plazoAbierto = TurnoExtraService::plazoAbierto($g['limite']);
+            $seReparte = $base['puedeAsignar'] && $plazoTerminado && $g['estado'] === 'abierto' && ! $empezado;
+            $reparto = $seReparte ? $this->reparto->estado(substr($g['fecha'], 0, 7), $stats) : null;
+            $inscritos = $this->local->inscritos($g);
+            $item = $this->itemLocal($g, (int) $u->id, $inscritos);
+            $puedeApuntarse = $g['estado'] === 'abierto' && $plazoAbierto && ! $empezado && ! $item['yoInscrito'] && ! $item['yoAsignado'];
 
             return view('turnos-extra.show-local', $base + [
-                'plazoTerminado' => $plazoTerminado, 'repartoSiguiente' => $siguiente, 'mesReparto' => substr($g['fecha'], 0, 7),
-                'g' => $g, 'item' => $this->itemLocal($g, (int) $u->id), 'candidatos' => $this->local->candidatos($g, $stats), 'stats' => $stats,
-                'miValidacion' => $this->local->validar($g['fecha'], $g['turno'], $u), 'empezado' => $empezado,
-                'plazoAbierto' => TurnoExtraService::plazoAbierto($g['limite']), 'puedeCerrarPlazo' => $this->local->puedeEliminar($u), 'otrosAsignados' => $otros,
+                'plazoTerminado' => $plazoTerminado, 'repartoSiguiente' => $reparto['siguiente'] ?? null, 'mesReparto' => substr($g['fecha'], 0, 7),
+                'g' => $g, 'item' => $item, 'candidatos' => $this->local->candidatos($g, $stats, $inscritos, $seReparte, $reparto['datos'] ?? null), 'stats' => $stats,
+                'miValidacion' => $puedeApuntarse ? $this->local->validar($g['fecha'], $g['turno'], $u) : null, 'empezado' => $empezado,
+                'plazoAbierto' => $plazoAbierto, 'puedeCerrarPlazo' => $this->local->puedeEliminar($u), 'otrosAsignados' => $otros,
                 'puedeReanunciar' => $base['puedeAsignar'] && $this->local->sePuedeReanunciar($g), 'plazasLibres' => $g['sinLimite'] ? null : $g['pendientes']->count(),
                 'nums' => self::nums($g['asignadas']->pluck('policia_asignado_id')->merge($otros->pluck('policia_asignado_id'))->push($g['creadoPorId'])
                     ->merge($g['asignadas']->pluck('asignado_por_id'))->merge($g['asignadas']->map(fn ($v) => TurnoExtraService::fueraDeOrden($v)['tocabaId'] ?? null))->filter()),
@@ -586,13 +596,18 @@ class TurnoExtraController extends Controller
         $t = $this->mun->find($id) ?? abort(404);
         $insc = $this->mun->inscripciones($id);
         $stats = Prioridad::stats((int) substr($t->fecha_inicio, 0, 4));
+        $estado = TurnoMunicipalService::estado($t, $insc);
+        $mia = $insc->firstWhere('policia_id', $u->id);
+        $empezado = new \DateTimeImmutable(substr($t->fecha_inicio, 0, 10)." {$t->hora_inicio}", Fechas::tz()) <= new \DateTimeImmutable('now', Fechas::tz());
+        $plazoAbierto = TurnoExtraService::plazoAbierto($t->inscripcion_hasta);
+        $puedeApuntarse = $estado === 'abierto' && $plazoAbierto && ! $empezado && ! in_array($mia?->estado, ['inscrito', 'asignado', 'rechazado'], true);
 
         return view('turnos-extra.show-mun', $base + [
-            't' => $t, 'insc' => $insc, 'item' => $this->itemMun($t, $insc, (int) $u->id), 'candidatos' => $this->mun->candidatos($t, $insc, $stats), 'stats' => $stats,
-            'mia' => $insc->firstWhere('policia_id', $u->id), 'estado' => TurnoMunicipalService::estado($t, $insc),
-            'miBloqueo' => $this->mun->motivoNoPuedeApuntarse($t, $u),
-            'empezado' => new \DateTimeImmutable(substr($t->fecha_inicio, 0, 10)." {$t->hora_inicio}", Fechas::tz()) <= new \DateTimeImmutable('now', Fechas::tz()),
-            'plazoAbierto' => TurnoExtraService::plazoAbierto($t->inscripcion_hasta), 'puedeCerrarPlazo' => $this->mun->puedeCrear($u),
+            't' => $t, 'insc' => $insc, 'item' => $this->itemMun($t, $insc, (int) $u->id), 'candidatos' => $this->mun->candidatos($t, $insc, $stats, $base['puedeAsignar'] && $estado === 'abierto'), 'stats' => $stats,
+            'mia' => $mia, 'estado' => $estado,
+            'miBloqueo' => $puedeApuntarse ? $this->mun->motivoNoPuedeApuntarse($t, $u) : null,
+            'empezado' => $empezado,
+            'plazoAbierto' => $plazoAbierto, 'puedeCerrarPlazo' => $this->mun->puedeCrear($u),
             'puedeReanunciar' => $this->mun->puedeAsignar($u) && $this->mun->sePuedeReanunciar($t), 'plazasLibres' => $this->mun->plazasLibres($t),
             'nums' => self::nums($insc->pluck('policia_id')->push($t->creado_por_id)),
             'snapshot' => is_string($t->prioridad_snapshot) ? json_decode($t->prioridad_snapshot, true) : $t->prioridad_snapshot,

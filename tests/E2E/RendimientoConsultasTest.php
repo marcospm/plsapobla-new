@@ -113,7 +113,46 @@ class RendimientoConsultasTest extends E2ETestCase
         $conUno = $abrir();
         $apuntar([3, 4, 5, 6, 7]);
         $this->assertLessThanOrEqual($conUno, $abrir(), 'Con cinco apuntados, las mismas consultas que con uno');
-        $this->assertLessThan(60, $conUno);
+        $this->assertLessThan(30, $conUno);
+
+        // Quien no asigna solo ve quién está apuntado: ya se comprobó al apuntarse y no se vuelve a leer ningún cuadrante,
+        // aunque a uno de ellos le haya cambiado después.
+        DB::table('app_solicitudes_baja')->insert(['solicitante_id' => 5, 'fecha_inicio' => $f, 'fecha_fin' => $f, 'estado' => 'pendiente_aprobacion']);
+        $deCuadrante = fn (array $consultas) => array_values(array_filter($consultas, fn (string $q) => str_contains($q, 'app_cuadrante') || str_contains($q, 'app_solicitudes_baja')));
+        $this->como(4);
+        $consultas = $this->consultas(function () use ($id): void {
+            $this->get("/turnos-extra/local-{$id}")->assertOk()->assertSee('Nº 104')->assertDontSee('está de baja');
+        });
+        $this->assertSame([], $deCuadrante($consultas));
+        // Quien puede asignar ahora sí ve que ya no puede.
+        $this->puedeVer(1, "/turnos-extra/local-{$id}")->assertSee('está de baja');
+        // Con el plazo abierto nadie asigna todavía: tampoco se comprueba.
+        DB::table('app_vacantes')->where('id', $id)->update(['inscripcion_hasta' => gmdate('Y-m-d H:i:s', time() + 86400)]);
+        $this->como(4);
+        $this->assertSame([], $deCuadrante($this->consultas(fn () => $this->get("/turnos-extra/local-{$id}")->assertOk())));
+        $this->puedeVer(1, "/turnos-extra/local-{$id}")->assertDontSee('está de baja');
+        // Quien aún puede apuntarse sí se comprueba a sí mismo.
+        $apuntar([3]);
+        DB::table('app_solicitudes_baja')->where('solicitante_id', 5)->delete();
+        $this->como(4);
+        $this->assertNotSame([], $deCuadrante($this->consultas(fn () => $this->get("/turnos-extra/local-{$id}")->assertOk())));
+    }
+
+    public function test_la_ficha_de_otro_municipio_tampoco_comprueba_a_los_apuntados_si_no_se_asigna(): void
+    {
+        $f = $this->dia(90);
+        $this->ok(1, '/turnos-extra', ['municipio' => 'Muro', 'modalidad' => 'rango', 'fecha' => $f, 'fecha_fin' => $f, 'hora_inicio' => '10:00', 'hora_fin' => '14:00', 'plazas' => 1, 'motivo' => 'Fira']);
+        $id = (int) $this->ultimo('turnos_municipales')->id;
+        $this->puedeVer(1, "/turnos-extra/mun-{$id}")->assertSee('Nadie apuntado todavía');
+        foreach ([3, 4, 5] as $pid) {
+            DB::table('turnos_municipales_inscripciones')->insert(['turno_municipal_id' => $id, 'policia_id' => $pid, 'estado' => 'inscrito', 'inscrito_en' => now()]);
+        }
+        $this->como(3);
+        $consultas = $this->consultas(fn () => $this->get("/turnos-extra/mun-{$id}")->assertOk()->assertSee('Nº 104'));
+        $this->assertSame([], array_values(array_filter($consultas, fn (string $q) => str_contains($q, 'app_cuadrante'))));
+        $this->como(1);
+        $consultas = $this->consultas(fn () => $this->get("/turnos-extra/mun-{$id}")->assertOk());
+        $this->assertLessThanOrEqual(2, count(array_filter($consultas, fn (string $q) => str_contains($q, 'app_cuadrante_dias'))), 'Una vez para todos los apuntados y otra para saber si puede apuntarse quien mira');
     }
 
     public function test_leer_a_varios_agentes_a_la_vez_da_lo_mismo_que_uno_a_uno(): void

@@ -227,9 +227,11 @@ class RepartoExtraService
      * Estado del reparto de un mes: los agentes en el orden en que se les asigna, con sus turnos en el orden que
      * eligieron (el siguiente que le toca, los que se saltan con su motivo y los que esperan), y la próxima asignación.
      *
-     * @return array{mes: string, nombre: string, anio: int, repartibles: Collection, enPlazo: Collection, agentes: list<array>, siguiente: ?array, stats: array}
+     *
+     * @param  array<int, array<string, float>>|null  $stats  Prioridad::stats() de ese año, si ya se han leído
+     * @return array{mes: string, nombre: string, anio: int, repartibles: Collection, enPlazo: Collection, agentes: list<array>, siguiente: ?array, stats: array, datos: ?AgendaAgentes}
      */
-    public function estado(string $ym): array
+    public function estado(string $ym, ?array $stats = null): array
     {
         if (! preg_match('/^\d{4}-\d{2}$/', $ym)) {
             throw new ErrorNegocio('Mes no válido.');
@@ -238,13 +240,14 @@ class RepartoExtraService
         $grupos = $this->abiertas($ym);
         $repartibles = $grupos->filter(fn ($g) => self::plazoTerminado($g))->values();
         $enPlazo = $grupos->reject(fn ($g) => self::plazoTerminado($g))->values();
-        $stats = Prioridad::stats($anio);
+        $stats ??= Prioridad::stats($anio);
 
         // Quién está apuntado a qué (solo turnos que ya se pueden repartir).
         $porAgente = [];
         $policias = [];
+        $apuntados = $this->te->agentesApuntados($repartibles);
         foreach ($repartibles as $g) {
-            foreach ($this->te->inscritos($g) as $i) {
+            foreach ($this->te->inscritos($g, $apuntados) as $i) {
                 $p = $i->policia;
                 if (! $p->activo || strtolower((string) $p->username) === 'admin') {
                     continue;
@@ -317,7 +320,7 @@ class RepartoExtraService
         }
 
         return ['mes' => $ym, 'nombre' => self::nombreMes($ym), 'anio' => $anio, 'repartibles' => $repartibles, 'enPlazo' => $enPlazo,
-            'agentes' => $agentes, 'siguiente' => $siguiente, 'stats' => $stats];
+            'agentes' => $agentes, 'siguiente' => $siguiente, 'stats' => $stats, 'datos' => $datos];
     }
 
     /**

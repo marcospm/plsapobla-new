@@ -132,8 +132,12 @@ class TurnoExtraService
         ];
     }
 
-    /** Inscritos activos (únicos) de la convocatoria, con su fecha de inscripción. */
-    public function inscritos(array $g): Collection
+    /**
+     * Inscripción activa de cada agente en la convocatoria: su id y cuándo se apuntó.
+     *
+     * @return array<int, ?string>
+     */
+    private static function apuntados(array $g): array
     {
         $vistos = [];
         foreach ($g['pendientes'] as $v) {
@@ -144,12 +148,34 @@ class TurnoExtraService
                 }
             }
         }
-        if (! $vistos) {
-            return collect();
-        }
-        $ps = Policia::query()->whereIn('id', array_keys($vistos))->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))->get()->keyBy('id');
 
-        return collect($vistos)->filter(fn ($_, $pid) => $ps->has($pid))
+        return $vistos;
+    }
+
+    /**
+     * Agentes apuntados a alguna de estas convocatorias, leídos de una vez.
+     *
+     * @param  iterable<array>  $grupos
+     * @return Collection<int, Policia>
+     */
+    public function agentesApuntados(iterable $grupos): Collection
+    {
+        $ids = collect($grupos)->flatMap(fn ($g) => array_keys(self::apuntados($g)))->unique()->values();
+
+        return $ids->isEmpty() ? collect()
+            : Policia::query()->whereIn('id', $ids)->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))->get()->keyBy('id');
+    }
+
+    /**
+     * Inscritos activos (únicos) de la convocatoria, con su fecha de inscripción.
+     *
+     * @param  Collection<int, Policia>|null  $agentes  agentesApuntados(), si ya se han leído
+     */
+    public function inscritos(array $g, ?Collection $agentes = null): Collection
+    {
+        $ps = $agentes ?? $this->agentesApuntados([$g]);
+
+        return collect(self::apuntados($g))->filter(fn ($_, $pid) => $ps->has($pid))
             ->map(fn ($en, $pid) => (object) ['policia' => $ps[$pid], 'inscritoEn' => $en])->values();
     }
 
@@ -260,15 +286,21 @@ class TurnoExtraService
         return ['ok' => true, 'cuadrante' => $cuad];
     }
 
-    /** Inscritos ordenados: elegibles por prioridad y después los no elegibles. */
-    public function candidatos(array $g, ?array $stats = null): Collection
+    /**
+     * Inscritos ordenados: elegibles por prioridad y después los no elegibles.
+     *
+     * @param  Collection|null  $inscritos  inscritos(), si ya se han leído
+     * @param  bool  $comprobar  false: solo se enseña quién está apuntado (ya se comprobó al apuntarse); true si se va a asignar
+     * @param  AgendaAgentes|null  $datos  cuadrantes y ausencias ya leídos
+     */
+    public function candidatos(array $g, ?array $stats = null, ?Collection $inscritos = null, bool $comprobar = true, ?AgendaAgentes $datos = null): Collection
     {
         $stats ??= Prioridad::stats((int) substr($g['fecha'], 0, 4));
-        $apuntados = $this->inscritos($g)->filter(fn ($i) => (bool) $i->policia->activo && strtolower((string) $i->policia->username) !== 'admin');
-        $datos = new AgendaAgentes($apuntados->map(fn ($i) => (int) $i->policia->id)->all(), [$g['fecha']]);
+        $apuntados = ($inscritos ?? $this->inscritos($g))->filter(fn ($i) => (bool) $i->policia->activo && strtolower((string) $i->policia->username) !== 'admin');
+        $datos ??= new AgendaAgentes($apuntados->map(fn ($i) => (int) $i->policia->id)->all(), [$g['fecha']]);
         $lista = $apuntados
-            ->map(function ($i) use ($g, $stats, $datos) {
-                $val = $this->validar($g['fecha'], $g['turno'], $i->policia, $datos);
+            ->map(function ($i) use ($g, $stats, $comprobar, $datos) {
+                $val = $comprobar ? $this->validar($g['fecha'], $g['turno'], $i->policia, $datos) : ['ok' => true];
 
                 return (object) ['policia' => $i->policia, 'inscritoEn' => $i->inscritoEn, 'ok' => $val['ok'], 'motivo' => $val['ok'] ? null : $val['motivo'],
                     'stats' => $stats[(int) $i->policia->id] ?? Prioridad::vacio()];

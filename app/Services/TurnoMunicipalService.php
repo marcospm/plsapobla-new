@@ -84,7 +84,7 @@ class TurnoMunicipalService
         return null;
     }
 
-    private function assertJornada(object $t, Policia $p): void
+    private function assertJornada(object $t, Policia $p, ?AgendaAgentes $datos = null): void
     {
         $b = self::bloque($t);
         if (! $b) {
@@ -92,7 +92,7 @@ class TurnoMunicipalService
         }
         $f = substr($t->fecha_inicio, 0, 10);
         $fin = substr($t->fecha_fin, 0, 10);
-        $datos = new AgendaAgentes([(int) $p->id], [$f, $fin]);
+        $datos ??= new AgendaAgentes([(int) $p->id], [$f, $fin]);
         for ($i = 0; $f <= $fin && $i < 31; $i++) {
             Jornada::assertAlAnadir($p, $f, $b, 'el turno extra de otro municipio', $datos);
             $f = (new DateTimeImmutable($f))->modify('+1 day')->format('Y-m-d');
@@ -399,17 +399,26 @@ class TurnoMunicipalService
         }
     }
 
-    /** Candidatos (inscritos) con elegibilidad y orden de prioridad. */
-    public function candidatos(object $t, Collection $insc, ?array $stats = null): Collection
+    /**
+     * Candidatos (inscritos) con elegibilidad y orden de prioridad.
+     *
+     * @param  bool  $comprobar  false: solo se enseña quién está apuntado (ya se comprobó al apuntarse); true si se va a asignar
+     */
+    public function candidatos(object $t, Collection $insc, ?array $stats = null, bool $comprobar = true): Collection
     {
         $stats ??= Prioridad::stats((int) substr($t->fecha_inicio, 0, 4));
-        $lista = $insc->where('estado', 'inscrito')->map(function ($i) use ($t, $stats) {
-            $p = Policia::find($i->policia_id);
+        $inscritos = $insc->where('estado', 'inscrito');
+        $agentes = $inscritos->isEmpty() ? collect() : Policia::query()->whereIn('id', $inscritos->pluck('policia_id'))->get()->keyBy('id');
+        $datos = new AgendaAgentes($agentes->keys()->all(), [substr($t->fecha_inicio, 0, 10), substr($t->fecha_fin, 0, 10)]);
+        $lista = $inscritos->map(function ($i) use ($t, $stats, $comprobar, $agentes, $datos) {
+            $p = $agentes[$i->policia_id] ?? null;
             if (! $p || $p->eliminado || ! $p->activo) {
                 return null;
             }
             try {
-                $this->assertJornada($t, $p);
+                if ($comprobar) {
+                    $this->assertJornada($t, $p, $datos);
+                }
                 $ok = true;
                 $motivo = null;
             } catch (ErrorNegocio $e) {
