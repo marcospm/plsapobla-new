@@ -39,6 +39,8 @@ volumes:
 env:
   DB_CONNECTION: mysql
   DB_SSL: "true"
+  # Reutiliza la conexión con MySQL entre visitas. Para volver a abrir una en cada visita: "false".
+  DB_PERSISTENT: "true"
   UPLOADS_ROOT: /data/uploads
   CACHE_STORE: database
   MAIL_MAILER: sendmail

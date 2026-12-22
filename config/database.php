@@ -19,6 +19,10 @@ $mysqlOptions = function (): array {
         $options[$ca] ??= '';
         $options[$verify] = filter_var(env('DB_SSL_VERIFY', false), FILTER_VALIDATE_BOOL);
     }
+    // DB_PERSISTENT=true: la conexión sigue abierta entre visitas (en Wasmer, abrirla tarda a veces segundos).
+    if (filter_var(env('DB_PERSISTENT', false), FILTER_VALIDATE_BOOL)) {
+        $options[PDO::ATTR_PERSISTENT] = true;
+    }
 
     return $options;
 };

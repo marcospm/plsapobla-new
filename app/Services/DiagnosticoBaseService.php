@@ -40,7 +40,7 @@ class DiagnosticoBaseService
         $anotar('Red', 'Llegar al servidor de MySQL (sin cifrar ni identificarse)', $this->cronometrar($this->alcanzarServidor(...)));
 
         for ($i = 1; $i <= self::REPETICIONES; $i++) {
-            $anotar('Conexión nueva', "Conectar, intento {$i}", $this->cronometrar(fn () => $this->conexion(self::NORMAL)->getPdo()));
+            $anotar('Conexión nueva', "Conectar, intento {$i}", $this->cronometrar(fn () => $this->conexion(self::NORMAL, [PDO::ATTR_PERSISTENT => false])->getPdo()));
             $anotar('Conexión nueva', "Primera consulta, intento {$i}", $this->cronometrar(fn () => DB::connection(self::NORMAL)->select('select 1')));
         }
         for ($i = 1; $i <= self::REPETICIONES; $i++) {
@@ -52,6 +52,8 @@ class DiagnosticoBaseService
         $anotar('Conexión reutilizable', 'Conectar', $this->cronometrar(fn () => $this->conexion(self::REUTILIZABLE, [PDO::ATTR_PERSISTENT => true])->getPdo()));
         $anotar('Conexión reutilizable', '¿Venía abierta de una visita anterior?', $this->reutilizada());
 
+        $anotar('Servidor', 'La app reutiliza la conexión', (config('database.connections.'.config('database.default').'.options')[PDO::ATTR_PERSISTENT] ?? false) ? 'Sí' : 'No');
+        $anotar('Servidor', 'Conexiones abiertas / máximo', rescue(fn () => DB::selectOne("show global status like 'Threads_connected'")->Value.' / '.DB::scalar('select @@max_connections'), 'No disponible'));
         $anotar('Servidor', 'Proceso de PHP', (string) getmypid());
         $anotar('Servidor', 'Versión de la base', rescue(fn () => (string) DB::scalar('select version()'), 'No disponible'));
         DB::purge(self::NORMAL);

@@ -100,4 +100,23 @@ class RendimientoConsultasTest extends E2ETestCase
             ->assertSee('¿Venía abierta de una visita anterior?')->assertDontSee('<strong>Error</strong>', false)
             ->assertDontSee((string) config('database.connections.mysql.host'))->assertDontSee('plsapobla_pruebas');
     }
+
+    public function test_la_conexion_solo_se_reutiliza_si_se_pide(): void
+    {
+        $opciones = function (?string $valor): array {
+            unset($_SERVER['DB_PERSISTENT'], $_ENV['DB_PERSISTENT']);
+            if ($valor !== null) {
+                $_SERVER['DB_PERSISTENT'] = $valor;
+            }
+
+            return (require config_path('database.php'))['connections']['mysql']['options'];
+        };
+        try {
+            $this->assertArrayNotHasKey(\PDO::ATTR_PERSISTENT, $opciones(null));
+            $this->assertArrayNotHasKey(\PDO::ATTR_PERSISTENT, $opciones('false'));
+            $this->assertTrue($opciones('true')[\PDO::ATTR_PERSISTENT]);
+        } finally {
+            unset($_SERVER['DB_PERSISTENT']);
+        }
+    }
 }
