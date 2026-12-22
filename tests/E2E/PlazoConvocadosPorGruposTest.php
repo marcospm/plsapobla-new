@@ -45,10 +45,8 @@ class PlazoConvocadosPorGruposTest extends E2ETestCase
         $this->ok(1, '/turnos-extra/lote', ['turnos' => [$c], 'inscripcion_hasta' => $this->dia(6).'T12:00']);
 
         $lista = (string) str($this->puedeVer(1, '/turnos-extra')->getContent())->after('id="card-por-cubrir"')->before('<!-- fin turnos por cubrir -->');
-        $this->assertStringContainsString('name="plazo_grupo['.$this->dia(5).']"', $lista);
-        $this->assertStringContainsString('name="plazo_grupo['.$this->dia(6).']"', $lista);
-        $this->assertStringContainsString('Marcar estos 2', $lista);
-        $this->assertStringContainsString('Marcar este<', $lista);
+        $this->assertStringContainsString('Los que terminan el '.Fechas::conDia($this->dia(5)).' (2)', $lista);
+        $this->assertStringContainsString('Los que terminan el '.Fechas::conDia($this->dia(6)).' (1)', $lista);
         $this->assertStringContainsString('value="'.$a.'" data-mes="'.substr($a, 4, 7).'" data-grupo="'.$this->dia(5).'"', $lista);
         $this->assertStringContainsString('value="'.$c.'" data-mes="'.substr($c, 4, 7).'" data-grupo="'.$this->dia(6).'"', $lista);
     }
@@ -91,11 +89,6 @@ class PlazoConvocadosPorGruposTest extends E2ETestCase
     public function test_04_aplicar_en_una_fila_cambia_solo_ese_dia_y_acepta_una_fecha_pasada(): void
     {
         [$a, $b, $c] = self::$valores;
-        // Cada fila tiene su botón «Aplicar».
-        $tarjeta = (string) str($this->puedeVer(1, '/turnos-extra')->getContent())->after('id="card-plazo"')->before('</form>');
-        $this->assertStringContainsString('name="aplicar_grupo" value="'.$this->dia(11).'"', $tarjeta);
-        $this->assertStringContainsString('name="aplicar_grupo" value="'.$this->dia(12).'"', $tarjeta);
-
         // Sin plazo en su fila (ni para el resto), «Aplicar» no hace nada.
         $this->assertStringContainsString('Indica el nuevo plazo de ese grupo', $this->rechazado(1, '/turnos-extra/lote/plazo',
             ['plazo_turnos' => [$a, $b, $c], 'aplicar_grupo' => $this->dia(12), 'plazo_grupo' => [$this->dia(11) => $this->dia(20).'T09:00']]));
@@ -119,15 +112,14 @@ class PlazoConvocadosPorGruposTest extends E2ETestCase
         $this->assertSame($this->dia(11), $this->diaDelPlazo($a));
         $this->assertSame($this->dia(15), $this->diaDelPlazo($b));
 
-        // Vuelve al formulario con lo marcado y las fechas escritas, la tarjeta abierta y el motivo allí mismo.
+        // Vuelve al formulario con lo marcado y el motivo, en la vista de los turnos abiertos.
         $this->assertStringEndsWith('#card-plazo', (string) $r->headers->get('Location'));
         $this->assertSame([$a, $b], session()->getOldInput('plazo_turnos'));
         $html = $this->como(1)->get((string) $r->headers->get('Location'))->assertOk()->getContent();
-        $tarjeta = (string) str($html)->after('id="card-plazo"')->before('</form>');
-        $this->assertStringContainsString('después de que empiece', $tarjeta);
-        $this->assertStringContainsString('value="'.$tarde.'"', $tarjeta);
-        $this->assertMatchesRegularExpression('/<details class="card card-gestion te-plegable mb-4" id="card-por-cubrir"\s+open/', $html);
-        $this->assertStringContainsString('value="'.$a.'" data-mes="'.substr($a, 4, 7).'" data-grupo="'.$this->dia(11).'" aria-label', $html);
+        $this->assertStringContainsString('después de que empiece', $html);
+        $this->assertDoesNotMatchRegularExpression('/id="card-plazo"[^>]*hidden/', $html);
+        $this->assertMatchesRegularExpression('/id="te-inicio"[^>]*hidden/', $html);
+        $this->assertStringContainsString('value="'.$a.'" data-mes="'.substr($a, 4, 7).'" data-grupo="'.$this->dia(11).'"', $html);
         $this->assertMatchesRegularExpression('/value="'.preg_quote($a, '/').'"[^>]*checked/', $html);
     }
 
@@ -137,8 +129,7 @@ class PlazoConvocadosPorGruposTest extends E2ETestCase
         $this->ok(1, '/turnos-extra/lote/plazo', ['plazo_turnos' => [$a, $b, $c], 'nuevo_plazo' => $this->dia(8).'T09:00']);
         $this->ok(1, '/turnos-extra/lote/plazo', ['plazo_turnos' => [$c], 'nuevo_plazo' => $this->dia(9).'T09:00']);
         $tarjeta = (string) str($this->puedeVer(1, '/turnos-extra')->getContent())->after('id="card-plazo"')->before('</form>');
-        $this->assertStringContainsString('name="cerrar" value="'.$this->dia(8).'"', $tarjeta);
-        $this->assertStringContainsString('name="cerrar" value="marcados"', $tarjeta);
+        $this->assertSame(3, substr_count($tarjeta, 'js-plazo-cerrar-uno'), 'Cada turno abierto se puede cerrar ya');
 
         // Un agente no puede; sin nada marcado, tampoco se hace nada.
         $this->rechazado(4, '/turnos-extra/lote/plazo', ['plazo_turnos' => [$a], 'cerrar' => 'marcados']);
@@ -164,19 +155,17 @@ class PlazoConvocadosPorGruposTest extends E2ETestCase
         // Todos cerrados: se dice y ya no salen los botones.
         $this->assertStringContainsString('ya está cerrado', $this->rechazado(1, '/turnos-extra/lote/plazo', ['plazo_turnos' => [$a, $b, $c], 'cerrar' => 'marcados']));
         $tarjeta = (string) str($this->puedeVer(1, '/turnos-extra')->getContent())->after('id="card-plazo"')->before('</form>');
-        $this->assertStringNotContainsString('name="cerrar"', $tarjeta);
+        $this->assertStringNotContainsString('js-plazo-cerrar-uno', $tarjeta);
+        $this->assertStringContainsString('Con el plazo ya terminado (3)', $tarjeta);
     }
 
-    public function test_07_el_mismo_dia_con_horas_distintas_es_un_solo_grupo_y_no_ensena_la_hora(): void
+    public function test_07_el_mismo_dia_con_horas_distintas_es_un_solo_grupo_(): void
     {
         [$a, $b] = self::$valores;
         $this->ok(1, '/turnos-extra/lote/plazo', ['plazo_turnos' => [$a], 'nuevo_plazo' => $this->dia(7).'T09:15']);
         $this->ok(1, '/turnos-extra/lote/plazo', ['plazo_turnos' => [$b], 'nuevo_plazo' => $this->dia(7).'T20:45']);
         $tarjeta = (string) str($this->puedeVer(1, '/turnos-extra')->getContent())->after('id="card-plazo"')->before('</form>');
-        $this->assertSame(1, substr_count($tarjeta, 'name="plazo_grupo['.$this->dia(7).']"'));
-        $this->assertStringContainsString('Marcar estos 2', $tarjeta);
-        $this->assertStringNotContainsString('09:15', $tarjeta);
-        $this->assertStringNotContainsString('20:45', $tarjeta);
+        $this->assertSame(2, substr_count($tarjeta, 'data-grupo="'.$this->dia(7).'"'));
 
         $this->ok(1, '/turnos-extra/lote/plazo', ['plazo_turnos' => [$a, $b], 'cerrar' => $this->dia(7)]);
         $this->assertFalse($this->abierto($a));

@@ -30,7 +30,7 @@ class PantallaTurnosExtraTest extends E2ETestCase
         foreach (['class="te-que-hacer"', 'Tus próximos turnos extra', 'Turnos a los que te puedes apuntar', 'Tu orden de preferencia', '¿Cómo se reparten los turnos extra?', 'Todos los turnos convocados'] as $texto) {
             $this->assertStringContainsString($texto, $html);
         }
-        foreach (['class="te-pestanas"', 'te-panel-gestion', 'te-resumen', 'id="card-por-cubrir"', 'btn-gestion', 'id="te-agente"'] as $texto) {
+        foreach (['class="te-pestanas"', 'te-panel-gestion', 'tg-paso', 'id="card-por-cubrir"', 'btn-gestion', 'id="te-agente"'] as $texto) {
             $this->assertStringNotContainsString($texto, $html, "El agente no debía ver «{$texto}»");
         }
     }
@@ -43,7 +43,7 @@ class PantallaTurnosExtraTest extends E2ETestCase
         $this->assertMatchesRegularExpression('/id="te-panel-agente"[^>]*>/', $html);
         $this->assertDoesNotMatchRegularExpression('/id="te-panel-agente"[^>]*hidden/', $html, 'Empieza en «Mis turnos extra»');
         $this->assertMatchesRegularExpression('/id="te-panel-gestion"[^>]*hidden/', $html);
-        $this->assertStringContainsString('class="te-resumen"', $html);
+        $this->assertStringContainsString('class="tg-pasos"', $html);
         $this->assertSame(1, substr_count($html, 'Todos los turnos convocados'), 'La lista de todos va solo en «Gestión»');
 
         // Con filtros (o desde el aviso de dotación) se abre en «Gestión».
@@ -57,8 +57,59 @@ class PantallaTurnosExtraTest extends E2ETestCase
         $html = $this->puedeVer(1, '/turnos-extra')->getContent();
         $this->assertStringNotContainsString('class="te-pestanas"', $html);
         $this->assertStringNotContainsString('te-que-hacer', $html);
-        $this->assertMatchesRegularExpression('/<span class="te-resumen-num">2<\/span>\s*<span class="te-resumen-texto">convocado\(s\) sin asignar/u', $html);
+        $this->assertStringContainsString('data-te-paso="2" data-n="2"', $html, 'Dos turnos abiertos en el paso 2');
         $this->assertStringContainsString('Publicar un turno extra a mano', $html);
+    }
+
+    /** Se entra por la portada; cada enlace, filtro o error abre su vista, y solo una. */
+    public function test_03b_solo_se_ve_una_vista_de_la_gestion(): void
+    {
+        $visibles = function (string $html): array {
+            preg_match_all('/<section data-te-vista="(\w+)"[^>]*>/', $html, $m, PREG_SET_ORDER);
+            $this->assertCount(5, $m);
+
+            return collect($m)->reject(fn ($s) => str_contains($s[0], ' hidden'))->pluck(1)->values()->all();
+        };
+        $this->assertSame(['inicio'], $visibles($this->puedeVer(1, '/turnos-extra')->getContent()));
+        $this->assertSame(['consultar'], $visibles($this->puedeVer(1, '/turnos-extra?estado=abierto')->getContent()));
+        $this->assertSame(['mano'], $visibles($this->puedeVer(1, '/turnos-extra?crearFecha='.$this->dia(20))->getContent()));
+        foreach (['/turnos-extra/lote' => ['publicar', 'turnos'], '/turnos-extra/lote/plazo' => ['abiertos', 'plazo_turnos']] as $url => [$vista, $campo]) {
+            $r = $this->como(1)->post($url, [$campo => ['tur|2000-01-01|dia']]);
+            $this->assertSame([$vista], $visibles($this->como(1)->get((string) $r->headers->get('Location'))->assertOk()->getContent()));
+        }
+    }
+
+    /** El turno de otro municipio con el plazo terminado también cuenta como «por repartir» y sale en el reparto. */
+    public function test_03c_otro_municipio_con_el_plazo_terminado_sale_por_repartir(): void
+    {
+        $this->ok(1, '/turnos-extra', ['municipio' => 'Muro', 'modalidad' => 'rango', 'fecha' => $this->dia(30), 'fecha_fin' => $this->dia(30), 'hora_inicio' => '10:00', 'hora_fin' => '14:00',
+            'plazas' => 1, 'motivo' => 'Fira', 'inscripcion_hasta' => $this->plazo()]);
+        $t = $this->ultimo('turnos_municipales');
+        $this->assertStringContainsString('data-te-paso="3" data-n="0"', $this->puedeVer(1, '/turnos-extra')->getContent());
+        DB::table('turnos_municipales')->where('id', $t->id)->update(['inscripcion_hasta' => gmdate('Y-m-d H:i:s', time() - 60)]);
+        $this->assertStringContainsString('data-te-paso="3" data-n="1"', $this->puedeVer(1, '/turnos-extra')->getContent());
+        $this->puedeVer(1, '/turnos-extra/reparto')->assertSee('Turnos de otros municipios')->assertSee('Muro')->assertSee('Ningún apuntado puede hacerlo');
+        DB::table('turnos_municipales')->where('id', $t->id)->delete();
+    }
+
+    /** «Inscripción» separa los que siguen en plazo de los que ya lo tienen cerrado, y se suma a los demás filtros. */
+    public function test_03d_se_filtra_por_el_periodo_de_inscripcion(): void
+    {
+        $libres = DB::table(TurnoExtraService::TABLA)->whereNull('policia_asignado_id')->orderBy('fecha')->get(['fecha', 'turno', 'inscripcion_hasta']);
+        $cerrado = $libres->last();
+        $grupo = fn () => DB::table(TurnoExtraService::TABLA)->where('fecha', $cerrado->fecha)->where('turno', $cerrado->turno);
+        $rep = 'turnos-extra/local-'.$grupo()->min('id').'"';
+        $lista = fn (string $filtro) => (string) str($this->puedeVer(1, '/turnos-extra?'.$filtro)->getContent())->after('table-vacantes');
+        $this->assertStringContainsString($rep, $lista('plazo=abierto'));
+        $this->assertStringContainsString('No hay turnos en esta vista', $lista('plazo=cerrado'));
+
+        $grupo()->update(['inscripcion_hasta' => gmdate('Y-m-d H:i:s', time() - 60)]);
+        $this->assertStringNotContainsString($rep, $lista('plazo=abierto'));
+        foreach (['plazo=cerrado', 'plazo=cerrado&estado=abierto'] as $filtro) {
+            $this->assertStringContainsString($rep, $lista($filtro));
+        }
+        $this->assertStringNotContainsString('Apuntaos desde la app', $this->puedeVer(1, '/turnos-extra?plazo=cerrado')->getContent(), 'No se invita a apuntarse a un turno con el plazo cerrado');
+        $grupo()->update(['inscripcion_hasta' => $cerrado->inscripcion_hasta]);
     }
 
     public function test_04_texto_para_whatsapp_con_lo_que_deja_el_filtro(): void

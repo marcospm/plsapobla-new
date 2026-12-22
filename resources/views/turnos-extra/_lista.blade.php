@@ -8,7 +8,7 @@
     $CM = \App\Support\CuadranteMensual::class;
     $url = fn ($p) => route('turnos-extra.index', array_filter($q, fn ($v) => $v !== '' && $v !== 'all') + ['page' => $p]).'#te-lista';
 @endphp
-<details class="card te-plegable mb-4" id="te-lista" @if ($conFiltros) open @endif>
+<details class="card te-plegable mb-4" id="te-lista" @if ($conFiltros || $gestion) open @endif>
     <summary>
         <span>Todos los turnos convocados</span>
         <span class="text-muted te-plegable-meta">{{ $total }}{{ $total !== $todos ? " de {$todos}" : '' }} · Sa Pobla y otros municipios, del más reciente al más antiguo</span>
@@ -17,6 +17,8 @@
         <form method="GET" action="{{ route('turnos-extra.index') }}#te-lista" class="mb-3"><div class="balance-toolbar">
             <div class="balance-toolbar-field"><label class="form-label" for="te-estado">Estado</label>
                 <select class="form-control" id="te-estado" name="estado" onchange="this.form.submit()"><option value="all">Todos</option>@foreach ($badge as $k => [$l])<option value="{{ $k }}" @selected($q['estado'] === $k)>{{ $l }}</option>@endforeach</select></div>
+            <div class="balance-toolbar-field"><label class="form-label" for="te-plazo-filtro">Inscripción</label>
+                <select class="form-control" id="te-plazo-filtro" name="plazo" onchange="this.form.submit()"><option value="all">Todas</option>@foreach (['abierto' => 'En plazo', 'cerrado' => 'Plazo cerrado'] as $k => $l)<option value="{{ $k }}" @selected($q['plazo'] === $k)>{{ $l }}</option>@endforeach</select></div>
             <div class="balance-toolbar-field"><label class="form-label" for="te-desde">Desde</label><input class="form-control" type="date" id="te-desde" name="desde" value="{{ $q['desde'] }}" onchange="this.form.submit()"></div>
             <div class="balance-toolbar-field"><label class="form-label" for="te-hasta">Hasta</label><input class="form-control" type="date" id="te-hasta" name="hasta" value="{{ $q['hasta'] }}" onchange="this.form.submit()"></div>
             @if ($gestion)
@@ -33,7 +35,7 @@
             <details class="te-whatsapp mb-3" id="te-whatsapp">
                 <summary class="btn btn-sm btn-secondary">Generar texto para WhatsApp</summary>
                 <div style="margin-top:0.5rem">
-                    <p class="form-help" style="margin-top:0">Con los turnos del filtro: los abiertos, para que se apunten, y los que ya tienen agentes, con quién va a cada uno. Es un aviso más para el grupo del cuartel: las notificaciones de la app siguen igual. Puedes retocarlo antes de copiarlo.</p>
+                    <p class="form-help" style="margin-top:0">Con los turnos del filtro: los que siguen en plazo, para que se apunten, y los que ya tienen agentes, con quién va a cada uno. Es un aviso más para el grupo del cuartel: las notificaciones de la app siguen igual. Puedes retocarlo antes de copiarlo.</p>
                     <textarea class="form-control" id="te-whatsapp-texto" rows="{{ min(16, $total + 3) }}" aria-label="Texto para WhatsApp">{{ $textoWhatsapp }}</textarea>
                     <button type="button" class="btn btn-sm btn-primary" id="te-whatsapp-copiar" style="margin-top:0.5rem">Copiar texto</button>
                 </div>
@@ -66,6 +68,7 @@
                         <td data-label="Plazas">@if ($it['plazas'] === null){{ count($it['asignados']) }} asignado(s) · sin límite @else{{ count($it['asignados']) }}/{{ $it['plazas'] }}{{ $libres ? " · {$libres} libre(s)" : '' }}@endif</td>
                         <td data-label="Asignados">{{ collect($it['asignados'])->map(fn ($i) => $nums[$i] ?? $i)->implode(', ') ?: '—' }}</td>
                         <td data-label="Estado"><x-estado :valor="$it['estado']" />@if ($it['urgente']) <span class="badge badge-danger" title="Convocatoria urgente">Urgente</span>@endif
+                            @if ($it['estado'] === 'abierto' && ! \App\Services\TurnoExtraService::plazoAbierto($it['limite'])) <span class="badge badge-secondary">Plazo cerrado</span>@endif
                             @if ($gestion && ! empty($filtroAgente))
                                 @php $ag = (int) $filtroAgente->id; @endphp
                                 @if (($it['generadas'] ?? 0) > 0) <span class="badge badge-info" title="Turno publicado para cubrir una ausencia suya">Cubre su ausencia{{ $it['generadas'] > 1 ? " ({$it['generadas']})" : '' }}</span>@endif

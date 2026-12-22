@@ -49,7 +49,7 @@
             </div>
             <div class="app-modal-footer">
                 @if ($verPorCubrir && ($faltan->isNotEmpty() || collect($d['convocatorias'])->contains('abierta', true)))
-                    <a class="btn btn-secondary" href="{{ route('turnos-extra.index') }}#card-por-cubrir">Turnos por cubrir</a>
+                    <a class="btn btn-secondary" href="{{ route('turnos-extra.index') }}#card-por-cubrir">Publicar turnos</a>
                 @endif
                 <button type="button" class="btn btn-primary js-dotacion-info-cerrar">Cerrar</button>
             </div>

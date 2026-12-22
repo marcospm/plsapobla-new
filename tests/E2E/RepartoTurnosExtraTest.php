@@ -57,7 +57,7 @@ class RepartoTurnosExtraTest extends E2ETestCase
         $marcados = $porCubrir->map(fn ($t) => "dot|{$t['fecha']}|{$t['turno']}")->all();
 
         // El administrador ve la selección por meses.
-        $this->puedeVer(1, '/turnos-extra')->assertSee('Publicar los turnos marcados')->assertSee('Marcar todo ');
+        $this->puedeVer(1, '/turnos-extra')->assertSee('Publicar turnos')->assertSee('Seleccionar todos los de ');
 
         // Sin plazo no se publica; un agente no puede publicar.
         $this->rechazado(1, '/turnos-extra/lote', ['turnos' => $marcados]);
@@ -336,6 +336,43 @@ class RepartoTurnosExtraTest extends E2ETestCase
             $this->assertFalse(collect(TurnoExtraService::inscripciones($plazaDespues))->contains(fn ($i) => ($i['via'] ?? null) === 'fuera_orden'));
         }
         $this->assertTrue(DB::table('app_auditoria')->where('accion', 'turno_extra_fuera_orden')->where('objetivo_id', $caso['p']->id)->exists());
+    }
+
+    /** Quien reparte se asigna un turno a sí mismo y pulsa «Deshacer»: todo queda como antes (no es una renuncia). */
+    public function test_03d_deshacer_un_turno_que_se_ha_asignado_uno_mismo_lo_deja_apuntado(): void
+    {
+        $reparto = app(RepartoExtraService::class);
+        $mes = collect(self::$turnos)->map(fn ($t) => substr($t['fecha'], 0, 7))->unique()->first(fn ($ym) => $reparto->estado($ym)['siguiente'] !== null);
+        $this->assertNotNull($mes);
+        $sig = $reparto->estado($mes)['siguiente'];
+        $pid = (int) $sig['policia']->id;
+        $limite = $sig['g']['limite'];
+        $this->guardarReglas(['turnosExtra' => ['asignadoresIds' => [$pid]]]);
+        $this->app->forgetScopedInstances();
+        $grupo = fn () => $this->te()->grupoDe($sig['g']['fecha'], $sig['g']['turno']);
+        $asignar = function () use ($pid, $mes, $sig, $grupo): array {
+            $r = $this->como($pid)->post('/turnos-extra/reparto', ['mes' => $mes, 'vacante_id' => $grupo()['rep'], 'policia_id' => $pid]);
+            $r->assertSessionHasNoErrors();
+            $this->assertContains('trabajo:'.$sig['g']['turno'], $this->tiposDia($pid, $sig['g']['fecha']));
+
+            return $r->baseResponse->getSession()->get('deshacer');
+        };
+
+        $deshacer = $asignar();
+        $this->como($pid)->post($deshacer['url'], $deshacer['campos'])->assertSessionHasNoErrors();
+        $this->app->forgetScopedInstances();
+        $this->assertTrue($this->te()->estaInscrito($grupo(), $pid), 'Sigue apuntado');
+        $this->assertSame($limite, $grupo()['limite'], 'El plazo sigue terminado');
+        $this->assertSame($pid, (int) $reparto->estado($mes)['siguiente']['policia']->id, 'Le vuelve a tocar a él');
+
+        // Quitárselo desde la ficha sí es renunciar.
+        $campos = $asignar()['campos'];
+        unset($campos['deshacer'], $campos['volver_mes']);
+        $this->como($pid)->post("/turnos-extra/local-{$campos['vacante_id']}/desasignar", $campos)->assertSessionHasNoErrors();
+        $this->app->forgetScopedInstances();
+        $this->assertFalse($this->te()->estaInscrito($grupo(), $pid));
+        $this->guardarReglas(['turnosExtra' => ['asignadoresIds' => []]]);
+        $this->app->forgetScopedInstances();
     }
 
     public function test_04_la_prioridad_desempata_por_numero_antes_que_por_practicas(): void

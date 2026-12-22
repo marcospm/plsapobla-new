@@ -136,7 +136,8 @@ class GuiasAlDiaTest extends E2ETestCase
             '/cuadrantes/ajuste' => ['Ajustar días a mano', 'Permiso', 'Tipo de permiso'],
         ],
         'turnos-extra' => [
-            '/turnos-extra' => ['Gestión', 'policías faltan en turnos bajo mínimo', 'Ver por agente', 'Turnos por cubrir'],
+            '/turnos-extra' => ['Gestión', 'Publicar turnos', 'Seleccionar todos los de', 'Continuar', '3 días', '1 semana', 'Otra fecha', 'Turnos abiertos', 'Cambiar plazo', 'Cerrar ya', 'Seleccionar varios',
+                'Apuntar agente', 'Ver ficha', 'Consultar turnos', 'Inscripción', 'En plazo', 'Plazo cerrado', 'Publicar un turno a mano', 'Cuadrar con las ausencias', 'policías faltan en turnos bajo mínimo', 'Ver por agente'],
             '/turnos-extra?agente=6' => ['generados por sus ausencias', 'ausencias suyas por publicar', 'Todos los turnos convocados'],
         ],
         'turnos-especificos' => [
@@ -147,6 +148,10 @@ class GuiasAlDiaTest extends E2ETestCase
 
     public function test_los_botones_de_gestor_que_citan_las_guias_siguen_en_la_app(): void
     {
+        // Con dos turnos abiertos, para que salgan los botones de «Turnos abiertos» («Seleccionar varios» pide más de uno).
+        foreach ([45, 46] as $d) {
+            $this->ok(1, '/turnos-extra', ['modalidad' => 'turno12', 'fecha' => date('Y-m-d', strtotime("+{$d} days")), 'turno' => 'dia', 'plazas' => 1, 'motivo' => 'Refuerzo', 'inscripcion_hasta' => date('Y-m-d', strtotime('+10 days')).'T12:00']);
+        }
         foreach (self::PANTALLAS_GESTOR as $guia => $pantallas) {
             foreach ($pantallas as $url => $textos) {
                 $html = html_entity_decode(strip_tags($this->puedeVer(1, $url)->getContent()));

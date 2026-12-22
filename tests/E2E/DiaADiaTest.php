@@ -663,7 +663,7 @@ class DiaADiaTest extends E2ETestCase
             }
         }
         $this->assertNotNull($f, 'No se encontró un día adecuado');
-        $fila = '<td data-label="Fecha">'.Fechas::conDia($f).'</td>';
+        $fila = '<strong>'.Str::ucfirst(Fechas::conDia($f)).'</strong> <span class="turno-badge turno-dia">';
 
         // Con los 4 de servicio, el día no sale.
         $this->assertStringNotContainsString($fila, $this->cajaPocosAgentes(self::ADMIN));
@@ -678,7 +678,7 @@ class DiaADiaTest extends E2ETestCase
             $html = $this->puedeVer($quien, '/turnos-extra')->getContent();
             $caja = (string) Str::of($html)->after('id="card-por-cubrir"')->before('<!-- fin turnos por cubrir -->');
             $this->assertStringContainsString($fila, $caja, "Como {$quien}: falta el día en el aviso. Caja: ".mb_substr(strip_tags($caja), 0, 600));
-            $this->assertStringContainsString('<strong>2</strong> de 3', $caja);
+            $this->assertStringContainsString('Hay 2 de 3 policías', $caja);
             $this->assertStringContainsString($crear, $caja);
         }
         // El motivo viene con lo que se cubre y de quién.
@@ -706,7 +706,7 @@ class DiaADiaTest extends E2ETestCase
         $v = $this->ultimo('app_vacantes');
         $caja = $this->cajaPocosAgentes(self::ADMIN);
         $this->assertStringContainsString($fila, $caja);
-        $this->assertStringContainsString('Convocado, falta asignar', $caja);
+        $this->assertStringContainsString('Se pueden apuntar hasta el', $caja);
         // Desde la lista: su ficha y, a quien gestiona el cuadrante, ir directo a apuntar a un agente.
         $ficha = route('turnos-extra.show', "local-{$v->id}");
         $this->assertStringContainsString('href="'.$ficha.'">Ver ficha', $caja);

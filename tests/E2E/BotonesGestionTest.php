@@ -53,7 +53,7 @@ class BotonesGestionTest extends E2ETestCase
     {
         $this->puedeVer(1, '/prolongacion')->assertSee('class="btn btn-gestion"', false);
         $this->puedeVer(5, '/prolongacion')->assertDontSee('btn-gestion', false);
-        $this->puedeVer(1, '/turnos-extra')->assertSee('class="btn btn-gestion"', false)->assertSee('etiqueta-gestion', false);
+        $this->puedeVer(1, '/turnos-extra')->assertSee('etiqueta-gestion', false);
         $this->puedeVer(5, '/turnos-extra')->assertDontSee('btn-gestion', false);
         $this->puedeVer(1, '/bajas/nueva')->assertSee('etiqueta-gestion', false);
         $this->puedeVer(5, '/bajas/nueva')->assertDontSee('etiqueta-gestion', false);

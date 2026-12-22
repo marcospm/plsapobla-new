@@ -7,7 +7,7 @@ use App\Services\TurnoExtraService;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Un turno que estaba por debajo del mínimo por bajas se publica desde «Turnos por cubrir» como turno de dotación
+ * Un turno que estaba por debajo del mínimo por bajas se publica desde «Publicar turnos» como turno de dotación
  * («Cubrir baja (Nº …)»). Esa plaza ya cubre a los de baja: cuando se asigna y el turno vuelve a tener a su gente,
  * no debe volver a salir por cubrir pidiendo «Crear a mano».
  *
@@ -21,7 +21,7 @@ class CoberturaPorDotacionTest extends E2ETestCase
         $this->ok(1, '/cuadrantes/generar', ['grupo' => 2, 'desde' => $this->dia(-5), 'hasta' => $this->dia(120), 'fase' => 3]);
     }
 
-    /** @return array<string, array> filas de «Turnos por cubrir» por 'fecha|turno' */
+    /** @return array<string, array> filas de «Publicar turnos» por 'fecha|turno' */
     private function porCubrir(): array
     {
         $this->app->forgetScopedInstances();
@@ -49,9 +49,9 @@ class CoberturaPorDotacionTest extends E2ETestCase
         // En Inicio, el mismo recuento (sin sumarse al número del botón de turnos extra).
         $inicio = html_entity_decode(strip_tags($this->como(1)->get('/inicio')->assertOk()->getContent()));
         $this->assertMatchesRegularExpression('/policías faltan en turnos bajo mínimo →\s+\d+ plazas por publicar · \d+ convocadas sin asignar\s*Faltan por: [^\n]*vacaciones \d+/u', $inicio);
-        // La línea de cada mes lleva también las plazas.
-        $this->assertMatchesRegularExpression('/\d+ por publicar \(\d+ plazas?\)/u', $html);
-        // «Ver por agente» también filtra «Turnos por cubrir» a los turnos en que falta él.
+        // Cada mes se puede seleccionar entero.
+        $this->assertMatchesRegularExpression('/Seleccionar todos los de \w+ \d{4} \(\d+\)/u', $html);
+        // «Ver por agente» también filtra «Publicar turnos» a los turnos en que falta él.
         $num = (string) DB::table('policias')->where('id', 5)->value('numero_interno');
         $this->como(1)->get('/turnos-extra?agente=5')->assertOk()->assertSee("Solo los turnos en que falta Nº {$num}", false)
             ->assertSee('value="tur|'.$f.'|'.$t.'"', false);

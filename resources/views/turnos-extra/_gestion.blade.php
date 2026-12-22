@@ -1,139 +1,107 @@
 {{--
-    Gestión de turnos extra (administración y responsables): un resumen con lo que espera, las acciones y, plegado,
-    «Turnos por cubrir», «Publicar un turno extra a mano» y la lista de todos los turnos.
+    Gestión de turnos extra (administración y responsables). Se abre en una portada con los tres pasos (publicar, esperar
+    a que se apunten y repartir) y cada paso tiene su vista: solo se ve una a la vez (data-te-vista, ver _gestion-js).
 --}}
 @php
     $cubrir = collect($porCubrir);
-    $nPorPublicar = $cubrir->where('pendientes', '>', 0)->count();
-    $nConvocados = $cubrir->filter(fn ($t) => $t['pendientes'] === 0 && $t['publicadas'] > 0)->count();
+    $sinPublicar = $cubrir->where('pendientes', '>', 0);
+    $nPorPublicar = $sinPublicar->count();
+    $nAbiertos = count($gestionAbiertos['enPlazo']) + count($gestionAbiertos['municipios']);
+    $nPorRepartir = $porRepartir + count($municipiosPorRepartir);
     // Para cuadrar: policías que faltan en los turnos bajo mínimo (= plazas por publicar + ya convocadas sin asignar), y por qué.
     $cuadre = \App\Services\TurnoExtraService::cuadre($porCubrir);
-    $plazasPorPublicar = $cuadre['porPublicar'];
-    $plazasConvocadas = $cuadre['convocadas'];
-    $faltanPolicias = $cuadre['faltan'];
-@endphp
-<div class="te-resumen" aria-label="Resumen de gestión">
-    @if ($puedeRevisar)
-        <a class="te-resumen-caja te-resumen-cuadre {{ $plazasPorPublicar ? 'te-resumen-aviso' : '' }}" href="#card-por-cubrir" data-te-abrir="card-por-cubrir" id="te-cuadre"
-            title="Policías que faltan para llegar al mínimo en todos los turnos del cuadrante">
-            <span class="te-resumen-num">{{ $faltanPolicias }}</span>
-            <span class="te-resumen-texto">policías faltan en turnos bajo mínimo</span>
-            <span class="te-resumen-pie">{{ $plazasPorPublicar }} plazas por publicar · {{ $plazasConvocadas }} convocadas sin asignar</span>
-            @if ($cuadre['texto'] !== '')
-                <span class="te-resumen-pie te-cuadre-motivos">{{ $cuadre['texto'] }}</span>
-            @endif
-        </a>
-        <a class="te-resumen-caja {{ $nPorPublicar ? 'te-resumen-aviso' : '' }}" href="#card-por-cubrir" data-te-abrir="card-por-cubrir">
-            <span class="te-resumen-num">{{ $nPorPublicar }}</span>
-            <span class="te-resumen-texto">por publicar</span>
-            <span class="te-resumen-pie">Turnos por cubrir →</span>
-        </a>
-        <a class="te-resumen-caja" href="#{{ $nConvocados ? 'card-plazo' : 'card-por-cubrir' }}" data-te-abrir="{{ $nConvocados ? 'card-plazo' : 'card-por-cubrir' }}">
-            <span class="te-resumen-num">{{ $nConvocados }}</span>
-            <span class="te-resumen-texto">convocado(s) sin asignar</span>
-            <span class="te-resumen-pie">Cambiar el plazo →</span>
-        </a>
-    @endif
-    @if ($puedeRepartir)
-        <a class="te-resumen-caja {{ $porRepartir ? 'te-resumen-aviso' : '' }}" href="{{ route('turnos-extra.reparto') }}">
-            <span class="te-resumen-num">{{ $porRepartir }}</span>
-            <span class="te-resumen-texto">por repartir</span>
-            <span class="te-resumen-pie">Repartir turnos extra →</span>
-        </a>
-    @endif
-    @if ($puedeCrear)
-        <a class="te-resumen-caja {{ $hojasPendientes ? 'te-resumen-aviso' : '' }}" href="{{ route('hojas.pendientes') }}">
-            <span class="te-resumen-num">{{ $hojasPendientes }}</span>
-            <span class="te-resumen-texto">hoja(s) por procesar</span>
-            <span class="te-resumen-pie">Hojas pendientes →</span>
-        </a>
-    @endif
-</div>
+    $nombreMes = fn (string $ym) => \App\Services\RepartoExtraService::nombreMes($ym);
+    $primerCierre = collect($gestionAbiertos['enPlazo'])->merge($gestionAbiertos['municipios'])->pluck('limite')->filter()->min();
+    $turnos = fn (int $n) => $n === 1 ? '1 turno' : "{$n} turnos";
 
-<div class="d-flex gap-2 mb-4" style="flex-wrap:wrap">
-    @if ($puedeCrear)<a href="#card-publicar-extra" class="btn btn-gestion" data-te-abrir="card-publicar-extra">+ Publicar un turno a mano</a>@endif
-    <a href="{{ route('prioridad.index') }}" class="btn btn-secondary">Prioridad horas extra</a>
-</div>
-
-{{--
-    Por agente: se escribe el número o el nombre y se elige de la lista. Sale su recuento y se filtran «Turnos por cubrir»
-    (los turnos en que falta él) y «Todos los turnos convocados» (los que cubren sus ausencias, asignado y apuntado).
---}}
-@php
-    $etiquetaAgente = fn ($a) => ($a->numero_interno ?: $a->username).($a->nombre ? ' · '.$a->nombre : '');
-@endphp
-<form method="GET" action="{{ route('turnos-extra.index') }}#te-agente-resumen" class="card card-gestion mb-4 te-por-agente" id="te-agente-resumen">
-    <div class="te-por-agente-cab">
-        <label class="form-label" for="te-ver-agente-texto">Ver por agente</label>
-        <div class="d-flex gap-2" style="flex-wrap:wrap;align-items:center">
-            <input class="form-control" type="search" id="te-ver-agente-texto" list="te-ver-agente-lista" autocomplete="off" style="max-width:22rem"
-                placeholder="Escribe el número o el nombre…" value="{{ $filtroAgente ? $etiquetaAgente($filtroAgente) : '' }}" aria-describedby="te-ver-agente-ayuda">
-            <datalist id="te-ver-agente-lista">
-                @foreach ($agentes as $a)<option value="{{ $etiquetaAgente($a) }}" data-id="{{ $a->id }}"></option>@endforeach
-            </datalist>
-            <input type="hidden" name="agente" id="te-ver-agente" value="{{ $filtroAgente?->id ?? 'all' }}">
-            <button type="submit" class="btn btn-sm btn-primary">Ver</button>
-            @if ($filtroAgente)<a class="btn btn-sm btn-secondary" href="{{ route('turnos-extra.index') }}#te-agente-resumen">Quitar</a>@endif
-        </div>
-        <p class="form-help" id="te-ver-agente-ayuda" style="margin:0.35rem 0 0">@if ($filtroAgente)Las listas de abajo solo muestran lo de Nº {{ $filtroAgente->numero_interno ?: $filtroAgente->username }}.@else Todo lo de un agente: turnos extra que han generado sus ausencias, los que le faltan por publicar, y dónde está asignado o apuntado.@endif</p>
-        <p class="text-danger" id="te-ver-agente-error" style="margin:0.35rem 0 0" hidden>No hay ningún agente con ese número o nombre: elígelo de la lista.</p>
-    </div>
-    @if ($filtroAgente && $resumenAgente)
-        @php $r = $resumenAgente; $numAg = $filtroAgente->numero_interno ?: $filtroAgente->username; @endphp
-        <div class="te-resumen te-resumen-agente" aria-label="Turnos extra de Nº {{ $numAg }}" style="margin-top:0.75rem">
-            <a class="te-resumen-caja" href="#te-lista" data-te-abrir="te-lista"><span class="te-resumen-num">{{ $r['generados'] }}</span><span class="te-resumen-texto">generados por sus ausencias</span>
-                <span class="te-resumen-pie">{{ $r['plazas'] }} plaza(s) · {{ $r['cubiertas'] }} ya con agente →</span></a>
-            <a class="te-resumen-caja {{ $r['porPublicar'] ? 'te-resumen-aviso' : '' }}" href="#card-por-cubrir" data-te-abrir="card-por-cubrir"><span class="te-resumen-num">{{ $r['porPublicar'] }}</span><span class="te-resumen-texto">ausencias suyas por publicar</span>
-                <span class="te-resumen-pie">Turnos por cubrir →</span></a>
-            <a class="te-resumen-caja" href="#te-lista" data-te-abrir="te-lista"><span class="te-resumen-num">{{ $r['asignado'] }}</span><span class="te-resumen-texto">asignado</span><span class="te-resumen-pie">Turnos extra que hace →</span></a>
-            <a class="te-resumen-caja" href="#te-lista" data-te-abrir="te-lista"><span class="te-resumen-num">{{ $r['apuntado'] }}</span><span class="te-resumen-texto">apuntado sin asignar</span><span class="te-resumen-pie">Esperan el reparto →</span></a>
-        </div>
-        <p class="form-help" style="margin-bottom:0">Con los filtros de estado y fechas de «Todos los turnos convocados», el recuento cambia.</p>
-    @endif
-</form>
-<script>
-(function () {
-    var texto = document.getElementById('te-ver-agente-texto'), id = document.getElementById('te-ver-agente'), error = document.getElementById('te-ver-agente-error');
-    if (!texto) return;
-    var opciones = Array.prototype.slice.call(document.querySelectorAll('#te-ver-agente-lista option'));
-    // Coincide con la etiqueta exacta, o con el número escrito solo («105»).
-    function buscar(v) {
-        v = v.trim().toLowerCase();
-        if (!v) return null;
-        return opciones.find(function (o) { return o.value.toLowerCase() === v; })
-            || opciones.find(function (o) { return o.value.split(' · ')[0].toLowerCase() === v; })
-            || (function () { var f = opciones.filter(function (o) { return o.value.toLowerCase().indexOf(v) !== -1; }); return f.length === 1 ? f[0] : null; })();
+    $pasos = [];
+    if ($puedeRevisar) {
+        $pasos[1] = ['nombre' => 'Publicar', 'n' => $nPorPublicar, 'boton' => 'Publicar turnos', 'url' => '#card-por-cubrir',
+            'frase' => $nPorPublicar ? 'Faltan policías en '.$turnos($nPorPublicar) : 'No falta nada por publicar',
+            'pie' => $nPorPublicar ? $sinPublicar->countBy('mes')->map(fn ($n, $ym) => ucfirst($nombreMes($ym)).': '.$n)->implode(' · ') : 'Todos los turnos tienen gente o ya están publicados.'];
+        $pasos[2] = ['nombre' => 'Esperar a que se apunten', 'n' => $nAbiertos, 'boton' => 'Ver apuntados', 'url' => '#card-plazo',
+            'frase' => $nAbiertos ? ($nAbiertos === 1 ? '1 turno abierto' : "{$nAbiertos} turnos abiertos") : 'Ningún turno abierto',
+            'pie' => $nAbiertos ? ($primerCierre ? 'El primer plazo termina el '.$plazoTexto($primerCierre).'. ' : '').'No tienes que hacer nada hasta entonces.' : 'Cuando publiques, aquí verás quién se apunta.'];
     }
-    texto.addEventListener('input', function () {
-        error.hidden = true;
-        var o = opciones.find(function (o) { return o.value === texto.value; });
-        if (o) { id.value = o.getAttribute('data-id'); texto.form.submit(); }
-    });
-    texto.form.addEventListener('submit', function (e) {
-        if (!texto.value.trim()) { id.value = 'all'; return; }
-        var o = buscar(texto.value);
-        if (!o) { e.preventDefault(); error.hidden = false; texto.focus(); return; }
-        id.value = o.getAttribute('data-id');
-    });
-})();
-</script>
+    if ($puedeRepartir) {
+        $pasos[3] = ['nombre' => 'Repartir', 'n' => $nPorRepartir, 'boton' => 'Repartir', 'url' => route('turnos-extra.reparto'),
+            'frase' => $nPorRepartir ? ($nPorRepartir === 1 ? '1 turno listo para repartir' : "{$nPorRepartir} turnos listos para repartir") : 'Nada por repartir',
+            'pie' => $nPorRepartir ? 'Ya ha terminado el plazo. La app te dice a quién le toca.' : 'Cuando termine un plazo, el turno pasará aquí.'];
+    }
+    // Se empieza por lo que ya se puede repartir; después, lo que falta por publicar. Esperar no pide hacer nada.
+    $toca = collect([3, 1])->first(fn ($p) => ($pasos[$p]['n'] ?? 0) > 0);
+
+    // Vista con la que se abre: la portada, o la que pide el enlace, el filtro o el formulario que ha vuelto con errores.
+    $vista = match (true) {
+        (bool) $crearFecha, old('modalidad') !== null => 'mano',
+        $errors->has('lote') || old('turnos') !== null => 'publicar',
+        $errors->has('plazo') || old('plazo_turnos') !== null => 'abiertos',
+        $conFiltros => 'consultar',
+        default => 'inicio',
+    };
+@endphp
+
+<section data-te-vista="inicio" id="te-inicio" @if ($vista !== 'inicio') hidden @endif>
+    @if ($pasos)
+        <p class="tg-intro">{{ $toca ? 'Esto es lo que hay que hacer ahora.' : 'Todo al día: ahora no tienes que hacer nada.' }}</p>
+        <ol class="tg-pasos">
+            @foreach ($pasos as $num => $p)
+                <li @class(['tg-paso', 'tg-paso-toca' => $toca === $num]) data-te-paso="{{ $num }}" data-n="{{ $p['n'] }}">
+                    <span class="tg-paso-num" aria-hidden="true">{{ $p['n'] ? $num : '✓' }}</span>
+                    <div>
+                        <div class="tg-paso-nombre">{{ $num }}. {{ $p['nombre'] }}@if ($toca === $num) <span class="tg-toca">Empieza por aquí</span>@endif</div>
+                        <div class="tg-paso-frase">{{ $p['frase'] }}</div>
+                        <div class="tg-paso-pie">{{ $p['pie'] }}</div>
+                    </div>
+                    @if ($p['n'])<a class="btn {{ $toca === $num ? 'btn-primary' : 'btn-volver' }}" href="{{ $p['url'] }}">{{ $p['boton'] }}</a>@endif
+                </li>
+            @endforeach
+        </ol>
+    @endif
+
+    <div class="tg-botones mb-4">
+        <a href="#te-consultar" class="btn btn-volver">Consultar turnos</a>
+        @if ($puedeCrear)
+            <a href="#card-publicar-extra" class="btn btn-volver">Publicar un turno a mano</a>
+            <a href="{{ route('hojas.pendientes') }}" class="btn btn-volver">Hojas de horas por revisar{{ $hojasPendientes ? " ({$hojasPendientes})" : '' }}</a>
+        @endif
+        <a href="{{ route('prioridad.index') }}" class="btn btn-volver">Prioridad horas extra</a>
+    </div>
+
+    @if ($puedeRevisar)
+        <details class="tg-cuadre" id="te-cuadre">
+            <summary>Cuadrar con las ausencias</summary>
+            <p><strong>{{ $cuadre['faltan'] }}</strong> policías faltan en turnos bajo mínimo
+                <br>{{ $cuadre['porPublicar'] }} plazas por publicar · {{ $cuadre['convocadas'] }} convocadas sin asignar
+                @if ($cuadre['texto'] !== '')<br>{{ $cuadre['texto'] }}@endif</p>
+        </details>
+    @endif
+</section>
 
 @if ($puedeRevisar)
     @include('turnos-extra._por-cubrir')
+    @include('turnos-extra._abiertos')
+    <!-- fin turnos por cubrir -->
 @endif
 
 @if ($puedeCrear)
-    <details class="card card-gestion te-plegable mb-4" id="card-publicar-extra" @if ($crearFecha) open @endif>
-        <summary><span>Publicar un turno extra a mano</span><span class="text-muted te-plegable-meta">Un día suelto, de Sa Pobla o de otro municipio, con su plazo</span></summary>
-        <div class="te-plegable-body">
-            @if ($crearFecha)<p class="aviso-dotacion-nota">Vienes del aviso de dotación. La fecha y el motivo ya están puestos: revisa día o tarde y el motivo, y publica el turno extra.</p>@endif
+    <section data-te-vista="mano" id="card-publicar-extra" @if ($vista !== 'mano') hidden @endif>
+        @include('turnos-extra._vista-cabecera', ['titulo' => 'Publicar un turno extra a mano', 'texto' => 'Un día suelto, de Sa Pobla o de otro municipio, con su plazo.'])
+        <div class="card card-gestion mb-4"><div class="card-body">
+            @if ($crearFecha)<p class="aviso-dotacion-nota">La fecha y el motivo ya están puestos: revisa día o tarde y el motivo, y publica el turno extra.</p>@endif
             <form method="POST" action="{{ route('turnos-extra.store') }}" id="te-form" autocomplete="off" @if (! $crearFecha) data-vaciar="1" @endif>
                 @csrf
                 @include('turnos-extra._campos', ['modo' => 'nuevo', 'd' => array_filter(['fecha' => $crearFecha, 'turno' => $crearTurno ?? null, 'plazas' => $crearFecha ? $crearPlazas : null, 'motivo' => $crearFecha ? $crearMotivo : null]), 'origen' => 'local', 'ref' => null])
                 <div class="form-actions"><button class="btn btn-primary" type="submit">Publicar</button></div>
             </form>
-        </div>
-    </details>
+        </div></div>
+    </section>
 @endif
 
-@include('turnos-extra._lista', ['gestion' => true])
+<section data-te-vista="consultar" id="te-consultar" @if ($vista !== 'consultar') hidden @endif>
+    @include('turnos-extra._vista-cabecera', ['titulo' => 'Consultar turnos', 'texto' => 'Busca los turnos de un agente o mira la lista completa.'])
+    @include('turnos-extra._por-agente')
+    @include('turnos-extra._lista', ['gestion' => true])
+</section>
+
+@include('turnos-extra._gestion-js')

@@ -8,8 +8,8 @@
     $esAgente = $mis !== null;
     $pestanas = $esGestor && $esAgente;
     // Se abre en «Gestión» si se viene de una acción de gestión (filtros, aviso de dotación o un formulario con errores).
-    $inicial = $esAgente && ! ($pestanas && ($conFiltros || $crearFecha || old('plazo_turnos') || $errors->has('plazo'))) ? 'agente' : 'gestion';
-    $avisoGestion = $esGestor ? collect($porCubrir)->where('pendientes', '>', 0)->count() + $porRepartir + $hojasPendientes : 0;
+    $inicial = $esAgente && ! ($pestanas && ($conFiltros || $crearFecha || old('plazo_turnos') || old('turnos') || old('modalidad') || $errors->hasAny(['plazo', 'lote']))) ? 'agente' : 'gestion';
+    $avisoGestion = $esGestor ? collect($porCubrir)->where('pendientes', '>', 0)->count() + $porRepartir + count($municipiosPorRepartir) + $hojasPendientes : 0;
     $avisoAgente = $esAgente ? collect($mis['lista'])->whereNull('orden')->count() : 0;
 @endphp
 
@@ -60,7 +60,7 @@
 <script>
 (function () {
     // Pestañas «Mis turnos extra» / «Gestión». Un enlace con #ancla a algo de la otra pestaña la abre;
-    // las cajas plegadas a las que se salta («Turnos por cubrir», «Publicar a mano»…) se despliegan.
+    // las cajas plegadas a las que se salta se despliegan.
     var paneles = document.querySelectorAll('[data-te-panel]');
     function mostrar(nombre) {
         if (!document.querySelector('[data-te-pestana]')) return;
@@ -74,16 +74,18 @@
         if (!el) return false;
         var panel = el.closest('[data-te-panel]');
         if (panel && panel.hidden) mostrar(panel.getAttribute('data-te-panel'));
+        // La gestión enseña una vista a la vez (portada, publicar, abiertos…): se abre la del ancla.
+        var vista = el.closest('[data-te-vista]');
+        if (vista) document.querySelectorAll('[data-te-vista]').forEach(function (v) { v.hidden = v !== vista; });
         for (var d = el.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) d.open = true;
-        setTimeout(function () { el.scrollIntoView({ block: 'start' }); }, 0);
+        // Una vista entera se ve desde arriba, con los mensajes de la página.
+        setTimeout(function () { if (el === vista) window.scrollTo(0, 0); else el.scrollIntoView({ block: 'start' }); }, 0);
         return true;
     }
     document.querySelectorAll('[data-te-pestana]').forEach(function (b) {
         b.addEventListener('click', function () { mostrar(b.getAttribute('data-te-pestana')); });
     });
-    document.querySelectorAll('[data-te-abrir]').forEach(function (a) {
-        a.addEventListener('click', function () { irA(a.getAttribute('data-te-abrir')); });
-    });
+    window.addEventListener('hashchange', function () { irA(location.hash.slice(1)); });
     // Al entrar: el #ancla manda; si no, la última pestaña usada en esta sesión (salvo que el servidor haya abierto «Gestión»).
     if (!irA(location.hash.slice(1)) && @js($inicial) === 'agente' && !document.getElementById('te-recien')) {
         var ultima = null; try { ultima = sessionStorage.getItem('te-pestana'); } catch (e) {}

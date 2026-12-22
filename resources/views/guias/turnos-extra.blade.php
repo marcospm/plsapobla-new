@@ -152,13 +152,17 @@
 
 <div class="guia-caja guia-info">
     <p class="guia-caja-titulo">Si sou administrador o responsable del quadrant</p>
+    <p>A <strong>Gestión</strong> hi ha <strong>tres passos</strong>, i l'app marca per quin heu de començar:</p>
+    <ol>
+        <li><strong>Publicar turnos:</strong> triau el mes, marcau els torns (o <strong>Seleccionar todos los de…</strong> per marcar tot el mes) i toqueu <strong>Continuar</strong>. Triau el termini (<strong>3 días</strong>, <strong>1 semana</strong> u <strong>Otra fecha</strong>), comprovau el resum i publicau. La plantilla rep un sol avís.</li>
+        <li><strong>Turnos abiertos:</strong> veis qui s'hi ha apuntat. Amb <strong>Cambiar plazo</strong> posau un altre termini i amb <strong>Cerrar ya</strong> l'acabau en aquell moment, per repartir abans. Per fer-ho amb més d'un torn, toqueu <strong>Seleccionar varios</strong>.</li>
+        <li><strong>Repartir:</strong> hi ha els agents per ordre, un per línia. El que li toca surt obert amb els seus torns per preferència: toqueu <strong>Asignar</strong> al que li voleu donar i la llista es torna a ordenar tota sola. Per veure els torns d'un altre agent, toqueu la seva línia. Si us equivocau, toqueu <strong>Deshacer</strong>. També hi surten els torns d'altres municipis amb el termini acabat.</li>
+    </ol>
     <ul class="mb-0">
-        <li>Mentre el termini és obert, podeu <strong>apuntar un agent en nom seu</strong>: a la fitxa del torn, a <strong>Apuntar a un agente</strong>, triau l'agent i toqueu <strong>Apuntar</strong>. També hi arribau des de <strong>Turnos por cubrir</strong> amb el botó <strong>Apuntar agente</strong> (o <strong>Ver ficha</strong> per veure qui hi ha apuntat).</li>
-        <li>Es comproven les mateixes regles que si s'apuntàs ell, queda com un apuntat més (es reparteix igual, per prioritat) i li arriba un avís. Ell es pot llevar.</li>
-        <li>A <strong>Gestión</strong>, la primera casella diu quants <strong>policías faltan en turnos bajo mínimo</strong> a tot el quadrant: són les places per publicar més les ja convocades sense assignar, i per què falten (vacances, AP…). Serveix per comprovar que el compte quadra amb les absències. El mateix compte surt també a <strong>Inicio</strong>, damunt de tot.</li>
-        <li>A <strong>Ver por agente</strong>, escriviu el número o el nom de l'agent i triau-lo de la llista per veure tot el que té a veure amb ell: quants torns extra han <strong>generats per les seves absències</strong> (i quantes places ja tenen agent), les <strong>absències seves per publicar</strong> a <strong>Turnos por cubrir</strong>, i els torns on està assignat o apuntat. La llista <strong>Todos los turnos convocados</strong> queda filtrada amb els seus torns.</li>
-        <li>Si voleu repartir abans que acabi el termini, a la fitxa del torn toqueu <strong>Cerrar periodo de inscripción</strong> i confirmau-ho: ningú més s'hi podrà apuntar i ja podeu assignar les places entre els apuntats, sense haver de canviar la data.</li>
-        <li>Per tancar-ne uns quants de cop, anau a <strong>Turnos por cubrir</strong>, a <strong>Cambiar el plazo de los convocados marcados</strong>: a la fila del dia en què acaben, tocau <strong>Cerrar periodo</strong> (els marcats d'aquell dia o, si no n'heu marcat cap, tots els d'aquell dia), o marcau els que vulgueu i tocau <strong>Cerrar periodo de inscripción</strong> a baix.</li>
+        <li>Mentre el termini és obert, podeu <strong>apuntar un agent en nom seu</strong>: a <strong>Turnos abiertos</strong>, toqueu <strong>Apuntar agente</strong> (o <strong>Ver ficha</strong> per veure tot el torn), triau l'agent i toqueu <strong>Apuntar</strong>. Es comproven les mateixes regles que si s'apuntàs ell i li arriba un avís. Ell es pot llevar.</li>
+        <li>A <strong>Consultar turnos</strong> hi ha <strong>Ver por agente</strong>: escriviu el número o el nom i triau-lo de la llista per veure els torns que han generat les seves absències, les que falten per publicar i on està assignat o apuntat. Davall hi ha <strong>Todos los turnos convocados</strong>; amb el filtre <strong>Inscripción</strong> podeu veure només els que són <strong>En plazo</strong> o amb el <strong>Plazo cerrado</strong>.</li>
+        <li><strong>Publicar un turno a mano</strong> serveix per a un dia solt o per a un altre municipi.</li>
+        <li><strong>Cuadrar con las ausencias</strong> diu quants <strong>policías faltan en turnos bajo mínimo</strong> i per què (vacances, AP…). El mateix compte surt a <strong>Inicio</strong>.</li>
     </ul>
 </div>
 @endsection

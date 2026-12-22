@@ -2,6 +2,7 @@
 
 namespace Tests\E2E;
 
+use App\Http\Controllers\TurnoExtraController;
 use App\Services\BajaService;
 use App\Support\Fechas;
 use Illuminate\Support\Facades\DB;
@@ -174,7 +175,7 @@ class BajasRegistradasTest extends E2ETestCase
 
     /**
      * Una baja no abre turnos extra por su cuenta: la plantilla no ve nada hasta que el admin o un responsable
-     * del cuadrante lo publica desde «Turnos por cubrir».
+     * del cuadrante lo publica desde «Publicar turnos».
      */
     public function test_06_la_baja_no_abre_turnos_extra_sola(): void
     {
@@ -194,23 +195,22 @@ class BajasRegistradasTest extends E2ETestCase
         // Quien gestiona la ve por cubrir y la publica con su plazo; entonces sí la ve la plantilla.
         $valor = "tur|{$f}|{$t}";
         $lista = (string) str($this->puedeVer(4, '/turnos-extra')->getContent())->after('id="card-por-cubrir"')->before('<!-- fin turnos por cubrir -->');
-        $fila = (string) str($lista)->after('value="'.$valor.'"')->before('</tr>');
+        $fila = (string) str($lista)->after('value="'.$valor.'"')->before('Cambiar datos');
         $this->assertSame(1, substr_count($lista, 'value="'.$valor.'"'), 'El día y turno sale una sola vez, no en dos listas');
         $this->assertStringContainsString('Nº 104 · Baja', $fila);
         $this->assertStringContainsString('Nº 105 · Baja', $fila);
-        $this->assertStringContainsString('Bajo mínimo', $fila);
+        $this->assertStringContainsString('Hay 1 de 3 policías', $fila);
         $this->puedeVer(7, '/turnos-extra')->assertDontSee($valor, false);
         $this->ok(4, '/turnos-extra/lote', ['turnos' => [$valor], 'inscripcion_hasta' => $this->dia(40).'T10:00']);
         $this->assertTrue(DB::table('app_vacantes')->where('fecha', $f)->where('motivo', 'like', 'Cubrir baja%')->exists());
         $this->puedeVer(7, '/turnos-extra')->assertSee('Cubrir baja (');
         $lista = (string) str($this->puedeVer(4, '/turnos-extra')->getContent())->after('id="card-por-cubrir"')->before('<!-- fin turnos por cubrir -->');
         $this->assertStringNotContainsString('name="turnos[]" value="'.$valor.'"', $lista, 'Ya publicado: no se puede volver a publicar');
-        $this->assertStringContainsString('Convocado, falta asignar', $lista);
+        $this->assertStringContainsString('Se pueden apuntar hasta el', $lista);
 
         // Se equivocó de plazo: lo marca de nuevo (como convocado) y le pone otro, sin volver a publicarlo.
         $this->assertStringContainsString('class="js-plazo" form="te-plazo" name="plazo_turnos[]" value="'.$valor.'"', $lista);
-        $this->assertStringContainsString('Apuntarse hasta', $lista);
-        $this->assertStringContainsString('Marcar convocados de', $lista);
+        $this->assertStringContainsString('Seleccionar todos los de', $lista);
         $plazas = DB::table('app_vacantes')->where('fecha', $f)->count();
         $antes = (string) DB::table('app_vacantes')->where('fecha', $f)->value('inscripcion_hasta');
         $this->rechazado(7, '/turnos-extra/lote/plazo', ['plazo_turnos' => [$valor], 'nuevo_plazo' => $this->dia(42).'T09:00']);
@@ -225,7 +225,7 @@ class BajasRegistradasTest extends E2ETestCase
         $nuevo = (string) $limites->first();
         $this->assertNotSame($antes, $nuevo);
         $this->assertStringStartsWith($this->dia(42), $nuevo);
-        $this->puedeVer(4, '/turnos-extra')->assertSee('Apuntarse hasta '.(new \DateTimeImmutable($nuevo))->setTimezone(Fechas::tz())->format('d/m/Y H:i'));
+        $this->puedeVer(4, '/turnos-extra')->assertSee('Se pueden apuntar hasta el '.TurnoExtraController::plazoTexto($nuevo));
         $this->assertSame($plazas, DB::table('app_vacantes')->where('fecha', $f)->count(), 'No se publica nada nuevo');
         // Las que abrieron solas bajas de antes: se quitan las libres; las asignadas y las publicadas por alguien se quedan.
         $baja = (int) $this->ultimaBaja(5)->id;

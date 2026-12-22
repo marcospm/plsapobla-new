@@ -928,8 +928,11 @@ class TurnoExtraService
         }
     }
 
-    /** Quita al agente de la plaza (mando, o el propio agente antes de que empiece el turno). */
-    public function desasignar(Policia $u, int $vacanteId): void
+    /**
+     * Quita al agente de la plaza (admin o responsable). Si se la quita a sí mismo es una renuncia: deja de estar
+     * apuntado. Con $deshacer (botón «Deshacer» tras asignar) no lo es: sigue apuntado y el plazo queda como estaba.
+     */
+    public function desasignar(Policia $u, int $vacanteId, bool $deshacer = false): void
     {
         $v = DB::table(self::TABLA)->where('id', $vacanteId)->first() ?? throw new ErrorNegocio('Turno extra no encontrado.');
         if ($v->policia_asignado_id === null) {
@@ -941,16 +944,17 @@ class TurnoExtraService
         if (! $this->puedeAsignar($u)) {
             throw new ErrorNegocio('Si necesitas cambiar tu turno extra asignado, habla con el responsable del cuadrante.');
         }
-        $g = ComoUsuario::autorizado($u, function () use ($vacanteId, $pid, $propio) {
+        $renuncia = $propio && ! $deshacer;
+        $g = ComoUsuario::autorizado($u, function () use ($vacanteId, $pid, $renuncia) {
             $g = $this->grupo($vacanteId, true);
             $v = $g['vacantes']->firstWhere('id', $vacanteId);
             if ((int) $v->policia_asignado_id !== $pid) {
                 throw new ErrorNegocio('La plaza ha cambiado mientras tanto. Recarga la página.');
             }
             $this->quitarDeCuadrante($pid, $g['fecha'], $g['turno']);
-            $l = array_map(function ($i) use ($pid, $propio) {
+            $l = array_map(function ($i) use ($pid, $renuncia) {
                 if ((int) ($i['policiaId'] ?? 0) === $pid && ($i['estado'] ?? '') === 'asignado') {
-                    $i['estado'] = $propio ? 'cancelado' : 'inscrito';
+                    $i['estado'] = $renuncia ? 'cancelado' : 'inscrito';
                     // La marca de «fuera de orden» era de esa asignación; queda en la auditoría.
                     if (($i['via'] ?? null) === 'fuera_orden') {
                         unset($i['via'], $i['motivoAsignacion'], $i['tocabaId']);
@@ -967,7 +971,7 @@ class TurnoExtraService
                 ]);
             }
             $g = $this->grupoDe($g['fecha'], $g['turno']);
-            if ($propio) {
+            if ($renuncia) {
                 $this->marcarCancelado($g['vacantes'], $pid);
                 if (! self::plazoAbierto($g['limite'])) {
                     DB::table(self::TABLA)->whereIn('id', $g['vacantes']->pluck('id'))->update(['inscripcion_hasta' => null]);

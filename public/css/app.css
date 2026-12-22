@@ -3269,6 +3269,76 @@ tr.extra-prioridad-primero > td {
     .te-proximos-fecha { min-width: 0; }
 }
 
+/* Gestión de turnos extra: portada con tres pasos y una vista por paso. Lo secundario va en claro: solo destaca lo que toca. */
+[data-te-vista][hidden], .te-panel-gestion [hidden] { display: none !important; }
+.te-panel-gestion .btn, .tg-reparto .btn { min-height: 2.75rem; font-family: inherit; }
+.tg-intro { color: #4b5563; margin: 0 0 1rem; }
+.tg-pasos { list-style: none; padding: 0; margin: 0 0 1.25rem; }
+.tg-paso { display: grid; grid-template-columns: 2.75rem 1fr auto; gap: 1rem; align-items: center; padding: 1.1rem 1.25rem; margin-bottom: 0.85rem; border: 1px solid #e5e7eb; border-radius: 12px; background: #fff; }
+.tg-paso-num { width: 2.6rem; height: 2.6rem; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 1.15rem; background: #eef2f7; color: #374151; }
+.tg-paso-nombre { font-size: 0.88rem; font-weight: 600; color: #4b5563; }
+.tg-paso-frase { font-size: 1.15rem; font-weight: 600; color: #111827; }
+.tg-paso-pie { color: #4b5563; font-size: 0.92rem; }
+.tg-paso-toca { border: 2px solid var(--gestion, #6d28d9); background: var(--gestion-fondo, #faf8ff); }
+.tg-paso-toca .tg-paso-num { background: var(--gestion, #6d28d9); color: #fff; }
+.tg-toca { display: inline-block; margin-left: 0.35rem; padding: 0.05rem 0.55rem; border-radius: 999px; background: var(--gestion, #6d28d9); color: #fff; font-size: 0.78rem; }
+.tg-cuadre { color: #4b5563; margin-bottom: 1rem; }
+.tg-cuadre p { margin: 0.35rem 0 0; }
+.tg-cab { display: flex; flex-wrap: wrap; gap: 0.75rem; justify-content: space-between; align-items: flex-start; margin-bottom: 1rem; }
+.tg-cab h2 { margin: 0 0 0.2rem; font-size: 1.35rem; }
+.tg-cab p { margin: 0; color: #4b5563; }
+.tg-botones { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.tg-botones .btn[aria-pressed="true"] { background: var(--color-primary); color: #fff; box-shadow: none; }
+.tg-caja { padding: 1.1rem 1.25rem; margin-bottom: 1rem; border: 1px solid #e5e7eb; border-radius: 12px; background: #fff; }
+.tg-caja h3 { margin: 0 0 0.6rem; font-size: 1.1rem; }
+.tg-caja summary, .tg-cuadre summary { cursor: pointer; font-weight: 600; padding: 0.35rem 0; }
+.tg-caja [data-te-resumen-texto] { white-space: pre-line; font-size: 1.05rem; margin: 0 0 1rem; }
+.tg-pregunta { font-size: 1.2rem; margin: 0.5rem 0 0.75rem; }
+.tg-plazo [data-te-otra-fecha] { margin-top: 0.9rem; max-width: 16rem; }
+.tg-plazo .alert { margin: 0.9rem 0 0; }
+.tg-todos { display: flex; gap: 0.85rem; align-items: center; padding: 0.75rem 0.95rem; margin: 0.9rem 0 0.5rem; border-radius: 10px; background: #eef4ff; font-weight: 600; cursor: pointer; }
+.tg-turno { display: flex; flex-wrap: wrap; gap: 0.6rem 0.85rem; align-items: center; padding: 0.75rem 0.95rem; margin-bottom: 0.45rem; border: 1px solid #e5e7eb; border-radius: 10px; background: #fff; }
+.tg-turno-marcar { display: flex; gap: 0.85rem; align-items: center; flex: 1; min-width: 15rem; margin: 0; cursor: pointer; }
+.tg-turno input[type="checkbox"], .tg-todos input[type="checkbox"] { width: 1.35rem; height: 1.35rem; flex: none; margin: 0; }
+.tg-turno-datos { flex: 1; min-width: 12rem; }
+.tg-turno-datos small { display: block; color: #4b5563; font-size: 0.88rem; margin-top: 0.15rem; }
+.tg-turno-datos summary { cursor: pointer; font-weight: 600; font-size: 0.92rem; padding: 0.25rem 0; }
+.tg-turno-plazas { white-space: nowrap; }
+.tg-turno-enlace { font-size: 0.88rem; }
+.tg-barra { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 0.75rem; justify-content: space-between; align-items: center; padding: 0.85rem 1.1rem; margin: 1rem 0; border: 1px solid #cbd5e1; border-radius: 12px; background: #fff; box-shadow: 0 -4px 14px rgba(0, 0, 0, 0.08); }
+[data-te-vista="abiertos"]:not(.tg-varios) [data-te-solo-varios] { display: none; }
+.tg-varios [data-te-mes-lista] .tg-turno > .tg-botones { display: none; }
+.tg-reparto .turnos-extra-h2 { margin: 1.5rem 0 0.5rem; }
+.tg-agente { border: 1px solid #e5e7eb; border-radius: 10px; background: #fff; margin-bottom: 0.35rem; }
+.tg-agente > summary { display: grid; grid-template-columns: 1.6rem minmax(11rem, 1.2fr) minmax(8rem, 0.8fr) minmax(16rem, 1.6fr) 1rem; gap: 0.25rem 0.75rem; align-items: center; padding: 0.6rem 0.9rem; cursor: pointer; list-style: none; }
+.tg-agente > summary::-webkit-details-marker { display: none; }
+.tg-agente > summary::after { content: '▾'; color: #6b7280; grid-column: 5; grid-row: 1; }
+.tg-agente[open] > summary::after { content: '▴'; }
+.tg-agente > summary:hover { background: #f9fafb; border-radius: 10px; }
+.tg-agente-puesto { font-weight: 700; color: #4b5563; }
+.tg-agente-dato, .tg-agente-prefiere { color: #4b5563; font-size: 0.92rem; }
+.tg-agente-toca { border: 2px solid var(--gestion, #6d28d9); background: var(--gestion-fondo, #faf8ff); margin-bottom: 0.85rem; }
+.tg-agente-cuerpo { padding: 0 0.9rem 0.75rem 3.25rem; }
+.tg-agente-cuerpo p { margin: 0 0 0.4rem; }
+.tg-reparto-turno { display: flex; flex-wrap: wrap; gap: 0.35rem 0.6rem; align-items: center; padding: 0.3rem 0; }
+.tg-reparto-turno + .tg-reparto-turno { border-top: 1px solid #eef0f3; }
+.tg-reparto-orden { min-width: 1.7rem; font-weight: 700; color: #4b5563; }
+.tg-reparto-fecha { flex: 1; min-width: 12rem; }
+.tg-reparto-fecha small { display: block; }
+.tg-reparto-turno-no { color: #6b7280; }
+.te-fuera-orden summary { cursor: pointer; font-size: 0.85rem; color: #4b5563; text-decoration: underline; padding: 0.4rem 0; }
+
+@media (max-width: 640px) {
+    .tg-paso { grid-template-columns: 2.75rem 1fr; }
+    .tg-paso > .btn { grid-column: 1 / -1; width: 100%; text-align: center; }
+    .tg-barra .btn { flex: 1; }
+    .tg-agente > summary { grid-template-columns: 1.4rem 1fr 1rem; }
+    .tg-agente > summary::after { grid-column: 3; }
+    .tg-agente-dato, .tg-agente-prefiere { grid-column: 2; }
+    .tg-agente-prefiere:empty { display: none; }
+    .tg-agente-cuerpo { padding-left: 0.9rem; }
+}
+
 .te-fila-no td {
     color: #9ca3af;
     background: #f9fafb;
