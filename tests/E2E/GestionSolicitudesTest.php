@@ -40,7 +40,12 @@ class GestionSolicitudesTest extends E2ETestCase
         $this->ok(self::ADMIN, '/cuadrantes/generar', ['grupo' => 2, 'desde' => $this->dia(-30), 'hasta' => $this->dia(200), 'fase' => 3]);
     }
 
-    /** @return array{0: string, 1: string} día de trabajo para un AP (ni viernes ni sábado, sin otro AP ese día) */
+    /**
+     * Día de trabajo para un AP (ni viernes ni sábado, sin otro AP ese día). Un AP se pide como mucho con 30 días y
+     * entre dos bloques de trabajo pueden pasar 14: con $desdeDias hasta 12 siempre cabe; con más, depende de la fecha.
+     *
+     * @return array{0: string, 1: string}
+     */
     private function diaAp(int $pid, int $desdeDias): array
     {
         for ($i = 0; $i < 40; $i++) {
@@ -221,7 +226,7 @@ class GestionSolicitudesTest extends E2ETestCase
     public function test_07_el_aviso_y_la_ficha_dicen_quien_lo_registro_y_aprobo(): void
     {
         $this->sinAp(self::AGENTE);
-        [$f, $t] = $this->diaAp(self::AGENTE, 14);
+        [$f, $t] = $this->diaAp(self::AGENTE, 10);
         $this->ok(self::RESPONSABLE_CUADRANTE, '/ap', ['policia_id' => self::AGENTE, 'fecha' => $f, 'turno' => $t, 'motivo' => 'Asuntos propios']);
         $ap = $this->ultimo('app_solicitudes_ap');
         $this->assertSame(self::RESPONSABLE_CUADRANTE, (int) $ap->registrado_por_id);
@@ -236,7 +241,7 @@ class GestionSolicitudesTest extends E2ETestCase
 
         // Pedida por el propio agente: la ficha dice quién la aprobó; el aviso, el de siempre.
         $this->sinAp(self::AGENTE);
-        [$f2, $t2] = $this->diaAp(self::AGENTE, 16);
+        [$f2, $t2] = $this->diaAp(self::AGENTE, 10);
         $this->ok(self::AGENTE, '/ap', ['fecha' => $f2, 'turno' => $t2, 'motivo' => 'Médico']);
         $ap2 = $this->ultimo('app_solicitudes_ap');
         $this->ok(self::JEFE, "/ap/{$ap2->id}/aprobar");
@@ -244,7 +249,7 @@ class GestionSolicitudesTest extends E2ETestCase
         $this->puedeVer(self::AGENTE, "/ap/{$ap2->id}")->assertSee('Solicitud enviada')->assertSee('aprobada por Nº');
 
         // Rechazada: quién la rechazó.
-        [$f3, $t3] = $this->diaAp(self::AGENTE, 18);
+        [$f3, $t3] = $this->diaAp(self::AGENTE, 12);
         $this->ok(self::AGENTE, '/ap', ['fecha' => $f3, 'turno' => $t3, 'motivo' => 'Médico']);
         $ap3 = $this->ultimo('app_solicitudes_ap');
         $this->ok(self::JEFE, "/ap/{$ap3->id}/rechazar", ['motivo' => 'Falta gente']);
@@ -256,7 +261,7 @@ class GestionSolicitudesTest extends E2ETestCase
     public function test_08_el_agente_retira_lo_suyo_sin_motivo_y_cancelar_lo_de_otro_lo_pide(): void
     {
         $this->sinAp(self::AGENTE);
-        [$f, $t] = $this->diaAp(self::AGENTE, 20);
+        [$f, $t] = $this->diaAp(self::AGENTE, 10);
         $this->ok(self::AGENTE, '/ap', ['fecha' => $f, 'turno' => $t, 'motivo' => 'Médico']);
         $ap = $this->ultimo('app_solicitudes_ap');
         $this->puedeVer(self::AGENTE, "/ap/{$ap->id}")->assertSee('Retirar solicitud')->assertSee('Editar');
@@ -266,7 +271,7 @@ class GestionSolicitudesTest extends E2ETestCase
         $this->puedeVer(self::AGENTE, "/ap/{$ap->id}")->assertSee('Retirada por el agente');
 
         // Lo de otro, pendiente: hace falta motivo.
-        [$f2, $t2] = $this->diaAp(self::AGENTE, 22);
+        [$f2, $t2] = $this->diaAp(self::AGENTE, 12);
         $this->ok(self::AGENTE, '/ap', ['fecha' => $f2, 'turno' => $t2, 'motivo' => 'Médico']);
         $ap2 = $this->ultimo('app_solicitudes_ap');
         $this->assertStringContainsString('motivo', $this->rechazado(self::RESPONSABLE_CUADRANTE, "/ap/{$ap2->id}/cancelar"));
@@ -287,11 +292,11 @@ class GestionSolicitudesTest extends E2ETestCase
     {
         $this->sinAp(self::AGENTE);
         // AP propia pendiente: el agente cambia el día; sigue pendiente y no choca consigo misma.
-        [$f, $t] = $this->diaAp(self::AGENTE, 24);
+        [$f, $t] = $this->diaAp(self::AGENTE, 10);
         $this->ok(self::AGENTE, '/ap', ['fecha' => $f, 'turno' => $t, 'motivo' => 'Médico']);
         $ap = $this->ultimo('app_solicitudes_ap');
         $this->puedeVer(self::AGENTE, "/ap/{$ap->id}/editar")->assertSee('Editar solicitud de AP');
-        [$f2, $t2] = $this->diaAp(self::AGENTE, 26);
+        [$f2, $t2] = $this->diaAp(self::AGENTE, 12);
         $this->ok(self::AGENTE, "/ap/{$ap->id}/editar", ['fecha' => $f2, 'turno' => $t2, 'motivo' => 'Médico especialista']);
         $ap = DB::table('app_solicitudes_ap')->where('id', $ap->id)->first();
         $this->assertSame(['pendiente_aprobacion', $f2, 'Médico especialista'], [$ap->estado, substr($ap->fecha, 0, 10), $ap->motivo]);
