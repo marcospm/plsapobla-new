@@ -95,6 +95,11 @@ class RendimientoConsultasTest extends E2ETestCase
     {
         $this->noPuedeVer(3, '/diagnostico-base');
         $this->noPuedeVer(2, '/diagnostico-base');
+        // El botón, en Inicio → Seguimiento, solo le sale al admin.
+        $this->puedeVer(1, '/inicio')->assertSee('Diagnóstico de la base')->assertSee(route('diagnostico-base'), false);
+        foreach ([2, 3] as $agente) {
+            $this->puedeVer($agente, '/inicio')->assertDontSee(route('diagnostico-base'), false);
+        }
 
         $this->puedeVer(1, '/diagnostico-base')->assertSee('Conectar, intento 3')->assertSee('Montar el cuadrante de este mes')
             ->assertSee('¿Venía abierta de una visita anterior?')->assertDontSee('<strong>Error</strong>', false)
@@ -103,8 +108,11 @@ class RendimientoConsultasTest extends E2ETestCase
 
     public function test_la_conexion_solo_se_reutiliza_si_se_pide(): void
     {
+        // El valor del entorno se aparta y se repone al acabar: la batería también se pasa con el ajuste encendido.
+        [$servidor, $entorno, $sistema] = [$_SERVER['DB_PERSISTENT'] ?? null, $_ENV['DB_PERSISTENT'] ?? null, getenv('DB_PERSISTENT')];
         $opciones = function (?string $valor): array {
             unset($_SERVER['DB_PERSISTENT'], $_ENV['DB_PERSISTENT']);
+            putenv('DB_PERSISTENT');
             if ($valor !== null) {
                 $_SERVER['DB_PERSISTENT'] = $valor;
             }
@@ -117,6 +125,15 @@ class RendimientoConsultasTest extends E2ETestCase
             $this->assertTrue($opciones('true')[\PDO::ATTR_PERSISTENT]);
         } finally {
             unset($_SERVER['DB_PERSISTENT']);
+            if ($servidor !== null) {
+                $_SERVER['DB_PERSISTENT'] = $servidor;
+            }
+            if ($entorno !== null) {
+                $_ENV['DB_PERSISTENT'] = $entorno;
+            }
+            if ($sistema !== false) {
+                putenv('DB_PERSISTENT='.$sistema);
+            }
         }
     }
 }

@@ -11,8 +11,8 @@ use PDO;
 use Throwable;
 
 /**
- * TEMPORAL: cuánto tarda la app en hablar con MySQL, separando la red, abrir la conexión y consultar. Sirve para saber
- * por qué producción tarda segundos con una sola consulta; se quita cuando esté resuelto. Solo lee.
+ * Cuánto tarda la app en hablar con MySQL, separando la red, abrir la conexión y consultar: si la app va lenta, dice si
+ * la causa es la base de datos. Solo lee.
  */
 class DiagnosticoBaseService
 {

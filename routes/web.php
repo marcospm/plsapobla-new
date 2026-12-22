@@ -399,7 +399,7 @@ Route::middleware('auth')->group(function () {
         Route::match(['get', 'post'], '/configuraciones/pin', fn () => redirect()->route('configuraciones'))->middleware('pin.config')->name('configuraciones.pin');
         Route::get('/configuraciones', [ConfiguracionController::class, 'index'])->middleware('pin.config')->name('configuraciones');
         Route::get('/auditoria', [AuditoriaController::class, 'index'])->name('auditoria');
-        // TEMPORAL: tiempos con la base de datos, para saber por qué producción va lenta. Quitar cuando se resuelva.
+        // Tiempos con la base de datos, para saber por qué va lenta la app.
         Route::get('/diagnostico-base', DiagnosticoBaseController::class)->name('diagnostico-base');
         Route::get('/logs', [LogController::class, 'index'])->name('logs.index');
         Route::get('/logs/descargar', [LogController::class, 'descargar'])->name('logs.descargar');

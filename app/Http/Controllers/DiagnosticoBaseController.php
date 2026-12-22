@@ -5,7 +5,7 @@ namespace App\Http\Controllers;
 use App\Services\DiagnosticoBaseService;
 use Illuminate\Http\Response;
 
-/** TEMPORAL (solo admin; la ruta lleva rol:admin): tiempos de conexión y consulta con MySQL. */
+/** Tiempos de conexión y consulta con MySQL. Solo admin (la ruta lleva rol:admin). */
 class DiagnosticoBaseController extends Controller
 {
     public function __invoke(DiagnosticoBaseService $diagnostico): Response

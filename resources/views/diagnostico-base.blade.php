@@ -4,7 +4,7 @@
 
 @section('content')
 <div class="container">
-    <x-cabecera titulo="Diagnóstico de la base de datos" ayuda="Página temporal: mide cuánto tarda la aplicación en conectar con la base de datos y en consultarla. No cambia nada. Ábrela varias veces seguidas y copia los resultados de cada una." :volver="route('dashboard')">
+    <x-cabecera titulo="Diagnóstico de la base de datos" ayuda="Mide cuánto tarda la aplicación en conectar con la base de datos y en consultarla. No cambia nada. Ábrela varias veces seguidas y copia los resultados de cada una." :volver="route('dashboard')">
         <a href="{{ route('diagnostico-base') }}" class="btn btn-primary">Medir otra vez</a>
     </x-cabecera>
 
