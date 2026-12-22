@@ -8,7 +8,6 @@ use App\Support\Fechas;
 use App\Support\Prioridad;
 use DateTimeImmutable;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * Reportes (reportes.js + renderTurnosExtraReporte, renderProlongacionReporte, renderReporte de específicos).
@@ -23,15 +22,6 @@ class ReporteService
         'turnos-especificos' => ['Turnos específicos', 'Horas de especialidades (VIOGEN, etc.) aprobadas.'],
         'policia-tutor' => ['Policía tutor', 'Horas de policía tutor. Filtra por fechas, selecciona periodos y genera el resumen.'],
     ];
-
-    private static function existe(string $t): bool
-    {
-        try {
-            return Schema::hasTable($t);
-        } catch (\Throwable) {
-            return false;
-        }
-    }
 
     private static function bool(mixed $v): bool
     {
@@ -80,21 +70,19 @@ class ReporteService
             $out[] = ['id' => 'L'.$b->id, 'lugar' => 'Sa Pobla', 'detalle' => trim('Local'.($motivo ? ' · '.$motivo : '')), 'fecha' => Fechas::corta($fecha), 'orden' => $fecha,
                 'horario' => CuadranteMensual::labelTurno($turno), 'horas' => Prioridad::horasExtraLocal($turno), 'agentes' => $asig, 'plazas' => $plazas];
         }
-        if (self::existe('turnos_municipales')) {
-            $ts = DB::table('turnos_municipales')->when($desde, fn ($q) => $q->where('fecha_fin', '>=', $desde))->when($hasta, fn ($q) => $q->where('fecha_inicio', '<=', $hasta))->get();
-            $insc = DB::table('turnos_municipales_inscripciones')->whereIn('turno_municipal_id', $ts->pluck('id')->all() ?: [0])->where('estado', 'asignado')->get()->groupBy('turno_municipal_id');
-            foreach ($ts as $t) {
-                $asig = collect($insc[$t->id] ?? [])->pluck('policia_id')->map(fn ($x) => (int) $x)->unique()->values()->all();
-                $cub = $t->cubierto_en || ($t->plazas !== null && count($asig) >= (int) $t->plazas);
-                if (! $asig || ! $cub) {
-                    continue;
-                }
-                $d0 = substr($t->fecha_inicio, 0, 10);
-                $d1 = substr((string) ($t->fecha_fin ?: $t->fecha_inicio), 0, 10);
-                $out[] = ['id' => 'M'.$t->id, 'lugar' => $t->municipio ?: '—', 'detalle' => trim('Otro municipio'.($t->detalle ? ' · '.$t->detalle : '')), 'orden' => $d0,
-                    'fecha' => Fechas::corta($d0).($d1 !== $d0 ? ' – '.Fechas::corta($d1) : ''), 'horario' => ($t->hora_inicio ?: '—').'–'.($t->hora_fin ?: '—'),
-                    'horas' => Prioridad::horasMunicipal($t), 'agentes' => $asig, 'plazas' => $t->plazas];
+        $ts = DB::table('turnos_municipales')->when($desde, fn ($q) => $q->where('fecha_fin', '>=', $desde))->when($hasta, fn ($q) => $q->where('fecha_inicio', '<=', $hasta))->get();
+        $insc = DB::table('turnos_municipales_inscripciones')->whereIn('turno_municipal_id', $ts->pluck('id')->all() ?: [0])->where('estado', 'asignado')->get()->groupBy('turno_municipal_id');
+        foreach ($ts as $t) {
+            $asig = collect($insc[$t->id] ?? [])->pluck('policia_id')->map(fn ($x) => (int) $x)->unique()->values()->all();
+            $cub = $t->cubierto_en || ($t->plazas !== null && count($asig) >= (int) $t->plazas);
+            if (! $asig || ! $cub) {
+                continue;
             }
+            $d0 = substr($t->fecha_inicio, 0, 10);
+            $d1 = substr((string) ($t->fecha_fin ?: $t->fecha_inicio), 0, 10);
+            $out[] = ['id' => 'M'.$t->id, 'lugar' => $t->municipio ?: '—', 'detalle' => trim('Otro municipio'.($t->detalle ? ' · '.$t->detalle : '')), 'orden' => $d0,
+                'fecha' => Fechas::corta($d0).($d1 !== $d0 ? ' – '.Fechas::corta($d1) : ''), 'horario' => ($t->hora_inicio ?: '—').'–'.($t->hora_fin ?: '—'),
+                'horas' => Prioridad::horasMunicipal($t), 'agentes' => $asig, 'plazas' => $t->plazas];
         }
         usort($out, fn ($a, $b) => strcmp($b['orden'], $a['orden']));
 
@@ -103,9 +91,6 @@ class ReporteService
 
     private function prolongaciones(?string $desde, ?string $hasta): array
     {
-        if (! self::existe('app_solicitudes_prolongacion')) {
-            return [];
-        }
         $q = DB::table('app_solicitudes_prolongacion')->where('estado', 'aprobada')->when($desde, fn ($q) => $q->where('fecha', '>=', $desde))->when($hasta, fn ($q) => $q->where('fecha', '<=', $hasta))->orderByDesc('fecha')->orderByDesc('id');
 
         // cuentaExtra: si quien la aprobó marcó «Cuenta para horas extra» (solo esas suman en la prioridad).
@@ -116,9 +101,6 @@ class ReporteService
 
     private function especificos(?string $desde, ?string $hasta): array
     {
-        if (! self::existe('app_solicitudes_turno_especifico')) {
-            return [];
-        }
         $esp = DB::table('app_especialidades')->pluck('nombre', 'id');
         $q = DB::table('app_solicitudes_turno_especifico')->where('estado', 'aprobada')->when($desde, fn ($q) => $q->where('fecha', '>=', $desde))->when($hasta, fn ($q) => $q->where('fecha', '<=', $hasta))->orderByDesc('fecha')->orderByDesc('id');
 
@@ -128,9 +110,6 @@ class ReporteService
 
     private function tutor(?string $desde, ?string $hasta): array
     {
-        if (! self::existe('app_policia_tutor')) {
-            return [];
-        }
         $out = [];
         $q = DB::table('app_policia_tutor')->when($desde, fn ($q) => $q->where(fn ($w) => $w->where('fecha_fin', '>=', $desde)->orWhereNull('fecha_fin')))->when($hasta, fn ($q) => $q->where('fecha_inicio', '<=', $hasta))->orderByDesc('fecha_inicio');
         foreach ($q->get() as $t) {

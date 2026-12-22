@@ -11,7 +11,6 @@ use App\Support\Fechas;
 use App\Support\Prioridad;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 /** Rueda de prioridad de horas extra (prioridadExtra.js) y detalle de coberturas por agente. */
 class PrioridadController extends Controller
@@ -121,20 +120,15 @@ class PrioridadController extends Controller
             $h = Prioridad::horasExtraLocal($v->turno);
             $filas->push(['tipo' => 'extra', 'fecha' => substr($v->fecha, 0, 10), 'fechaFin' => substr($v->fecha, 0, 10), 'lugar' => 'Sa Pobla', 'horario' => $CM::labelTurno($v->turno), 'detalle' => (string) $v->motivo, 'duracion' => $dur($h), 'url' => route('turnos-extra.show', "local-{$v->id}")]);
         }
-        if (Schema::hasTable('turnos_municipales_inscripciones')) {
-            foreach (DB::table('turnos_municipales_inscripciones as i')->join('turnos_municipales as t', 't.id', '=', 'i.turno_municipal_id')->where('i.policia_id', $id)->where('i.estado', 'asignado')
-                ->where('t.fecha_inicio', '<=', $fin)->where('t.fecha_fin', '>=', $ini)->get(['t.*']) as $t) {
-                $f0 = substr($t->fecha_inicio, 0, 10);
-                $f1 = substr((string) ($t->fecha_fin ?: $t->fecha_inicio), 0, 10);
-                $filas->push(['tipo' => 'municipal', 'fecha' => $f0, 'fechaFin' => $f1, 'lugar' => $t->municipio ?: 'Otro municipio', 'horario' => ($t->hora_inicio ?: '—').'–'.($t->hora_fin ?: '—'),
-                    'detalle' => implode(' · ', array_filter([$f0 === $f1 ? Fechas::corta($f0) : Fechas::corta($f0).' – '.Fechas::corta($f1), $t->detalle])), 'duracion' => $dur(Prioridad::horasMunicipal($t)), 'url' => route('turnos-extra.show', "mun-{$t->id}")]);
-            }
+        foreach (DB::table('turnos_municipales_inscripciones as i')->join('turnos_municipales as t', 't.id', '=', 'i.turno_municipal_id')->where('i.policia_id', $id)->where('i.estado', 'asignado')
+            ->where('t.fecha_inicio', '<=', $fin)->where('t.fecha_fin', '>=', $ini)->get(['t.*']) as $t) {
+            $f0 = substr($t->fecha_inicio, 0, 10);
+            $f1 = substr((string) ($t->fecha_fin ?: $t->fecha_inicio), 0, 10);
+            $filas->push(['tipo' => 'municipal', 'fecha' => $f0, 'fechaFin' => $f1, 'lugar' => $t->municipio ?: 'Otro municipio', 'horario' => ($t->hora_inicio ?: '—').'–'.($t->hora_fin ?: '—'),
+                'detalle' => implode(' · ', array_filter([$f0 === $f1 ? Fechas::corta($f0) : Fechas::corta($f0).' – '.Fechas::corta($f1), $t->detalle])), 'duracion' => $dur(Prioridad::horasMunicipal($t)), 'url' => route('turnos-extra.show', "mun-{$t->id}")]);
         }
-        $esp = Schema::hasTable('app_especialidades') ? DB::table('app_especialidades')->pluck('nombre', 'id') : collect();
+        $esp = DB::table('app_especialidades')->pluck('nombre', 'id');
         foreach (['app_solicitudes_prolongacion' => ['prolongacion', 'prolongacion.show'], 'app_solicitudes_turno_especifico' => ['especifico', 'turnos-especificos.show']] as $tabla => [$tipo, $ruta]) {
-            if (! Schema::hasTable($tabla)) {
-                continue;
-            }
             // Solo las prolongaciones marcadas como «Cuenta para horas extra» (las demás no suman).
             foreach (DB::table($tabla)->where('solicitante_id', $id)->where('estado', 'aprobada')->whereBetween('fecha', [$ini, $fin])
                 ->when($tipo === 'prolongacion', fn ($q) => $q->where('cuenta_para_prioridad', true))->get() as $s) {

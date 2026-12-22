@@ -3,8 +3,6 @@
 namespace App\Support;
 
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
-use Throwable;
 
 /**
  * Prioridad para horas extra (policiaPrioridadService.js, Art. 12): menos horas de cobertura en el año;
@@ -66,16 +64,6 @@ class Prioridad
         return self::horasEntre($t->hora_inicio, $t->hora_fin);
     }
 
-    private static function existe(string $tabla): bool
-    {
-        static $cache = [];
-        try {
-            return $cache[$tabla] ??= Schema::hasTable($tabla);
-        } catch (Throwable) {
-            return false;
-        }
-    }
-
     /**
      * Horas de cobertura por agente en el año.
      *
@@ -98,18 +86,13 @@ class Prioridad
         foreach (DB::table('app_vacantes')->whereNotNull('policia_asignado_id')->whereBetween('fecha', [$ini, $fin])->get(['policia_asignado_id', 'turno']) as $v) {
             $sumar((int) $v->policia_asignado_id, 'extra', self::horasExtraLocal($v->turno));
         }
-        if (self::existe('turnos_municipales_inscripciones')) {
-            $rows = DB::table('turnos_municipales_inscripciones as i')->join('turnos_municipales as t', 't.id', '=', 'i.turno_municipal_id')
-                ->where('i.estado', 'asignado')->where('t.fecha_inicio', '<=', $fin)->where('t.fecha_fin', '>=', $ini)
-                ->get(['i.policia_id', 't.fecha_inicio', 't.fecha_fin', 't.hora_inicio', 't.hora_fin']);
-            foreach ($rows as $r) {
-                $sumar((int) $r->policia_id, 'mun', self::horasMunicipal($r));
-            }
+        $rows = DB::table('turnos_municipales_inscripciones as i')->join('turnos_municipales as t', 't.id', '=', 'i.turno_municipal_id')
+            ->where('i.estado', 'asignado')->where('t.fecha_inicio', '<=', $fin)->where('t.fecha_fin', '>=', $ini)
+            ->get(['i.policia_id', 't.fecha_inicio', 't.fecha_fin', 't.hora_inicio', 't.hora_fin']);
+        foreach ($rows as $r) {
+            $sumar((int) $r->policia_id, 'mun', self::horasMunicipal($r));
         }
         foreach (['app_solicitudes_prolongacion' => 'prol', 'app_solicitudes_turno_especifico' => 'esp'] as $tabla => $k) {
-            if (! self::existe($tabla)) {
-                continue;
-            }
             // Una prolongación solo suma si quien la aprobó marcó «Cuenta para horas extra».
             $q = DB::table($tabla)->where('estado', 'aprobada')->whereBetween('fecha', [$ini, $fin])
                 ->when($k === 'prol', fn ($q) => $q->where('cuenta_para_prioridad', true));

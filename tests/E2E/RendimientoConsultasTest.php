@@ -10,6 +10,7 @@ use App\Support\AgendaAgentes;
 use App\Support\CuadranteRepository;
 use App\Support\Fechas;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 
 /**
  * Menos consultas en Inicio y en el cuadrante sin cambiar lo que se ve, y la página temporal que mide los tiempos con
@@ -153,6 +154,14 @@ class RendimientoConsultasTest extends E2ETestCase
         $this->como(1);
         $consultas = $this->consultas(fn () => $this->get("/turnos-extra/mun-{$id}")->assertOk());
         $this->assertLessThanOrEqual(2, count(array_filter($consultas, fn (string $q) => str_contains($q, 'app_cuadrante_dias'))), 'Una vez para todos los apuntados y otra para saber si puede apuntarse quien mira');
+    }
+
+    /** En Wasmer, preguntar a MySQL si existe una tabla o una columna tarda segundos; las migraciones ya las crean. */
+    public function test_la_app_no_pregunta_a_la_base_si_existen_las_tablas(): void
+    {
+        foreach (File::allFiles(app_path()) as $archivo) {
+            $this->assertDoesNotMatchRegularExpression('/Schema::(has|get)|information_schema/', $archivo->getContents(), $archivo->getRelativePathname());
+        }
     }
 
     public function test_leer_a_varios_agentes_a_la_vez_da_lo_mismo_que_uno_a_uno(): void

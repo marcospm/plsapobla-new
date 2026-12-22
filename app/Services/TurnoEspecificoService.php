@@ -14,7 +14,6 @@ use App\Support\Reglas;
 use App\Support\Responsable;
 use DateTimeImmutable;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * Turnos extra específicos (turnoEspecificoService.js): horas de una especialidad (VioGén, juicios…)
@@ -166,26 +165,9 @@ class TurnoEspecificoService
     private function insertar(array $fila): int
     {
         $id = $this->ausencias->siguienteId(self::TABLA, 'solicitudesTurnoEspecifico');
-        DB::table(self::TABLA)->insert(self::columnasExistentes($fila) + ['id' => $id, 'creado_en' => now(), 'actualizado_en' => now()]);
+        DB::table(self::TABLA)->insert($fila + ['id' => $id, 'creado_en' => now(), 'actualizado_en' => now()]);
 
         return $id;
-    }
-
-    /**
-     * motivo_no_prioridad llega con alter_turno_especifico_motivo_no_prioridad.sql del original.
-     * Si la base aún no la tiene, se guarda sin ese dato en vez de fallar.
-     */
-    private static function columnasExistentes(array $fila): array
-    {
-        static $hay = null;
-        if (array_key_exists('motivo_no_prioridad', $fila)) {
-            $hay ??= rescue(fn () => Schema::hasColumn(self::TABLA, 'motivo_no_prioridad'), true, false);
-            if (! $hay) {
-                unset($fila['motivo_no_prioridad']);
-            }
-        }
-
-        return $fila;
     }
 
     /** El agente reporta sus horas. Queda pendiente: ni un administrador se la aprueba a sí mismo. */
@@ -349,7 +331,7 @@ class TurnoEspecificoService
 
     private function actualizar(Policia $u, int $id, string $estado, array $cambios): void
     {
-        ComoUsuario::autorizado($u, fn () => DB::table(self::TABLA)->where('id', $id)->where('estado', $estado)->update(self::columnasExistentes($cambios) + ['actualizado_en' => now()]))
+        ComoUsuario::autorizado($u, fn () => DB::table(self::TABLA)->where('id', $id)->where('estado', $estado)->update($cambios + ['actualizado_en' => now()]))
             || throw new ErrorNegocio('La solicitud ha cambiado mientras tanto. Recarga la página.');
     }
 }
