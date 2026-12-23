@@ -45,10 +45,10 @@ class DestinatariosAvisosTest extends E2ETestCase
         Http::fake();
     }
 
-    /** @return list<string> chats a los que se ha enviado algo por Telegram */
-    private function chats(): array
+    /** @return list<string> chats a los que se ha enviado un Telegram; por defecto, solo los que llevan botones (los de aprobar un cambio) */
+    private function chats(bool $conBotones = true): array
     {
-        return collect(Http::recorded())->map(fn ($r) => $r[0])->filter(fn (PeticionHttp $r) => str_contains($r->url(), 'sendMessage'))
+        return collect(Http::recorded())->map(fn ($r) => $r[0])->filter(fn (PeticionHttp $r) => str_contains($r->url(), 'sendMessage') && (! $conBotones || isset($r->data()['reply_markup'])))
             ->map(fn (PeticionHttp $r) => (string) ($r->data()['chat_id'] ?? ''))->values()->all();
     }
 
@@ -83,45 +83,50 @@ class DestinatariosAvisosTest extends E2ETestCase
 
     public function test_01_por_defecto_todos_y_el_administrador_elige_en_la_pantalla(): void
     {
-        // Por defecto: los dos administradores y el supervisor (responsable de los dos agentes).
-        $this->assertSame([[1, 2, self::ADMIN2], [1, 2, self::ADMIN2]], $this->cambioAceptado(10));
+        // Por defecto: los dos administradores. El supervisor no, aunque los dos agentes dependan de él.
+        $this->assertSame([[1, self::ADMIN2], [1, self::ADMIN2]], $this->cambioAceptado(10));
 
         // La tarjeta solo la ve el administrador, con todo marcado.
         $html = $this->como(1)->get('/cambios')->assertOk()->assertSee('Quién recibe el aviso para aprobar')->getContent();
         $this->assertStringContainsString('name="telegram[]" value="'.self::ADMIN2.'" aria-label="Por Telegram: Nº 107" checked', $html);
+        $this->assertStringNotContainsString('aria-label="Por Telegram: Nº 101"', $html, 'El supervisor no sale en la lista: no aprueba');
         $this->como(self::SOL)->get('/cambios')->assertOk()->assertDontSee('Quién recibe el aviso para aprobar');
         $this->assertStringContainsString('No tienes permiso', $this->rechazado(2, '/destinatarios-avisos/cambios', ['app' => [2]]));
         $this->app->forgetScopedInstances();
         $this->assertArrayNotHasKey('destinatariosAvisos', app(AppState::class)->rules());
 
-        // Solo un administrador en la app y solo el supervisor por Telegram.
-        $this->ok(1, '/destinatarios-avisos/cambios', ['app' => [1], 'telegram' => [2]]);
-        $this->assertSame([[1], [2]], $this->cambioAceptado(25));
+        // Un administrador en la app y el otro por Telegram.
+        $this->ok(1, '/destinatarios-avisos/cambios', ['app' => [1], 'telegram' => [self::ADMIN2]]);
+        $this->assertSame([[1], [self::ADMIN2]], $this->cambioAceptado(25));
         $html = $this->como(1)->get('/cambios')->getContent();
-        $this->assertStringNotContainsString('name="telegram[]" value="'.self::ADMIN2.'" aria-label="Por Telegram: Nº 107" checked', $html);
+        $this->assertStringContainsString('name="telegram[]" value="'.self::ADMIN2.'" aria-label="Por Telegram: Nº 107" checked', $html);
+        $this->assertStringNotContainsString('name="telegram[]" value="1" aria-label="Por Telegram: Nº admin" checked', $html);
 
         // Nadie marcado por Telegram: por Telegram no se avisa a nadie; en la app, a todos.
-        $this->ok(1, '/destinatarios-avisos/cambios', ['app' => [1, 2, self::ADMIN2]]);
-        $this->assertSame([[1, 2, self::ADMIN2], []], $this->cambioAceptado(55));
+        $this->ok(1, '/destinatarios-avisos/cambios', ['app' => [1, self::ADMIN2]]);
+        $this->assertSame([[1, self::ADMIN2], []], $this->cambioAceptado(55));
 
         // Todos marcados otra vez = «todos» (así entra también quien llegue después).
-        $this->ok(1, '/destinatarios-avisos/cambios', ['app' => [1, 2, self::ADMIN2], 'telegram' => [1, 2, self::ADMIN2]]);
+        $this->ok(1, '/destinatarios-avisos/cambios', ['app' => [1, self::ADMIN2], 'telegram' => [1, self::ADMIN2]]);
         $this->app->forgetScopedInstances();
         $this->assertSame([], (array) (app(AppState::class)->rules()['destinatariosAvisos']['cambios'] ?? []));
-        $this->assertSame([[1, 2, self::ADMIN2], [1, 2, self::ADMIN2]], $this->cambioAceptado(40));
+        $this->assertSame([[1, self::ADMIN2], [1, self::ADMIN2]], $this->cambioAceptado(40));
     }
 
     public function test_02_si_no_queda_nadie_marcado_se_avisa_a_quien_puede(): void
     {
-        // El AP de SOL solo lo aprueba su responsable (2). Si el administrador marca solo al 1, se avisa igual al 2.
-        $this->ok(1, '/destinatarios-avisos/ap', ['app' => [1], 'telegram' => [1]]);
-        [$f, $t] = $this->diaTrabajo(self::SOL, $this->dia(6));
-        $this->ok(self::SOL, '/ap', ['fecha' => $f, 'turno' => $t, 'motivo' => 'Prueba de avisos']);
+        // El único marcado es un responsable del cuadrante que pide un AP suyo: se avisa a los demás que lo pueden aprobar.
+        $this->guardarReglas(['cuadrante' => ['ajustadoresIds' => [3]]]);
+        $this->ok(1, '/destinatarios-avisos/ap', ['app' => [3], 'telegram' => [3]]);
+        [$f, $t] = $this->diaTrabajo(3, $this->dia(6));
+        $this->ok(3, '/ap', ['fecha' => $f, 'turno' => $t, 'motivo' => 'Prueba de avisos']);
         $ap = $this->ultimo('app_solicitudes_ap');
-        $this->assertTrue(DB::table('app_notificaciones')->where('user_id', 2)->where('hash', "/ap/{$ap->id}")->exists(), 'El responsable recibe el aviso aunque no esté marcado');
-        $this->assertFalse(DB::table('app_notificaciones')->where('user_id', 1)->where('hash', "/ap/{$ap->id}")->exists(), 'El administrador no puede aprobarlo: no se le avisa');
-        $this->assertContains('9002', $this->chats());
-        $this->ok(self::SOL, "/ap/{$ap->id}/cancelar", ['motivo' => 'Fin de la prueba']);
+        $avisados = DB::table('app_notificaciones')->where('hash', "/ap/{$ap->id}")->where('message', 'like', '%solicita un AP%')->pluck('user_id')->map(fn ($v) => (int) $v)->sort()->values()->all();
+        $this->assertSame([1, self::ADMIN2], $avisados, 'Los dos administradores reciben el aviso aunque no estén marcados; el supervisor no');
+        $this->assertContains('9001', $this->chats(false));
+        $this->assertNotContains('9002', $this->chats(false));
+        $this->ok(3, "/ap/{$ap->id}/cancelar", ['motivo' => 'Fin de la prueba']);
+        $this->guardarReglas(['cuadrante' => ['ajustadoresIds' => [0]]]);
 
         // Las demás pantallas también tienen la tarjeta; un apartado desconocido no existe.
         foreach (['/ap', '/vacaciones', '/bajas', '/compensacion', '/prolongacion', '/turnos-especificos'] as $url) {

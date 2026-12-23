@@ -27,7 +27,7 @@
 <table class="guia-estados">
     <tr><td>1. Vosaltres</td><td>Enviau la proposta: quin torn vostre cedeu i quin torn del company rebeu.</td></tr>
     <tr><td>2. El company</td><td>L'accepta (o la rebutja).</td></tr>
-    <tr><td>3. Un responsable</td><td>L'aprova i el canvi <strong>es posa tot sol al quadrant</strong>.</td></tr>
+    <tr><td>3. L'administrador o un responsable del quadrant</td><td>L'aprova i el canvi <strong>es posa tot sol al quadrant</strong>.</td></tr>
 </table>
 <p>Fins que no s'aprova (pas 3), <strong>el quadrant no canvia</strong>.</p>
 <div class="guia-caja guia-info">
@@ -91,10 +91,10 @@
     <p>Un cop acceptat, l'estat passa a <strong>Pendiente de aprobación</strong>.</p>
 </x-guia-paso>
 
-<h2 class="guia-part">Part 3 · Un responsable l'aprova</h2>
+<h2 class="guia-part">Part 3 · L'administrador o un responsable del quadrant l'aprova</h2>
 
-<x-guia-paso numero="9" titulo="El responsable toca «Aprobar y aplicar»" img="c11-aprobar.png" alt="Botó Aprobar y aplicar">
-    <p>El pot aprovar <strong>qualsevol</strong> d'aquests: el vostre responsable, el del company, un supervisor, un administrador o un responsable del quadrant.</p>
+<x-guia-paso numero="9" titulo="El responsable del quadrant toca «Aprobar y aplicar»" img="c11-aprobar.png" alt="Botó Aprobar y aplicar">
+    <p>El pot aprovar <strong>qualsevol administrador o responsable del quadrant</strong>. Els supervisors també en reben un avís i poden veure en quin estat està, però <strong>només per llegir</strong>: no el poden aprovar ni rebutjar.</p>
     <p>Toca <strong>Aprobar y aplicar</strong> i el canvi <strong>es posa tot sol al quadrant</strong> dels dos.</p>
 </x-guia-paso>
 
@@ -124,9 +124,9 @@
 <h2 class="guia-part">Els estats d'un canvi</h2>
 <table class="guia-estados">
     <tr><td>Pendiente del compañero</td><td>L'heu enviat i el company encara no ha contestat.</td></tr>
-    <tr><td>Pendiente de aprobación</td><td>El company l'ha acceptat; falta que l'aprovi un responsable.</td></tr>
+    <tr><td>Pendiente de aprobación</td><td>El company l'ha acceptat; falta que l'aprovi l'administrador o un responsable del quadrant.</td></tr>
     <tr><td>Aprobado y aplicado</td><td>Ja està al quadrant.</td></tr>
-    <tr><td>Rechazado</td><td>El company o el responsable no l'han acceptat. Podeu veure el motiu.</td></tr>
+    <tr><td>Rechazado</td><td>El company no l'ha acceptat o l'administrador o un responsable del quadrant no l'ha aprovat. Podeu veure el motiu.</td></tr>
     <tr><td>Cancelado</td><td>S'ha retirat abans d'aplicar-se.</td></tr>
     <tr><td>Deshecho</td><td>Estava aplicat i s'ha desfet: el quadrant ha tornat a com estava.</td></tr>
 </table>

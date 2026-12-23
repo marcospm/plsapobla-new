@@ -35,6 +35,7 @@
     <p><strong>Toqueu qualsevol dia</strong> del calendari: primer surten, grossos i en blau, dos botons: <strong>Pedir cambio de turno</strong> i <strong>Quién trabaja ese día</strong> (obre el quadrant de tota la plantilla en aquell dia). Davall, qui treballa aquell dia. Al final, dins un requadre blau amb la marca ✎ i plegat, hi ha <strong>Mis notas de este día</strong> (amb quantes en teniu entre parèntesis): toqueu-lo per obrir-lo i veure, afegir o esborrar notes. Des del mòbil és més ràpid amb el botó <strong>+ Nota</strong> de dalt: obre el dia triat (o avui) amb les notes obertes i el cursor ja posat per escriure.</p>
     <p>Escriviu-la a <strong>Añadir nota</strong> i toqueu <strong>Guardar nota</strong>. Podeu posar-ne més d'una el mateix dia, i cada una es pot <strong>Editar</strong> o <strong>Borrar</strong>.</p>
     <p>Si marcau <strong>Recordármelo</strong>, triau quants dies abans (<strong>Días antes</strong>, 0 = el mateix dia) i a quina hora (<strong>A las</strong>). A partir d'aquell moment us surt un avís a dalt de <strong>Mi cuadrante</strong> amb la nota, fins que toqueu <strong>Entendido</strong>.</p>
+    <p>Si teniu el rol de <strong>cap de policia</strong> i no teniu quadrant propi, el calendari surt buit: toqueu un dia i veureu qui treballa, de dia i de tarda.</p>
     <p>Els dies amb notes duen la marca <strong>✎</strong> al calendari. Les notes són vostres: no les veu ningú més.</p>
 </x-guia-paso>
 

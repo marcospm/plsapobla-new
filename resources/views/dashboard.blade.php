@@ -14,7 +14,11 @@
                     <a href="{{ $a['url'] }}" class="alerta-gestion alerta-cuadre" id="inicio-cuadre"><span class="alerta-gestion-num">{{ $a['num'] }}</span><span>{{ $a['texto'] }} →
                         @foreach ($a['detalle'] ?? [] as $linea)<span class="alerta-cuadre-detalle">{{ $linea }}</span>@endforeach</span></a>
                 @else
-                    <a href="{{ $a['url'] }}" @class(['alerta-gestion', 'alerta-roja' => $a['urgente']])><span class="alerta-gestion-num">{{ $a['num'] }}</span><span>{{ $a['texto'] }} →</span></a>
+                    <a href="{{ $a['url'] }}" @class(['alerta-gestion', 'alerta-roja' => $a['urgente']])><span class="alerta-gestion-num">{{ $a['num'] }}</span><span>{{ $a['texto'] }} →
+                        @if (! empty($a['aviso']))
+                            <span class="alerta-cercanos"><strong>⚠ Ojo, se acercan:</strong>
+                                @foreach ($a['aviso'] as $linea)<span>{{ $linea }}</span>@endforeach</span>
+                        @endif</span></a>
                 @endif
             @endforeach
         </nav>

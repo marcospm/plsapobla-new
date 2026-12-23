@@ -27,7 +27,7 @@ class BajaController extends AusenciaController
             'flujoAprobacion' => true,
             // Una baja se suele registrar después: si te pones enfermo hoy, la registras mañana.
             'fechasPasadas' => true,
-            'creada' => 'Solicitud de baja creada. Queda pendiente hasta que la apruebe tu responsable.',
+            'creada' => 'Solicitud de baja creada. Queda pendiente hasta que la apruebe el administrador o un responsable del cuadrante.',
             'creadaAprobada' => 'Baja creada y aprobada.',
             'eligeAgente' => 'Si eliges a otro agente, la baja queda aprobada y aplicada al guardarla (sin paso de aprobación) y se le avisa.',
             'aprobada' => 'Baja aprobada y aplicada.', 'confirmarAprobar' => '¿Aprobar y aplicar esta baja?',

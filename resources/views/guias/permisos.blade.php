@@ -46,14 +46,14 @@
     <p>A la llista de <strong>Permisos</strong>, amb <strong>Tipo</strong> podeu veure només els d'un tipus (per exemple, <strong>Consulta médica</strong>).</p>
 </x-guia-paso>
 
-<x-guia-paso numero="5" titulo="El responsable l'aprova o el denega">
-    <p>El vostre responsable, un administrador o un responsable del quadrant el revisa. Si l'aprova, rebeu un avís i a <strong>Mi cuadrante</strong> aquells dies surten amb una <strong>P</strong>.</p>
+<x-guia-paso numero="5" titulo="El responsable del quadrant l'aprova o el denega">
+    <p>L'administrador o un responsable del quadrant el revisa. Si l'aprova, rebeu un avís i a <strong>Mi cuadrante</strong> aquells dies surten amb una <strong>P</strong>.</p>
     <p>Si el denega, us ha de dir per què: el motiu surt a la sol·licitud.</p>
 </x-guia-paso>
 
 <h2 class="guia-part">Els estats d'un permís</h2>
 <table class="guia-estados">
-    <tr><td>Pendiente de aprobación</td><td>L'heu enviat i falta que l'aprovi un responsable. El podeu editar.</td></tr>
+    <tr><td>Pendiente de aprobación</td><td>L'heu enviat i falta que l'aprovi l'administrador o un responsable del quadrant. El podeu editar.</td></tr>
     <tr><td>Aprobada</td><td>Ja està al quadrant (P).</td></tr>
     <tr><td>Rechazada</td><td>No s'ha aprovat. El motiu surt a la sol·licitud.</td></tr>
     <tr><td>Cancelada</td><td>S'ha retirat.</td></tr>

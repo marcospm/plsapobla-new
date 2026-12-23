@@ -42,23 +42,23 @@
 </x-guia-paso>
 
 <x-guia-paso numero="4" titulo="Queda pendent: la podeu corregir" img="k04-pendiente.png" movil alt="Baixa pendent amb els botons Editar i Retirar solicitud">
-    <p>Sortirà el missatge <strong>«Solicitud de baja creada. Queda pendiente hasta que la apruebe tu responsable.»</strong></p>
+    <p>Sortirà el missatge <strong>«Solicitud de baja creada. Queda pendiente hasta que la apruebe el administrador o un responsable del cuadrante.»</strong></p>
     <p>Mentre està pendent podeu tocar <strong>Editar</strong> per canviar les dates o el motiu, o <strong>Retirar solicitud</strong> per retirar-la (sense motiu).</p>
 </x-guia-paso>
 
-<x-guia-paso numero="5" titulo="El responsable l'aprova">
-    <p>El vostre responsable (o un administrador o un responsable del quadrant) toca <strong>Aprobar y aplicar</strong>.</p>
+<x-guia-paso numero="5" titulo="El responsable del quadrant l'aprova">
+    <p>L'administrador o un responsable del quadrant toca <strong>Aprobar y aplicar</strong>.</p>
     <p>Rebeu un avís i, a <strong>Mi cuadrante</strong>, aquells dies surten amb una <strong>B</strong>.</p>
 </x-guia-paso>
 
 <div class="guia-caja guia-info">
-    <p class="guia-caja-titulo">Si la baixa la registra un responsable</p>
+    <p class="guia-caja-titulo">Si la baixa la registra un responsable del quadrant</p>
     <p class="mb-0">Un administrador o un responsable del quadrant pot registrar la vostra baixa directament. En aquest cas queda aprovada al moment i rebeu un avís. Si cal canviar-la quan ja està aprovada, ho fan ells.</p>
 </div>
 
 <h2 class="guia-part">Els estats d'una baixa</h2>
 <table class="guia-estados">
-    <tr><td>Pendiente de aprobación</td><td>L'heu enviada i falta que l'aprovi un responsable. La podeu editar.</td></tr>
+    <tr><td>Pendiente de aprobación</td><td>L'heu enviada i falta que l'aprovi l'administrador o un responsable del quadrant. La podeu editar.</td></tr>
     <tr><td>Aprobada</td><td>Ja està al quadrant (B).</td></tr>
     <tr><td>Rechazada</td><td>No s'ha aprovat. El motiu surt a la sol·licitud.</td></tr>
     <tr><td>Cancelada</td><td>S'ha retirat.</td></tr>

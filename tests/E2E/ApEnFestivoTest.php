@@ -16,7 +16,7 @@ class ApEnFestivoTest extends E2ETestCase
 
     protected function preparar(): void
     {
-        $this->guardarReglas(['diasEspeciales' => [
+        $this->guardarReglas(['cuadrante' => ['ajustadoresIds' => [2]], 'diasEspeciales' => [
             ['fecha' => $this->dia(20), 'tipo' => 'festivo', 'etiqueta' => 'Sant Jaume'],
             ['fecha' => $this->dia(20), 'tipo' => 'evento', 'etiqueta' => 'Fira', 'altaAsistencia' => false],
         ]]);

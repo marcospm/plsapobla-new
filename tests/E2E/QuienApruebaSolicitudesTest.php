@@ -6,9 +6,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Quién puede aprobar cada tipo de solicitud del agente 5 (que depende del agente 4):
- * su responsable, el administrador y el responsable del cuadrante (Configuraciones) sí; él mismo, cualquier otro
- * compañero y el supervisor (que por su rol solo aprueba cambios de turno) no. El administrador y el responsable
- * del cuadrante también aprueban lo suyo.
+ * solo el administrador y el responsable del cuadrante (Configuraciones), que también aprueban lo suyo. No la
+ * aprueban él mismo, otro compañero, el supervisor ni la persona de la que depende.
  */
 class QuienApruebaSolicitudesTest extends E2ETestCase
 {
@@ -51,32 +50,32 @@ class QuienApruebaSolicitudesTest extends E2ETestCase
         $this->assertSame('aprobada', DB::table($tabla)->where('id', $s->id)->value('estado'), "{$tabla}: Nº {$aprueba} debía poder aprobar");
     }
 
-    public function test_compensacion_la_aprueban_su_responsable_el_responsable_del_cuadrante_y_el_admin(): void
+    public function test_compensacion_la_aprueban_solo_el_responsable_del_cuadrante_y_el_admin(): void
     {
-        $ajenos = [self::AGENTE, self::COMPANERO, self::SUPERVISOR];
-        foreach ([self::JEFE, self::RESPONSABLE_CUADRANTE, self::ADMIN] as $n => $aprueba) {
+        $ajenos = [self::AGENTE, self::COMPANERO, self::SUPERVISOR, self::JEFE];
+        foreach ([self::RESPONSABLE_CUADRANTE, self::ADMIN] as $n => $aprueba) {
             [$f, $t] = $this->diaCompensable(self::AGENTE, $this->dia(30 + 20 * $n));
             $this->soloApruebanQuienesToca('app_solicitudes_compensacion', 'compensacion',
                 fn () => $this->ok(self::AGENTE, '/compensacion', ['fecha' => $f, 'turno' => $t, 'motivo' => 'Horas acumuladas']), $ajenos, $aprueba);
         }
     }
 
-    public function test_vacaciones_las_aprueban_su_responsable_el_responsable_del_cuadrante_y_el_admin(): void
+    public function test_vacaciones_las_aprueban_solo_el_responsable_del_cuadrante_y_el_admin(): void
     {
-        foreach ([self::JEFE, self::RESPONSABLE_CUADRANTE, self::ADMIN] as $n => $aprueba) {
+        foreach ([self::RESPONSABLE_CUADRANTE, self::ADMIN] as $n => $aprueba) {
             $ini = $this->dia(120 + 30 * $n);
             $this->soloApruebanQuienesToca('app_solicitudes_vacaciones', 'vacaciones',
                 fn () => $this->ok(self::AGENTE, '/vacaciones', ['fecha_inicio' => $ini, 'fecha_fin' => date('Y-m-d', strtotime("{$ini} +2 days"))]),
-                [self::AGENTE, self::COMPANERO, self::SUPERVISOR], $aprueba);
+                [self::AGENTE, self::COMPANERO, self::SUPERVISOR, self::JEFE], $aprueba);
         }
     }
 
-    public function test_bajas_las_aprueban_su_responsable_el_responsable_del_cuadrante_y_el_admin(): void
+    public function test_bajas_las_aprueban_solo_el_responsable_del_cuadrante_y_el_admin(): void
     {
-        foreach ([self::JEFE, self::RESPONSABLE_CUADRANTE, self::ADMIN] as $n => $aprueba) {
+        foreach ([self::RESPONSABLE_CUADRANTE, self::ADMIN] as $n => $aprueba) {
             [$f] = $this->diaTrabajo(self::AGENTE, $this->dia(40 + 5 * $n));
             $this->soloApruebanQuienesToca('app_solicitudes_baja', 'bajas',
-                fn () => $this->ok(self::AGENTE, '/bajas', ['fecha_inicio' => $f, 'fecha_fin' => $f, 'motivo' => 'Gripe']), [self::AGENTE, self::COMPANERO, self::SUPERVISOR], $aprueba);
+                fn () => $this->ok(self::AGENTE, '/bajas', ['fecha_inicio' => $f, 'fecha_fin' => $f, 'motivo' => 'Gripe']), [self::AGENTE, self::COMPANERO, self::SUPERVISOR, self::JEFE], $aprueba);
         }
     }
 
@@ -85,12 +84,12 @@ class QuienApruebaSolicitudesTest extends E2ETestCase
         $ini = $this->dia(250);
         $this->soloApruebanQuienesToca('app_solicitudes_vacaciones', 'vacaciones',
             fn () => $this->ok(self::RESPONSABLE_CUADRANTE, '/vacaciones', ['fecha_inicio' => $ini, 'fecha_fin' => date('Y-m-d', strtotime("{$ini} +6 days"))]),
-            [self::COMPANERO, self::AGENTE, self::SUPERVISOR], self::RESPONSABLE_CUADRANTE);
+            [self::COMPANERO, self::AGENTE, self::SUPERVISOR, self::JEFE], self::RESPONSABLE_CUADRANTE);
 
         [$f] = $this->diaTrabajo(self::RESPONSABLE_CUADRANTE, $this->dia(60));
         $this->soloApruebanQuienesToca('app_solicitudes_baja', 'bajas',
             fn () => $this->ok(self::RESPONSABLE_CUADRANTE, '/bajas', ['fecha_inicio' => $f, 'fecha_fin' => $f, 'motivo' => 'Gripe']),
-            [self::COMPANERO, self::AGENTE, self::SUPERVISOR], self::RESPONSABLE_CUADRANTE);
+            [self::COMPANERO, self::AGENTE, self::SUPERVISOR, self::JEFE], self::RESPONSABLE_CUADRANTE);
     }
 
     public function test_un_agente_sin_cargo_no_ve_ni_resuelve_solicitudes_ajenas(): void
@@ -101,7 +100,12 @@ class QuienApruebaSolicitudesTest extends E2ETestCase
         $this->noPuedeVer(self::COMPANERO, "/compensacion/{$c->id}");
         $this->rechazado(self::COMPANERO, "/compensacion/{$c->id}/rechazar", ['motivo' => 'No']);
         $this->assertSame('pendiente_aprobacion', DB::table('app_solicitudes_compensacion')->where('id', $c->id)->value('estado'));
-        $this->puedeVer(self::JEFE, "/compensacion/{$c->id}");
+        // Tampoco la persona de la que depende ni el supervisor: «depende de» no da permisos.
+        foreach ([self::JEFE, self::SUPERVISOR] as $quien) {
+            $this->noPuedeVer($quien, "/compensacion/{$c->id}");
+            $this->rechazado($quien, "/compensacion/{$c->id}/cancelar", ['motivo' => 'No']);
+        }
+        $this->puedeVer(self::ADMIN, "/compensacion/{$c->id}");
     }
 
     public function test_ningun_error_en_el_log(): void

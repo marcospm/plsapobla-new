@@ -40,7 +40,7 @@ class GuiaController extends Controller
         'cuadrante' => ['titulo' => 'Cómo consultar el cuadrante', 'grupo' => 'cuadrante', 'modulos' => ['miCuadrante', 'cuadrante'],
             'descripcion' => 'Ver tus turnos de cada mes, quién trabaja cada día, qué significa cada letra y descargarlo en PDF.'],
         'cambio-de-turno' => ['titulo' => 'Cómo pedir un cambio de turno', 'grupo' => 'cuadrante', 'modulos' => ['cambios'],
-            'descripcion' => 'Pedir el cambio a un compañero, cómo lo acepta, cómo lo aprueba el responsable y en qué estado está.'],
+            'descripcion' => 'Pedir el cambio a un compañero, cómo lo acepta, quién lo aprueba y en qué estado está.'],
         'ap' => ['titulo' => 'Cómo pedir un AP', 'grupo' => 'permisos', 'modulos' => ['ap'],
             'descripcion' => 'Pedir un día de asuntos propios y seguir su aprobación.'],
         'vacaciones' => ['titulo' => 'Cómo pedir vacaciones', 'grupo' => 'permisos', 'modulos' => ['vacaciones'],

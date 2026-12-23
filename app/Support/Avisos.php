@@ -317,22 +317,14 @@ class Avisos
     }
 
     /**
-     * A quién avisar de algo "pendiente de aprobación": el responsable directo;
-     * si no tiene, administradores y responsables del cuadrante. (listAprobadoresTelegram)
+     * A quién avisar de algo "pendiente de aprobación": administradores y responsables del cuadrante.
      *
      * @return Policia[]
      */
     public function aprobadores(int $solicitanteId): array
     {
-        $activo = fn (?Policia $p) => $p && ! $p->eliminado && (bool) $p->activo;
-        $sol = Policia::find($solicitanteId);
-        $resp = $sol?->depende_de_id ? Policia::find($sol->depende_de_id) : null;
-        if ($activo($resp)) {
-            return (int) $resp->id === $solicitanteId ? [] : [$resp];
-        }
-
         return Policia::query()->get()
-            ->filter(fn (Policia $p) => $activo($p) && (int) $p->id !== $solicitanteId && $p->gestionaCuadrante())
+            ->filter(fn (Policia $p) => ! $p->eliminado && (bool) $p->activo && (int) $p->id !== $solicitanteId && $p->gestionaCuadrante())
             ->values()
             ->all();
     }

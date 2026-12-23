@@ -65,6 +65,8 @@ class CuadranteController extends Controller
                 'calendariosGoogle' => $google ? CalendarioExternoService::delAgente((int) $user->id) : [],
                 'eventosPorDia' => $google ? CalendarioExternoService::delMes((int) $user->id, $vista['mes']) : [],
                 'fila' => $fila,
+                // El jefe de policía no tiene cuadrante propio: su calendario es solo para ver quién trabaja cada día.
+                'soloConsulta' => $user->esJefePolicia() && ! DB::table('app_cuadrantes')->where('policia_id', $user->id)->exists(),
                 'accionesDia' => $this->accionesDia($user),
                 'trabajanPorDia' => $this->trabajanPorDia($vista, (int) $user->id),
                 'notasPorDia' => NotaDiaController::delMes((int) $user->id, $vista['mes']),

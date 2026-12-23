@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Policia;
+use App\Services\ApService;
 use App\Services\AusenciaDesdeCuadrante;
 use App\Services\CuadranteAdminService;
 use App\Services\PoliciaTutorService;
@@ -64,6 +65,8 @@ class CuadranteAdminController extends Controller
             'contexto' => $valida ? $this->svc->contextoAjuste($pid, $f) : null,
             'historial' => $valida ? $this->svc->historialDia($pid, $f) : [],
             'cupos' => $valida ? collect(['ap', 'vacaciones', 'compensacion'])->mapWithKeys(fn ($m) => [$m => $this->svc->cupo($p, $f, $m)])->all() : [],
+            // AP: de qué año son los días que gasta (el de la fecha o el anterior) y cuántos quedan de cada uno.
+            'aniosAp' => $valida ? collect(ApService::aniosPosibles($f))->mapWithKeys(fn ($y) => [$y => app(ApService::class)->diasRestantes($p, $y)])->all() : [],
             'esTutor' => PoliciaTutorService::esTutor($p),
             'tiposPermiso' => TipoPermisoService::nombres(),
             'tutor' => $valida ? DB::table('app_policia_tutor')->where('policia_id', $pid)->where('fecha_inicio', '<=', $f)->where('fecha_fin', '>=', $f)->first() : null,
@@ -75,7 +78,8 @@ class CuadranteAdminController extends Controller
     public function aplicarAjuste(Request $request, PoliciaTutorService $tutor)
     {
         abort_unless(CuadranteAdminService::puedeAjustar($request->user()), 403);
-        $d = $request->validate(['policia_id' => ['required', 'integer'], 'fecha' => ['required', 'date_format:Y-m-d'], 'modo' => ['required', 'string'], 'motivo' => ['nullable', 'string', 'max:300']]);
+        $d = $request->validate(['policia_id' => ['required', 'integer'], 'fecha' => ['required', 'date_format:Y-m-d'], 'modo' => ['required', 'string'], 'motivo' => ['nullable', 'string', 'max:300'],
+            'turno' => ['nullable', 'string', 'max:40'], 'anio' => ['nullable', 'integer']]);
         $volver = redirect()->route('cuadrantes.ajuste', ['policia' => $d['policia_id'], 'fecha' => $d['fecha']]);
 
         // Policía tutor no sustituye el día: crea un periodo de un día (en el cuadrante se ve «PT»).
@@ -95,10 +99,12 @@ class CuadranteAdminController extends Controller
         }
 
         $habiaAjuste = $this->svc->ajuste((int) $d['policia_id'], $d['fecha']) !== null;
+        $habiaAusencia = $this->svc->diasDe((int) $d['policia_id'], $d['fecha'])->contains(fn ($x) => AusenciaDesdeCuadrante::esAusencia((string) $x->tipo));
         try {
             $medida = $request->boolean('horario_medida');
             $creadas = $this->svc->aplicarAjuste($request->user(), (int) $d['policia_id'], $d['fecha'], $d['modo'], $d['motivo'] ?? null,
-                $medida ? (string) $request->input('jornada_inicio') : null, $medida ? (string) $request->input('jornada_fin') : null, $request->integer('tipo_permiso_id') ?: null);
+                $medida ? (string) $request->input('jornada_inicio') : null, $medida ? (string) $request->input('jornada_fin') : null, $request->integer('tipo_permiso_id') ?: null,
+                $d['turno'] ?? null, isset($d['anio']) ? (int) $d['anio'] : null);
         } catch (ErrorNegocio $e) {
             return $volver->withErrors(['ajuste' => $e->getMessage()])->withInput();
         }
@@ -117,7 +123,8 @@ class CuadranteAdminController extends Controller
         // Si el día no tenía ajuste, quitarlo lo deja exactamente como estaba.
         if (! $habiaAjuste) {
             $volver->with('deshacer', Deshacer::datos(route('cuadrantes.quitarAjuste'), ['policia_id' => (int) $d['policia_id'], 'fecha' => $d['fecha']],
-                '¿Deshacer el ajuste? El día vuelve a como estaba.'));
+                $habiaAusencia ? '¿Deshacer el ajuste? Vuelve su turno de trabajo. La ausencia que tenía ya está anulada: si hace falta, ponla otra vez.'
+                    : '¿Deshacer el ajuste? El día vuelve a como estaba.'));
         }
 
         return $volver;
@@ -163,7 +170,7 @@ class CuadranteAdminController extends Controller
         $d = $request->validate(['policia_id' => ['required', 'integer'], 'fecha' => ['required', 'date_format:Y-m-d']]);
         $this->svc->quitarAjuste($request->user(), (int) $d['policia_id'], $d['fecha']);
 
-        return redirect()->route('cuadrantes.ajuste', ['policia' => $d['policia_id'], 'fecha' => $d['fecha']])->with('status', 'Ajuste quitado: el día vuelve a como estaba.');
+        return redirect()->route('cuadrantes.ajuste', ['policia' => $d['policia_id'], 'fecha' => $d['fecha']])->with('status', 'Ajuste quitado: el día vuelve a como estaba. Si antes tenía una ausencia ya anulada, queda su turno de trabajo.');
     }
 
     /** Quita el policía tutor solo de ese día (si el periodo es más largo, el resto se conserva). */

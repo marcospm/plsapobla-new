@@ -7,12 +7,12 @@
     <div class="d-flex justify-content-between mb-4 page-actions">
         <div>
             <h1>Turnos extra específicos</h1>
-            <p class="text-muted">Horas de especialidades (VIOGEN, etc.). El responsable las aprueba. Por defecto ves las tuyas; elige «Todos» para ver el plantel.</p>
+            <p class="text-muted">Horas de especialidades (VIOGEN, etc.). Las aprueba el administrador o un responsable del cuadrante. Por defecto ves las tuyas; elige «Todos» para ver el plantel.</p>
         </div>
         <div class="d-flex gap-2" style="flex-wrap:wrap">
             @if ($puedeReportar)<a href="{{ route('turnos-especificos.create') }}" class="btn btn-primary">Reportar horas</a>@endif
-            @if ($puedeAsignar)<a href="{{ route('turnos-especificos.asignarForm') }}" class="btn btn-gestion" title="Solo administración y mandos">Asignar</a>@endif
-            @if ($puedeAdminEsp)<a href="{{ route('especialidades.index') }}" class="btn btn-gestion" title="Solo administración y mandos">Especialidades</a>@endif
+            @if ($puedeAsignar)<a href="{{ route('turnos-especificos.asignarForm') }}" class="btn btn-gestion" title="Solo administración y responsables">Asignar</a>@endif
+            @if ($puedeAdminEsp)<a href="{{ route('especialidades.index') }}" class="btn btn-gestion" title="Solo administración y responsables">Especialidades</a>@endif
             <a href="{{ route('dashboard') }}" class="btn btn-volver">← Volver</a>
         </div>
     </div>

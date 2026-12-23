@@ -11,10 +11,14 @@
     $nPorRepartir = $porRepartir + count($municipiosPorRepartir);
     // Para cuadrar: policías que faltan en los turnos bajo mínimo (= plazas por publicar + ya convocadas sin asignar), y por qué.
     $cuadre = \App\Services\TurnoExtraService::cuadre($porCubrir);
+    $desglose = \App\Services\TurnoExtraService::desglose($porCubrir);
     $nombreMes = fn (string $ym) => \App\Services\RepartoExtraService::nombreMes($ym);
     $primerCierre = collect($gestionAbiertos['enPlazo'])->merge($gestionAbiertos['municipios'])->pluck('limite')->filter()->min();
     $turnos = fn (int $n) => $n === 1 ? '1 turno' : "{$n} turnos";
     $policias = fn (int $n) => $n === 1 ? '1 policía' : "{$n} policías";
+
+    // Abiertos a los que les quedan pocos días y siguen sin asignar: se avisa en el paso 2.
+    $cercanos = \App\Services\RepartoExtraService::cercanosSinAsignar($gestionAbiertos['enPlazo']);
 
     $pasos = [];
     if ($puedeRevisar) {
@@ -23,7 +27,7 @@
             'pie' => $nPorPublicar ? $sinPublicar->groupBy('mes')->map(fn ($filas, $ym) => ucfirst($nombreMes($ym)).': '.$policias((int) $filas->sum('pendientes')).' en '.$turnos($filas->count()))->implode(' · ') : 'Todos los turnos tienen gente o ya están publicados.'];
         $pasos[2] = ['nombre' => 'Esperar a que se apunten', 'n' => $nAbiertos, 'boton' => 'Ver apuntados', 'url' => '#card-plazo',
             'frase' => $nAbiertos ? ($nAbiertos === 1 ? '1 turno abierto' : "{$nAbiertos} turnos abiertos") : 'Ningún turno abierto',
-            'pie' => $nAbiertos ? ($primerCierre ? 'El primer plazo termina el '.$plazoTexto($primerCierre).'. ' : '').'No tienes que hacer nada hasta entonces.' : 'Cuando publiques, aquí verás quién se apunta.'];
+            'pie' => $nAbiertos ? ($primerCierre ? 'El primer plazo termina el '.$plazoTexto($primerCierre).'. ' : '').($cercanos ? 'Si no quieres esperar, puedes cerrar el plazo y repartirlos ya.' : 'No tienes que hacer nada hasta entonces.') : 'Cuando publiques, aquí verás quién se apunta.'];
     }
     if ($puedeRepartir) {
         $pasos[3] = ['nombre' => 'Repartir', 'n' => $nPorRepartir, 'boton' => 'Repartir', 'url' => route('turnos-extra.reparto'),
@@ -45,7 +49,7 @@
 
 <section data-te-vista="inicio" id="te-inicio" @if ($vista !== 'inicio') hidden @endif>
     @if ($pasos)
-        <p class="tg-intro">{{ $toca ? 'Esto es lo que hay que hacer ahora.' : 'Todo al día: ahora no tienes que hacer nada.' }}</p>
+        <p class="tg-intro">{{ $toca ? 'Esto es lo que hay que hacer ahora.' : ($cercanos ? 'Hay turnos cercanos sin asignar: míralos en el paso 2.' : 'Todo al día: ahora no tienes que hacer nada.') }}</p>
         <ol class="tg-pasos">
             @foreach ($pasos as $num => $p)
                 <li @class(['tg-paso', 'tg-paso-toca' => $toca === $num]) data-te-paso="{{ $num }}" data-n="{{ $p['n'] }}">
@@ -54,8 +58,14 @@
                         <div class="tg-paso-nombre">{{ $num }}. {{ $p['nombre'] }}@if ($toca === $num) <span class="tg-toca">Empieza por aquí</span>@endif</div>
                         <div class="tg-paso-frase">{{ $p['frase'] }}</div>
                         <div class="tg-paso-pie">{{ $p['pie'] }}</div>
+                        @if ($num === 2)
+                            @include('turnos-extra._cercanos')
+                        @endif
                     </div>
-                    @if ($p['n'])<a class="btn {{ $toca === $num ? 'btn-primary' : 'btn-volver' }}" href="{{ $p['url'] }}">{{ $p['boton'] }}</a>@endif
+                    <div class="tg-paso-botones">
+                        @if ($p['n'])<a class="btn {{ $toca === $num ? 'btn-primary' : 'btn-volver' }}" href="{{ $p['url'] }}">{{ $p['boton'] }}</a>@endif
+                        @if ($num === 1 && $desglose)<button type="button" class="btn btn-volver" id="te-desglose-abrir" aria-haspopup="dialog" title="Ver en qué turnos faltan policías y por qué">Desglose</button>@endif
+                    </div>
                 </li>
             @endforeach
         </ol>
@@ -105,5 +115,9 @@
     @include('turnos-extra._por-agente')
     @include('turnos-extra._lista', ['gestion' => true])
 </section>
+
+@if ($puedeRevisar && $desglose)
+    @include('turnos-extra._desglose')
+@endif
 
 @include('turnos-extra._gestion-js')

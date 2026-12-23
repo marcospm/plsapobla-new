@@ -40,13 +40,13 @@
 </x-guia-paso>
 
 <x-guia-paso numero="4" titulo="Queda «Pendiente de aprobación»" img="d04-pendiente.png" movil alt="Compensació pendent d'aprovació">
-    <p>El vostre responsable rep un avís. Mentre està pendent, la podeu canviar amb <strong>Editar</strong> o retirar amb <strong>Retirar solicitud</strong> (sense motiu).</p>
-    <p>Quan l'aprova, rebeu un avís i a <strong>Mi cuadrante</strong> aquell dia surt amb <strong>DC</strong>.</p>
+    <p>L'administrador i els responsables del quadrant reben un avís. Mentre està pendent, la podeu canviar amb <strong>Editar</strong> o retirar amb <strong>Retirar solicitud</strong> (sense motiu).</p>
+    <p>Quan l'aproven, rebeu un avís i a <strong>Mi cuadrante</strong> aquell dia surt amb <strong>DC</strong>.</p>
 </x-guia-paso>
 
 <h2 class="guia-part">Els estats</h2>
 <table class="guia-estados">
-    <tr><td>Pendiente de aprobación</td><td>Falta que l'aprovi un responsable.</td></tr>
+    <tr><td>Pendiente de aprobación</td><td>Falta que l'aprovi l'administrador o un responsable del quadrant.</td></tr>
     <tr><td>Aprobada</td><td>Ja està al quadrant (DC) i s'ha descomptat del saldo.</td></tr>
     <tr><td>Rechazada</td><td>No s'ha aprovat. El motiu surt a la sol·licitud.</td></tr>
     <tr><td>Cancelada</td><td>S'ha retirat.</td></tr>
@@ -55,7 +55,7 @@
     <p class="guia-caja-titulo">Si sou administrador o responsable del quadrant</p>
     <ul class="mb-0">
         <li>Al formulari podeu triar un altre <strong>agent</strong> i demanar-ho <strong>en nom seu</strong>: es comproven les mateixes regles que si ho demanàs ell, queda <strong>aprovat i aplicat</strong> en guardar-ho i li arriba un avís.</li>
-        <li>Si posau una compensació directament al <strong>quadrant general</strong> (canviant el dia a mà), és el mateix que demanar-la en nom seu, amb les mateixes regles (dies que li queden, mínim d'agents, altres absències…). Si en falla alguna, no es posa i us diu per què; si no, surt en aquesta llista <strong>aprovada</strong>, gasta un dia de compensació i li arriba un avís. Si la cancel·lau des de la llista, el dia del quadrant torna a com estava.</li>
+        <li>Si posau una compensació directament al <strong>quadrant general</strong> (canviant el dia a mà), és el mateix que demanar-la en nom seu, amb les mateixes regles (dies que li queden, mínim d'agents, altres absències…). Si en falla alguna, no es posa i us diu per què; si no, surt en aquesta llista <strong>aprovada</strong>, gasta un dia de compensació i li arriba un avís. Si aquell dia té més d'un torn, triau quin a <strong>Turno</strong>. Si la cancel·lau des de la llista, el dia del quadrant torna a com estava. Si al quadrant hi posau una altra cosa damunt (per exemple, <strong>Libre</strong>), la compensació queda cancel·lada, el torn extra que el cobria es retira si encara no està assignat i li arriba un avís.</li>
         <li>Si ja no li queden dies, l'app no la posa i us avisa: primer li heu d'augmentar els <strong>Días de compensación / año</strong> a la seva fitxa (<strong>Policías</strong>).</li>
         <li>Les vostres pròpies sol·licituds queden pendents i les podeu <strong>aprovar vosaltres mateixos</strong> quan vulgueu.</li>
     </ul>

@@ -15,7 +15,7 @@ use Illuminate\Support\Str;
  * Permisos (familiar, mudanza… de la lista de tipos): días libres por un motivo concreto. No gastan días de ningún
  * cupo: al aprobarlos, los turnos de trabajo del tramo pasan a «permiso» en el cuadrante y dejan de contar en la
  * dotación. El agente adjunta un documento que lo justifica o, si no tiene, explica por qué. Lo aprueban o lo deniegan
- * (con motivo) el administrador, los responsables del cuadrante o su responsable directo. Se puede pedir después
+ * (con motivo) el administrador o los responsables del cuadrante. Se puede pedir después
  * del día (no se pudo ir y se registra al día siguiente). Quien gestiona el cuadrante lo registra en nombre de otro
  * agente sin documento y queda aprobado.
  */
@@ -35,11 +35,6 @@ class PermisoService extends AusenciaService
 
     /** Tramo más largo que se puede pedir de una vez. */
     private const MAX_DIAS = 366;
-
-    public function puedeVer(Policia $user, int $solicitanteId): bool
-    {
-        return parent::puedeVer($user, $solicitanteId) || self::puedePedirPorOtros($user);
-    }
 
     public function crear(Policia $user, int $tipoId, string $ini, string $fin, ?UploadedFile $documento, string $motivo): object
     {

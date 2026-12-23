@@ -44,43 +44,13 @@ abstract class AusenciaService
 
     public function puedeVer(Policia $user, int $solicitanteId): bool
     {
-        if ($user->gestionaCuadrante() || (int) $user->id === $solicitanteId) {
-            return true;
-        }
-
-        return (int) Policia::whereKey($solicitanteId)->value('depende_de_id') === (int) $user->id;
+        return $user->gestionaCuadrante() || (int) $user->id === $solicitanteId;
     }
 
-    /** Admin, responsable del cuadrante o responsable directo (también de quien es administrador). */
-    protected function esResponsable(object $s, Policia $user): bool
-    {
-        if ($user->gestionaCuadrante()) {
-            return true;
-        }
-
-        return (int) Policia::whereKey($s->solicitante_id)->value('depende_de_id') === (int) $user->id;
-    }
-
-    /**
-     * Un agente no se aprueba lo suyo: lo resuelve la persona de la que depende (o, si no hay, un administrador
-     * o un responsable del cuadrante). El administrador y el responsable del cuadrante sí pueden aprobar lo suyo.
-     */
-    protected function exigeAprobacionAjena(): bool
-    {
-        return false;
-    }
-
+    /** Aprueban el administrador y los responsables del cuadrante, también lo suyo. Nadie más. */
     public function puedeAprobar(object $s, Policia $user): bool
     {
-        if ($s->estado !== 'pendiente_aprobacion') {
-            return false;
-        }
-        if ($this->exigeAprobacionAjena() && (int) $s->solicitante_id === (int) $user->id) {
-            // Lo suyo solo lo aprueba quien gestiona el cuadrante o quien no depende de nadie.
-            return $user->gestionaCuadrante() || ! Responsable::tiene($user);
-        }
-
-        return $this->esResponsable($s, $user);
+        return $s->estado === 'pendiente_aprobacion' && $user->gestionaCuadrante();
     }
 
     /**
@@ -131,7 +101,7 @@ abstract class AusenciaService
             return $user->gestionaCuadrante();
         }
 
-        return (int) $s->solicitante_id === (int) $user->id || $this->esResponsable($s, $user);
+        return (int) $s->solicitante_id === (int) $user->id || $user->gestionaCuadrante();
     }
 
     protected function cargarPendiente(int $id, Policia $user, string $verbo): object
@@ -316,6 +286,24 @@ abstract class AusenciaService
         ];
     }
 
+    /**
+     * Telegram de «cancelada», el mismo que al cancelarla desde su apartado, para una que se cancela al cambiar el día
+     * desde el cuadrante: al agente o, si es suya, a quien la aprueba. La compensación no avisa por Telegram.
+     */
+    public function telegramCancelada(Policia $actor, int $id, string $clave): void
+    {
+        $s = $this->find($id);
+        if (! $s || static::KIND === 'compensacion') {
+            return;
+        }
+        if ((int) $s->solicitante_id === (int) $actor->id) {
+            $this->avisos->telegramVarios(DestinatariosAvisos::filtrar($clave, 'telegram', $this->avisos->aprobadores((int) $s->solicitante_id)),
+                $this->avisos->texto(static::KIND.'.cancelada_agente', $this->datosTelegram($s)), $clave);
+        } else {
+            $this->avisos->telegram(Policia::find($s->solicitante_id), $this->avisos->texto(static::KIND.'.cancelada', $this->datosTelegram($s)), $clave);
+        }
+    }
+
     protected function lineaMotivo(object $s): ?string
     {
         $m = trim((string) ($s->motivo ?? ''));
@@ -324,13 +312,13 @@ abstract class AusenciaService
     }
 
     /**
-     * Avisa a quien tiene que aprobar (responsable, o admin/responsables del cuadrante si no hay).
+     * Avisa a quien tiene que aprobar (administradores y responsables del cuadrante).
      * Campana siempre. Los botones de Telegram solo si el webhook ya los atiende ($prefijoBoton).
      */
     protected function avisarPendiente(Policia $sol, int $id, string $campana, string $telegram, string $clave, ?string $prefijoBoton = null): void
     {
-        // Quien no depende de nadie no tiene a quién pedirla: queda aprobada al enviarla. Si alguna regla
-        // lo impide en ese momento (dotación, cuota…), sigue pendiente y se avisa a los mandos.
+        // Quien gestiona el cuadrante y no depende de nadie: queda aprobada al enviarla. Si alguna regla
+        // lo impide en ese momento (dotación, cuota…), sigue pendiente y se avisa a los demás mandos.
         if (! Responsable::tiene($sol)) {
             try {
                 $this->aprobar($sol, $id);

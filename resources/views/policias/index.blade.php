@@ -63,7 +63,7 @@
                 <div class="policia-filtro-field">
                     <label class="form-label" for="pol-rol">Rol</label>
                     <select class="form-control" id="pol-rol">
-                        <option value="">Todos</option><option value="usuario">Usuario</option><option value="supervisor">Supervisor</option><option value="admin">Admin</option>
+                        <option value="">Todos</option><option value="usuario">Usuario</option><option value="supervisor">Supervisor</option><option value="admin">Admin</option><option value="jefe">Jefe de policía</option>
                         <option value="vestuario">Vestuario</option><option value="armamento">Armamento</option><option value="tutor">Policía tutor</option>
                     </select>
                 </div>
@@ -97,12 +97,13 @@
                             $vest = in_array((int) $p->id, $resp['vestuario'], true);
                             $arma = in_array((int) $p->id, $resp['armamento'], true);
                             $tutor = in_array('ROLE_POLICIA_TUTOR', $roles, true);
+                            $jefe = in_array('ROLE_JEFE_POLICIA', $roles, true);
                             $tg = trim((string) $p->telegram_chat_id);
                             $activo = (bool) $p->activo;
                             $busca = mb_strtolower(implode(' ', [$p->numero_interno, $p->username, $p->nombre, $tg, $p->email, $p->numero_autonomica]));
                         @endphp
                         <tr data-policia-row data-q="{{ $busca }}" data-grupo="{{ $p->grupo }}" data-cat="{{ $p->categoria }}" data-rol="{{ $rol }}"
-                            data-vest="{{ $vest ? 1 : 0 }}" data-arma="{{ $arma ? 1 : 0 }}" data-tutor="{{ $tutor ? 1 : 0 }}" data-activo="{{ $activo ? 'si' : 'no' }}" data-tg="{{ $tg !== '' ? 'si' : 'no' }}">
+                            data-vest="{{ $vest ? 1 : 0 }}" data-arma="{{ $arma ? 1 : 0 }}" data-tutor="{{ $tutor ? 1 : 0 }}" data-jefe="{{ $jefe ? 1 : 0 }}" data-activo="{{ $activo ? 'si' : 'no' }}" data-tg="{{ $tg !== '' ? 'si' : 'no' }}">
                             <td data-label="Nº interno">{{ $p->numero_interno }}</td>
                             <td data-label="Usuario">{{ $p->username }}</td>
                             <td data-label="Nombre">{{ $p->nombre ?: '—' }}@if ($p->en_practicas) <span class="badge badge-warning">Prácticas</span>@endif @if ($cuotaPropia($p)) <span class="badge badge-warning">Cuota propia</span>@endif
@@ -110,7 +111,7 @@
                             <td data-label="Grupo">@if ($p->grupo !== null){{ $p->grupo }}@else<span class="text-muted">—</span>@endif</td>
                             <td data-label="Categoría">{{ $p->categoria ?: '—' }}</td>
                             <td data-label="Rol">@if ($rol === 'admin')<span class="badge badge-admin">Admin</span>@elseif ($rol === 'supervisor')<span class="badge badge-info">Supervisor</span>@else<span class="badge badge-secondary">Usuario</span>@endif
-                                @if ($vest) <span class="badge badge-warning">Vestuario</span>@endif @if ($arma) <span class="badge badge-warning">Armamento</span>@endif @if ($tutor) <span class="badge badge-success">Tutor</span>@endif</td>
+                                @if ($jefe) <span class="badge badge-info">Jefe de policía</span>@endif @if ($vest) <span class="badge badge-warning">Vestuario</span>@endif @if ($arma) <span class="badge badge-warning">Armamento</span>@endif @if ($tutor) <span class="badge badge-success">Tutor</span>@endif</td>
                             <td data-label="Depende de">{{ $p->depende_de_id ? ($nums[$p->depende_de_id] ?? '—') : '—' }}</td>
                             <td data-label="Telegram">@if ($tg !== ''){{ $tg }}@else<span class="text-muted">—</span>@endif</td>
                             <td data-label="Activo">@if ($activo)<span class="badge badge-success">Sí</span>@else<span class="badge badge-danger">No</span>@endif</td>
@@ -153,7 +154,7 @@
         if (q && d.q.indexOf(q) < 0) return false;
         if (gr === 'ninguno' ? d.grupo !== '' : gr && d.grupo !== gr) return false;
         if (f.cat.value && d.cat !== f.cat.value) return false;
-        if (rol === 'vestuario' ? d.vest !== '1' : rol === 'armamento' ? d.arma !== '1' : rol === 'tutor' ? d.tutor !== '1' : rol && d.rol !== rol) return false;
+        if (rol === 'vestuario' ? d.vest !== '1' : rol === 'armamento' ? d.arma !== '1' : rol === 'tutor' ? d.tutor !== '1' : rol === 'jefe' ? d.jefe !== '1' : rol && d.rol !== rol) return false;
         if (f.activo.value && d.activo !== f.activo.value) return false;
         if (f.tg.value && d.tg !== f.tg.value) return false;
         return true;

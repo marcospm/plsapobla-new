@@ -24,7 +24,7 @@
     <p class="guia-caja-titulo">Bo de saber</p>
     <ul class="mb-0">
         <li>De la quota anual <strong>només es descompten els dies que teníeu servei</strong>. Els dies lliures del tram no compten.</li>
-        <li>No l'ha d'acceptar cap company: l'aprova <strong>el vostre responsable</strong>, un administrador o un responsable del quadrant.</li>
+        <li>No l'ha d'acceptar cap company: l'aprova <strong>l'administrador o un responsable del quadrant</strong>.</li>
         <li>Si diversos agents demanen el mateix període, la pantalla us diu la vostra <strong>prioritat per antiguitat</strong>.</li>
         <li>L'app comprova les normes de Configuraciones (quota anual, màxim d'agents per grup, que el grup no es quedi sense ningú…) i us avisa si alguna cosa no quadra.</li>
     </ul>
@@ -50,27 +50,27 @@
 </x-guia-paso>
 
 <x-guia-paso numero="4" titulo="Queda «Pendiente de aprobación»" img="v04-pendiente.png" movil alt="Vacances pendents d'aprovació">
-    <p>Sortirà el missatge <strong>«Solicitud de vacaciones enviada. Queda pendiente de aprobación.»</strong> i el vostre responsable rep un avís.</p>
+    <p>Sortirà el missatge <strong>«Solicitud de vacaciones enviada. Queda pendiente de aprobación.»</strong> i l'administrador i els responsables del quadrant reben un avís.</p>
     <p>A la sol·licitud veureu els <strong>Servicios</strong> que inclou (els dies que es descompten) i la vostra prioritat per antiguitat.</p>
     <p>Mentre està pendent, les podeu canviar amb <strong>Editar</strong> o, si us penediu, retirar-les amb <strong>Retirar solicitud</strong> (sense motiu).</p>
 </x-guia-paso>
 
 <h2 class="guia-part">L'aprovació</h2>
 
-<x-guia-paso numero="5" titulo="El responsable toca «Aprobar y aplicar»" img="v05-aprobar.png" movil alt="Botó Aprobar y aplicar de les vacances">
-    <p>El responsable obre la sol·licitud i toca <strong>Aprobar y aplicar</strong>, o <strong>Rechazar</strong> amb el motiu.</p>
+<x-guia-paso numero="5" titulo="El responsable del quadrant toca «Aprobar y aplicar»" img="v05-aprobar.png" movil alt="Botó Aprobar y aplicar de les vacances">
+    <p>L'administrador o un responsable del quadrant obre la sol·licitud i toca <strong>Aprobar y aplicar</strong>, o <strong>Rechazar</strong> amb el motiu.</p>
     <p>Vosaltres no podeu aprovar les vostres.</p>
 </x-guia-paso>
 
 <x-guia-paso numero="6" titulo="Fet: «Aprobada»" img="v06-aprobada.png" movil alt="Vacances aprovades">
     <p>Rebeu un avís i l'estat passa a <strong>Aprobada</strong>.</p>
     <p>A <strong>Mi cuadrante</strong> aquells dies ja surten amb una <strong>V</strong>.</p>
-    <p>Un cop aprovades, només un administrador les pot anul·lar. Si us cal, parlau amb el vostre responsable.</p>
+    <p>Un cop aprovades, només les pot anul·lar l'administrador o un responsable del quadrant. Si us cal, parlau amb ells.</p>
 </x-guia-paso>
 
 <h2 class="guia-part">Els estats d'una sol·licitud</h2>
 <table class="guia-estados">
-    <tr><td>Pendiente de aprobación</td><td>L'heu enviada i falta que l'aprovi un responsable.</td></tr>
+    <tr><td>Pendiente de aprobación</td><td>L'heu enviada i falta que l'aprovi l'administrador o un responsable del quadrant.</td></tr>
     <tr><td>Aprobada</td><td>Ja està al quadrant (V).</td></tr>
     <tr><td>Rechazada</td><td>No s'ha aprovat. El motiu surt a la sol·licitud.</td></tr>
     <tr><td>Cancelada</td><td>S'ha retirat.</td></tr>
@@ -79,7 +79,7 @@
     <p class="guia-caja-titulo">Si sou administrador o responsable del quadrant</p>
     <ul class="mb-0">
         <li>Al formulari podeu triar un altre <strong>agent</strong> i demanar-ho <strong>en nom seu</strong>: es comproven les mateixes regles que si ho demanàs ell, queda <strong>aprovat i aplicat</strong> en guardar-ho i li arriba un avís.</li>
-        <li>Si posau vacances directament al <strong>quadrant general</strong> (canviant els dies a mà), és el mateix que demanar-les en nom seu, amb les mateixes regles (dies que li queden, altres absències…). Si en falla alguna, no es posen i us diu per què; si no, surten en aquesta llista <strong>aprovades</strong> (els dies seguits, en un sol tram), gasten dies de les seves vacances i li arriba un avís. Si les cancel·lau des de la llista, els dies del quadrant tornen a com estaven.</li>
+        <li>Si posau vacances directament al <strong>quadrant general</strong> (canviant els dies a mà), és el mateix que demanar-les en nom seu, amb les mateixes regles (dies que li queden, altres absències…). Si en falla alguna, no es posen i us diu per què; si no, surten en aquesta llista <strong>aprovades</strong> (els dies seguits, en un sol tram), gasten dies de les seves vacances i li arriba un avís. Si les cancel·lau des de la llista, els dies del quadrant tornen a com estaven. Si al quadrant hi posau una altra cosa damunt (per exemple, <strong>Libre</strong>), aquell dia deixa de ser de vacances i el torn extra que el cobria es retira si encara no està assignat.</li>
         <li>Si ja no li queden prou dies, l'app no les posa i us avisa: primer li heu d'augmentar el cupo de vacances d'aquell any a la seva fitxa (<strong>Policías</strong>).</li>
         <li>Les vostres pròpies sol·licituds queden pendents i les podeu <strong>aprovar vosaltres mateixos</strong> quan vulgueu.</li>
     </ul>

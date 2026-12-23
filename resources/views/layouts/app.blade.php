@@ -25,7 +25,7 @@
     @auth
         <nav class="navbar">
             <div class="navbar-top">
-                <a href="{{ route('dashboard') }}" class="navbar-brand @if (auth()->user()->isAdmin() || auth()->user()->isSupervisor() || auth()->user()->esResponsableCuadrante()) navbar-brand-con-roles @endif">
+                <a href="{{ route('dashboard') }}" class="navbar-brand @if (auth()->user()->isAdmin() || auth()->user()->isSupervisor() || auth()->user()->esJefePolicia() || auth()->user()->esResponsableCuadrante()) navbar-brand-con-roles @endif">
                     <img src="{{ \App\Support\Recurso::url('images/logo-policia-sa-pobla-sm.png') }}" alt="Escudo Policía Local de Sa Pobla" class="app-logo app-logo-sm" width="36" height="36">
                     <span class="navbar-brand-text">Policía Local · Sa Pobla</span>
                 </a>
@@ -35,6 +35,7 @@
                     @php
                         $rolesNav = array_values(array_filter([
                             auth()->user()->isAdmin() ? ['Admin', 'Admin', 'admin', null] : null,
+                            ! auth()->user()->isAdmin() && auth()->user()->esJefePolicia() ? ['Jefe de policía', 'Jefe', 'oficial', null] : null,
                             auth()->user()->esResponsableCuadrante() ? ['Resp. cuadrante', 'Resp. cuadr.', 'oficial', 'Responsable del cuadrante']
                                 : (! auth()->user()->isAdmin() && auth()->user()->isSupervisor() ? ['Supervisor', 'Superv.', 'oficial', null] : null),
                         ]));

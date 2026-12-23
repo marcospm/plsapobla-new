@@ -56,6 +56,8 @@ class Policia extends Authenticatable
             'role_responsable_vestuario' => 'ROLE_RESPONSABLE_VESTUARIO',
             'armamento' => 'ROLE_RESPONSABLE_ARMAMENTO',
             'role_responsable_armamento' => 'ROLE_RESPONSABLE_ARMAMENTO',
+            'jefe_policia' => 'ROLE_JEFE_POLICIA',
+            'role_jefe_policia' => 'ROLE_JEFE_POLICIA',
             'tutor' => 'ROLE_POLICIA_TUTOR',
             'policia_tutor' => 'ROLE_POLICIA_TUTOR',
             'role_policia_tutor' => 'ROLE_POLICIA_TUTOR',
@@ -90,8 +92,17 @@ class Policia extends Authenticatable
     }
 
     /**
+     * Rol «Jefe de policía». De momento solo adapta «Mi cuadrante» a quien no tiene cuadrante propio: toca un día y ve
+     * quién trabaja. No da permiso para aprobar ni gestionar nada.
+     */
+    public function esJefePolicia(): bool
+    {
+        return in_array('ROLE_JEFE_POLICIA', $this->roles(), true);
+    }
+
+    /**
      * Administrador o «Responsable del cuadrante» (Configuraciones): lleva la gestión general (pedir y aprobar
-     * en nombre de otros, también lo suyo). El supervisor solo aprueba cambios de turno.
+     * en nombre de otros, también lo suyo). El supervisor no aprueba nada: solo ve los cambios de turno de todos.
      */
     public function gestionaCuadrante(): bool
     {

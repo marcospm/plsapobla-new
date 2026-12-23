@@ -12,7 +12,7 @@
 <div class="container">
     <h1>{{ $titulo }}</h1>
     @if ($modo === 'nuevo')
-        <p class="text-muted">Se reporta cuando el turno ya se ha hecho, dentro de las {{ app(\App\Support\Reglas::class)->turnoEspecifico()['maxHorasPlazoSolicitud'] }} horas siguientes al fin de tu último turno de ese día (la cifra se cambia en Configuraciones). Queda pendiente hasta que la apruebe tu responsable, un administrador o un responsable del cuadrante (estos dos también pueden aprobar la suya).</p>
+        <p class="text-muted">Se reporta cuando el turno ya se ha hecho, dentro de las {{ app(\App\Support\Reglas::class)->turnoEspecifico()['maxHorasPlazoSolicitud'] }} horas siguientes al fin de tu último turno de ese día (la cifra se cambia en Configuraciones). Queda pendiente hasta que la apruebe el administrador o un responsable del cuadrante (ellos también pueden aprobar la suya).</p>
         <div class="alert alert-info" id="aviso-plazo">
             @forelse ($enPlazo as $p)
                 @if ($loop->first)<strong>Aún estás a tiempo de reportar horas del:</strong><ul style="margin:0.25rem 0 0">@endif
@@ -33,7 +33,7 @@
                         <option value="">— Elige agente —</option>
                         @foreach ($agentes as $a)<option value="{{ $a->id }}" @selected(old('policia_id') == $a->id)>Nº {{ $a->numero_interno }}{{ $a->nombre ? ' · '.$a->nombre : '' }}</option>@endforeach
                     </select>
-                    <p class="form-help" id="ts-agente-ayuda">Se registra en nombre del agente: queda aprobado al guardarlo y se le avisa. El administrador y los responsables del cuadrante pueden elegir a cualquier agente con especialidad; el responsable del agente, solo a los que dependen de él.</p>
+                    <p class="form-help" id="ts-agente-ayuda">Se registra en nombre del agente: queda aprobado al guardarlo y se le avisa. Se puede elegir a cualquier agente con especialidad.</p>
                     @if (! count($agentes))<p class="form-help">Ningún agente de tu equipo tiene especialidades asignadas.</p>@endif
                 </div>
             @endif

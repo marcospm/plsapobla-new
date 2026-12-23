@@ -592,10 +592,11 @@ class CuadranteAdminService
      * Pone a mano lo que lleva un día. AP, vacaciones, compensación y baja no se ponen a mano: se registran como si se
      * pidieran en nombre del agente desde su apartado (mismas reglas, aprobadas, en su lista) y se devuelven las
      * solicitudes creadas. Lo demás (día, tarde, doble, libre) solo cambia el cuadrante y devuelve una lista vacía.
+     * $turno (AP y compensación en un día con varios turnos) y $anio (año de los AP), como en el formulario del apartado.
      *
      * @return list<object>
      */
-    public function aplicarAjuste(Policia $u, int $pid, string $f, string $modo, ?string $motivo, ?string $horaInicio = null, ?string $horaFin = null, ?int $tipoPermisoId = null): array
+    public function aplicarAjuste(Policia $u, int $pid, string $f, string $modo, ?string $motivo, ?string $horaInicio = null, ?string $horaFin = null, ?int $tipoPermisoId = null, ?string $turno = null, ?int $anio = null): array
     {
         $this->assertAjustar($u);
         $f = self::fecha($f, 'Fecha no válida.');
@@ -607,7 +608,7 @@ class CuadranteAdminService
         }
         $nota = mb_substr(trim((string) $motivo), 0, 300);
         if (AusenciaDesdeCuadrante::esAusencia($modo)) {
-            $creadas = app(AusenciaDesdeCuadrante::class)->poner($u, $pid, $modo, $f, $f, $nota, $tipoPermisoId)['creadas'];
+            $creadas = app(AusenciaDesdeCuadrante::class)->poner($u, $pid, $modo, $f, $f, $nota, $tipoPermisoId, $turno, $anio)['creadas'];
             $this->auditarAusencia($u, $p, $modo, $f, $f, $nota, $creadas);
 
             return $creadas;
@@ -659,13 +660,19 @@ class CuadranteAdminService
             .($nota !== '' ? "Motivo: {$nota}" : 'Sin motivo.'));
     }
 
-    /** Devuelve el día a como estaba antes del primer ajuste manual. Lo puesto desde el cuadrante deja de cubrir ese día. */
+    /**
+     * Devuelve el día a como estaba antes del primer ajuste manual. Lo puesto desde el cuadrante deja de cubrir ese día:
+     * si antes había una ausencia, su solicitud ya no está aprobada y vuelve el turno de trabajo.
+     */
     public function quitarAjuste(Policia $u, int $pid, string $f): void
     {
         $this->assertAjustar($u);
         $f = self::fecha($f, 'Fecha no válida.');
-        $this->restaurarDia($u, $pid, $f);
+        if (! isset($this->state->meta()['ajustesManuales']["{$pid}|{$f}"])) {
+            throw new ErrorNegocio('Ese día no tiene un ajuste manual.');
+        }
         app(AusenciaDesdeCuadrante::class)->liberarDia($u, $pid, $f);
+        $this->restaurarDia($u, $pid, $f);
     }
 
     /**
@@ -694,6 +701,10 @@ class CuadranteAdminService
             DB::table('app_cuadrante_dias')->whereIn('id', $existentes->pluck('id'))->delete();
             $id = $this->ausencias->siguienteId('app_cuadrante_dias', 'cuadranteDias');
             foreach ((array) $aj['antes'] as $r) {
+                // Una ausencia que ya no tiene solicitud aprobada no vuelve al cuadrante: vuelve su turno de trabajo.
+                if (AusenciaDesdeCuadrante::esAusencia((string) $r['tipo']) && ! app(AusenciaDesdeCuadrante::class)->aprobadaCubre((string) $r['tipo'], $pid, $f)) {
+                    $r['tipo'] = empty($r['turno']) ? 'libre' : 'trabajo';
+                }
                 $c = DB::table('app_cuadrantes')->where('id', $r['cuadranteId'] ?? 0)->exists() ? $r['cuadranteId'] : $cuad;
                 DB::table('app_cuadrante_dias')->insert(['id' => $id++, 'cuadrante_id' => $c, 'fecha' => $f, 'tipo' => $r['tipo'], 'turno' => $r['turno'] ?? null,
                     'hora_inicio' => $r['horaInicio'] ?? null, 'hora_fin' => $r['horaFin'] ?? null, 'actualizado_en' => now()]);

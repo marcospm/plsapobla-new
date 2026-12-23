@@ -16,7 +16,7 @@
         @elseif (auth()->user()->gestionaCuadrante())
             <p class="text-muted" id="aviso-aprobar-propia">Como administrador o responsable del cuadrante, la tuya queda pendiente y la puedes aprobar tú mismo desde la solicitud. No hace falta que la acepte un compañero.</p>
         @else
-            <p class="text-muted">Queda pendiente hasta que la apruebe tu responsable, un administrador o un responsable del cuadrante. No hace falta que la acepte un compañero, y tú no puedes aprobar la tuya.</p>
+            <p class="text-muted">Queda pendiente hasta que la apruebe el administrador o un responsable del cuadrante. No hace falta que la acepte un compañero, y tú no puedes aprobar la tuya.</p>
         @endif
         </div>
     @endif

@@ -30,13 +30,13 @@ class ReporteSolicitudesTest extends E2ETestCase
             'fecha_destinatario' => $this->dia(16), 'turno_destinatario' => 'noche', 'tipo' => 'cambio', 'estado' => 'pendiente_destinatario', 'creado_en' => $ahora]);
     }
 
-    public function test_solo_lo_ven_el_admin_los_supervisores_y_los_responsables_del_cuadrante(): void
+    public function test_solo_lo_ven_el_admin_y_los_responsables_del_cuadrante(): void
     {
-        foreach ([1, 2, 5] as $pid) {
+        foreach ([1, 5] as $pid) {
             $this->puedeVer($pid, self::URL)->assertSee('Permisos, ausencias y cambios');
             $this->assertStringContainsString(self::URL, (string) $this->puedeVer($pid, '/reportes')->getContent());
         }
-        foreach ([3, 4, 7] as $pid) {
+        foreach ([2, 3, 4, 7] as $pid) {
             $this->noPuedeVer($pid, self::URL);
             $this->noPuedeVer($pid, self::URL.'?formato=csv');
             $this->assertStringNotContainsString(self::URL, (string) $this->puedeVer($pid, '/reportes')->getContent());

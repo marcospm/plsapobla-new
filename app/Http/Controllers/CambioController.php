@@ -34,7 +34,7 @@ class CambioController extends Controller
             ->leftJoin('policias as pd', 'pd.id', '=', 's.destinatario_id')
             ->select('s.*', 'ps.numero_interno as num_sol', 'ps.grupo as grupo_sol', 'pd.numero_interno as num_dest', 'pd.grupo as grupo_dest')
             ->when(! $u->gestionaCuadrante() && ! $u->isSupervisor(), fn ($w) => $w->where(fn ($w) => $w
-                ->where('s.solicitante_id', $u->id)->orWhere('s.destinatario_id', $u->id)->orWhere('ps.depende_de_id', $u->id)))
+                ->where('s.solicitante_id', $u->id)->orWhere('s.destinatario_id', $u->id)))
             ->when($q['estado'] !== 'all' && isset(CambioTurnoService::ESTADOS[$q['estado']]), fn ($w) => $w->where('s.estado', $q['estado']))
             ->when($historial && is_numeric($q['policia']), fn ($w) => $w->where(fn ($w) => $w->where('s.solicitante_id', (int) $q['policia'])->orWhere('s.destinatario_id', (int) $q['policia'])))
             ->when($fecha($q['desde']), fn ($w) => $w->where(fn ($w) => $w->where('s.fecha_solicitante', '>=', $q['desde'])->orWhere('s.fecha_destinatario', '>=', $q['desde'])))
@@ -50,7 +50,7 @@ class CambioController extends Controller
     public function index(Request $request)
     {
         [$u, $q, $query] = $this->base($request);
-        // Arriba, lo que espera una acción tuya (aceptar como compañero o aprobar como responsable).
+        // Arriba, lo que espera una acción tuya (aceptar como compañero o aprobar como administrador o responsable del cuadrante).
         $pendientesMios = (clone $query)->whereIn('s.estado', ['pendiente_destinatario', 'pendiente_aprobaciones'])->orderByDesc('s.id')->get()
             ->filter(fn ($s) => $this->cambios->puedeAceptar($s, $u) || $this->cambios->puedeAprobar($s, $u))->values();
         $lista = $query->whereNotIn('s.id', $pendientesMios->pluck('id'))->orderByDesc('s.id')->paginate(10)->withQueryString();
@@ -237,7 +237,7 @@ class CambioController extends Controller
         $estado = null;
         $r = $this->accion(function () use ($request, $id, &$estado) {
             $estado = $this->cambios->aceptar($request->user(), $id)->estado;
-        }, $id, 'Has aceptado el cambio. Falta la aprobación del responsable.');
+        }, $id, 'Has aceptado el cambio. Falta que lo apruebe el administrador o un responsable del cuadrante.');
         if ($estado === 'aprobada') {
             return $this->conDeshacer($r->with('status', 'Has aceptado el cambio y ya está aprobado y aplicado en el cuadrante.'), $request, $id);
         }

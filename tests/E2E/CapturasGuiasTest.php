@@ -5,6 +5,7 @@ namespace Tests\E2E;
 use App\Http\Controllers\CuadranteController;
 use App\Services\MaterialService;
 use App\Support\Avisos;
+use App\Support\Reglas;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 
@@ -69,6 +70,24 @@ class CapturasGuiasTest extends E2ETestCase
 
     private string $ultimoHtml = '';
 
+    /** Pide un cambio de $sol a $dest en los primeros días en que cada uno libra el turno del otro. */
+    private function pedirCambio(int $sol, int $dest): int
+    {
+        for ($j = 0; $j < 30; $j++) {
+            [$fSol, $tSol] = $this->diaTrabajo($sol, $this->dia(35), $j);
+            for ($i = 0; $i < 30 && $this->tiposDia($dest, $fSol) === ['libre']; $i++) {
+                [$fDest, $tDest] = $this->diaTrabajo($dest, $this->dia(35), $i);
+                if ($this->tiposDia($sol, $fDest) === ['libre'] && substr($fDest, 0, 4) === substr($fSol, 0, 4)) {
+                    $this->ok($sol, '/cambios', ['destinatario_id' => $dest, 'fecha_solicitante' => $fSol, 'turno_solicitante' => $tSol,
+                        'fecha_destinatario' => $fDest, 'turno_destinatario' => $tDest, 'motivo' => 'Tengo una cita médica.']);
+
+                    return (int) $this->ultimo('app_solicitudes_cambio')->id;
+                }
+            }
+        }
+        $this->fail('Sin días para la captura del cambio de turno');
+    }
+
     /** Guarda la pantalla para la captura: solo el bloque $centrar, con $marcar en rojo. */
     private function foto(string $nombre, string $marcar, string $centrar, ?string $html = null, int $ancho = 400, int $separacion = 3): void
     {
@@ -130,9 +149,9 @@ class CapturasGuiasTest extends E2ETestCase
         $v = $this->ultimo('app_solicitudes_vacaciones');
         $this->volcar('vacaciones-ver', "/vacaciones/{$v->id}");
         $this->foto('v04-pendiente', '.estado', $main);
-        $this->volcar('vacaciones-aprobar', "/vacaciones/{$v->id}", 2);
+        $this->volcar('vacaciones-aprobar', "/vacaciones/{$v->id}", 1);
         $this->foto('v05-aprobar', 'form[action$="/aprobar"] button', $main);
-        $this->ok(2, "/vacaciones/{$v->id}/aprobar");
+        $this->ok(1, "/vacaciones/{$v->id}/aprobar");
         $this->volcar('vacaciones-aprobada', "/vacaciones/{$v->id}");
         $this->foto('v06-aprobada', '.estado', $main);
 
@@ -163,6 +182,33 @@ class CapturasGuiasTest extends E2ETestCase
         // AP: el formulario, con el año de los AP.
         $this->volcar('ap-nueva', '/ap/nueva?fecha='.$this->diaTrabajo($a, $this->dia(12))[0]);
         $this->foto('a03-formulario', '.dias-con-turno, #f-anio, button[type="submit"]', $main);
+        // Un día que no sea festivo, para que el botón de aprobar quepa en la captura.
+        for ($i = 0; ! isset($fap) || app(Reglas::class)->etiquetaDiaEspecial($fap); $i++) {
+            [$fap, $tap] = $this->diaTrabajo($a, $this->dia(12), $i);
+        }
+        $this->ok($a, '/ap', ['fecha' => $fap, 'turno' => $tap, 'motivo' => 'Asuntos familiares.']);
+        $ap = $this->ultimo('app_solicitudes_ap')->id;
+        $this->volcar('ap-ver', "/ap/{$ap}");
+        $this->foto('a04-pendiente', '.estado', $main);
+        $this->volcar('ap-aprobar', "/ap/{$ap}", 1);
+        $this->foto('a05-aprobar', 'form[action$="/aprobar"] button', $main);
+        $this->ok(1, "/ap/{$ap}/aprobar");
+        $this->volcar('ap-aprobada', "/ap/{$ap}");
+        $this->foto('a06-aprobada', '.estado', $main);
+
+        // Cambio de turno: enviado, aceptado por el compañero, aprobado por quien gestiona.
+        $cambio = $this->pedirCambio($a, 5);
+        $this->withSession(['status' => 'Solicitud de cambio enviada a tu compañero.']);
+        $this->volcar('cambio-enviado', "/cambios/{$cambio}");
+        $this->foto('c06-enviada', '.estado', 'main#app');
+        $this->ok(5, "/cambios/{$cambio}/aceptar");
+        $this->volcar('cambio-aceptado', "/cambios/{$cambio}");
+        $this->foto('c10-aceptada', '.sin-marca', '.cambio-pasos');
+        $this->volcar('cambio-aprobar', "/cambios/{$cambio}", 1);
+        $this->foto('c11-aprobar', 'form[action$="/aprobar"] button', '.acciones-gestion');
+        $this->ok(1, "/cambios/{$cambio}/aprobar");
+        $this->volcar('cambio-aprobado', "/cambios/{$cambio}");
+        $this->foto('c12-aprobada', '.estado', $main);
 
         // Compensación
         [$fc, $tc] = $this->diaCompensable($a, $this->dia(30));

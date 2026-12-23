@@ -10,7 +10,7 @@
             <p class="text-muted">PDF colgados por admin, responsables del cuadrante o usuarios autorizados en Configuraciones. Todos pueden consultarlos.</p>
         </div>
         <div class="d-flex gap-2">
-            @if ($gestiona)<button type="button" class="btn btn-gestion" title="Solo administración y mandos" onclick="var d=document.getElementById('os-nueva');d.hidden=!d.hidden;if(!d.hidden)d.querySelector('input').focus()">Colgar PDF</button>@endif
+            @if ($gestiona)<button type="button" class="btn btn-gestion" title="Solo administración y responsables" onclick="var d=document.getElementById('os-nueva');d.hidden=!d.hidden;if(!d.hidden)d.querySelector('input').focus()">Colgar PDF</button>@endif
             <a href="{{ route('dashboard') }}" class="btn btn-volver">← Volver</a>
         </div>
     </div>

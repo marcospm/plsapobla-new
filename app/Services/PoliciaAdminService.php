@@ -19,7 +19,7 @@ class PoliciaAdminService
 {
     public const CATEGORIAS = ['Policía', 'Oficial', 'Subinspector'];
 
-    public const ROLES = ['ROLE_POLICIA' => 'Usuario', 'ROLE_SUPERVISOR' => 'Supervisor', 'ROLE_ADMIN' => 'Administrador', 'ROLE_POLICIA_TUTOR' => 'Policía tutor'];
+    public const ROLES = ['ROLE_POLICIA' => 'Usuario', 'ROLE_SUPERVISOR' => 'Supervisor', 'ROLE_ADMIN' => 'Administrador', 'ROLE_JEFE_POLICIA' => 'Jefe de policía', 'ROLE_POLICIA_TUTOR' => 'Policía tutor'];
 
     /** Roles que se gestionan desde Configuraciones y se conservan al editar la ficha. */
     private const ROLES_CONFIG = ['ROLE_RESPONSABLE_VESTUARIO', 'ROLE_RESPONSABLE_ARMAMENTO'];
@@ -38,7 +38,7 @@ class PoliciaAdminService
     {
         $sel = array_intersect(array_keys(self::ROLES), $marcados);
         $out = ['ROLE_POLICIA'];
-        foreach (['ROLE_SUPERVISOR', 'ROLE_ADMIN', 'ROLE_POLICIA_TUTOR'] as $r) {
+        foreach (['ROLE_SUPERVISOR', 'ROLE_ADMIN', 'ROLE_JEFE_POLICIA', 'ROLE_POLICIA_TUTOR'] as $r) {
             if (in_array($r, $sel, true)) {
                 $out[] = $r;
             }
@@ -222,11 +222,11 @@ class PoliciaAdminService
         $dependen = Policia::query()->where('depende_de_id', $id)->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))->count();
         ComoUsuario::run($u, function () use ($id) {
             DB::table('policias')->where('id', $id)->update(['eliminado' => true, 'activo' => false, 'actualizado_en' => now()]);
-            // Quien dependía de él pasa a no tener responsable directo (aprobarán admin/responsables del cuadrante).
+            // Quien dependía de él pasa a no depender de nadie.
             DB::table('policias')->where('depende_de_id', $id)->update(['depende_de_id' => null, 'actualizado_en' => now()]);
         });
         if ($dependen) {
-            Log::info('Policía eliminado con equipo a cargo: su equipo queda sin responsable directo', ['policia' => $id, 'equipo' => $dependen]);
+            Log::info('Policía eliminado con equipo a cargo: su equipo deja de depender de nadie', ['policia' => $id, 'equipo' => $dependen]);
         }
     }
 

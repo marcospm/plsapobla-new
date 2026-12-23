@@ -21,11 +21,6 @@ class BajaService extends AusenciaService
 
     public const COLECCION = 'solicitudesBaja';
 
-    protected function exigeAprobacionAjena(): bool
-    {
-        return true;
-    }
-
     private function diasTrabajoEnRango(int $pid, string $ini, string $fin): int
     {
         return DB::table('app_cuadrante_dias as d')->join('app_cuadrantes as c', 'c.id', '=', 'd.cuadrante_id')
@@ -78,18 +73,6 @@ class BajaService extends AusenciaService
     public static function puedeRegistrarDeOtros(?Policia $user): bool
     {
         return CuadranteAdminService::puedeAjustar($user);
-    }
-
-    public function puedeVer(Policia $user, int $solicitanteId): bool
-    {
-        return parent::puedeVer($user, $solicitanteId) || self::puedeRegistrarDeOtros($user);
-    }
-
-    /** Quien puede registrar bajas de otros también resuelve las que piden los demás (y la suya, ver la base). */
-    public function puedeAprobar(object $s, Policia $user): bool
-    {
-        return parent::puedeAprobar($s, $user)
-            || ($s->estado === 'pendiente_aprobacion' && (int) $s->solicitante_id !== (int) $user->id && self::puedeRegistrarDeOtros($user));
     }
 
     /**
@@ -226,7 +209,7 @@ class BajaService extends AusenciaService
 
         $porCubrir = [];
         try {
-            // Efectos de una aprobación ya autorizada (también si aprueba el responsable directo).
+            // Efectos de una aprobación ya autorizada.
             $porCubrir = ComoUsuario::autorizado($user, fn () => $this->efectosAprobacion($user, $sol, $id, $diasBaja));
         } catch (ErrorNegocio $e) {
             // Igual que en la app original: la baja ya está aprobada aunque falle algún efecto.

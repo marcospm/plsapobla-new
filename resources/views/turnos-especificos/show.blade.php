@@ -13,9 +13,9 @@
         <p><strong>Origen:</strong> {{ $s->origen === 'asignacion' ? 'Asignado por Nº '.($creador?->numero_interno ?: '—') : 'Reportado por el agente' }}</p>
         <p><strong>Estado:</strong> @include('partials.estado', ['estado' => $s->estado])</p>
         @php $propia = (int) $s->solicitante_id === (int) auth()->id(); @endphp
-        <x-pasos :pasos="\App\Support\TrazaSolicitud::pasos($s, 'El responsable lo aprueba')" class="cambio-pasos" />
+        <x-pasos :pasos="\App\Support\TrazaSolicitud::pasos($s, 'El administrador o un responsable del cuadrante lo aprueba')" class="cambio-pasos" />
         @if ($s->estado === 'pendiente_aprobacion' && ! $puedeAprobar)
-            <p class="text-muted">Pendiente de que la apruebe tu responsable, un administrador o un responsable del cuadrante.</p>
+            <p class="text-muted">Pendiente de que la apruebe el administrador o un responsable del cuadrante.</p>
         @endif
         @if ($s->estado === 'aprobada' && $propia && ! $puedeCancelar)
             <p class="text-muted" id="aviso-deshacer">Ya está aprobado. Si necesitas deshacerlo, pídeselo al administrador o a un responsable del cuadrante.</p>

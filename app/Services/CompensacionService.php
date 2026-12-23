@@ -13,11 +13,6 @@ use Illuminate\Support\Facades\DB;
 /** Días de compensación. Mismas reglas que js/services/compensacionService.js. */
 class CompensacionService extends AusenciaService
 {
-    protected function exigeAprobacionAjena(): bool
-    {
-        return true;
-    }
-
     public const TABLA = 'app_solicitudes_compensacion';
 
     public const KIND = 'compensacion';

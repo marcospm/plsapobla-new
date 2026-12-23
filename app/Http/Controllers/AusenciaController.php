@@ -83,8 +83,7 @@ abstract class AusenciaController extends Controller
         $qBase = DB::table($svc::TABLA.' as s')
             ->leftJoin('policias as p', 'p.id', '=', 's.solicitante_id')
             ->select('s.*', 'p.numero_interno', 'p.nombre')
-            ->when(! $this->veTodas($user), fn ($w) => $w->where(fn ($w) => $w
-                ->where('s.solicitante_id', $user->id)->orWhere('p.depende_de_id', $user->id)))
+            ->when(! $this->veTodas($user), fn ($w) => $w->where('s.solicitante_id', $user->id))
             ->when($q['estado'] !== 'all' && isset(Ausencias::ESTADOS[$q['estado']]), fn ($w) => $w->where('s.estado', $q['estado']))
             ->when($fecha($q['desde']), fn ($w) => $w->where($rango ? 's.fecha_fin' : 's.fecha', '>=', $q['desde']))
             ->when($fecha($q['hasta']), fn ($w) => $w->where($rango ? 's.fecha_inicio' : 's.fecha', '<=', $q['hasta']))

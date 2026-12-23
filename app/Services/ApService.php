@@ -20,11 +20,6 @@ use Illuminate\Support\Facades\DB;
  */
 class ApService extends AusenciaService
 {
-    protected function exigeAprobacionAjena(): bool
-    {
-        return true;
-    }
-
     public const TABLA = 'app_solicitudes_ap';
 
     public const KIND = 'ap';

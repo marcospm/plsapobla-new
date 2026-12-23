@@ -28,7 +28,7 @@
         $pasos[] = ['texto' => 'El compañero acepta y se aplica en el cuadrante', 'estado' => $estadoPaso($paso3, $s->estado === 'pendiente_destinatario')];
     } else {
         $pasos[] = ['texto' => 'El compañero acepta', 'estado' => $estadoPaso($paso2, $s->estado === 'pendiente_destinatario')];
-        $pasos[] = ['texto' => 'Un responsable aprueba y se aplica en el cuadrante', 'estado' => $estadoPaso($paso3, $s->estado === 'pendiente_aprobaciones'),
+        $pasos[] = ['texto' => 'El administrador o un responsable del cuadrante lo aprueba y se aplica en el cuadrante', 'estado' => $estadoPaso($paso3, $s->estado === 'pendiente_aprobaciones'),
             'nota' => $aprobador ? 'aprobado por Nº '.$aprobador->numero_interno : null];
     }
     if ($s->estado === 'rechazada') {

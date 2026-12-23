@@ -86,7 +86,7 @@ class MejorasGestionTest extends E2ETestCase
         $this->assertStringContainsString('name="motivos_rechazo"', $this->puedeVer(1, '/configuraciones')->getContent(), 'Se editan en Configuraciones');
         [$f, $t] = $this->diaTrabajo(self::AGENTE, $this->dia(25));
         $this->ok(self::AGENTE, '/ap', ['fecha' => $f, 'turno' => $t, 'motivo' => 'Viaje']);
-        $html = $this->puedeVer(2, '/ap/'.$this->ultimo('app_solicitudes_ap')->id)->getContent();
+        $html = $this->puedeVer(1, '/ap/'.$this->ultimo('app_solicitudes_ap')->id)->getContent();
         $this->assertStringContainsString('motivo-rapido', $html);
         $this->assertStringContainsString('No hay dotación suficiente', $html);
         $this->assertStringContainsString('Fuera de plazo', $html);

@@ -235,8 +235,8 @@
                                 <label class="config-toggle">
                                     <input type="checkbox" name="ct_requiere_responsable" value="1" @checked($leer('cambiosTurno.requiereAprobacionResponsable') !== false)>
                                     <span class="config-toggle-ui" aria-hidden="true"></span>
-                                    <span class="config-toggle-text"><strong>Un responsable tiene que aprobarlo</strong>
-                                        <span class="form-help" style="margin:0">Encendido (por defecto): después de aceptar el compañero, falta una aprobación. Basta con una de estas: el responsable de quien lo pide, el responsable de quien lo recibe, un administrador, un supervisor o un responsable del cuadrante. Ninguno de los dos agentes puede aprobar su propio cambio. Apagado: el cambio se aplica en el cuadrante en cuanto el compañero acepta.</span>
+                                    <span class="config-toggle-text"><strong>El administrador o un responsable del cuadrante tiene que aprobarlo</strong>
+                                        <span class="form-help" style="margin:0">Encendido (por defecto): después de aceptar el compañero, falta una aprobación. Basta con la de un administrador o la de un responsable del cuadrante. Los supervisores ven todos los cambios y reciben un aviso, solo para leer. Ninguno de los dos agentes puede aprobar su propio cambio, salvo que sea responsable del cuadrante. Apagado: el cambio se aplica en el cuadrante en cuanto el compañero acepta.</span>
                                     </span>
                                 </label>
                             </div>
@@ -280,9 +280,10 @@
                             <h3 class="cfg-card-titulo">Turnos extra</h3>
                             <div class="cfg-grid-campos">
                                 {!! $campo('turnosExtra.minMinutosRango', 'te-min-rango', 'Duración mínima de un turno por horas (minutos)', 'Por defecto: 30 min.') !!}
+                                {!! $campo('turnosExtra.diasAvisoSinAsignar', 'te-dias-aviso', 'Avisar de los turnos sin asignar (días antes)', 'Sale resaltado en Inicio y en «Turnos abiertos». Por defecto: 10. Con 0 no se avisa. El responsable del cuadrante también lo puede cambiar en Turnos extra → Turnos abiertos.') !!}
                             </div>
                             <p class="cfg-subtitulo">Quién puede crearlos</p>
-                            <p class="form-help">Además de admin, responsables del cuadrante y responsables de agentes (quien tiene agentes a su cargo).</p>
+                            <p class="form-help">Además de admin y responsables del cuadrante.</p>
                             @include('configuraciones._personas', ['ruta' => 'turnosExtra.creadoresIds', 'label' => 'Pueden crear turnos extra', 'lista' => $agentes, 'extra' => null])
                             <p class="cfg-subtitulo">Quién puede asignar y desasignar personas</p>
                             <p class="form-help">Además de admin y responsables del cuadrante.</p>
@@ -297,7 +298,7 @@
                                 {!! $campo('turnoEspecifico.maxHorasPlazoSolicitud', 'tesp-plazo', 'Plazo para reportar (horas tras fin de turno)', 'Por defecto: 6 h. Horas que tiene el agente tras terminar su turno para reportar horas de especialidad.') !!}
                             </div>
                             <p class="cfg-subtitulo">Quién puede asignarlos a cualquiera</p>
-                            <p class="form-help">Además de admin, responsables del cuadrante y responsables de agentes (quien tiene agentes a su cargo).</p>
+                            <p class="form-help">Además de admin y responsables del cuadrante.</p>
                             @include('configuraciones._personas', ['ruta' => 'turnoEspecifico.asignadoresIds', 'label' => 'Pueden asignar turnos específicos', 'lista' => $agentes, 'extra' => null])
                         </div>
                     </div>

@@ -7,11 +7,11 @@
     <div class="d-flex justify-content-between mb-4 page-actions" style="flex-wrap:wrap;gap:.75rem">
         <div>
             <h1>Prolongación de jornada</h1>
-            <p class="text-muted">Reporta horas extras de prolongación; el responsable las aprueba. Por defecto ves las tuyas; elige «Todos» para ver el plantel.</p>
+            <p class="text-muted">Reporta horas extras de prolongación; las aprueba el administrador o un responsable del cuadrante. Por defecto ves las tuyas; elige «Todos» para ver el plantel.</p>
         </div>
         <div class="d-flex gap-2" style="flex-wrap:wrap">
             <a href="{{ route('prolongacion.create') }}" class="btn btn-primary">Reportar</a>
-            @if ($puedeAsignar)<a href="{{ route('prolongacion.asignarForm') }}" class="btn btn-gestion" title="Solo administración y mandos">Asignar</a>@endif
+            @if ($puedeAsignar)<a href="{{ route('prolongacion.asignarForm') }}" class="btn btn-gestion" title="Solo administración y responsables">Asignar</a>@endif
             <a href="{{ route('dashboard') }}" class="btn btn-volver">← Volver</a>
         </div>
     </div>

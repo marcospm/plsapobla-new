@@ -38,38 +38,15 @@ class TurnoEspecificoService
     }
 
     /** Admin, responsables del cuadrante o asignadores configurados: a cualquiera. */
-    public function asignaACualquiera(Policia $u): bool
+    public function puedeAsignar(Policia $u): bool
     {
         return ! $u->eliminado && ($u->gestionaCuadrante() || in_array((int) $u->id, $this->reglas->turnoEspecifico()['asignadoresIds'], true));
     }
 
-    /** … o un responsable a su equipo. */
-    public function puedeAsignar(Policia $u): bool
-    {
-        return $this->asignaACualquiera($u)
-            || Policia::query()->where('depende_de_id', $u->id)->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))->exists();
-    }
-
-    private function esResponsable(object $s, Policia $u): bool
-    {
-        if ($u->gestionaCuadrante()) {
-            return true;
-        }
-
-        return (int) Policia::whereKey($s->solicitante_id)->value('depende_de_id') === (int) $u->id;
-    }
-
-    /** El suyo lo aprueba quien no depende de nadie, un administrador o un responsable del cuadrante. */
+    /** El administrador y los responsables del cuadrante, también el suyo. */
     public function puedeAprobar(object $s, Policia $u): bool
     {
-        if ($s->estado !== 'pendiente_aprobacion') {
-            return false;
-        }
-        if ((int) $s->solicitante_id === (int) $u->id) {
-            return $u->gestionaCuadrante() || ! Responsable::tiene($u);
-        }
-
-        return $this->esResponsable($s, $u);
+        return $s->estado === 'pendiente_aprobacion' && $u->gestionaCuadrante();
     }
 
     public function puedeCancelar(object $s, Policia $u): bool
@@ -83,7 +60,7 @@ class TurnoEspecificoService
 
         return (int) $s->solicitante_id === (int) $u->id
             || (int) $s->creado_por_id === (int) $u->id
-            || $this->esResponsable($s, $u);
+            || $u->gestionaCuadrante();
     }
 
     /** Pendiente: el agente, quien lo registró y quien lo puede aprobar. Aprobado: quien lo puede aprobar. */
@@ -91,10 +68,10 @@ class TurnoEspecificoService
     {
         if ($s->estado === 'pendiente_aprobacion') {
             return (int) $s->solicitante_id === (int) $u->id || (int) $s->creado_por_id === (int) $u->id
-                || $u->gestionaCuadrante() || $this->esResponsable($s, $u);
+                || $u->gestionaCuadrante();
         }
 
-        return $s->estado === 'aprobada' && $this->esResponsable($s, $u);
+        return $s->estado === 'aprobada' && $u->gestionaCuadrante();
     }
 
     private function assertEsp(int $pid, int $espId, bool $propia): object
@@ -216,9 +193,6 @@ class TurnoEspecificoService
         $p = Policia::find($pid);
         if (! $p || $p->eliminado || ! $p->activo) {
             throw new ErrorNegocio('Agente no encontrado o inactivo.');
-        }
-        if (! $this->asignaACualquiera($u) && (int) $p->depende_de_id !== (int) $u->id) {
-            throw new ErrorNegocio('Solo puedes asignar turnos específicos a tu equipo.');
         }
         $f = self::fecha($f);
         $e = $this->assertEsp($pid, $espId, false);

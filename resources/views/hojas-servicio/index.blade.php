@@ -11,7 +11,7 @@
             <p class="text-muted">Una hoja por día y turno (anverso + reverso, 10 servicios). Cualquier agente puede seguir rellenándola.</p>
         </div>
         <div class="d-flex gap-2" style="flex-wrap:wrap">
-            @if ($puedePlanificar)<a href="{{ route('hojas-servicio.planificar') }}" class="btn btn-gestion" title="Solo administración y mandos">Planificar órdenes e instrucciones</a>@endif
+            @if ($puedePlanificar)<a href="{{ route('hojas-servicio.planificar') }}" class="btn btn-gestion" title="Solo administración y responsables">Planificar órdenes e instrucciones</a>@endif
             <a href="{{ route('dashboard') }}" class="btn btn-volver">← Volver</a>
         </div>
     </div>

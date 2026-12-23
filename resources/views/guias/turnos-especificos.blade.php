@@ -37,13 +37,13 @@
 </x-guia-paso>
 
 <x-guia-paso numero="4" titulo="Queda «Pendiente de aprobación»" img="x04-pendiente.png" movil alt="Hores d'especialitat pendents d'aprovació">
-    <p>El vostre responsable (o un administrador o un responsable del quadrant) rep un avís i les aprova o les rebutja. Mentre estan pendents, les podeu corregir amb <strong>Editar</strong> o retirar amb <strong>Retirar solicitud</strong> (sense motiu).</p>
-    <p>Les hores aprovades compten a la <strong>Prioridad horas extra</strong> (si el responsable no indica el contrari) i surten als <strong>Reportes</strong>.</p>
+    <p>L'administrador i els responsables del quadrant reben un avís i un d'ells les aprova o les rebutja. Mentre estan pendents, les podeu corregir amb <strong>Editar</strong> o retirar amb <strong>Retirar solicitud</strong> (sense motiu).</p>
+    <p>Les hores aprovades compten a la <strong>Prioridad horas extra</strong> (si qui les aprova no indica el contrari) i surten als <strong>Reportes</strong>.</p>
 </x-guia-paso>
 
 <h2 class="guia-part">Els estats</h2>
 <table class="guia-estados">
-    <tr><td>Pendiente de aprobación</td><td>Falta que les aprovi el vostre responsable.</td></tr>
+    <tr><td>Pendiente de aprobación</td><td>Falta que les aprovi l'administrador o un responsable del quadrant.</td></tr>
     <tr><td>Aprobada</td><td>Ja compten a les vostres hores.</td></tr>
     <tr><td>Rechazada</td><td>No s'han aprovat. El motiu surt a la sol·licitud.</td></tr>
     <tr><td>Cancelada</td><td>S'han retirat.</td></tr>

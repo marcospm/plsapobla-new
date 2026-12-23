@@ -48,17 +48,14 @@ class TurnoExtraService
         return $u->gestionaCuadrante() || in_array((int) $u->id, $this->reglas->turnosExtra()['creadoresIds'], true);
     }
 
-    /** Crear convocatorias: admin, responsables del cuadrante, autorizados en configuración o quien tenga equipo. */
+    /** Crear convocatorias: admin, responsables del cuadrante o autorizados en configuración. */
     public function puedeGestionar(?Policia $u): bool
     {
         if (! $u || $u->eliminado) {
             return false;
         }
-        if ($u->gestionaCuadrante() || in_array((int) $u->id, $this->reglas->turnosExtra()['creadoresIds'], true)) {
-            return true;
-        }
 
-        return Policia::query()->where('depende_de_id', $u->id)->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))->exists();
+        return $u->gestionaCuadrante() || in_array((int) $u->id, $this->reglas->turnosExtra()['creadoresIds'], true);
     }
 
     /** Asignar / desasignar a terceros: admin, responsables del cuadrante o autorizados en configuración. */
@@ -1535,7 +1532,8 @@ class TurnoExtraService
                 foreach ($col['dotacion']['partes'] ?? [] as $p) {
                     if ($col['fecha'] >= $hoy && Fechas::inicioTurno($col['fecha'], $p['turno']) > $ahora) {
                         $out[] = ['fecha' => $col['fecha'], 'turno' => $p['turno'], 'disponibles' => (int) $p['disponibles'], 'minimo' => (int) $p['minimo'],
-                            'motivo' => self::motivoCobertura($p['ausentes'] ?? [], (int) $p['disponibles'], (int) $p['minimo'])];
+                            'motivo' => self::motivoCobertura($p['ausentes'] ?? [], (int) $p['disponibles'], (int) $p['minimo']),
+                            'tutores' => array_column(array_filter($p['ausentes'] ?? [], fn (array $a) => $a['tipo'] === 'tutor'), 'policiaId')];
                     }
                 }
             }
@@ -1557,7 +1555,7 @@ class TurnoExtraService
 
     /**
      * Para cuadrar con las ausencias: policías que faltan en los turnos bajo mínimo de «Turnos por cubrir» (= plazas por
-     * publicar + plazas ya convocadas sin asignar) y por qué faltan (vacaciones, AP…; «otros» = policía tutor, grupo corto).
+     * publicar + plazas ya convocadas sin asignar) y por qué faltan (ver desglose()).
      * Sale en Gestión de turnos extra y en Inicio.
      *
      * @param  list<array<string, mixed>>  $porCubrir  turnosPorCubrir()
@@ -1565,18 +1563,37 @@ class TurnoExtraService
      */
     public static function cuadre(array $porCubrir): array
     {
-        $bajos = collect($porCubrir)->where('bajo', true);
-        $porPublicar = (int) $bajos->sum('pendientes');
-        $convocadas = (int) $bajos->sum(fn ($t) => min($t['publicadas'], max(0, $t['minimo'] - $t['disponibles'])));
-        $faltan = $porPublicar + $convocadas;
-        $motivos = $bajos->flatMap(fn ($t) => $t['ausentes'])->map(fn ($a) => mb_strtolower(Str::after($a, ' · ')))->countBy()->sortDesc()->all();
-        $partes = array_map(fn ($m, $n) => "{$m} {$n}", array_keys($motivos), $motivos);
-        if (($otros = $faltan - array_sum($motivos)) > 0) {
-            $partes[] = "otros (policía tutor, grupo corto) {$otros}";
-        }
+        $porMotivo = collect($desglose = self::desglose($porCubrir))->flatMap(fn (array $d) => array_column($d['faltanPor'], 'motivo'))->countBy()->sortDesc()->all();
+        $convocadas = array_sum(array_column($desglose, 'convocadas'));
+        $faltan = array_sum(array_column($desglose, 'faltan'));
+        $partes = array_map(fn ($m, $n) => ($m === 'AP' ? $m : mb_strtolower($m))." {$n}", array_keys($porMotivo), $porMotivo);
 
-        return ['faltan' => $faltan, 'porPublicar' => $porPublicar, 'convocadas' => $convocadas,
+        return ['faltan' => $faltan, 'porPublicar' => $faltan - $convocadas, 'convocadas' => $convocadas,
             'texto' => $partes ? 'Faltan por: '.implode(' · ', $partes) : ''];
+    }
+
+    /** Motivo de «desglose» cuando el grupo que trabaja ya es más pequeño que el mínimo, sin que falte nadie. */
+    public const GRUPO_PEQUENO = 'Grupo con menos agentes que el mínimo';
+
+    /**
+     * Los turnos bajo mínimo, uno a uno, con cuántos policías faltan y por qué: cada ausencia con su agente, el policía
+     * tutor (ese turno no cuenta) y, si aun así no llega, que el grupo es más pequeño que el mínimo.
+     *
+     * @param  list<array<string, mixed>>  $porCubrir  turnosPorCubrir()
+     * @return list<array{fecha: string, turno: string, mes: string, disponibles: int, minimo: int, faltan: int, convocadas: int, faltanPor: list<array{quien: ?string, motivo: string}>}>
+     */
+    public static function desglose(array $porCubrir): array
+    {
+        return collect($porCubrir)->where('bajo', true)->map(function (array $t) {
+            $faltan = max(0, $t['minimo'] - $t['disponibles']);
+            $faltanPor = array_map(fn (string $a) => ['quien' => Str::before($a, ' · '), 'motivo' => Str::after($a, ' · ')], $t['ausentes']);
+            for ($i = count($faltanPor); $i < $faltan; $i++) {
+                $faltanPor[] = ['quien' => null, 'motivo' => self::GRUPO_PEQUENO];
+            }
+
+            return ['fecha' => $t['fecha'], 'turno' => $t['turno'], 'mes' => $t['mes'], 'disponibles' => $t['disponibles'], 'minimo' => $t['minimo'],
+                'faltan' => $faltan, 'convocadas' => min($t['publicadas'], $faltan), 'faltanPor' => $faltanPor];
+        })->values()->all();
     }
 
     /**
@@ -1617,9 +1634,12 @@ class TurnoExtraService
     public function turnosPorCubrir(?array $vistas = null): array
     {
         $filas = [];
-        foreach ($this->turnosConPocosAgentes(null, $vistas) as $t) {
+        $pocos = $this->turnosConPocosAgentes(null, $vistas);
+        // El policía tutor no es una ausencia, pero ese turno no cuenta: también se dice que falta por eso.
+        $tutores = Policia::query()->whereIn('id', array_unique(array_merge([], ...array_column($pocos, 'tutores'))))->pluck('numero_interno', 'id');
+        foreach ($pocos as $t) {
             $filas[$t['fecha'].'|'.$t['turno']] = ['fecha' => $t['fecha'], 'turno' => $t['turno'], 'disponibles' => $t['disponibles'], 'minimo' => $t['minimo'],
-                'bajo' => true, 'ausentes' => [], 'motivo' => $t['motivo'], 'pendientes' => $t['faltan'], 'publicadas' => $t['publicadas'],
+                'bajo' => true, 'ausentes' => array_map(fn ($id) => 'Nº '.($tutores[$id] ?: $id).' · Policía tutor', $t['tutores']), 'motivo' => $t['motivo'], 'pendientes' => $t['faltan'], 'publicadas' => $t['publicadas'],
                 'elementos' => $t['faltan'] > 0 ? ["dot|{$t['fecha']}|{$t['turno']}"] : []];
         }
 
@@ -1628,7 +1648,7 @@ class TurnoExtraService
         foreach ($ausencias as $clave => $lista) {
             $nombres = $lista->map(fn ($a) => "Nº {$a['agente']->numero} · {$a['etiqueta']}")->unique()->values()->all();
             if (isset($filas[$clave])) {
-                $filas[$clave]['ausentes'] = $nombres;
+                $filas[$clave]['ausentes'] = [...$nombres, ...$filas[$clave]['ausentes']];
 
                 continue;
             }

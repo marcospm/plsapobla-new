@@ -18,6 +18,7 @@
 @endphp
 <section data-te-vista="abiertos" id="card-plazo" @if ($vista !== 'abiertos') hidden @endif>
     @include('turnos-extra._vista-cabecera', ['titulo' => '2. Turnos abiertos', 'texto' => 'Los agentes se están apuntando. Cuando termine el plazo, pasan solos a «Repartir».'])
+    @include('turnos-extra._cercanos')
 
     @if ($enPlazo->isEmpty() && ! $gestionAbiertos['municipios'])
         <div class="tg-caja">No hay ningún turno abierto.</div>
@@ -87,6 +88,19 @@
                 <button class="btn btn-primary" type="submit" id="te-plazo-boton" disabled>Guardar el plazo</button>
                 <button class="btn btn-volver" type="button" id="te-plazo-cancelar">Cancelar</button>
             </div>
+        </form>
+    @endif
+
+    @if (auth()->user()->gestionaCuadrante())
+        {{-- El mismo ajuste que en Configuraciones → Turnos extra, donde solo entra el administrador. --}}
+        <form method="POST" action="{{ route('turnos-extra.diasAviso') }}" class="tg-caja" id="te-dias-aviso">
+            @csrf
+            <label class="form-label" for="te-dias-aviso-campo">Avisar de los turnos sin asignar desde estos días antes</label>
+            <div class="tg-botones">
+                <input class="form-control" style="max-width:6rem" type="number" inputmode="numeric" min="0" max="60" required name="dias_aviso" id="te-dias-aviso-campo" value="{{ old('dias_aviso', app(\App\Support\Reglas::class)->turnosExtra()['diasAvisoSinAsignar']) }}">
+                <button class="btn btn-volver" type="submit">Guardar</button>
+            </div>
+            <p class="form-help mb-0">Vale para todos los que gestionan los turnos. El aviso sale aquí y en Inicio. Con 0 no se avisa.</p>
         </form>
     @endif
 </section>

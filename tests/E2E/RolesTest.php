@@ -106,26 +106,29 @@ class RolesTest extends E2ETestCase
 
     public function test_03_quien_aprueba_un_ap(): void
     {
-        // El AP de 3 lo aprueba su jefe de equipo (8); nadie ajeno.
+        // Ni un compañero, ni su jefe de equipo («depende de»), ni el supervisor: solo quien gestiona el cuadrante.
         [$f, $t] = $this->diaTrabajo(self::AGENTE_DE_JEFE, $this->dia(8));
         $this->ok(self::AGENTE_DE_JEFE, '/ap', ['fecha' => $f, 'turno' => $t, 'motivo' => 'Asunto personal']);
         $ap = $this->ultimo('app_solicitudes_ap');
         $this->rechazado(self::AGENTE_DE_JEFE, "/ap/{$ap->id}/aprobar");
-        foreach ([self::RASO, self::VESTUARIO, self::CREADOR_EXTRAS, self::ASIGNADOR_EXTRAS] as $ajeno) {
+        foreach ([self::RASO, self::VESTUARIO, self::CREADOR_EXTRAS, self::ASIGNADOR_EXTRAS, self::JEFE_EQUIPO, self::SUPERVISOR] as $ajeno) {
             $this->rechazado($ajeno, "/ap/{$ap->id}/aprobar");
             $this->noPuedeVer($ajeno, "/ap/{$ap->id}");
         }
         $this->assertSame('pendiente_aprobacion', DB::table('app_solicitudes_ap')->where('id', $ap->id)->value('estado'));
-        $this->puedeVer(self::JEFE_EQUIPO, "/ap/{$ap->id}");
-        $this->ok(self::JEFE_EQUIPO, "/ap/{$ap->id}/aprobar");
+        $this->puedeVer(self::ADMIN, "/ap/{$ap->id}");
+        $this->ok(self::ADMIN, "/ap/{$ap->id}/aprobar");
         $this->assertSame('aprobada', DB::table('app_solicitudes_ap')->where('id', $ap->id)->value('estado'));
 
-        // El jefe de equipo no aprueba el de alguien que no es de su equipo; el supervisor sí.
+        // Tampoco el supervisor el de quien depende de él. Un responsable del cuadrante, sí.
         [$f2, $t2] = $this->diaTrabajo(self::AGENTE_DE_SUPERVISOR, $this->dia(8));
         $this->ok(self::AGENTE_DE_SUPERVISOR, '/ap', ['fecha' => $f2, 'turno' => $t2, 'motivo' => 'Médico']);
         $ap2 = $this->ultimo('app_solicitudes_ap');
         $this->rechazado(self::JEFE_EQUIPO, "/ap/{$ap2->id}/aprobar");
-        $this->ok(self::SUPERVISOR, "/ap/{$ap2->id}/aprobar");
+        $this->rechazado(self::SUPERVISOR, "/ap/{$ap2->id}/aprobar");
+        $this->guardarReglas(['cuadrante' => ['ajustadoresIds' => [self::RASO]]]);
+        $this->ok(self::RASO, "/ap/{$ap2->id}/aprobar");
+        $this->guardarReglas(['cuadrante' => ['ajustadoresIds' => [0]]]);
         $this->assertSame('aprobada', DB::table('app_solicitudes_ap')->where('id', $ap2->id)->value('estado'));
     }
 
@@ -161,16 +164,16 @@ class RolesTest extends E2ETestCase
         $f = $this->diaLibreHolgado(self::AGENTE_DE_SUPERVISOR, $this->dia(30));
         $datos = ['municipio' => 'Sa Pobla', 'inscripcion_hasta' => $this->plazo(), 'modalidad' => 'turno12', 'fecha' => $f, 'turno' => 'dia', 'plazas' => 1, 'motivo' => 'Mercado'];
         $antes = DB::table('app_vacantes')->count();
-        foreach ([self::RASO, self::ASIGNADOR_EXTRAS, self::VESTUARIO, self::ASIGNADOR_ESPECIFICOS] as $sinPermiso) {
+        foreach ([self::RASO, self::ASIGNADOR_EXTRAS, self::VESTUARIO, self::ASIGNADOR_ESPECIFICOS, self::JEFE_EQUIPO, self::SUPERVISOR] as $sinPermiso) {
             $this->rechazado($sinPermiso, '/turnos-extra', $datos);
         }
         $this->assertSame($antes, DB::table('app_vacantes')->count(), 'Alguien sin permiso ha creado un turno extra');
 
-        // Pueden crear: el autorizado, el jefe de equipo (el supervisor también, por tener agentes a su cargo) y el admin.
-        foreach ([self::CREADOR_EXTRAS, self::JEFE_EQUIPO, self::SUPERVISOR, self::ADMIN] as $i => $quien) {
+        // Pueden crear: el autorizado en Configuraciones y el admin. Tener agentes a su cargo no basta.
+        foreach ([self::CREADOR_EXTRAS, self::ADMIN] as $i => $quien) {
             $this->ok($quien, '/turnos-extra', ['motivo' => "Mercado ({$quien})", 'fecha' => $i === 0 ? $f : $this->dia(100 + 7 * $i)] + $datos);
         }
-        $this->assertSame($antes + 4, DB::table('app_vacantes')->count());
+        $this->assertSame($antes + 2, DB::table('app_vacantes')->count());
 
         // Turnos en otro municipio: solo admin y responsables del cuadrante (el supervisor ya no).
         $fm = $this->diaLibreHolgado(self::RASO, $this->dia(40));
@@ -229,10 +232,11 @@ class RolesTest extends E2ETestCase
 
         $this->rechazado(self::RASO, '/turnos-especificos/asignar', $datos(self::AGENTE_DE_SUPERVISOR));
         $this->noPuedeVer(self::RASO, '/turnos-especificos/asignar');
-        // El jefe de equipo, solo a su equipo.
-        $this->assertStringContainsString('tu equipo', $this->rechazado(self::JEFE_EQUIPO, '/turnos-especificos/asignar', $datos(self::AGENTE_DE_SUPERVISOR)));
-        $this->ok(self::JEFE_EQUIPO, '/turnos-especificos/asignar', $datos(self::AGENTE_DE_JEFE));
-        // El autorizado en Configuraciones, a cualquiera.
+        // Ni el jefe de equipo ni el supervisor, tampoco a quien depende de ellos.
+        $this->rechazado(self::JEFE_EQUIPO, '/turnos-especificos/asignar', $datos(self::AGENTE_DE_JEFE));
+        $this->rechazado(self::SUPERVISOR, '/turnos-especificos/asignar', $datos(self::AGENTE_DE_SUPERVISOR));
+        // El autorizado en Configuraciones y el admin, a cualquiera.
+        $this->ok(self::ADMIN, '/turnos-especificos/asignar', $datos(self::AGENTE_DE_JEFE));
         $this->ok(self::ASIGNADOR_ESPECIFICOS, '/turnos-especificos/asignar', $datos(self::AGENTE_DE_SUPERVISOR));
         $this->ok(self::ASIGNADOR_ESPECIFICOS, '/turnos-especificos/asignar', $datos(self::RASO));
 
@@ -241,9 +245,11 @@ class RolesTest extends E2ETestCase
         foreach ([self::RASO, self::ASIGNADOR_ESPECIFICOS, self::ASIGNADOR_EXTRAS] as $sinPermiso) {
             $this->rechazado($sinPermiso, '/prolongacion/asignar', $pro(self::AGENTE_DE_SUPERVISOR));
         }
-        $this->assertStringContainsString('tu equipo', $this->rechazado(self::JEFE_EQUIPO, '/prolongacion/asignar', $pro(self::AGENTE_DE_SUPERVISOR)));
-        $this->ok(self::JEFE_EQUIPO, '/prolongacion/asignar', $pro(self::AGENTE_DE_JEFE));
-        $this->ok(self::SUPERVISOR, '/prolongacion/asignar', $pro(self::RASO));
+        $this->rechazado(self::JEFE_EQUIPO, '/prolongacion/asignar', $pro(self::AGENTE_DE_JEFE));
+        $this->rechazado(self::SUPERVISOR, '/prolongacion/asignar', $pro(self::RASO));
+        foreach ([self::AGENTE_DE_JEFE, self::RASO] as $pid) {
+            $this->ok(self::ADMIN, '/prolongacion/asignar', $pro($pid));
+        }
     }
 
     public function test_08_ordenes_de_servicio(): void

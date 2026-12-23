@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
  * Revisión de la gestión de solicitudes: el responsable del cuadrante igualado con el admin, lo propio en la
  * bandeja, prolongaciones que por defecto no cuentan, bajas con fechas pasadas, material en nombre de otro,
  * quién hizo qué en cada ficha, avisos al agente, retirar sin motivo, editar lo pendiente y el Inicio del agente.
- * Y lo que no debe cambiar: el agente no se aprueba lo suyo y el supervisor solo aprueba cambios de turno.
+ * Y lo que no debe cambiar: el agente no se aprueba lo suyo y el supervisor no aprueba nada.
  */
 class GestionSolicitudesTest extends E2ETestCase
 {
@@ -22,7 +22,7 @@ class GestionSolicitudesTest extends E2ETestCase
 
     private const AGENTE = 3;
 
-    /** Responsable de equipo del agente (de él depende AGENTE) y responsable de vestuario. */
+    /** De él depende AGENTE (no le da ningún permiso) y es responsable de vestuario. */
     private const JEFE = 4;
 
     /** Grupo 2, depende del supervisor. */
@@ -173,7 +173,8 @@ class GestionSolicitudesTest extends E2ETestCase
         $this->ok(self::AGENTE, '/bajas', ['fecha_inicio' => $f, 'fecha_fin' => $f, 'motivo' => 'Gripe, lo registro al día siguiente']);
         $b = $this->ultimo('app_solicitudes_baja');
         $this->assertSame([self::AGENTE, 'pendiente_aprobacion'], [(int) $b->solicitante_id, $b->estado]);
-        $this->ok(self::JEFE, "/bajas/{$b->id}/aprobar");
+        $this->rechazado(self::JEFE, "/bajas/{$b->id}/aprobar");
+        $this->ok(self::RESPONSABLE_CUADRANTE, "/bajas/{$b->id}/aprobar");
         $this->assertContains('baja', array_map(fn ($x) => explode(':', $x)[0], $this->tiposDia(self::AGENTE, $f)));
 
         [$f5] = $this->diaTrabajo(self::OTRO, $this->dia(-6));
@@ -244,7 +245,7 @@ class GestionSolicitudesTest extends E2ETestCase
         [$f2, $t2] = $this->diaAp(self::AGENTE, 10);
         $this->ok(self::AGENTE, '/ap', ['fecha' => $f2, 'turno' => $t2, 'motivo' => 'Médico']);
         $ap2 = $this->ultimo('app_solicitudes_ap');
-        $this->ok(self::JEFE, "/ap/{$ap2->id}/aprobar");
+        $this->ok(self::RESPONSABLE_CUADRANTE, "/ap/{$ap2->id}/aprobar");
         $this->assertTrue(DB::table('app_notificaciones')->where('user_id', self::AGENTE)->where('hash', "/ap/{$ap2->id}")->where('message', 'like', 'Tu AP del%aprobada%')->exists());
         $this->puedeVer(self::AGENTE, "/ap/{$ap2->id}")->assertSee('Solicitud enviada')->assertSee('aprobada por Nº');
 
@@ -252,7 +253,7 @@ class GestionSolicitudesTest extends E2ETestCase
         [$f3, $t3] = $this->diaAp(self::AGENTE, 12);
         $this->ok(self::AGENTE, '/ap', ['fecha' => $f3, 'turno' => $t3, 'motivo' => 'Médico']);
         $ap3 = $this->ultimo('app_solicitudes_ap');
-        $this->ok(self::JEFE, "/ap/{$ap3->id}/rechazar", ['motivo' => 'Falta gente']);
+        $this->ok(self::RESPONSABLE_CUADRANTE, "/ap/{$ap3->id}/rechazar", ['motivo' => 'Falta gente']);
         $this->puedeVer(self::AGENTE, "/ap/{$ap3->id}")->assertSee('Rechazada por Nº');
     }
 
@@ -314,7 +315,7 @@ class GestionSolicitudesTest extends E2ETestCase
         $this->ok(self::RESPONSABLE_CUADRANTE, "/ap/{$ap->id}/editar", ['fecha' => $f2, 'turno' => $t2, 'motivo' => 'Corregido por gestión']);
 
         // Ya aprobada no se edita.
-        $this->ok(self::JEFE, "/ap/{$ap->id}/aprobar");
+        $this->ok(self::RESPONSABLE_CUADRANTE, "/ap/{$ap->id}/aprobar");
         $this->rechazado(self::AGENTE, "/ap/{$ap->id}/editar", ['fecha' => $f2, 'turno' => $t2, 'motivo' => 'Otra vez']);
 
         // Compensación propia pendiente.
@@ -396,7 +397,7 @@ class GestionSolicitudesTest extends E2ETestCase
         [$fr] = $this->diaTrabajo(self::AGENTE, $this->dia(90));
         $this->ok(self::AGENTE, '/bajas', ['fecha_inicio' => $fr, 'fecha_fin' => $fr, 'motivo' => 'Gripe fuerte']);
         $br = $this->ultimo('app_solicitudes_baja');
-        $this->ok(self::JEFE, "/bajas/{$br->id}/rechazar", ['motivo' => 'Sin parte']);
+        $this->ok(self::RESPONSABLE_CUADRANTE, "/bajas/{$br->id}/rechazar", ['motivo' => 'Sin parte']);
         foreach ([self::ADMIN, self::RESPONSABLE_CUADRANTE] as $quien) {
             $this->ok($quien, "/bajas/{$br->id}/editar", ['fecha_inicio' => $fr, 'fecha_fin' => $fr, 'motivo' => "Corregida por {$quien}"]);
         }

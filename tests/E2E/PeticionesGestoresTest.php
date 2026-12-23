@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\DB;
  * Lo que pueden hacer el administrador y los responsables del cuadrante (y lo que ya no hace el supervisor):
  * pedir en nombre de otro agente (queda aprobado al guardarlo, con las mismas reglas), aprobar lo suyo,
  * y hacer un cambio de turno a mano entre dos agentes (pantalla de confirmación y queda aplicado).
- * El supervisor solo aprueba cambios de turno.
+ * El supervisor no aprueba nada (ver SupervisorSoloLecturaTest).
  */
 class PeticionesGestoresTest extends E2ETestCase
 {
@@ -170,7 +170,7 @@ class PeticionesGestoresTest extends E2ETestCase
         $this->assertSame('aprobada', DB::table('app_solicitudes_ap')->where('id', $ap->id)->value('estado'));
     }
 
-    public function test_el_supervisor_solo_aprueba_cambios_de_turno(): void
+    public function test_el_supervisor_no_aprueba_nada_y_el_responsable_del_cuadrante_si(): void
     {
         [$f, $t] = $this->diaAp(self::AGENTE, 8);
         $this->ok(self::AGENTE, '/ap', ['fecha' => $f, 'turno' => $t, 'motivo' => 'Propio']);
@@ -182,7 +182,8 @@ class PeticionesGestoresTest extends E2ETestCase
         $this->ok(self::AGENTE, '/cambios', ['destinatario_id' => 5, 'fecha_solicitante' => $fSol, 'turno_solicitante' => $tSol, 'fecha_destinatario' => $fDest, 'turno_destinatario' => $tDest]);
         $id = $this->ultimo('app_solicitudes_cambio')->id;
         $this->ok(5, "/cambios/{$id}/aceptar");
-        $this->ok(self::SUPERVISOR, "/cambios/{$id}/aprobar");
+        $this->rechazado(self::SUPERVISOR, "/cambios/{$id}/aprobar");
+        $this->ok(self::RESPONSABLE_CUADRANTE, "/cambios/{$id}/aprobar");
         $this->assertSame('aprobada', DB::table('app_solicitudes_cambio')->where('id', $id)->value('estado'));
     }
 

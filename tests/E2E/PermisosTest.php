@@ -9,13 +9,13 @@ use Illuminate\Support\Facades\Storage;
 
 /**
  * Permisos: el agente lo pide con su tipo y un documento (o el motivo de no tenerlo); lo aprueban o deniegan el
- * administrador, un responsable del cuadrante o su responsable directo. No gasta días, sale en el cuadrante (P) y en
+ * administrador, o un responsable del cuadrante. No gasta días, sale en el cuadrante (P) y en
  * el reporte. El administrador lo registra en nombre del agente (sin documento), también desde el cuadrante general.
  * Los tipos los gestionan administración y responsables: uno en uso no se elimina, solo se renombra.
  */
 class PermisosTest extends E2ETestCase
 {
-    /** Depende del agente 2 (responsable directo). */
+    /** Depende del agente 2 (supervisor), que no lo puede aprobar. */
     private const AGENTE = 5;
 
     protected function preparar(): void
@@ -92,7 +92,8 @@ class PermisosTest extends E2ETestCase
         // Con su nombre original (con acentos, en filename*).
         $descarga = $this->puedeVer(self::AGENTE, "/permisos/{$p->id}/documento")->assertDownload();
         $this->assertStringContainsString(rawurlencode('padrón.docx'), (string) $descarga->headers->get('Content-Disposition'));
-        $this->puedeVer(2, "/permisos/{$p->id}/documento");
+        $this->puedeVer(1, "/permisos/{$p->id}/documento");
+        $this->noPuedeVer(2, "/permisos/{$p->id}/documento");
         $this->noPuedeVer(4, "/permisos/{$p->id}/documento");
 
         // Sin documento, con el motivo; no puede solaparse con el anterior.
@@ -102,7 +103,7 @@ class PermisosTest extends E2ETestCase
         $this->assertNull($this->ultimo('app_solicitudes_permiso')->documento_ruta);
     }
 
-    public function test_lo_aprueba_su_responsable_sin_gastar_dias_y_denegar_pide_motivo(): void
+    public function test_lo_aprueba_quien_gestiona_sin_gastar_dias_y_denegar_pide_motivo(): void
     {
         $dias = DB::table('policias')->where('id', self::AGENTE)->first(['dias_compensacion']);
         [$f, $turno] = $this->diaTrabajo(self::AGENTE, $this->dia(-3));
@@ -110,7 +111,8 @@ class PermisosTest extends E2ETestCase
         $p = $this->ultimo('app_solicitudes_permiso');
 
         $this->rechazado(4, "/permisos/{$p->id}/aprobar");
-        $this->ok(2, "/permisos/{$p->id}/aprobar");
+        $this->rechazado(2, "/permisos/{$p->id}/aprobar");
+        $this->ok(1, "/permisos/{$p->id}/aprobar");
         $this->assertSame('aprobada', DB::table('app_solicitudes_permiso')->where('id', $p->id)->value('estado'));
         $this->assertSame(["permiso:{$turno}"], $this->tiposDia(self::AGENTE, $f));
         $this->assertSame('celda-permiso', $this->claseCelda(self::AGENTE, $f));

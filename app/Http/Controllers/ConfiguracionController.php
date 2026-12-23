@@ -42,6 +42,7 @@ class ConfiguracionController extends Controller
         'jornada.maxHoras' => ['Jornada máxima seguida (horas, Art. 1)', 1, 24, 16],
         'jornada.minHorasDescanso' => ['Descanso mínimo entre jornadas (horas)', 0, 24, 11],
         'turnosExtra.minMinutosRango' => ['Duración mínima de un turno extra por horas (minutos)', 0, 720, 30],
+        'turnosExtra.diasAvisoSinAsignar' => ['Aviso de turnos extra sin asignar: días antes', 0, 60, 10],
         'avisosTurno.minutosAntesInicio' => ['Aviso de órdenes e instrucciones: minutos antes de empezar el turno', 0, 720, 10],
         'avisosTurno.minutosAntesFin' => ['Recordatorio del parte diario: minutos antes de acabar el turno', 0, 720, 60],
         'sesion.minutosInactividad' => ['Cierre de sesión por inactividad (minutos)', 1, 480, 5],
@@ -49,7 +50,7 @@ class ConfiguracionController extends Controller
 
     /** Listas de agentes: ruta => etiqueta. */
     public const LISTAS = [
-        'turnosExtra.creadoresIds' => 'Pueden crear turnos extra (además de admin, responsables del cuadrante y responsables de agentes)',
+        'turnosExtra.creadoresIds' => 'Pueden crear turnos extra (además de admin y responsables del cuadrante)',
         'turnosExtra.asignadoresIds' => 'Pueden asignar y desasignar turnos extra (además de admin y responsables del cuadrante)',
         'turnoEspecifico.asignadoresIds' => 'Pueden asignar turnos específicos a cualquiera',
         'cuadrante.ajustadoresIds' => 'Responsables del cuadrante (además del admin)',

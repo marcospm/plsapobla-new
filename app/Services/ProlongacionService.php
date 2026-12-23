@@ -17,9 +17,8 @@ use DateTimeImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Prolongación de jornada. Quien la comunica la deja pendiente; la aprueba la persona de la que depende,
- * un administrador o un responsable del cuadrante (estos dos, también la suya). Ellos o el responsable del agente
- * pueden asignarla ya aprobada. Por defecto no cuenta para las horas extra: lo marca quien la aprueba.
+ * Prolongación de jornada. Quien la comunica la deja pendiente; la aprueba un administrador o un
+ * responsable del cuadrante (también la suya). Ellos pueden asignarla ya aprobada. Por defecto no cuenta para las horas extra: lo marca quien la aprueba.
  */
 class ProlongacionService
 {
@@ -175,20 +174,10 @@ class ProlongacionService
         }
     }
 
-    /** Admin, responsable del cuadrante o responsable del agente (tiene algún agente a su cargo). */
+    /** El administrador y los responsables del cuadrante. */
     public function puedeAsignar(Policia $u): bool
     {
-        return $u->gestionaCuadrante()
-            || Policia::query()->where('depende_de_id', $u->id)->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))->exists();
-    }
-
-    private function esResponsable(object $s, Policia $u): bool
-    {
-        if ($u->gestionaCuadrante()) {
-            return true;
-        }
-
-        return (int) Policia::whereKey($s->solicitante_id)->value('depende_de_id') === (int) $u->id;
+        return $u->gestionaCuadrante();
     }
 
     public function puedeVer(Policia $u, object $s): bool
@@ -196,17 +185,10 @@ class ProlongacionService
         return true; // como en la app original: todo el plantel puede consultarlas
     }
 
-    /** La suya la aprueba quien no depende de nadie, un administrador o un responsable del cuadrante. */
+    /** El administrador y los responsables del cuadrante, también la suya. */
     public function puedeAprobar(object $s, Policia $u): bool
     {
-        if ($s->estado !== 'pendiente_aprobacion') {
-            return false;
-        }
-        if ((int) $s->solicitante_id === (int) $u->id) {
-            return $u->gestionaCuadrante() || ! Responsable::tiene($u);
-        }
-
-        return $this->esResponsable($s, $u);
+        return $s->estado === 'pendiente_aprobacion' && $u->gestionaCuadrante();
     }
 
     public function puedeCancelar(object $s, Policia $u): bool
@@ -220,7 +202,7 @@ class ProlongacionService
 
         return (int) $s->solicitante_id === (int) $u->id
             || (int) $s->creado_por_id === (int) $u->id
-            || $this->esResponsable($s, $u);
+            || $u->gestionaCuadrante();
     }
 
     /** Pendiente: el agente, quien la registró y quien la puede aprobar. Aprobada: quien la puede aprobar. */
@@ -228,10 +210,10 @@ class ProlongacionService
     {
         if ($s->estado === 'pendiente_aprobacion') {
             return (int) $s->solicitante_id === (int) $u->id || (int) $s->creado_por_id === (int) $u->id
-                || $u->gestionaCuadrante() || $this->esResponsable($s, $u);
+                || $u->gestionaCuadrante();
         }
 
-        return $s->estado === 'aprobada' && $this->esResponsable($s, $u);
+        return $s->estado === 'aprobada' && $u->gestionaCuadrante();
     }
 
     public function crear(Policia $u, string $f, string $turno, mixed $horas, mixed $min, string $motivo): object
@@ -289,7 +271,7 @@ class ProlongacionService
     }
 
     /**
-     * Admin, responsable del cuadrante o responsable del agente la asigna directamente (queda aprobada).
+     * El administrador o un responsable del cuadrante la asigna directamente (queda aprobada).
      * $cuentaHorasExtra: si suma para la prioridad de horas extra (por defecto, no).
      */
     public function asignar(Policia $u, int $pid, string $f, string $turno, mixed $horas, mixed $min, string $motivo, bool $cuentaHorasExtra = false): object
@@ -301,9 +283,6 @@ class ProlongacionService
         if (! $p || $p->eliminado || ! $p->activo) {
             throw new ErrorNegocio('Agente no encontrado o inactivo.');
         }
-        if (! $u->gestionaCuadrante() && (int) $p->depende_de_id !== (int) $u->id) {
-            throw new ErrorNegocio('Solo puedes asignar prolongaciones a tu equipo.');
-        }
         if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $f)) {
             throw new ErrorNegocio('Indica la fecha de la prolongación.');
         }
@@ -313,7 +292,7 @@ class ProlongacionService
         $this->assertMax16($pid, $f, $turno, $minutos);
         $this->assertSinDuplicado($pid, $f, $turno);
 
-        // Permiso comprobado arriba (también el responsable del agente, que RLS no contempla).
+        // Permiso comprobado arriba.
         $id = ComoUsuario::autorizado($u, fn () => $this->insertar([
             'solicitante_id' => $pid, 'creado_por_id' => $u->id, 'fecha' => $f, 'turno' => $turno, 'minutos' => $minutos,
             'motivo' => $motivo, 'cuenta_para_prioridad' => $cuentaHorasExtra, 'origen' => 'asignacion', 'estado' => 'aprobada',

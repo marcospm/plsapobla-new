@@ -47,7 +47,7 @@
                     @foreach (\App\Services\PoliciaAdminService::ROLES as $k => $l)
                         <label style="display:block;margin-bottom:.35rem"><input type="checkbox" name="roles[]" value="{{ $k }}" data-role="{{ $k }}" @checked(in_array($k, $roles, true) || $k === 'ROLE_POLICIA')> {{ $l }}</label>
                     @endforeach
-                    <p class="form-help">Puedes combinar varios. <strong>Usuario</strong> va siempre (también si solo marcas Admin o Supervisor). Si hay Admin y Supervisor, prevalece Administrador en menús y permisos elevados. Quién recibe vestuario o armamento se elige en Configuraciones. <strong>Policía tutor</strong> se suma al rol principal y permite marcar periodos en esta ficha.</p>
+                    <p class="form-help">Puedes combinar varios. <strong>Usuario</strong> va siempre (también si solo marcas Admin o Supervisor). Si hay Admin y Supervisor, prevalece Administrador en menús y permisos elevados. <strong>Supervisor</strong> solo ve los cambios de turno de todos (con un aviso) y los avisos «!» del cuadrante; no aprueba nada. Quién recibe vestuario o armamento se elige en Configuraciones. <strong>Jefe de policía</strong> se suma al rol principal: si no tiene cuadrante propio, en «Mi cuadrante» toca un día y ve quién trabaja; no da permiso para aprobar. <strong>Policía tutor</strong> se suma al rol principal y permite marcar periodos en esta ficha.</p>
                 </div>
             </fieldset>
 
@@ -60,7 +60,7 @@
 
             <div class="form-group"><label class="form-label" for="f-dep">Depende de</label>
                 <select class="form-control" id="f-dep" name="depende_de_id"><option value="">—</option>@foreach ($responsables as $r)<option value="{{ $r->id }}" @selected((string) $v('depende_de_id') === (string) $r->id)>{{ $r->numero_interno }} ({{ $r->username }})</option>@endforeach</select>
-                <p class="form-help">Responsable del agente: quien aprueba las solicitudes de este agente (puede ser cualquier policía).</p></div>
+                <p class="form-help">Solo informativo: no da permiso para aprobar. Las solicitudes las aprueban el administrador y los responsables del cuadrante (Configuraciones → Responsables).</p></div>
             <div class="form-group"><label class="form-label" for="pol-grupo">Grupo de cuadrante</label>
                 <input class="form-control" type="number" min="1" max="99" step="1" name="grupo" id="pol-grupo" placeholder="ej. 1" value="{{ $v('grupo') }}">
                 <p class="form-help" id="pol-grupo-help">Los agentes del mismo grupo coinciden en el ciclo (misma fase y turno día/tarde). El Subinspector no entra en grupos.</p></div>

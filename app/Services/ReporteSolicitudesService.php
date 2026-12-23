@@ -13,8 +13,8 @@ use Illuminate\Support\Facades\DB;
 /**
  * Reporte «Permisos, ausencias y cambios»: AP, vacaciones, cambios de turno, compensación, bajas y permisos de toda la
  * plantilla en un solo listado, filtrable por tipo, agente, estado y fechas. Como los demás reportes, devuelve
- * líneas seleccionables y un resumen por agente. Solo lo ven el administrador, los supervisores y los
- * responsables del cuadrante (las bajas son datos delicados).
+ * líneas seleccionables y un resumen por agente. Solo lo ven el administrador y los responsables del
+ * cuadrante (las bajas son datos delicados).
  */
 class ReporteSolicitudesService
 {
@@ -42,7 +42,7 @@ class ReporteSolicitudesService
 
     public static function puedeVer(Policia $user): bool
     {
-        return $user->gestionaCuadrante() || $user->isSupervisor();
+        return $user->gestionaCuadrante();
     }
 
     /**

@@ -26,11 +26,6 @@ use Illuminate\Support\Facades\Log;
  */
 class VacacionesService extends AusenciaService
 {
-    protected function exigeAprobacionAjena(): bool
-    {
-        return true;
-    }
-
     public const TABLA = 'app_solicitudes_vacaciones';
 
     public const KIND = 'vacaciones';
@@ -294,18 +289,6 @@ class VacacionesService extends AusenciaService
     public static function puedePlanificar(?Policia $user): bool
     {
         return CuadranteAdminService::puedeAjustar($user);
-    }
-
-    public function puedeVer(Policia $user, int $solicitanteId): bool
-    {
-        return parent::puedeVer($user, $solicitanteId) || self::puedePlanificar($user);
-    }
-
-    /** Además del responsable, quien planifica las vacaciones resuelve las de los demás (y las suyas, ver la base). */
-    public function puedeAprobar(object $s, Policia $user): bool
-    {
-        return parent::puedeAprobar($s, $user)
-            || ($s->estado === 'pendiente_aprobacion' && (int) $s->solicitante_id !== (int) $user->id && self::puedePlanificar($user));
     }
 
     /**

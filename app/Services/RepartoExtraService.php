@@ -9,6 +9,7 @@ use App\Support\CuadranteMensual;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
 use App\Support\Prioridad;
+use App\Support\Reglas;
 use DateTimeImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -77,6 +78,37 @@ class RepartoExtraService
             })
             ->sortBy(fn ($g) => Fechas::inicioTurno($g['fecha'], $g['turno'])->format('Y-m-d H:i'))
             ->values();
+    }
+
+    /**
+     * Aviso «se acerca y sigue sin asignar»: los turnos de hoy a los días elegidos en
+     * Configuraciones → Turnos extra (10 por defecto; 0 = no avisar), una línea por día.
+     *
+     * @param  iterable<array<string, mixed>>  $turnos  abiertas(), o filas con «fecha» y «turno»
+     * @return list<array{dias: int, turnos: int, texto: string}>
+     */
+    public static function cercanosSinAsignar(iterable $turnos): array
+    {
+        $hoy = new DateTimeImmutable(Fechas::hoy());
+        $limite = app(Reglas::class)->turnosExtra()['diasAvisoSinAsignar'];
+        if ($limite === 0) {
+            return [];
+        }
+
+        return collect($turnos)->groupBy('fecha')->sortKeys()
+            ->map(function (Collection $delDia, string $fecha) use ($hoy) {
+                $dias = (int) $hoy->diff(new DateTimeImmutable($fecha))->format('%r%a');
+                $cuando = match (true) {
+                    $dias <= 0 => 'Hoy',
+                    $dias === 1 => 'Mañana',
+                    default => "En {$dias} días",
+                };
+                $n = $delDia->count();
+                $labels = $delDia->map(fn ($t) => CuadranteMensual::labelTurno($t['turno']))->implode(' y ');
+
+                return ['dias' => $dias, 'turnos' => $n, 'texto' => "{$cuando} (".Fechas::conDia($fecha).') tienes '.($n === 1 ? '1 turno' : "{$n} turnos")." sin asignar: {$labels}"];
+            })
+            ->filter(fn (array $d) => $d['dias'] <= $limite)->values()->all();
     }
 
     /** ¿Ha terminado el plazo para apuntarse? (los antiguos sin plazo se pueden repartir ya). */

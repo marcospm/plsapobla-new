@@ -237,6 +237,9 @@
 
 /* Inicio: recuento para cuadrar (policías que faltan, plazas y por qué), con dos líneas de detalle. */
 .alerta-gestion.alerta-cuadre { align-items: flex-start; }
+.alerta-cercanos { display: block; margin-top: .4rem; padding: .4rem .55rem; border-radius: 6px; border-left: 4px solid #b91c1c; background: #fef2f2; color: #7f1d1d; font-size: .85rem; }
+.alerta-cercanos > * { display: block; }
+.te-cercanos { margin-top: .6rem; }
 .alerta-cuadre-detalle { display: block; margin-top: .2rem; font-size: .8rem; opacity: .9; }
 
 /* ---------- Dotación (antes / después) ---------- */

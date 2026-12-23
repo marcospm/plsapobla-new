@@ -6,6 +6,7 @@ use App\Models\Policia;
 use App\Services\RepartoExtraService;
 use App\Services\TurnoExtraService;
 use App\Services\TurnoMunicipalService;
+use App\Support\AppState;
 use App\Support\CuadranteMensual;
 use App\Support\Deshacer;
 use App\Support\ErrorNegocio;
@@ -407,6 +408,25 @@ class TurnoExtraController extends Controller
         $volver = $n ? $volver->with('status', $n === 1 ? 'Plazo para apuntarse cambiado en 1 turno.' : "Plazo para apuntarse cambiado en {$n} turnos.") : $volver;
 
         return $r['errores'] ? $volver->withErrors(['plazo' => "No se ha podido cambiar el plazo de:\n".implode("\n", $r['errores'])])->withInput() : $volver;
+    }
+
+    /** Días antes desde los que se avisa de los turnos sin asignar: el mismo ajuste que en Configuraciones → Turnos extra. */
+    public function guardarDiasAviso(Request $request, AppState $state): RedirectResponse
+    {
+        $volver = redirect()->to(route('turnos-extra.index').'#card-plazo');
+        if (! $request->user()->gestionaCuadrante()) {
+            return $volver->withErrors(['permiso' => 'Solo el administrador o un responsable del cuadrante pueden cambiar los días de aviso.']);
+        }
+        [, $min, $max] = ConfiguracionController::NUMEROS['turnosExtra.diasAvisoSinAsignar'];
+        $dias = filter_var($request->input('dias_aviso'), FILTER_VALIDATE_INT, ['options' => ['min_range' => $min, 'max_range' => $max]]);
+        if ($dias === false) {
+            return $volver->withErrors(['plazo' => "Los días de aviso tienen que ser un número entre {$min} y {$max}."])->withInput();
+        }
+        $state->actualizar($request->user(), function (array &$pl) use ($dias) {
+            $pl['meta']['rules']['turnosExtra']['diasAvisoSinAsignar'] = $dias;
+        });
+
+        return $volver->with('status', $dias === 0 ? 'Ya no se avisa de los turnos sin asignar.' : 'Se avisará de los turnos sin asignar desde '.($dias === 1 ? '1 día' : "{$dias} días").' antes.');
     }
 
     /** Cierra ya la inscripción de los convocados marcados (todos o los de un grupo). */

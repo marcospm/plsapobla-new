@@ -5,10 +5,10 @@ namespace Tests\E2E;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Los botones de gestión (administrador y mandos) se distinguen de los del agente: van en el recuadro
+ * Los botones de gestión (administrador y responsables) se distinguen de los del agente: van en el recuadro
  * morado «Gestión» (<x-gestion>) o llevan la clase btn-gestion. El agente no ve ese recuadro en lo suyo.
  *
- * Grupo 2 = ids 5, 6, 7 (Nº 104, 105, 106), todos dependen de 2 (Nº 101), que aprueba.
+ * Grupo 2 = ids 5, 6, 7 (Nº 104, 105, 106), todos dependen de 2 (Nº 101). Aprueba el 1 (admin).
  */
 class BotonesGestionTest extends E2ETestCase
 {
@@ -42,8 +42,8 @@ class BotonesGestionTest extends E2ETestCase
         $this->assertStringContainsString('Retirar solicitud', $agente);
 
         // Quien aprueba: aprobar, rechazar y tocar la de otro van dentro del recuadro «Gestión».
-        $mando = $this->recuadroGestion($this->puedeVer(2, "/bajas/{$b->id}")->getContent());
-        $this->assertStringContainsString('Gestión · administrador y mandos', $mando);
+        $mando = $this->recuadroGestion($this->puedeVer(1, "/bajas/{$b->id}")->getContent());
+        $this->assertStringContainsString('Gestión · administrador y responsables', $mando);
         foreach (['Aprobar y aplicar', 'Rechazar', 'Cancelar solicitud'] as $boton) {
             $this->assertStringContainsString($boton, $mando, "«{$boton}» debía ir en el recuadro de gestión");
         }

@@ -128,6 +128,9 @@ class GuiasAlDiaTest extends E2ETestCase
             '/prolongacion' => ['Asignar'],
             '/prolongacion/asignar' => ['Agente', 'Cuenta para horas extra'],
         ],
+        'ap' => [
+            '/cuadrantes/ajuste?policia=4' => ['Año de los AP'],
+        ],
         'permisos' => [
             '/permisos' => ['Pedir permiso', 'Tipos de permiso', 'Tipo'],
             '/permisos/tipos' => ['Tipos de permiso', 'Añadir tipo', 'Guardar nombre', 'Eliminar'],
@@ -136,8 +139,8 @@ class GuiasAlDiaTest extends E2ETestCase
             '/cuadrantes/ajuste' => ['Ajustar días a mano', 'Permiso', 'Tipo de permiso'],
         ],
         'turnos-extra' => [
-            '/turnos-extra' => ['Gestión', 'Publicar turnos', 'Seleccionar todos los de', 'Continuar', '3 días', '1 semana', 'Otra fecha', 'Turnos abiertos', 'Cambiar plazo', 'Cerrar ya',
-                'Apuntar agente', 'Ver ficha', 'Consultar turnos', 'Inscripción', 'En plazo', 'Plazo cerrado', 'Publicar un turno a mano', 'Cuadrar con las ausencias', 'policías faltan en turnos bajo mínimo', 'Ver por agente'],
+            '/turnos-extra' => ['Gestión', 'Publicar turnos', 'Seleccionar todos los de', 'Continuar', '3 días', '1 semana', 'Otra fecha', 'Turnos abiertos', 'Cambiar plazo', 'Cerrar ya', 'Avisar de los turnos sin asignar desde estos días antes',
+                'Apuntar agente', 'Ver ficha', 'Consultar turnos', 'Inscripción', 'En plazo', 'Plazo cerrado', 'Publicar un turno a mano', 'Cuadrar con las ausencias', 'policías faltan en turnos bajo mínimo', 'Ver por agente', 'Desglose'],
             '/turnos-extra?agente=6' => ['generados por sus ausencias', 'ausencias suyas por publicar', 'Todos los turnos convocados'],
         ],
         'turnos-especificos' => [
@@ -150,6 +153,9 @@ class GuiasAlDiaTest extends E2ETestCase
     {
         // Con un turno abierto, para que salgan los botones de «Turnos abiertos».
         $this->ok(1, '/turnos-extra', ['modalidad' => 'turno12', 'fecha' => date('Y-m-d', strtotime('+45 days')), 'turno' => 'dia', 'plazas' => 1, 'motivo' => 'Refuerzo', 'inscripcion_hasta' => date('Y-m-d', strtotime('+10 days')).'T12:00']);
+        // Y con un turno bajo mínimo, para que salga «Desglose».
+        [$fecha] = $this->diaTrabajo(3, $this->dia(30));
+        $this->ok(1, '/cuadrantes/ajuste', ['policia_id' => 3, 'fecha' => $fecha, 'modo' => 'vacaciones']);
         foreach (self::PANTALLAS_GESTOR as $guia => $pantallas) {
             foreach ($pantallas as $url => $textos) {
                 $html = html_entity_decode(strip_tags($this->puedeVer(1, $url)->getContent()));

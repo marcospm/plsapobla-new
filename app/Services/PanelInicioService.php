@@ -146,13 +146,18 @@ class PanelInicioService
      * Lo que pide actuar a este usuario, con su número y a dónde ir. Solo lo que tiene algo pendiente.
      *
      * @param  array<string, int>  $pendientesPorTipo  pendientes de su bandeja por tipo
-     * @return list<array{num: int, texto: string, url: string, urgente: bool, cuadre?: bool, detalle?: list<string>}>
+     * @return list<array{num: int, texto: string, url: string, urgente: bool, cuadre?: bool, detalle?: list<string>, aviso?: list<string>}>
      */
     public function alertas(Policia $u, array $pendientesPorTipo = []): array
     {
         $alertas = [];
         $puedeRepartir = $this->turnosExtra->puedeAsignar($u);
-        $repartir = $puedeRepartir ? (int) collect(app(RepartoExtraService::class)->meses())->sum('repartibles') : 0;
+        $reparto = app(RepartoExtraService::class);
+        $repartir = $puedeRepartir ? (int) collect($reparto->meses())->sum('repartibles') : 0;
+        // Los que se acercan sin nadie asignado, con el plazo abierto o ya terminado: resaltados en su recuadro.
+        $cercanos = $puedeRepartir || $this->turnosExtra->puedeEnlaceDotacion($u) ? RepartoExtraService::cercanosSinAsignar($reparto->abiertas()) : [];
+        $nCercanos = (int) array_sum(array_column($cercanos, 'turnos'));
+        $aviso = array_column($cercanos, 'texto');
         if ($this->turnosExtra->puedeEnlaceDotacion($u)) {
             $vistas = $this->turnosExtra->vistasConCuadrante();
             $this->vistasLeidas = array_column($vistas, null, 'mes');
@@ -168,16 +173,17 @@ class PanelInicioService
                 'url' => route('turnos-extra.index').'#card-por-cubrir', 'urgente' => true];
             // Convocados sin asignar y listos para repartir son casi siempre los mismos: una sola tarjeta.
             // Si ya hay para repartir, lleva al reparto; si aún están en plazo, a los convocados.
-            $texto = $convocados === 1 ? 'turno convocado sin asignar' : 'turnos convocados sin asignar';
-            if ($repartir > 0 && $repartir !== $convocados) {
+            $n = max($convocados, $repartir, $nCercanos);
+            $texto = $n === 1 ? 'turno convocado sin asignar' : 'turnos convocados sin asignar';
+            if ($repartir > 0 && $repartir !== $n) {
                 $texto .= " ({$repartir} ".($repartir === 1 ? 'listo' : 'listos').' para repartir)';
             } elseif ($repartir > 0) {
                 $texto .= ', listos para repartir';
             }
-            $alertas[] = ['num' => max($convocados, $repartir), 'texto' => $texto,
+            $alertas[] = ['num' => $n, 'texto' => $texto, 'aviso' => $aviso,
                 'url' => $repartir > 0 ? route('turnos-extra.reparto') : route('turnos-extra.index').'#card-plazo', 'urgente' => false];
         } elseif ($puedeRepartir) {
-            $alertas[] = ['num' => $repartir, 'texto' => $repartir === 1 ? 'turno listo para repartir' : 'turnos listos para repartir', 'url' => route('turnos-extra.reparto'), 'urgente' => false];
+            $alertas[] = ['num' => $repartir, 'aviso' => $aviso, 'texto' => $repartir === 1 ? 'turno listo para repartir' : 'turnos listos para repartir', 'url' => route('turnos-extra.reparto'), 'urgente' => false];
         }
         if ($this->turnosExtra->puedeGestionar($u)) {
             $hojas = DB::table('app_hojas_horas_extra')->where('estado', 'enviada')->count();

@@ -60,10 +60,12 @@ class AusenciaDesdeCuadrante
      * Registra lo puesto desde el cuadrante como si se pidiera en nombre del agente desde su apartado. Vacaciones,
      * bajas y permisos (con su tipo): una solicitud del tramo. AP y compensación: una por cada turno de trabajo de cada día; en un tramo, los días
      * sin turno se saltan y lo que no cumple una regla se apunta en errores (un solo día: lanza el error).
+     * Un día con varios turnos no se adivina: como en el apartado, hay que decir cuál es ($turno, solo con un día).
      *
+     * @param  int|null  $anio  año de los AP (solo AP); sin indicar, el de la fecha
      * @return array{creadas: list<object>, errores: list<string>}
      */
-    public function poner(Policia $autor, int $pid, string $modo, string $ini, string $fin, string $motivo, ?int $tipoPermisoId = null): array
+    public function poner(Policia $autor, int $pid, string $modo, string $ini, string $fin, string $motivo, ?int $tipoPermisoId = null, ?string $turno = null, ?int $anio = null): array
     {
         $tipo = self::TIPOS[$modo] ?? throw new ErrorNegocio('Elige qué poner en ese día.');
         $num = Policia::whereKey($pid)->value('numero_interno') ?? $pid;
@@ -89,9 +91,20 @@ class AusenciaDesdeCuadrante
             if (! $turnos && $unDia) {
                 throw new ErrorNegocio("Nº {$num} no tiene turno de trabajo el ".Fechas::corta($f).'.');
             }
-            foreach ($turnos as $turno) {
+            if (! $turnos) {
+                continue;
+            }
+            $elegido = $unDia && $turno !== null ? $turno : (count($turnos) === 1 ? (string) $turnos[0] : null);
+            if ($elegido === null) {
+                if ($unDia) {
+                    throw new ErrorNegocio("Nº {$num} tiene varios turnos el ".Fechas::corta($f).': elige cuál.');
+                }
+                $errores[] = 'Nº '.$num.' · '.Fechas::corta($f).': tiene varios turnos ese día. Ponlo en «Ajustar días a mano», eligiendo el turno.';
+            } else {
                 try {
-                    $creadas[] = $this->crear($autor, $pid, $modo, fn ($svc) => $svc->crearEnNombreDe($autor, $pid, $f, (string) $turno, $motivo));
+                    $creadas[] = $this->crear($autor, $pid, $modo, fn ($svc) => $modo === 'ap'
+                        ? $svc->crearEnNombreDe($autor, $pid, $f, $elegido, $motivo, $anio)
+                        : $svc->crearEnNombreDe($autor, $pid, $f, $elegido, $motivo));
                 } catch (ErrorNegocio $e) {
                     if ($unDia) {
                         throw $e;
@@ -115,10 +128,7 @@ class AusenciaDesdeCuadrante
      */
     private function crear(Policia $autor, int $pid, string $modo, \Closure $alta): object
     {
-        $svc = app(match ($modo) {
-            'ap' => ApService::class, 'compensacion' => CompensacionService::class,
-            'vacaciones' => VacacionesService::class, 'permiso' => PermisoService::class, default => BajaService::class,
-        });
+        $svc = $this->servicio($modo);
 
         return DB::transaction(function () use ($svc, $alta, $autor) {
             $s = $alta($svc);
@@ -133,7 +143,8 @@ class AusenciaDesdeCuadrante
     /**
      * El día $f deja de ser lo que era (se pone otra cosa desde el cuadrante o se quita el ajuste): las solicitudes
      * aprobadas que lo cubren, salvo las de tipo $salvo, dejan de cubrirlo sin volver a tocar el cuadrante. La de un solo
-     * día se cancela; la de un tramo se acorta o, si el día queda en medio, se parte en dos.
+     * día se cancela; la de un tramo se acorta o, si el día queda en medio, se parte en dos. Como al cancelarla desde su
+     * lista, se retira el turno extra que cubría ese día (si aún no está asignado) y se avisa.
      */
     public function liberarDia(Policia $actor, int $pid, string $f, ?string $salvo = null): void
     {
@@ -162,11 +173,48 @@ class AusenciaDesdeCuadrante
                     }
                     DB::table($tipo['tabla'])->where('id', $s->id)->update(array_diff_key(self::tramo($modo, $pid, (array) $s, $partes[0][0], $partes[0][1]), ['id' => true]));
                 });
-                if (! $partes && (int) $s->solicitante_id !== (int) $actor->id) {
-                    $this->avisos->campana($pid, 'warning', self::textoQuitada($modo, $f).' '.self::MOTIVO_CAMBIO, '/'.$tipo['ruta']."/{$s->id}", $modo === 'compensacion' ? null : $tipo['ruta']);
+                $this->retirarCobertura($actor, $modo, $s, $f);
+                if (! $partes) {
+                    if ((int) $s->solicitante_id !== (int) $actor->id) {
+                        $this->avisos->campana($pid, 'warning', self::textoQuitada($modo, $f).' '.self::MOTIVO_CAMBIO, '/'.$tipo['ruta']."/{$s->id}", $modo === 'compensacion' ? null : $tipo['ruta']);
+                    }
+                    $this->servicio($modo)->telegramCancelada($actor, (int) $s->id, $tipo['ruta']);
                 }
             }
         }
+    }
+
+    /** Lo mismo que hace cada apartado con las plazas de turnos extra al cancelar una aprobada, pero solo de ese día. */
+    private function retirarCobertura(Policia $actor, string $modo, object $s, string $f): void
+    {
+        $columna = ['baja' => 'solicitud_baja_id', 'vacaciones' => 'solicitud_vacaciones_id'][$modo] ?? null;
+        if ($columna !== null) {
+            ComoUsuario::autorizado($actor, function () use ($columna, $s, $f) {
+                $plazas = fn () => DB::table(TurnoExtraService::TABLA)->where($columna, $s->id)->where('fecha', $f);
+                $plazas()->whereNull('policia_asignado_id')->delete();
+                $plazas()->update([$columna => null]);
+            });
+        }
+        $turnos = match ($modo) {
+            'ap', 'compensacion' => [(string) CuadranteMensual::normalizar($s->turno)],
+            'vacaciones' => ['dia', 'noche'],
+            default => [],
+        };
+        app(TurnoExtraService::class)->retirarCoberturas($actor, $modo, (int) $s->solicitante_id, array_map(fn ($t) => [$f, $t], $turnos));
+    }
+
+    /** ¿Hay una solicitud aprobada de ese tipo que cubra el día? */
+    public function aprobadaCubre(string $modo, int $pid, string $f): bool
+    {
+        return $this->cubren($modo, $pid, $f)->where('estado', 'aprobada')->exists();
+    }
+
+    private function servicio(string $modo): AusenciaService
+    {
+        return app(match ($modo) {
+            'ap' => ApService::class, 'compensacion' => CompensacionService::class,
+            'vacaciones' => VacacionesService::class, 'permiso' => PermisoService::class, default => BajaService::class,
+        });
     }
 
     /**

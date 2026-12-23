@@ -32,10 +32,9 @@ class TurnoEspecificoController extends Controller
         return view('turnos-especificos.index', ['lista' => $lista, 'q' => $q, 'agentesFiltro' => ProlongacionController::agentesFiltro(), 'puedeAdminEsp' => $u->isAdmin(), 'puedeAsignar' => $this->svc->puedeAsignar($u), 'puedeReportar' => $this->esp->dePolicia((int) $u->id)->isNotEmpty()]);
     }
 
-    private function agentes(Policia $u)
+    private function agentes()
     {
         return Policia::query()->where(fn ($w) => $w->whereNull('eliminado')->orWhere('eliminado', false))->where(fn ($w) => $w->whereNull('activo')->orWhere('activo', true))
-            ->when(! $this->svc->asignaACualquiera($u), fn ($w) => $w->where('depende_de_id', $u->id))
             ->whereIn('id', DB::table('app_especialidades_asignacion')->select('policia_id'))->get()
             ->sortBy(fn ($p) => str_pad((string) $p->numero_interno, 10, '0', STR_PAD_LEFT))->values();
     }
@@ -57,7 +56,7 @@ class TurnoEspecificoController extends Controller
         if (! $this->svc->puedeAsignar($u)) {
             return redirect()->route('turnos-especificos.index')->withErrors(['permiso' => 'No tienes permiso para asignar turnos específicos.']);
         }
-        $agentes = $this->agentes($u);
+        $agentes = $this->agentes();
         $mapa = DB::table('app_especialidades_asignacion')->whereIn('policia_id', $agentes->pluck('id'))->get()->groupBy('policia_id')->map(fn ($g) => $g->pluck('especialidad_id')->all())->all();
 
         return view('turnos-especificos.form', ['modo' => 'asignar', 's' => null, 'especialidades' => $this->esp->todas(true), 'agentes' => $agentes, 'mapa' => $mapa]);

@@ -19,6 +19,7 @@ class PerfilController extends Controller
             'ROLE_POLICIA' => 'Usuario',
             'ROLE_SUPERVISOR' => 'Supervisor',
             'ROLE_ADMIN' => 'Administrador',
+            'ROLE_JEFE_POLICIA' => 'Jefe de policía',
             'ROLE_POLICIA_TUTOR' => 'Policía tutor',
         ];
         $roles = array_map(fn ($r) => $etiquetas[$r] ?? $r, array_diff($user->roles(), $ocultos));

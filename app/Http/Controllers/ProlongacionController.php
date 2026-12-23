@@ -45,12 +45,11 @@ class ProlongacionController extends Controller
             ->whereRaw("lower(coalesce(username,'')) <> 'admin'")->get()->sortBy(fn ($p) => str_pad((string) $p->numero_interno, 10, '0', STR_PAD_LEFT))->values();
     }
 
-    private function agentesAsignables(Policia $u)
+    private function agentesAsignables()
     {
         return Policia::query()
             ->where(fn ($w) => $w->whereNull('eliminado')->orWhere('eliminado', false))
             ->where(fn ($w) => $w->whereNull('activo')->orWhere('activo', true))
-            ->when(! $u->gestionaCuadrante(), fn ($w) => $w->where('depende_de_id', $u->id))
             ->whereRaw("lower(coalesce(username,'')) <> 'admin'")->get()
             ->sortBy(fn ($p) => str_pad((string) $p->numero_interno, 10, '0', STR_PAD_LEFT))->values();
     }
@@ -67,7 +66,7 @@ class ProlongacionController extends Controller
             return redirect()->route('prolongacion.index')->withErrors(['permiso' => 'No tienes permiso para asignar prolongaciones.']);
         }
 
-        return view('prolongacion.form', ['modo' => 'asignar', 's' => null, 'agentes' => $this->agentesAsignables($request->user()), 'hoy' => Fechas::hoy()]);
+        return view('prolongacion.form', ['modo' => 'asignar', 's' => null, 'agentes' => $this->agentesAsignables(), 'hoy' => Fechas::hoy()]);
     }
 
     /** Turnos de trabajo de un agente en una fecha. */

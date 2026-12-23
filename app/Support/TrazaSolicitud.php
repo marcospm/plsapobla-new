@@ -12,7 +12,7 @@ use App\Models\Policia;
 class TrazaSolicitud
 {
     /**
-     * @param  string  $aprobar  texto del paso de aprobación («El responsable aprueba y se aplica en el cuadrante»)
+     * @param  string  $aprobar  texto del paso de aprobación («El administrador o un responsable del cuadrante la aprueba»)
      * @return list<array{texto: string, estado: string, nota?: string}>
      */
     public static function pasos(object $s, string $aprobar): array

@@ -125,7 +125,7 @@
 
     @if ($puedeAsignar || $puedeEditar)
         <div class="card card-gestion"><div class="card-body">
-            <h2 style="font-size:1.05rem;margin:0 0 0.75rem;color:var(--gestion-oscuro)"><span class="etiqueta-gestion">Gestión</span> Administración y mandos</h2>
+            <h2 style="font-size:1.05rem;margin:0 0 0.75rem;color:var(--gestion-oscuro)"><span class="etiqueta-gestion">Gestión</span> Administración y responsables</h2>
             <div class="actions d-flex gap-2" style="flex-wrap:wrap;align-items:flex-start">
                 @if ($puedeAsignar && $t->activo)
                     @include('turnos-extra._urgencia')

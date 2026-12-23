@@ -122,7 +122,8 @@ class FlujosTest extends E2ETestCase
         $this->assertSame('pendiente_aprobacion', $ap->estado);
 
         $this->rechazado(4, "/ap/{$ap->id}/aprobar");
-        $this->ok(2, "/ap/{$ap->id}/aprobar");
+        $this->rechazado(2, "/ap/{$ap->id}/aprobar"); // el supervisor tampoco
+        $this->ok(1, "/ap/{$ap->id}/aprobar");
         $this->assertSame('aprobada', DB::table('app_solicitudes_ap')->where('id', $ap->id)->value('estado'));
         $this->assertSame(['ap:'.$t], $this->tiposDia(3, $f));
 
@@ -139,8 +140,8 @@ class FlujosTest extends E2ETestCase
         [$f2, $t2] = $this->diaTrabajo(4, $this->dia(8));
         $this->ok(4, '/ap', ['fecha' => $f2, 'turno' => $t2, 'motivo' => 'Médico']);
         $ap2 = $this->ultimo('app_solicitudes_ap');
-        $this->rechazado(2, "/ap/{$ap2->id}/rechazar", ['motivo' => '']);
-        $this->ok(2, "/ap/{$ap2->id}/rechazar", ['motivo' => 'Falta personal ese día']);
+        $this->rechazado(1, "/ap/{$ap2->id}/rechazar", ['motivo' => '']);
+        $this->ok(1, "/ap/{$ap2->id}/rechazar", ['motivo' => 'Falta personal ese día']);
         $this->assertSame('rechazada', DB::table('app_solicitudes_ap')->where('id', $ap2->id)->value('estado'));
         $this->assertSame(['trabajo:'.$t2], $this->tiposDia(4, $f2));
 
@@ -161,19 +162,19 @@ class FlujosTest extends E2ETestCase
         $this->ok(4, '/ap', ['fecha' => $f2, 'turno' => $t2, 'motivo' => 'Bandeja 2']);
         $ap2 = $this->ultimo('app_solicitudes_ap');
 
-        // El responsable las ve en la bandeja con sus botones; un compañero no.
-        $this->puedeVer(2, '/pendientes')->assertSee('AP por aprobar')->assertSee(route('pendientes.resolver', ['ap', $ap->id, 'aprobar']), false);
+        // Quien aprueba las ve en la bandeja con sus botones; un compañero no.
+        $this->puedeVer(1, '/pendientes')->assertSee('AP por aprobar')->assertSee(route('pendientes.resolver', ['ap', $ap->id, 'aprobar']), false);
         $this->puedeVer(4, '/pendientes')->assertDontSee(route('pendientes.resolver', ['ap', $ap->id, 'aprobar']), false);
         $this->rechazado(4, "/pendientes/ap/{$ap->id}/aprobar");
 
-        $this->ok(2, "/pendientes/ap/{$ap->id}/aprobar");
+        $this->ok(1, "/pendientes/ap/{$ap->id}/aprobar");
         $this->assertSame('aprobada', DB::table('app_solicitudes_ap')->where('id', $ap->id)->value('estado'));
         $this->assertSame(['ap:'.$t], $this->tiposDia(3, $f));
 
-        $this->rechazado(2, "/pendientes/ap/{$ap2->id}/rechazar", ['motivo' => '']);
-        $this->ok(2, "/pendientes/ap/{$ap2->id}/rechazar", ['motivo' => 'Falta personal']);
+        $this->rechazado(1, "/pendientes/ap/{$ap2->id}/rechazar", ['motivo' => '']);
+        $this->ok(1, "/pendientes/ap/{$ap2->id}/rechazar", ['motivo' => 'Falta personal']);
         $this->assertSame('rechazada', DB::table('app_solicitudes_ap')->where('id', $ap2->id)->value('estado'));
-        $this->puedeVer(2, '/pendientes')->assertDontSee(route('pendientes.resolver', ['ap', $ap->id, 'aprobar']), false);
+        $this->puedeVer(1, '/pendientes')->assertDontSee(route('pendientes.resolver', ['ap', $ap->id, 'aprobar']), false);
 
         // Se deja como estaba para el resto de pruebas.
         $this->ok(1, "/ap/{$ap->id}/cancelar", ['motivo' => 'Prueba de la bandeja']);
@@ -184,7 +185,7 @@ class FlujosTest extends E2ETestCase
         [$f, $t] = $this->diaCompensable(5, $this->dia(8));
         $this->ok(5, '/compensacion', ['fecha' => $f, 'turno' => $t, 'motivo' => 'Horas acumuladas']);
         $s = $this->ultimo('app_solicitudes_compensacion');
-        $this->ok(2, "/compensacion/{$s->id}/aprobar");
+        $this->ok(1, "/compensacion/{$s->id}/aprobar");
         $this->assertSame(['compensacion:'.$t], $this->tiposDia(5, $f));
         $this->ok(1, "/compensacion/{$s->id}/cancelar", ['motivo' => 'Error']);
         $this->assertSame(['trabajo:'.$t], $this->tiposDia(5, $f));
@@ -224,7 +225,7 @@ class FlujosTest extends E2ETestCase
             $this->rechazado(5, "/vacaciones/{$v2->id}/editar", ['fecha_inicio' => $this->dia(202), 'fecha_fin' => $this->dia(213)]);
             $this->ok(7, "/vacaciones/{$v2->id}/editar", ['fecha_inicio' => $this->dia(201), 'fecha_fin' => $this->dia(212)]);
             $this->ok(1, "/vacaciones/{$v2->id}/editar", ['fecha_inicio' => $this->dia(202), 'fecha_fin' => $this->dia(213)]);
-            $this->ok(2, "/vacaciones/{$v2->id}/rechazar", ['motivo' => 'Coincide con otro compañero']);
+            $this->ok(1, "/vacaciones/{$v2->id}/rechazar", ['motivo' => 'Coincide con otro compañero']);
         }
         foreach (['/vacaciones', "/vacaciones/{$v->id}", '/vacaciones/nueva'] as $url) {
             $this->como(6)->get($url)->assertOk();
@@ -237,7 +238,7 @@ class FlujosTest extends E2ETestCase
         $b = $this->ultimo('app_solicitudes_baja');
         $this->ok(7, "/bajas/{$b->id}/editar", ['fecha_inicio' => $this->dia(80), 'fecha_fin' => $this->dia(86), 'motivo' => 'Gripe fuerte']);
         if (DB::table('app_solicitudes_baja')->where('id', $b->id)->value('estado') !== 'aprobada') {
-            $this->ok(2, "/bajas/{$b->id}/aprobar");
+            $this->ok(1, "/bajas/{$b->id}/aprobar");
         }
         $this->assertSame('aprobada', DB::table('app_solicitudes_baja')->where('id', $b->id)->value('estado'));
         $this->como(1)->get('/cuadrante?mes='.$this->mes(82))->assertOk()->assertSee('B');
@@ -319,7 +320,7 @@ class FlujosTest extends E2ETestCase
 
         $fecha = $this->diaTrabajo(3, $this->dia(-20))[0];
         $this->assertStringContainsString('Fuera de plazo', $this->rechazado(3, '/turnos-especificos', ['fecha' => $fecha, 'especialidad_id' => $e->id, 'horas' => '3', 'minutos' => '30', 'motivo' => 'Vuelo en la feria']));
-        $this->ok(2, '/turnos-especificos/asignar', ['policia_id' => 3, 'fecha' => $fecha, 'especialidad_id' => $e->id, 'horas' => '3', 'minutos' => '30', 'motivo' => 'Vuelo en la feria', 'cuenta_para_prioridad' => 1]);
+        $this->ok(1, '/turnos-especificos/asignar', ['policia_id' => 3, 'fecha' => $fecha, 'especialidad_id' => $e->id, 'horas' => '3', 'minutos' => '30', 'motivo' => 'Vuelo en la feria', 'cuenta_para_prioridad' => 1]);
         $s = $this->ultimo('app_solicitudes_turno_especifico');
         if ($s->estado !== 'aprobada') {
             $this->rechazado(4, "/turnos-especificos/{$s->id}/aprobar");
@@ -361,7 +362,7 @@ class FlujosTest extends E2ETestCase
     {
         [$f, $t] = $this->diaTrabajo(4, $this->dia(-20));
         $this->assertStringContainsString('Fuera de plazo', $this->rechazado(4, '/prolongacion', ['fecha' => $f, 'turno' => $t, 'horas' => '1', 'minutos' => '30', 'motivo' => 'Accidente al final del turno']));
-        $this->ok(2, '/prolongacion/asignar', ['policia_id' => 4, 'fecha' => $f, 'turno' => $t, 'horas' => '1', 'minutos' => '30', 'motivo' => 'Accidente al final del turno', 'cuenta_para_prioridad' => 1]);
+        $this->ok(1, '/prolongacion/asignar', ['policia_id' => 4, 'fecha' => $f, 'turno' => $t, 'horas' => '1', 'minutos' => '30', 'motivo' => 'Accidente al final del turno', 'cuenta_para_prioridad' => 1]);
         $p = $this->ultimo('app_solicitudes_prolongacion');
         if ($p->estado !== 'aprobada') {
             $this->ok(1, "/prolongacion/{$p->id}/aprobar", ['cuenta_para_prioridad' => 1]);
@@ -681,7 +682,7 @@ class FlujosTest extends E2ETestCase
         $this->ok(4, '/bajas', ['fecha_inicio' => $fb, 'fecha_fin' => $fb, 'motivo' => 'Prueba']);
         $b = $this->ultimo('app_solicitudes_baja');
         if ($b->estado !== 'aprobada') {
-            $this->ok(2, "/bajas/{$b->id}/rechazar", ['motivo' => 'Falta justificante']);
+            $this->ok(1, "/bajas/{$b->id}/rechazar", ['motivo' => 'Falta justificante']);
         }
 
         // Policía tutor que tapa turnos y publica extras para cubrirlos.

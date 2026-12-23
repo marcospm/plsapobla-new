@@ -7,7 +7,7 @@
     $rango = $cfg['modo'] === 'rango';
     $ruta = $cfg['ruta'];
     // Quién la registró, aprobó, rechazó, canceló o retiró, y cuándo (como en los cambios de turno).
-    $pasos = \App\Support\TrazaSolicitud::pasos($s, 'El responsable aprueba y se aplica en el cuadrante');
+    $pasos = \App\Support\TrazaSolicitud::pasos($s, 'El administrador o un responsable del cuadrante la aprueba y se aplica en el cuadrante');
 @endphp
 
 @section('content')
@@ -46,7 +46,7 @@
         <x-pasos :pasos="$pasos" class="cambio-pasos" />
         @php $propia = (int) $s->solicitante_id === (int) auth()->id(); @endphp
         @if ($s->estado === 'pendiente_aprobacion' && !$puedeAprobar && $propia)
-            <p class="text-muted">Tu solicitud está pendiente de revisión por el responsable. Mientras tanto puedes editarla o retirarla.</p>
+            <p class="text-muted">Tu solicitud está pendiente de que la revise el administrador o un responsable del cuadrante. Mientras tanto puedes editarla o retirarla.</p>
         @endif
         @if ($aprobada && $propia && ! $puedeCancelar)
             <p class="text-muted" id="aviso-deshacer">Ya está aprobada y aplicada. Si necesitas deshacerla, pídeselo al administrador o a un responsable del cuadrante.</p>

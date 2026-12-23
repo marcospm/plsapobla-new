@@ -34,7 +34,7 @@ class PermisoController extends AusenciaController
             'flujoAprobacion' => true,
             // Se puede registrar después: si hoy no se ha podido ir, se pide mañana y queda en el cuadrante.
             'fechasPasadas' => true,
-            'creada' => 'Solicitud de permiso enviada. Queda pendiente hasta que la apruebe tu responsable.',
+            'creada' => 'Solicitud de permiso enviada. Queda pendiente hasta que la apruebe el administrador o un responsable del cuadrante.',
             'creadaAprobada' => 'Permiso registrado y aprobado.',
             'eligeAgente' => 'Si eliges a otro agente, el permiso queda aprobado y aplicado al guardarlo (el documento no es obligatorio) y se le avisa.',
             'aprobada' => 'Permiso aprobado y aplicado.', 'confirmarAprobar' => '¿Aprobar este permiso? Sus turnos de trabajo se marcan como permiso en el cuadrante.',
@@ -97,7 +97,7 @@ class PermisoController extends AusenciaController
         return redirect()->route('permisos.show', $id)->with('status', 'Solicitud actualizada. Sigue pendiente de aprobación.');
     }
 
-    /** Descarga el documento del permiso: quien puede ver la solicitud (el agente, su responsable y quien gestiona el cuadrante). */
+    /** Descarga el documento del permiso: quien puede ver la solicitud (el agente y quien gestiona el cuadrante). */
     public function documento(Request $request, int $id): StreamedResponse
     {
         $s = $this->permisos->find($id) ?? abort(404);

@@ -61,9 +61,10 @@ class Reglas
     }
 
     /**
-     * Quién puede crear / asignar turnos extra además de admin y responsables del cuadrante, y duración mínima de un rango.
+     * Quién puede crear / asignar turnos extra además de admin y responsables del cuadrante, duración mínima de un rango
+     * y días antes desde los que se avisa de un turno convocado sin asignar (0 = no avisar).
      *
-     * @return array{creadoresIds: list<int>, asignadoresIds: list<int>, minMinutosRango: int}
+     * @return array{creadoresIds: list<int>, asignadoresIds: list<int>, minMinutosRango: int, diasAvisoSinAsignar: int}
      */
     public function turnosExtra(): array
     {
@@ -74,6 +75,7 @@ class Reglas
             'creadoresIds' => $ids($r['creadoresIds'] ?? []),
             'asignadoresIds' => $ids($r['asignadoresIds'] ?? []),
             'minMinutosRango' => self::intEnRango($r['minMinutosRango'] ?? null, 0, 720) ?? 30,
+            'diasAvisoSinAsignar' => self::intEnRango($r['diasAvisoSinAsignar'] ?? null, 0, 60) ?? 10,
         ];
     }
 

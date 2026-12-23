@@ -150,6 +150,10 @@
 
     @include('partials.selector-mes')
 
+    @if ($soloConsulta)
+        <p class="alert alert-info no-print" id="mi-solo-consulta">No tienes cuadrante propio. <strong>Toca un día</strong> para ver quién trabaja.</p>
+    @endif
+
     @include('cuadrante._calendario', ['interactivo' => true])
 
     <div class="card mb-4 no-print" id="mi-dia" hidden>
@@ -217,7 +221,7 @@
         </li>
     </template>
 
-    @if (!$fila)
+    @if (! $fila && ! $soloConsulta)
         <p class="text-muted text-center">No tienes días asignados en este mes.</p>
     @endif
 
@@ -296,7 +300,7 @@
 (function () {
     var panel = document.getElementById('mi-dia');
     if (!panel) return;
-    var hoy = @json($hoy);
+    var hoy = @json($hoy), soloConsulta = @json($soloConsulta);
     var trabajan = @json((object) $trabajanPorDia);
     var turnos = [['dia', 'Día'], ['noche', 'Tarde'], ['extra', 'Extra (horas)']];
     function pintarTrabajan(dia) {
@@ -388,7 +392,7 @@
         document.querySelectorAll('.mi-cal-elegido').forEach(function (x) { x.classList.remove('mi-cal-elegido'); });
         td.classList.add('mi-cal-elegido');
         document.getElementById('mi-dia-titulo').textContent = td.getAttribute('data-dia');
-        document.getElementById('mi-dia-desc').textContent = td.getAttribute('data-desc');
+        document.getElementById('mi-dia-desc').textContent = soloConsulta ? '' : td.getAttribute('data-desc');
         panel.querySelectorAll('[data-url]').forEach(function (a) {
             a.href = a.getAttribute('data-url').replace(/FECHA/g, f).replace('MES', f.slice(0, 7)).replace('DIA', String(Number(f.slice(8, 10))));
             // Las peticiones (cambio, AP, vacaciones, compensación) solo en días futuros con turno.
@@ -397,8 +401,8 @@
         pintarTrabajan(Number(f.slice(8, 10)));
         pintarNotas(f);
         pintarGoogle(Number(f.slice(8, 10)));
-        document.getElementById('mi-dia-pasado').hidden = !pasado;
-        document.getElementById('mi-dia-sin-turno').hidden = pasado || conTurno;
+        document.getElementById('mi-dia-pasado').hidden = !pasado || soloConsulta;
+        document.getElementById('mi-dia-sin-turno').hidden = pasado || conTurno || soloConsulta;
         panel.hidden = false;
         panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }

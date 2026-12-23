@@ -4,15 +4,14 @@ namespace App\Support;
 
 use App\Models\Policia;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Quién recibe los avisos «pendiente de tu aprobación» de cada apartado, en la app y por Telegram.
- * El administrador lo elige en la pantalla de cada apartado entre quienes pueden aprobar por su rol.
+ * El administrador lo elige en la pantalla de cada apartado entre los administradores y los responsables del cuadrante.
  * Se guarda en meta.rules.destinatariosAvisos[apartado][app|telegram] = [ids]; sin guardar = todos.
  * No cambia quién puede aprobar: solo a quién se avisa. Con nadie marcado en un canal, por ese canal no se avisa.
- * Si hay marcados pero ninguno puede aprobar esa solicitud concreta (p. ej. solo la puede aprobar el responsable
- * directo y no está marcado), se avisa a todos los que pueden aprobarla, para que nunca se quede sin aviso.
+ * Si hay marcados pero ninguno puede aprobar esa solicitud concreta (p. ej. el único marcado es quien la pide),
+ * se avisa a todos los que pueden aprobarla, para que nunca se quede sin aviso.
  */
 class DestinatariosAvisos
 {
@@ -60,25 +59,19 @@ class DestinatariosAvisos
     }
 
     /**
-     * Quienes pueden aprobar por su rol o responsabilidad en ese apartado (activos):
-     * administradores, responsables del cuadrante, quien tiene agentes a su cargo y, en cambios de turno, los supervisores
-     * (el supervisor solo aprueba cambios de turno).
+     * Quienes pueden aprobar (activos), los mismos en todos los apartados: administradores y responsables del cuadrante.
      *
      * @return Collection<int, array{policia: Policia, motivo: string}>
      */
-    public static function candidatos(string $apartado): Collection
+    public static function candidatos(): Collection
     {
-        $conAgentes = DB::table('policias')->whereNotNull('depende_de_id')->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))
-            ->pluck('depende_de_id')->map(fn ($v) => (int) $v)->unique()->all();
         $ajustadores = app(Reglas::class)->ajustadoresCuadrante();
 
         return Policia::query()->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))->where(fn ($q) => $q->whereNull('activo')->orWhere('activo', true))->get()
-            ->map(function (Policia $p) use ($apartado, $conAgentes, $ajustadores) {
+            ->map(function (Policia $p) use ($ajustadores) {
                 $motivos = array_filter([
                     $p->isAdmin() ? 'Administrador' : null,
-                    $apartado === 'cambios' && $p->isSupervisor() ? 'Supervisor' : null,
                     in_array((int) $p->id, $ajustadores, true) ? 'Responsable del cuadrante' : null,
-                    in_array((int) $p->id, $conAgentes, true) ? 'Responsable del agente' : null,
                 ]);
 
                 return $motivos ? ['policia' => $p, 'motivo' => implode(' · ', $motivos)] : null;
@@ -111,7 +104,7 @@ class DestinatariosAvisos
         if (! isset(self::APARTADOS[$apartado])) {
             throw new ErrorNegocio('Apartado desconocido.');
         }
-        $posibles = self::candidatos($apartado)->map(fn ($c) => (int) $c['policia']->id)->all();
+        $posibles = self::candidatos()->map(fn ($c) => (int) $c['policia']->id)->all();
         $valores = [];
         foreach (array_keys(self::CANALES) as $canal) {
             $ids = array_values(array_intersect($posibles, array_map('intval', (array) ($porCanal[$canal] ?? []))));

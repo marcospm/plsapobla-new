@@ -9,9 +9,9 @@ use Illuminate\Support\Str;
 
 /**
  * Lo que más se usa a diario, a fondo: AP, cambios de turno, turnos extra y sus hojas de horas.
- * La aprobación la hace el responsable («depende de»), un administrador o un responsable del cuadrante
- * (estos dos también la suya, que queda pendiente al enviarla). El supervisor, por su rol, solo aprueba
- * cambios de turno. Quien no depende de nadie se aprueba al enviar.
+ * La aprobación la hace un administrador o un responsable del cuadrante (también la suya, que queda pendiente al
+ * enviarla). Ni el supervisor ni la persona de la que depende el agente aprueban. El administrador o responsable
+ * del cuadrante que no depende de nadie se aprueba al enviar.
  *
  * Plantilla, parecida a la real (id · usuario):
  *  1 · admin       cuenta de administración, sin responsable, sin grupo
@@ -91,7 +91,7 @@ class DiaADiaTest extends E2ETestCase
 
     // ------------------------------------------------------------------ AP
 
-    public function test_01_ap_lo_aprueba_su_responsable_y_se_aplica(): void
+    public function test_01_ap_lo_aprueba_quien_gestiona_y_se_aplica(): void
     {
         [$f, $t] = $this->diaApLibreDeAp(self::AGENTE, 5);
         $this->ok(self::AGENTE, '/ap', ['fecha' => $f, 'turno' => $t, 'motivo' => 'Asunto familiar']);
@@ -99,31 +99,34 @@ class DiaADiaTest extends E2ETestCase
         $this->assertSame('pendiente_aprobacion', $ap->estado);
         $this->assertSame(['trabajo:'.$t], $this->tiposDia(self::AGENTE, $f), 'Mientras está pendiente el día sigue siendo de trabajo');
 
-        // Se avisa a su responsable, y solo a él.
-        $this->assertTrue($this->tieneAviso(self::SUPERVISOR, 'solicita un AP'), 'Su responsable debía recibir el aviso');
-        foreach ([self::ADMIN, self::JEFE, self::JEFE_EQUIPO, self::AGENTE_ADMIN] as $otro) {
+        // Se avisa a los administradores; ni a la persona de la que depende ni a otro mando.
+        foreach ([self::ADMIN, self::JEFE, self::AGENTE_ADMIN] as $quien) {
+            $this->assertTrue($this->tieneAviso($quien, 'solicita un AP'), "Debía avisarse a {$quien}");
+        }
+        foreach ([self::SUPERVISOR, self::JEFE_EQUIPO] as $otro) {
             $this->assertFalse($this->tieneAviso($otro, 'solicita un AP'), "No debía avisarse a {$otro}");
+            $this->noPuedeVer($otro, "/ap/{$ap->id}");
         }
 
-        // El responsable ve el botón; quien la pide y un compañero no.
-        $this->puedeVer(self::SUPERVISOR, "/ap/{$ap->id}")->assertSee('Aprobar y aplicar');
+        // Quien aprueba ve el botón; quien la pide y un compañero no.
+        $this->puedeVer(self::JEFE, "/ap/{$ap->id}")->assertSee('Aprobar y aplicar');
         $this->puedeVer(self::AGENTE, "/ap/{$ap->id}")->assertDontSee('Aprobar y aplicar');
         $this->noPuedeVer(self::AGENTE_G2, "/ap/{$ap->id}");
 
         // Nadie que no toque puede aprobarla.
-        foreach ([self::AGENTE, self::AGENTE_G2, self::JEFE_EQUIPO, self::AGENTE_DE_JEFE_EQUIPO] as $quien) {
+        foreach ([self::AGENTE, self::AGENTE_G2, self::JEFE_EQUIPO, self::SUPERVISOR, self::AGENTE_DE_JEFE_EQUIPO] as $quien) {
             $this->rechazado($quien, "/ap/{$ap->id}/aprobar");
         }
         $this->assertSame('pendiente_aprobacion', $this->estado('app_solicitudes_ap', $ap->id));
 
-        $this->ok(self::SUPERVISOR, "/ap/{$ap->id}/aprobar");
+        $this->ok(self::JEFE, "/ap/{$ap->id}/aprobar");
         $this->assertSame('aprobada', $this->estado('app_solicitudes_ap', $ap->id));
         $this->assertSame(['ap:'.$t], $this->tiposDia(self::AGENTE, $f));
         $this->assertTrue($this->tieneAviso(self::AGENTE, 'ha sido aprobada'));
         $this->como(self::AGENTE)->get('/cuadrante?mes='.substr($f, 0, 7).'&mine=1')->assertOk()->assertSee('AP');
 
         // No se aprueba dos veces.
-        $this->rechazado(self::SUPERVISOR, "/ap/{$ap->id}/aprobar");
+        $this->rechazado(self::JEFE, "/ap/{$ap->id}/aprobar");
         $this->rechazado(self::ADMIN, "/ap/{$ap->id}/aprobar");
     }
 
@@ -133,18 +136,18 @@ class DiaADiaTest extends E2ETestCase
         $this->ok(self::AGENTE_ADMIN, '/ap', ['fecha' => $f, 'turno' => $t, 'motivo' => 'Gestiones']);
         $ap = $this->ultimo('app_solicitudes_ap');
         $this->assertSame('pendiente_aprobacion', $ap->estado, 'El AP propio del administrador queda pendiente al enviarlo');
-        $this->assertTrue($this->tieneAviso(self::SUPERVISOR, 'solicita un AP'));
+        $this->assertTrue($this->tieneAviso(self::JEFE, 'Nº 102 solicita un AP'));
         $this->puedeVer(self::AGENTE_ADMIN, "/ap/{$ap->id}")->assertSee('Aprobar y aplicar');
         $this->ok(self::AGENTE_ADMIN, "/ap/{$ap->id}/aprobar");
         $this->assertSame(['ap:'.$t], $this->tiposDia(self::AGENTE_ADMIN, $f));
 
-        // Un administrador que depende de un jefe de equipo sin rol: lo puede aprobar ese jefe de equipo.
+        // Un administrador que depende de un jefe de equipo sin rol: ese jefe de equipo no se lo aprueba; otro administrador, sí.
         [$f2, $t2] = $this->diaApLibreDeAp(self::AGENTE_ADMIN_DE_JEFE_EQUIPO, 5);
         $this->ok(self::AGENTE_ADMIN_DE_JEFE_EQUIPO, '/ap', ['fecha' => $f2, 'turno' => $t2, 'motivo' => 'Gestiones']);
         $ap2 = $this->ultimo('app_solicitudes_ap');
-        $this->assertTrue($this->tieneAviso(self::JEFE_EQUIPO, 'solicita un AP'), 'El jefe de equipo debía recibir el aviso');
-        $this->puedeVer(self::JEFE_EQUIPO, "/ap/{$ap2->id}")->assertSee('Aprobar y aplicar');
-        $this->ok(self::JEFE_EQUIPO, "/ap/{$ap2->id}/aprobar");
+        $this->assertFalse($this->tieneAviso(self::JEFE_EQUIPO, 'solicita un AP'));
+        $this->rechazado(self::JEFE_EQUIPO, "/ap/{$ap2->id}/aprobar");
+        $this->ok(self::ADMIN, "/ap/{$ap2->id}/aprobar");
         $this->assertSame('aprobada', $this->estado('app_solicitudes_ap', $ap2->id));
     }
 
@@ -170,12 +173,13 @@ class DiaADiaTest extends E2ETestCase
         [$f, $t] = $this->diaApLibreDeAp(self::AGENTE_DE_JEFE_EQUIPO, 5);
         $this->ok(self::AGENTE_DE_JEFE_EQUIPO, '/ap', ['fecha' => $f, 'turno' => $t, 'motivo' => 'Viaje corto']);
         $ap = $this->ultimo('app_solicitudes_ap');
-        $this->rechazado(self::JEFE_EQUIPO, "/ap/{$ap->id}/rechazar", ['motivo' => '  ']);
+        $this->rechazado(self::ADMIN, "/ap/{$ap->id}/rechazar", ['motivo' => '  ']);
+        $this->rechazado(self::JEFE_EQUIPO, "/ap/{$ap->id}/rechazar", ['motivo' => 'No es quien aprueba']);
         $this->rechazado(self::AGENTE_G2, "/ap/{$ap->id}/rechazar", ['motivo' => 'No']);
-        $this->ok(self::JEFE_EQUIPO, "/ap/{$ap->id}/rechazar", ['motivo' => 'Ese día hay evento']);
+        $this->ok(self::ADMIN, "/ap/{$ap->id}/rechazar", ['motivo' => 'Ese día hay evento']);
         $this->assertSame('rechazada', $this->estado('app_solicitudes_ap', $ap->id));
         $this->assertTrue($this->tieneAviso(self::AGENTE_DE_JEFE_EQUIPO, 'ha sido rechazada'));
-        $this->rechazado(self::JEFE_EQUIPO, "/ap/{$ap->id}/aprobar");
+        $this->rechazado(self::ADMIN, "/ap/{$ap->id}/aprobar");
         $this->assertSame(['trabajo:'.$t], $this->tiposDia(self::AGENTE_DE_JEFE_EQUIPO, $f));
 
         // Quien la pide puede retirarla mientras está pendiente; después no se aprueba.
@@ -184,12 +188,12 @@ class DiaADiaTest extends E2ETestCase
         $ap2 = $this->ultimo('app_solicitudes_ap');
         $this->ok(self::AGENTE_DE_JEFE_EQUIPO, "/ap/{$ap2->id}/cancelar", ['motivo' => 'Ya no hace falta']);
         $this->assertSame('cancelada', $this->estado('app_solicitudes_ap', $ap2->id));
-        $this->rechazado(self::JEFE_EQUIPO, "/ap/{$ap2->id}/aprobar");
+        $this->rechazado(self::ADMIN, "/ap/{$ap2->id}/aprobar");
 
         // Una vez aprobada, el agente ya no la cancela; el administrador sí, y el día vuelve a trabajo.
         $this->ok(self::AGENTE_DE_JEFE_EQUIPO, '/ap', ['fecha' => $f2, 'turno' => $t2, 'motivo' => 'Médico (otra vez)']);
         $ap3 = $this->ultimo('app_solicitudes_ap');
-        $this->ok(self::JEFE_EQUIPO, "/ap/{$ap3->id}/aprobar");
+        $this->ok(self::ADMIN, "/ap/{$ap3->id}/aprobar");
         $this->rechazado(self::AGENTE_DE_JEFE_EQUIPO, "/ap/{$ap3->id}/cancelar", ['motivo' => 'x']);
         $this->rechazado(self::JEFE_EQUIPO, "/ap/{$ap3->id}/cancelar", ['motivo' => 'x']);
         $this->ok(self::ADMIN, "/ap/{$ap3->id}/cancelar", ['motivo' => 'Error de fecha']);
@@ -207,9 +211,9 @@ class DiaADiaTest extends E2ETestCase
         // Grupo 2 trabaja con 4 agentes (5, 6, 7 y 9). Con mínimo 3, caben dos AP el mismo turno y la tercera no.
         [$f, $t] = $this->diaApLibreDeAp(self::AGENTE_G2, 10);
         $this->ok(self::AGENTE_G2, '/ap', ['fecha' => $f, 'turno' => $t, 'motivo' => 'Primera del día']);
-        $this->ok(self::SUPERVISOR, '/ap/'.$this->ultimo('app_solicitudes_ap')->id.'/aprobar');
+        $this->ok(self::ADMIN, '/ap/'.$this->ultimo('app_solicitudes_ap')->id.'/aprobar');
         $this->ok(self::AGENTE_DE_JEFE_EQUIPO, '/ap', ['fecha' => $f, 'turno' => $t, 'motivo' => 'Segunda del día']);
-        $this->ok(self::JEFE_EQUIPO, '/ap/'.$this->ultimo('app_solicitudes_ap')->id.'/aprobar');
+        $this->ok(self::ADMIN, '/ap/'.$this->ultimo('app_solicitudes_ap')->id.'/aprobar');
         $this->assertStringContainsString('Art. 20', $this->rechazado(self::JEFE_EQUIPO, '/ap', ['fecha' => $f, 'turno' => $t, 'motivo' => 'Tercera del día']));
 
         // Cupo de AP del año agotado.
@@ -252,7 +256,7 @@ class DiaADiaTest extends E2ETestCase
         return [$this->ultimo('app_solicitudes_cambio'), $fSol, $tSol, $fDest, $tDest];
     }
 
-    public function test_06_cambio_de_turno_lo_acepta_el_companero_y_lo_aprueba_el_responsable(): void
+    public function test_06_cambio_de_turno_lo_acepta_el_companero_y_lo_aprueba_quien_gestiona(): void
     {
         [$c, $fSol, $tSol, $fDest, $tDest] = $this->pedirCambio(self::AGENTE_DE_JEFE_EQUIPO, self::AGENTE, 20);
         $this->assertSame('pendiente_destinatario', $c->estado);
@@ -268,23 +272,26 @@ class DiaADiaTest extends E2ETestCase
         $this->ok(self::AGENTE, "/cambios/{$c->id}/aceptar");
         $this->assertSame('pendiente_aprobaciones', $this->estado('app_solicitudes_cambio', $c->id));
         $this->assertTrue($this->tieneAviso(self::AGENTE_DE_JEFE_EQUIPO, 'ha aceptado tu cambio'));
-        $this->assertTrue($this->tieneAviso(self::JEFE_EQUIPO, 'pendiente de tu aprobación'), 'El responsable de quien lo pide debía recibir el aviso en la app');
+        $this->assertTrue($this->tieneAviso(self::JEFE, 'pendiente de tu aprobación'), 'El administrador debía recibir el aviso en la app');
+        foreach ([self::JEFE_EQUIPO, self::SUPERVISOR] as $quien) {
+            $this->assertFalse($this->tieneAviso($quien, 'pendiente de tu aprobación'), "A {$quien} no se le pide que lo apruebe");
+        }
 
-        // Ni quien lo pide, ni el compañero, ni otro agente lo aprueban. El cuadrante no cambia aún.
-        foreach ([self::AGENTE_DE_JEFE_EQUIPO, self::AGENTE, self::AGENTE_G2] as $quien) {
+        // Ni quien lo pide, ni el compañero, ni otro agente, ni sus responsables lo aprueban. El cuadrante no cambia aún.
+        foreach ([self::AGENTE_DE_JEFE_EQUIPO, self::AGENTE, self::AGENTE_G2, self::JEFE_EQUIPO, self::SUPERVISOR] as $quien) {
             $this->rechazado($quien, "/cambios/{$c->id}/aprobar");
         }
         $this->assertSame(['trabajo:'.$tSol], $this->tiposDia(self::AGENTE_DE_JEFE_EQUIPO, $fSol));
 
-        $this->puedeVer(self::JEFE_EQUIPO, '/cambios')->assertSee((string) $c->id);
-        $this->ok(self::JEFE_EQUIPO, "/cambios/{$c->id}/aprobar");
+        $this->puedeVer(self::JEFE, '/cambios')->assertSee((string) $c->id);
+        $this->ok(self::JEFE, "/cambios/{$c->id}/aprobar");
         $this->assertSame('aprobada', $this->estado('app_solicitudes_cambio', $c->id));
         $this->assertContains('trabajo:'.$tSol, $this->tiposDia(self::AGENTE, $fSol), 'Quien acepta trabaja el día que cede el otro');
         $this->assertContains('trabajo:'.$tDest, $this->tiposDia(self::AGENTE_DE_JEFE_EQUIPO, $fDest), 'Quien pide trabaja el día que recibe');
         $this->assertNotContains('trabajo:'.$tSol, $this->tiposDia(self::AGENTE_DE_JEFE_EQUIPO, $fSol));
         $this->assertNotContains('trabajo:'.$tDest, $this->tiposDia(self::AGENTE, $fDest));
         $this->assertTrue($this->tieneAviso(self::AGENTE, 'aprobado y aplicado'));
-        $this->rechazado(self::JEFE_EQUIPO, "/cambios/{$c->id}/aprobar");
+        $this->rechazado(self::JEFE, "/cambios/{$c->id}/aprobar");
 
         // Ya aplicado: quien no es interesado ni administrador ni responsable del cuadrante no lo deshace.
         foreach ([self::AGENTE_G2, self::JEFE_EQUIPO] as $quien) {
@@ -312,10 +319,10 @@ class DiaADiaTest extends E2ETestCase
         $this->ok(self::AGENTE_G2, "/cambios/{$c1->id}/cancelar");
         $this->assertSame('cancelada', $this->estado('app_solicitudes_cambio', $c1->id));
 
-        // Aprobado del todo: ningún agente lo deshace, ni el supervisor que lo aprobó; se les dice a quién acudir.
+        // Aprobado del todo: ningún agente lo deshace, ni el supervisor; se les dice a quién acudir.
         [$c, $fSol, $tSol] = $this->pedirCambio(self::AGENTE_G2, self::AGENTE, 100);
         $this->ok(self::AGENTE, "/cambios/{$c->id}/aceptar");
-        $this->ok(self::SUPERVISOR, "/cambios/{$c->id}/aprobar");
+        $this->ok(self::ADMIN, "/cambios/{$c->id}/aprobar");
         foreach ([self::AGENTE, self::AGENTE_G2, self::SUPERVISOR] as $quien) {
             $this->rechazado($quien, "/cambios/{$c->id}/cancelar");
         }
@@ -341,7 +348,7 @@ class DiaADiaTest extends E2ETestCase
         // El administrador también, aunque ya haya llegado uno de los dos días.
         [$c3] = $this->pedirCambio(self::AGENTE_G2, self::AGENTE, 140);
         $this->ok(self::AGENTE, "/cambios/{$c3->id}/aceptar");
-        $this->ok(self::SUPERVISOR, "/cambios/{$c3->id}/aprobar");
+        $this->ok(self::ADMIN, "/cambios/{$c3->id}/aprobar");
         DB::table('app_solicitudes_cambio')->where('id', $c3->id)->update(['fecha_solicitante' => Fechas::hoy()]);
         $this->puedeVer(self::ADMIN, "/cambios/{$c3->id}")->assertSee('Deshacer cambio');
 
@@ -380,22 +387,22 @@ class DiaADiaTest extends E2ETestCase
 
     public function test_07_cambio_pedido_por_un_administrador_y_por_el_jefe(): void
     {
-        // Agente con rol de administrador: no se aprueba lo suyo; lo aprueba su responsable.
+        // Agente con rol de administrador: no se aprueba lo suyo; lo aprueba otro administrador.
         [$c] = $this->pedirCambio(self::AGENTE_ADMIN, self::AGENTE_G2, 30);
         $this->ok(self::AGENTE_G2, "/cambios/{$c->id}/aceptar");
         $this->rechazado(self::AGENTE_ADMIN, "/cambios/{$c->id}/aprobar");
         $this->assertSame('pendiente_aprobaciones', $this->estado('app_solicitudes_cambio', $c->id));
-        $this->ok(self::SUPERVISOR, "/cambios/{$c->id}/aprobar");
+        $this->ok(self::ADMIN, "/cambios/{$c->id}/aprobar");
         $this->assertSame('aprobada', $this->estado('app_solicitudes_cambio', $c->id));
 
-        // El jefe no depende de nadie: lo puede aprobar el responsable de quien lo recibe (aunque no sea el suyo).
+        // El jefe no depende de nadie: tampoco se lo aprueba él, ni el responsable de quien lo recibe; sí, otro administrador.
         [$c2, $fSol, $tSol, $fDest, $tDest] = $this->pedirCambio(self::JEFE, self::AGENTE_ADMIN_DE_JEFE_EQUIPO, 45);
         $this->ok(self::AGENTE_ADMIN_DE_JEFE_EQUIPO, "/cambios/{$c2->id}/aceptar");
         $this->assertSame('pendiente_aprobaciones', $this->estado('app_solicitudes_cambio', $c2->id));
-        $this->assertTrue($this->tieneAviso(self::JEFE_EQUIPO, 'pendiente de tu aprobación'), 'Avisado el responsable de quien lo recibe');
+        $this->rechazado(self::JEFE_EQUIPO, "/cambios/{$c2->id}/aprobar");
         $this->rechazado(self::JEFE, "/cambios/{$c2->id}/aprobar");
         $this->rechazado(self::AGENTE_ADMIN_DE_JEFE_EQUIPO, "/cambios/{$c2->id}/aprobar");
-        $this->ok(self::JEFE_EQUIPO, "/cambios/{$c2->id}/aprobar");
+        $this->ok(self::ADMIN, "/cambios/{$c2->id}/aprobar");
         $this->assertSame('aprobada', $this->estado('app_solicitudes_cambio', $c2->id));
         $this->assertContains('trabajo:'.$tDest, $this->tiposDia(self::JEFE, $fDest));
         $this->assertContains('trabajo:'.$tSol, $this->tiposDia(self::AGENTE_ADMIN_DE_JEFE_EQUIPO, $fSol));
@@ -451,10 +458,11 @@ class DiaADiaTest extends E2ETestCase
         $this->assertTrue($this->tieneAviso(self::AGENTE_G2, 'ha sido rechazado'));
         $this->rechazado(self::AGENTE, "/cambios/{$c->id}/aceptar");
 
-        // Aceptado pero el responsable lo rechaza: el cuadrante no se toca.
+        // Aceptado pero quien gestiona lo rechaza (el supervisor no puede): el cuadrante no se toca.
         [$c2, $fSol2, $tSol2] = $this->pedirCambio(self::AGENTE_G2, self::AGENTE, 75);
         $this->ok(self::AGENTE, "/cambios/{$c2->id}/aceptar");
-        $this->ok(self::SUPERVISOR, "/cambios/{$c2->id}/rechazar", ['motivo' => 'Faltaría gente']);
+        $this->rechazado(self::SUPERVISOR, "/cambios/{$c2->id}/rechazar", ['motivo' => 'Faltaría gente']);
+        $this->ok(self::ADMIN, "/cambios/{$c2->id}/rechazar", ['motivo' => 'Faltaría gente']);
         $this->assertSame('rechazada', $this->estado('app_solicitudes_cambio', $c2->id));
         $this->assertSame(['trabajo:'.$tSol2], $this->tiposDia(self::AGENTE_G2, $fSol2));
 
@@ -480,9 +488,9 @@ class DiaADiaTest extends E2ETestCase
         $this->guardarReglas(['cambiosTurno' => ['requiereAprobacionResponsable' => false]]);
         try {
             [$c, $fSol, $tSol, $fDest, $tDest] = $this->pedirCambio(self::AGENTE_DE_JEFE_EQUIPO, self::AGENTE, 90);
-            $this->puedeVer(self::AGENTE, "/cambios/{$c->id}")->assertSee('El compañero acepta y se aplica en el cuadrante')->assertDontSee('El responsable aprueba');
+            $this->puedeVer(self::AGENTE, "/cambios/{$c->id}")->assertSee('El compañero acepta y se aplica en el cuadrante')->assertDontSee('lo aprueba y se aplica en el cuadrante');
 
-            $pendientesJefe = fn () => DB::table('app_notificaciones')->where('user_id', self::JEFE_EQUIPO)->where('message', 'like', '%pendiente de tu aprobación%')->count();
+            $pendientesJefe = fn () => DB::table('app_notificaciones')->where('user_id', self::JEFE)->where('message', 'like', '%pendiente de tu aprobación%')->count();
             $antes = $pendientesJefe();
             $this->ok(self::AGENTE, "/cambios/{$c->id}/aceptar");
             $this->assertStringContainsString('aprobado y aplicado', $this->ultimoAviso);
@@ -569,7 +577,8 @@ class DiaADiaTest extends E2ETestCase
         $this->hoja(self::AGENTE_DE_JEFE_EQUIPO, 'local', $v->id, 'enviar', ['totalHores' => '13']);
         $this->assertSame('enviada', $this->estado('app_hojas_horas_extra', $h->id));
         $this->assertSame(1, DB::table('app_hojas_horas_extra')->where('policia_id', self::AGENTE_DE_JEFE_EQUIPO)->count(), 'Una sola hoja por asignación');
-        $this->ok(self::JEFE_EQUIPO, "/hojas-horas-extra/{$h->id}/procesar");
+        $this->rechazado(self::JEFE_EQUIPO, "/hojas-horas-extra/{$h->id}/procesar");
+        $this->ok(self::JEFE, "/hojas-horas-extra/{$h->id}/procesar");
         $this->assertSame('procesada', $this->estado('app_hojas_horas_extra', $h->id));
     }
 
@@ -684,15 +693,14 @@ class DiaADiaTest extends E2ETestCase
         // El motivo viene con lo que se cubre y de quién.
         $nums = DB::table('policias')->whereIn('id', [self::AGENTE_DE_JEFE_EQUIPO, self::AGENTE_G2])->orderBy('id')->pluck('numero_interno', 'id');
         $motivo = 'Cubrir policía tutor (Nº '.$nums[self::AGENTE_DE_JEFE_EQUIPO].', Nº '.$nums[self::AGENTE_G2].')';
-        $nums = collect([self::AGENTE_DE_JEFE_EQUIPO, self::AGENTE_G2])->map(fn ($id) => 'Nº '.$nums[$id]);
-        $this->assertStringContainsString('Cubrir policía tutor (', $this->cajaPocosAgentes(self::ADMIN));
+        // En la lista sale quién falta y por qué, como con las ausencias.
         foreach ($nums as $n) {
-            $this->assertStringContainsString($n, Str::of($this->cajaPocosAgentes(self::ADMIN))->after('Cubrir policía tutor (')->before(')'));
+            $this->assertStringContainsString("Nº {$n} · Policía tutor", Str::of($this->cajaPocosAgentes(self::ADMIN))->after($fila)->before('</small>'));
         }
         $this->puedeVer(self::ADMIN, "/turnos-extra?crearFecha={$f}&crearTurno=dia&crearPlazas=1&crearMotivo=".urlencode($motivo))
             ->assertSee('name="motivo" rows="2" required maxlength="500">'.e($motivo).'</textarea>', false);
         $this->assertSame('Cubrir dotación mínima (2 de 3 policías)', TurnoExtraService::motivoCobertura([], 2, 3), 'Si nadie falta, la dotación mínima');
-        $this->assertSame("Cubrir baja ({$nums[0]}) · Cubrir AP ({$nums[1]})", TurnoExtraService::motivoCobertura(
+        $this->assertSame('Cubrir baja (Nº '.$nums[self::AGENTE_DE_JEFE_EQUIPO].') · Cubrir AP (Nº '.$nums[self::AGENTE_G2].')', TurnoExtraService::motivoCobertura(
             [['policiaId' => self::AGENTE_G2, 'tipo' => 'ap'], ['policiaId' => self::AGENTE_DE_JEFE_EQUIPO, 'tipo' => 'baja']], 2, 3), 'Baja antes que AP');
         // Un agente sin permiso para crear turnos extra no ve el aviso.
         $this->puedeVer(self::AGENTE, '/turnos-extra')->assertDontSee('id="card-por-cubrir"', false);

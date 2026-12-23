@@ -15,9 +15,9 @@
             <p id="prolongacion-cuenta"><strong>Horas extra:</strong> {{ $s->cuenta_para_prioridad ? 'Cuenta para las horas extra' : 'No cuenta para las horas extra' }}</p>
         @endif
         @php $propia = (int) $s->solicitante_id === (int) auth()->id(); $ruta = 'prolongacion'; @endphp
-        <x-pasos :pasos="\App\Support\TrazaSolicitud::pasos($s, 'El responsable la aprueba')" class="cambio-pasos" />
+        <x-pasos :pasos="\App\Support\TrazaSolicitud::pasos($s, 'El administrador o un responsable del cuadrante la aprueba')" class="cambio-pasos" />
         @if ($s->estado === 'pendiente_aprobacion' && ! $puedeAprobar)
-            <p class="text-muted">Pendiente de que la apruebe tu responsable, un administrador o un responsable del cuadrante. Quien la apruebe decide si cuenta para las horas extra.</p>
+            <p class="text-muted">Pendiente de que la apruebe el administrador o un responsable del cuadrante. Quien la apruebe decide si cuenta para las horas extra.</p>
         @endif
         @if ($s->estado === 'aprobada' && $propia && ! $puedeCancelar)
             <p class="text-muted" id="aviso-deshacer">Ya está aprobada. Si necesitas deshacerla, pídeselo al administrador o a un responsable del cuadrante.</p>

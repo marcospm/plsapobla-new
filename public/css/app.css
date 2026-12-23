@@ -3279,6 +3279,14 @@ tr.extra-prioridad-primero > td {
 .tg-paso-nombre { font-size: 0.88rem; font-weight: 600; color: #4b5563; }
 .tg-paso-frase { font-size: 1.15rem; font-weight: 600; color: #111827; }
 .tg-paso-pie { color: #4b5563; font-size: 0.92rem; }
+.tg-paso-botones { display: flex; flex-direction: column; gap: 0.5rem; }
+.tg-paso-botones:empty { display: none; }
+.tg-paso-botones .btn { text-align: center; justify-content: center; }
+.te-desglose-filtros { margin-bottom: 0.9rem; }
+.te-desglose-lista { list-style: none; margin: 0 0 1rem; padding: 0; }
+.te-desglose-lista li { padding: 0.55rem 0; border-bottom: 1px solid #e5e7eb; }
+.te-desglose-turno { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.6rem; }
+.te-desglose-cuenta { color: #4b5563; font-size: 0.9rem; }
 .tg-paso-toca { border: 2px solid var(--gestion, #6d28d9); background: var(--gestion-fondo, #faf8ff); }
 .tg-paso-toca .tg-paso-num { background: var(--gestion, #6d28d9); color: #fff; }
 .tg-toca { display: inline-block; margin-left: 0.35rem; padding: 0.05rem 0.55rem; border-radius: 999px; background: var(--gestion, #6d28d9); color: #fff; font-size: 0.78rem; }
@@ -3330,7 +3338,8 @@ tr.extra-prioridad-primero > td {
 
 @media (max-width: 640px) {
     .tg-paso { grid-template-columns: 2.75rem 1fr; }
-    .tg-paso > .btn { grid-column: 1 / -1; width: 100%; text-align: center; }
+    .tg-paso > .tg-paso-botones { grid-column: 1 / -1; }
+    .tg-paso-botones .btn { width: 100%; }
     .tg-barra .btn { flex: 1; }
     .tg-agente > summary { grid-template-columns: 1.4rem 1fr 1rem; }
     .tg-agente > summary::after { grid-column: 3; }

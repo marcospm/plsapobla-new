@@ -5,8 +5,9 @@ namespace App\Support;
 use App\Models\Policia;
 
 /**
- * Responsable de un policía: el de «depende de» en la tabla de policías. Quien no depende de nadie
- * (p. ej. el jefe) no tiene a quién pedir aprobación: sus solicitudes se aprueban al enviarlas.
+ * Quién tiene que pedir aprobación. Todo lo aprueban el administrador y los responsables del cuadrante: «depende de»
+ * es solo un dato de la ficha y no da permisos. La única excepción es quien gestiona el cuadrante y no depende de
+ * nadie (p. ej. el jefe): sus solicitudes se aprueban al enviarlas.
  */
 class Responsable
 {
@@ -14,6 +15,10 @@ class Responsable
     {
         $p = $p instanceof Policia ? $p : ($p ? Policia::find($p) : null);
 
-        return $p !== null && $p->depende_de_id !== null && (int) $p->depende_de_id !== (int) $p->id;
+        if ($p === null) {
+            return false;
+        }
+
+        return ! $p->gestionaCuadrante() || ($p->depende_de_id !== null && (int) $p->depende_de_id !== (int) $p->id);
     }
 }
