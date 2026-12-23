@@ -57,6 +57,8 @@
     </ul>
 </div>
 
+@include('guias._agents-a-carrec')
+
 <h2 class="guia-part">Els estats</h2>
 <table class="guia-estados">
     <tr><td>Pendiente de aprobación</td><td>Falta que l'aprovi l'administrador o un responsable del quadrant.</td></tr>

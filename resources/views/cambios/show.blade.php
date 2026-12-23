@@ -3,14 +3,12 @@
 @section('title', 'Cambio de turno · Policía Local de Sa Pobla')
 
 @php
-    use App\Support\CuadranteMensual as CM;
     use App\Support\Fechas as F;
     [$etq, $cls] = \App\Services\CambioTurnoService::ESTADOS[$s->estado] ?? [$s->estado, 'badge-secondary'];
     $deshecha = $s->estado === 'cancelada' && (bool) ($s->deshecha ?? false);
     if ($deshecha) {
         [$etq, $cls] = ['Deshecho', 'badge-secondary'];
     }
-    $lbl = fn ($t) => $t === 'libre' ? 'Libre' : CM::labelTurno($t);
     $paso2 = (bool) $s->aceptada_destinatario_en;
     $paso3 = $s->estado === 'aprobada' || $deshecha;
     // Sin paso del responsable: así está configurado y la solicitud no se quedó esperándolo (aceptada sin aplicar) ni la aprobó nadie.
@@ -38,7 +36,9 @@
     } elseif ($s->estado === 'cancelada') {
         $pasos[] = ['texto' => 'Cancelado'.($cancelador ? ' por Nº '.$cancelador->numero_interno : '').': no se llegó a aplicar', 'estado' => 'error', 'nota' => $cuando($s->cancelada_en ?? null)];
     }
-    $festivo = fn (?string $f) => $f ? ' <span class="badge-dia-especial" title="'.e($f).'">★ '.e($f).'</span>' : '';
+    $frases = implode("\n\n", \App\Services\CambioTurnoService::frases($s, (string) $sol?->numero_interno, (string) $dest?->numero_interno));
+    $bajoMinimo = collect($queda['dotacion'])->filter(fn ($d) => $d['despues'] < $d['antes'] && $d['despues'] < $d['minimo'])
+        ->map(fn ($d) => 'Ojo: el '.F::conDia($d['fecha']).' quedarían '.$d['despues'].' de '.$d['minimo'].' policías.')->implode("\n");
     // Para las confirmaciones: el día que cae en festivo o evento.
     $avisoFestivos = collect([[$s->fecha_solicitante, $festivoSol], [$s->fecha_destinatario, $festivoDest]])
         ->filter(fn ($x) => $x[1])->unique(fn ($x) => substr((string) $x[0], 0, 10))
@@ -52,6 +52,8 @@
     @if ($puedeAceptar || $puedeAprobar)
         <x-aviso tipo="accion" titulo="Acción requerida" class="aviso-arriba">{{ $puedeAceptar ? 'Tu compañero te propone este intercambio.' : (in_array((int) auth()->id(), [(int) $s->solicitante_id, (int) $s->destinatario_id], true)
             ? 'Ya está aceptado como agente. Como responsable del cuadrante, falta tu aprobación como mando.' : 'El compañero ya ha aceptado; falta tu aprobación.') }}</x-aviso>
+    @elseif ($soloLee)
+        <x-aviso tipo="info" titulo="Pendiente de aprobación" class="aviso-arriba">El compañero ya ha aceptado; falta que lo apruebe el administrador o un responsable del cuadrante.</x-aviso>
     @endif
     @if ($festivoSol || $festivoDest)
         <x-aviso tipo="aviso" titulo="Cae en festivo o evento">
@@ -61,43 +63,10 @@
     @endif
     <div class="card"><div class="card-body">
         <p><strong>Estado:</strong> <x-estado :valor="$deshecha ? 'deshecha' : $s->estado" :etiqueta="$etq" /></p>
-        <div class="d-flex gap-2 flex-wrap" style="margin:1rem 0">
-            <div class="card" style="flex:1 1 16rem"><div class="card-body">
-                <h3 class="tarjeta-titulo">Nº {{ $sol?->numero_interno }} (solicitante)</h3>
-                <p class="m-0">Cede: <strong>{{ $lbl($s->turno_solicitante) }}</strong> · {{ F::conDia($s->fecha_solicitante) }}{!! $festivo($festivoSol) !!}</p>
-                <p class="m-0">Recibe: <strong>{{ $lbl($s->turno_destinatario) }}</strong> · {{ F::conDia($s->fecha_destinatario) }}{!! $festivo($festivoDest) !!}</p>
-            </div></div>
-            <div class="card" style="flex:1 1 16rem"><div class="card-body">
-                <h3 class="tarjeta-titulo">Nº {{ $dest?->numero_interno }} (compañero)</h3>
-                <p class="m-0">Cede: <strong>{{ $lbl($s->turno_destinatario) }}</strong> · {{ F::conDia($s->fecha_destinatario) }}{!! $festivo($festivoDest) !!}</p>
-                <p class="m-0">Recibe: <strong>{{ $lbl($s->turno_solicitante) }}</strong> · {{ F::conDia($s->fecha_solicitante) }}{!! $festivo($festivoSol) !!}</p>
-            </div></div>
-        </div>
+        @include('cambios._como-queda')
         @if (trim((string) $s->motivo) !== '')<p><strong>Motivo:</strong> {{ $s->motivo }}</p>@endif
         <x-pasos :pasos="$pasos" class="cambio-pasos" />
         @if ($s->motivo_rechazo)<p><strong>Motivo del rechazo:</strong> {{ $s->motivo_rechazo }}</p>@endif
-
-        @if (count($dotacion))
-            <div class="card mt-3" id="dotacion-cambio"><div class="card-body">
-                <h3 class="tarjeta-titulo">Dotación si se acepta</h3>
-                <table class="tabla-dotacion">
-                    <thead><tr><th>Día y turno</th><th>Sale → entra</th><th>Ahora</th><th>Si se acepta</th></tr></thead>
-                    <tbody>
-                    @foreach ($dotacion as $d)
-                        @php $tono = fn ($n) => 'dotacion-'.\App\Services\PanelInicioService::estado($n, $d['minimo']); @endphp
-                        <tr>
-                            <td>{{ F::conDia($d['fecha']) }} · {{ CM::labelTurno($d['turno']) }}@if ($d['festivo']) <span class="badge-dia-especial" title="{{ $d['festivo'] }}">★</span>@endif</td>
-                            <td>Nº {{ $d['sale'] }} → Nº {{ $d['entra'] }}</td>
-                            <td><span class="cifra-dotacion {{ $tono($d['antes']) }}">{{ $d['antes'] }}/{{ $d['minimo'] }}</span></td>
-                            <td><span class="cifra-dotacion {{ $tono($d['despues']) }}">{{ $d['despues'] }}/{{ $d['minimo'] }}</span>
-                                @if ($d['despues'] < $d['minimo'])<strong class="texto-error"> bajo mínimo</strong>@elseif ($d['despues'] === $d['antes'])<span class="text-muted"> sin cambios</span>@endif</td>
-                        </tr>
-                    @endforeach
-                    </tbody>
-                </table>
-                <p class="text-muted texto-peq mt-2 mb-0">Policías de servicio en cada turno frente al mínimo. No cuentan AP, vacaciones, baja, compensación ni policía tutor.</p>
-            </div></div>
-        @endif
 
         @php
             // Uno de los dos agentes actúa como agente; cualquier otro (responsable, admin…) gestiona.
@@ -105,7 +74,7 @@
         @endphp
         <x-gestion>
             @if ($puedeAprobar)
-                <form method="POST" action="{{ route('cambios.aprobar', $s->id) }}" data-confirmar="¿Aprobar el cambio? Se aplicará en el cuadrante.{{ $avisoFestivos }}" data-confirmar-boton="Aprobar">@csrf<button class="btn btn-primary" type="submit">Aprobar y aplicar</button></form>
+                <form method="POST" action="{{ route('cambios.aprobar', $s->id) }}" data-confirmar="¿Aprobar el cambio? Se aplicará en el cuadrante.{{ "\n\n".$frases.($bajoMinimo !== '' ? "\n\n".$bajoMinimo : '').$avisoFestivos }}" data-confirmar-boton="Aprobar">@csrf<button class="btn btn-primary" type="submit">Aprobar y aplicar</button></form>
             @endif
             @unless ($interesado)
                 @include('cambios._rechazar-cancelar')

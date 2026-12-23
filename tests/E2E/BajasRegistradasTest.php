@@ -78,7 +78,7 @@ class BajasRegistradasTest extends E2ETestCase
         $b = $this->ultimaBaja(7);
         $this->assertSame('pendiente_aprobacion', $b->estado);
         $this->assertSame($antes + 1, $this->avisos(1, 'Nueva solicitud de baja'), 'Quien aprueba debía recibir el aviso');
-        $this->assertSame(0, $this->avisos(2, 'Nueva solicitud de baja'), 'El supervisor, aunque el agente dependa de él, no');
+        $this->assertSame(1, $this->avisos(2, 'Pendiente de aprobación.'), 'La persona de la que depende, solo el informativo');
         $this->assertSame(0, $this->avisos(7, 'Se te ha registrado una baja'));
     }
 

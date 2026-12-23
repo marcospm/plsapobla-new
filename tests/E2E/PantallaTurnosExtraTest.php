@@ -132,4 +132,25 @@ class PantallaTurnosExtraTest extends E2ETestCase
         // El agente no lo tiene.
         $this->assertStringNotContainsString('Generar texto para WhatsApp', $this->puedeVer(3, '/turnos-extra?desde='.$fecha.'&hasta='.$fecha)->getContent());
     }
+
+    /** Los días del plazo se eligen con un botón o escribiéndolos, y la fecha que se envía está siempre a la vista. */
+    public function test_plazo_por_dias_con_la_fecha_a_la_vista(): void
+    {
+        $this->ok(1, '/turnos-extra', ['municipio' => 'Sa Pobla', 'modalidad' => 'turno12', 'fecha' => $this->dia(50), 'turno' => 'dia', 'plazas' => 1, 'motivo' => 'Refuerzo', 'inscripcion_hasta' => $this->plazo()]);
+        $html = $this->puedeVer(1, '/turnos-extra')->getContent();
+        $plazo = (string) str($html)->after('id="te-plazo"')->before('</form>');
+        foreach (['data-dias="3"', 'data-dias="7"', 'data-dias="10"', 'id="te-plazo-nuevo-dias"', 'name="nuevo_plazo"', 'Apuntarse hasta'] as $trozo) {
+            $this->assertStringContainsString($trozo, $plazo);
+        }
+        $this->assertMatchesRegularExpression('/<option value="turno"\s+selected/', $plazo, 'Al cambiar el plazo, los días son de antelación al turno');
+        $this->assertStringNotContainsString('hidden', (string) str($plazo)->after('data-te-elegir-plazo')->before('data-te-plazo-aviso'), 'La fecha no se esconde');
+
+        // La fecha que rellena la pantalla (5 días antes del turno) es la que se guarda.
+        $f = $this->dia(50);
+        $valor = (string) str($html)->after('name="plazo_turnos[]" value="')->before('"');
+        $hasta = date('Y-m-d', strtotime("{$f} -5 days"));
+        preg_match('/name="plazo_turnos\[\]" value="([^"]*'.$f.'[^"]*)"/', $html, $m);
+        $this->ok(1, '/turnos-extra/lote/plazo', ['plazo_turnos' => [$m[1] ?? $valor], 'nuevo_plazo' => $hasta.'T14:00']);
+        $this->assertSame($hasta, TurnoExtraService::diaDelPlazo(DB::table(TurnoExtraService::TABLA)->where('fecha', $f)->whereNull('policia_asignado_id')->min('inscripcion_hasta')));
+    }
 }

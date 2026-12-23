@@ -79,6 +79,7 @@ class RestablecerParaPruebasTest extends E2ETestCase
         DB::table('app_sugerencias')->insert(['autor_id' => 3, 'mensaje' => 'Sugerencia de prueba']);
         DB::table('app_notificaciones')->insert(['id' => 900001, 'user_id' => 3, 'message' => 'Aviso de prueba']);
         DB::table('app_notificaciones')->insert(['id' => 900002, 'user_id' => 4, 'message' => 'Otro aviso', 'read' => true]);
+        DB::table('app_solicitudes_leidas')->insert(['policia_id' => 3, 'tipo' => 'ap', 'solicitud_id' => 1, 'leido_en' => now()]);
         DB::table('app_avisos_turno')->insert(['fecha' => $this->dia(10), 'turno' => 'dia', 'tipo' => 'fin', 'destinatarios' => 2, 'enviado_en' => now()]);
         $mensaje = DB::table('app_mensajes_generales')->insertGetId(['titulo' => 'Mensaje de prueba', 'texto' => 'Hola', 'activo' => true, 'autor_id' => 1, 'created_at' => now(), 'updated_at' => now()]);
         DB::table('app_mensajes_generales_leidos')->insert(['mensaje_id' => $mensaje, 'policia_id' => 3, 'leido_en' => now()]);

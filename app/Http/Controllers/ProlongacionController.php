@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Policia;
+use App\Services\PendientesService;
 use App\Services\ProlongacionService;
 use App\Support\Ausencias;
 use App\Support\CuadranteMensual;
@@ -35,7 +36,7 @@ class ProlongacionController extends Controller
             ->when($q['texto'] !== '', fn ($w) => $w->where(fn ($w) => $w->where('p.numero_interno', 'like', '%'.$q['texto'].'%')->orWhere('s.motivo', 'like', '%'.$q['texto'].'%')))
             ->orderByDesc('s.id')->paginate(10)->withQueryString();
 
-        return view('prolongacion.index', ['lista' => $lista, 'q' => $q, 'agentesFiltro' => self::agentesFiltro(), 'puedeAsignar' => $this->pro->puedeAsignar($request->user())]);
+        return view('prolongacion.index', ['lista' => $lista, 'paraLeer' => collect(app(PendientesService::class)->deMisAgentesParaLeer($request->user()))->where('tipo', 'prolongacion'), 'q' => $q, 'agentesFiltro' => self::agentesFiltro(), 'puedeAsignar' => $this->pro->puedeAsignar($request->user())]);
     }
 
     /** Agentes activos para el filtro «Agente» (como listAgentesActivos). */
@@ -118,7 +119,7 @@ class ProlongacionController extends Controller
         return view('prolongacion.show', [
             's' => $s, 'agente' => Policia::find($s->solicitante_id), 'creador' => Policia::find($s->creado_por_id),
             'puedeAprobar' => $this->pro->puedeAprobar($s, $u), 'puedeCancelar' => $this->pro->puedeCancelar($s, $u),
-            'puedeEditar' => $this->pro->puedeEditar($s, $u),
+            'puedeEditar' => $this->pro->puedeEditar($s, $u), 'soloLee' => $u->soloLeeLasDe((int) $s->solicitante_id),
         ]);
     }
 

@@ -100,9 +100,11 @@ class QuienApruebaSolicitudesTest extends E2ETestCase
         $this->noPuedeVer(self::COMPANERO, "/compensacion/{$c->id}");
         $this->rechazado(self::COMPANERO, "/compensacion/{$c->id}/rechazar", ['motivo' => 'No']);
         $this->assertSame('pendiente_aprobacion', DB::table('app_solicitudes_compensacion')->where('id', $c->id)->value('estado'));
-        // Tampoco la persona de la que depende ni el supervisor: «depende de» no da permisos.
+        // La persona de la que depende la ve, pero «depende de» no da permiso para resolverla; otro supervisor ni la ve.
+        $this->puedeVer(self::JEFE, "/compensacion/{$c->id}")->assertDontSee('Aprobar y aplicar');
+        $this->noPuedeVer(self::SUPERVISOR, "/compensacion/{$c->id}");
         foreach ([self::JEFE, self::SUPERVISOR] as $quien) {
-            $this->noPuedeVer($quien, "/compensacion/{$c->id}");
+            $this->rechazado($quien, "/compensacion/{$c->id}/aprobar");
             $this->rechazado($quien, "/compensacion/{$c->id}/cancelar", ['motivo' => 'No']);
         }
         $this->puedeVer(self::ADMIN, "/compensacion/{$c->id}");

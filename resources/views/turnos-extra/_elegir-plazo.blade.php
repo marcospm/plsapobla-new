@@ -1,16 +1,32 @@
 {{--
-    Elegir el plazo para apuntarse: «3 días», «1 semana» u «Otra fecha». Los botones escriben la fecha en el campo, que es
-    lo que se envía. Parámetros: $campo (name), $idCampo, $valor.
+    Elegir el plazo para apuntarse: por días (los botones o el número que se escriba, desde hoy o antes del turno) o poniendo
+    la fecha. Los días rellenan la fecha del campo, que es lo que se envía. Parámetros: $campo (name), $idCampo, $valor,
+    $desde («hoy» o «turno»: cómo se cuentan los días al abrir).
 --}}
+@php $desde ??= 'hoy'; @endphp
 <div class="tg-plazo" data-te-elegir-plazo>
-    <div class="tg-botones" role="group" aria-label="Plazo para apuntarse">
-        <button type="button" class="btn btn-volver" data-dias="3" aria-pressed="false">3 días</button>
-        <button type="button" class="btn btn-volver" data-dias="7" aria-pressed="false">1 semana</button>
-        <button type="button" class="btn btn-volver" data-dias="otra" aria-pressed="{{ $valor ? 'true' : 'false' }}">Otra fecha</button>
+    <div class="tg-botones" role="group" aria-label="Días de plazo">
+        @foreach ([3 => '3 días', 7 => '1 semana', 10 => '10 días'] as $dias => $texto)
+            <button type="button" class="btn btn-volver" data-dias="{{ $dias }}" aria-pressed="false">{{ $texto }}</button>
+        @endforeach
     </div>
-    <div data-te-otra-fecha @if (! $valor) hidden @endif>
+    <div class="tg-plazo-dias">
+        <div>
+            <label class="form-label" for="{{ $idCampo }}-dias">O escribe los días</label>
+            <input class="form-control" type="number" inputmode="numeric" min="0" max="365" step="1" id="{{ $idCampo }}-dias" data-te-dias>
+        </div>
+        <div>
+            <label class="form-label" for="{{ $idCampo }}-desde">Contados</label>
+            <select class="form-control" id="{{ $idCampo }}-desde" data-te-desde>
+                <option value="turno" @selected($desde === 'turno')>antes del turno</option>
+                <option value="hoy" @selected($desde === 'hoy')>desde hoy</option>
+            </select>
+        </div>
+    </div>
+    <div>
         <label class="form-label" for="{{ $idCampo }}">Apuntarse hasta</label>
         <input class="form-control" type="datetime-local" id="{{ $idCampo }}" name="{{ $campo }}" value="{{ $valor }}">
+        <p class="form-help" data-te-plazo-texto aria-live="polite">Se rellena sola al elegir los días. También puedes cambiarla a mano.</p>
     </div>
     <p class="alert alert-warning" data-te-plazo-aviso role="alert" hidden></p>
 </div>

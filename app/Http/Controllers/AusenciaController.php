@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Policia;
 use App\Services\AusenciaService;
+use App\Services\PendientesService;
 use App\Services\TipoPermisoService;
 use App\Support\Ausencias;
 use App\Support\CuadranteMensual;
@@ -83,7 +84,7 @@ abstract class AusenciaController extends Controller
         $qBase = DB::table($svc::TABLA.' as s')
             ->leftJoin('policias as p', 'p.id', '=', 's.solicitante_id')
             ->select('s.*', 'p.numero_interno', 'p.nombre')
-            ->when(! $this->veTodas($user), fn ($w) => $w->where('s.solicitante_id', $user->id))
+            ->when(! $this->veTodas($user), fn ($w) => $w->whereIn('s.solicitante_id', [(int) $user->id, ...$user->idsACargo()]))
             ->when($q['estado'] !== 'all' && isset(Ausencias::ESTADOS[$q['estado']]), fn ($w) => $w->where('s.estado', $q['estado']))
             ->when($fecha($q['desde']), fn ($w) => $w->where($rango ? 's.fecha_fin' : 's.fecha', '>=', $q['desde']))
             ->when($fecha($q['hasta']), fn ($w) => $w->where($rango ? 's.fecha_inicio' : 's.fecha', '<=', $q['hasta']))
@@ -103,10 +104,16 @@ abstract class AusenciaController extends Controller
                 $qBase->whereNotIn('s.id', $pendientes->pluck('id'));
             }
         }
+        // El responsable de unos agentes ve arriba lo que han pedido, falta aprobar y no ha marcado como leído.
+        $sinLeer = collect(app(PendientesService::class)->deMisAgentesParaLeer($user))->where('tipo', $cfg['ruta'])->pluck('id');
+        $paraLeer = $sinLeer->isEmpty() ? collect() : (clone $qBase)->whereIn('s.id', $sinLeer)->get();
+        if ($paraLeer->isNotEmpty()) {
+            $qBase->whereNotIn('s.id', $paraLeer->pluck('id'));
+        }
         $lista = $qBase->paginate(10)->withQueryString();
 
         return view('ausencias.index', [
-            'lista' => $lista, 'pendientes' => $pendientes, 'q' => $q, 'cfg' => $cfg, 'resumen' => $this->resumen($user),
+            'lista' => $lista, 'pendientes' => $pendientes, 'paraLeer' => $paraLeer, 'conAgentes' => ! $this->veTodas($user) && $user->idsACargo() !== [], 'q' => $q, 'cfg' => $cfg, 'resumen' => $this->resumen($user),
             'tiposFiltro' => ! empty($cfg['permiso']) ? TipoPermisoService::nombres() : null,
         ]);
     }
@@ -262,6 +269,7 @@ abstract class AusenciaController extends Controller
             'cfg' => $cfg,
             'agente' => Policia::find($s->solicitante_id),
             'puedeAprobar' => $puedeAprobar,
+            'soloLee' => $user->soloLeeLasDe((int) $s->solicitante_id),
             'puedeCancelar' => $svc->puedeCancelar($s, $user),
             'puedeEditar' => $svc->puedeEditar($s, $user),
             'avisos' => $avisos,

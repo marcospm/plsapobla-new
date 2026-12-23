@@ -39,6 +39,22 @@ class PendientesController extends Controller
         return view('pendientes.index', ['grupos' => $grupos, 'total' => $porTipo->flatten(1)->count()]);
     }
 
+    /** «Marcar como leída»: deja de salirle en Inicio, solo a quien la marca. La solicitud sigue en su apartado. */
+    public function leida(Request $request, PendientesService $pendientes, string $tipo, int $id)
+    {
+        $pendientes->marcarLeidas($request->user(), null, $tipo, $id);
+
+        return back()->with('status', 'Marcada como leída. La sigues teniendo en su apartado.');
+    }
+
+    /** «Marcar todas como leídas» de uno de los dos bloques de Inicio. */
+    public function leidas(Request $request, PendientesService $pendientes, string $bloque)
+    {
+        $pendientes->marcarLeidas($request->user(), $bloque);
+
+        return back()->with('status', 'Marcadas como leídas. Las sigues teniendo en su apartado.');
+    }
+
     public function resolver(Request $request, string $tipo, int $id, string $accion)
     {
         $u = $request->user();

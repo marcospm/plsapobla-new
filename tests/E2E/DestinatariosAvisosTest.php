@@ -121,8 +121,8 @@ class DestinatariosAvisosTest extends E2ETestCase
         [$f, $t] = $this->diaTrabajo(3, $this->dia(6));
         $this->ok(3, '/ap', ['fecha' => $f, 'turno' => $t, 'motivo' => 'Prueba de avisos']);
         $ap = $this->ultimo('app_solicitudes_ap');
-        $avisados = DB::table('app_notificaciones')->where('hash', "/ap/{$ap->id}")->where('message', 'like', '%solicita un AP%')->pluck('user_id')->map(fn ($v) => (int) $v)->sort()->values()->all();
-        $this->assertSame([1, self::ADMIN2], $avisados, 'Los dos administradores reciben el aviso aunque no estén marcados; el supervisor no');
+        $avisados = DB::table('app_notificaciones')->where('hash', "/ap/{$ap->id}")->where('message', 'like', '%solicita un AP%')->where('message', 'not like', '%Pendiente de aprobación.')->pluck('user_id')->map(fn ($v) => (int) $v)->sort()->values()->all();
+        $this->assertSame([1, self::ADMIN2], $avisados, 'Los dos administradores reciben el aviso aunque no estén marcados; a su responsable solo le llega el informativo');
         $this->assertContains('9001', $this->chats(false));
         $this->assertNotContains('9002', $this->chats(false));
         $this->ok(3, "/ap/{$ap->id}/cancelar", ['motivo' => 'Fin de la prueba']);

@@ -10,14 +10,16 @@
 
         return e(\App\Support\Fechas::conDia($f)).($esp ? ' <span class="badge-dia-especial" title="'.e($esp).'">★ '.e($esp).'</span>' : '');
     };
-    $resumen = function ($s) use ($dia) {
+    $resumen = function ($s) use ($dia, $reglasDia) {
         $g = fn ($n, $grupo) => e($n ?: '—').($grupo !== null ? ' · G'.$grupo : '');
         if (($s->tipo ?? '') === 'cobertura') {
             return 'Nº '.$g($s->num_sol, $s->grupo_sol).' '.e(\App\Support\CuadranteMensual::labelTurno($s->turno_solicitante)).' ('.$dia($s->fecha_solicitante).')'
                 .' ← cubre Nº '.$g($s->num_dest, $s->grupo_dest).' <em>(cobertura)</em>';
         }
-        return 'Nº '.$g($s->num_sol, $s->grupo_sol).' '.e(\App\Support\CuadranteMensual::labelTurno($s->turno_solicitante)).' ('.$dia($s->fecha_solicitante).')'
-            .' ↔ Nº '.$g($s->num_dest, $s->grupo_dest).' '.e($s->turno_destinatario === 'libre' ? 'Libre' : \App\Support\CuadranteMensual::labelTurno($s->turno_destinatario)).' ('.$dia($s->fecha_destinatario).')';
+        $especiales = collect([$s->fecha_solicitante, $s->fecha_destinatario])->map(fn ($f) => $reglasDia->etiquetaDiaEspecial(substr((string) $f, 0, 10)))->filter()->unique();
+
+        return view('cambios._lados', ['lados' => \App\Services\CambioTurnoService::lados($s, ($s->num_sol ?: '—').($s->grupo_sol !== null ? ' · G'.$s->grupo_sol : ''), ($s->num_dest ?: '—').($s->grupo_dest !== null ? ' · G'.$s->grupo_dest : ''))])->render()
+            .$especiales->map(fn ($e) => '<span class="badge-dia-especial">★ '.e($e).'</span>')->implode(' ');
     };
     $deshecha = fn ($s) => $s->estado === 'cancelada' && ($s->deshecha ?? false);
 @endphp
@@ -41,6 +43,24 @@
                         <td data-label="Resumen">{!! $resumen($s) !!}</td>
                         <td data-label="Estado"><x-estado :valor="$deshecha($s) ? 'deshecha' : $s->estado" tipo="cambio" /></td>
                         <td data-label="" class="nowrap"><a href="{{ route('cambios.show', $s->id) }}" class="btn btn-sm btn-primary">Ver y responder</a></td>
+                    </tr>
+                @endforeach
+                </tbody>
+            </table>
+        </div></div>
+    @endif
+
+    @if ($paraLeer->count())
+        <div class="card mb-4" id="cambios-para-leer"><div class="card-body">
+            <h2 class="tarjeta-titulo">Pendientes de aprobación</h2>
+            <table class="table table-stack-mobile">
+                <thead><tr><th>Resumen</th><th>Estado</th><th></th></tr></thead>
+                <tbody>
+                @foreach ($paraLeer as $s)
+                    <tr>
+                        <td data-label="Resumen">{!! $resumen($s) !!}</td>
+                        <td data-label="Estado"><x-estado :valor="$s->estado" tipo="cambio" /></td>
+                        <td data-label="" class="nowrap"><a href="{{ route('cambios.show', $s->id) }}" class="btn btn-sm btn-primary">Ver</a>@include('partials.marcar-leida', ['tipo' => 'cambios', 'id' => $s->id])</td>
                     </tr>
                 @endforeach
                 </tbody>
@@ -92,7 +112,7 @@
                 </tbody>
             </table>
         @else
-            @if ($pendientes->count())<h2 class="tarjeta-titulo">Resto de solicitudes</h2>@endif
+            @if ($pendientes->count() || $paraLeer->count())<h2 class="tarjeta-titulo">Resto de solicitudes</h2>@endif
             <table class="table table-stack-mobile">
                 <thead><tr><th>Resumen</th><th>Estado</th><th></th></tr></thead>
                 <tbody>

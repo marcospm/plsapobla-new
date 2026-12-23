@@ -113,7 +113,8 @@ class RolesTest extends E2ETestCase
         $this->rechazado(self::AGENTE_DE_JEFE, "/ap/{$ap->id}/aprobar");
         foreach ([self::RASO, self::VESTUARIO, self::CREADOR_EXTRAS, self::ASIGNADOR_EXTRAS, self::JEFE_EQUIPO, self::SUPERVISOR] as $ajeno) {
             $this->rechazado($ajeno, "/ap/{$ap->id}/aprobar");
-            $this->noPuedeVer($ajeno, "/ap/{$ap->id}");
+            // Su responsable («depende de») lo ve, solo para leer; los demás, ni eso.
+            $ajeno === self::JEFE_EQUIPO ? $this->puedeVer($ajeno, "/ap/{$ap->id}")->assertSee('Es de un agente a tu cargo') : $this->noPuedeVer($ajeno, "/ap/{$ap->id}");
         }
         $this->assertSame('pendiente_aprobacion', DB::table('app_solicitudes_ap')->where('id', $ap->id)->value('estado'));
         $this->puedeVer(self::ADMIN, "/ap/{$ap->id}");

@@ -44,6 +44,8 @@
     <p>Quan l'aproven, rebeu un avís i a <strong>Mi cuadrante</strong> aquell dia surt amb <strong>DC</strong>.</p>
 </x-guia-paso>
 
+@include('guias._agents-a-carrec')
+
 <h2 class="guia-part">Els estats</h2>
 <table class="guia-estados">
     <tr><td>Pendiente de aprobación</td><td>Falta que l'aprovi l'administrador o un responsable del quadrant.</td></tr>

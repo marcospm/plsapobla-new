@@ -60,6 +60,7 @@ class CuadranteAdminService
         'app_informes_fin_de_semana' => 'informes de fin de semana',
         'app_sugerencias' => 'sugerencias',
         'app_notificaciones' => 'avisos',
+        PendientesService::LEIDAS => 'solicitudes marcadas como leídas',
         'app_avisos_turno' => 'avisos de turno enviados',
         'app_mensajes_generales_leidos' => 'lecturas de mensajes generales',
         'app_mensajes_generales' => 'mensajes generales',
@@ -86,7 +87,7 @@ class CuadranteAdminService
         'ordenes' => ['Órdenes de servicio (con sus PDF)', ['ordenes_servicio']],
         'informes' => ['Informes de fin de semana', ['app_informes_fin_de_semana']],
         'sugerencias' => ['Sugerencias', ['app_sugerencias']],
-        'avisos' => ['Avisos', ['app_notificaciones', 'app_avisos_turno']],
+        'avisos' => ['Avisos', ['app_notificaciones', PendientesService::LEIDAS, 'app_avisos_turno']],
         'ajustes' => ['Ajustes a mano del cuadrante', []],
     ];
 

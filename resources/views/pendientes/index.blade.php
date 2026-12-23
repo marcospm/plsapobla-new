@@ -21,7 +21,8 @@
             @foreach ($g['items'] as $p)
                 <div class="pend-fila" style="padding:0.6rem 0;border-top:1px solid #e5e7eb">
                     <div class="d-flex justify-content-between gap-2 flex-wrap items-center">
-                        <a href="{{ $p['url'] }}" class="enlace-plano"><strong>{{ $p['titulo'] }}</strong> <span class="text-muted">{{ $p['detalle'] }}</span>
+                        <a href="{{ $p['url'] }}" class="enlace-plano"><strong>{{ $p['titulo'] }}</strong> @if (empty($p['resumen']))<span class="text-muted">{{ $p['detalle'] }}</span>@endif
+                            @if (! empty($p['lados']))@include('cambios._lados', ['lados' => $p['lados']])@endif
                             @if (!empty($p['diaEspecial']))<span class="badge-dia-especial" title="Marcado en Configuraciones → Festivos y eventos">★ {{ $p['diaEspecial'] }}</span>@endif
                         </a>
                         <div class="d-flex gap-2 flex-wrap items-center">
@@ -37,7 +38,7 @@
                                     </details>
                                 @else
                                     <form method="POST" action="{{ route('pendientes.resolver', [$tipo, $p['id'], $accion]) }}">@csrf
-                                        <button class="btn btn-sm btn-primary" type="submit" data-confirmar="¿{{ $etiqueta[$accion] }}: {{ $p['titulo'] }} ({{ $p['detalle'] }})?{{ !empty($p['diaEspecial']) ? "\n\nAviso: ese día es ".\Illuminate\Support\Str::lcfirst($p['diaEspecial']).'.' : '' }}" data-confirmar-boton="{{ $etiqueta[$accion] }}">{{ $etiqueta[$accion] }}</button>
+                                        <button class="btn btn-sm btn-primary" type="submit" data-confirmar="{{ empty($p['resumen']) ? "¿{$etiqueta[$accion]}: {$p['titulo']} ({$p['detalle']})?" : "¿{$etiqueta[$accion]} este cambio de turno?\n\n".implode("\n\n", $p['resumen']) }}{{ !empty($p['diaEspecial']) ? "\n\nAviso: ese día es ".\Illuminate\Support\Str::lcfirst($p['diaEspecial']).'.' : '' }}" data-confirmar-boton="{{ $etiqueta[$accion] }}">{{ $etiqueta[$accion] }}</button>
                                     </form>
                                 @endif
                             @endforeach

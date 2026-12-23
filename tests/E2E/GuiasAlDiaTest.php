@@ -139,7 +139,7 @@ class GuiasAlDiaTest extends E2ETestCase
             '/cuadrantes/ajuste' => ['Ajustar días a mano', 'Permiso', 'Tipo de permiso'],
         ],
         'turnos-extra' => [
-            '/turnos-extra' => ['Gestión', 'Publicar turnos', 'Seleccionar todos los de', 'Continuar', '3 días', '1 semana', 'Otra fecha', 'Turnos abiertos', 'Cambiar plazo', 'Cerrar ya', 'Avisar de los turnos sin asignar desde estos días antes',
+            '/turnos-extra' => ['Gestión', 'Publicar turnos', 'Seleccionar todos los de', 'Continuar', '3 días', '1 semana', '10 días', 'O escribe los días', 'antes del turno', 'desde hoy', 'Apuntarse hasta', 'Turnos abiertos', 'Cambiar plazo', 'Cerrar ya', 'Avisar de los turnos sin asignar desde estos días antes',
                 'Apuntar agente', 'Ver ficha', 'Consultar turnos', 'Inscripción', 'En plazo', 'Plazo cerrado', 'Publicar un turno a mano', 'Cuadrar con las ausencias', 'policías faltan en turnos bajo mínimo', 'Ver por agente', 'Desglose'],
             '/turnos-extra?agente=6' => ['generados por sus ausencias', 'ausencias suyas por publicar', 'Todos los turnos convocados'],
         ],
@@ -164,6 +164,18 @@ class GuiasAlDiaTest extends E2ETestCase
                         "La guía «{$guia}» cita «{$texto}» en {$url} (como administrador), pero la app ya no lo enseña. Actualiza la guía y sus capturas.");
                 }
             }
+        }
+    }
+
+    public function test_lo_que_las_guias_explican_a_quien_tiene_agentes_a_cargo_sigue_en_la_app(): void
+    {
+        DB::table('policias')->where('id', self::AGENTE)->update(['depende_de_id' => 3]);
+        [$fecha] = $this->diaTrabajo(self::AGENTE, $this->dia(20));
+        $this->ok(self::AGENTE, '/bajas', ['fecha_inicio' => $fecha, 'fecha_fin' => $fecha, 'motivo' => 'Gripe fuerte']);
+        $this->puedeVer(3, '/inicio')->assertSee('Solicitudes de tus agentes pendientes de aprobación')->assertSee('Marcar como leída');
+        $this->puedeVer(3, '/bajas')->assertSee('Marcar como leída');
+        foreach (['ap', 'bajas', 'compensacion', 'vacaciones', 'permisos', 'prolongacion'] as $guia) {
+            $this->puedeVer(3, "/guias/{$guia}")->assertSee('Solicitudes de tus agentes pendientes de aprobación');
         }
     }
 

@@ -94,7 +94,9 @@
 <h2 class="guia-part">Part 3 · L'administrador o un responsable del quadrant l'aprova</h2>
 
 <x-guia-paso numero="9" titulo="El responsable del quadrant toca «Aprobar y aplicar»" img="c11-aprobar.png" alt="Botó Aprobar y aplicar">
-    <p>El pot aprovar <strong>qualsevol administrador o responsable del quadrant</strong>. Els supervisors també en reben un avís i poden veure en quin estat està, però <strong>només per llegir</strong>: no el poden aprovar ni rebutjar.</p>
+    <p>El pot aprovar <strong>qualsevol administrador o responsable del quadrant</strong>. Els supervisors en reben el mateix avís i el veuen igual, a <strong>Inicio</strong> i a <strong>Cambios de turno</strong>, però no el poden aprovar ni rebutjar. Amb <strong>Marcar como leída</strong> deixa de sortir-los a Inicio; el canvi continua a la llista.</p>
+    <p>Abans d'aprovar-lo, la pantalla ensenya <strong>com quedarà</strong>: què <strong>cedeix</strong> i què <strong>rep</strong> cada agent, el seu quadrant aquells dies (<strong>Ahora</strong> i <strong>Quedará</strong>), quants policies hi haurà a cada torn i si es compleixen les regles.</p>
+    <figure class="guia-captura guia-captura-movil"><img src="{{ \App\Support\Recurso::url('images/guias/c11b-resumen.png') }}" alt="Resum de com queda el canvi per a un agent" loading="lazy"></figure>
     <p>Toca <strong>Aprobar y aplicar</strong> i el canvi <strong>es posa tot sol al quadrant</strong> dels dos.</p>
 </x-guia-paso>
 

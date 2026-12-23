@@ -40,29 +40,55 @@
         return { actualizar: actualizar, casillas: casillas };
     }
 
-    /** «3 días», «1 semana» u «Otra fecha». Devuelve el valor elegido si vale para esos turnos; si no, dice por qué. */
+    /**
+     * Plazo por días (botones o el número escrito, desde hoy o antes del turno) o con la fecha puesta a mano. Los días rellenan
+     * la fecha. Devuelve el valor elegido si vale para esos turnos; si no, dice por qué.
+     */
     function elegirPlazo(caja, turnos, pasadoVale, alCambiar) {
-        var campo = caja.querySelector('input[type="datetime-local"]'), otra = caja.querySelector('[data-te-otra-fecha]'), aviso = caja.querySelector('[data-te-plazo-aviso]');
+        var campo = caja.querySelector('input[type="datetime-local"]'), aviso = caja.querySelector('[data-te-plazo-aviso]');
+        var dias = caja.querySelector('[data-te-dias]'), desde = caja.querySelector('[data-te-desde]'), explica = caja.querySelector('[data-te-plazo-texto]');
+        var ayuda = explica.textContent;
+        function primero() { return turnos().slice().sort(function (a, b) { return a.getAttribute('data-inicio') < b.getAttribute('data-inicio') ? -1 : 1; })[0]; }
+        function hayDias() { return dias.value !== '' && dias.checkValidity(); }
+        /** Pone en el campo la fecha que toca por los días elegidos; conserva la hora que hubiera (si no, las 14:00). */
+        function rellenar() {
+            lista(caja, '[data-dias]').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-dias') === dias.value ? 'true' : 'false'); });
+            if (!hayDias()) { return; }
+            var hora = campo.value ? campo.value.slice(11, 16).split(':') : ['14', '00'], t = desde.value === 'turno' ? primero() : null;
+            if (desde.value === 'turno' && !t) { return; }
+            var d = t ? new Date(t.getAttribute('data-inicio')) : new Date();
+            d.setDate(d.getDate() + (t ? -dias.value : +dias.value)); d.setHours(+hora[0], +hora[1], 0, 0);
+            campo.value = valorDe(d);
+        }
+        function explicar(v) {
+            if (!v) { return ayuda; }
+            var t = hayDias() && desde.value === 'turno' ? primero() : null, cuantos = n(+dias.value, 'día', 'días');
+            var detalle = !hayDias() ? '' : (t ? ', ' + (+dias.value === 0 ? 'el mismo día' : cuantos + ' antes') + (turnos().length > 1 ? ' del primer turno marcado (' + t.getAttribute('data-texto') + ')' : ' del turno') : (+dias.value === 0 ? ', hoy mismo' : ', dentro de ' + cuantos));
+            return 'Se podrán apuntar hasta el ' + cuando(v) + detalle + '.';
+        }
         function actualizar() {
             var v = campo.value, malos = v ? turnos().filter(function (c) { return c.getAttribute('data-inicio') < v; }) : [], texto = '';
             if (v && !pasadoVale && new Date(v) <= new Date()) { texto = 'Esa fecha ya ha pasado. Elige otra.'; }
             else if (malos.length) { texto = n(malos.length, 'turno empieza', 'turnos empiezan') + ' antes de que termine el plazo: ' + malos.map(function (c) { return c.getAttribute('data-texto'); }).join(', ') + '. Elige un plazo más corto.'; }
             aviso.textContent = texto; aviso.hidden = !texto;
+            explica.textContent = explicar(v);
             alCambiar(texto ? '' : v);
         }
-        lista(caja, '[data-dias]').forEach(function (b) {
-            b.addEventListener('click', function () {
-                lista(caja, '[data-dias]').forEach(function (o) { o.setAttribute('aria-pressed', o === b ? 'true' : 'false'); });
-                var dias = b.getAttribute('data-dias');
-                otra.hidden = dias !== 'otra';
-                if (dias === 'otra') { campo.focus(); } else { var d = new Date(); d.setDate(d.getDate() + (+dias)); d.setHours(14, 0, 0, 0); campo.value = valorDe(d); }
-                actualizar();
-            });
+        function porDias() { rellenar(); actualizar(); }
+        lista(caja, '[data-dias]').forEach(function (b) { b.addEventListener('click', function () { dias.value = b.getAttribute('data-dias'); porDias(); }); });
+        dias.addEventListener('input', porDias);
+        desde.addEventListener('change', porDias);
+        // Otra fecha a mano: los días ya no son los que mandan. Si solo cambia la hora, se conservan.
+        campo.addEventListener('input', function () {
+            var puesta = campo.value;
+            if (hayDias() && puesta) { rellenar(); if (campo.value.slice(0, 10) !== puesta.slice(0, 10)) { dias.value = ''; } campo.value = puesta; }
+            if (!puesta) { dias.value = ''; }
+            lista(caja, '[data-dias]').forEach(function (b) { b.setAttribute('aria-pressed', dias.value !== '' && b.getAttribute('data-dias') === dias.value ? 'true' : 'false'); });
+            actualizar();
         });
-        campo.addEventListener('input', actualizar);
-        return { actualizar: actualizar, campo: campo };
+        // Al volver con otros turnos marcados, los días se cuentan otra vez.
+        return { actualizar: porDias, campo: campo };
     }
-
     // ---- Paso 1: publicar
     (function () {
         var form = document.getElementById('te-lote');

@@ -201,10 +201,14 @@ class CapturasGuiasTest extends E2ETestCase
         $this->withSession(['status' => 'Solicitud de cambio enviada a tu compañero.']);
         $this->volcar('cambio-enviado', "/cambios/{$cambio}");
         $this->foto('c06-enviada', '.estado', 'main#app');
+        $this->volcar('cambio-inicio-companero', '/inicio', 5);
+        $this->foto('c07-inicio-companero', '.inicio-pendiente', '.inicio-pendientes');
+        $this->volcar('cambio-responder', "/cambios/{$cambio}", 5);
         $this->ok(5, "/cambios/{$cambio}/aceptar");
         $this->volcar('cambio-aceptado', "/cambios/{$cambio}");
         $this->foto('c10-aceptada', '.sin-marca', '.cambio-pasos');
         $this->volcar('cambio-aprobar', "/cambios/{$cambio}", 1);
+        $this->foto('c11b-resumen', '.sin-marca', '.cambio-agente');
         $this->foto('c11-aprobar', 'form[action$="/aprobar"] button', '.acciones-gestion');
         $this->ok(1, "/cambios/{$cambio}/aprobar");
         $this->volcar('cambio-aprobado', "/cambios/{$cambio}");

@@ -56,6 +56,8 @@
     <p class="mb-0">Un administrador o un responsable del quadrant pot registrar la vostra baixa directament. En aquest cas queda aprovada al moment i rebeu un avís. Si cal canviar-la quan ja està aprovada, ho fan ells.</p>
 </div>
 
+@include('guias._agents-a-carrec')
+
 <h2 class="guia-part">Els estats d'una baixa</h2>
 <table class="guia-estados">
     <tr><td>Pendiente de aprobación</td><td>L'heu enviada i falta que l'aprovi l'administrador o un responsable del quadrant. La podeu editar.</td></tr>

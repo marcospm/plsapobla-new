@@ -18,6 +18,7 @@ use App\Support\Reglas;
 use App\Support\Responsable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Cambios de turno (cambioTurnoService.js). Flujo: el agente propone un intercambio →
@@ -779,7 +780,13 @@ class CambioTurnoService
     private function supervisoresInformados(object $s): Collection
     {
         return Policia::query()->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))->where('activo', true)->get()
-            ->filter(fn (Policia $p) => $p->isSupervisor() && ! $this->esInteresado($s, $p) && ! $this->puedeAprobar($s, $p))->values();
+            ->filter(fn (Policia $p) => $this->soloLee($s, $p))->values();
+    }
+
+    /** Un supervisor ante un cambio pendiente de aprobación: lo ve como quien lo aprueba, pero solo para leer. */
+    public function soloLee(object $s, Policia $u): bool
+    {
+        return $s->estado === 'pendiente_aprobaciones' && $u->isSupervisor() && ! $this->esInteresado($s, $u) && ! $this->puedeAprobar($s, $u);
     }
 
     public function puedeRechazar(object $s, Policia $u): bool
@@ -860,11 +867,11 @@ class CambioTurnoService
         // A los supervisores, solo para que lo sepan: sin botones. Al abrirlo ven en qué estado está.
         $informativo = $this->textos->render('cambio.pendiente.supervisor', [
             'solicitante' => self::num($sol), 'cede_solicitante' => $this->diaLabel($s->fecha_solicitante, $s->turno_solicitante),
-            'companero' => self::num($dest), 'cede_companero' => $this->diaLabel($s->fecha_destinatario, $s->turno_destinatario),
+            'companero' => self::num($dest), 'cede_companero' => $this->diaLabel($s->fecha_destinatario, $s->turno_destinatario), 'motivo' => $s->motivo,
         ]);
         foreach ($this->supervisoresInformados($s) as $p) {
-            $this->avisos->campana((int) $p->id, 'info', 'Para tu información: cambio de turno pendiente de aprobación, Nº '.self::num($sol).' ↔ Nº '.self::num($dest)
-                .' ('.Fechas::corta($s->fecha_solicitante).' ↔ '.Fechas::corta($s->fecha_destinatario).'). Ábrelo para ver su estado.', "/cambios/{$id}", 'cambios');
+            $this->avisos->campana((int) $p->id, 'info', 'Cambio de turno pendiente de aprobación: Nº '.self::num($sol).' ↔ Nº '.self::num($dest)
+                .' ('.Fechas::corta($s->fecha_solicitante).' ↔ '.Fechas::corta($s->fecha_destinatario).').', "/cambios/{$id}", 'cambios');
             $this->avisos->telegram($p, $informativo, 'cambios');
         }
 
@@ -899,6 +906,13 @@ class CambioTurnoService
     /** Vuelve a comprobar las reglas con la fila ya bloqueada y escribe el intercambio en el cuadrante. */
     private function validarYAplicar(object $s, Policia $sol, Policia $dest): void
     {
+        $this->validarAplicacion($s, $sol, $dest);
+        $this->aplicar($s, $sol, $dest);
+    }
+
+    /** Las reglas que se miran al aprobar, sin escribir nada. */
+    private function validarAplicacion(object $s, Policia $sol, Policia $dest): void
+    {
         $fSol = substr($s->fecha_solicitante, 0, 10);
         $fDest = substr($s->fecha_destinatario, 0, 10);
         $this->assertSinAusencias($sol, $dest, $fSol, $fDest);
@@ -916,7 +930,6 @@ class CambioTurnoService
             throw new ErrorNegocio('El cuadrante ha cambiado desde que se pidió el cambio: los turnos ya no coinciden. Hay que pedirlo de nuevo.');
         }
         Jornada::assertTrasCambio($sol, $dest, $fSol, $s->turno_solicitante, $fDest, $s->turno_destinatario);
-        $this->aplicar($s, $sol, $dest);
     }
 
     /** Telegram a los dos agentes: el intercambio ya está en el cuadrante. */
@@ -1149,9 +1162,10 @@ class CambioTurnoService
      * Cómo queda la dotación de los turnos afectados si el cambio se aplica: en cada fecha y turno,
      * sale el que cede y entra el que lo recibe (si ese día no está de baja, de vacaciones ni de policía tutor).
      *
+     * @param  array<string, array<string, mixed>>  $vistas  meses ya leídos, por «AAAA-MM»
      * @return list<array{fecha: string, turno: string, antes: int, despues: int, minimo: int, sale: string, entra: string, festivo: ?string}>
      */
-    public function dotacionSiSeAcepta(object $s): array
+    public function dotacionSiSeAcepta(object $s, array $vistas = []): array
     {
         $sol = Policia::find($s->solicitante_id);
         $dest = Policia::find($s->destinatario_id);
@@ -1159,7 +1173,6 @@ class CambioTurnoService
             [substr((string) $s->fecha_solicitante, 0, 10), CuadranteMensual::normalizar($s->turno_solicitante), $sol, $dest],
             [substr((string) $s->fecha_destinatario, 0, 10), CuadranteMensual::normalizar($s->turno_destinatario), $dest, $sol],
         ];
-        $vistas = [];
         $salida = [];
         foreach ($movimientos as [$fecha, $turno, $sale, $entra]) {
             if (! in_array($turno, ['dia', 'noche'], true) || ! $sale || ! $entra) {
@@ -1184,6 +1197,117 @@ class CambioTurnoService
         }
 
         return $salida;
+    }
+
+    /**
+     * El cambio visto por cada agente: qué cede, qué recibe y, mientras está pendiente, cómo queda su cuadrante alrededor
+     * de esos días (2 antes y 2 después), con la dotación de los turnos y si hoy se podría aprobar.
+     *
+     * @return array{agentes: list<array{num: string, nombre: string, papel: string, cede: array{fecha: string, turno: string, festivo: ?string},
+     *     recibe: array{fecha: string, turno: string, festivo: ?string}, tramos: list<list<array{fecha: string, antes: array{codigo: string, clase: string}, despues: array{codigo: string, clase: string}, cambia: bool}>>}>,
+     *     dotacion: list<array<string, mixed>>, impedimento: ?string}
+     */
+    public function comoQueda(object $s): array
+    {
+        $sol = Policia::find($s->solicitante_id);
+        $dest = Policia::find($s->destinatario_id);
+        $pendiente = in_array($s->estado, ['pendiente_destinatario', 'pendiente_aprobaciones'], true);
+        $lado = fn ($fecha, $turno): array => ['fecha' => substr((string) $fecha, 0, 10), 'turno' => (string) $turno,
+            'festivo' => $this->reglas->etiquetaDiaEspecial(substr((string) $fecha, 0, 10))];
+        $deSol = $lado($s->fecha_solicitante, $s->turno_solicitante);
+        $deDest = $lado($s->fecha_destinatario, $s->turno_destinatario);
+        $tramos = $pendiente && $deSol['fecha'] !== '' && $deDest['fecha'] !== '' ? self::tramosDe($deSol['fecha'], $deDest['fecha']) : [];
+        $vistas = [];
+        foreach (array_unique(array_map(fn (string $f) => substr($f, 0, 7), array_merge([], ...$tramos))) as $ym) {
+            $vistas[$ym] = app(CuadranteRepository::class)->vistaMensual((int) substr($ym, 0, 4), (int) substr($ym, 5, 2), Fechas::hoy());
+        }
+        $agentes = [];
+        foreach ([[$sol, 'quien lo pide', $deSol, $deDest], [$dest, 'compañero', $deDest, $deSol]] as [$p, $papel, $cede, $recibe]) {
+            $agentes[] = ['num' => self::num($p), 'nombre' => (string) ($p?->nombre ?? ''), 'papel' => $papel, 'cede' => $cede, 'recibe' => $recibe,
+                'tramos' => array_map(fn (array $fechas) => self::celdasDelTramo($vistas, (int) $p?->id, $fechas, $cede, $recibe), $tramos)];
+        }
+        $impedimento = null;
+        if ($s->estado === 'pendiente_aprobaciones' && $sol && $dest) {
+            try {
+                $this->validarAplicacion($s, $sol, $dest);
+            } catch (ErrorNegocio $e) {
+                $impedimento = $e->getMessage();
+            }
+        }
+
+        return ['agentes' => $agentes, 'dotacion' => $pendiente ? $this->dotacionSiSeAcepta($s, $vistas) : [], 'impedimento' => $impedimento];
+    }
+
+    /**
+     * Los días que se enseñan: dos antes y dos después de cada fecha, en un solo tramo si las dos caen cerca.
+     *
+     * @return list<list<string>>
+     */
+    private static function tramosDe(string $f1, string $f2): array
+    {
+        [$ini, $fin] = $f1 <= $f2 ? [$f1, $f2] : [$f2, $f1];
+        $dias = function (string $desde, string $hasta): array {
+            $out = [];
+            $ultimo = (new \DateTimeImmutable($hasta))->modify('+2 days');
+            for ($d = (new \DateTimeImmutable($desde))->modify('-2 days'); $d <= $ultimo; $d = $d->modify('+1 day')) {
+                $out[] = $d->format('Y-m-d');
+            }
+
+            return $out;
+        };
+
+        return (new \DateTimeImmutable($ini))->diff(new \DateTimeImmutable($fin))->days <= 4 ? [$dias($ini, $fin)] : [$dias($ini, $ini), $dias($fin, $fin)];
+    }
+
+    /**
+     * Ese agente en esos días, ahora y con el cambio aplicado: el día que cede queda libre y el que recibe pasa a trabajarse.
+     *
+     * @param  array<string, array<string, mixed>>  $vistas
+     * @param  list<string>  $fechas
+     * @param  array{fecha: string, turno: string, festivo: ?string}  $cede
+     * @param  array{fecha: string, turno: string, festivo: ?string}  $recibe
+     * @return list<array{fecha: string, antes: array{codigo: string, clase: string}, despues: array{codigo: string, clase: string}, cambia: bool}>
+     */
+    private static function celdasDelTramo(array $vistas, int $pid, array $fechas, array $cede, array $recibe): array
+    {
+        $turno = CuadranteMensual::normalizar($recibe['turno']);
+        $nuevo = [$cede['fecha'] => ['codigo' => 'L', 'clase' => 'celda-libre']];
+        $nuevo[$recibe['fecha']] = ['codigo' => CuadranteMensual::codigo($turno), 'clase' => 'celda-'.$turno];
+        $filas = array_map(fn (array $v) => collect($v['filas'])->firstWhere('policiaId', $pid), $vistas);
+
+        return array_map(function (string $f) use ($filas, $nuevo): array {
+            $c = $filas[substr($f, 0, 7)]['celdas'][(int) substr($f, 8, 2)] ?? null;
+            $antes = ['codigo' => (string) ($c['codigo'] ?? '—'), 'clase' => (string) ($c['clase'] ?? 'celda-vacia')];
+
+            return ['fecha' => $f, 'antes' => $antes, 'despues' => $nuevo[$f] ?? $antes, 'cambia' => isset($nuevo[$f])];
+        }, $fechas);
+    }
+
+    /**
+     * El cambio en dos bloques de texto, uno por agente, para las confirmaciones.
+     *
+     * @return array{string, string}
+     */
+    public static function frases(object $s, string $numSol, string $numDest): array
+    {
+        $dia = fn ($f, $t): string => Fechas::conDia(substr((string) $f, 0, 10)).' ('.($t === 'libre' ? 'libre' : Str::before(CuadranteMensual::labelTurno($t), ' (')).')';
+        $deSol = $dia($s->fecha_solicitante, $s->turno_solicitante);
+        $deDest = $dia($s->fecha_destinatario, $s->turno_destinatario);
+
+        return ["Nº {$numSol}\nCede: {$deSol}\nRecibe: {$deDest}", "Nº {$numDest}\nCede: {$deDest}\nRecibe: {$deSol}"];
+    }
+
+    /**
+     * Lo mismo en datos, para enseñarlo en Inicio, la bandeja y la lista (cambios/_lados).
+     *
+     * @return list<array{num: string, cede: array{fecha: string, turno: string}, recibe: array{fecha: string, turno: string}}>
+     */
+    public static function lados(object $s, string $numSol, string $numDest): array
+    {
+        $deSol = ['fecha' => substr((string) $s->fecha_solicitante, 0, 10), 'turno' => (string) $s->turno_solicitante];
+        $deDest = ['fecha' => substr((string) $s->fecha_destinatario, 0, 10), 'turno' => (string) $s->turno_destinatario];
+
+        return [['num' => $numSol, 'cede' => $deSol, 'recibe' => $deDest], ['num' => $numDest, 'cede' => $deDest, 'recibe' => $deSol]];
     }
 
     /** No está de baja, de vacaciones ni de permiso aprobados, ni de policía tutor esa fecha. */

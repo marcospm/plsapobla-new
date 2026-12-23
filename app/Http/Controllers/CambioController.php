@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Policia;
 use App\Services\CambioTurnoService;
+use App\Services\PendientesService;
 use App\Support\Ausencias;
 use App\Support\Deshacer;
 use App\Support\ErrorNegocio;
@@ -53,9 +54,12 @@ class CambioController extends Controller
         // Arriba, lo que espera una acción tuya (aceptar como compañero o aprobar como administrador o responsable del cuadrante).
         $pendientesMios = (clone $query)->whereIn('s.estado', ['pendiente_destinatario', 'pendiente_aprobaciones'])->orderByDesc('s.id')->get()
             ->filter(fn ($s) => $this->cambios->puedeAceptar($s, $u) || $this->cambios->puedeAprobar($s, $u))->values();
-        $lista = $query->whereNotIn('s.id', $pendientesMios->pluck('id'))->orderByDesc('s.id')->paginate(10)->withQueryString();
+        // Al supervisor, arriba también los que esperan aprobación y no ha marcado como leídos.
+        $sinLeer = array_column(app(PendientesService::class)->cambiosParaLeer($u), 'id');
+        $paraLeer = $sinLeer ? (clone $query)->whereIn('s.id', $sinLeer)->orderByDesc('s.id')->get() : collect();
+        $lista = $query->whereNotIn('s.id', $pendientesMios->concat($paraLeer)->pluck('id'))->orderByDesc('s.id')->paginate(10)->withQueryString();
 
-        return view('cambios.index', ['lista' => $lista, 'pendientes' => $pendientesMios, 'q' => $q, 'historial' => false, 'agentes' => [],
+        return view('cambios.index', ['lista' => $lista, 'pendientes' => $pendientesMios, 'paraLeer' => $paraLeer, 'q' => $q, 'historial' => false, 'agentes' => [],
             'puedeManual' => CambioTurnoService::puedeCambiarAMano($u)]);
     }
 
@@ -67,7 +71,7 @@ class CambioController extends Controller
             ->sortBy(fn ($p) => str_pad((string) $p->numero_interno, 10, '0', STR_PAD_LEFT))->values();
 
         return view('cambios.index', ['lista' => $query->orderByDesc('s.id')->paginate(10)->withQueryString(),
-            'pendientes' => collect(), 'q' => $q, 'historial' => true, 'agentes' => $agentes, 'total' => DB::table(CambioTurnoService::TABLA)->count()]);
+            'pendientes' => collect(), 'paraLeer' => collect(), 'q' => $q, 'historial' => true, 'agentes' => $agentes, 'total' => DB::table(CambioTurnoService::TABLA)->count()]);
     }
 
     public function create(Request $request)
@@ -170,15 +174,14 @@ class CambioController extends Controller
     {
         $d = $this->datosManual($request);
         try {
-            [$sol, $dest] = $this->cambios->comprobarManual($request->user(), (int) $d['solicitante_id'], (int) $d['destinatario_id'],
+            $this->cambios->comprobarManual($request->user(), (int) $d['solicitante_id'], (int) $d['destinatario_id'],
                 $d['fecha_solicitante'], $d['turno_solicitante'], $d['fecha_destinatario'], $d['turno_destinatario']);
         } catch (ErrorNegocio $e) {
             return redirect()->route('cambios.manual')->withInput()->withErrors(['cambio' => $e->getMessage()]);
         }
-        $reglas = app(Reglas::class);
 
-        return view('cambios.confirmar-manual', ['d' => $d, 'sol' => $sol, 'dest' => $dest,
-            'festivoSol' => $reglas->etiquetaDiaEspecial($d['fecha_solicitante']), 'festivoDest' => $reglas->etiquetaDiaEspecial($d['fecha_destinatario'])]);
+        return view('cambios.confirmar-manual', ['d' => $d,
+            'queda' => $this->cambios->comoQueda((object) (['id' => 0, 'estado' => 'pendiente_aprobaciones'] + $d))]);
     }
 
     /** Confirmado: se vuelve a comprobar todo y queda aprobado y aplicado en el cuadrante. */
@@ -219,8 +222,9 @@ class CambioController extends Controller
 
         return view('cambios.show', [
             's' => $s, 'sol' => Policia::find($s->solicitante_id), 'dest' => Policia::find($s->destinatario_id),
-            // Quien aprueba (o gestiona sin ser parte del cambio) ve cómo quedará la dotación si se acepta.
-            'dotacion' => $pendiente && ($this->cambios->puedeAprobar($s, $u) || ! $interesado) ? $this->cambios->dotacionSiSeAcepta($s) : [],
+            'queda' => $this->cambios->comoQueda($s),
+            // Quien aprueba (o lo mira sin ser parte del cambio) ve también cómo quedará la dotación y si cumple las reglas.
+            'veDotacion' => $pendiente && ($this->cambios->puedeAprobar($s, $u) || ! $interesado), 'soloLee' => $this->cambios->soloLee($s, $u),
             'festivoSol' => $reglas->etiquetaDiaEspecial(substr((string) $s->fecha_solicitante, 0, 10)),
             'festivoDest' => $reglas->etiquetaDiaEspecial(substr((string) $s->fecha_destinatario, 0, 10)),            'aprobador' => $s->aprobacion_supervisor_solicitante_por_id ? Policia::find($s->aprobacion_supervisor_solicitante_por_id) : null,
             'rechazador' => $s->rechazada_por_id ? Policia::find($s->rechazada_por_id) : null,

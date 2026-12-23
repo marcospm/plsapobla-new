@@ -66,6 +66,8 @@
     <p>A <strong>Mi cuadrante</strong> aquell dia ja surt com a <strong>AP</strong>.</p>
 </x-guia-paso>
 
+@include('guias._agents-a-carrec')
+
 <h2 class="guia-part">Els estats d'un AP</h2>
 <table class="guia-estados">
     <tr><td>Pendiente de aprobación</td><td>L'heu enviat i falta que l'aprovi l'administrador o un responsable del quadrant.</td></tr>

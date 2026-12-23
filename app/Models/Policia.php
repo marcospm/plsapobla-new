@@ -115,6 +115,24 @@ class Policia extends Authenticatable
         return in_array((int) $this->id, app(Reglas::class)->ajustadoresCuadrante(), true);
     }
 
+    /**
+     * Agentes de los que es responsable («Depende de» en su ficha). De ellos ve, solo para leer, los AP, bajas, compensación,
+     * vacaciones, permisos y prolongaciones. No da permiso para aprobar nada.
+     *
+     * @return list<int>
+     */
+    public function idsACargo(): array
+    {
+        return once(fn () => self::query()->where('depende_de_id', $this->id)->where('id', '!=', $this->id)
+            ->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))->pluck('id')->map(fn ($id) => (int) $id)->all());
+    }
+
+    /** Ve las solicitudes de ese agente solo para leer: es su responsable y no gestiona el cuadrante (quien lo gestiona ya las lleva). */
+    public function soloLeeLasDe(int $agenteId): bool
+    {
+        return ! $this->gestionaCuadrante() && in_array($agenteId, $this->idsACargo(), true);
+    }
+
     public function etiqueta(): string
     {
         return (string) ($this->numero_interno ?: $this->username);

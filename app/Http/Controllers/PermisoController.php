@@ -97,11 +97,11 @@ class PermisoController extends AusenciaController
         return redirect()->route('permisos.show', $id)->with('status', 'Solicitud actualizada. Sigue pendiente de aprobación.');
     }
 
-    /** Descarga el documento del permiso: quien puede ver la solicitud (el agente y quien gestiona el cuadrante). */
+    /** Descarga el documento del permiso: el agente y quien gestiona el cuadrante. El responsable del agente ve la solicitud, no el documento. */
     public function documento(Request $request, int $id): StreamedResponse
     {
         $s = $this->permisos->find($id) ?? abort(404);
-        abort_unless($this->permisos->puedeVer($request->user(), (int) $s->solicitante_id), 403);
+        abort_unless($this->permisos->puedeVer($request->user(), (int) $s->solicitante_id) && ! $request->user()->soloLeeLasDe((int) $s->solicitante_id), 403);
         $ruta = PermisoService::rutaDocumento($s);
         abort_unless($ruta && Storage::disk('uploads')->exists($ruta), 404);
 

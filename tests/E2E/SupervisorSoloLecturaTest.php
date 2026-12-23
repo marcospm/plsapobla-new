@@ -2,6 +2,7 @@
 
 namespace Tests\E2E;
 
+use App\Services\CambioTurnoService;
 use App\Support\PlantillasTelegram;
 use Illuminate\Http\Client\Request as PeticionHttp;
 use Illuminate\Support\Facades\DB;
@@ -70,6 +71,11 @@ class SupervisorSoloLecturaTest extends E2ETestCase
         $this->fail('Sin días para el cambio');
     }
 
+    private function numero(int $policia): string
+    {
+        return (string) DB::table('policias')->where('id', $policia)->value('numero_interno');
+    }
+
     private function estadoCambio(int $id): string
     {
         return (string) DB::table('app_solicitudes_cambio')->where('id', $id)->value('estado');
@@ -96,12 +102,30 @@ class SupervisorSoloLecturaTest extends E2ETestCase
         // Un solo aviso, informativo; en Telegram, sin botones. A quien aprueba le llega el suyo, con botones.
         $avisos = $this->campana(self::SUPERVISOR, $id);
         $this->assertCount(1, $avisos);
-        $this->assertStringContainsString('Para tu información', $avisos[0]);
+        $this->assertStringContainsString('Cambio de turno pendiente de aprobación', $avisos[0]);
         $mensajes = $this->telegram(self::SUPERVISOR);
         $this->assertCount(1, $mensajes);
         $this->assertArrayNotHasKey('reply_markup', $mensajes[0]);
-        $this->assertStringContainsString('solo para tu información', $mensajes[0]['text']);
+        $this->assertStringContainsString('Falta que lo apruebe el administrador', $mensajes[0]['text']);
         $this->assertArrayHasKey('reply_markup', $this->telegram(self::ADMIN)[0]);
+
+        // En Inicio le sale en el mismo recuadro que a quien aprueba, con el mismo resumen y el número en el botón, pero solo para leer.
+        $s = DB::table('app_solicitudes_cambio')->find($id);
+        $lados = view('cambios._lados', ['lados' => CambioTurnoService::lados($s, $this->numero(self::SOL), $this->numero(self::DEST))])->render();
+        $inicio = $this->puedeVer(self::SUPERVISOR, '/inicio')->assertSee('id="inicio-para-leer"', false)->assertSee('Cambio de turno por aprobar')
+            ->assertDontSee('Solo lectura')->assertSee('Marcar como leída')->assertSee("/cambios/{$id}\"", false)->assertDontSee('Resolver desde la bandeja')->getContent();
+        $gestor = $this->puedeVer(self::ADMIN, '/inicio')->assertSee('Cambio de turno por aprobar')->assertDontSee('id="inicio-para-leer"', false)->getContent();
+        $this->assertStringContainsString(trim($lados), $inicio);
+        $this->assertStringContainsString(trim($lados), $gestor);
+        $this->assertStringContainsString('acceso-num', $inicio, 'El número en «Cambios de turno», como a quien aprueba');
+        $this->puedeVer(6, '/inicio')->assertDontSee('id="inicio-para-leer"', false);
+        $this->puedeVer(self::SUPERVISOR, '/pendientes')->assertSee('No tienes nada pendiente');
+        $this->puedeVer(self::SUPERVISOR, '/cambios')->assertSee('id="cambios-para-leer"', false);
+        // Y la ficha enseña el mismo resumen que a quien aprueba.
+        foreach ([self::SUPERVISOR, self::ADMIN] as $quien) {
+            $this->puedeVer($quien, "/cambios/{$id}")->assertSee('Quedará')->assertSee('id="cambio-veredicto"', false)->assertSee('id="dotacion-cambio"', false);
+        }
+        $this->puedeVer(self::SUPERVISOR, "/cambios/{$id}")->assertDontSee('Solo lectura')->assertSee('falta que lo apruebe el administrador');
 
         // Lo ve en la lista y en su ficha, con el estado, aunque los agentes no son de su grupo; no como algo pendiente suyo.
         $this->puedeVer(self::SUPERVISOR, '/cambios')->assertSee("/cambios/{$id}\"", false)->assertDontSee('Pendiente de tu respuesta');
@@ -128,7 +152,8 @@ class SupervisorSoloLecturaTest extends E2ETestCase
         $this->noPuedeVer(6, "/cambios/{$id}");
         $this->ok(self::ADMIN, "/cambios/{$id}/aprobar");
         $this->assertSame('aprobada', $this->estadoCambio($id));
-        $this->puedeVer(self::SUPERVISOR, "/cambios/{$id}")->assertSee('aprobado por Nº');
+        $this->puedeVer(self::SUPERVISOR, "/cambios/{$id}")->assertSee('aprobado por Nº')->assertDontSee('Quedará');
+        $this->puedeVer(self::SUPERVISOR, '/inicio')->assertDontSee('id="inicio-para-leer"', false);
         $this->rechazado(self::SUPERVISOR, "/cambios/{$id}/cancelar", ['motivo' => 'No me toca']);
     }
 
@@ -137,13 +162,34 @@ class SupervisorSoloLecturaTest extends E2ETestCase
         $id = $this->cambioPendiente(50);
         $avisos = $this->campana(self::SUPERVISOR_GESTOR, $id);
         $this->assertCount(1, $avisos);
-        $this->assertStringNotContainsString('Para tu información', $avisos[0]);
+        $this->assertStringNotContainsString('Cambio de turno pendiente de aprobación:', $avisos[0]);
         $this->assertCount(1, $this->telegram(self::SUPERVISOR_GESTOR));
         $this->ok(self::SUPERVISOR_GESTOR, "/cambios/{$id}/aprobar");
         $this->assertSame('aprobada', $this->estadoCambio($id));
     }
 
-    public function test_03_conserva_la_exclamacion_pero_no_crea_ni_asigna_nada(): void
+    public function test_03_marca_un_cambio_como_leido_y_deja_de_salirle(): void
+    {
+        $id = $this->cambioPendiente(80);
+        $otro = $this->cambioPendiente(110);
+        $this->ok(self::SUPERVISOR, "/leidas/cambios/{$id}");
+        $this->puedeVer(self::SUPERVISOR, '/inicio')->assertDontSee("/cambios/{$id}\"", false)->assertSee("/cambios/{$otro}\"", false);
+        $this->assertSame(0, DB::table('app_notificaciones')->where('user_id', self::SUPERVISOR)->where('hash', "/cambios/{$id}")->where('read', false)->count());
+
+        // Lo sigue viendo en la lista y en su ficha; a quien aprueba le sigue saliendo y el cambio no varía.
+        $this->puedeVer(self::SUPERVISOR, '/cambios')->assertSee("/cambios/{$id}\"", false);
+        $this->puedeVer(self::SUPERVISOR, "/cambios/{$id}")->assertSee('Quedará');
+        $this->puedeVer(self::ADMIN, '/pendientes')->assertSee("/pendientes/cambios/{$id}/aprobar", false);
+        $this->assertSame('pendiente_aprobaciones', $this->estadoCambio($id));
+
+        $this->ok(self::SUPERVISOR, '/leidas/cambios');
+        $this->puedeVer(self::SUPERVISOR, '/inicio')->assertDontSee('id="inicio-para-leer"', false);
+        $this->puedeVer(self::SUPERVISOR, '/cambios')->assertDontSee('id="cambios-para-leer"', false);
+        $this->ok(self::ADMIN, "/cambios/{$id}/rechazar", ['motivo' => 'Fin de la prueba']);
+        $this->ok(self::ADMIN, "/cambios/{$otro}/rechazar", ['motivo' => 'Fin de la prueba']);
+    }
+
+    public function test_04_conserva_la_exclamacion_pero_no_crea_ni_asigna_nada(): void
     {
         $html = $this->puedeVer(self::SUPERVISOR, '/cuadrante?mes='.$this->mes(20))->getContent();
         $this->assertStringContainsString('dia-dotacion-', $html, 'Sigue viendo el «!»');

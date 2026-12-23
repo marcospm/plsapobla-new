@@ -2,13 +2,6 @@
 
 @section('title', 'Confirmar cambio manual · Policía Local de Sa Pobla')
 
-@php
-    use App\Support\CuadranteMensual as CM;
-    use App\Support\Fechas as F;
-    $num = fn ($p) => 'Nº '.($p->numero_interno ?: $p->username).($p->nombre ? ' · '.$p->nombre : '');
-    $festivo = fn (?string $f) => $f ? ' <span class="badge-dia-especial" title="'.e($f).'">★ '.e($f).'</span>' : '';
-@endphp
-
 @section('content')
 <div class="container">
     <h1>¿Confirmas este cambio de turno?</h1>
@@ -16,10 +9,7 @@
         Cumple todas las reglas. Al pulsar «Confirmar el cambio» queda <strong>aprobado y aplicado en el cuadrante</strong> al momento y se avisa a los dos agentes.
     </x-aviso>
     <div class="card"><div class="card-body">
-        <p><strong>{{ $num($sol) }}</strong> deja su {{ CM::labelTurno($d['turno_solicitante']) }} del {{ F::conDia($d['fecha_solicitante']) }}{!! $festivo($festivoSol) !!}
-            y pasa a hacer el {{ CM::labelTurno($d['turno_destinatario']) }} del {{ F::conDia($d['fecha_destinatario']) }}.</p>
-        <p><strong>{{ $num($dest) }}</strong> deja su {{ CM::labelTurno($d['turno_destinatario']) }} del {{ F::conDia($d['fecha_destinatario']) }}{!! $festivo($festivoDest) !!}
-            y pasa a hacer el {{ CM::labelTurno($d['turno_solicitante']) }} del {{ F::conDia($d['fecha_solicitante']) }}.</p>
+        @include('cambios._como-queda', ['veDotacion' => true])
         @if (! empty($d['motivo']))<p><strong>Motivo:</strong> {{ $d['motivo'] }}</p>@endif
 
         <div class="form-actions" style="flex-wrap:wrap">

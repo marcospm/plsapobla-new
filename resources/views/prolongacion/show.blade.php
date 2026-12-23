@@ -5,6 +5,9 @@
 @section('content')
 <div class="container">
     <h1>Prolongación · Nº {{ $agente?->numero_interno ?: '—' }}</h1>
+    @if ($soloLee && $s->estado === 'pendiente_aprobacion')
+        <x-aviso tipo="info" titulo="Pendiente de aprobación" class="aviso-arriba">Es de un agente a tu cargo. Falta que la apruebe el administrador o un responsable del cuadrante.</x-aviso>
+    @endif
     <div class="card"><div class="card-body">
         <p><strong>Fecha:</strong> {{ \App\Support\Fechas::conDia($s->fecha) }} · {{ \App\Support\CuadranteMensual::labelTurno($s->turno) }}</p>
         <p><strong>Duración:</strong> {{ \App\Services\ProlongacionService::duracion((int) $s->minutos) }}</p>

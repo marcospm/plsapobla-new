@@ -82,7 +82,7 @@
             @csrf
             <input type="hidden" name="cerrar" value="" id="te-plazo-cerrar">
             <h3 tabindex="-1" id="te-plazo-titulo">Cambiar el plazo</h3>
-            @include('turnos-extra._elegir-plazo', ['campo' => 'nuevo_plazo', 'idCampo' => 'te-plazo-nuevo', 'valor' => old('nuevo_plazo')])
+            @include('turnos-extra._elegir-plazo', ['campo' => 'nuevo_plazo', 'idCampo' => 'te-plazo-nuevo', 'valor' => old('nuevo_plazo'), 'desde' => 'turno'])
             <p class="text-muted">Los apuntados siguen apuntados y no se avisa a nadie.</p>
             <div class="tg-botones">
                 <button class="btn btn-primary" type="submit" id="te-plazo-boton" disabled>Guardar el plazo</button>

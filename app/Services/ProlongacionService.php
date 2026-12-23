@@ -253,6 +253,7 @@ class ProlongacionService
                 [['text' => '❌ Rechazar', 'callback_data' => "pn|{$id}|{$p->id}"]],
             ]]);
         }
+        $responsable = $this->avisos->responsable($u, "Nueva prolongación de jornada de Nº {$num}: ".self::duracion($minutos).' el '.Fechas::corta($f).'.', "/prolongacion/{$id}", 'prolongacion');
         $ids = array_map(fn ($p) => (int) $p->id, $aprobadores);
         if ($u->grupo !== null) {
             $comp = Policia::query()->where('grupo', $u->grupo)->where('id', '!=', $u->id)
@@ -260,7 +261,10 @@ class ProlongacionService
                 ->where(fn ($q) => $q->whereNull('activo')->orWhere('activo', true))->get()
                 ->reject(fn ($p) => in_array((int) $p->id, $ids, true) || strtolower((string) $p->username) === 'admin');
             foreach ($comp as $p) {
-                $this->avisos->campana((int) $p->id, 'info', "Tu compañero de grupo Nº {$num} ha solicitado una prolongación de jornada (".self::duracion($minutos).') el '.Fechas::corta($f).'.', "/prolongacion/{$id}", 'prolongacion');
+                // Su responsable, si es de su grupo, ya tiene el suyo en la campana.
+                if ((int) $p->id !== (int) $responsable?->id) {
+                    $this->avisos->campana((int) $p->id, 'info', "Tu compañero de grupo Nº {$num} ha solicitado una prolongación de jornada (".self::duracion($minutos).') el '.Fechas::corta($f).'.', "/prolongacion/{$id}", 'prolongacion');
+                }
                 if ($this->reglas->telegram()['notifyGrupoProlongacion']) {
                     $this->avisos->telegram($p, $this->avisos->texto('prolongacion.grupo', ['agente' => $num, 'fecha' => Fechas::conDia($f), 'duracion' => self::duracion($minutos)]), 'prolongacion');
                 }

@@ -33,17 +33,26 @@
                 @foreach ($pendientes as $s)
                     <tr>
                         <td data-label="Agente">{{ $s->numero_interno ?: '—' }}{{ $s->nombre ? ' · '.$s->nombre : '' }}</td>
-                        <td data-label="Cuándo">
-                            @if ($cfg['modo'] === 'rango')
-                                {{ \App\Support\Fechas::corta($s->fecha_inicio) }}@if (substr((string) $s->fecha_fin, 0, 10) !== substr((string) $s->fecha_inicio, 0, 10)) — {{ \App\Support\Fechas::corta($s->fecha_fin) }}@endif
-                            @else
-                                {{ \App\Support\Fechas::conDia($s->fecha) }} · {{ \App\Support\CuadranteMensual::labelTurno($s->turno) }}
-                                @if ($cfg['clave'] === 'ap' && ($especial = app(\App\Support\Reglas::class)->etiquetaDiaEspecial((string) $s->fecha)))
-                                    <span class="badge-dia-especial" title="Marcado en Configuraciones → Festivos y eventos">★ {{ $especial }}</span>
-                                @endif
-                            @endif
-                        </td>
+                        <td data-label="Cuándo">@include('ausencias._cuando')</td>
                         <td data-label=""><a href="{{ route($cfg['ruta'].'.show', $s->id) }}" class="btn btn-sm btn-primary">Ver y aprobar</a></td>
+                    </tr>
+                @endforeach
+                </tbody>
+            </table>
+        </div></div>
+    @endif
+
+    @if ($paraLeer->isNotEmpty())
+        <div class="card mb-4" id="solicitudes-para-leer"><div class="card-body">
+            <h2 class="tarjeta-titulo">Pendientes de aprobación de tus agentes</h2>
+            <table class="table table-stack-mobile">
+                <thead><tr><th>Agente</th><th>Cuándo</th><th></th></tr></thead>
+                <tbody>
+                @foreach ($paraLeer as $s)
+                    <tr>
+                        <td data-label="Agente">{{ $s->numero_interno ?: '—' }}{{ $s->nombre ? ' · '.$s->nombre : '' }}</td>
+                        <td data-label="Cuándo">@include('ausencias._cuando')</td>
+                        <td data-label=""><a href="{{ route($cfg['ruta'].'.show', $s->id) }}" class="btn btn-sm btn-primary">Ver</a>@include('partials.marcar-leida', ['tipo' => $cfg['ruta'], 'id' => $s->id])</td>
                     </tr>
                 @endforeach
                 </tbody>
@@ -54,6 +63,7 @@
     @include('partials.filtros-solicitudes')
 
     <div class="card"><div class="card-body">
+        @if ($conAgentes)<p class="text-muted">Las tuyas y las de los agentes a tu cargo.</p>@endif
         <table class="table table-stack-mobile">
             <thead><tr>
                 <th>Agente</th>

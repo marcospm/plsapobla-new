@@ -6,7 +6,7 @@ use App\Models\Policia;
 
 /**
  * Quién tiene que pedir aprobación. Todo lo aprueban el administrador y los responsables del cuadrante: «depende de»
- * es solo un dato de la ficha y no da permisos. La única excepción es quien gestiona el cuadrante y no depende de
+ * solo deja leer las solicitudes de esos agentes (Policia::soloLeeLasDe). La única excepción es quien gestiona el cuadrante y no depende de
  * nadie (p. ej. el jefe): sus solicitudes se aprueban al enviarlas.
  */
 class Responsable

@@ -145,6 +145,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/pendientes', [PendientesController::class, 'index'])->name('pendientes.index');
     Route::post('/pendientes/{tipo}/{id}/{accion}', [PendientesController::class, 'resolver'])->whereNumber('id')
         ->where(['tipo' => '[a-z-]+', 'accion' => 'aprobar|rechazar|aceptar'])->middleware('throttle:60,1')->name('pendientes.resolver');
+    // Lo que un supervisor o el responsable de un agente ve sin aprobar: marcarlo como leído
+    Route::post('/leidas/{tipo}/{id}', [PendientesController::class, 'leida'])->whereNumber('id')->where('tipo', '[a-z-]+')->name('leidas.una');
+    Route::post('/leidas/{bloque}', [PendientesController::class, 'leidas'])->whereIn('bloque', ['cambios', 'agentes'])->name('leidas.todas');
 
     // Notificaciones
     Route::get('/notificaciones', [NotificacionController::class, 'index'])->name('notificaciones');

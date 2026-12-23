@@ -56,10 +56,19 @@ class DesgloseFaltanPoliciasTest extends E2ETestCase
         $this->assertStringContainsString('id="te-desglose-abrir"', $html);
         $ventana = (string) str($html)->after('id="te-desglose"')->before('app-modal-footer');
         $this->assertStringContainsString('Faltan 3 policías en 2 turnos', $ventana);
-        $this->assertStringContainsString('Policía tutor (2)', $ventana);
-        $this->assertStringContainsString('Vacaciones (1)', $ventana);
-        $this->assertStringContainsString('Nº 104 · Policía tutor', $ventana);
-        $this->assertSame(2, substr_count($ventana, 'data-motivos='));
+        // Por motivo y por mes: cada vista reparte los mismos 3 policías en bloques que se despliegan.
+        foreach (['motivo' => ['Policía tutor' => 2, 'Vacaciones' => 1], 'mes' => null] as $vista => $esperado) {
+            $html = (string) str($ventana)->after("data-desglose-vista=\"{$vista}\"")->before('data-desglose-vista=');
+            preg_match_all('/te-desglose-bloque"[^>]*>\s*<summary><span>([^<]+)<\/span><span class="te-desglose-num">(\d+)</', $html, $bloques);
+            $this->assertSame(3, array_sum($bloques[2]), "Bloques por {$vista}");
+            if ($esperado) {
+                $this->assertEquals($esperado, array_combine($bloques[1], array_map('intval', $bloques[2])));
+            }
+            preg_match_all('/te-desglose-sub"[^>]*>\s*<summary><span>[^<]+<\/span><span class="te-desglose-num">(\d+)</', $html, $subs);
+            $this->assertSame(3, array_sum($subs[1]), "Subbloques por {$vista}");
+            $this->assertSame(3, substr_count($html, '<li>'));
+            $this->assertStringContainsString('Nº 104', $html);
+        }
         foreach ([2, 5] as $quien) {
             $this->puedeVer($quien, '/turnos-extra')->assertDontSee('te-desglose', false);
         }

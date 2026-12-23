@@ -317,6 +317,21 @@ class Avisos
     }
 
     /**
+     * Avisa en la campana al responsable del agente («Depende de») de lo que ha pedido, solo para leer. Si gestiona el
+     * cuadrante no: ya recibe el aviso para aprobar.
+     */
+    public function responsable(Policia $solicitante, string $mensaje, string $hash, string $clave): ?Policia
+    {
+        $p = $solicitante->depende_de_id ? Policia::find($solicitante->depende_de_id) : null;
+        if (! $p || $p->eliminado || ! $p->activo || ! $p->soloLeeLasDe((int) $solicitante->id)) {
+            return null;
+        }
+        $this->campana((int) $p->id, 'info', $mensaje.' Pendiente de aprobación.', $hash, $clave);
+
+        return $p;
+    }
+
+    /**
      * A quién avisar de algo "pendiente de aprobación": administradores y responsables del cuadrante.
      *
      * @return Policia[]

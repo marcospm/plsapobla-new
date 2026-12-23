@@ -42,9 +42,10 @@ abstract class AusenciaService
         return DB::table(static::TABLA)->where('id', $id)->first();
     }
 
+    /** El propio agente, quien gestiona el cuadrante y, solo para leer, el responsable del agente («Depende de»). */
     public function puedeVer(Policia $user, int $solicitanteId): bool
     {
-        return $user->gestionaCuadrante() || (int) $user->id === $solicitanteId;
+        return $user->gestionaCuadrante() || (int) $user->id === $solicitanteId || $user->soloLeeLasDe($solicitanteId);
     }
 
     /** Aprueban el administrador y los responsables del cuadrante, también lo suyo. Nadie más. */
@@ -338,5 +339,6 @@ abstract class AusenciaService
             ]]] : null;
             $this->avisos->telegram($p, $telegram, $clave, $teclado);
         }
+        $this->avisos->responsable($sol, $campana, "/{$clave}/{$id}", $clave);
     }
 }

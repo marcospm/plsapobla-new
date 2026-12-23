@@ -51,6 +51,8 @@
     <p>Si el denega, us ha de dir per què: el motiu surt a la sol·licitud.</p>
 </x-guia-paso>
 
+@include('guias._agents-a-carrec')
+
 <h2 class="guia-part">Els estats d'un permís</h2>
 <table class="guia-estados">
     <tr><td>Pendiente de aprobación</td><td>L'heu enviat i falta que l'aprovi l'administrador o un responsable del quadrant. El podeu editar.</td></tr>

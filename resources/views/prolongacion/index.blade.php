@@ -15,6 +15,15 @@
             <a href="{{ route('dashboard') }}" class="btn btn-volver">← Volver</a>
         </div>
     </div>
+    @if ($paraLeer->isNotEmpty())
+        <div class="inicio-pendientes" id="solicitudes-para-leer">
+            <h2 class="tarjeta-titulo">Pendientes de aprobación de tus agentes ({{ $paraLeer->count() }})</h2>
+            @foreach ($paraLeer as $p)
+                @include('partials.inicio-pendiente')
+                @include('partials.marcar-leida', ['tipo' => 'prolongacion', 'id' => $p['id']])
+            @endforeach
+        </div>
+    @endif
     @include('partials.filtros-solicitudes')
     <div class="card"><div class="card-body">
         <table class="table table-stack-mobile">

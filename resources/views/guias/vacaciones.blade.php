@@ -68,6 +68,8 @@
     <p>Un cop aprovades, només les pot anul·lar l'administrador o un responsable del quadrant. Si us cal, parlau amb ells.</p>
 </x-guia-paso>
 
+@include('guias._agents-a-carrec')
+
 <h2 class="guia-part">Els estats d'una sol·licitud</h2>
 <table class="guia-estados">
     <tr><td>Pendiente de aprobación</td><td>L'heu enviada i falta que l'aprovi l'administrador o un responsable del quadrant.</td></tr>

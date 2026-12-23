@@ -75,8 +75,8 @@ class MejorasGestionTest extends E2ETestCase
         $this->assertStringContainsString('Sant Antoni', $this->puedeVer(self::AGENTE, '/cambios')->getContent(), 'También en la lista');
 
         $admin = $this->puedeVer(1, "/cambios/{$id}")->getContent();
-        $this->assertStringContainsString('Dotación si se acepta', $admin);
-        $this->assertStringNotContainsString('Dotación si se acepta', $this->puedeVer(self::AGENTE, "/cambios/{$id}")->getContent(), 'Quien lo pide no ve la dotación');
+        $this->assertStringContainsString('Policías en cada turno con el cambio', $admin);
+        $this->assertStringNotContainsString('Policías en cada turno con el cambio', $this->puedeVer(self::AGENTE, "/cambios/{$id}")->getContent(), 'Quien lo pide no ve la dotación');
         $this->ok(1, "/cambios/{$id}/cancelar", ['motivo' => 'Fin de la prueba']);
     }
 

@@ -593,3 +593,38 @@ a.nav-user-link[data-perfil-pendiente]:not([data-perfil-pendiente="0"]) { border
 .leyenda-plegable > summary::before { content: '▸'; transition: transform 0.15s; }
 .leyenda-plegable[open] > summary::before { transform: rotate(90deg); }
 .leyenda-plegable > .cuadrante-mensual-leyenda { margin: 0; padding: 0 1rem 1rem; }
+
+/* ---------- Cómo queda un cambio de turno ---------- */
+.cambio-agentes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(19rem, 100%), 1fr)); gap: 1.25rem; margin: 1.5rem 0; }
+.cambio-agente { border: 1px solid var(--color-border); border-radius: 10px; padding: 1.1rem 1rem; margin-bottom: 0; }
+.cambio-agente > .tarjeta-titulo { margin: 0 0 1rem; }
+.cambio-agente > .tarjeta-titulo small { display: block; margin-top: .15rem; color: #4b5563; font-weight: 400; }
+.cambio-lados { display: grid; gap: 1.1rem; margin: 0 0 1.25rem; }
+.cambio-lados dt { margin-bottom: .2rem; color: #4b5563; font-size: .85rem; font-weight: 600; }
+.cambio-lados dd { margin: 0; font-weight: 600; }
+.cambio-lados dd + dd { margin-top: .4rem; }
+.cambio-subtitulo { margin: 0 0 .6rem; padding-top: 1rem; border-top: 1px solid var(--color-border); color: #4b5563; font-size: .85rem; font-weight: 600; }
+.cambio-tramo { border-spacing: 2px 6px; margin: 0 0 .75rem; }
+.cambio-tramo:last-child { margin-bottom: 0; }
+.cambio-tramo th { line-height: 1.35; }
+.cambio-tramo td { min-width: 1.6rem; padding: .4rem .2rem; }
+.cambio-dotacion { list-style: none; margin: 0; padding: 0; }
+.cambio-dotacion li { display: grid; gap: .55rem; justify-items: start; padding: 1.1rem 0; border-top: 1px solid var(--color-border); }
+.cambio-dotacion li:first-child { padding-top: 0; border-top: 0; }
+.cambio-dotacion-cifras { display: flex; flex-wrap: wrap; gap: .4rem 1.5rem; }
+#dotacion-cambio { margin-bottom: 1.5rem; }
+
+/* En corto (Inicio, bandeja y lista): un bloque por agente, con lo que cede y lo que recibe en líneas aparte. */
+.cambio-corto { display: grid; gap: .9rem; margin: .5rem 0; line-height: 1.5; }
+.cambio-corto-agente { display: grid; gap: .35rem; }
+.cambio-corto-lado { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .6rem; }
+.cambio-corto-que { min-width: 3.6rem; color: #4b5563; }
+.cambio-corto + .badge-dia-especial { margin-left: 0; }
+@media (min-width: 768px) { .cambio-corto { grid-template-columns: repeat(2, max-content); gap: .9rem 2.5rem; } }
+.inicio-pendiente-resumen { flex: 1 1 100%; color: #4b5563; }
+
+/* «Marcar como leída»: debajo de cada solicitud que se ve sin tener que aprobarla. */
+.marcar-leida { display: flex; justify-content: flex-end; margin: 0.25rem 0 0.6rem; }
+td .marcar-leida { display: inline-flex; margin: 0 0 0 0.4rem; }
+@media (max-width: 767px) { td .marcar-leida { display: flex; width: 100%; margin: 0.4rem 0 0; } td .marcar-leida .btn { width: 100%; } }
+.marcar-leida-todas { margin-top: 0.5rem; padding-top: 0.5rem; border-top: 1px solid #fde68a; }

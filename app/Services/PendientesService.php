@@ -12,6 +12,8 @@ use Illuminate\Support\Facades\DB;
 /** Lo que espera una respuesta del usuario (pendientesService.js). */
 class PendientesService
 {
+    public const LEIDAS = 'app_solicitudes_leidas';
+
     /** Tipo de pendiente => módulo del menú del inicio que lo contiene. */
     public const MODULO_DE_TIPO = ['ap' => 'ap', 'bajas' => 'bajas', 'compensacion' => 'compensacion', 'vacaciones' => 'vacaciones', 'permisos' => 'permisos', 'cambios' => 'cambios',
         'prolongacion' => 'prolongacion', 'turnos-especificos' => 'turnosEspecificos', 'vestuario' => 'vestuario', 'armamento' => 'armamento',
@@ -20,7 +22,7 @@ class PendientesService
     /**
      * Pendientes que el usuario puede abrir: los de un módulo apagado no se enseñan, salvo al admin.
      *
-     * @return list<array{tipo: string, titulo: string, detalle: string, url: string, id?: int, acciones?: list<string>, diaEspecial?: string}>
+     * @return list<array{tipo: string, titulo: string, detalle: string, url: string, id?: int, acciones?: list<string>, diaEspecial?: string, resumen?: list<string>}>
      */
     public function visibles(Policia $u): array
     {
@@ -35,6 +37,138 @@ class PendientesService
 
             return ! isset(AppState::MODULOS[$modulo]) || $state->moduloVisible($modulo);
         }));
+    }
+
+    /**
+     * Cambios de turno pendientes de aprobación que un supervisor ve en Inicio igual que quien los aprueba, pero solo para
+     * leer: sin acciones y sin contar como algo que tenga que responder.
+     *
+     * @return list<array{tipo: string, titulo: string, detalle: string, url: string, id: int, diaEspecial?: string, resumen: list<string>}>
+     */
+    public function cambiosParaLeer(Policia $u): array
+    {
+        if (! $u->isSupervisor() || $u->gestionaCuadrante() || ! app(AppState::class)->moduloVisible('cambios')) {
+            return [];
+        }
+        $cambios = app(CambioTurnoService::class);
+        $pendientes = DB::table(CambioTurnoService::TABLA)->where('estado', 'pendiente_aprobaciones')->orderBy('id')->get()->filter(fn ($s) => $cambios->soloLee($s, $u));
+        $pendientes = $this->sinLeer($u, 'cambios', $pendientes);
+        $nums = $pendientes->isEmpty() ? collect() : Policia::pluck('numero_interno', 'id');
+        $reglas = app(Reglas::class);
+
+        return $pendientes->map(fn ($s) => self::conResumenDelCambio(['tipo' => 'cambios', 'titulo' => 'Cambio de turno por aprobar',
+            'detalle' => 'Nº '.($nums[$s->solicitante_id] ?? '?').' ↔ Nº '.($nums[$s->destinatario_id] ?? '?'), 'url' => route('cambios.show', $s->id), 'id' => (int) $s->id], $s, $nums, $reglas))->values()->all();
+    }
+
+    /**
+     * Quita las que esa persona ya ha marcado como leídas. Una lectura anterior a la solicitud no cuenta: es de otra que
+     * se borró y tenía el mismo número.
+     *
+     * @param  Collection<int, object>  $solicitudes
+     * @return Collection<int, object>
+     */
+    private function sinLeer(Policia $u, string $tipo, Collection $solicitudes): Collection
+    {
+        if ($solicitudes->isEmpty()) {
+            return $solicitudes;
+        }
+        // Si la tabla aún no existe (justo al desplegar), no hay nada leído.
+        $leidas = rescue(fn () => DB::table(self::LEIDAS)->where('policia_id', $u->id)->where('tipo', $tipo)
+            ->whereIn('solicitud_id', $solicitudes->pluck('id'))->pluck('leido_en', 'solicitud_id'), collect(), false);
+
+        return $solicitudes->reject(fn ($s) => isset($leidas[$s->id]) && $leidas[$s->id] >= (string) $s->creado_en)->values();
+    }
+
+    /**
+     * Todo lo que esa persona tiene en Inicio solo para verlo y no ha marcado como leído.
+     *
+     * @return list<array{tipo: string, titulo: string, detalle: string, url: string, id: int}>
+     */
+    public function paraLeer(Policia $u): array
+    {
+        return [...$this->cambiosParaLeer($u), ...$this->deMisAgentesParaLeer($u)];
+    }
+
+    /**
+     * Marca como leídas las que tenga en Inicio ($tipo e $id null: todas las de ese bloque) y su aviso de la campana.
+     *
+     * @param  'cambios'|'agentes'|null  $bloque
+     */
+    public function marcarLeidas(Policia $u, ?string $bloque, ?string $tipo = null, ?int $id = null): int
+    {
+        $items = collect($this->paraLeer($u))->filter(fn ($p) => $bloque !== null
+            ? ($p['tipo'] === 'cambios') === ($bloque === 'cambios') : $p['tipo'] === $tipo && $p['id'] === $id);
+        if ($items->isEmpty()) {
+            return 0;
+        }
+        DB::table(self::LEIDAS)->upsert($items->map(fn ($p) => ['policia_id' => $u->id, 'tipo' => $p['tipo'], 'solicitud_id' => $p['id'], 'leido_en' => now()])->values()->all(),
+            ['policia_id', 'tipo', 'solicitud_id'], ['leido_en']);
+        DB::table('app_notificaciones')->where('user_id', $u->id)->where('read', false)
+            ->whereIn('hash', $items->map(fn ($p) => "/{$p['tipo']}/{$p['id']}")->all())->update(['read' => true, 'read_at' => now()]);
+
+        // Varios tramos de vacaciones llegan en un solo aviso, sin número: se da por leído cuando no queda ninguno por leer.
+        if ($items->contains('tipo', 'vacaciones') && ! collect($this->deMisAgentesParaLeer($u))->contains('tipo', 'vacaciones')) {
+            DB::table('app_notificaciones')->where('user_id', $u->id)->where('read', false)->where('hash', '/vacaciones')
+                ->where('message', 'like', '%Pendiente de aprobación.')->update(['read' => true, 'read_at' => now()]);
+        }
+
+        return $items->count();
+    }
+
+    /** Solicitudes que el responsable ve de sus agentes: apartado => [tabla, título, columna de la fecha]. */
+    private const DE_SUS_AGENTES = [
+        'ap' => [ApService::TABLA, 'AP por aprobar', 'fecha'], 'bajas' => [BajaService::TABLA, 'Baja por aprobar', 'fecha_inicio'],
+        'compensacion' => [CompensacionService::TABLA, 'Compensación por aprobar', 'fecha'], 'vacaciones' => [VacacionesService::TABLA, 'Vacaciones por aprobar', 'fecha_inicio'],
+        'permisos' => [PermisoService::TABLA, 'Permiso por aprobar', 'fecha_inicio'], 'prolongacion' => [ProlongacionService::TABLA, 'Prolongación por aprobar', 'fecha'],
+    ];
+
+    /**
+     * Lo que tienen pendiente de aprobación los agentes de los que es responsable («Depende de» en su ficha), solo para leer:
+     * sin acciones y sin contar como algo que tenga que responder.
+     *
+     * @return list<array{tipo: string, titulo: string, detalle: string, url: string, id: int}>
+     */
+    public function deMisAgentesParaLeer(Policia $u): array
+    {
+        $agentes = $u->gestionaCuadrante() ? [] : $u->idsACargo();
+        if (! $agentes) {
+            return [];
+        }
+        $nums = Policia::whereIn('id', $agentes)->pluck('numero_interno', 'id');
+        $state = app(AppState::class);
+        $out = [];
+        foreach (self::DE_SUS_AGENTES as $ruta => [$tabla, $titulo, $col]) {
+            if (! $state->moduloVisible(self::MODULO_DE_TIPO[$ruta])) {
+                continue;
+            }
+            foreach ($this->sinLeer($u, $ruta, DB::table($tabla)->where('estado', 'pendiente_aprobacion')->whereIn('solicitante_id', $agentes)->orderBy($col)->get()) as $s) {
+                $hasta = isset($s->fecha_fin) && substr((string) $s->fecha_fin, 0, 10) !== substr((string) $s->{$col}, 0, 10) ? ' – '.Fechas::corta($s->fecha_fin) : '';
+                $out[] = ['tipo' => $ruta, 'titulo' => $titulo, 'detalle' => self::quien($s, $u, $nums).' · '.Fechas::corta($s->{$col}).$hasta,
+                    'url' => route("{$ruta}.show", $s->id), 'id' => (int) $s->id];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Añade qué cede y recibe cada agente y si alguna de las dos fechas cae en festivo o evento.
+     *
+     * @param  array<string, mixed>  $item
+     * @param  Collection<int, mixed>  $nums
+     * @return array<string, mixed>
+     */
+    private static function conResumenDelCambio(array $item, object $s, Collection $nums, Reglas $reglas): array
+    {
+        $item['resumen'] = CambioTurnoService::frases($s, (string) ($nums[$s->solicitante_id] ?? '?'), (string) ($nums[$s->destinatario_id] ?? '?'));
+        $item['lados'] = CambioTurnoService::lados($s, (string) ($nums[$s->solicitante_id] ?? '?'), (string) ($nums[$s->destinatario_id] ?? '?'));
+        $especiales = collect([$s->fecha_solicitante, $s->fecha_destinatario])->map(fn ($f) => substr((string) $f, 0, 10))->unique()
+            ->map(fn ($f) => ($e = $reglas->etiquetaDiaEspecial($f)) ? $e.' ('.Fechas::corta($f).')' : null)->filter();
+        if ($especiales->isNotEmpty()) {
+            $item['diaEspecial'] = $especiales->implode(' · ');
+        }
+
+        return $item;
     }
 
     public function items(Policia $u): array
@@ -54,13 +188,7 @@ class PendientesService
                     'url' => route('cambios.show', $s->id), 'id' => (int) $s->id, 'acciones' => ['aprobar', 'rechazar']];
             }
             if ($item) {
-                // Cualquiera de las dos fechas del cambio que caiga en festivo o evento.
-                $especiales = collect([$s->fecha_solicitante, $s->fecha_destinatario])->map(fn ($f) => substr((string) $f, 0, 10))->unique()
-                    ->map(fn ($f) => ($e = $reglas->etiquetaDiaEspecial($f)) ? $e.' ('.Fechas::corta($f).')' : null)->filter()->values();
-                if ($especiales->isNotEmpty()) {
-                    $item['diaEspecial'] = $especiales->implode(' · ');
-                }
-                $out[] = $item;
+                $out[] = self::conResumenDelCambio($item, $s, $nums, $reglas);
             }
         }
         $aus = ['ap' => [ApService::class, 'AP por aprobar', 'fecha'], 'compensacion' => [CompensacionService::class, 'Compensación por aprobar', 'fecha'],

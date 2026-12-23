@@ -16,6 +16,9 @@
     @if ($puedeAprobar)
         <x-aviso tipo="accion" titulo="Acción requerida" class="aviso-arriba">Esta solicitud está pendiente: puedes aprobarla o rechazarla.</x-aviso>
     @endif
+    @if ($soloLee && $s->estado === 'pendiente_aprobacion')
+        <x-aviso tipo="info" titulo="Pendiente de aprobación" class="aviso-arriba">Es de un agente a tu cargo. Falta que la apruebe el administrador o un responsable del cuadrante.</x-aviso>
+    @endif
     <div class="card"><div class="card-body">
         @if (! empty($cfg['permiso']))
             <p id="permiso-tipo"><strong>Tipo de permiso:</strong> {{ app(\App\Services\PermisoService::class)->nombreTipo($s) }}</p>
@@ -35,7 +38,7 @@
         @if (isset($s->dias_bloque) && $s->dias_bloque)<p><strong>Servicios:</strong> {{ $s->dias_bloque }}</p>@endif
         @if (! empty($cfg['permiso']))
             <p id="permiso-documento"><strong>Documento:</strong>
-                @if (! empty($s->documento_ruta))<a href="{{ route('permisos.documento', $s->id) }}">{{ $s->documento_nombre ?: 'Descargar' }}</a>@else<span class="text-muted">sin documento</span>@endif</p>
+                @if (! empty($s->documento_ruta))@if ($soloLee)adjuntado <span class="text-muted">(lo ven el agente y quien aprueba)</span>@else<a href="{{ route('permisos.documento', $s->id) }}">{{ $s->documento_nombre ?: 'Descargar' }}</a>@endif @else<span class="text-muted">sin documento</span>@endif</p>
             @if (trim((string) ($s->motivo ?? '')) !== '')<p><strong>{{ empty($s->documento_ruta) ? 'Por qué no hay documento' : 'Motivo' }}:</strong> {{ $s->motivo }}</p>@endif
         @elseif (trim((string) ($s->motivo ?? '')) !== '')<p><strong>Motivo:</strong> {{ $s->motivo }}</p>@endif
         @if (trim((string) ($s->excepcion_union ?? '')) !== '')<p id="excepcion-union"><strong>Registrado con más de 2 AP unidos (Art. 42 bis.3). Justificación:</strong> {{ $s->excepcion_union }}</p>@endif

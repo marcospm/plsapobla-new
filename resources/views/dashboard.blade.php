@@ -98,9 +98,44 @@
                 <a href="{{ route('pendientes.index') }}" class="btn btn-sm btn-primary">Resolver desde la bandeja</a>
             </div>
             @foreach (array_slice($pendientes, 0, 3) as $p)
-                <a href="{{ $p['url'] }}" class="inicio-pendiente"><strong>{{ $p['titulo'] }}</strong><span class="text-muted">{{ $p['detalle'] }} →</span></a>
+                @include('partials.inicio-pendiente')
             @endforeach
             @if (count($pendientes) > 3)<p class="text-muted inicio-pendientes-mas">Y {{ count($pendientes) - 3 }} más en la bandeja.</p>@endif
+        </div>
+    @endif
+
+    @if (count($paraLeer))
+        {{-- El supervisor ve los cambios por aprobar igual que quien los aprueba, sin aprobarlos; los puede marcar como leídos. --}}
+        <div class="inicio-pendientes" id="inicio-para-leer">
+            <div class="inicio-pendientes-cabecera">
+                <h2>Cambios de turno pendientes de aprobación ({{ count($paraLeer) }})</h2>
+                <a href="{{ route('cambios.index') }}" class="btn btn-sm btn-primary">Ver cambios de turno</a>
+            </div>
+            @foreach (array_slice($paraLeer, 0, 3) as $p)
+                @include('partials.inicio-pendiente')
+                @include('partials.marcar-leida', ['tipo' => $p['tipo'], 'id' => $p['id']])
+            @endforeach
+            @if (count($paraLeer) > 3)<p class="text-muted inicio-pendientes-mas">Y {{ count($paraLeer) - 3 }} más en Cambios de turno.</p>@endif
+            @if (count($paraLeer) > 1)
+                <form method="POST" action="{{ route('leidas.todas', 'cambios') }}" class="marcar-leida marcar-leida-todas">@csrf<button type="submit" class="btn btn-sm btn-volver">Marcar todas como leídas</button></form>
+            @endif
+        </div>
+    @endif
+
+    @if (count($deMisAgentes))
+        {{-- El responsable ve lo que piden los agentes a su cargo («Depende de» en la ficha); lo puede marcar como leído. --}}
+        <div class="inicio-pendientes" id="inicio-mis-agentes">
+            <div class="inicio-pendientes-cabecera">
+                <h2>Solicitudes de tus agentes pendientes de aprobación ({{ count($deMisAgentes) }})</h2>
+            </div>
+            @foreach (array_slice($deMisAgentes, 0, 6) as $p)
+                @include('partials.inicio-pendiente')
+                @include('partials.marcar-leida', ['tipo' => $p['tipo'], 'id' => $p['id']])
+            @endforeach
+            @if (count($deMisAgentes) > 6)<p class="text-muted inicio-pendientes-mas">Y {{ count($deMisAgentes) - 6 }} más: las tienes todas en su apartado.</p>@endif
+            @if (count($deMisAgentes) > 1)
+                <form method="POST" action="{{ route('leidas.todas', 'agentes') }}" class="marcar-leida marcar-leida-todas">@csrf<button type="submit" class="btn btn-sm btn-volver">Marcar todas como leídas</button></form>
+            @endif
         </div>
     @endif
 

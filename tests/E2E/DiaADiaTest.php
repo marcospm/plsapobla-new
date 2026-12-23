@@ -99,14 +99,14 @@ class DiaADiaTest extends E2ETestCase
         $this->assertSame('pendiente_aprobacion', $ap->estado);
         $this->assertSame(['trabajo:'.$t], $this->tiposDia(self::AGENTE, $f), 'Mientras está pendiente el día sigue siendo de trabajo');
 
-        // Se avisa a los administradores; ni a la persona de la que depende ni a otro mando.
+        // Se avisa a los administradores para aprobarlo; a la persona de la que depende, solo para que lo sepa; a otro mando, nada.
         foreach ([self::ADMIN, self::JEFE, self::AGENTE_ADMIN] as $quien) {
             $this->assertTrue($this->tieneAviso($quien, 'solicita un AP'), "Debía avisarse a {$quien}");
         }
-        foreach ([self::SUPERVISOR, self::JEFE_EQUIPO] as $otro) {
-            $this->assertFalse($this->tieneAviso($otro, 'solicita un AP'), "No debía avisarse a {$otro}");
-            $this->noPuedeVer($otro, "/ap/{$ap->id}");
-        }
+        $this->assertTrue($this->tieneAviso(self::SUPERVISOR, 'Pendiente de aprobación.'));
+        $this->puedeVer(self::SUPERVISOR, "/ap/{$ap->id}")->assertDontSee('Aprobar y aplicar');
+        $this->assertFalse($this->tieneAviso(self::JEFE_EQUIPO, 'solicita un AP'), 'No es su agente');
+        $this->noPuedeVer(self::JEFE_EQUIPO, "/ap/{$ap->id}");
 
         // Quien aprueba ve el botón; quien la pide y un compañero no.
         $this->puedeVer(self::JEFE, "/ap/{$ap->id}")->assertSee('Aprobar y aplicar');
@@ -145,7 +145,7 @@ class DiaADiaTest extends E2ETestCase
         [$f2, $t2] = $this->diaApLibreDeAp(self::AGENTE_ADMIN_DE_JEFE_EQUIPO, 5);
         $this->ok(self::AGENTE_ADMIN_DE_JEFE_EQUIPO, '/ap', ['fecha' => $f2, 'turno' => $t2, 'motivo' => 'Gestiones']);
         $ap2 = $this->ultimo('app_solicitudes_ap');
-        $this->assertFalse($this->tieneAviso(self::JEFE_EQUIPO, 'solicita un AP'));
+        $this->assertTrue($this->tieneAviso(self::JEFE_EQUIPO, 'Pendiente de aprobación.'), 'Es su agente: lo ve, no lo aprueba');
         $this->rechazado(self::JEFE_EQUIPO, "/ap/{$ap2->id}/aprobar");
         $this->ok(self::ADMIN, "/ap/{$ap2->id}/aprobar");
         $this->assertSame('aprobada', $this->estado('app_solicitudes_ap', $ap2->id));

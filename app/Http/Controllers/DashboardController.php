@@ -60,10 +60,16 @@ class DashboardController extends Controller
         $pendientes = app(PendientesService::class)->visibles($user);
         $claveTipo = array_flip(PendientesService::MODULO_DE_TIPO);
         $porTipo = collect($pendientes)->countBy('tipo')->all();
-
         // Quien gestiona el cuadrante: dotación de los próximos días y alertas que piden actuar.
         $verPanel = $panel->puedeVer($user);
         $alertas = $verPanel ? $panel->alertas($user, $porTipo) : [];
+        // Solo para leer, igual que lo ve quien lo aprueba y también en el número de cada botón: el supervisor, los cambios de
+        // turno de todos; cada responsable, lo que piden sus agentes. Va después de las alertas, que son de lo que pide actuar.
+        $paraLeer = rescue(fn () => app(PendientesService::class)->cambiosParaLeer($user), [], true);
+        $deMisAgentes = rescue(fn () => app(PendientesService::class)->deMisAgentesParaLeer($user), [], true);
+        foreach ([...$paraLeer, ...$deMisAgentes] as $p) {
+            $porTipo[$p['tipo']] = ($porTipo[$p['tipo']] ?? 0) + 1;
+        }
         // El recuento para cuadrar (policías que faltan) no es un pendiente más: no suma al número del botón.
         $extraPorTurnos = collect($alertas)->filter(fn ($a) => str_contains($a['url'], '/turnos-extra') && empty($a['cuadre']))->sum('num');
         // El menú de gestión se ve siempre al admin: ocultarlo le dejaría sin acceso. Al supervisor, el
@@ -136,6 +142,8 @@ class DashboardController extends Controller
             'tituloEquipo' => $gestionaCuadrante ? 'Responsable del cuadrante' : 'Supervisor',
             'adminSecciones' => $adminSecciones,
             'pendientes' => $pendientes,
+            'paraLeer' => $paraLeer,
+            'deMisAgentes' => $deMisAgentes,
             'dotacion' => $verPanel ? $panel->dotacion() : [],
             'alertas' => $alertas,
             'paraTi' => $panelAgente->avisos($user),
