@@ -259,23 +259,46 @@ class Reglas
         return ['minAgentesEnTurno' => self::nonNegInt($r['minAgentesEnTurno'] ?? null, 1)];
     }
 
-    /** Festivo oficial o evento de alta asistencia marcado en Configuraciones. */
+    /** Festivo oficial o evento (de alta asistencia o no) marcado en Configuraciones. */
     public function esDiaEspecial(string $fecha): bool
     {
         return $this->diasEspeciales($fecha) !== [];
     }
 
+    /** Festivo o evento de alta asistencia: la tarde de ese día no se puede compensar. Un evento normal no limita. */
+    public function esFestivoOAltaAsistencia(string $fecha): bool
+    {
+        foreach ($this->diasEspeciales($fecha) as $d) {
+            if ($d['tipo'] === 'festivo' || $d['altaAsistencia']) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * ¿Es un evento de alta asistencia? Los guardados antes de existir la casilla cuentan como tal, porque ya limitaban.
+     *
+     * @param  array<string, mixed>  $dia  fila de diasEspeciales
+     */
+    public static function altaAsistencia(array $dia): bool
+    {
+        return ($dia['tipo'] ?? '') === 'evento' && ($dia['altaAsistencia'] ?? true) === true;
+    }
+
     /**
      * Festivos y eventos de Configuraciones que caen ese día (puede haber uno de cada).
      *
-     * @return list<array{fecha: string, tipo: 'festivo'|'evento', etiqueta: string}>
+     * @return list<array{fecha: string, tipo: 'festivo'|'evento', etiqueta: string, altaAsistencia: bool}>
      */
     public function diasEspeciales(string $fecha): array
     {
         $out = [];
         foreach ((array) ($this->state()->rules()['diasEspeciales'] ?? []) as $d) {
             if (is_array($d) && substr((string) ($d['fecha'] ?? ''), 0, 10) === substr($fecha, 0, 10)) {
-                $out[] = ['fecha' => substr($fecha, 0, 10), 'tipo' => ($d['tipo'] ?? '') === 'evento' ? 'evento' : 'festivo', 'etiqueta' => trim((string) ($d['etiqueta'] ?? ''))];
+                $out[] = ['fecha' => substr($fecha, 0, 10), 'tipo' => ($d['tipo'] ?? '') === 'evento' ? 'evento' : 'festivo', 'etiqueta' => trim((string) ($d['etiqueta'] ?? '')),
+                    'altaAsistencia' => self::altaAsistencia($d)];
             }
         }
 
@@ -308,7 +331,7 @@ class Reglas
     /** «Festivo: Navidad» (o «Festivo: … y evento: …»), o null si ese día no es festivo ni evento. */
     public function etiquetaDiaEspecial(string $fecha): ?string
     {
-        $partes = array_map(fn (array $d) => $d['tipo'].($d['etiqueta'] !== '' ? ': '.$d['etiqueta'] : ''), $this->diasEspeciales($fecha));
+        $partes = array_map(fn (array $d) => $d['tipo'].($d['altaAsistencia'] ? ' de alta asistencia' : '').($d['etiqueta'] !== '' ? ': '.$d['etiqueta'] : ''), $this->diasEspeciales($fecha));
 
         return $partes ? Str::ucfirst(implode(' y ', $partes)) : null;
     }

@@ -3599,12 +3599,15 @@ a.nav-user-link:focus {
 .cfg-people-list label { display: flex; gap: .65rem; align-items: flex-start; min-height: 2.5rem; padding: .35rem .15rem; }
 .cfg-people-list input[type="checkbox"] { width: 1.15rem; height: 1.15rem; margin-top: .15rem; flex-shrink: 0; }
 .dia-especial-row { display: grid; gap: .5rem; grid-template-columns: minmax(9rem, 11rem) minmax(8rem, 9rem) minmax(0, 1fr) auto; align-items: end; margin-bottom: .5rem; }
+.dia-especial-row .de-alta { grid-column: 1 / -1; order: 1; display: flex; align-items: center; gap: .5rem; margin: 0; }
+.dia-especial-row .de-alta[hidden] { display: none; }
 @media (max-width: 768px) {
   #form-reglas > .form-actions { display: grid; grid-template-columns: 1fr 1fr; }
   #form-reglas > .form-actions > .btn-admin, #form-reglas > .form-actions > a.btn { grid-column: 1 / -1; }
   .dia-especial-row { grid-template-columns: 1fr 1fr; }
   .dia-especial-row .de-etiqueta, .dia-especial-row .de-quitar { grid-column: 1 / -1; }
   .dia-especial-row .de-quitar { width: 100%; }
+  .dia-especial-row .de-alta { order: 0; min-height: 2.5rem; }
 }
 
 /* Gestión de policías: botones de la fila sin cortarse en escritorio */

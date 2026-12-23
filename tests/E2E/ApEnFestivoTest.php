@@ -18,7 +18,7 @@ class ApEnFestivoTest extends E2ETestCase
     {
         $this->guardarReglas(['diasEspeciales' => [
             ['fecha' => $this->dia(20), 'tipo' => 'festivo', 'etiqueta' => 'Sant Jaume'],
-            ['fecha' => $this->dia(20), 'tipo' => 'evento', 'etiqueta' => 'Fira'],
+            ['fecha' => $this->dia(20), 'tipo' => 'evento', 'etiqueta' => 'Fira', 'altaAsistencia' => false],
         ]]);
         self::$apFestivo = (int) DB::table('app_solicitudes_ap')->insertGetId(['solicitante_id' => 3, 'fecha' => $this->dia(20), 'turno' => 'dia', 'estado' => 'pendiente_aprobacion']);
         self::$apNormal = (int) DB::table('app_solicitudes_ap')->insertGetId(['solicitante_id' => 3, 'fecha' => $this->dia(21), 'turno' => 'dia', 'estado' => 'pendiente_aprobacion']);

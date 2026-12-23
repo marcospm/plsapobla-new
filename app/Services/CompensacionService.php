@@ -53,7 +53,7 @@ class CompensacionService extends AusenciaService
         if (CuadranteMensual::normalizar($turno) !== 'noche') {
             return;
         }
-        if (in_array(Fechas::diaSemana($fecha), [5, 6], true) || $this->reglas->esDiaEspecial($fecha)) {
+        if (in_array(Fechas::diaSemana($fecha), [5, 6], true) || $this->reglas->esFestivoOAltaAsistencia($fecha)) {
             throw new ErrorNegocio('El turno de tarde (18:00–06:00) no se puede compensar en viernes, sábado, festivo o evento de alta asistencia.');
         }
     }

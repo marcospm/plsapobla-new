@@ -123,13 +123,14 @@
                     <div class="card cfg-card" data-cfg-card>
                         <div class="card-body">
                             <h3 class="cfg-card-titulo">Festivos y eventos</h3>
-                            <p class="form-help">Esos días no se puede disfrutar un día de compensación en el turno de tarde (18:00–06:00). El turno de día sí, si queda la dotación mínima.</p>
+                            <p class="form-help">En un festivo o en un evento de alta asistencia no se puede disfrutar un día de compensación en el turno de tarde (18:00–06:00). El turno de día sí, si queda la dotación mínima. Un evento sin marcar como de alta asistencia no limita las compensaciones.</p>
                             <div id="dias-especiales">
                                 @foreach ($dias as $i => $d)
                                     <div class="dia-especial-row">
                                         <input class="form-control de-fecha" type="date" name="dias[{{ $i }}][fecha]" value="{{ $d['fecha'] ?? '' }}" aria-label="Fecha">
                                         <select class="form-control de-tipo" name="dias[{{ $i }}][tipo]" aria-label="Tipo"><option value="festivo" @selected(($d['tipo'] ?? '') !== 'evento')>Festivo</option><option value="evento" @selected(($d['tipo'] ?? '') === 'evento')>Evento</option></select>
                                         <input class="form-control de-etiqueta" type="text" maxlength="80" placeholder="Nombre" name="dias[{{ $i }}][etiqueta]" value="{{ $d['etiqueta'] ?? '' }}" aria-label="Nombre">
+                                        <label class="de-alta" @if (($d['tipo'] ?? '') !== 'evento') hidden @endif><input type="checkbox" name="dias[{{ $i }}][alta]" value="1" @checked(\App\Support\Reglas::altaAsistencia($d))> Alta asistencia: la tarde no se puede compensar</label>
                                         <button type="button" class="btn btn-outline-danger btn-sm de-quitar">Quitar</button>
                                     </div>
                                 @endforeach
@@ -313,11 +314,24 @@
                     <div class="card cfg-card" data-cfg-card>
                         <div class="card-body">
                             <h3 class="cfg-card-titulo">Prioridad horas extra (equidad)</h3>
-                            <p class="form-help">Cuándo se avisa de que un agente acumula muchas más horas extra que su grupo.</p>
+                            <p class="form-help">Cuándo se avisa de que un agente acumula muchas más horas extra que su grupo. En <a href="{{ route('prioridad.index') }}">Prioridad horas extra</a> sale con la marca <strong>«Desbalance grupo»</strong>. Es solo un aviso: no cambia el orden de prioridad ni impide asignarle turnos.</p>
+                            <div class="form-help">
+                                <strong>Cómo se calcula</strong>
+                                <ol style="margin:.25rem 0 .5rem;padding-left:1.25rem">
+                                    <li>Se saca la media de horas del grupo en el año. Cuentan los turnos extra, los de otro municipio, los turnos específicos y las prolongaciones que «cuentan para horas extra».</li>
+                                    <li>A esa media se le suma un margen: el <strong>mayor</strong> entre el umbral fijo y el porcentaje.</li>
+                                    <li>Quien llega a esa cifra o la pasa sale marcado.</li>
+                                </ol>
+                                <strong>Ejemplos</strong> (con 6 h y 35%)
+                                <ul style="margin:.25rem 0 .5rem;padding-left:1.25rem">
+                                    <li>Media de 10 h: el 35% son 3,5 h, así que manda el umbral de 6 h. Se marca a partir de <strong>16 h</strong>.</li>
+                                    <li>Media de 40 h: el 35% son 14 h, más que las 6 h. Se marca a partir de <strong>54 h</strong>.</li>
+                                </ul>
+                            </div>
                             <div class="cfg-grid-campos">
-                                {!! $campo('prioridadExtra.desbalanceMinHoras', 'px-min-h', 'Umbral fijo de desbalance (horas)', 'Por defecto: 6 h.') !!}
-                                {!! $campo('prioridadExtra.desbalancePctMedia', 'px-pct', 'Porcentaje sobre la media del grupo (%)', 'Por defecto: 35%.') !!}
-                                {!! $campo('prioridadExtra.desbalanceMinPersonasGrupo', 'px-min-g', 'Mínimo de personas para evaluar grupo', 'Por defecto: 3.') !!}
+                                {!! $campo('prioridadExtra.desbalanceMinHoras', 'px-min-h', 'Umbral fijo de desbalance (horas)', 'Por defecto: 6 h. Horas de más que siempre se permiten: evita avisos cuando el grupo lleva pocas.') !!}
+                                {!! $campo('prioridadExtra.desbalancePctMedia', 'px-pct', 'Porcentaje sobre la media del grupo (%)', 'Por defecto: 35%. Hace crecer el margen cuando el grupo ya lleva muchas horas.') !!}
+                                {!! $campo('prioridadExtra.desbalanceMinPersonasGrupo', 'px-min-g', 'Mínimo de personas para evaluar grupo', 'Por defecto: 3. En los grupos con menos agentes no se avisa: la media no sería fiable.') !!}
                             </div>
                         </div>
                     </div>
@@ -744,9 +758,12 @@
         div.innerHTML = '<input class="form-control de-fecha" type="date" name="dias[' + i + '][fecha]" aria-label="Fecha" required>' +
             '<select class="form-control de-tipo" name="dias[' + i + '][tipo]" aria-label="Tipo"><option value="festivo">Festivo</option><option value="evento">Evento</option></select>' +
             '<input class="form-control de-etiqueta" type="text" maxlength="80" placeholder="Nombre" name="dias[' + i + '][etiqueta]" aria-label="Nombre">' +
+            '<label class="de-alta" hidden><input type="checkbox" name="dias[' + i + '][alta]" value="1"> Alta asistencia: la tarde no se puede compensar</label>' +
             '<button type="button" class="btn btn-outline-danger btn-sm de-quitar">Quitar</button>';
         cont.appendChild(div); revisarVacio(); div.querySelector('input').focus(); form.dispatchEvent(new Event('input', { bubbles: true }));
     };
+    // «Alta asistencia» solo se puede marcar en un evento.
+    cont.addEventListener('change', function (e) { if (e.target.classList.contains('de-tipo')) { e.target.closest('.dia-especial-row').querySelector('.de-alta').hidden = e.target.value !== 'evento'; } });
     cont.addEventListener('click', function (e) { if (e.target.classList.contains('de-quitar')) { e.target.closest('.dia-especial-row').remove(); revisarVacio(); form.dispatchEvent(new Event('input', { bubbles: true })); } });
 
     // Excepciones por fechas de jornada, descanso y dotación (cada fila sale de la plantilla #exc-plantilla)

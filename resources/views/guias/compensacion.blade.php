@@ -34,6 +34,7 @@
 <x-guia-paso numero="3" titulo="Triau el dia i toqueu «Enviar»" img="d03-formulario.png" movil alt="Formulari Nuevo día de compensación amb els dies amb torn">
     <p>A <strong>Tus próximos días con turno</strong>, toqueu el dia que voleu (o escriviu la data a <strong>Fecha</strong>).</p>
     <p>Comprovau el <strong>Turno</strong>: s'omple tot sol. Si aquell dia en teniu dos, triau quin voleu compensar.</p>
+    <p>La <strong>tarda</strong> (18:00–06:00) no es pot compensar en divendres, dissabte, festiu ni en un esdeveniment d'alta assistència. En un esdeveniment normal, sí. El torn de dia es pot compensar sempre que quedin prou agents.</p>
     <p>El <strong>Motivo</strong> és opcional. Toqueu <strong>Enviar</strong>.</p>
     <p>Si ja no us queden dies, l'app us diu <strong>«No te quedan días de compensación»</strong>.</p>
 </x-guia-paso>

@@ -147,7 +147,7 @@ abstract class E2ETestCase extends TestCase
     }
 
     /**
-     * Día de trabajo que se puede compensar: una noche no vale en viernes, sábado ni festivo/evento.
+     * Día de trabajo que se puede compensar: una noche no vale en viernes, sábado, festivo ni evento de alta asistencia.
      *
      * @return array{0: string, 1: string}
      */
@@ -157,7 +157,7 @@ abstract class E2ETestCase extends TestCase
         for ($saltar = 0; $saltar < 60; $saltar++) {
             [$f, $t] = $this->diaTrabajo($pid, $desde, $saltar);
             $noche = CuadranteMensual::normalizar((string) $t) === 'noche';
-            if (! $noche || (! in_array(Fechas::diaSemana($f), [5, 6], true) && ! $reglas->esDiaEspecial($f))) {
+            if (! $noche || (! in_array(Fechas::diaSemana($f), [5, 6], true) && ! $reglas->esFestivoOAltaAsistencia($f))) {
                 return [$f, $t];
             }
         }

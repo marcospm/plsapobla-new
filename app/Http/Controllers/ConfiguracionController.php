@@ -312,7 +312,9 @@ class ConfiguracionController extends Controller
                 throw new ErrorNegocio('Festivos y eventos: hay un día sin fecha válida. Pon la fecha o quítalo.');
             }
             $tipo = ($d['tipo'] ?? '') === 'evento' ? 'evento' : 'festivo';
-            $dias["{$f}|{$tipo}"] = ['fecha' => $f, 'tipo' => $tipo, 'etiqueta' => mb_substr(trim((string) ($d['etiqueta'] ?? '')), 0, 80)];
+            // Se guarda uno de cada tipo por día: con dos eventos el mismo día, basta que uno sea de alta asistencia.
+            $alta = $tipo === 'evento' ? ['altaAsistencia' => ! empty($d['alta']) || ! empty($dias["{$f}|evento"]['altaAsistencia'])] : [];
+            $dias["{$f}|{$tipo}"] = ['fecha' => $f, 'tipo' => $tipo, 'etiqueta' => mb_substr(trim((string) ($d['etiqueta'] ?? '')), 0, 80)] + $alta;
         }
         ksort($dias);
         $nuevos['diasEspeciales'] = array_values($dias);
