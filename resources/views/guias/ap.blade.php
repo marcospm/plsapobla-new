@@ -35,7 +35,7 @@
 </x-guia-paso>
 
 <x-guia-paso numero="2" titulo="Toqueu «Pedir AP»" img="a02-lista.png" alt="Botó Pedir AP">
-    <p>Veureu els vostres AP (si en teniu) i els dies que encara podeu demanar.</p>
+    <p>Veureu els vostres AP (si en teniu), amb l'any dels dies que gasten (<strong>Año de los AP</strong>), i els dies que encara podeu demanar.</p>
     <p>Toqueu el botó blau <strong>Pedir AP</strong>.</p>
 </x-guia-paso>
 

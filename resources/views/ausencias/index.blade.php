@@ -36,7 +36,7 @@
                 @foreach ($pendientes as $s)
                     <tr>
                         <td data-label="Agente">{{ $s->numero_interno ?: '—' }}{{ $s->nombre ? ' · '.$s->nombre : '' }}</td>
-                        <td data-label="Cuándo">@include('ausencias._cuando')</td>
+                        <td data-label="Cuándo"><div>@include('ausencias._cuando')</div></td>
                         <td data-label=""><a href="{{ route($cfg['ruta'].'.show', $s->id) }}" class="btn btn-sm btn-primary">Ver y aprobar</a></td>
                     </tr>
                 @endforeach
@@ -54,7 +54,7 @@
                 @foreach ($paraLeer as $s)
                     <tr>
                         <td data-label="Agente">{{ $s->numero_interno ?: '—' }}{{ $s->nombre ? ' · '.$s->nombre : '' }}</td>
-                        <td data-label="Cuándo">@include('ausencias._cuando')</td>
+                        <td data-label="Cuándo"><div>@include('ausencias._cuando')</div></td>
                         <td data-label=""><a href="{{ route($cfg['ruta'].'.show', $s->id) }}" class="btn btn-sm btn-primary">Ver</a>@include('partials.marcar-leida', ['tipo' => $cfg['ruta'], 'id' => $s->id])</td>
                     </tr>
                 @endforeach
@@ -72,6 +72,7 @@
                 <th>Agente</th>
                 @if (! empty($cfg['permiso']))<th>Tipo</th>@endif
                 @if ($cfg['ruta'] === 'vacaciones')<th>Periodo</th><th>Prioridad bloque</th>@elseif ($cfg['modo'] === 'rango')<th>Inicio</th><th>Fin</th>@else<th>Fecha</th><th>Turno</th>@endif
+                @isset($cfg['anio'])<th>Año</th>@endisset
                 <th>Estado</th><th></th>
             </tr></thead>
             <tbody>
@@ -90,11 +91,12 @@
                         <td data-label="Fecha">{{ \App\Support\Fechas::conDia($s->fecha) }}</td>
                         <td data-label="Turno"><span class="turno-badge turno-{{ $s->turno }}">{{ \App\Support\CuadranteMensual::labelTurno($s->turno) }}</span></td>
                     @endif
+                    @isset($cfg['anio'])<td data-label="{{ $cfg['anio'] }}">{{ $cfg['ruta'] === 'ap' ? \App\Services\ApService::anioDe($s) : \App\Services\VacacionesService::anioDe($s) }}</td>@endisset
                     <td data-label="Estado">@include('partials.estado', ['estado' => $s->estado])</td>
                     <td data-label=""><a href="{{ route($cfg['ruta'].'.show', $s->id) }}" class="btn btn-sm btn-secondary">Ver</a></td>
                 </tr>
             @empty
-                <tr><td colspan="5">Sin solicitudes.</td></tr>
+                <tr><td colspan="6">Sin solicitudes.</td></tr>
             @endforelse
             </tbody>
         </table>

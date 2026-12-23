@@ -46,11 +46,12 @@ class ReporteSolicitudesService
     }
 
     /**
-     * Líneas que cumplen los filtros, de la más reciente a la más antigua.
+     * Líneas que cumplen los filtros, de la más reciente a la más antigua. «anio»: de qué año son los días que gastan los
+     * AP y las vacaciones (los demás tipos no lo llevan).
      *
      * @param  list<string>  $tipos
      * @param  list<int>|null  $tiposPermiso  de los permisos, solo estos tipos (null = todos)
-     * @return list<array{id: string, tipo: string, tipoLabel: string, fecha: string, orden: string, detalle: string, estado: string, estadoLabel: string, dias: ?int, agentes: list<int>}>
+     * @return list<array{id: string, tipo: string, tipoLabel: string, fecha: string, orden: string, anio: ?int, detalle: string, estado: string, estadoLabel: string, dias: ?int, agentes: list<int>}>
      */
     public function lineas(array $tipos, ?int $agente, ?string $estado, ?string $desde, ?string $hasta, ?array $tiposPermiso = null): array
     {
@@ -86,9 +87,8 @@ class ReporteSolicitudesService
             ->when($desde, fn ($w) => $w->where('fecha', '>=', $desde))
             ->when($hasta, fn ($w) => $w->where('fecha', '<=', $hasta));
 
-        // Del AP se dice también de qué año son los días que gasta.
         return $q->get()->map(fn ($s) => $this->linea($s, $tipo, substr($s->fecha, 0, 10), Fechas::corta($s->fecha),
-            trim(($tipo === 'ap' ? 'AP de '.ApService::anioDe($s).' · ' : '').CuadranteMensual::labelTurno($s->turno).($s->motivo ? ' · '.$s->motivo : '')), 1, [(int) $s->solicitante_id]))->all();
+            trim(CuadranteMensual::labelTurno($s->turno).($s->motivo ? ' · '.$s->motivo : '')), 1, [(int) $s->solicitante_id]))->all();
     }
 
     /**
@@ -113,7 +113,7 @@ class ReporteSolicitudesService
             $dias = $b < $a ? 0 : (int) (new DateTimeImmutable($a))->diff(new DateTimeImmutable($b))->days + 1;
             $fecha = Fechas::corta($ini).($fin === null ? ' – sin fecha de fin' : ($fin !== $ini ? ' – '.Fechas::corta($fin) : ''));
             $detalle = match ($tipo) {
-                'vacaciones' => 'Vacaciones de '.VacacionesService::anioDe($s),
+                'vacaciones' => 'Vacaciones',
                 'permisos' => ($tiposPermiso[$s->tipo_permiso_id] ?? 'Permiso').(empty($s->documento_ruta) ? ' · sin documento' : ' · con documento'),
                 default => 'Baja',
             };
@@ -161,6 +161,11 @@ class ReporteSolicitudesService
         $estadoLabel = ($estados[$s->estado][0] ?? ucfirst((string) $s->estado)).(in_array($s->deshecha ?? false, [true, 1, '1', 't'], true) ? ' (deshecho)' : '');
 
         return ['id' => $tipo.'-'.$s->id, 'tipo' => $tipo, 'tipoLabel' => self::TIPOS[$tipo][0], 'fecha' => $fecha, 'orden' => $orden,
+            'anio' => match ($tipo) {
+                'ap' => ApService::anioDe($s),
+                'vacaciones' => VacacionesService::anioDe($s),
+                default => null,
+            },
             'detalle' => $detalle, 'estado' => $estado, 'estadoLabel' => $estadoLabel, 'dias' => $dias, 'agentes' => $agentes];
     }
 

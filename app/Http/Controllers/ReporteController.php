@@ -75,8 +75,8 @@ class ReporteController extends Controller
         $nums = Policia::pluck('numero_interno', 'id');
 
         if ($request->query('formato') === 'csv') {
-            return Csv::descargar('reporte-permisos-ausencias-cambios-'.date('Y-m-d'), ['Tipo', 'Fecha', 'Agente(s)', 'Detalle', 'Estado', 'Días'],
-                array_map(fn ($l) => [$l['tipoLabel'], $l['fecha'], collect($l['agentes'])->map(fn ($id) => 'Nº '.($nums[$id] ?? $id))->implode(', '),
+            return Csv::descargar('reporte-permisos-ausencias-cambios-'.date('Y-m-d'), ['Tipo', 'Fecha', 'Año', 'Agente(s)', 'Detalle', 'Estado', 'Días'],
+                array_map(fn ($l) => [$l['tipoLabel'], $l['fecha'], $l['anio'] ?? '', collect($l['agentes'])->map(fn ($id) => 'Nº '.($nums[$id] ?? $id))->implode(', '),
                     $l['detalle'], $l['estadoLabel'], $l['dias'] ?? ''], $lineas));
         }
         $resumen = null;

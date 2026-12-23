@@ -20,7 +20,7 @@ class ReporteSolicitudesTest extends E2ETestCase
         $this->ponerRoles(2, ['ROLE_SUPERVISOR']);
         $this->guardarReglas(['cuadrante' => ['ajustadoresIds' => [5]]]);
         $ahora = now();
-        self::$ids['ap'] = (int) DB::table('app_solicitudes_ap')->insertGetId(['solicitante_id' => 3, 'fecha' => $this->dia(10), 'turno' => 'dia', 'motivo' => 'Boda', 'estado' => 'aprobada', 'creado_en' => $ahora]);
+        self::$ids['ap'] = (int) DB::table('app_solicitudes_ap')->insertGetId(['solicitante_id' => 3, 'fecha' => $this->dia(10), 'turno' => 'dia', 'motivo' => 'Boda', 'anio' => (int) substr($this->dia(10), 0, 4) - 1, 'estado' => 'aprobada', 'creado_en' => $ahora]);
         self::$ids['ap_pend'] = (int) DB::table('app_solicitudes_ap')->insertGetId(['solicitante_id' => 4, 'fecha' => $this->dia(12), 'turno' => 'noche', 'motivo' => 'Médico', 'estado' => 'pendiente_aprobacion', 'creado_en' => $ahora]);
         self::$ids['comp'] = (int) DB::table('app_solicitudes_compensacion')->insertGetId(['solicitante_id' => 3, 'fecha' => $this->dia(40), 'turno' => 'dia', 'estado' => 'rechazada', 'creado_en' => $ahora]);
         self::$ids['vac'] = (int) DB::table('app_solicitudes_vacaciones')->insertGetId(['solicitante_id' => 3, 'anio' => (int) substr($this->dia(20), 0, 4), 'mes' => (int) substr($this->dia(20), 5, 2), 'decena' => 1,
@@ -79,6 +79,12 @@ class ReporteSolicitudesTest extends E2ETestCase
         $this->assertMatchesRegularExpression('/Total 103[^<]*<\/b> · 1 línea\(s\): Baja 1<\/td><td class="num"><b>3<\/b>/u', $html);
         $this->assertMatchesRegularExpression('/Total general<\/b><\/td><td class="num"><b>9<\/b>/u', $html);
 
+        // El año de los días sale en la lista y en el resultado; la baja no lleva.
+        $anioAp = (int) substr($this->dia(10), 0, 4) - 1;
+        $this->assertStringContainsString('<td data-label="Año">'.$anioAp.'</td>', $html);
+        $this->assertMatchesRegularExpression('/<td>AP<\/td><td>[^<]+<\/td><td>'.$anioAp.'<\/td>/u', $html);
+        $this->assertMatchesRegularExpression('/<td>Baja<\/td><td>[^<]+<\/td><td>—<\/td>/u', $html);
+
         // Los días se cuentan dentro del periodo filtrado.
         $html = (string) $this->puedeVer(1, self::URL.'?generar=1&desde='.$this->dia(22).'&'.http_build_query(['sel' => ['vacaciones-'.self::$ids['vac']]]))->getContent();
         $this->assertMatchesRegularExpression('/Total general<\/b><\/td><td class="num"><b>3<\/b>/u', $html);
@@ -88,8 +94,11 @@ class ReporteSolicitudesTest extends E2ETestCase
         $csv = $this->como(1)->get(self::URL.'?formato=csv&agente=3');
         $csv->assertOk();
         $texto = $csv->streamedContent();
-        $this->assertStringContainsString('Tipo;Fecha;Agente(s);Detalle;Estado;Días', $texto);
+        $this->assertStringContainsString('Tipo;Fecha;Año;Agente(s);Detalle;Estado;Días', $texto);
         $this->assertStringContainsString('Vacaciones', $texto);
+        $this->assertMatchesRegularExpression('/^AP;[^;]+;'.((int) substr($this->dia(10), 0, 4) - 1).';/m', $texto, 'El año de los días que gasta, no el de la fecha');
+        $this->assertMatchesRegularExpression('/^"?Vacaciones"?;[^;]+;'.substr($this->dia(20), 0, 4).';/m', $texto);
+        $this->assertMatchesRegularExpression('/^"?Cambio de turno"?;[^;]+;;/m', $texto, 'Los cambios no llevan año');
         $this->assertStringContainsString('Cambio de turno', $texto);
         $this->assertStringNotContainsString('Baja', $texto, 'La baja es del 103');
     }

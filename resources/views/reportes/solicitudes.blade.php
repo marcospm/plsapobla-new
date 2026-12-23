@@ -85,15 +85,15 @@
                     @if ($desde || $hasta) · {{ $desde ? $F::corta($desde) : '…' }} → {{ $hasta ? $F::corta($hasta) : '…' }}@endif
                 </div>
                 <div class="rep-scroll"><table class="rep-tabla">
-                    <thead><tr><th style="width:20%">Agente</th><th style="width:13%">Tipo</th><th style="width:17%">Fecha</th><th style="width:30%">Detalle</th><th style="width:13%">Estado</th><th class="num" style="width:7%">Días</th></tr></thead>
+                    <thead><tr><th style="width:20%">Agente</th><th style="width:13%">Tipo</th><th style="width:17%">Fecha</th><th style="width:6%">Año</th><th style="width:24%">Detalle</th><th style="width:13%">Estado</th><th class="num" style="width:7%">Días</th></tr></thead>
                     <tbody>
                     @foreach ($resumen['agentes'] as $a)
                         @foreach ($a['lineas'] as $l)
-                            <tr><td>{{ $a['label'] }}</td><td>{{ $l['tipoLabel'] }}</td><td>{{ $l['fecha'] }}</td><td>{{ $l['detalle'] }}</td><td>{{ $l['estadoLabel'] }}</td><td class="num">{{ $l['dias'] ?? '—' }}</td></tr>
+                            <tr><td>{{ $a['label'] }}</td><td>{{ $l['tipoLabel'] }}</td><td>{{ $l['fecha'] }}</td><td>{{ $l['anio'] ?? '—' }}</td><td>{{ $l['detalle'] }}</td><td>{{ $l['estadoLabel'] }}</td><td class="num">{{ $l['dias'] ?? '—' }}</td></tr>
                         @endforeach
-                        <tr class="sub"><td colspan="5"><b>Total {{ $a['label'] }}</b> · {{ $a['total'] }} línea(s): {{ collect($a['porTipo'])->map(fn ($n, $t) => "{$t} {$n}")->implode(', ') }}</td><td class="num"><b>{{ $a['dias'] }}</b></td></tr>
+                        <tr class="sub"><td colspan="6"><b>Total {{ $a['label'] }}</b> · {{ $a['total'] }} línea(s): {{ collect($a['porTipo'])->map(fn ($n, $t) => "{$t} {$n}")->implode(', ') }}</td><td class="num"><b>{{ $a['dias'] }}</b></td></tr>
                     @endforeach
-                    <tr class="tot"><td colspan="5"><b>Total general</b></td><td class="num"><b>{{ $resumen['dias'] }}</b></td></tr>
+                    <tr class="tot"><td colspan="6"><b>Total general</b></td><td class="num"><b>{{ $resumen['dias'] }}</b></td></tr>
                     </tbody>
                 </table></div>
             </div>
@@ -115,20 +115,21 @@
                 </div>
             </div>
             <table class="table table-stack-mobile">
-                <thead><tr><th style="width:2.5rem"></th><th>Tipo</th><th>Fecha</th><th>Agente(s)</th><th>Detalle</th><th>Estado</th><th>Días</th></tr></thead>
+                <thead><tr><th style="width:2.5rem"></th><th>Tipo</th><th>Fecha</th><th>Año</th><th>Agente(s)</th><th>Detalle</th><th>Estado</th><th>Días</th></tr></thead>
                 <tbody>
                 @forelse ($lineas as $l)
                     <tr>
                         <td data-label=""><input type="checkbox" class="rep-check" name="sel[]" value="{{ $l['id'] }}" @checked($sel === null || in_array($l['id'], $sel, true)) aria-label="Incluir"></td>
                         <td data-label="Tipo"><strong>{{ $l['tipoLabel'] }}</strong></td>
                         <td data-label="Fecha">{{ $l['fecha'] }}</td>
+                        <td data-label="Año">{{ $l['anio'] ?? '—' }}</td>
                         <td data-label="Agente(s)">{{ collect($l['agentes'])->map(fn ($p) => 'Nº '.($nums[$p] ?? $p))->implode(', ') }}</td>
                         <td data-label="Detalle">{{ $l['detalle'] }}</td>
                         <td data-label="Estado">{{ $l['estadoLabel'] }}</td>
                         <td data-label="Días">{{ $l['dias'] ?? '—' }}</td>
                     </tr>
                 @empty
-                    <tr><td colspan="7" class="text-muted" style="text-align:center;padding:1.5rem">No hay solicitudes con estos filtros.</td></tr>
+                    <tr><td colspan="8" class="text-muted" style="text-align:center;padding:1.5rem">No hay solicitudes con estos filtros.</td></tr>
                 @endforelse
                 </tbody>
             </table>

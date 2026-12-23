@@ -63,6 +63,10 @@ class AnioApTest extends E2ETestCase
         $this->assertSame(0, app(ApService::class)->diasRestantes(Policia::find(4), $y));
         $this->puedeVer(4, '/ap/'.$ap->id)->assertSee('Año de los AP:</strong> '.$y, false)->assertDontSee('Cambiar año');
 
+        // El año sale en su lista y, a quien aprueba, en los pendientes.
+        $this->puedeVer(4, '/ap')->assertSee('<td data-label="Año de los AP">'.$y.'</td>', false)->assertSee('<td data-label="Año de los AP">'.($y - 1).'</td>', false);
+        $this->puedeVer(1, '/ap')->assertSee('· AP de '.$y);
+
         // Se aprueba: el cupo del año elegido aún da para él.
         $this->ok(1, "/ap/{$ap->id}/aprobar");
         $this->assertSame('aprobada', DB::table('app_solicitudes_ap')->where('id', $ap->id)->value('estado'));

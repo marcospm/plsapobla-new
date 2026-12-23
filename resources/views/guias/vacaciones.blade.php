@@ -38,7 +38,7 @@
 
 <x-guia-paso numero="2" titulo="Mirau la quota i toqueu «Pedir vacaciones»" img="v02-lista.png" movil alt="Pantalla de vacances amb la quota i el botó Pedir vacaciones">
     <p>A dalt surt la <strong>quota anual</strong>: quants dies us queden aquest any (i, a final d'any, també el següent). Amb el botó <strong>Días por año</strong> veureu els gastats i els que us queden de cada any.</p>
-    <p>A sota hi ha les vacances que ja heu demanat, amb el seu estat.</p>
+    <p>A sota hi ha les vacances que ja heu demanat, amb l'any dels dies que gasten (<strong>Año de las vacaciones</strong>) i el seu estat.</p>
     <p>Toqueu el botó blau <strong>Pedir vacaciones</strong>.</p>
 </x-guia-paso>
 
