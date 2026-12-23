@@ -143,12 +143,24 @@ class PendientesService
             }
             foreach ($this->sinLeer($u, $ruta, DB::table($tabla)->where('estado', 'pendiente_aprobacion')->whereIn('solicitante_id', $agentes)->orderBy($col)->get()) as $s) {
                 $hasta = isset($s->fecha_fin) && substr((string) $s->fecha_fin, 0, 10) !== substr((string) $s->{$col}, 0, 10) ? ' – '.Fechas::corta($s->fecha_fin) : '';
-                $out[] = ['tipo' => $ruta, 'titulo' => $titulo, 'detalle' => self::quien($s, $u, $nums).' · '.Fechas::corta($s->{$col}).$hasta,
+                $out[] = ['tipo' => $ruta, 'titulo' => $titulo, 'detalle' => self::quien($s, $u, $nums).' · '.Fechas::corta($s->{$col}).$hasta.self::deOtroAnio($ruta, $s),
                     'url' => route("{$ruta}.show", $s->id), 'id' => (int) $s->id];
             }
         }
 
         return $out;
+    }
+
+    /** « · días de 2026» en los AP y vacaciones que gastan días de un año que no es el de su fecha. */
+    private static function deOtroAnio(string $ruta, object $s): string
+    {
+        $de = match ($ruta) {
+            'ap' => ApService::deOtroAnio($s),
+            'vacaciones' => VacacionesService::deOtroAnio($s),
+            default => '',
+        };
+
+        return $de === '' ? '' : " · días {$de}";
     }
 
     /**
@@ -202,7 +214,7 @@ class PendientesService
             // También lo propio, si quien mira se lo puede aprobar (admin o responsable del cuadrante): está pendiente de él.
             foreach (DB::table($cls::TABLA)->where('estado', 'pendiente_aprobacion')->orderBy($col)->get() as $s) {
                 if ($svc->puedeAprobar($s, $u)) {
-                    $item = ['tipo' => $ruta, 'titulo' => $titulo, 'detalle' => self::quien($s, $u, $nums).' · '.Fechas::corta($s->{$col}), 'url' => route("{$ruta}.show", $s->id), 'id' => (int) $s->id, 'acciones' => ['aprobar', 'rechazar']];
+                    $item = ['tipo' => $ruta, 'titulo' => $titulo, 'detalle' => self::quien($s, $u, $nums).' · '.Fechas::corta($s->{$col}).self::deOtroAnio($ruta, $s), 'url' => route("{$ruta}.show", $s->id), 'id' => (int) $s->id, 'acciones' => ['aprobar', 'rechazar']];
                     if ($ruta === 'ap' && ($especial = $reglas->etiquetaDiaEspecial((string) $s->fecha))) {
                         $item['diaEspecial'] = $especial;
                     }

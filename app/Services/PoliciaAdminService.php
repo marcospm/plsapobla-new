@@ -3,17 +3,19 @@
 namespace App\Services;
 
 use App\Models\Policia;
+use App\Support\AnioCupo;
 use App\Support\Ausencias;
 use App\Support\Bloqueo;
 use App\Support\ComoUsuario;
 use App\Support\ErrorNegocio;
+use App\Support\Fechas;
 use App\Support\Reglas;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
  * Alta, edición y baja lógica de policías (policia.js), cuotas del año y contraseña de acceso.
- * Solo el administrador.
+ * Solo el administrador, salvo los AP pendientes del año arrastrado, que también los cambian los responsables del cuadrante.
  */
 class PoliciaAdminService
 {
@@ -24,7 +26,7 @@ class PoliciaAdminService
     /** Roles que se gestionan desde Configuraciones y se conservan al editar la ficha. */
     private const ROLES_CONFIG = ['ROLE_RESPONSABLE_VESTUARIO', 'ROLE_RESPONSABLE_ARMAMENTO'];
 
-    public function __construct(private Reglas $reglas, private Ausencias $ausencias) {}
+    public function __construct(private Reglas $reglas, private Ausencias $ausencias, private ApService $ap) {}
 
     private function assertAdmin(Policia $u): void
     {
@@ -63,6 +65,78 @@ class PoliciaAdminService
         }
 
         return (int) $v;
+    }
+
+    /**
+     * AP que le quedan del año anterior al primero con cupo (2026) y hasta cuándo los puede pedir. null cuando ese año ya
+     * no se puede gastar.
+     *
+     * @return array{anio: int, quedan: int, usados: int, hasta: string}|null
+     */
+    public function apArrastrados(Policia $p): ?array
+    {
+        $anio = AnioCupo::anioSinCupo();
+
+        return $anio === null ? null : ['anio' => $anio, 'quedan' => $this->ap->diasRestantes($p, $anio), 'usados' => $this->ap->diasUsados((int) $p->id, $anio), 'hasta' => (string) $this->ap->limiteDe($p, $anio)];
+    }
+
+    /** El administrador o un responsable del cuadrante cambia los AP pendientes del año arrastrado y su fecha límite. */
+    public function guardarApArrastrados(Policia $u, int $id, array $d): void
+    {
+        if (! $u->gestionaCuadrante()) {
+            throw new ErrorNegocio('Solo el administrador o un responsable del cuadrante puede cambiar los AP pendientes.');
+        }
+        $p = Policia::find($id);
+        if (! $p || $p->eliminado) {
+            throw new ErrorNegocio('Policía no encontrado.');
+        }
+        $fila = $this->filaApArrastrados($p, $d);
+        ComoUsuario::run($u, fn () => $this->ponerApArrastrados($u, $p, $fila));
+    }
+
+    /**
+     * Lo que cambia de los AP pendientes. Se escriben los que quedan y se guarda el total (con los ya gastados); si no se ha
+     * tocado el número, no se cambia, aunque entretanto haya pedido alguno.
+     *
+     * @return array{ap_arrastrados?: int, ap_arrastrados_hasta?: string}
+     */
+    private function filaApArrastrados(Policia $p, array $d): array
+    {
+        $ahora = $this->apArrastrados($p);
+        if ($ahora === null || ! array_key_exists('ap_arrastrados', $d)) {
+            return [];
+        }
+        $fila = [];
+        $quedan = self::entero($d['ap_arrastrados'], 0, 366, "AP pendientes de {$ahora['anio']}") ?? 0;
+        if ($quedan !== (int) ($d['ap_arrastrados_antes'] ?? $ahora['quedan'])) {
+            $fila['ap_arrastrados'] = $quedan + $ahora['usados'];
+        }
+        $hasta = trim((string) ($d['ap_arrastrados_hasta'] ?? ''));
+        $partes = preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $hasta, $m) ? $m : null;
+        if (! $partes || ! checkdate((int) $m[2], (int) $m[3], (int) $m[1])) {
+            throw new ErrorNegocio("Indica hasta qué día se pueden pedir los AP de {$ahora['anio']}.");
+        }
+        if ($hasta !== $ahora['hasta']) {
+            $fila['ap_arrastrados_hasta'] = $hasta;
+        }
+
+        return $fila;
+    }
+
+    /** @param  array{ap_arrastrados?: int, ap_arrastrados_hasta?: string}  $fila */
+    private function ponerApArrastrados(Policia $u, Policia $p, array $fila): void
+    {
+        if ($fila === []) {
+            return;
+        }
+        $antes = $this->apArrastrados($p);
+        DB::table('policias')->where('id', $p->id)->update($fila + ['actualizado_en' => now()]);
+        $despues = $this->apArrastrados(Policia::find($p->id));
+        $num = $p->numero_interno ?: $p->username;
+        $texto = fn (array $a) => $a['quedan'].' hasta el '.Fechas::corta($a['hasta']);
+        DB::table('app_auditoria')->insert(['accion' => 'ap_pendientes', 'actor_id' => $u->id, 'actor_label' => $u->nombre ?: $u->username,
+            'objetivo_id' => $p->id, 'objetivo_label' => "Nº {$num}", 'resumen' => "AP pendientes de {$antes['anio']} de Nº {$num}: {$texto($antes)} → {$texto($despues)}",
+            'detalle' => json_encode(['antes' => $antes, 'despues' => $despues]), 'canal' => 'app']);
     }
 
     /** @return int id del policía */
@@ -139,12 +213,13 @@ class PoliciaAdminService
             'bloques_anuales_defecto' => self::entero($d['bloques_anuales_defecto'] ?? '', 1, 50, 'Bloques anuales'),
             'actualizado_en' => now(),
         ];
-        $anio = (int) date('Y');
+        $apArrastrados = $previo ? $this->filaApArrastrados($previo, $d) : [];
+        $anio = AnioCupo::primero();
         $cuotaAp = self::entero($d['cuota_dias_ap'] ?? '', 0, 366, "Días AP {$anio}");
         $cuotaVac = self::entero($d['cuota_dias_vacaciones'] ?? '', 0, 366, "Días vacaciones {$anio}");
         $quitarTutor = $previo && ! in_array('ROLE_POLICIA_TUTOR', $roles, true);
 
-        return ComoUsuario::run($u, function () use ($id, $fila, $username, $numero, $anio, $cuotaAp, $cuotaVac, $quitarTutor) {
+        return ComoUsuario::run($u, function () use ($u, $previo, $id, $fila, $username, $numero, $anio, $cuotaAp, $cuotaVac, $quitarTutor, $apArrastrados) {
             Bloqueo::tomar('policias-alta');
             $activos = fn ($q) => $q->where(fn ($w) => $w->whereNull('eliminado')->orWhere('eliminado', false))->when($id, fn ($w) => $w->where('id', '!=', $id));
             if ($activos(DB::table('policias'))->whereRaw('lower(username) = ?', [mb_strtolower($username)])->exists()) {
@@ -155,6 +230,7 @@ class PoliciaAdminService
             }
             if ($id) {
                 DB::table('policias')->where('id', $id)->update($fila);
+                $this->ponerApArrastrados($u, $previo, $apArrastrados);
             } else {
                 $id = $this->ausencias->siguienteId('policias', 'policias');
                 DB::table('policias')->insert($fila + ['id' => $id, 'eliminado' => false]);

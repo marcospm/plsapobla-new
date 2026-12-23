@@ -8,6 +8,8 @@ use App\Services\AusenciaDesdeCuadrante;
 use App\Services\CuadranteAdminService;
 use App\Services\PoliciaTutorService;
 use App\Services\TipoPermisoService;
+use App\Services\VacacionesService;
+use App\Support\AnioCupo;
 use App\Support\Deshacer;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
@@ -65,8 +67,9 @@ class CuadranteAdminController extends Controller
             'contexto' => $valida ? $this->svc->contextoAjuste($pid, $f) : null,
             'historial' => $valida ? $this->svc->historialDia($pid, $f) : [],
             'cupos' => $valida ? collect(['ap', 'vacaciones', 'compensacion'])->mapWithKeys(fn ($m) => [$m => $this->svc->cupo($p, $f, $m)])->all() : [],
-            // AP: de qué año son los días que gasta (el de la fecha o el anterior) y cuántos quedan de cada uno.
-            'aniosAp' => $valida ? collect(ApService::aniosPosibles($f))->mapWithKeys(fn ($y) => [$y => app(ApService::class)->diasRestantes($p, $y)])->all() : [],
+            // AP y vacaciones: de qué año son los días que gasta (el de la fecha o el anterior) y cuántos quedan de cada uno.
+            'anios' => $valida ? ['ap' => app(ApService::class)->opcionesAnio($p, $f, false, null, true), 'vacaciones' => app(VacacionesService::class)->opcionesAnio($p, $f, false, null, true)] : [],
+            'aniosVarios' => AnioCupo::posibles(Fechas::hoy()),
             'esTutor' => PoliciaTutorService::esTutor($p),
             'tiposPermiso' => TipoPermisoService::nombres(),
             'tutor' => $valida ? DB::table('app_policia_tutor')->where('policia_id', $pid)->where('fecha_inicio', '<=', $f)->where('fecha_fin', '>=', $f)->first() : null,
@@ -144,7 +147,7 @@ class CuadranteAdminController extends Controller
         $volver = redirect()->route('cuadrantes.ajuste', array_filter(['policia' => $request->input('volver_policia'), 'fecha' => $request->input('volver_fecha')]))->withFragment('ajuste-varios');
         try {
             $r = $this->svc->aplicarVarios($request->user(), array_map('intval', $d['policias']), $d['desde'], $d['hasta'], $d['modo'], $d['motivo'] ?? null,
-                $request->input('jornada_inicio'), $request->input('jornada_fin'), $request->integer('tipo_permiso_id') ?: null);
+                $request->input('jornada_inicio'), $request->input('jornada_fin'), $request->integer('tipo_permiso_id') ?: null, $request->integer('anio') ?: null);
         } catch (ErrorNegocio $e) {
             return $volver->withErrors(['ajuste' => $e->getMessage()])->withInput();
         }

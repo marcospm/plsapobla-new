@@ -12,7 +12,7 @@
 @section('content')
 <div class="container">
     <x-cabecera titulo="Ajustar días a mano" ayuda="Día, Tarde, Día y tarde o Libre sustituyen el día sin cupos, descansos ni antelación: solo cambian el cuadrante y quedan en auditoría. AP, vacaciones, compensación, baja y permiso se registran como si los pidieras en nombre del agente desde su apartado.">
-        <x-slot:mas>AP, vacaciones, compensación, baja y permiso siguen las mismas reglas que en su apartado (antelación, días que le quedan, dotación mínima, otras ausencias…): si no se cumple alguna, no se pone y te dice por qué. Si se cumplen, quedan aprobadas, salen en su lista, gastan días y se avisa al agente; para quitarlas, cancélalas desde la lista. El AP y la baja piden motivo (mínimo 5 caracteres); el permiso, su tipo (el documento no hace falta). Si pones otra cosa en un día que tenía un AP, vacaciones, compensación o baja aprobada, esa solicitud deja de cubrir ese día. Si el día ya tenía un ajuste, «Quitar ajuste» lo devuelve a como estaba antes del primero; si entonces tenía una ausencia que ya se ha anulado, vuelve su turno de trabajo. Si el día tiene varios turnos, elige de cuál es el AP o la compensación; en el AP puedes elegir también de qué año son los días. Al poner Día o Tarde puedes cambiar el horario de la jornada (por ejemplo, una tarde de 14:00 a 18:00): la jornada y los descansos se comprueban con esas horas, así que deja más margen para turnos extra. Para varios días o varios agentes a la vez, usa «Ajustar varios días o agentes» al final.</x-slot:mas>
+        <x-slot:mas>AP, vacaciones, compensación, baja y permiso siguen las mismas reglas que en su apartado (antelación, días que le quedan, dotación mínima, otras ausencias…): si no se cumple alguna, no se pone y te dice por qué. Si se cumplen, quedan aprobadas, salen en su lista, gastan días y se avisa al agente; para quitarlas, cancélalas desde la lista. El AP y la baja piden motivo (mínimo 5 caracteres); el permiso, su tipo (el documento no hace falta). Si pones otra cosa en un día que tenía un AP, vacaciones, compensación o baja aprobada, esa solicitud deja de cubrir ese día. Si el día ya tenía un ajuste, «Quitar ajuste» lo devuelve a como estaba antes del primero; si entonces tenía una ausencia que ya se ha anulado, vuelve su turno de trabajo. Si el día tiene varios turnos, elige de cuál es el AP o la compensación; en el AP y las vacaciones puedes elegir también de qué año son los días. Al poner Día o Tarde puedes cambiar el horario de la jornada (por ejemplo, una tarde de 14:00 a 18:00): la jornada y los descansos se comprueban con esas horas, así que deja más margen para turnos extra. Para varios días o varios agentes a la vez, usa «Ajustar varios días o agentes» al final.</x-slot:mas>
     </x-cabecera>
     <form method="GET" class="card mb-4"><div class="card-body d-flex gap-2 flex-wrap items-end">
         <div class="form-group"><label class="form-label" for="aj-agente">Agente</label><select class="form-control" id="aj-agente" name="policia" required><option value="">— Elige —</option>@foreach ($agentes as $a)<option value="{{ $a->id }}" @selected($p && $p->id === $a->id)>Nº {{ $a->numero_interno }} {{ $a->nombre }}</option>@endforeach</select></div>
@@ -60,7 +60,7 @@
                     <button class="btn btn-sm btn-secondary" type="submit" data-confirmar="¿Quitar el policía tutor de este día? Su turno vuelve a contar." data-confirmar-peligro>Quitar policía tutor este día</button>
                 </form>
             @endif
-            <p class="text-muted">Restantes {{ substr($fecha, 0, 4) }}: AP {{ $cupos['ap']['restantes'] ?? '—' }} · vacaciones {{ $cupos['vacaciones']['restantes'] ?? '—' }} · compensación {{ $cupos['compensacion']['restantes'] ?? '—' }}</p>
+            <p class="text-muted">Restantes {{ substr($fecha, 0, 4) }}: AP {{ $cupos['ap']['restantes'] ?? \App\Support\AnioCupo::gastados($cupos['ap']['usados']).' ('.\App\Support\AnioCupo::SIN_CUPO.')' }} · vacaciones {{ $cupos['vacaciones']['restantes'] ?? \App\Support\AnioCupo::gastados($cupos['vacaciones']['usados']).' ('.\App\Support\AnioCupo::SIN_CUPO.')' }} · compensación {{ $cupos['compensacion']['restantes'] ?? '—' }}</p>
             <form method="POST" action="{{ route('cuadrantes.aplicarAjuste') }}" id="form-ajuste">
                 @csrf
                 <input type="hidden" name="policia_id" value="{{ $p->id }}"><input type="hidden" name="fecha" value="{{ $fecha }}">
@@ -110,12 +110,14 @@
                         <p class="form-help">Tiene varios turnos ese día: elige cuál.</p>
                     </div>
                 @endif
-                <div id="aj-anio" class="form-group" @if ($modoInicial !== 'ap') hidden @endif>
-                    <label class="form-label" for="aj-anio-ap">Año de los AP</label>
-                    <select class="form-control" id="aj-anio-ap" name="anio">
-                        @foreach ($aniosAp as $y => $quedan)<option value="{{ $y }}" @selected((int) old('anio', substr($fecha, 0, 4)) === $y)>{{ $y }} (le quedan {{ $quedan }})</option>@endforeach
-                    </select>
-                </div>
+                @foreach ($anios as $modoAnio => $opciones)
+                    <div class="form-group" data-aj-anio="{{ $modoAnio }}" @if ($modoInicial !== $modoAnio) hidden @endif>
+                        <label class="form-label" for="aj-anio-{{ $modoAnio }}">{{ $modoAnio === 'ap' ? 'Año de los AP' : 'Año de las vacaciones' }}</label>
+                        <select class="form-control" id="aj-anio-{{ $modoAnio }}" name="anio" @disabled($modoInicial !== $modoAnio)>
+                            @foreach ($opciones as $y => $texto)<option value="{{ $y }}" @selected((int) old('anio', substr($fecha, 0, 4)) === $y)>{{ $texto }}</option>@endforeach
+                        </select>
+                    </div>
+                @endforeach
                 <div id="aj-tutor" @if (old('modo') !== 'tutor') hidden @endif>
                     <div class="d-flex gap-2 flex-wrap">
                         <div class="form-group"><label class="form-label" for="aj-hi">Hora inicio</label><input class="form-control" type="time" id="aj-hi" name="hora_inicio" value="{{ old('hora_inicio', '08:00') }}"></div>
@@ -173,10 +175,12 @@
                     <div class="form-group"><label class="form-label" for="av-jf">Termina <small class="text-muted">(opcional)</small></label><input class="form-control" type="time" id="av-jf" name="jornada_fin" value="{{ old('policias') ? old('jornada_fin') : '' }}" title="Solo para Día o Tarde: deja vacío para el horario normal"></div>
                     <div class="form-group" id="av-permiso" @if (old('modo') !== 'permiso' || ! old('policias')) hidden @endif><label class="form-label" for="av-tipo-permiso">Tipo de permiso</label>
                         <select class="form-control" id="av-tipo-permiso" name="tipo_permiso_id"><option value="">— Elige —</option>@foreach ($tiposPermiso as $idTipo => $nombreTipo)<option value="{{ $idTipo }}" @selected(old('policias') && (string) old('tipo_permiso_id') === (string) $idTipo)>{{ $nombreTipo }}</option>@endforeach</select></div>
+                    <div class="form-group" id="av-anio-caja" @if (! old('policias') || ! in_array(old('modo'), ['ap', 'vacaciones'], true)) hidden @endif><label class="form-label" for="av-anio">Año de los días</label>
+                        <select class="form-control" id="av-anio" name="anio"><option value="">El de la fecha</option>@foreach ($aniosVarios as $y)<option value="{{ $y }}" @selected(old('policias') && (int) old('anio') === $y)>{{ $y }}</option>@endforeach</select></div>
                     <div class="form-group flex-1"><label class="form-label" for="av-motivo">Motivo</label><input class="form-control" id="av-motivo" name="motivo" maxlength="300" value="{{ old('policias') ? old('motivo') : '' }}"></div>
                 </div>
                 <button class="btn btn-primary mt-2" type="submit">Aplicar a todos</button>
-                <p class="form-help mt-2">Con Día o Tarde puedes poner otro horario de jornada (por ejemplo, 14:00–18:00); vacío, el horario normal. Como mucho 62 días seguidos. Si un día no se puede (por ejemplo, sin cuadrante), se salta y se avisa al terminar. Vacaciones, baja y permiso se registran como una sola solicitud del tramo para cada agente; AP y compensación, una por cada día de trabajo (los días libres se saltan; los que tienen varios turnos se ponen de uno en uno, eligiendo el turno), y los AP gastan días del año de su fecha. Todas con las reglas de su apartado.</p>
+                <p class="form-help mt-2">Con Día o Tarde puedes poner otro horario de jornada (por ejemplo, 14:00–18:00); vacío, el horario normal. Como mucho 62 días seguidos. Si un día no se puede (por ejemplo, sin cuadrante), se salta y se avisa al terminar. Vacaciones, baja y permiso se registran como una sola solicitud del tramo para cada agente; AP y compensación, una por cada día de trabajo (los días libres se saltan; los que tienen varios turnos se ponen de uno en uno, eligiendo el turno)). En AP y vacaciones, los días son del año de la fecha si no eliges otro. Todas con las reglas de su apartado.</p>
             </form>
         </div>
     </details>
@@ -211,8 +215,11 @@
             turno.hidden = !marcado || (marcado.value !== 'ap' && marcado.value !== 'compensacion');
             document.getElementById('aj-turno-elegido').required = !turno.hidden;
         }
-        var anio = document.getElementById('aj-anio');
-        if (anio) anio.hidden = !marcado || marcado.value !== 'ap';
+        // Cada uno con su select «anio»: solo se envía el del modo elegido.
+        document.querySelectorAll('[data-aj-anio]').forEach(function (caja) {
+            caja.hidden = !marcado || marcado.value !== caja.dataset.ajAnio;
+            caja.querySelector('select').disabled = caja.hidden;
+        });
         var horario = document.getElementById('aj-horario');
         if (horario) horario.hidden = !marcado || (marcado.value !== 'dia' && marcado.value !== 'noche');
         var medida = document.getElementById('aj-horario-medida');
@@ -254,6 +261,9 @@
         var verAvPermiso = function () {
             avPermiso.hidden = avModo.value !== 'permiso';
             document.getElementById('av-tipo-permiso').required = !avPermiso.hidden;
+            var avAnio = document.getElementById('av-anio-caja');
+            avAnio.hidden = avModo.value !== 'ap' && avModo.value !== 'vacaciones';
+            document.getElementById('av-anio').disabled = avAnio.hidden;
         };
         avModo.addEventListener('change', verAvPermiso);
         verAvPermiso();

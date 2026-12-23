@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Http\Controllers\OrdenServicioController;
 use App\Models\Policia;
+use App\Support\AnioCupo;
 use App\Support\AppState;
 use App\Support\Ausencias;
 use App\Support\Bloqueo;
@@ -541,15 +542,16 @@ class CuadranteAdminService
         return $firma(self::filas($aj['modo'])) === $firma($this->diasDe($pid, $f)->map(fn ($d) => [$d->tipo, $d->turno])) ? $aj : null;
     }
 
-    /** Aviso de cupo (AP, vacaciones, compensación) antes de un ajuste manual. */
+    /** Aviso de cupo (AP, vacaciones, compensación) antes de un ajuste manual. Si la app no lleva el cupo de ese año, restantes es null y quedan los gastados. */
     public function cupo(Policia $p, string $f, string $modo): ?array
     {
         $anio = (int) substr($f, 0, 4);
         $ya = $this->diasDe((int) $p->id, $f)->contains('tipo', $modo);
+        $conCupo = AnioCupo::conCupo($anio);
 
         return match ($modo) {
-            'ap' => ['etiqueta' => 'AP', 'restantes' => app(ApService::class)->diasRestantes($p, $anio), 'ya' => $ya],
-            'vacaciones' => ['etiqueta' => 'vacaciones', 'restantes' => app(VacacionesService::class)->diasRestantes($p, $anio), 'ya' => $ya],
+            'ap' => ['etiqueta' => 'AP', 'restantes' => app(ApService::class)->llevaCupo($anio) ? app(ApService::class)->diasRestantes($p, $anio) : null, 'usados' => app(ApService::class)->diasUsados((int) $p->id, $anio), 'ya' => $ya],
+            'vacaciones' => ['etiqueta' => 'vacaciones', 'restantes' => $conCupo ? app(VacacionesService::class)->diasRestantes($p, $anio) : null, 'usados' => app(VacacionesService::class)->diasUsados((int) $p->id, $anio), 'ya' => $ya],
             'compensacion' => ['etiqueta' => 'compensación', 'restantes' => app(CompensacionService::class)->saldo($p, $anio)['restantes'], 'ya' => $ya],
             default => null,
         };
@@ -593,7 +595,7 @@ class CuadranteAdminService
      * Pone a mano lo que lleva un día. AP, vacaciones, compensación y baja no se ponen a mano: se registran como si se
      * pidieran en nombre del agente desde su apartado (mismas reglas, aprobadas, en su lista) y se devuelven las
      * solicitudes creadas. Lo demás (día, tarde, doble, libre) solo cambia el cuadrante y devuelve una lista vacía.
-     * $turno (AP y compensación en un día con varios turnos) y $anio (año de los AP), como en el formulario del apartado.
+     * $turno (AP y compensación en un día con varios turnos) y $anio (de qué año son los días de AP o vacaciones), como en el formulario del apartado.
      *
      * @return list<object>
      */
@@ -728,7 +730,7 @@ class CuadranteAdminService
      * @param  list<int>  $pids
      * @return array{hechos: int, solicitudes: int, errores: list<string>}
      */
-    public function aplicarVarios(Policia $u, array $pids, string $desde, string $hasta, string $modo, ?string $motivo, ?string $horaInicio = null, ?string $horaFin = null, ?int $tipoPermisoId = null): array
+    public function aplicarVarios(Policia $u, array $pids, string $desde, string $hasta, string $modo, ?string $motivo, ?string $horaInicio = null, ?string $horaFin = null, ?int $tipoPermisoId = null, ?int $anio = null): array
     {
         $this->horarioAMedida($modo, $horaInicio, $horaFin);
         $this->assertAjustar($u);
@@ -755,7 +757,7 @@ class CuadranteAdminService
             if (AusenciaDesdeCuadrante::esAusencia($modo)) {
                 try {
                     $p = Policia::find($pid) ?? throw new ErrorNegocio('Ese agente no existe.');
-                    $r = app(AusenciaDesdeCuadrante::class)->poner($u, $pid, $modo, $desde, $hasta, $nota, $tipoPermisoId);
+                    $r = app(AusenciaDesdeCuadrante::class)->poner($u, $pid, $modo, $desde, $hasta, $nota, $tipoPermisoId, null, $anio);
                     $this->auditarAusencia($u, $p, $modo, $desde, $hasta, $nota, $r['creadas']);
                     $solicitudes += count($r['creadas']);
                     $errores = [...$errores, ...$r['errores']];

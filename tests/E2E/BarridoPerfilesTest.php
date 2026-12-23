@@ -205,9 +205,10 @@ class BarridoPerfilesTest extends E2ETestCase
         }
         // Las prolongaciones las puede consultar todo el plantel (como en la app original), pero no aprobarlas.
         $this->assertStringNotContainsString('/prolongacion/'.self::$ids['prolongacion'].'/aprobar', (string) $this->puedeVer(16, '/prolongacion/'.self::$ids['prolongacion'])->getContent());
-        // El responsable del cuadrante ajusta días pero no entra en la zona del administrador.
+        // El responsable del cuadrante ajusta días y consulta la lista de policías, pero no entra en la zona del administrador.
+        $this->puedeVer(14, '/policias')->assertDontSee('Nuevo policía');
         $this->puedeVer(14, '/cuadrantes/ajuste?policia=7&fecha='.$this->dia(10))->assertSee('Sus días alrededor');
-        foreach (['/cuadrantes', '/policias', '/configuraciones', '/auditoria'] as $url) {
+        foreach (['/cuadrantes', '/policias/3', '/policias/nuevo', '/policias/grupos', '/configuraciones', '/auditoria'] as $url) {
             $this->noPuedeVer(14, $url);
         }
     }

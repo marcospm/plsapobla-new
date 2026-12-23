@@ -1,5 +1,5 @@
 {{--
-    Varios días o tramos de vacaciones en un mismo envío (periodos[n][inicio|fin]). Sin «Hasta», es un solo día.
+    Varios días o tramos de vacaciones en un mismo envío (periodos[n][inicio|fin|anio]). Sin «Hasta», es un solo día.
     Cada tramo enseña los días de vacaciones que gasta y los conflictos; el total va abajo.
     Uso: @include('partials.periodos-vacaciones', ['hoy' => $hoy, 'agente' => 'p-agente', 'inicial' => '2027-03-10'])
     agente: id del <select> de agente (planificación) o null para uno mismo.
@@ -7,23 +7,25 @@
 @php
     $filas = collect(old('periodos', []))->filter(fn ($p) => is_array($p) && (($p['inicio'] ?? '') !== '' || ($p['fin'] ?? '') !== ''))->values()->all();
     if (! $filas) {
-        $filas = [['inicio' => $inicial ?? '', 'fin' => '']];
+        $filas = [['inicio' => $inicial ?? '', 'fin' => '', 'anio' => '']];
     }
 @endphp
 <div class="periodos" data-periodos data-url="{{ route('vacaciones.turnos') }}" @if (! empty($agente)) data-agente="{{ $agente }}" @endif data-max="{{ \App\Services\VacacionesService::MAX_PERIODOS }}">
     <div class="periodos-lista" data-periodos-lista>
         @foreach ($filas as $i => $p)
-            @include('partials.periodo-fila', ['i' => $i, 'inicio' => $p['inicio'] ?? '', 'fin' => $p['fin'] ?? '', 'hoy' => $hoy])
+            @include('partials.periodo-fila', ['i' => $i, 'inicio' => $p['inicio'] ?? '', 'fin' => $p['fin'] ?? '', 'anio' => $p['anio'] ?? '', 'hoy' => $hoy])
         @endforeach
     </div>
     <template data-periodo-plantilla>
-        @include('partials.periodo-fila', ['i' => '__I__', 'inicio' => '', 'fin' => '', 'hoy' => $hoy])
+        @include('partials.periodo-fila', ['i' => '__I__', 'inicio' => '', 'fin' => '', 'anio' => '', 'hoy' => $hoy])
     </template>
     <div class="periodos-pie">
         <button type="button" class="btn btn-sm btn-secondary" data-periodo-anadir>+ Añadir otro día o tramo</button>
         <span class="form-help periodos-total" data-periodos-total aria-live="polite"></span>
     </div>
 </div>
+
+@include('partials.elegir-anio')
 
 @push('scripts')
 <script>
@@ -44,7 +46,7 @@
     function renumerar() {
         filas().forEach(function (f, i) {
             f.querySelector('[data-num]').textContent = i + 1;
-            f.querySelectorAll('input').forEach(function (inp) { inp.name = inp.name.replace(/periodos\[[^\]]*\]/, 'periodos[' + i + ']'); });
+            f.querySelectorAll('input, select').forEach(function (inp) { inp.name = inp.name.replace(/periodos\[[^\]]*\]/, 'periodos[' + i + ']'); });
             f.querySelector('[data-quitar]').hidden = filas().length === 1;
         });
         anadir.hidden = filas().length >= max;
@@ -90,6 +92,7 @@
                 if (String(turno) !== f.dataset.turno) return; // ya hay otra fecha elegida
                 var p = d.periodo || { ok: false, mensaje: '', lineas: [], servicios: 0 };
                 f.dataset.ok = p.ok ? '1' : '0';
+                ponerAnios(f.querySelector('[data-anio]'), r[0], d.anios);
                 f.dataset.servicios = p.servicios || 0;
                 var html = '<strong>' + esc(p.mensaje) + '</strong>';
                 if (p.lineas && p.lineas.length) html += ' <details class="periodo-detalle"><summary>Ver días</summary>' + p.lineas.map(esc).join('<br>') + '</details>';
@@ -103,7 +106,7 @@
 
     function preparar(f) {
         var ini = f.querySelector('[data-ini]'), fin = f.querySelector('[data-fin]');
-        ini.addEventListener('change', function () { if (fin.value && fin.value < ini.value) fin.value = ''; fin.min = ini.value || fin.min; comprobar(f); });
+        ini.addEventListener('change', function () { if (fin.value && fin.value < ini.value) fin.value = ''; fin.min = ini.value || fin.min; ponerAnios(f.querySelector('[data-anio]'), ini.value); comprobar(f); });
         fin.addEventListener('change', function () { comprobar(f); });
         f.querySelector('[data-quitar]').addEventListener('click', function () { f.remove(); renumerar(); resumen(); });
         if (ini.value) comprobar(f);

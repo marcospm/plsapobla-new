@@ -5,11 +5,11 @@ namespace App\Http\Controllers;
 use App\Models\Policia;
 use App\Services\AusenciaService;
 use App\Services\VacacionesService;
+use App\Support\AnioCupo;
 use App\Support\Ausencias;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class VacacionesController extends AusenciaController
@@ -37,7 +37,7 @@ class VacacionesController extends AusenciaController
             'creada' => 'Solicitud de vacaciones enviada. Queda pendiente de aprobación.', 'creadaAprobada' => 'Vacaciones creadas y aprobadas.',
             'aprobada' => 'Vacaciones aprobadas y aplicadas.', 'confirmarAprobar' => '¿Aprobar estas vacaciones? Se aplicarán en el cuadrante.',
             'confirmarCancelarAprobada' => '¿Cancelar las vacaciones aprobadas? Se restaurarán los turnos de trabajo.',
-            'sinMotivo' => true, 'eliminar' => true, 'periodo' => true,
+            'anio' => 'Año de las vacaciones', 'sinMotivo' => true, 'eliminar' => true, 'periodo' => true,
             'eligeAgente' => 'Si eliges a otro agente, las vacaciones quedan aprobadas y aplicadas al guardarlas (con las mismas reglas que si las pidiera él) y se le avisa.',
             'variosPeriodos' => 'Pon un día suelto o un tramo (desde–hasta). Si quieres más durante el año, añádelos aquí y se envían todos de una vez.',
         ];
@@ -47,29 +47,33 @@ class VacacionesController extends AusenciaController
     {
         $anio = (int) substr(Fechas::hoy(), 0, 4);
 
-        $txt = "Cuota anual: te quedan <strong>{$this->vac->diasRestantes($user, $anio)}</strong> de {$this->vac->maxDiasAnuales($user, $anio)} días en {$anio}";
+        $quedan = fn (int $y) => "<strong>{$this->vac->diasRestantes($user, $y)}</strong> de {$this->vac->maxDiasAnuales($user, $y)}";
+        $partes = AnioCupo::conCupo($anio) ? ["Cuota anual: te quedan {$quedan($anio)} días en {$anio}"] : [];
         // A final de año ya se planifican las del siguiente: se enseñan los dos saldos.
         if ((int) substr(Fechas::hoy(), 5, 2) >= 10) {
             $sig = $anio + 1;
-            $txt .= " · <strong>{$this->vac->diasRestantes($user, $sig)}</strong> de {$this->vac->maxDiasAnuales($user, $sig)} en {$sig}";
+            $partes[] = $partes ? "{$quedan($sig)} en {$sig}" : "Cuota anual: te quedan {$quedan($sig)} días en {$sig}";
         }
 
-        return $txt.'. Se puede pedir un solo día.';
+        $sin = AnioCupo::anioSinCupo();
+
+        return ($partes ? implode(' · ', $partes).'. ' : '').'Se puede pedir un solo día.'.($sin ? " Si gastas días de {$sin}, elige ese año al pedirlos." : '');
     }
 
     /** Con policia_id de otro agente, en su nombre (lo comprueba el servicio: admin o responsable del cuadrante). */
     protected function crear(Policia $user, array $data): object
     {
         $agenteId = (int) ($data['policia_id'] ?? 0);
+        $anio = isset($data['anio']) ? (int) $data['anio'] : null;
         if ($agenteId > 0 && $agenteId !== (int) $user->id) {
-            return $this->vac->crearEnNombreDe($user, $agenteId, $data['fecha_inicio'], $data['fecha_fin']);
+            return $this->vac->crearEnNombreDe($user, $agenteId, $data['fecha_inicio'], $data['fecha_fin'], $anio);
         }
 
-        return $this->vac->crear($user, $data['fecha_inicio'], $data['fecha_fin']);
+        return $this->vac->crear($user, $data['fecha_inicio'], $data['fecha_fin'], $anio);
     }
 
     /**
-     * Varios días o tramos de una vez (periodos[n][inicio|fin]): una solicitud por tramo.
+     * Varios días o tramos de una vez (periodos[n][inicio|fin|anio]): una solicitud por tramo.
      * Con un solo tramo (o con fecha_inicio/fecha_fin) va como siempre. Con policia_id de otro agente, en su nombre.
      */
     public function store(Request $request)
@@ -115,6 +119,7 @@ class VacacionesController extends AusenciaController
             'turnos' => [],
             'conflictos' => self::conflictosPara($request, $pid, $ausencias->conflictos('vacaciones', $pid, $ini, $fin, $this->excluirAlEditar($request))),
             'periodo' => $this->vac->describirPeriodo($pid, $ini, $fin),
+            'anios' => $this->aniosPara($request, $pid, $ini),
         ]);
     }
 
@@ -143,9 +148,10 @@ class VacacionesController extends AusenciaController
         $data = $request->validate([
             'fecha_inicio' => ['required', 'date_format:Y-m-d'],
             'fecha_fin' => ['required', 'date_format:Y-m-d'],
+            'anio' => ['nullable', 'integer'],
         ]);
         try {
-            $this->vac->editar($request->user(), $id, $data['fecha_inicio'], $data['fecha_fin']);
+            $this->vac->editar($request->user(), $id, $data['fecha_inicio'], $data['fecha_fin'], anio: isset($data['anio']) ? (int) $data['anio'] : null);
         } catch (ErrorNegocio $e) {
             return back()->withInput()->withErrors(['solicitud' => $e->getMessage()]);
         }
@@ -171,7 +177,7 @@ class VacacionesController extends AusenciaController
             'anio' => $anio,
             'comprobar' => $comprobar,
             'filas' => $this->vac->planificar($anio, $comprobar),
-            'aprobadas' => DB::table(VacacionesService::TABLA)->where('anio', $anio)->where('estado', 'aprobada')->count(),
+            'aprobadas' => VacacionesService::disfrutadasEn($anio)->where('estado', 'aprobada')->count(),
             'agentes' => Policia::query()
                 ->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))
                 ->where(fn ($q) => $q->whereNull('activo')->orWhere('activo', true))
@@ -209,7 +215,7 @@ class VacacionesController extends AusenciaController
             ? $que.', aprobados y aplicados en el cuadrante. '.($avisar ? 'Se ha avisado al agente.' : 'No se ha avisado al agente: díselo tú.')
             : $que.'. Quedan pendientes: como son tuyas, apruébalas tú mismo cuando quieras.';
 
-        return redirect()->route('vacaciones.planificacion', ['anio' => $s->anio])
+        return redirect()->route('vacaciones.planificacion', ['anio' => substr($s->fecha_inicio, 0, 4)])
             ->with('status', $n === 1 && $s->estado === 'aprobada' ? str_replace(', aprobados y aplicados', ', aprobadas y aplicadas', $mensaje) : $mensaje)
             ->withInput($request->only('policia_id'));
     }
@@ -230,7 +236,7 @@ class VacacionesController extends AusenciaController
     private function resolverPlanificacion(Request $request, int $id, callable $fn, string $ok)
     {
         $s = $this->vac->find($id) ?? abort(404);
-        $volver = redirect()->route('vacaciones.planificacion', ['anio' => $s->anio, 'comprobar' => 1]);
+        $volver = redirect()->route('vacaciones.planificacion', ['anio' => substr($s->fecha_inicio, 0, 4), 'comprobar' => 1]);
         if (! VacacionesService::puedePlanificar($request->user())) {
             return $volver->withErrors(['solicitud' => 'Solo el administrador o un responsable del cuadrante puede planificar las vacaciones de todos.']);
         }

@@ -5,9 +5,9 @@ namespace App\Http\Controllers;
 use App\Models\Policia;
 use App\Services\ApService;
 use App\Services\AusenciaService;
+use App\Support\AnioCupo;
 use App\Support\Fechas;
 use App\Support\Reglas;
-use Illuminate\Http\Request;
 
 class ApController extends AusenciaController
 {
@@ -34,7 +34,7 @@ class ApController extends AusenciaController
             'fechaMax' => $hasta->format('Y-m-d'),
             'ruta' => 'ap', 'modo' => 'turno', 'clave' => 'ap', 'excluir' => 'apId',
             'titulo' => 'Asuntos personales (AP)', 'corto' => 'AP', 'nueva' => 'Nueva solicitud de AP',
-            'flujoAprobacion' => true, 'anio' => true,
+            'flujoAprobacion' => true, 'anio' => 'Año de los AP',
             'boton' => 'Pedir AP', 'aplicada' => 'Si se aprueba, se aplica en el cuadrante como AP',
             'creada' => 'Solicitud de AP enviada. Queda pendiente de aprobación.', 'creadaAprobada' => 'Solicitud de AP creada y aprobada.',
             'aprobada' => 'AP aprobada y aplicada.', 'confirmarAprobar' => '¿Aprobar esta solicitud de AP? Se aplicará en el cuadrante.',
@@ -57,13 +57,19 @@ class ApController extends AusenciaController
     protected function resumen(Policia $user): ?string
     {
         $anio = (int) substr(Fechas::hoy(), 0, 4);
-        $txt = 'Días que aún puedes pedir este año: <strong>'.$this->ap->diasRestantes($user, $anio).'</strong>';
+        $partes = AnioCupo::conCupo($anio) ? ['Días que aún puedes pedir este año: <strong>'.$this->ap->diasRestantes($user, $anio).'</strong>'] : [];
         // En diciembre ya se piden días del año siguiente: se enseñan los dos saldos.
         if (substr(Fechas::hoy(), 5, 2) === '12') {
-            $txt .= ' · en '.($anio + 1).': <strong>'.$this->ap->diasRestantes($user, $anio + 1).'</strong>';
+            $partes[] = ($partes ? 'en ' : 'Días que aún puedes pedir en ').($anio + 1).': <strong>'.$this->ap->diasRestantes($user, $anio + 1).'</strong>';
         }
 
-        return $txt;
+        // Los que quedan del año que se arrastra, mientras se puedan pedir.
+        $arrastrado = AnioCupo::arrastrado();
+        if ($arrastrado >= $anio - 1 && ! $this->ap->plazoCerrado($user, $arrastrado) && ($quedan = $this->ap->diasRestantes($user, $arrastrado)) > 0) {
+            $partes[] = "de {$arrastrado}: <strong>{$quedan}</strong> (hasta el ".Fechas::corta($this->ap->limiteDe($user, $arrastrado)).')';
+        }
+
+        return ucfirst(implode(' · ', $partes)) ?: null;
     }
 
     /** Con policia_id de otro agente, en su nombre (lo comprueba el servicio: admin o responsable del cuadrante). */
@@ -76,13 +82,5 @@ class ApController extends AusenciaController
         }
 
         return $this->ap->crear($user, $data['fecha'], $data['turno'], $data['motivo'], $anio);
-    }
-
-    /** El administrador o un responsable del cuadrante cambia el año al que corresponde un AP (también aprobado). */
-    public function cambiarAnio(Request $request, int $id)
-    {
-        $anio = (int) $request->validate(['anio' => ['required', 'integer']])['anio'];
-
-        return $this->accion(fn () => $this->ap->cambiarAnio($request->user(), $id, $anio), $id, "Año del AP cambiado a {$anio}.");
     }
 }

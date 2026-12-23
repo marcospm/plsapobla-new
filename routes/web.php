@@ -152,6 +152,7 @@ Route::middleware('auth')->group(function () {
     // Notificaciones
     Route::get('/notificaciones', [NotificacionController::class, 'index'])->name('notificaciones');
     Route::get('/notificaciones/{id}/abrir', [NotificacionController::class, 'abrir'])->name('notificaciones.abrir');
+    Route::post('/notificaciones/{id}/leer', [NotificacionController::class, 'leer'])->name('notificaciones.leer');
     Route::post('/notificaciones/leer-todas', [NotificacionController::class, 'leerTodas'])->name('notificaciones.leerTodas');
     Route::post('/notificaciones/borrar-leidas', [NotificacionController::class, 'borrarLeidas'])->name('notificaciones.borrarLeidas');
     Route::post('/notificaciones/preferencias', [NotificacionController::class, 'preferencias'])->name('notificaciones.preferencias');
@@ -187,8 +188,12 @@ Route::middleware('auth')->group(function () {
         Route::post('/tipos/{id}', [TipoPermisoController::class, 'guardar'])->whereNumber('id')->name('tipos.update');
         Route::post('/tipos/{id}/eliminar', [TipoPermisoController::class, 'eliminar'])->whereNumber('id')->name('tipos.destroy');
     });
-    // Año al que corresponde un AP (también aprobado): admin y responsables del cuadrante (lo comprueba el servicio).
+    // Días propios gastados y restantes de cada año.
+    Route::get('ap/dias-por-anio', [ApController::class, 'diasPorAnio'])->middleware('modulo:ap')->name('ap.diasPorAnio');
+    Route::get('vacaciones/dias-por-anio', [VacacionesController::class, 'diasPorAnio'])->middleware('modulo:vacaciones')->name('vacaciones.diasPorAnio');
+    // Año del que gastan días un AP o unas vacaciones (también aprobados): admin y responsables del cuadrante (lo comprueba el servicio).
     Route::post('ap/{id}/anio', [ApController::class, 'cambiarAnio'])->middleware('modulo:ap')->whereNumber('id')->name('ap.anio');
+    Route::post('vacaciones/{id}/anio', [VacacionesController::class, 'cambiarAnio'])->middleware('modulo:vacaciones')->whereNumber('id')->name('vacaciones.anio');
     // Planificar las vacaciones de todos: admin y responsables del cuadrante (lo comprueba el servicio).
     Route::prefix('vacaciones/planificacion')->middleware('modulo:vacaciones')->name('vacaciones.')->controller(VacacionesController::class)->group(function () {
         Route::get('/', 'planificacion')->name('planificacion');
@@ -363,9 +368,12 @@ Route::middleware('auth')->group(function () {
         Route::post('/tipos/{id}/eliminar', 'eliminarTipo')->where('id', '[a-z0-9_]+')->name('tipos.destroy');
     });
 
+    // Lista de policías: el administrador y, para consultarla y cambiar los AP pendientes del año anterior, los responsables del cuadrante.
+    Route::get('policias', [PoliciaAdminController::class, 'index'])->middleware('rol:cuadrante')->name('policias.index');
+    Route::get('policias/{id}/ap-pendientes', [PoliciaAdminController::class, 'apArrastrados'])->whereNumber('id')->middleware('rol:cuadrante')->name('policias.apArrastrados');
+    Route::post('policias/{id}/ap-pendientes', [PoliciaAdminController::class, 'guardarApArrastrados'])->whereNumber('id')->middleware('rol:cuadrante')->name('policias.guardarApArrastrados');
     // Administración de policías (solo admin) e impersonación
     Route::prefix('policias')->name('policias.')->middleware('rol:admin')->controller(PoliciaAdminController::class)->group(function () {
-        Route::get('/', 'index')->name('index');
         Route::get('/grupos', 'grupos')->name('grupos');
         Route::get('/nuevo', 'create')->name('create');
         Route::post('/', 'store')->name('store');

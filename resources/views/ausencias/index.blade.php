@@ -14,6 +14,9 @@
         </div>
         <div class="d-flex gap-2" style="flex-wrap:wrap">
             <a href="{{ route($cfg['ruta'].'.create') }}" class="btn btn-primary">{{ $cfg['boton'] }}</a>
+            @isset($cfg['anio'])
+                <a href="{{ route($cfg['ruta'].'.diasPorAnio') }}" class="btn btn-secondary">Días por año</a>
+            @endisset
             @if (! empty($cfg['permiso']) && \App\Services\TipoPermisoService::puedeGestionar(auth()->user()))
                 <a href="{{ route('permisos.tipos') }}" class="btn btn-gestion" title="Solo administración y responsables del cuadrante">Tipos de permiso</a>
             @endif

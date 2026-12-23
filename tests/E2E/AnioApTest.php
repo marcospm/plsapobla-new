@@ -20,6 +20,13 @@ class AnioApTest extends E2ETestCase
 
     private static int $apPrevio = 0;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // Los dos años con cupo: aquí no se prueba el año arrastrado (AnioSinCupoTest).
+        $this->anioSinCupo((int) substr($this->dia(10), 0, 4) - 2);
+    }
+
     protected function preparar(): void
     {
         $this->ponerRoles(2, ['ROLE_SUPERVISOR']);
@@ -38,7 +45,7 @@ class AnioApTest extends E2ETestCase
     {
         $html = $this->puedeVer(4, '/ap/nueva?fecha='.self::$dia4[0])->assertSee('Año de los AP')->getContent();
         $y = self::$anio;
-        $this->assertMatchesRegularExpression('/<option value="'.($y - 1).'"\s*>'.($y - 1).'<\/option>\s*<option value="'.$y.'"\s*selected\s*>'.$y.'<\/option>/u', $html, 'Por defecto, el año de la fecha');
+        $this->assertMatchesRegularExpression('/<option value="'.($y - 1).'"\s*>'.($y - 1).'[^<]*<\/option>\s*<option value="'.$y.'"\s*selected\s*>'.$y.'<\/option>/u', $html, 'Por defecto, el año de la fecha');
 
         $this->assertStringNotContainsString('Año de los AP', (string) $this->puedeVer(4, '/compensacion/nueva')->getContent(), 'Solo en los AP');
     }
@@ -88,10 +95,13 @@ class AnioApTest extends E2ETestCase
         }
         $this->assertSame($y, (int) DB::table('app_solicitudes_ap')->where('id', $ap)->value('anio'));
 
+        // El del año anterior ya lo tiene gastado: no cabe, y se dice cómo arreglarlo.
+        $this->assertStringContainsString('no le quedan días de AP disponibles para '.($y - 1), $this->rechazado(5, "/ap/{$ap}/anio", ['anio' => $y - 1]));
+        DB::table('policias')->where('id', 4)->update(['dias_ap_defecto' => 2]);
         $this->ok(5, "/ap/{$ap}/anio", ['anio' => $y - 1]);
         $this->assertSame($y - 1, (int) DB::table('app_solicitudes_ap')->where('id', $ap)->value('anio'));
         $this->assertSame('aprobada', DB::table('app_solicitudes_ap')->where('id', $ap)->value('estado'), 'Sigue aprobado: el cuadrante no cambia');
-        $this->assertSame(1, app(ApService::class)->diasRestantes(Policia::find(4), $y), 'Ya no gasta días de este año');
+        $this->assertSame(2, app(ApService::class)->diasRestantes(Policia::find(4), $y), 'Ya no gasta días de este año');
         $this->assertTrue(DB::table('app_auditoria')->where('accion', 'cambiar_anio_ap')->where('resumen', 'like', "%año {$y} → ".($y - 1).'%')->exists());
 
         $this->assertStringContainsString('El año de los AP tiene que ser', $this->rechazado(1, "/ap/{$ap}/anio", ['anio' => $y - 2]));

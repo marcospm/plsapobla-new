@@ -113,7 +113,7 @@ class ReporteSolicitudesService
             $dias = $b < $a ? 0 : (int) (new DateTimeImmutable($a))->diff(new DateTimeImmutable($b))->days + 1;
             $fecha = Fechas::corta($ini).($fin === null ? ' – sin fecha de fin' : ($fin !== $ini ? ' – '.Fechas::corta($fin) : ''));
             $detalle = match ($tipo) {
-                'vacaciones' => 'Vacaciones',
+                'vacaciones' => 'Vacaciones de '.VacacionesService::anioDe($s),
                 'permisos' => ($tiposPermiso[$s->tipo_permiso_id] ?? 'Permiso').(empty($s->documento_ruta) ? ' · sin documento' : ' · con documento'),
                 default => 'Baja',
             };

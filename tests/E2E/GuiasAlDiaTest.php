@@ -37,13 +37,13 @@ class GuiasAlDiaTest extends E2ETestCase
         ],
         'ap' => [
             '/inicio' => ['Permisos y cambios', 'AP'],
-            '/ap' => ['Pedir AP'],
+            '/ap' => ['Pedir AP', 'Días por año'],
             '/ap/nueva' => ['Tus próximos días con turno', 'Turno', 'Año de los AP', 'Motivo', 'Enviar'],
         ],
         'vacaciones' => [
             '/inicio' => ['Permisos y cambios', 'Vacaciones'],
-            '/vacaciones' => ['Cuota anual', 'Pedir vacaciones'],
-            '/vacaciones/nueva' => ['Solicitar vacaciones', 'Desde', 'Hasta (vacío: un solo día)', '+ Añadir otro día o tramo', 'Enviar'],
+            '/vacaciones' => ['Cuota anual', 'Días por año', 'Pedir vacaciones'],
+            '/vacaciones/nueva' => ['Solicitar vacaciones', 'Desde', 'Hasta (vacío: un solo día)', 'Año de las vacaciones', '+ Añadir otro día o tramo', 'Enviar'],
         ],
         'bajas' => [
             '/inicio' => ['Permisos y cambios', 'Bajas'],
@@ -130,6 +130,10 @@ class GuiasAlDiaTest extends E2ETestCase
         ],
         'ap' => [
             '/cuadrantes/ajuste?policia=4' => ['Año de los AP'],
+            '/policias' => ['Gestión de policías', 'AP', 'Vac.'],
+        ],
+        'vacaciones' => [
+            '/cuadrantes/ajuste?policia=4' => ['Año de las vacaciones'],
         ],
         'permisos' => [
             '/permisos' => ['Pedir permiso', 'Tipos de permiso', 'Tipo'],

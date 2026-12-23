@@ -74,7 +74,7 @@
                     <td data-label="Orden">{{ $f['orden'] }}.º</td>
                     <td data-label="Agente">Nº {{ $f['agente']?->numero_interno ?: '—' }}{{ $f['agente']?->nombre ? ' · '.$f['agente']->nombre : '' }}</td>
                     <td data-label="Antigüedad">{{ $f['agente']?->fecha_antiguedad ? \App\Support\Fechas::corta(substr((string) $f['agente']->fecha_antiguedad, 0, 10)) : '—' }}</td>
-                    <td data-label="Periodo"><a href="{{ route('vacaciones.show', $s->id) }}">{{ \App\Support\Fechas::corta($a) }}@if ($b !== $a) — {{ \App\Support\Fechas::corta($b) }}@endif</a></td>
+                    <td data-label="Periodo"><a href="{{ route('vacaciones.show', $s->id) }}">{{ \App\Support\Fechas::corta($a) }}@if ($b !== $a) — {{ \App\Support\Fechas::corta($b) }}@endif</a>@if ($de = \App\Services\VacacionesService::deOtroAnio($s)) <span class="text-muted">· días {{ $de }}</span>@endif</td>
                     <td data-label="Servicios">{{ $s->dias_bloque ?: '—' }}</td>
                     @if ($comprobar)
                         <td data-label="Propuesta">

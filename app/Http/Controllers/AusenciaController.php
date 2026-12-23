@@ -149,7 +149,38 @@ abstract class AusenciaController extends Controller
             'dia' => Fechas::conDia($fecha),
             'turnos' => array_map(fn ($t) => ['value' => $t, 'label' => CuadranteMensual::labelTurno($t)], $ausencias->turnosTrabajo($uid, $fecha)),
             'conflictos' => self::conflictosPara($request, $uid, $ausencias->conflictos($this->cfg()['clave'], $uid, $fecha, $hasta, $this->excluirAlEditar($request))),
+            'anios' => $this->aniosPara($request, $uid, $fecha),
         ]);
+    }
+
+    /**
+     * Años que se pueden elegir (AP y vacaciones) con lo que le queda al agente en cada uno.
+     *
+     * @return list<array{anio: int, texto: string}>
+     */
+    protected function aniosPara(Request $request, int $uid, string $fecha): array
+    {
+        $agente = isset($this->cfg()['anio']) ? Policia::find($uid) : null;
+        if (! $agente) {
+            return [];
+        }
+        $opciones = $this->servicio()->opcionesAnio($agente, $fecha, $uid === (int) $request->user()->id, (int) $request->query('excluir') ?: null, $request->user()->gestionaCuadrante());
+
+        return array_map(fn (int $y, string $texto) => ['anio' => $y, 'texto' => $texto], array_keys($opciones), $opciones);
+    }
+
+    /** Tus días gastados y los que te quedan de cada año (AP y vacaciones). Los de todos están en Gestión de policías. */
+    public function diasPorAnio(Request $request)
+    {
+        return view('ausencias.dias-por-anio', ['cfg' => $this->cfg(), 'dias' => $this->servicio()->diasPorAnio($request->user())]);
+    }
+
+    /** El administrador o un responsable del cuadrante cambia el año del que gasta días un AP o unas vacaciones (también aprobados). */
+    public function cambiarAnio(Request $request, int $id)
+    {
+        $anio = (int) $request->validate(['anio' => ['required', 'integer']])['anio'];
+
+        return $this->accion(fn () => $this->servicio()->cambiarAnio($request->user(), $id, $anio), $id, "Año cambiado a {$anio}.");
     }
 
     /**
@@ -205,7 +236,7 @@ abstract class AusenciaController extends Controller
             abort(404);
         }
         // Los AP llevan además el año al que corresponden.
-        $extra = ($this->cfg()['anio'] ?? false) ? [isset($data['anio']) ? (int) $data['anio'] : null] : [];
+        $extra = isset($this->cfg()['anio']) ? [isset($data['anio']) ? (int) $data['anio'] : null] : [];
         try {
             $svc->editar($request->user(), $id, $data['fecha'], $data['turno'], (string) ($data['motivo'] ?? ''), ...$extra);
         } catch (ErrorNegocio $e) {
@@ -222,6 +253,7 @@ abstract class AusenciaController extends Controller
             'fecha_inicio' => ['required', 'date_format:Y-m-d'],
             'fecha_fin' => ['required', 'date_format:Y-m-d'],
             'motivo' => [($this->cfg()['sinMotivo'] ?? false) ? 'nullable' : 'required', 'string', 'max:1000'],
+            'anio' => ['nullable', 'integer'],
         ] : [
             'fecha' => ['required', 'date_format:Y-m-d'],
             'turno' => ['required', 'string', 'max:40'],
@@ -264,10 +296,20 @@ abstract class AusenciaController extends Controller
             array_unshift($avisos, app(Reglas::class)->avisoDiaEspecial((string) $s->fecha));
         }
 
+        // AP y vacaciones: de qué año son los días que gasta y a cuál lo puede cambiar quien gestiona el cuadrante.
+        $agente = Policia::find($s->solicitante_id);
+        $anio = isset($cfg['anio']) ? $svc->anioDe($s) : null;
+        if ($anio && $puedeAprobar && ($sinCupo = $svc->avisoSinCupo($s))) {
+            $avisos[] = $sinCupo;
+        }
+        $cambiaAnio = $anio && $agente && $user->gestionaCuadrante() && in_array($s->estado, ['pendiente_aprobacion', 'aprobada'], true);
+
         return view('ausencias.show', [
+            'anio' => $anio,
+            'aniosElegibles' => $cambiaAnio ? $svc->opcionesAnio($agente, substr((string) ($rango ? $s->fecha_inicio : $s->fecha), 0, 10), (int) $agente->id === (int) $user->id, $id, true) : [],
             's' => $s,
             'cfg' => $cfg,
-            'agente' => Policia::find($s->solicitante_id),
+            'agente' => $agente,
             'puedeAprobar' => $puedeAprobar,
             'soloLee' => $user->soloLeeLasDe((int) $s->solicitante_id),
             'puedeCancelar' => $svc->puedeCancelar($s, $user),

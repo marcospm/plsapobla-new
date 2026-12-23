@@ -6,6 +6,7 @@ use App\Support\AppState;
 use App\Support\ComoUsuario;
 use App\Support\Reglas;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /** Mis notificaciones (campana) y preferencias de avisos por tipo (app y Telegram). */
@@ -100,11 +101,21 @@ class NotificacionController extends Controller
         return redirect(self::url($n->hash));
     }
 
+    /** Marca una como leída desde el panel de Inicio, sin abrirla. */
+    public function leer(Request $request, string $id)
+    {
+        abort_unless(DB::table('app_notificaciones')->where('id', $id)->where('user_id', $request->user()->id)->exists(), 404);
+        ComoUsuario::run($request->user(), fn () => DB::table('app_notificaciones')->where('id', $id)->where('read', false)->update(['read' => true, 'read_at' => now()]));
+
+        // El panel sigue abierto para poder marcar las siguientes.
+        return redirect()->route('dashboard')->with('notificacionesAbiertas', true);
+    }
+
     public function leerTodas(Request $request)
     {
         ComoUsuario::run($request->user(), fn () => DB::table('app_notificaciones')->where('user_id', $request->user()->id)->where('read', false)->update(['read' => true, 'read_at' => now()]));
 
-        return redirect()->route('notificaciones')->with('status', 'Todas marcadas como leídas.');
+        return redirect()->route($request->input('volver') === 'inicio' ? 'dashboard' : 'notificaciones')->with('status', 'Todas marcadas como leídas.');
     }
 
     public function borrarLeidas(Request $request)
@@ -128,6 +139,16 @@ class NotificacionController extends Controller
         });
 
         return redirect()->route('notificaciones')->with('status', 'Preferencias guardadas.');
+    }
+
+    /**
+     * Las últimas sin leer, para el panel de Inicio: las mismas de la campana.
+     *
+     * @return Collection<int, \stdClass>
+     */
+    public static function nuevas(int $uid, int $max): Collection
+    {
+        return DB::table('app_notificaciones')->where('user_id', $uid)->where('read', false)->orderByDesc('created_at')->orderByDesc('id')->limit($max)->get();
     }
 
     /** Número de avisos sin leer (para la campana de la barra). */

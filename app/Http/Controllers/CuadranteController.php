@@ -68,7 +68,8 @@ class CuadranteController extends Controller
                 // El jefe de policía no tiene cuadrante propio: su calendario es solo para ver quién trabaja cada día.
                 'soloConsulta' => $user->esJefePolicia() && ! DB::table('app_cuadrantes')->where('policia_id', $user->id)->exists(),
                 'accionesDia' => $this->accionesDia($user),
-                'trabajanPorDia' => $this->trabajanPorDia($vista, (int) $user->id),
+                'trabajanPorDia' => $this->trabajanPorDia($vista),
+                'miNumero' => (string) ($user->numero_interno ?: $user->id),
                 'notasPorDia' => NotaDiaController::delMes((int) $user->id, $vista['mes']),
                 'recordatorios' => NotaDiaController::recordatoriosPendientes((int) $user->id),
                 'diaAbierto' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $request->query('dia')) ? (string) $request->query('dia') : null,
@@ -262,7 +263,7 @@ class CuadranteController extends Controller
 
     /**
      * Accesos directos al tocar un día de «Mi cuadrante». «FECHA» se sustituye por el día tocado.
-     * Solo los dos que se usan: pedir cambio de turno y ver quién trabaja ese día.
+     * Solo pedir cambio de turno: quién trabaja ese día sale siempre debajo.
      *
      * @return list<array{label: string, url: string, futuro: bool}>
      */
@@ -272,37 +273,29 @@ class CuadranteController extends Controller
         $visible = fn (string $modulo) => $user->isAdmin() || $state->moduloVisible($modulo);
         $acciones = [
             ['cambios', 'Pedir cambio de turno', 'cambios.create', true],
-            ['cuadrante', 'Quién trabaja ese día', 'cuadrante', false],
         ];
         $out = [];
         foreach ($acciones as [$modulo, $label, $ruta, $futuro]) {
             if (! $visible($modulo)) {
                 continue;
             }
-            $params = match ($ruta) {
-                'cuadrante' => ['mes' => 'MES', 'dia' => 'DIA'],
-                default => ['fecha' => 'FECHA'],
-            };
-            $out[] = ['label' => $label, 'url' => route($ruta, $params), 'futuro' => $futuro];
+            $out[] = ['label' => $label, 'url' => route($ruta, ['fecha' => 'FECHA']), 'futuro' => $futuro];
         }
 
         return $out;
     }
 
     /**
-     * Compañeros con turno (día, noche o extra) cada día del mes, para el detalle del día de «Mi cuadrante».
+     * Quién tiene turno (día, noche o extra) cada día del mes, también uno mismo, para el detalle del día de «Mi cuadrante».
      * No cuentan las ausencias (AP, vacaciones, baja, compensación), los libres ni el policía tutor.
      *
      * @param  array{filas: list<array{policiaId: int, numeroInterno: string, celdas: array<int, ?array>}>}  $vista
      * @return array<int, array{dia: list<string>, noche: list<string>, extra: list<string>}>
      */
-    private function trabajanPorDia(array $vista, int $excluirId): array
+    private function trabajanPorDia(array $vista): array
     {
         $out = [];
         foreach ($vista['filas'] as $fila) {
-            if ((int) $fila['policiaId'] === $excluirId) {
-                continue;
-            }
             $numero = $fila['numeroInterno'] !== '' ? $fila['numeroInterno'] : (string) $fila['policiaId'];
             foreach ($fila['celdas'] as $day => $celda) {
                 if (! $celda) {

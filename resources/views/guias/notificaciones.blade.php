@@ -28,7 +28,11 @@
     <p>Toqueu-la per obrir <strong>Mis notificaciones</strong>. També hi arribau des d'<strong>Inicio → Mi cuenta → Mis notificaciones</strong>.</p>
 </x-guia-paso>
 
-<x-guia-paso numero="2" titulo="La llista d'avisos" img="n03-lista.png" movil alt="Llista Mis notificaciones amb filtres">
+<x-guia-paso numero="2" titulo="El plafó d'Inicio" img="n06-panel.png" alt="Plafó Ver mis notificaciones desplegat a Inicio">
+    <p>Si en teniu cap sense llegir, a dalt d'<strong>Inicio</strong> també surt <strong>Ver mis notificaciones</strong>. Tocau-ho per desplegar-ho: són les mateixes de la campana. Tocau un avís per obrir-lo o pitjau <strong>Marcar como leída</strong>.</p>
+</x-guia-paso>
+
+<x-guia-paso numero="3" titulo="La llista d'avisos" img="n03-lista.png" movil alt="Llista Mis notificaciones amb filtres">
     <p>Els avisos surten agrupats per dia, els més nous a dalt. Els que no heu llegit duen la marca <strong>Nueva</strong>.</p>
     <p><strong>Toqueu un avís</strong> per anar a la pantalla on hi ha allò que us explica (per exemple, la vostra sol·licitud de vacances). En obrir-lo, queda llegit.</p>
     <p>Amb <strong>Sin leer</strong> veieu només els que no heu llegit, i amb els botons de cada tipus (Vacaciones, Turnos extra…) els filtrau per tema.</p>
@@ -37,7 +41,7 @@
 
 <h2 class="guia-part">Triar quins avisos voleu rebre</h2>
 
-<x-guia-paso numero="3" titulo="«Qué avisos quiero recibir»" img="n04-preferencias.png" movil alt="Taula de preferències d'avisos amb les columnes App i Telegram">
+<x-guia-paso numero="4" titulo="«Qué avisos quiero recibir»" img="n04-preferencias.png" movil alt="Taula de preferències d'avisos amb les columnes App i Telegram">
     <p>Davall de la llista hi ha el quadre <strong>Qué avisos quiero recibir</strong>. Per defecte ho rebeu <strong>tot</strong>.</p>
     <p>Hi ha una fila per a cada tema i dues columnes: <strong>App</strong> (la campana) i <strong>Telegram</strong>. Desmarcau el que no vulgueu rebre.</p>
     <p>Si desmarcau <strong>Recibir avisos en la aplicación</strong>, no en rebreu cap a la campana.</p>
@@ -51,7 +55,7 @@
 
 <h2 class="guia-part">Els missatges generals</h2>
 
-<x-guia-paso numero="4" titulo="Llegiu-lo i toqueu «Marcar como leído»" img="n05-mensaje-general.png" alt="Missatge general en una finestra amb el botó Marcar como leído">
+<x-guia-paso numero="5" titulo="Llegiu-lo i toqueu «Marcar como leído»" img="n05-mensaje-general.png" alt="Missatge general en una finestra amb el botó Marcar como leído">
     <p>Quan l'administració publica un avís per a tota la plantilla, us surt <strong>en una finestra al damunt de qualsevol pantalla</strong> i no podeu fer res més fins que el marcau com a llegit. També li surt a qui l'ha escrit.</p>
     <p>Si el modifiquen abans que el llegiu, veureu directament el text nou.</p>
     <p>Toqueu <strong>Marcar como leído</strong> i ja no us tornarà a sortir. Si en teniu més d'un sense llegir, surten d'un en un (a baix us diu quants en teniu): en tocar <strong>Marcar como leído</strong> surt el següent. L'administració veu qui l'ha llegit i quan, i us el pot tornar a mostrar (us tornarà a sortir fins que torneu a tocar <strong>Marcar como leído</strong>).</p>

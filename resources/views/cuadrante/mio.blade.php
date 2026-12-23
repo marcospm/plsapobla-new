@@ -301,7 +301,7 @@
     var panel = document.getElementById('mi-dia');
     if (!panel) return;
     var hoy = @json($hoy), soloConsulta = @json($soloConsulta);
-    var trabajan = @json((object) $trabajanPorDia);
+    var trabajan = @json((object) $trabajanPorDia), miNumero = @json($miNumero);
     var turnos = [['dia', 'Día'], ['noche', 'Tarde'], ['extra', 'Extra (horas)']];
     function pintarTrabajan(dia) {
         var lista = document.getElementById('mi-dia-trabajan-lista'), datos = trabajan[dia] || {}, hay = false;
@@ -319,9 +319,9 @@
             agentes.className = 'mi-dia-agentes';
             nums.forEach(function (n) {
                 var chip = document.createElement('span');
-                chip.className = 'mi-dia-agente';
+                chip.className = 'mi-dia-agente' + (n === miNumero ? ' es-propio' : '');
                 chip.textContent = n;
-                chip.title = 'Nº ' + n;
+                chip.title = 'Nº ' + n + (n === miNumero ? ' (tú)' : '');
                 agentes.appendChild(chip);
             });
             fila.appendChild(label);

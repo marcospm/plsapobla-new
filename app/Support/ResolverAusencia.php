@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\Policia;
 use App\Services\ApService;
 use App\Services\CuadranteAdminService;
+use App\Services\VacacionesService;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -141,13 +142,21 @@ class ResolverAusencia
             // El AP gasta días del año que indica la solicitud (puede ser el anterior al de su fecha).
             $anio = ApService::anioDe($sol);
             $cuota = fn (string $col) => DB::table('app_cuotas')->where('policia_id', $pid)->where('anio', $anio)->value($col);
-            $cupo = $entero($p?->dias_ap_defecto) ?? $entero($cuota('dias_ap')) ?? $entero($rules['ap']['diasApDefecto'] ?? null) ?? 5;
+            $cupo = AnioCupo::conCupo($anio) || ! $p
+                ? $entero($p?->dias_ap_defecto) ?? $entero($cuota('dias_ap')) ?? $entero($rules['ap']['diasApDefecto'] ?? null) ?? 5
+                : app(ApService::class)->totalDias($p, $anio);
             $usados = ApService::delAnio(DB::table(self::TABLAS['ap']), $anio)->where('solicitante_id', $pid)->where('id', '!=', $id)
                 ->whereIn('estado', self::ACTIVAS)->count();
             if ($usados + 1 > $cupo) {
                 throw new ErrorNegocio("No quedan días de AP en {$anio}.");
             }
         } elseif ($kind === 'vacaciones') {
+            // Igual que el AP: los días son del año que indica la solicitud.
+            $anio = VacacionesService::anioDe($sol);
+            if (! AnioCupo::conCupo($anio)) {
+                return;
+            }
+            $cuota = fn (string $col) => DB::table('app_cuotas')->where('policia_id', $pid)->where('anio', $anio)->value($col);
             $propio = null;
             if ($p && ($p->bloques_anuales_defecto !== null || $p->dias_por_bloque !== null)) {
                 $propio = ($entero($p->bloques_anuales_defecto) ?? $entero($rules['vacaciones']['maxBloquesAnualesDefecto'] ?? null) ?? 5)

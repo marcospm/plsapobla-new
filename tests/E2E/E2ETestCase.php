@@ -44,6 +44,8 @@ abstract class E2ETestCase extends TestCase
     {
         parent::setUp();
         Http::fake();
+        // Las pruebas van con la fecha de hoy: su año lleva cupo. Las del año sin cupo lo cambian con anioSinCupo().
+        config(['app.primer_anio_con_cupo' => (int) substr(Fechas::hoy(), 0, 4), 'app.ap_arrastrados_hasta' => $this->dia(60)]);
         if (! str_ends_with((string) DB::connection()->getDatabaseName(), '_pruebas')) {
             $this->markTestSkipped('Estas pruebas borran la base: solo se ejecutan con una base cuyo nombre acabe en «_pruebas» (la de phpunit.xml es plsapobla_pruebas).');
         }
@@ -72,6 +74,12 @@ abstract class E2ETestCase extends TestCase
         $pl['meta']['rules']['telegram']['activados'] = $claves ?? array_keys(PlantillasTelegram::CATALOGO);
         DB::table('cuadrante_app_state')->where('id', 1)->update(['payload' => json_encode($pl)]);
         $this->app->forgetScopedInstances();
+    }
+
+    /** Deja $anio (y los anteriores) sin cupo de vacaciones y con los AP pendientes de cada ficha, como 2026 en la app. */
+    protected function anioSinCupo(int $anio): void
+    {
+        config(['app.primer_anio_con_cupo' => $anio + 1]);
     }
 
     /** Datos propios de cada clase, tras rehacer la base. */

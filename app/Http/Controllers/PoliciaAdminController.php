@@ -9,7 +9,9 @@ use App\Services\CompensacionService;
 use App\Services\PoliciaAdminService;
 use App\Services\PoliciaTutorService;
 use App\Services\VacacionesService;
+use App\Support\AnioCupo;
 use App\Support\AppState;
+use App\Support\Ausencias;
 use App\Support\Avisos;
 use App\Support\ErrorNegocio;
 use App\Support\Reglas;
@@ -24,7 +26,10 @@ class PoliciaAdminController extends Controller
 {
     public function __construct(private PoliciaAdminService $svc) {}
 
-    /** Lista como policia.js: todos los no eliminados; los filtros se aplican al momento en el navegador. */
+    /**
+     * Lista como policia.js: todos los no eliminados; los filtros se aplican al momento en el navegador.
+     * Los responsables del cuadrante la consultan (cupos, días gastados); editar, dar de alta o entrar como otro, solo el admin.
+     */
     public function index()
     {
         $lista = Policia::query()->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))->get()
@@ -49,6 +54,19 @@ class PoliciaAdminController extends Controller
             ->selectRaw('c.policia_id, year(d.fecha) as y')->distinct()->get() as $r) {
             $anios[(int) $r->policia_id][(int) $r->y] = true;
         }
+        // También el año del que gastan días las solicitudes: lo arrastrado del año anterior se disfruta en el siguiente.
+        foreach ([ApService::TABLA, VacacionesService::TABLA] as $tabla) {
+            foreach (DB::table($tabla)->whereIn('estado', Ausencias::ACTIVOS)->whereNotNull('anio')->distinct()->get(['solicitante_id', 'anio']) as $r) {
+                $anios[(int) $r->solicitante_id][(int) $r->anio] = true;
+            }
+        }
+        // Y el año de los AP pendientes anotados en la ficha.
+        $arrastrado = AnioCupo::anioSinCupo();
+        foreach ($arrastrado ? $lista : [] as $p) {
+            if ((int) $p->ap_arrastrados > 0) {
+                $anios[(int) $p->id][$arrastrado] = true;
+            }
+        }
         $ap = app(ApService::class);
         $vac = app(VacacionesService::class);
         $comp = app(CompensacionService::class);
@@ -61,13 +79,13 @@ class PoliciaAdminController extends Controller
                 $apR = $ap->diasRestantes($p, $y);
                 $vT = $vac->maxDiasAnuales($p, $y);
                 $cS = $comp->saldo($p, $y);
-                $cupos[$p->id][] = ['anio' => $y, 'ap' => ['total' => $apT, 'usados' => $apT - $apR, 'restantes' => $apR],
+                $cupos[$p->id][] = ['anio' => $y, 'conCupo' => AnioCupo::conCupo($y), 'apConCupo' => $ap->llevaCupo($y), 'ap' => ['total' => $apT, 'usados' => $ap->diasUsados((int) $p->id, $y), 'restantes' => $apR],
                     'compensacion' => $cS, 'vacaciones' => ['total' => $vT, 'usados' => $vac->diasUsados((int) $p->id, $y), 'restantes' => max(0, $vT - $vac->diasUsados((int) $p->id, $y))]];
             }
         }
 
         return view('policias.index', ['lista' => $lista, 'grupos' => $lista->pluck('grupo')->filter(fn ($g) => $g !== null && $g !== '')->unique()->sort()->values(),
-            'nums' => $lista->pluck('numero_interno', 'id'), 'resp' => $resp, 'cupos' => $cupos, 'yo' => (int) auth()->id(),
+            'nums' => $lista->pluck('numero_interno', 'id'), 'resp' => $resp, 'cupos' => $cupos, 'yo' => (int) auth()->id(), 'edita' => (bool) auth()->user()?->isAdmin(), 'arrastrado' => $arrastrado,
             'cuotaPropia' => fn ($p) => PoliciaAdminService::tieneCuotaPropia($p), 'datosQueFaltan' => self::datosQueFaltan($lista)]);
     }
 
@@ -97,13 +115,30 @@ class PoliciaAdminController extends Controller
         return view('policias.grupos', ['porGrupo' => $pl->filter(fn ($p) => $p->grupo !== null)->groupBy('grupo')->sortKeys(), 'sinGrupo' => $pl->filter(fn ($p) => $p->grupo === null), 'total' => $pl->count()]);
     }
 
+    /** AP pendientes del año arrastrado y su fecha límite: los cambia el administrador o un responsable del cuadrante. */
+    public function apArrastrados(int $id)
+    {
+        $p = Policia::find($id);
+        $datos = $p && ! $p->eliminado ? $this->svc->apArrastrados($p) : null;
+        abort_unless($datos !== null, 404);
+
+        return view('policias.ap-arrastrados', ['p' => $p, 'apArr' => $datos]);
+    }
+
+    public function guardarApArrastrados(Request $request, int $id)
+    {
+        $this->svc->guardarApArrastrados($request->user(), $id, $request->all());
+
+        return redirect()->route('policias.index')->with('status', 'AP pendientes guardados.');
+    }
+
     private function formulario(?Policia $p)
     {
-        $anio = (int) date('Y');
+        $anio = AnioCupo::primero();
         $reglas = app(Reglas::class);
 
         return view('policias.form', [
-            'p' => $p, 'anio' => $anio, 'cuota' => $p ? DB::table('app_cuotas')->where('policia_id', $p->id)->where('anio', $anio)->first() : null,
+            'p' => $p, 'apArr' => $p ? $this->svc->apArrastrados($p) : null, 'anio' => $anio, 'cuota' => $p ? DB::table('app_cuotas')->where('policia_id', $p->id)->where('anio', $anio)->first() : null,
             'responsables' => Policia::query()->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))->whereRaw("lower(coalesce(username,'')) <> 'admin'")
                 ->when($p, fn ($q) => $q->where('id', '!=', $p->id))->get()->sortBy(fn ($x) => str_pad((string) $x->numero_interno, 10, '0', STR_PAD_LEFT)),
             'general' => ['ap' => $reglas->ap()['diasApDefecto'], 'bloques' => $reglas->vacaciones()['maxBloquesAnualesDefecto'] ?? null, 'diasBloque' => $reglas->vacaciones()['diasPorBloque'] ?? null],

@@ -7,6 +7,11 @@
         $h = '';
         foreach ($lista as $c) {
             $n = $c[$campo];
+            if (! ($campo === 'ap' ? $c['apConCupo'] : $c['conCupo']) && $campo !== 'compensacion') {
+                $h .= '<div style="white-space:nowrap" title="Aprobados y pendientes. La app no lleva el cupo de '.$c['anio'].', así que no sabe cuántos le quedan"><span class="text-muted">'.$c['anio'].' </span>'.\App\Support\AnioCupo::gastados($n['usados']).'</div>';
+
+                continue;
+            }
             $cero = $n['restantes'] <= 0;
             $h .= '<div style="white-space:nowrap" title="'.$c['anio'].': '.$n['usados'].' usados de '.$n['total'].'"><span class="text-muted">'.$c['anio'].' </span>'
                 .'<span style="'.($cero ? 'color:#b91c1c;font-weight:700' : '').'">'.$n['restantes'].'</span><span class="text-muted">/'.$n['total'].'</span></div>';
@@ -21,16 +26,18 @@
     <div class="d-flex justify-content-between mb-4 page-actions">
         <div>
             <h1>Gestión de policías</h1>
-            <p class="text-muted">Alta, edición y baja lógica de usuarios.</p>
+            <p class="text-muted">{{ $edita ? 'Alta, edición y baja lógica de usuarios.' : 'Datos y días de cada agente. Los cambios en las fichas los hace el administrador; tú puedes cambiar los AP que quedan del año anterior.' }}</p>
         </div>
         <div class="d-flex gap-2" style="flex-wrap:wrap">
+            @if ($edita)
             <a href="{{ route('policias.grupos') }}" target="_blank" rel="noopener" class="btn btn-secondary">Imprimir / PDF grupos</a>
             <a href="{{ route('policias.create') }}" class="btn btn-primary">Nuevo policía</a>
+            @endif
             <a href="{{ route('dashboard') }}" class="btn btn-volver">← Volver</a>
         </div>
     </div>
 
-    @if ($datosQueFaltan->isNotEmpty())
+    @if ($edita && $datosQueFaltan->isNotEmpty())
         <div class="alert alert-warning policia-datos-que-faltan">
             <strong>A {{ $datosQueFaltan->count() === 1 ? '1 agente le faltan' : $datosQueFaltan->count().' agentes les faltan' }} datos en la ficha.</strong>
             Pulsa en cada uno para completarlos:
@@ -80,7 +87,7 @@
                     <button type="button" class="btn btn-secondary" id="pol-reset">Limpiar</button>
                 </div>
             </div>
-            <p class="text-muted policia-filtro-meta" id="pol-meta">{{ $lista->count() }} policía{{ $lista->count() === 1 ? '' : 's' }}. AP, compensación y vacaciones: restantes/total en cada año del cuadrante.</p>
+            <p class="text-muted policia-filtro-meta" id="pol-meta">{{ $lista->count() }} policía{{ $lista->count() === 1 ? '' : 's' }}. AP, compensación y vacaciones: restantes/total de cada año (de los años sin cupo en la app, los gastados).</p>
             <div class="policia-gestion-table-wrap">
                 <table class="table table-policia table-stack-mobile">
                     <thead>
@@ -120,9 +127,14 @@
                             <td data-label="Compensación restante">{!! $cupoCelda($cupos[$p->id] ?? [], 'compensacion') !!}</td>
                             <td data-label="Vacaciones restantes">{!! $cupoCelda($cupos[$p->id] ?? [], 'vacaciones') !!}</td>
                             <td data-label="" class="actions">
+                                @if (! $edita && $arrastrado)
+                                <a href="{{ route('policias.apArrastrados', $p->id) }}" class="btn btn-sm btn-secondary">AP de {{ $arrastrado }}</a>
+                                @endif
+                                @if ($edita)
                                 <a href="{{ route('policias.edit', $p->id) }}" class="btn btn-sm btn-secondary">Editar</a>
                                 @if ($activo && (int) $p->id !== $yo && strtolower((string) $p->username) !== 'admin')
                                     <button class="btn btn-sm btn-admin" type="submit" form="imp-{{ $p->id }}" data-confirmar="¿Entrar como {{ $p->numero_interno ?: $p->username }}?&#10;&#10;Verás y usarás la aplicación igual que esa persona. Quedará registrado en Auditoría.">Entrar como</button>
+                                @endif
                                 @endif
                             </td>
                         </tr>
@@ -132,7 +144,7 @@
                 </table>
             </div>
             <div id="pol-pager"></div>
-            @foreach ($lista as $p)
+            @foreach ($edita ? $lista : [] as $p)
                 <form method="POST" action="{{ route('policias.impersonar', $p->id) }}" id="imp-{{ $p->id }}" hidden>@csrf</form>
             @endforeach
         </div>
@@ -147,7 +159,7 @@
     var filas = [].slice.call(document.querySelectorAll('tr[data-policia-row]')), total = filas.length;
     var f = { q: document.getElementById('pol-q'), grupo: document.getElementById('pol-grupo'), cat: document.getElementById('pol-cat'), rol: document.getElementById('pol-rol'), activo: document.getElementById('pol-activo'), tg: document.getElementById('pol-tg') };
     var meta = document.getElementById('pol-meta'), pager = document.getElementById('pol-pager'), vacio = document.getElementById('pol-vacio');
-    var NOTA = ' AP, compensación y vacaciones: restantes/total en cada año del cuadrante.';
+    var NOTA = ' AP, compensación y vacaciones: restantes/total de cada año (de los años sin cupo en la app, los gastados).';
     try { var g = JSON.parse(sessionStorage.getItem('pol-filtros') || '{}'); Object.keys(f).forEach(function (k) { if (g[k] != null) f[k].value = g[k]; }); pagina = g.pagina || 1; } catch (e) {}
     function pasa(tr) {
         var d = tr.dataset, q = f.q.value.trim().toLowerCase(), gr = f.grupo.value, rol = f.rol.value;

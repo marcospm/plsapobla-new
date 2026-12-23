@@ -50,6 +50,9 @@ class DashboardController extends Controller
         'diagnosticoBase' => ['diagnostico-base', []],
     ];
 
+    /** Las que se enseñan en el panel de Inicio; el resto, en «Mis notificaciones». */
+    private const NOTIFICACIONES_EN_INICIO = 5;
+
     public function index(Request $request, AppState $state, PanelInicioService $panel, PanelAgenteService $panelAgente)
     {
         $user = $request->user();
@@ -75,7 +78,8 @@ class DashboardController extends Controller
         // El menú de gestión se ve siempre al admin: ocultarlo le dejaría sin acceso. Al supervisor, el
         // historial solo si está encendido (y Cambios de turno también, porque la ruta cuelga de ese módulo).
         // «Reportes» va siempre en Administración para el admin (aunque esté desactivado para el plantel).
-        $siempre = $admin ? ['policias', 'especialidades', 'cuadrantes', 'configuraciones', 'configuracionWeb', 'auditoria', 'historialCambios', 'reportes', 'mensajesGenerales', 'notificacionesEnviadas', 'logs', 'diagnosticoBase'] : [];
+        $siempre = $admin ? ['policias', 'especialidades', 'cuadrantes', 'configuraciones', 'configuracionWeb', 'auditoria', 'historialCambios', 'reportes', 'mensajesGenerales', 'notificacionesEnviadas', 'logs', 'diagnosticoBase']
+            : ($user->gestionaCuadrante() ? ['policias'] : []);
         $faltaPerfil = count($user->datosPerfilPendientes());
         $boton = function (string $id, string $clase = 'btn-secondary', ?string $etiqueta = null) use ($state, $siempre, $porTipo, $claveTipo, $extraPorTurnos, $faltaPerfil) {
             if (in_array($id, AppState::OCULTOS, true)) {
@@ -117,10 +121,10 @@ class DashboardController extends Controller
             $seccion('Ayuda', [$boton('guias')]),
         ]);
 
-        // El supervisor y los responsables del cuadrante (lista de Configuraciones) ven el historial de cambios.
+        // El supervisor y los responsables del cuadrante (lista de Configuraciones) ven el historial de cambios; estos últimos, también la lista de policías.
         $gestionaCuadrante = ! $admin && $user->gestionaCuadrante();
         $supervisorSecciones = (($supervisor || $gestionaCuadrante) && ! $admin)
-            ? $conBotones([$seccion('Equipo', [$boton('historialCambios', 'btn-oficial')])])
+            ? $conBotones([$seccion('Equipo', [$gestionaCuadrante ? $boton('policias', 'btn-oficial') : null, $boton('historialCambios', 'btn-oficial')])])
             : [];
 
         $adminSecciones = $admin ? $conBotones([
@@ -141,6 +145,8 @@ class DashboardController extends Controller
             'supervisor' => $supervisorSecciones,
             'tituloEquipo' => $gestionaCuadrante ? 'Responsable del cuadrante' : 'Supervisor',
             'adminSecciones' => $adminSecciones,
+            'notificaciones' => rescue(fn () => NotificacionController::nuevas((int) $user->id, self::NOTIFICACIONES_EN_INICIO), collect(), true),
+            'notificacionesSinLeer' => NotificacionController::sinLeer((int) $user->id),
             'pendientes' => $pendientes,
             'paraLeer' => $paraLeer,
             'deMisAgentes' => $deMisAgentes,

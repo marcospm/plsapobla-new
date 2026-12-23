@@ -69,6 +69,21 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Primer año con cupo de AP y vacaciones
+    |--------------------------------------------------------------------------
+    |
+    | Los días de los años anteriores no están informatizados: la app no sabe
+    | cuántos le quedan a cada agente, así que no comprueba su cupo.
+    |
+    */
+
+    'primer_anio_con_cupo' => 2027,
+
+    // Último día para pedir los AP que quedan del año anterior al primero con cupo, si la ficha del policía no dice otro.
+    'ap_arrastrados_hasta' => '2027-03-31',
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Locale Configuration
     |--------------------------------------------------------------------------
     |

@@ -204,7 +204,7 @@ class SolicitudesDeMisAgentesTest extends E2ETestCase
 
             $ids = $this->pedirTodo($agente, 13); // otros días: en los de antes ya falta un compañero
             $inicio = $this->puedeVer(self::RESPONSABLE, '/inicio')->assertDontSee('id="inicio-mis-agentes"', false)->assertDontSee('id="inicio-para-leer"', false)
-                ->assertDontSee('Marcar como leída')->getContent();
+                ->assertDontSee(url('/leidas/'), false)->getContent();
             $this->assertStringContainsString('Resolver desde la bandeja', $inicio, $caso);
             foreach ($ids as $ruta => $id) {
                 $avisos = $this->campana(self::RESPONSABLE, "/{$ruta}/{$id}");

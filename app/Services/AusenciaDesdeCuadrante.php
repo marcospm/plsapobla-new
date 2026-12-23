@@ -62,7 +62,7 @@ class AusenciaDesdeCuadrante
      * sin turno se saltan y lo que no cumple una regla se apunta en errores (un solo día: lanza el error).
      * Un día con varios turnos no se adivina: como en el apartado, hay que decir cuál es ($turno, solo con un día).
      *
-     * @param  int|null  $anio  año de los AP (solo AP); sin indicar, el de la fecha
+     * @param  int|null  $anio  de qué año son los días (AP y vacaciones); sin indicar, el de la fecha
      * @return array{creadas: list<object>, errores: list<string>}
      */
     public function poner(Policia $autor, int $pid, string $modo, string $ini, string $fin, string $motivo, ?int $tipoPermisoId = null, ?string $turno = null, ?int $anio = null): array
@@ -76,7 +76,7 @@ class AusenciaDesdeCuadrante
             }
 
             return ['creadas' => [$this->crear($autor, $pid, $modo, fn ($svc) => match ($modo) {
-                'vacaciones' => $svc->crearEnNombreDe($autor, $pid, $ini, $fin),
+                'vacaciones' => $svc->crearEnNombreDe($autor, $pid, $ini, $fin, $anio),
                 'permiso' => $svc->registrarDeOtro($autor, $pid, (int) $tipoPermisoId, $ini, $fin, null, $motivo),
                 default => $svc->registrarDeOtro($autor, $pid, $ini, $fin, $motivo),
             })], 'errores' => []];
@@ -303,7 +303,7 @@ class AusenciaDesdeCuadrante
     }
 
     /**
-     * La solicitud con otras fechas. En vacaciones, también año, mes y días: los servicios de vacaciones que tiene el
+     * La solicitud con otras fechas. En vacaciones, también mes y días (el año del que son los días no cambia): los servicios de vacaciones que tiene el
      * cuadrante en el tramo (como al aprobarlas, cada turno de trabajo pasado a vacaciones gasta uno).
      *
      * @param  array<string, mixed>  $fila
@@ -315,7 +315,7 @@ class AusenciaDesdeCuadrante
             return array_merge($fila, ['fecha_inicio' => $ini, 'fecha_fin' => $fin]);
         }
 
-        return array_merge($fila, ['anio' => (int) substr($ini, 0, 4), 'mes' => (int) substr($ini, 5, 2), 'decena' => null,
+        return array_merge($fila, ['anio' => $fila['anio'] ?? (int) substr($ini, 0, 4), 'mes' => (int) substr($ini, 5, 2), 'decena' => null,
             'fecha_inicio' => $ini, 'fecha_fin' => $fin, 'dias_bloque' => self::diasDelTipo('vacaciones', $pid, $ini, $fin)]);
     }
 

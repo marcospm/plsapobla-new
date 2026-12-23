@@ -91,11 +91,14 @@
                     </div>
                     <div class="cuota-year-box">
                         <p class="cuota-year-title">Asignación {{ $anio }}</p>
-                        <p class="form-help">Lo que tiene este año. Si no existe, al guardar se crea con la cuota de arriba.</p>
+                        <p class="form-help">Lo que tiene ese año. Si no existe, al guardar se crea con la cuota de arriba.</p>
                         <div class="cuota-stat cuota-stat-ap"><label class="form-label" for="f-cap">Días AP {{ $anio }}</label>
                             <input class="form-control" type="number" min="0" max="366" id="f-cap" name="cuota_dias_ap" value="{{ old('cuota_dias_ap', $cuota->dias_ap ?? ($apOwn !== null && $apOwn !== '' ? $apOwn : $general['ap'])) }}"></div>
                         <button type="button" class="btn btn-secondary btn-sm" id="cuota-aplicar-ap">Igualar {{ $anio }} a la cuota AP de este policía</button>
                     </div>
+                    @if ($apArr)
+                        @include('policias._ap-arrastrados')
+                    @endif
                 </fieldset>
                 <fieldset class="form-fieldset cuota-block cuota-block-vac">
                     <legend>Vacaciones</legend>
@@ -108,7 +111,7 @@
                     </div>
                     <div class="cuota-year-box">
                         <p class="cuota-year-title">Asignación {{ $anio }}</p>
-                        <p class="form-help">Lo que tiene este año. Si no existe, al guardar se crea con la cuota de arriba.</p>
+                        <p class="form-help">Lo que tiene ese año. Si no existe, al guardar se crea con la cuota de arriba.</p>
                         <div class="cuota-stat cuota-stat-vac"><label class="form-label" for="f-cvac">Días vacaciones {{ $anio }}</label>
                             <input class="form-control" type="number" min="0" max="366" id="f-cvac" name="cuota_dias_vacaciones" value="{{ old('cuota_dias_vacaciones', $cuota->dias_vacaciones ?? (($blOwn ?: $general['bloques']) * ($dbOwn ?: $general['diasBloque']))) }}"></div>
                         <button type="button" class="btn btn-secondary btn-sm" id="cuota-aplicar-vac">Igualar {{ $anio }} a la cuota de vacaciones de este policía</button>

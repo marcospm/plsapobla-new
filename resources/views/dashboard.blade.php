@@ -6,6 +6,8 @@
 <div class="container inicio">
     <h1 class="inicio-saludo">Hola, {{ $numero }}</h1>
 
+    @include('partials.inicio-notificaciones')
+
     @if (count($alertas))
         <nav class="alertas-gestion" aria-label="Lo que pide actuar">
             @foreach ($alertas as $a)

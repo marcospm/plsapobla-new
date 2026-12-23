@@ -193,7 +193,8 @@ class AusenciaMismasReglasPorLasDosViasTest extends E2ETestCase
     {
         [$f] = $this->diaCompensable(self::AGENTE, $this->dia(5));
         $anterior = (int) substr($f, 0, 4) - 1;
-        $this->puedeVer(self::RESPONSABLE, '/cuadrantes/ajuste?policia='.self::AGENTE."&fecha={$f}")->assertSee("{$anterior} (le quedan");
+        $this->anioSinCupo($anterior - 1);
+        $this->puedeVer(self::RESPONSABLE, '/cuadrantes/ajuste?policia='.self::AGENTE."&fecha={$f}")->assertSee("<option value=\"{$anterior}\"", false);
         $this->rechazado(self::RESPONSABLE, '/cuadrantes/ajuste', $this->ajuste('ap', $f, self::MOTIVO + ['anio' => $anterior - 1]));
         $this->ok(self::RESPONSABLE, '/cuadrantes/ajuste', $this->ajuste('ap', $f, self::MOTIVO + ['anio' => $anterior]));
         $this->assertSame($anterior, ApService::anioDe($this->ultimo('app_solicitudes_ap')));

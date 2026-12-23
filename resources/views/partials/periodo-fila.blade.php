@@ -9,6 +9,15 @@
         <label class="form-label">Hasta <span class="text-muted">(vacío: un solo día)</span></label>
         <input class="form-control" type="date" name="periodos[{{ $i }}][fin]" min="{{ $inicio ?: $hoy }}" value="{{ $fin }}" data-fin>
     </div>
+    <div class="form-group periodo-anio">
+        <label class="form-label">Año de las vacaciones</label>
+        @php $anios = \App\Support\AnioCupo::posibles($inicio ?: null); $anioElegido = (int) ($anio ?: ($inicio ? substr($inicio, 0, 4) : max($anios))); @endphp
+        <select class="form-control" name="periodos[{{ $i }}][anio]" data-anio data-elegido="{{ $anio }}" title="De qué año son los días que se gastan">
+            @foreach ($anios as $y)
+                <option value="{{ $y }}" @selected($y === $anioElegido)>{{ \App\Support\AnioCupo::etiqueta($y) }}</option>
+            @endforeach
+        </select>
+    </div>
     <button type="button" class="periodo-quitar" aria-label="Quitar este tramo" title="Quitar este tramo" data-quitar>×</button>
     <div class="periodo-info form-help" data-info aria-live="polite"></div>
 </div>

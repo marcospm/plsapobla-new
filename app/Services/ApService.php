@@ -3,8 +3,8 @@
 namespace App\Services;
 
 use App\Models\Policia;
+use App\Support\AnioCupo;
 use App\Support\Ausencias;
-use App\Support\ComoUsuario;
 use App\Support\CuadranteMensual;
 use App\Support\DestinatariosAvisos;
 use App\Support\ErrorCupo;
@@ -20,15 +20,34 @@ use Illuminate\Support\Facades\DB;
  */
 class ApService extends AusenciaService
 {
+    use GastaDiasDeUnAnio;
+
+    public const DIAS_DE = 'los AP';
+
     public const TABLA = 'app_solicitudes_ap';
 
     public const KIND = 'ap';
 
     public const COLECCION = 'solicitudesAp';
 
-    /** Días de AP del año: cuota propia del agente > cuota anual > valor por defecto. */
+    /** De los AP también se lleva el año anterior al primero con cupo: los pendientes están en la ficha de cada policía. */
+    public function llevaCupo(int $anio): bool
+    {
+        return $anio >= AnioCupo::arrastrado();
+    }
+
+    /** Los pendientes de ese año tienen fecha límite para pedirlos, la misma para todos salvo que la ficha diga otra. */
+    public function limiteDe(Policia $p, int $anio): ?string
+    {
+        return $anio === AnioCupo::arrastrado() ? substr((string) ($p->ap_arrastrados_hasta ?: config('app.ap_arrastrados_hasta')), 0, 10) : null;
+    }
+
+    /** Días de AP del año: cuota propia del agente > cuota anual > valor por defecto. Del año arrastrado, los de su ficha. */
     public function totalDias(Policia $p, int $anio): int
     {
+        if (! AnioCupo::conCupo($anio)) {
+            return $anio === AnioCupo::arrastrado() ? max(0, (int) $p->ap_arrastrados) : 0;
+        }
         if ($p->dias_ap_defecto !== null && $p->dias_ap_defecto !== '' && (int) $p->dias_ap_defecto >= 0) {
             return min(366, (int) $p->dias_ap_defecto);
         }
@@ -41,15 +60,18 @@ class ApService extends AusenciaService
     }
 
     /** Los AP gastan días del año que indica la solicitud (anio) o, si no lo indica, del año de su fecha. */
-    public function diasRestantes(Policia $p, int $anio, ?int $excluirId = null): int
+    public function diasUsados(int $pid, int $anio, ?int $excluirId = null): int
     {
-        $usados = self::delAnio(DB::table(self::TABLA), $anio)
-            ->where('solicitante_id', $p->id)
+        return self::delAnio(DB::table(self::TABLA), $anio)
+            ->where('solicitante_id', $pid)
             ->whereIn('estado', Ausencias::ACTIVOS)
             ->when($excluirId, fn ($q) => $q->where('id', '!=', $excluirId))
             ->count();
+    }
 
-        return max(0, $this->totalDias($p, $anio) - $usados);
+    public function diasRestantes(Policia $p, int $anio, ?int $excluirId = null): int
+    {
+        return max(0, $this->totalDias($p, $anio) - $this->diasUsados((int) $p->id, $anio, $excluirId));
     }
 
     /** Filtra los AP que cuentan para $anio. */
@@ -57,75 +79,6 @@ class ApService extends AusenciaService
     {
         return $q->where(fn ($w) => $w->where('anio', $anio)
             ->orWhere(fn ($o) => $o->whereNull('anio')->whereBetween('fecha', ["{$anio}-01-01", "{$anio}-12-31"])));
-    }
-
-    /** Año al que corresponde un AP guardado. */
-    public static function anioDe(object $s): int
-    {
-        return (int) ($s->anio ?? substr((string) $s->fecha, 0, 4));
-    }
-
-    /**
-     * Años que se pueden elegir para un AP de $fecha: el de la fecha y el anterior (hay quien arrastra AP del año
-     * pasado). Sin fecha, el año en curso y el siguiente.
-     *
-     * @return list<int>
-     */
-    public static function aniosPosibles(?string $fecha = null): array
-    {
-        if ($fecha && preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha)) {
-            $y = (int) substr($fecha, 0, 4);
-
-            return [$y - 1, $y];
-        }
-        $y = (int) substr(Fechas::hoy(), 0, 4);
-
-        return [$y, $y + 1];
-    }
-
-    /** Año elegido para un AP de $fecha: el indicado si es válido; si no se indica, el de la fecha. */
-    private static function anioPara(string $fecha, ?int $anio): int
-    {
-        $y = (int) substr($fecha, 0, 4);
-        if ($anio === null || $anio === 0) {
-            return $y;
-        }
-        if (! in_array($anio, self::aniosPosibles($fecha), true)) {
-            throw new ErrorNegocio('El año de los AP tiene que ser '.($y - 1).' o '.$y.'.');
-        }
-
-        return $anio;
-    }
-
-    /**
-     * El administrador o un responsable del cuadrante cambia el año al que corresponde un AP (también si ya está
-     * aprobado): así un AP que se arrastra del año anterior no gasta días del año nuevo. Queda en la auditoría.
-     */
-    public function cambiarAnio(Policia $user, int $id, int $anio): object
-    {
-        if (! $user->gestionaCuadrante()) {
-            throw new ErrorNegocio('Solo el administrador o un responsable del cuadrante puede cambiar el año de un AP.');
-        }
-        $s = $this->find($id) ?? throw new ErrorNegocio('Solicitud no encontrada.');
-        if (! $s->fecha) {
-            throw new ErrorNegocio('La solicitud no tiene fecha.');
-        }
-        $antes = self::anioDe($s);
-        $anio = self::anioPara(substr((string) $s->fecha, 0, 10), $anio);
-        if ($anio === $antes) {
-            return $s;
-        }
-        $agente = Policia::find($s->solicitante_id);
-        $num = $agente?->numero_interno ?: ($agente?->username ?: (string) $s->solicitante_id);
-        ComoUsuario::run($user, function () use ($id, $anio, $antes, $user, $s, $num) {
-            DB::table(self::TABLA)->where('id', $id)->update(['anio' => $anio]);
-            DB::table('app_auditoria')->insert(['accion' => 'cambiar_anio_ap', 'actor_id' => $user->id, 'actor_label' => $user->nombre ?: $user->username,
-                'objetivo_id' => $s->solicitante_id, 'objetivo_label' => "Nº {$num}",
-                'resumen' => 'AP del '.Fechas::corta($s->fecha)." de Nº {$num}: año {$antes} → {$anio}",
-                'detalle' => json_encode(['ap' => $id, 'antes' => $antes, 'despues' => $anio]), 'canal' => 'app']);
-        });
-
-        return $this->find($id);
     }
 
     /** Art. 20–21: mínimo de agentes; viernes/sábado tarde con justo el mínimo → no. */
@@ -142,11 +95,25 @@ class ApService extends AusenciaService
         }
     }
 
+    /** La fecha límite vale para todos, también para quien gestiona el cuadrante: se cambia en la ficha del policía. */
+    private function assertPlazo(Policia $p, int $anio): void
+    {
+        if ($this->plazoCerrado($p, $anio)) {
+            throw new ErrorNegocio("El plazo para pedir AP de {$anio} acabó el ".Fechas::corta($this->limiteDe($p, $anio)).'.');
+        }
+    }
+
     private function assertCuota(Policia $p, int $anio, ?int $excluirId = null): void
     {
-        if ($this->diasRestantes($p, $anio, $excluirId) < 1) {
+        if ($this->llevaCupo($anio) && $this->diasRestantes($p, $anio, $excluirId) < 1) {
             throw new ErrorCupo("No te quedan días de AP disponibles para {$anio}.", 'AP', $anio);
         }
+    }
+
+    protected function comprobarCupoDe(Policia $p, int $anio, object $s): void
+    {
+        $this->assertPlazo($p, $anio);
+        $this->assertCuota($p, $anio, (int) $s->id);
     }
 
     public function crear(Policia $user, string $fecha, string $turno, string $motivo, ?int $anio = null): object
@@ -157,7 +124,7 @@ class ApService extends AusenciaService
         $this->avisarPendiente(
             $user,
             $id,
-            "Nº {$num} solicita un AP el ".Fechas::corta($s->fecha).' ('.CuadranteMensual::labelTurno($s->turno).').',
+            "Nº {$num} solicita un AP el ".Fechas::corta($s->fecha).' ('.CuadranteMensual::labelTurno($s->turno).')'.(($de = self::deOtroAnio($s)) ? ", con un día {$de}" : '').'.',
             $this->avisos->texto('ap.pendiente', ['agente' => $num, 'fecha' => Fechas::conDia($s->fecha), 'turno' => CuadranteMensual::labelTurno($s->turno), 'motivo' => $s->motivo]),
             'ap',
         );
@@ -186,16 +153,20 @@ class ApService extends AusenciaService
     /** Cambia día, turno, motivo o año de un AP pendiente (el agente o quien gestiona el cuadrante), con las mismas reglas. */
     public function editar(Policia $user, int $id, string $fecha, string $turno, string $motivo, ?int $anio = null): object
     {
-        return $this->editarPendiente($user, $id, fn (Policia $agente) => $this->validarNueva($agente, $fecha, $turno, $motivo, $anio));
+        // La que ya era de un año con el plazo cerrado se pidió a tiempo: se puede seguir editando.
+        $antes = ($s = $this->find($id)) ? self::anioDe($s) : null;
+
+        return $this->editarPendiente($user, $id, fn (Policia $agente) => $this->validarNueva($agente, $fecha, $turno, $motivo, $anio, anioAnterior: $antes));
     }
 
     /**
      * Reglas para pedir un AP. Devuelve la fila a guardar. Con $sinMinimo no se mira la antelación mínima (urgencia que
-     * registra quien gestiona el cuadrante, Art. 42 bis.3). No hay límite de AP seguidos.
+     * registra quien gestiona el cuadrante, Art. 42 bis.3). No hay límite de AP seguidos. $anioAnterior: el
+     * año que ya tenía la solicitud que se edita.
      *
      * @return array{fecha: string, turno: string, motivo: string, anio: int}
      */
-    private function validarNueva(Policia $user, string $fecha, string $turno, string $motivo, ?int $anio = null, bool $sinMinimo = false): array
+    private function validarNueva(Policia $user, string $fecha, string $turno, string $motivo, ?int $anio = null, bool $sinMinimo = false, ?int $anioAnterior = null): array
     {
         $motivo = trim($motivo);
         if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha) || ! $turno || $turno === 'libre') {
@@ -203,6 +174,10 @@ class ApService extends AusenciaService
         }
         if ($fecha < Fechas::hoy()) {
             throw new ErrorNegocio('No puedes solicitar AP para fechas pasadas.');
+        }
+        $anio = AnioCupo::para($fecha, $anio, self::DIAS_DE);
+        if ($anio !== $anioAnterior) {
+            $this->assertPlazo($user, $anio);
         }
         if (mb_strlen($motivo) < 5) {
             throw new ErrorNegocio('Debes indicar el motivo (mínimo 5 caracteres).');
@@ -218,7 +193,6 @@ class ApService extends AusenciaService
         $this->ausencias->assertAntelacionVentana($fecha, $turnoCuadrante, $sinMinimo ? null : $r['minHorasAntelacion'], $r['maxHorasAntelacion'], 'AP', self::URGENTE);
         $this->assertDotacion($fecha, $turnoCuadrante);
         $this->ausencias->assertSinConflictos('ap', (int) $user->id, $fecha);
-        $anio = self::anioPara($fecha, $anio);
         $this->assertCuota($user, $anio);
 
         return ['fecha' => $fecha, 'turno' => $turnoCuadrante, 'motivo' => $motivo, 'anio' => $anio];

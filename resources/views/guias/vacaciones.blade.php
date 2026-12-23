@@ -37,13 +37,14 @@
 </x-guia-paso>
 
 <x-guia-paso numero="2" titulo="Mirau la quota i toqueu «Pedir vacaciones»" img="v02-lista.png" movil alt="Pantalla de vacances amb la quota i el botó Pedir vacaciones">
-    <p>A dalt surt la <strong>quota anual</strong>: quants dies us queden aquest any (i, a final d'any, també el següent).</p>
+    <p>A dalt surt la <strong>quota anual</strong>: quants dies us queden aquest any (i, a final d'any, també el següent). Amb el botó <strong>Días por año</strong> veureu els gastats i els que us queden de cada any.</p>
     <p>A sota hi ha les vacances que ja heu demanat, amb el seu estat.</p>
     <p>Toqueu el botó blau <strong>Pedir vacaciones</strong>.</p>
 </x-guia-paso>
 
 <x-guia-paso numero="3" titulo="Posau les dates i toqueu «Enviar»" img="v03-formulario.png" movil alt="Formulari Solicitar vacaciones amb Desde i Hasta">
     <p>A <strong>Desde</strong> posau el primer dia. A <strong>Hasta</strong>, el darrer. Si el deixau buit, demanau <strong>un sol dia</strong>.</p>
+    <p>A <strong>Año de las vacaciones</strong> triau de quin any són els dies que gastau: surt l'any de la data, però si us en queden de l'any anterior, triau aquell any.</p>
     <p>Si voleu més trams durant l'any, toqueu <strong>+ Añadir otro día o tramo</strong>: s'envien tots junts. Amb la <strong>×</strong> llevau un tram.</p>
     <p>Sota cada tram, l'app us diu quants serveis inclou i si hi ha algun problema. Un tram sense cap dia de servei no es pot enviar.</p>
     <p>Toqueu <strong>Enviar</strong>.</p>
@@ -82,6 +83,8 @@
     <ul class="mb-0">
         <li>Al formulari podeu triar un altre <strong>agent</strong> i demanar-ho <strong>en nom seu</strong>: es comproven les mateixes regles que si ho demanàs ell, queda <strong>aprovat i aplicat</strong> en guardar-ho i li arriba un avís.</li>
         <li>Si posau vacances directament al <strong>quadrant general</strong> (canviant els dies a mà), és el mateix que demanar-les en nom seu, amb les mateixes regles (dies que li queden, altres absències…). Si en falla alguna, no es posen i us diu per què; si no, surten en aquesta llista <strong>aprovades</strong> (els dies seguits, en un sol tram), gasten dies de les seves vacances i li arriba un avís. Si les cancel·lau des de la llista, els dies del quadrant tornen a com estaven. Si al quadrant hi posau una altra cosa damunt (per exemple, <strong>Libre</strong>), aquell dia deixa de ser de vacances i el torn extra que el cobria es retira si encara no està assignat.</li>
+        <li>A <strong>Año de las vacaciones</strong> podeu triar que gastin dies de l'any anterior, també des del quadrant general. Amb <strong>Cambiar año</strong> ho podeu corregir després, també si ja estan aprovades.</li>
+        <li>A <strong>Policías</strong> veis quants dies duu i quants n'hi queden a cada agent de cada any. Els responsables del quadrant ho poden consultar; les fitxes només les canvia l'administrador.</li>
         <li>Si ja no li queden prou dies, l'app no les posa i us avisa: primer li heu d'augmentar el cupo de vacances d'aquell any a la seva fitxa (<strong>Policías</strong>).</li>
         <li>Les vostres pròpies sol·licituds queden pendents i les podeu <strong>aprovar vosaltres mateixos</strong> quan vulgueu.</li>
     </ul>

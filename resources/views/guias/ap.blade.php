@@ -24,7 +24,7 @@
     <ul class="mb-0">
         <li>Un AP <strong>no l'ha d'acceptar cap company</strong>: només l'ha d'aprovar l'administrador o un responsable del quadrant.</li>
         <li>Es demana amb <strong>antelació</strong>: la pantalla us diu entre quines dates el podeu demanar (ara mateix, d'entre 24 hores i 30 dies abans del torn). Si és <strong>urgent</strong> i no arribau a l'antelació mínima, posau-vos en contacte amb l'administrador o un responsable del quadrant: ells el poden registrar sense antelació mínima.</li>
-        <li>A la pantalla d'AP veureu <strong>quants dies us queden</strong> aquest any.</li>
+        <li>A la pantalla d'AP veureu <strong>quants dies us queden</strong>. Amb el botó <strong>Días por año</strong> veureu els gastats i els que us queden de cada any, per saber si encara en teniu de l'any passat.</li>
     </ul>
 </div>
 
@@ -81,7 +81,8 @@
         <li>Al formulari podeu triar un altre <strong>agent</strong> i demanar-ho <strong>en nom seu</strong>: es comproven les mateixes regles que si ho demanàs ell, <strong>excepte l'antelació mínima</strong> (per a les urgències), queda <strong>aprovat i aplicat</strong> en guardar-ho i li arriba un avís.</li>
         <li>Si posau un AP directament al <strong>quadrant general</strong> (canviant el dia a mà), és el mateix que demanar-lo en nom seu, amb les mateixes regles (motiu, antelació, dies que li queden, mínim d'agents…). Si en falla alguna, no es posa i us diu per què; si no, surt en aquesta llista <strong>aprovat</strong>, gasta un dia dels seus AP i li arriba un avís. Si aquell dia té més d'un torn, triau quin a <strong>Turno</strong>; a <strong>Año de los AP</strong> podeu triar que gasti dies de l'any anterior. Si el cancel·lau des de la llista, el dia del quadrant torna a com estava. Si al quadrant hi posau una altra cosa damunt (per exemple, <strong>Libre</strong>), l'AP queda cancel·lat, el torn extra que el cobria es retira si encara no està assignat i li arriba un avís.</li>
         <li>Si ja no li queden AP, l'app no el posa i us avisa: primer li heu d'augmentar el cupo d'AP d'aquell any a la seva fitxa (<strong>Policías</strong>).</li>
-        <li>Dins un AP, amb <strong>Cambiar año</strong> podeu canviar de quin any són els dies que gasta, també si ja està aprovat (per exemple, un AP de l'any passat que es fa ara). No toca el quadrant.</li>
+        <li>Dins un AP, amb <strong>Cambiar año</strong> podeu canviar de quin any són els dies que gasta, també si ja està aprovat (per exemple, un AP de l'any passat que es fa ara). Es comprova que n'hi quedin d'aquell any. No toca el quadrant.</li>
+        <li>A <strong>Policías</strong> veis quants AP duu i quants n'hi queden a cada agent de cada any. Els responsables del quadrant ho poden consultar; les fitxes només les canvia l'administrador.</li>
         <li>Les vostres pròpies sol·licituds queden pendents i les podeu <strong>aprovar vosaltres mateixos</strong> quan vulgueu.</li>
     </ul>
 </div>

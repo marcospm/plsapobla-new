@@ -33,6 +33,8 @@ class CapturasGuiasTest extends E2ETestCase
             $this->markTestSkipped('Solo para rehacer las capturas de las guías: CAPTURAS_GUIAS=1.');
         }
         parent::setUp();
+        // Las guías cuentan lo general: los dos años con cupo, sin los AP pendientes de 2026.
+        $this->anioSinCupo(2024);
     }
 
     protected function preparar(): void
@@ -179,7 +181,9 @@ class CapturasGuiasTest extends E2ETestCase
         $this->volcar('permisos-ver', "/permisos/{$pe->id}");
         $this->foto('g04-pendiente', '.estado, #permiso-documento', $main);
 
-        // AP: el formulario, con el año de los AP.
+        // AP: la lista y el formulario, con el año de los AP.
+        $this->volcar('ap', '/ap');
+        $this->foto('a02-lista', 'a[href$="/ap/nueva"]', $main);
         $this->volcar('ap-nueva', '/ap/nueva?fecha='.$this->diaTrabajo($a, $this->dia(12))[0]);
         $this->foto('a03-formulario', '.dias-con-turno, #f-anio, button[type="submit"]', $main);
         // Un día que no sea festivo, para que el botón de aprobar quepa en la captura.
@@ -304,6 +308,8 @@ class CapturasGuiasTest extends E2ETestCase
         $this->ok(1, '/mensajes-generales', ['titulo' => 'Reunió del dilluns', 'texto' => 'A les 9 a la sala de reunions.']);
         $this->volcar('inicio-con-avisos', '/inicio');
         $this->foto('n02-campana', 'a[href$="/notificaciones"].nav-link', 'nav.navbar', null, 520, -4);
+        $this->ultimoHtml = str_replace('id="inicio-notificaciones"', 'id="inicio-notificaciones" open', $this->ultimoHtml);
+        $this->foto('n06-panel', '#inicio-notificaciones summary', '#inicio-notificaciones');
         $this->foto('n05-mensaje-general', '.mensaje-general button', '.mensaje-general');
         $this->volcar('notificaciones', '/notificaciones');
         $this->foto('n03-lista', 'a[href*="ver=nuevas"], form[action*="leer-todas"] button', 'main > .container:last-child');

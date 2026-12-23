@@ -1,0 +1,159 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Policia;
+use App\Support\AnioCupo;
+use App\Support\ComoUsuario;
+use App\Support\ErrorNegocio;
+use App\Support\Fechas;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * AP y vacaciones: cada solicitud dice de qué año son los días que gasta (columna anio), el de su fecha o el anterior.
+ * Lo usan servicios que extienden AusenciaService y definen DIAS_DE («los AP», «las vacaciones»).
+ */
+trait GastaDiasDeUnAnio
+{
+    abstract public function diasRestantes(Policia $p, int $anio, ?int $excluirId = null): int;
+
+    /** Días de $anio que lleva el agente entre aprobados y pendientes. */
+    abstract public function diasUsados(int $pid, int $anio, ?int $excluirId = null): int;
+
+    /** Días de $anio que tiene el agente en total. */
+    abstract public function totalDias(Policia $p, int $anio): int;
+
+    /** Lanza ErrorCupo si al agente no le quedan días de $anio para esta solicitud (sin contarla a ella). */
+    abstract protected function comprobarCupoDe(Policia $p, int $anio, object $s): void;
+
+    /** ¿Sabe la app cuántos días tiene cada agente de ese año? */
+    public function llevaCupo(int $anio): bool
+    {
+        return AnioCupo::conCupo($anio);
+    }
+
+    /** Último día para pedir días de ese año, si tiene plazo. */
+    public function limiteDe(Policia $p, int $anio): ?string
+    {
+        return null;
+    }
+
+    public function plazoCerrado(Policia $p, int $anio): bool
+    {
+        $limite = $this->limiteDe($p, $anio);
+
+        return $limite !== null && Fechas::hoy() > $limite;
+    }
+
+    /** Año del que gasta días una solicitud guardada: el indicado o, si no lo indica, el de su fecha. */
+    public static function anioDe(object $s): int
+    {
+        return (int) ($s->anio ?? substr(self::fechaDe($s), 0, 4));
+    }
+
+    private static function fechaDe(object $s): string
+    {
+        return substr((string) ($s->fecha ?? $s->fecha_inicio ?? ''), 0, 10);
+    }
+
+    /** «de 2026» si los días no son del año de la fecha; si lo son, nada. */
+    public static function deOtroAnio(object $s): string
+    {
+        $anio = self::anioDe($s);
+
+        return $anio === (int) substr(self::fechaDe($s), 0, 4) ? '' : "de {$anio}";
+    }
+
+    /**
+     * Años que se pueden elegir para una solicitud de $fecha, con los días que le quedan al agente en cada uno. De un año
+     * sin cupo en la app, a quien gestiona el cuadrante ($verGastados) se le dicen los que lleva.
+     *
+     * @return array<int, string> año => texto
+     */
+    public function opcionesAnio(Policia $p, string $fecha, bool $propio, ?int $excluirId = null, bool $verGastados = false): array
+    {
+        $out = [];
+        $suyo = $excluirId && ($s = $this->find($excluirId)) ? self::anioDe($s) : null;
+        foreach (AnioCupo::posibles($fecha) as $y) {
+            // Un año con plazo sin nada que gastar no sale, salvo que sea el de la fecha o el que ya tiene la solicitud.
+            if ($y !== (int) substr($fecha, 0, 4) && $y !== $suyo && $this->limiteDe($p, $y) !== null
+                && ($this->plazoCerrado($p, $y) || $this->diasRestantes($p, $y, $excluirId) < 1)) {
+                continue;
+            }
+            $out[$y] = match (true) {
+                $this->plazoCerrado($p, $y) => "{$y} (plazo cerrado)",
+                $this->llevaCupo($y) => "{$y} (".AnioCupo::quedan($this->diasRestantes($p, $y, $excluirId), $propio).')',
+                $verGastados => "{$y} (".($propio ? 'llevas ' : 'lleva ').AnioCupo::gastados($this->diasUsados((int) $p->id, $y)).')',
+                default => AnioCupo::etiqueta($y),
+            };
+        }
+
+        return $out;
+    }
+
+    /**
+     * Lo que lleva y lo que le queda al agente de cada año con cupo: el pasado, el actual y, desde octubre, el siguiente.
+     *
+     * @return array<int, array{usados: int, total: int, restantes: int, hasta: string|null}>
+     */
+    public function diasPorAnio(Policia $p): array
+    {
+        $y = (int) substr(Fechas::hoy(), 0, 4);
+        $dias = [];
+        foreach ([$y - 1, $y, $y + 1] as $anio) {
+            $usados = $this->llevaCupo($anio) ? $this->diasUsados((int) $p->id, $anio) : 0;
+            if (! $this->llevaCupo($anio) || $this->plazoCerrado($p, $anio) || ($anio > $y && $usados === 0 && (int) substr(Fechas::hoy(), 5, 2) < 10)) {
+                continue;
+            }
+            $total = $this->totalDias($p, $anio);
+            $dias[$anio] = ['usados' => $usados, 'total' => $total, 'restantes' => max(0, $total - $usados), 'hasta' => $this->limiteDe($p, $anio)];
+        }
+
+        return $dias;
+    }
+
+    /** Aviso para quien aprueba si los días son de un año que la app no lleva. */
+    public function avisoSinCupo(object $s): ?string
+    {
+        $anio = self::anioDe($s);
+
+        return $this->llevaCupo($anio) ? null : "Es de {$anio}: la app no sabe cuántos días le quedan de ese año. Contando esta solicitud, lleva ".AnioCupo::gastados($this->diasUsados((int) $s->solicitante_id, $anio)).'.';
+    }
+
+    /**
+     * El administrador o un responsable del cuadrante cambia el año del que gasta días una solicitud (también si ya
+     * está aprobada): así lo que se arrastra del año anterior no gasta días del nuevo. Queda en la auditoría.
+     */
+    public function cambiarAnio(Policia $user, int $id, int $anio): object
+    {
+        if (! $user->gestionaCuadrante()) {
+            throw new ErrorNegocio('Solo el administrador o un responsable del cuadrante puede cambiar el año.');
+        }
+        $s = $this->find($id) ?? throw new ErrorNegocio('Solicitud no encontrada.');
+        $fecha = self::fechaDe($s);
+        if ($fecha === '') {
+            throw new ErrorNegocio('La solicitud no tiene fecha.');
+        }
+        $antes = self::anioDe($s);
+        $anio = AnioCupo::para($fecha, $anio, self::DIAS_DE);
+        if ($anio === $antes) {
+            return $s;
+        }
+        $agente = Policia::find($s->solicitante_id) ?? throw new ErrorNegocio('Agente no encontrado.');
+        $num = $agente->numero_interno ?: $agente->username;
+        try {
+            $this->comprobarCupoDe($agente, $anio, $s);
+        } catch (ErrorNegocio $e) {
+            throw new ErrorNegocio("Nº {$num}: ".self::paraQuienRegistra($e));
+        }
+        ComoUsuario::run($user, function () use ($id, $anio, $antes, $user, $s, $num, $fecha) {
+            DB::table(self::TABLA)->where('id', $id)->update(['anio' => $anio]);
+            DB::table('app_auditoria')->insert(['accion' => 'cambiar_anio_'.self::KIND, 'actor_id' => $user->id, 'actor_label' => $user->nombre ?: $user->username,
+                'objetivo_id' => $s->solicitante_id, 'objetivo_label' => "Nº {$num}",
+                'resumen' => (self::KIND === 'ap' ? 'AP' : 'Vacaciones').' del '.Fechas::corta($fecha)." de Nº {$num}: año {$antes} → {$anio}",
+                'detalle' => json_encode([self::KIND => $id, 'antes' => $antes, 'despues' => $anio]), 'canal' => 'app']);
+        });
+
+        return $this->find($id);
+    }
+}

@@ -90,22 +90,29 @@
                     </select>
                     <p class="form-help" id="f-turno-hint"></p>
                 </div>
-                @if ($cfg['anio'] ?? false)
-                    @php
-                        $fechaAnio = old('fecha', $s ? substr((string) $s->fecha, 0, 10) : ($fechaInicial ?? ''));
-                        $anios = \App\Services\ApService::aniosPosibles($fechaAnio ?: null);
-                        $anioElegido = (int) old('anio', $s ? \App\Services\ApService::anioDe($s) : ($fechaAnio ? substr($fechaAnio, 0, 4) : max($anios)));
-                    @endphp
-                    <div class="form-group">
-                        <label class="form-label" for="f-anio">Año de los AP</label>
-                        <select class="form-control" name="anio" id="f-anio" data-elegido="{{ old('anio', $s ? \App\Services\ApService::anioDe($s) : '') }}">
-                            @foreach ($anios as $y)
-                                <option value="{{ $y }}" @selected($y === $anioElegido)>{{ $y }}</option>
-                            @endforeach
-                        </select>
-                        <p class="form-help">De qué año son los días de AP que gastas. Si te queda alguno del año anterior, elige ese año.</p>
-                    </div>
-                @endif
+            @endif
+            @if (isset($cfg['anio']) && ! $variosPeriodos)
+                @php
+                    $anioGuardado = $s ? (int) ($s->anio ?? substr((string) ($rango ? $s->fecha_inicio : $s->fecha), 0, 4)) : null;
+                    $fechaAnio = old($rango ? 'fecha_inicio' : 'fecha', $s ? substr((string) ($rango ? $s->fecha_inicio : $s->fecha), 0, 10) : ($fechaInicial ?? ''));
+                    $anios = \App\Support\AnioCupo::posibles($fechaAnio ?: null);
+                    // Los AP que arrastra: ese año solo sale si le quedan (al elegir agente o fecha, lo dice el servidor).
+                    if ($cfg['ruta'] === 'ap' && ! $s) {
+                        $anios = $fechaAnio
+                            ? array_keys(app(\App\Services\ApService::class)->opcionesAnio(\App\Models\Policia::find((int) old('policia_id', request('policia'))) ?? auth()->user(), $fechaAnio, true))
+                            : [max($anios)];
+                    }
+                    $anioElegido = (int) old('anio', $anioGuardado ?? ($fechaAnio ? substr($fechaAnio, 0, 4) : max($anios)));
+                @endphp
+                <div class="form-group">
+                    <label class="form-label" for="f-anio">{{ $cfg['anio'] }}</label>
+                    <select class="form-control" name="anio" id="f-anio" data-elegido="{{ old('anio', $anioGuardado ?? '') }}">
+                        @foreach ($anios as $y)
+                            <option value="{{ $y }}" @selected($y === $anioElegido)>{{ $cfg['ruta'] === 'ap' ? $y : \App\Support\AnioCupo::etiqueta($y) }}</option>
+                        @endforeach
+                    </select>
+                    <p class="form-help">De qué año son los días que gastas. Si te queda alguno del año anterior, elige ese año.</p>
+                </div>
             @endif
             @if (!empty($cfg['periodo']) && ! $variosPeriodos)
                 <div id="f-periodo" class="form-help" style="display:none"></div>
@@ -142,6 +149,8 @@
     </div></div>
 </div>
 @endsection
+
+@include('partials.elegir-anio')
 
 @push('scripts')
 <script>
@@ -194,6 +203,8 @@
         fetch(url + '?fecha=' + encodeURIComponent(desde) + (hasta ? '&hasta=' + encodeURIComponent(hasta) : '') + (agente && agente.value ? '&policia_id=' + encodeURIComponent(agente.value) : '') + (editando ? '&excluir=' + editando : ''), { headers: { 'Accept': 'application/json' } })
             .then(function (r) { return r.json(); }).then(cb);
     }
+    // AP y vacaciones: el año sale de la fecha (ese año o el anterior); se respeta el que haya elegido la persona si vale.
+    var anio = document.getElementById('f-anio');
     if (rango) {
         var ini = document.getElementById('f-inicio'), fin = document.getElementById('f-fin');
         var per = document.getElementById('f-periodo');
@@ -205,6 +216,7 @@
             pedir(ini.value, fin.value, function (i) {
                 if (mia !== turnoPeticion) return; // llegó tarde: ya hay otra fecha elegida
 
+                ponerAnios(anio, ini.value, i.anios);
                 pintarConflictos(i.conflictos);
                 // Un periodo sin ningún día con turno no se puede pedir.
                 enviar.disabled = !!(i.periodo && !i.periodo.ok);
@@ -215,7 +227,7 @@
                 }
             });
         };
-        ini.addEventListener('change', function () { if (!fin.value || fin.value < ini.value) fin.value = ini.value; fin.min = ini.value; act(); });
+        ini.addEventListener('change', function () { if (!fin.value || fin.value < ini.value) fin.value = ini.value; fin.min = ini.value; ponerAnios(anio, ini.value); act(); });
         fin.addEventListener('change', act);
         if (agente) agente.addEventListener('change', act);
         act();
@@ -230,6 +242,7 @@
         if (!fecha.value) return;
         pedir(fecha.value, null, function (info) {
             dia.textContent = info.dia;
+            ponerAnios(anio, fecha.value, info.anios);
             var previo = sel.getAttribute('data-old');
             sel.innerHTML = info.turnos.length
                 ? info.turnos.map(function (t) { return '<option value="' + esc(t.value) + '"' + (t.value === previo ? ' selected' : '') + '>' + esc(t.label) + ' · ' + esc(info.dia) + '</option>'; }).join('')
@@ -248,17 +261,7 @@
             pintarConflictos(info.conflictos);
         });
     }
-    // AP: el año sale de la fecha (ese año o el anterior); se respeta el que haya elegido la persona si sigue valiendo.
-    var anio = document.getElementById('f-anio');
-    if (anio) {
-        anio.addEventListener('change', function () { anio.setAttribute('data-elegido', anio.value); });
-        fecha.addEventListener('change', function () {
-            if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha.value)) return;
-            var y = parseInt(fecha.value.slice(0, 4), 10), elegido = parseInt(anio.getAttribute('data-elegido'), 10);
-            var sel = (elegido === y - 1 || elegido === y) ? elegido : y;
-            anio.innerHTML = [y - 1, y].map(function (a) { return '<option value="' + a + '"' + (a === sel ? ' selected' : '') + '>' + a + '</option>'; }).join('');
-        });
-    }
+    fecha.addEventListener('change', function () { ponerAnios(anio, fecha.value); });
     fecha.addEventListener('change', cargar);
     cargar();
 })();
