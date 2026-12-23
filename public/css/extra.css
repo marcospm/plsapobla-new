@@ -3629,6 +3629,7 @@ a.nav-user-link:focus {
   display: inline-flex; align-items: center; justify-content: center;
   font-size: 1.1rem; line-height: 1;
 }
+.cuadrante-mes-flecha:disabled { opacity: 0.4; cursor: not-allowed; }
 .cuadrante-mes-nav .cuadrante-mes-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* Inicio: los accesos en tono claro; el primario de cada bloque sigue destacando. */

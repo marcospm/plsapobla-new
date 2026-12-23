@@ -18,8 +18,16 @@
             @include('partials.actualizado')
         </div>
         <div class="cuadrante-mensual-actions d-flex gap-2 no-print">
-            <a href="{{ route('vista', ['mes' => $vista['prevMonth']]) }}" class="btn btn-secondary" aria-label="Mes anterior">←</a>
-            <a href="{{ route('vista', ['mes' => $vista['nextMonth']]) }}" class="btn btn-secondary" aria-label="Mes siguiente">→</a>
+            @if (isset($opcionesMes[$vista['prevMonth']]))
+                <a href="{{ route('vista', ['mes' => $vista['prevMonth']]) }}" class="btn btn-secondary cuadrante-mes-flecha" aria-label="Mes anterior">←</a>
+            @else
+                <button type="button" class="btn btn-secondary cuadrante-mes-flecha" aria-label="Mes anterior" title="No hay cuadrante antes de este mes" disabled>←</button>
+            @endif
+            @if (isset($opcionesMes[$vista['nextMonth']]))
+                <a href="{{ route('vista', ['mes' => $vista['nextMonth']]) }}" class="btn btn-secondary cuadrante-mes-flecha" aria-label="Mes siguiente">→</a>
+            @else
+                <button type="button" class="btn btn-secondary cuadrante-mes-flecha" aria-label="Mes siguiente" title="No hay cuadrante después de este mes" disabled>→</button>
+            @endif
             @auth<a href="{{ route('dashboard') }}" class="btn btn-secondary">Ir a la app</a>@else<a href="{{ route('login') }}" class="btn btn-secondary">Entrar en la app</a>@endauth
             <button type="button" class="btn btn-primary" onclick="window.print()">Imprimir / PDF</button>
         </div>

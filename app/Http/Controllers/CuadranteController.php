@@ -42,7 +42,8 @@ class CuadranteController extends Controller
         $hoy = now(config('cuadrante.timezone'))->toDateString();
         $user = $request->user();
         $soloMio = $request->query('mine') === '1';
-        [$year, $month] = $this->mesPedido($request, $hoy, $soloMio ? (int) $user->id : null);
+        $opcionesMes = $this->opcionesMes($hoy);
+        [$year, $month] = $this->mesPedido($request, $hoy, $opcionesMes, $soloMio ? (int) $user->id : null);
 
         $vista = $repo->vistaMensual($year, $month, $hoy);
 
@@ -50,7 +51,7 @@ class CuadranteController extends Controller
             'vista' => $vista,
             'user' => $user,
             'soloMio' => $soloMio,
-            'opcionesMes' => $this->opcionesMes($year),
+            'opcionesMes' => $opcionesMes,
         ];
 
         if ($soloMio) {
@@ -107,15 +108,22 @@ class CuadranteController extends Controller
         return hash_equals($huella, (string) $request->cookie($cookie, ''));
     }
 
-    /** Mes de «?mes=AAAA-MM» o, si no viene o no vale, el que se abre por defecto. */
-    private function mesPedido(Request $request, string $hoy, ?int $pid = null): array
+    /**
+     * Mes de «?mes=AAAA-MM» o, si no viene o no está entre los del desplegable, el que se abre por defecto.
+     *
+     * @param  array<string, string>  $opciones  meses del desplegable (opcionesMes)
+     * @return array{0: int, 1: int}
+     */
+    private function mesPedido(Request $request, string $hoy, array $opciones, ?int $pid = null): array
     {
-        $mes = (string) $request->input('mes', '');
-        if (preg_match('/^(\d{4})-(\d{2})$/', $mes, $m) && (int) $m[2] >= 1 && (int) $m[2] <= 12) {
-            return [(int) $m[1], (int) $m[2]];
+        $mes = $request->input('mes');
+        if (is_string($mes) && isset($opciones[$mes])) {
+            return [(int) substr($mes, 0, 4), (int) substr($mes, 5, 2)];
         }
+        $inicial = $this->mesInicial($hoy, $pid);
 
-        return $this->mesInicial($hoy, $pid);
+        // Un agente sin cuadrante propio se quedaría en el mes de hoy, que puede ser de un año sin cuadrante.
+        return $pid && ! isset($opciones[sprintf('%04d-%02d', ...$inicial)]) ? $this->mesInicial($hoy) : $inicial;
     }
 
     // ------------------------------------------------------------------ link para compartir «Mi cuadrante»
@@ -200,13 +208,14 @@ class CuadranteController extends Controller
         }
 
         $hoy = now(config('cuadrante.timezone'))->toDateString();
-        [$year, $month] = $this->mesPedido($request, $hoy, (int) $agente->id);
+        $opcionesMes = $this->opcionesMes($hoy);
+        [$year, $month] = $this->mesPedido($request, $hoy, $opcionesMes, (int) $agente->id);
         $vista = $repo->vistaMensual($year, $month, $hoy, true);
 
         return response()->view('cuadrante.compartido', [
             'vista' => $vista, 'token' => $token, 'agente' => $etiqueta,
             'fila' => collect($vista['filas'])->firstWhere('policiaId', (int) $agente->id),
-            'opcionesMes' => $this->opcionesMes($year),
+            'opcionesMes' => $opcionesMes,
         ])->header('Cache-Control', 'no-store, no-cache, must-revalidate')->header('X-Robots-Tag', 'noindex');
     }
 
@@ -236,13 +245,14 @@ class CuadranteController extends Controller
         }
 
         $hoy = now(config('cuadrante.timezone'))->toDateString();
-        [$year, $month] = $this->mesPedido($request, $hoy);
+        $opcionesMes = $this->opcionesMes($hoy);
+        [$year, $month] = $this->mesPedido($request, $hoy, $opcionesMes);
 
         return response()
             ->view('vista', [
                 'vista' => $repo->vistaMensual($year, $month, $hoy, true),
                 'vacantes' => $repo->filasVacantes($year, $month),
-                'opcionesMes' => $this->opcionesMes($year),
+                'opcionesMes' => $opcionesMes,
                 'dia' => ctype_digit((string) $request->query('dia')) ? (int) $request->query('dia') : null,
             ])
             ->header('Cache-Control', 'no-store, no-cache, must-revalidate');
@@ -327,12 +337,16 @@ class CuadranteController extends Controller
         return null;
     }
 
-    /** Desplegable de meses: del año anterior al siguiente al seleccionado. */
-    private function opcionesMes(int $year): array
+    /**
+     * Desplegable de meses: los años con cuadrante creado, enteros y los mismos para todos. Sin ninguno, el año de hoy.
+     *
+     * @return array<string, string> «AAAA-MM» => «Mes AAAA»
+     */
+    private function opcionesMes(string $hoy): array
     {
+        $limites = DB::table('app_cuadrante_dias')->selectRaw('min(fecha) as primero, max(fecha) as ultimo')->first();
         $out = [];
-        $hoy = (int) now(config('cuadrante.timezone'))->format('Y');
-        for ($y = min($year, $hoy) - 1; $y <= max($year, $hoy) + 1; $y++) {
+        for ($y = (int) substr((string) ($limites->primero ?? $hoy), 0, 4); $y <= (int) substr((string) ($limites->ultimo ?? $hoy), 0, 4); $y++) {
             for ($mo = 1; $mo <= 12; $mo++) {
                 $out[sprintf('%04d-%02d', $y, $mo)] = ucfirst(CuadranteMensual::MESES[$mo]).' '.$y;
             }

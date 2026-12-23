@@ -39,8 +39,8 @@ class RendimientoConsultasTest extends E2ETestCase
         $primero = $this->mes(40);
         $this->assertSame($primero, $this->puedeVer(1, '/cuadrante')->viewData('vista')['mes']);
         $this->assertSame($primero, $this->puedeVer(3, '/cuadrante?mine=1')->viewData('vista')['mes']);
-        // Un agente sin cuadrante propio se queda en el mes de hoy.
-        $this->assertSame($this->mes(0), $this->puedeVer(7, '/cuadrante?mine=1')->viewData('vista')['mes']);
+        // Un agente sin cuadrante propio se queda en el mes de hoy, o en el primero con cuadrante si este año no lo tiene.
+        $this->assertSame(substr($this->mes(0), 0, 4) === substr($primero, 0, 4) ? $this->mes(0) : $primero, $this->puedeVer(7, '/cuadrante?mine=1')->viewData('vista')['mes']);
 
         $this->assertSame('2027-03', $this->puedeVer(1, '/cuadrante?mes=2027-03')->viewData('vista')['mes']);
         $this->assertSame($primero, $this->puedeVer(1, '/cuadrante?mes=2027-13')->viewData('vista')['mes'], 'Un mes que no existe no vale');

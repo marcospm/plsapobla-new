@@ -119,10 +119,12 @@
         activo = false;
         if (!horizontal) return;
         var rapido = Math.abs(dx) > 40 && Date.now() - t0 < 350;
-        if (Math.abs(dx) > Math.min(110, card.offsetWidth * 0.25) || rapido) {
+        // En el primer y el último mes la flecha está desactivada y no tiene dirección: el calendario vuelve a su sitio.
+        var destino = dx < 0 ? siguiente : anterior;
+        if (destino && (Math.abs(dx) > Math.min(110, card.offsetWidth * 0.25) || rapido)) {
             recienDeslizado = true;
             mover(dx < 0 ? -card.offsetWidth : card.offsetWidth, true);
-            window.location.href = dx < 0 ? siguiente : anterior;
+            window.location.href = destino;
         } else {
             mover(0, true);
         }

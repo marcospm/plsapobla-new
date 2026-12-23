@@ -109,8 +109,9 @@ class AjusteHorarioJornadaTest extends E2ETestCase
         DB::table('app_cuadrante_dias')->where('fecha', '<', "{$siguiente}-01")->delete();
         $this->assertSame($siguiente, $this->como(1)->get('/cuadrante')->assertOk()->viewData('vista')['mes']);
         $this->assertSame($siguiente, $this->como(self::AGENTE)->get('/cuadrante?mine=1')->assertOk()->viewData('vista')['mes']);
-        // Con «?mes=» se respeta el mes pedido.
-        $this->assertSame($actual, $this->como(1)->get("/cuadrante?mes={$actual}")->assertOk()->viewData('vista')['mes']);
+        // Con «?mes=» se respeta el mes pedido si es de un año con cuadrante (en diciembre, este mes ya no lo es).
+        $pedido = substr($actual, 0, 4) === substr($siguiente, 0, 4) ? $actual : $siguiente;
+        $this->assertSame($pedido, $this->como(1)->get("/cuadrante?mes={$actual}")->assertOk()->viewData('vista')['mes']);
     }
 
     public function test_varios_dias_con_el_mismo_horario_a_medida(): void
