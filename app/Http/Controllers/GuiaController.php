@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Support\AppState;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 /**
@@ -99,6 +100,20 @@ class GuiaController extends Controller
             'guia' => $visibles[$guia],
             'anterior' => $anterior ? ['clave' => $anterior] + $visibles[$anterior] : null,
             'siguiente' => $siguiente ? ['clave' => $siguiente] + $visibles[$siguiente] : null,
+        ]);
+    }
+
+    /**
+     * Guía de «Gestión» de turnos extra: solo para el administrador y los responsables del cuadrante. No está en GUIAS (ni en
+     * el índice, que ven todos los agentes): se abre desde la portada de Gestión, antes de los tres pasos.
+     */
+    public function gestionTurnosExtra(Request $request): View
+    {
+        abort_unless($request->user()->gestionaCuadrante(), 403);
+
+        return view('guias.gestion-turnos-extra', [
+            'guia' => ['titulo' => 'Gestión de turnos extra'], 'anterior' => null, 'siguiente' => null,
+            'volver' => ['url' => route('turnos-extra.index').'#te-inicio', 'texto' => '← Gestión de turnos extra', 'pie' => '← Tornar a la gestió'],
         ]);
     }
 

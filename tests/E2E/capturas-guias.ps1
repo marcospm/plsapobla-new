@@ -11,6 +11,7 @@ $perfil = Join-Path $base 'chrome-perfil'
 foreach ($f in Get-ChildItem $dir -Filter "$Solo.html") {
     $html = [IO.File]::ReadAllText($f.FullName)
     $ancho = if ($html -match 'max-width:(\d+)px;width') { [int]$Matches[1] } else { 400 }
+    $limite = if ($html -match 'alto-foto:(\d+)') { [int]$Matches[1] } else { 1600 }
     $png = Join-Path $out ($f.BaseName + '.raw.png')
     $uri = 'file:///' + ($f.FullName -replace '\\', '/')
     & $chrome --headless=new --disable-gpu --hide-scrollbars --allow-file-access-from-files "--user-data-dir=$perfil" --force-device-scale-factor=2 "--window-size=$($ancho + 20),2400" --virtual-time-budget=4000 "--screenshot=$png" $uri 2>$null | Out-Null
@@ -25,7 +26,7 @@ foreach ($f in Get-ChildItem $dir -Filter "$Solo.html") {
             if ($p.R -lt 245 -or $p.G -lt 245 -or $p.B -lt 245) { if ($y -gt $maxY) { $maxY = $y }; if ($x -gt $maxX) { $maxX = $x } }
         }
     }
-    $alto = [Math]::Min($maxY + 30, 1600)
+    $alto = [Math]::Min($maxY + 30, $limite)
     $anc = [Math]::Min($maxX + 30, $img.Width)
     $rect = New-Object Drawing.Rectangle 0, 0, $anc, $alto
     $rec = $img.Clone($rect, $img.PixelFormat)

@@ -48,6 +48,9 @@
 @endphp
 
 <section data-te-vista="inicio" id="te-inicio" @if ($vista !== 'inicio') hidden @endif>
+    @if (auth()->user()->gestionaCuadrante())
+        <p class="mb-4"><a href="{{ route('turnos-extra.guia') }}" class="btn btn-gestion" id="te-guia">Leer la guía antes de empezar a usar la gestión de turnos extra</a></p>
+    @endif
     @if ($pasos)
         <p class="tg-intro">{{ $toca ? 'Esto es lo que hay que hacer ahora.' : ($cercanos ? 'Hay turnos cercanos sin asignar: míralos en el paso 2.' : 'Todo al día: ahora no tienes que hacer nada.') }}</p>
         <ol class="tg-pasos">

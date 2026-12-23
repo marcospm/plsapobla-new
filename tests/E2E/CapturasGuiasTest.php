@@ -4,6 +4,8 @@ namespace Tests\E2E;
 
 use App\Http\Controllers\CuadranteController;
 use App\Services\MaterialService;
+use App\Services\RepartoExtraService;
+use App\Services\TurnoExtraService;
 use App\Support\Avisos;
 use App\Support\Reglas;
 use Illuminate\Http\UploadedFile;
@@ -90,14 +92,14 @@ class CapturasGuiasTest extends E2ETestCase
         $this->fail('Sin días para la captura del cambio de turno');
     }
 
-    /** Guarda la pantalla para la captura: solo el bloque $centrar, con $marcar en rojo. */
-    private function foto(string $nombre, string $marcar, string $centrar, ?string $html = null, int $ancho = 400, int $separacion = 3): void
+    /** Guarda la pantalla para la captura: solo el bloque $centrar, con $marcar en rojo. $antes: JavaScript que la prepara (abrir, marcar…). */
+    private function foto(string $nombre, string $marcar, string $centrar, ?string $html = null, int $ancho = 400, int $separacion = 3, string $antes = '', int $alto = 1600): void
     {
         $html ??= $this->ultimoHtml;
         $html = str_replace(['http://localhost:8000/', 'http://localhost/'], 'file:///'.str_replace('\\', '/', public_path()).'/', $html);
         $html = preg_replace('#<link href="https://fonts[^>]+>#', '', $html);
-        $extra = '<style>.marca-guia{outline:4px solid #d32f2f !important;outline-offset:'.$separacion.'px;border-radius:8px} html{scroll-behavior:auto !important}</style>'
-            .'<script>window.addEventListener("load",function(){'
+        $extra = '<style>/* alto-foto:'.$alto.' */ .marca-guia{outline:4px solid #d32f2f !important;outline-offset:'.$separacion.'px;border-radius:8px} html{scroll-behavior:auto !important}</style>'
+            .'<script>window.addEventListener("load",function(){'.$antes
             .'document.querySelectorAll('.json_encode($marcar).').forEach(function(e){e.classList.add("marca-guia")});'
             .'var c=document.querySelector('.json_encode($centrar).'); if(c){var w=document.createElement("div"); w.className="container"; w.style.cssText="padding:16px 14px 20px;max-width:'.$ancho.'px;width:'.$ancho.'px;margin:0;box-sizing:border-box"; w.appendChild(c.cloneNode(true)); document.body.innerHTML=""; document.body.appendChild(w); document.body.style.background="#fff";}'
             .'});</script>';
@@ -334,6 +336,84 @@ class CapturasGuiasTest extends E2ETestCase
         }
         $this->assertNotNull($html, 'Sin días para la captura del cambio manual');
         $this->foto('c14-confirmar-manual', '#form-confirmar-manual button', $main, $html, 520);
+        $this->assertTrue(true);
+    }
+
+    /** Guía de gestión de turnos extra: capturas de ordenador (anchas), vistas por un responsable del cuadrante que hace turnos. */
+    public function test_gestion_de_turnos_extra(): void
+    {
+        $resp = 5;
+        $ancho = 980;
+        $this->guardarReglas(['cuadrante' => ['ajustadoresIds' => [$resp]]]);
+        $url = '/turnos-extra';
+        $pagina = '.turnos-extra-page';
+        $gestion = 'document.querySelector("[data-te-pestana=gestion]").click();';
+        $vista = fn (string $id) => $gestion.'document.querySelectorAll("[data-te-vista]").forEach(function(v){v.hidden=v.id!=="'.$id.'"});';
+
+        // Vacaciones de dos grupos: en cada turno queda uno menos del mínimo y lo puede cubrir el otro grupo.
+        $mes = date('Y-m-01', strtotime($this->dia(100)));
+        foreach ([[3, 0], [6, 1], [3, 3], [6, 4], [4, 7], [7, 8]] as [$pid, $salto]) {
+            $this->ok(1, '/cuadrantes/ajuste', ['policia_id' => $pid, 'fecha' => $this->diaTrabajo($pid, $mes, $salto)[0], 'modo' => 'vacaciones']);
+        }
+        $delMes = fn () => array_values(array_filter(app(TurnoExtraService::class)->turnosPorCubrir(), fn ($t) => $t['mes'] === substr($mes, 0, 7) && $t['pendientes'] > 0));
+        $abrirMes = 'var b=document.querySelector("#card-por-cubrir [data-te-mes=\''.substr($mes, 0, 7).'\']"); if(b)b.click();';
+
+        $this->volcar('gestion-extra', $url, $resp);
+        $this->foto('t01-gestion', '#te-tab-gestion', $pagina, null, $ancho, 3, $gestion);
+        $this->foto('t02-pasos', '.tg-paso-toca', '#te-inicio', null, $ancho, 3, $gestion);
+        $this->foto('t03-desglose', '.sin-marca', '#te-desglose .app-modal-panel', null, 720, 3,
+            $gestion.'document.getElementById("te-desglose-abrir").click();document.querySelectorAll("#te-desglose [data-desglose-vista=motivo] > details:first-of-type, #te-desglose [data-desglose-vista=motivo] > details:first-of-type > details:last-of-type").forEach(function(d){d.open=true});');
+        $this->foto('t04-marcar', '#card-por-cubrir .js-todos, #te-lote-continuar', '#card-por-cubrir', null, $ancho, 3,
+            $vista('card-por-cubrir').$abrirMes.'document.querySelector("[data-te-mes-lista=\''.substr($mes, 0, 7).'\'] .js-todos").click();');
+        $this->foto('t05-plazo', '[data-dias="7"], #te-lote-boton', '#card-por-cubrir', null, $ancho, 3,
+            $vista('card-por-cubrir').$abrirMes.'document.querySelector("[data-te-mes-lista=\''.substr($mes, 0, 7).'\'] .js-todos").click();document.getElementById("te-lote-continuar").click();document.querySelector("#te-lote [data-dias=\'7\']").click();');
+
+        // Publicados: se apuntan los que libran ese día.
+        $this->ok($resp, '/turnos-extra/lote', ['turnos' => array_column($delMes(), 'valor'), 'inscripcion_hasta' => $this->dia(7).'T14:00']);
+        $turnos = DB::table('app_vacantes')->where('fecha', 'like', substr($mes, 0, 7).'%')->orderBy('fecha')->get();
+        $this->assertGreaterThan(4, $turnos->count());
+        $sinNadie = $turnos->last();
+        foreach ($turnos->slice(0, -1) as $v) {
+            foreach ([2, 3, 4, 6, 7] as $pid) {
+                if ($this->tiposDia($pid, substr($v->fecha, 0, 10)) === ['libre']) {
+                    $this->como($pid)->post("/turnos-extra/local-{$v->id}/apuntarse");
+                }
+            }
+        }
+        $turnos = DB::table('app_vacantes')->whereIn('id', $turnos->pluck('id'))->orderBy('fecha')->get();
+        $this->volcar('gestion-extra-abiertos', $url, $resp);
+        $this->foto('t06-abiertos', '#card-plazo .tg-turno:nth-of-type(1) .js-plazo-uno, #card-plazo .tg-turno:nth-of-type(1) .js-plazo-cerrar-uno', '#card-plazo', null, $ancho, 3, $vista('card-plazo'));
+        $this->foto('t07-cambiar-plazo', '#te-plazo-boton', '#te-plazo', null, $ancho, 3, $vista('card-plazo').'document.querySelector("#card-plazo .js-plazo-uno").click();document.querySelector("#te-plazo [data-dias=\'10\']").click();');
+        $this->volcar('gestion-extra-ficha', "/turnos-extra/local-{$sinNadie->id}", $resp);
+        $this->foto('t08-apuntar', '#apuntar-agente button', '#apuntar-agente', null, $ancho);
+
+        // Plazo terminado: el reparto, con la antigüedad y el orden de preferencia de cada uno.
+        foreach ([2, 3, 4, 6, 7] as $i => $pid) {
+            DB::table('policias')->where('id', $pid)->update(['fecha_antiguedad' => (2008 + $i * 2).'-05-01']);
+            foreach ($turnos->filter(fn ($v) => str_contains((string) $v->inscripciones, '"policiaId":'.$pid.',') || str_contains((string) $v->inscripciones, '"policiaId": '.$pid.','))->reverse()->values() as $n => $v) {
+                DB::table(RepartoExtraService::PREFERENCIAS)->updateOrInsert(['policia_id' => $pid, 'fecha' => substr($v->fecha, 0, 10), 'turno' => $v->turno], ['orden' => $n + 1, 'actualizado_en' => now()]);
+            }
+        }
+        foreach ($turnos as $v) {
+            $this->terminarPlazo("local-{$v->id}");
+        }
+        $reparto = '/turnos-extra/reparto?mes='.substr($mes, 0, 7);
+        $this->volcar('gestion-extra-reparto', $reparto, $resp);
+        $this->foto('t09-repartir', '#te-asignar-siguiente', $pagina, null, $ancho);
+        $this->foto('t11-fuera-orden', '.te-fuera-orden[open] button', '.tg-agente:not(.tg-agente-toca)', null, $ancho, 3,
+            'var o=document.querySelector(".tg-agente:not(.tg-agente-toca)");o.open=true;o.querySelectorAll("details").forEach(function(d){d.open=/fuera de orden/.test(d.querySelector("summary").textContent)});o.querySelector("textarea").value="Ho demana el servei: coneix el dispositiu.";');
+        $sig = app(RepartoExtraService::class)->estado(substr($mes, 0, 7))['siguiente'];
+        $asignado = "/turnos-extra/local-{$sig['g']['rep']}";
+        $r = $this->como($resp)->followingRedirects()->post('/turnos-extra/reparto', ['mes' => substr($mes, 0, 7), 'vacante_id' => $sig['g']['rep'], 'policia_id' => $sig['policia']->id]);
+        $this->foto('t10-deshacer', '.alert form button, .alert button[type="submit"]', '.alert-success', $r->getContent(), $ancho);
+        $this->volcar('gestion-extra-reabrir', "/turnos-extra/local-{$sinNadie->id}", $resp);
+        $this->foto('t12-reabrir', 'form[action$="/reanunciar"] button', '.alert-warning', null, $ancho);
+        $this->volcar('gestion-extra-asignado', $asignado, $resp);
+        $this->foto('t13-ficha', 'form[action$="/desasignar"] button', 'main > .container', null, $ancho, 3, '', 1230);
+        $this->foto('t16-ficha-botones', '.container > .card-gestion .actions summary, .container > .card-gestion .actions > a, .container > .card-gestion .actions > form > button', '.container > .card-gestion:last-child', null, $ancho);
+        $this->volcar('gestion-extra-consultar', $url, $resp);
+        $this->foto('t14-a-mano', '#te-form button[type="submit"]', '#card-publicar-extra', null, $ancho, 3, $vista('card-publicar-extra'), 2600);
+        $this->foto('t15-consultar', '#te-ver-agente-texto, #te-whatsapp summary', '#te-consultar', null, $ancho, 3, $vista('te-consultar'));
         $this->assertTrue(true);
     }
 }

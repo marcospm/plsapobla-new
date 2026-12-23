@@ -245,6 +245,7 @@ Route::middleware('auth')->group(function () {
     Route::prefix('turnos-extra')->middleware('modulo:turnosExtra')->name('turnos-extra.')->controller(TurnoExtraController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::get('/nuevo', 'create')->name('create');
+        Route::get('/guia', [GuiaController::class, 'gestionTurnosExtra'])->name('guia');
         Route::get('/vacaciones', 'vacaciones')->name('vacaciones');
         Route::post('/vacaciones', 'publicarVacacion')->middleware('throttle:60,1')->name('publicarVacacion');
         Route::post('/cobertura', 'publicarCobertura')->middleware('throttle:60,1')->name('publicarCobertura');

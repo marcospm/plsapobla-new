@@ -1,9 +1,13 @@
-{{-- Plantilla común de las guías: cabecera con el escudo, estilos y el contenido de la sección «guia». --}}
+{{--
+    Plantilla común de las guías: cabecera con el escudo, estilos y el contenido de la sección «guia». Vuelve al índice de guías
+    o, si la guía es de una pantalla, a ella ($volver: url, texto del botón de arriba y del de abajo).
+--}}
 @extends('layouts.app')
 
 @section('title', $guia['titulo'].' · Guías de uso')
 
 @section('content')
+@php $volver ??= ['url' => route('guias.index'), 'texto' => '← Guías de uso', 'pie' => '← Tornar a les guies']; @endphp
 <style>
     .guia { max-width: 52rem; margin: 0 auto; color: #1f2937; line-height: 1.55; }
     .guia-portada { text-align: center; margin: .5rem 0 1.5rem; }
@@ -33,6 +37,11 @@
         .guia-paso-con-img { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; align-items: start; }
         .guia-paso-con-img .guia-captura { margin-top: 0; }
     }
+    .guia-si-no { display: grid; gap: 0 1rem; }
+    .guia-si-no .guia-caja { margin: .5rem 0; }
+    .guia-si-no ul { margin: 0; padding-left: 1.15rem; }
+    .guia-si-no li + li { margin-top: .35rem; }
+    @media (min-width: 720px) { .guia-si-no { grid-template-columns: 1fr 1fr; } }
     .guia-estados { width: 100%; border-collapse: collapse; margin: .5rem 0; }
     .guia-estados td { border-top: 1px solid #e5e7eb; padding: .45rem .4rem; vertical-align: top; }
     .guia-estados td:first-child { white-space: nowrap; font-weight: 700; }
@@ -51,7 +60,7 @@
 </style>
 <div class="container">
     <div class="d-flex justify-content-between mb-2 page-actions" style="flex-wrap:wrap;gap:0.75rem">
-        <a href="{{ route('guias.index') }}" class="btn btn-volver">← Guías de uso</a>
+        <a href="{{ $volver['url'] }}" class="btn btn-volver">{{ $volver['texto'] }}</a>
     </div>
     <article class="guia" lang="ca">
         <header class="guia-portada">
@@ -71,7 +80,7 @@
                 @if ($siguiente)<a class="guia-seguent" href="{{ route('guias.show', $siguiente['clave']) }}" rel="next"><small>Guia següent →</small>{{ $siguiente['titulo'] }}</a>@endif
             </nav>
         @endif
-        <p class="text-center"><a href="{{ route('guias.index') }}" class="btn btn-volver">← Tornar a les guies</a></p>
+        <p class="text-center"><a href="{{ $volver['url'] }}" class="btn btn-volver">{{ $volver['pie'] }}</a></p>
     </article>
 </div>
 @endsection
