@@ -62,6 +62,16 @@ class AgendaAgentes
         return $this->dias[$pid.'|'.$fecha] ?? collect();
     }
 
+    /** La misma agenda como si el agente ya tuviera también ese turno (no se guarda nada). */
+    public function conTurno(int $pid, string $fecha, string $turno): self
+    {
+        $dia = $this->delDia($pid, $fecha);
+        $copia = clone $this;
+        $copia->dias = $this->dias->collect()->put($pid.'|'.$fecha, $dia->concat([(object) ['policia_id' => $pid, 'fecha' => $fecha, 'tipo' => 'trabajo', 'turno' => $turno, 'hora_inicio' => null, 'hora_fin' => null]]));
+
+        return $copia;
+    }
+
     /** @return Collection<int, object> */
     private function trabajo(int $pid, string $fecha): Collection
     {

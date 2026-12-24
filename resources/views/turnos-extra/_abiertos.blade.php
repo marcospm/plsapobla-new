@@ -41,6 +41,8 @@
             @foreach ($mesesAbiertos as $ym => $filas)
                 <div data-te-mes-lista="{{ $ym }}" data-nombre="{{ $nombreMes($ym) }}" @if ($ym !== $mesAbierto) hidden @endif>
                     @if ($filas->whereNotNull('valor')->isNotEmpty())<label class="tg-todos"><input type="checkbox" class="js-todos"> Seleccionar todos los de {{ $nombreMes($ym) }} ({{ $filas->whereNotNull('valor')->count() }})</label>@endif
+                    @php $niveles = $filas->countBy(fn ($t) => $t['cobertura']['nivel']); @endphp
+                    <p class="tg-cobertura-resumen">De los {{ $filas->count() }} de {{ $nombreMes($ym) }}: {{ collect(['ok' => 'con gente suficiente', 'justo' => 'en los que puede faltar', 'falta' => 'en los que falta gente'])->filter(fn ($x, $n) => $niveles->has($n))->map(fn ($x, $n) => $niveles[$n].' '.$x)->implode(' · ') }}.</p>
                     @foreach ($filas as $t)
                         @include('turnos-extra._abierto-fila', ['t' => $t, 'cerrado' => false])
                     @endforeach
@@ -59,8 +61,9 @@
     @if ($gestionAbiertos['municipios'])
         <h3 class="tg-pregunta">Otros municipios</h3>
         @foreach ($gestionAbiertos['municipios'] as $t)
-            <div class="tg-turno">
+            <div class="tg-turno tg-cobertura-{{ $t['cobertura']['nivel'] }}">
                 <div class="tg-turno-datos"><strong>{{ $t['municipio'] }} · {{ $F::conDia($t['fecha']) }}</strong> {{ $t['horario'] }}
+                    @include('turnos-extra._cobertura', ['c' => $t['cobertura']])
                     <small>{{ $t['limite'] ? 'Se pueden apuntar hasta el '.$plazoTexto($t['limite']) : 'Sin plazo: puedes asignarlo cuando quieras' }} · {{ count($t['inscritos']) === 1 ? '1 apuntado' : count($t['inscritos']).' apuntados' }}</small></div>
                 <a class="btn btn-volver" href="{{ route('turnos-extra.show', $t['ref']) }}">Ver ficha</a>
             </div>

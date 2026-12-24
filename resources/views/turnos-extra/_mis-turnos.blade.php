@@ -160,27 +160,32 @@
         @if ($lista->isEmpty())
             <p class="text-muted" style="margin-bottom:0">Todavía no estás apuntado a ningún turno extra de Sa Pobla pendiente de repartir.</p>
         @else
-            <p class="te-explica">Si te apuntas a varios, dinos cuál prefieres. <strong>El de arriba (el 1) es el que más te interesa.</strong>
-                Usa los botones <strong>«Subir»</strong> y <strong>«Bajar»</strong>: el cambio se guarda solo.</p>
+            @php $porMeses = $lista->groupBy(fn ($x) => substr($x['g']['fecha'], 0, 7)); @endphp
+            @if ($porMeses->contains(fn ($delMes) => $delMes->count() > 1))
+                <p class="te-explica">Si te apuntas a varios, dinos cuál prefieres. <strong>El de arriba (el 1) es el que más te interesa.</strong>
+                    Usa los botones <strong>«Subir»</strong> y <strong>«Bajar»</strong>: el cambio se guarda solo.</p>
+            @else
+                <p class="te-explica">Solo tienes un turno por mes: no hace falta ordenar nada.</p>
+            @endif
             <form method="POST" action="{{ route('turnos-extra.guardarOrden') }}" id="te-orden">
                 @csrf
                 <input type="hidden" name="movido" value="" class="js-movido">
                 <input type="hidden" name="volver" value="mis">
-                @foreach ($lista->groupBy(fn ($x) => substr($x['g']['fecha'], 0, 7)) as $ym => $delMes)
+                @foreach ($porMeses as $ym => $delMes)
                     <section class="te-orden-mes js-orden-mes">
                         <div class="te-mes-cab"><h3>{{ ucfirst(\App\Services\RepartoExtraService::nombreMes($ym)) }}</h3></div>
                         <ol class="te-orden-lista js-orden-lista">
                             @foreach ($delMes as $x)
                                 @php $g = $x['g']; $esNuevo = in_array((int) $g['rep'], $recien, true); @endphp
                                 <li @class(['te-orden-item', 'js-orden-item', 'te-orden-nuevo' => $esNuevo, 'te-orden-movido' => $movido === (int) $g['rep']]) id="te-orden-{{ $g['rep'] }}" data-rep="{{ $g['rep'] }}">
-                                    <span class="te-orden-num js-num" aria-hidden="true">{{ $x['orden'] ?? '—' }}</span>
+                                    <span class="te-orden-num js-num" aria-hidden="true">{{ $delMes->count() === 1 ? 1 : ($x['orden'] ?? '—') }}</span>
                                     <input type="hidden" class="js-pos" name="orden[{{ $g['rep'] }}]" value="{{ $x['orden'] }}">
                                     <div class="te-orden-datos">
                                         <strong class="te-tarjeta-fecha">{{ $F::conDia($g['fecha']) }}</strong>
                                         <span class="turno-badge turno-{{ $CM::normalizar($g['turno']) }}">{{ $CM::labelTurno($g['turno']) }}</span>
                                         <div class="te-orden-meta">
                                             @if ($esNuevo)<span class="badge badge-success">Nuevo</span>@endif
-                                            @if ($x['orden'] === null)<span class="badge badge-secondary">Sin ordenar</span>@endif
+                                            @if ($x['orden'] === null && $delMes->count() > 1)<span class="badge badge-secondary">Sin ordenar</span>@endif
                                             @if ($x['plazoTerminado'])<span class="badge badge-info">Pendiente de reparto</span>@elseif ($hasta($g['limite']))Apúntate hasta el {{ $hasta($g['limite']) }}@endif
                                         </div>
                                         <div class="te-orden-enlaces">

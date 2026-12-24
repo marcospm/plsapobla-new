@@ -557,10 +557,6 @@ code {
   color: #b45309;
 }
 
-.prioridad-row-alerta td[data-label="Total"] strong {
-  color: #b45309;
-}
-
 #balance-body.is-loading {
   opacity: 0.55;
   pointer-events: none;

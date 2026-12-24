@@ -106,16 +106,17 @@ class DashboardController extends Controller
         $seccion = fn (string $titulo, array $botones) => ['titulo' => $titulo, 'botones' => array_values(array_filter($botones))];
         $conBotones = fn (array $secciones) => array_values(array_filter($secciones, fn ($s) => $s['botones']));
 
-        // Accesos grandes: lo que se usa casi a diario, los tres en azul para que destaquen. No se repiten abajo, en su grupo.
+        // Accesos grandes: lo que más se usa, todos en azul para que destaquen. No se repiten abajo, en su grupo.
         $principales = array_values(array_filter([
             $boton('miCuadrante', 'btn-primary'),
             $boton('cuadrante', 'btn-primary', 'Ver cuadrante completo'),
             $boton('cambios', 'btn-primary'),
+            $boton('turnosExtra', 'btn-primary'),
         ]));
 
         $usuario = $conBotones([
             $seccion('Permisos y cambios', array_map($boton, ['ap', 'bajas', 'compensacion', 'vacaciones', 'permisos'])),
-            $seccion('Refuerzos y horas', array_map($boton, ['prolongacion', 'turnosEspecificos', 'turnosExtra', 'prioridadExtra'])),
+            $seccion('Refuerzos y horas', array_map($boton, ['prolongacion', 'turnosEspecificos', 'prioridadExtra'])),
             $seccion('Documentación e informes', array_map($boton, ['hojasServicio', 'ordenesServicio', 'informeFinDeSemana', 'normativa', ...($admin ? [] : ['reportes'])])),
             $seccion('Material y buzón', array_map($boton, ['vestuario', 'armamento', 'sugerencias'])),
             $seccion('Mi cuenta', array_map($boton, ['perfil', 'notificaciones'])),

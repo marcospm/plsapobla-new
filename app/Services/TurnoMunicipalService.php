@@ -75,6 +75,9 @@ class TurnoMunicipalService
     /** Por qué el agente no puede apuntarse por su jornada (16 h seguidas, descanso, solapes), o null si puede. */
     public function motivoNoPuedeApuntarse(object $t, Policia $p): ?string
     {
+        if (self::esCuentaAdmin($p)) {
+            return 'No puedes apuntarte a este turno extra: la cuenta «admin» es solo de gestión.';
+        }
         try {
             $this->assertJornada($t, $p);
         } catch (ErrorNegocio $e) {
@@ -82,6 +85,12 @@ class TurnoMunicipalService
         }
 
         return null;
+    }
+
+    /** La cuenta técnica «admin» solo gestiona: ni se apunta ni entra en el orden por horas. */
+    private static function esCuentaAdmin(Policia $p): bool
+    {
+        return strtolower((string) $p->username) === 'admin';
     }
 
     private function assertJornada(object $t, Policia $p, ?AgendaAgentes $datos = null): void
@@ -270,7 +279,7 @@ class TurnoMunicipalService
         $stats ??= Prioridad::stats($anio);
         $part = [];
         foreach ($this->inscripciones((int) $t->id)->whereIn('estado', ['inscrito', 'asignado', 'rechazado']) as $i) {
-            if ($p = Policia::find($i->policia_id)) {
+            if (($p = Policia::find($i->policia_id)) && ! self::esCuentaAdmin($p)) {
                 $part[] = ['policia' => $p, 'ok' => $i->estado !== 'rechazado', 'motivo' => $i->estado === 'rechazado' ? 'Rechazado' : null, 'estado' => $i->estado === 'asignado' ? 'asignado' : 'inscrito'];
             }
         }
@@ -412,7 +421,7 @@ class TurnoMunicipalService
         $datos = new AgendaAgentes($agentes->keys()->all(), [substr($t->fecha_inicio, 0, 10), substr($t->fecha_fin, 0, 10)]);
         $lista = $inscritos->map(function ($i) use ($t, $stats, $comprobar, $agentes, $datos) {
             $p = $agentes[$i->policia_id] ?? null;
-            if (! $p || $p->eliminado || ! $p->activo) {
+            if (! $p || $p->eliminado || ! $p->activo || self::esCuentaAdmin($p)) {
                 return null;
             }
             try {
@@ -433,6 +442,22 @@ class TurnoMunicipalService
         return $eleg->concat($lista->reject(fn ($c) => $c->ok)->values());
     }
 
+    /**
+     * La misma señal que RepartoExtraService::cobertura(), sin mirar los demás turnos: aquí no se eligen preferencias.
+     *
+     * @return array{nivel: string, faltan: int, noPueden: int}
+     */
+    public function cobertura(object $t, Collection $insc): array
+    {
+        $apuntados = $insc->where('estado', 'inscrito')->count();
+        $pueden = $apuntados ? $this->candidatos($t, $insc, [])->where('ok', true)->count() : 0;
+        $asignados = $insc->where('estado', 'asignado')->count();
+        $necesita = $t->plazas === null ? ($asignados ? 0 : 1) : max(0, (int) $t->plazas - $asignados);
+        $faltan = max(0, $necesita - $pueden);
+
+        return ['nivel' => $faltan ? 'falta' : 'ok', 'faltan' => $faltan, 'noPueden' => $apuntados - $pueden];
+    }
+
     /** Urgencia: cualquier agente, sin orden de prioridad; con $forzar, aunque choque con la jornada o no queden plazas. */
     public function asignarManual(Policia $u, int $id, int $pid, bool $forzar = false): void
     {
@@ -445,7 +470,7 @@ class TurnoMunicipalService
                 throw new ErrorNegocio('Esta convocatoria está cerrada.');
             }
             $p = Policia::find($pid);
-            if (! $p || $p->eliminado || ! $p->activo) {
+            if (! $p || $p->eliminado || ! $p->activo || self::esCuentaAdmin($p)) {
                 throw new ErrorNegocio('El policía no está activo.');
             }
             $insc = $this->inscripciones($id);

@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Policia;
 use App\Services\ProlongacionService;
-use App\Support\AppState;
 use App\Support\Csv;
 use App\Support\CuadranteMensual;
 use App\Support\Fechas;
@@ -23,7 +22,7 @@ class PrioridadController extends Controller
         return $a >= $actual - 5 && $a <= $actual + 1 ? $a : $actual;
     }
 
-    public function index(Request $request, AppState $state)
+    public function index(Request $request)
     {
         $anio = self::anio($request);
         $cat = in_array($request->query('cat'), ['Policía', 'Oficial'], true) ? $request->query('cat') : 'all';
@@ -34,25 +33,6 @@ class PrioridadController extends Controller
             ->whereRaw("lower(coalesce(username,'')) <> 'admin'")->where(fn ($q) => $q->whereNull('categoria')->orWhere('categoria', '!=', 'Subinspector'))->get()
             ->sort(fn ($a, $b) => Prioridad::comparar($a, $b, $stats))->values();
 
-        $r = (array) ($state->rules()['prioridadExtra'] ?? []);
-        $minH = is_numeric($r['desbalanceMinHoras'] ?? null) ? max(0, (float) $r['desbalanceMinHoras']) : 6;
-        $pct = (is_numeric($r['desbalancePctMedia'] ?? null) ? max(0, (float) $r['desbalancePctMedia']) : 35) / 100;
-        $minP = is_numeric($r['desbalanceMinPersonasGrupo'] ?? null) ? max(0, (int) $r['desbalanceMinPersonasGrupo']) : 3;
-        $desbalance = [];
-        foreach ($ranking->groupBy(fn ($p) => $p->grupo ?? 'sin') as $grupo) {
-            if ($grupo->count() < $minP) {
-                continue;
-            }
-            $media = $grupo->avg(fn ($p) => $stats[(int) $p->id]['total'] ?? 0);
-            if ($media <= 0) {
-                continue;
-            }
-            foreach ($grupo as $p) {
-                if (($stats[(int) $p->id]['total'] ?? 0) >= $media + max($minH, $media * $pct)) {
-                    $desbalance[(int) $p->id] = true;
-                }
-            }
-        }
         $filas = $ranking->map(fn ($p, $i) => ['p' => $p, 's' => $stats[(int) $p->id] ?? Prioridad::vacio(), 'prioridad' => $i + 1]);
         $conteo = ['all' => $ranking->count(), 'Policía' => $ranking->where('categoria', 'Policía')->count(), 'Oficial' => $ranking->where('categoria', 'Oficial')->count()];
         if ($cat !== 'all') {
@@ -70,7 +50,7 @@ class PrioridadController extends Controller
         $pos = $ranking->search(fn ($p) => (int) $p->id === (int) $u->id);
 
         return view('prioridad.index', [
-            'anio' => $anio, 'cat' => $cat, 'texto' => $texto, 'filas' => $filas->values(), 'desbalance' => $desbalance, 'conteo' => $conteo,
+            'anio' => $anio, 'cat' => $cat, 'texto' => $texto, 'filas' => $filas->values(), 'conteo' => $conteo,
             'actual' => (int) substr(Fechas::hoy(), 0, 4), 'total' => $ranking->count(), 'todosCero' => $ranking->isNotEmpty() && $ranking->every(fn ($p) => ($stats[(int) $p->id]['total'] ?? 0) == 0),
             'fueraRueda' => strtolower((string) $u->username) === 'admin' ? 'cuenta admin' : ($u->categoria === 'Subinspector' ? 'categoría subinspector' : null),
             'pos' => $pos === false ? null : $pos + 1, 'mias' => $stats[(int) $u->id] ?? Prioridad::vacio(),

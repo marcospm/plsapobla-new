@@ -65,12 +65,12 @@
             <thead><tr><th>#</th><th>Agente</th><th>Categoría</th><th>Extra</th><th>Otro mun.</th><th>Prolong.</th><th>Específ.</th><th>Total</th><th>Antigüedad</th></tr></thead>
             <tbody>
             @forelse ($filas as $f)
-                @php $p = $f['p']; $s = $f['s']; $mia = (int) $p->id === (int) auth()->id(); $al = isset($desbalance[(int) $p->id]); @endphp
-                <tr class="{{ $mia ? 'balance-row-mia' : '' }} {{ $f['prioridad'] === 1 ? 'extra-prioridad-primero' : '' }} {{ $al ? 'prioridad-row-alerta' : '' }}">
+                @php $p = $f['p']; $s = $f['s']; $mia = (int) $p->id === (int) auth()->id(); @endphp
+                <tr class="{{ $mia ? 'balance-row-mia' : '' }} {{ $f['prioridad'] === 1 ? 'extra-prioridad-primero' : '' }}">
                     <td data-label="#"><strong>{{ $f['prioridad'] }}</strong></td>
                     <td data-label="Agente"><a class="extra-agente-link" href="{{ route('prioridad.show', [$p->id, 'anio' => $anio]) }}" title="Ver detalle de coberturas">{{ $p->numero_interno ?: ($p->username ?: '—') }}</a>
                         @if ($p->nombre)<span class="balance-agente-nombre">{{ $p->nombre }}</span>@endif
-                        @if ($mia) <span class="badge badge-info">Tú</span>@endif @if ($p->en_practicas) <span class="badge badge-warning">Prácticas</span>@endif @if ($al) <span class="badge badge-warning">Desbalance grupo</span>@endif</td>
+                        @if ($mia) <span class="badge badge-info">Tú</span>@endif @if ($p->en_practicas) <span class="badge badge-warning">Prácticas</span>@endif</td>
                     <td data-label="Categoría"><span class="balance-cat-tag">{{ $p->categoria ?: '—' }}</span></td>
                     <td data-label="Extra">{{ $h($s['extra']) }} h</td>
                     <td data-label="Otro mun.">{{ $h($s['mun']) }} h</td>

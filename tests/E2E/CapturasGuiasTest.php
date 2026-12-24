@@ -115,6 +115,8 @@ class CapturasGuiasTest extends E2ETestCase
         // Cuadrante
         $this->volcar('inicio', '/inicio');
         $this->foto('q01-inicio', 'nav.inicio-principales a[href$="/cuadrante"], nav.inicio-principales a[href*="mio"], nav.inicio-principales a[href*="mi-cuadrante"]', 'nav.inicio-principales');
+        $this->foto('c01-inicio', 'nav.inicio-principales a[href$="/cambios"]', 'nav.inicio-principales');
+        $this->foto('e01-inicio', 'nav.inicio-principales a[href$="/turnos-extra"]', 'nav.inicio-principales');
         $this->foto('v01-inicio', 'a[href$="/vacaciones"]', 'section[aria-label="Permisos y cambios"]');
         $this->foto('k01-inicio', 'a[href$="/bajas"]', 'section[aria-label="Permisos y cambios"]');
         $this->foto('d01-inicio', 'a[href$="/compensacion"]', 'section[aria-label="Permisos y cambios"]');
@@ -360,6 +362,10 @@ class CapturasGuiasTest extends E2ETestCase
         $no = $this->ultimo('app_vacantes')->id;
         $this->volcar('extra-tarjetas', '/turnos-extra');
         $this->foto('e03-tarjeta', "#te-turno-{$ids[0]} button", "#te-turno-{$ids[0]}", antes: $estilo("#te-turno-{$ids[0]}"));
+        $sinPuede = $this->ultimoHtml;
+        $this->volcar('extra-semana', "/turnos-extra/local-{$ids[0]}?semana=1");
+        $this->foto('e03d-semana', '.te-semana-este', '#mi-semana', alto: 2000);
+        $this->ultimoHtml = $sinPuede;
         $this->foto('e03c-no-puedes', "#te-turno-{$no} .te-motivo-no", "#te-turno-{$no}", antes: $estilo("#te-turno-{$no}"));
 
         $this->ok(self::AGENTE, '/turnos-extra/apuntarme', ['turnos' => array_slice($ids, 0, 3)]);
@@ -424,7 +430,7 @@ class CapturasGuiasTest extends E2ETestCase
         // Plazo terminado: el reparto, con la antigüedad y el orden de preferencia de cada uno.
         foreach ([2, 3, 4, 6, 7] as $i => $pid) {
             DB::table('policias')->where('id', $pid)->update(['fecha_antiguedad' => (2008 + $i * 2).'-05-01']);
-            foreach ($turnos->filter(fn ($v) => str_contains((string) $v->inscripciones, '"policiaId":'.$pid.',') || str_contains((string) $v->inscripciones, '"policiaId": '.$pid.','))->reverse()->values() as $n => $v) {
+            foreach ($turnos->filter(fn ($v) => str_contains((string) $v->inscripciones, '"policiaId":'.$pid.',') || str_contains((string) $v->inscripciones, '"policiaId": '.$pid.','))->sortBy('fecha', SORT_REGULAR, $i % 2 === 0)->values() as $n => $v) {
                 DB::table(RepartoExtraService::PREFERENCIAS)->updateOrInsert(['policia_id' => $pid, 'fecha' => substr($v->fecha, 0, 10), 'turno' => $v->turno], ['orden' => $n + 1, 'actualizado_en' => now()]);
             }
         }
@@ -436,6 +442,11 @@ class CapturasGuiasTest extends E2ETestCase
         $this->foto('t09-repartir', '#te-asignar-siguiente', $pagina, null, $ancho);
         $this->foto('t11-fuera-orden', '.te-fuera-orden[open] button', '.tg-agente:not(.tg-agente-toca)', null, $ancho, 3,
             'var o=document.querySelector(".tg-agente:not(.tg-agente-toca)");o.open=true;o.querySelectorAll("details").forEach(function(d){d.open=/fuera de orden/.test(d.querySelector("summary").textContent)});o.querySelector("textarea").value="Ho demana el servei: coneix el dispositiu.";');
+        // Un turno en el que el que va delante por horas prefiere otros.
+        $conAviso = $turnos->first(fn ($v) => str_contains((string) $this->como($resp)->get("/turnos-extra/local-{$v->id}")->getContent(), 'te-aviso-preferencias'));
+        $this->assertNotNull($conAviso);
+        $this->volcar('gestion-extra-preferencias', "/turnos-extra/local-{$conAviso->id}", $resp);
+        $this->foto('t13b-preferencias', '#te-aviso-preferencias', '.card:has(> .card-body > #te-aviso-preferencias)', null, $ancho);
         $sig = app(RepartoExtraService::class)->estado(substr($mes, 0, 7))['siguiente'];
         $asignado = "/turnos-extra/local-{$sig['g']['rep']}";
         $r = $this->como($resp)->followingRedirects()->post('/turnos-extra/reparto', ['mes' => substr($mes, 0, 7), 'vacante_id' => $sig['g']['rep'], 'policia_id' => $sig['policia']->id]);

@@ -312,30 +312,6 @@
                         </div>
                     </div>
 
-                    <div class="card cfg-card" data-cfg-card>
-                        <div class="card-body">
-                            <h3 class="cfg-card-titulo">Prioridad horas extra (equidad)</h3>
-                            <p class="form-help">Cuándo se avisa de que un agente acumula muchas más horas extra que su grupo. En <a href="{{ route('prioridad.index') }}">Prioridad horas extra</a> sale con la marca <strong>«Desbalance grupo»</strong>. Es solo un aviso: no cambia el orden de prioridad ni impide asignarle turnos.</p>
-                            <div class="form-help">
-                                <strong>Cómo se calcula</strong>
-                                <ol style="margin:.25rem 0 .5rem;padding-left:1.25rem">
-                                    <li>Se saca la media de horas del grupo en el año. Cuentan los turnos extra, los de otro municipio, los turnos específicos y las prolongaciones que «cuentan para horas extra».</li>
-                                    <li>A esa media se le suma un margen: el <strong>mayor</strong> entre el umbral fijo y el porcentaje.</li>
-                                    <li>Quien llega a esa cifra o la pasa sale marcado.</li>
-                                </ol>
-                                <strong>Ejemplos</strong> (con 6 h y 35%)
-                                <ul style="margin:.25rem 0 .5rem;padding-left:1.25rem">
-                                    <li>Media de 10 h: el 35% son 3,5 h, así que manda el umbral de 6 h. Se marca a partir de <strong>16 h</strong>.</li>
-                                    <li>Media de 40 h: el 35% son 14 h, más que las 6 h. Se marca a partir de <strong>54 h</strong>.</li>
-                                </ul>
-                            </div>
-                            <div class="cfg-grid-campos">
-                                {!! $campo('prioridadExtra.desbalanceMinHoras', 'px-min-h', 'Umbral fijo de desbalance (horas)', 'Por defecto: 6 h. Horas de más que siempre se permiten: evita avisos cuando el grupo lleva pocas.') !!}
-                                {!! $campo('prioridadExtra.desbalancePctMedia', 'px-pct', 'Porcentaje sobre la media del grupo (%)', 'Por defecto: 35%. Hace crecer el margen cuando el grupo ya lleva muchas horas.') !!}
-                                {!! $campo('prioridadExtra.desbalanceMinPersonasGrupo', 'px-min-g', 'Mínimo de personas para evaluar grupo', 'Por defecto: 3. En los grupos con menos agentes no se avisa: la media no sería fiable.') !!}
-                            </div>
-                        </div>
-                    </div>
                 </section>
 
                 {{-- ============ RESPONSABLES ============ --}}

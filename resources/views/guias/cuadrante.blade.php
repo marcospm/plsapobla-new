@@ -20,8 +20,8 @@
 
 <h2 class="guia-part">Tu cuadrante</h2>
 
-<x-guia-paso numero="1" titulo="Toca «Mi cuadrante»" img="q01-inicio.png" alt="Inicio con los botones azules Mi cuadrante, Ver cuadrante completo y Cambios de turno">
-    <p>Arriba en la pantalla de <strong>Inicio</strong>, en azul porque son los que más se usan, están <strong>Mi cuadrante</strong> (solo tus turnos), <strong>Ver cuadrante completo</strong> (toda la plantilla) y <strong>Cambios de turno</strong>.</p>
+<x-guia-paso numero="1" titulo="Toca «Mi cuadrante»" img="q01-inicio.png" alt="Inicio con los botones azules Mi cuadrante, Ver cuadrante completo, Cambios de turno y Turnos extra">
+    <p>Arriba en la pantalla de <strong>Inicio</strong>, en azul porque son los que más se usan, están <strong>Mi cuadrante</strong> (solo tus turnos), <strong>Ver cuadrante completo</strong> (toda la plantilla), <strong>Cambios de turno</strong> y <strong>Turnos extra</strong>.</p>
     <p>Al entrar en la app también se abre directamente tu cuadrante.</p>
 </x-guia-paso>
 

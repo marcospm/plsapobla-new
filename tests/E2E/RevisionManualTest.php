@@ -316,12 +316,11 @@ class RevisionManualTest extends E2ETestCase
         $inicio = $this->como(4)->get('/inicio')->assertOk()->getContent();
         $grandes = substr($inicio, strpos($inicio, 'inicio-principales'), 1500);
         $grandes = substr($grandes, 0, strpos($grandes, '</nav>'));
-        foreach (['Mi cuadrante', 'Ver cuadrante completo', 'Cambios de turno'] as $acceso) {
+        foreach (['Mi cuadrante', 'Ver cuadrante completo', 'Cambios de turno', 'Turnos extra'] as $acceso) {
             $this->assertStringContainsString($acceso, $grandes);
             $this->assertSame(1, substr_count($inicio, ">{$acceso}"), "«{$acceso}» sale una sola vez");
         }
-        $this->assertStringNotContainsString('Turnos extra', $grandes);
-        $this->assertSame(1, substr_count($inicio, '>Turnos extra'));
+        $this->assertStringContainsString('inicio-principales-4', $inicio);
         foreach (['Permisos y cambios', 'Refuerzos y horas', 'Documentación e informes', 'Material y buzón', 'Reportes', 'Vacaciones', 'Mi cuenta', 'Mis notificaciones'] as $texto) {
             $this->assertStringContainsString($texto, $inicio);
         }
@@ -335,7 +334,7 @@ class RevisionManualTest extends E2ETestCase
         // Un acceso grande apagado no deja hueco ni sale abajo.
         $this->guardarReglas(['dashboard' => ['modulos' => ['cambios' => false]]]);
         $inicio = $this->como(4)->get('/inicio')->getContent();
-        $this->assertStringContainsString('inicio-principales-2', $inicio);
+        $this->assertStringContainsString('inicio-principales-3', $inicio);
         $this->assertStringNotContainsString('Cambios de turno', $inicio);
     }
 

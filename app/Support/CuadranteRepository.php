@@ -75,6 +75,36 @@ class CuadranteRepository
         return $vista;
     }
 
+    /**
+     * El cuadrante de un agente entre dos fechas, tal como lo ve en el cuadrante, con sus turnos asignados en otros municipios.
+     *
+     * @return list<array{fecha: string, codigo: string, clase: string, estilo: string, texto: string, municipios: list<string>}>
+     */
+    public function diasDelAgente(int $pid, string $desde, string $hasta, string $hoy): array
+    {
+        $municipios = DB::table('turnos_municipales_inscripciones as i')->join('turnos_municipales as t', 't.id', '=', 'i.turno_municipal_id')
+            ->where('i.policia_id', $pid)->where('i.estado', 'asignado')->where('t.fecha_inicio', '<=', $hasta)->where('t.fecha_fin', '>=', $desde)
+            ->orderBy('t.fecha_inicio')->get(['t.municipio', 't.fecha_inicio', 't.fecha_fin', 't.hora_inicio', 't.hora_fin']);
+        $out = [];
+        for ($mes = new \DateTimeImmutable(substr($desde, 0, 7).'-01'); $mes->format('Y-m-d') <= $hasta; $mes = $mes->modify('+1 month')) {
+            $vista = $this->vistaMensual((int) $mes->format('Y'), (int) $mes->format('n'), $hoy);
+            $fila = collect($vista['filas'])->firstWhere('policiaId', $pid);
+            foreach ($vista['columnas'] as $col) {
+                $f = $col['fecha'];
+                if ($f < $desde || $f > $hasta) {
+                    continue;
+                }
+                $c = $fila['celdas'][$col['day']] ?? null;
+                $out[] = ['fecha' => $f, 'codigo' => $c['codigo'] ?? '—', 'clase' => $c['clase'] ?? 'celda-vacia', 'estilo' => $c ? CuadranteMensual::estiloCombo($c) : '',
+                    'texto' => explode(' · Ajuste manual', (string) ($c['title'] ?? ''))[0] ?: 'Sin cuadrante',
+                    'municipios' => $municipios->filter(fn ($t) => substr((string) $t->fecha_inicio, 0, 10) <= $f && substr((string) $t->fecha_fin, 0, 10) >= $f)
+                        ->map(fn ($t) => "{$t->municipio} ({$t->hora_inicio}–{$t->hora_fin})")->values()->all()];
+            }
+        }
+
+        return $out;
+    }
+
     /** @return list<array> días del cuadrante entre dos fechas, de los agentes no eliminados */
     private function diasEntre(string $ini, string $fin): array
     {

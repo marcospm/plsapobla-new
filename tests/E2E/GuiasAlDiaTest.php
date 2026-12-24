@@ -61,8 +61,9 @@ class GuiasAlDiaTest extends E2ETestCase
             '/compensacion/nueva' => ['Tus próximos días con turno', 'Turno', 'Motivo (opcional)', 'Enviar'],
         ],
         'turnos-extra' => [
-            '/inicio' => ['Refuerzos y horas', 'Turnos extra'],
-            '/turnos-extra' => ['Turnos extra', 'Apuntados (1): tú', 'Tu orden de preferencia', 'Sin ordenar', 'turnos sin ordenar', 'Ordenar mis turnos', '▲ Subir', '▼ Bajar', 'Sí, guardar este orden', 'Quitarme', '¿Con cuántos turnos de', 'te conformas?', 'Todos los que me toquen', 'Se guarda solo'],
+            '/inicio' => ['Turnos extra'],
+            '/turnos-extra' => ['Turnos extra', 'Apuntados (1): tú', 'Tu orden de preferencia', 'Sin ordenar', 'turnos sin ordenar', 'Ordenar mis turnos', '▲ Subir', '▼ Bajar', 'Sí, guardar este orden', 'Quitarme', '¿Con cuántos turnos de', 'te conformas?', 'Todos los que me toquen', 'Se guarda solo', 'Ver detalles'],
+            '/turnos-extra/local-{ultimo}' => ['Ver mi semana en el cuadrante'],
             '/hojas-horas-extra' => ['Mis hojas de horas extra'],
         ],
         'prioridad' => [
@@ -212,6 +213,9 @@ class GuiasAlDiaTest extends E2ETestCase
             }
         }
         foreach (self::PANTALLAS[$guia] as $url => $textos) {
+            if (str_contains($url, '{ultimo}')) {
+                $url = str_replace('{ultimo}', (string) $this->ultimo('app_vacantes')->id, $url);
+            }
             $html = html_entity_decode(strip_tags($this->puedeVer(self::AGENTE, $url)->getContent()));
             foreach ($textos as $texto) {
                 $this->assertStringContainsString($texto, $html,

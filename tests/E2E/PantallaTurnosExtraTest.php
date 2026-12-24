@@ -127,7 +127,8 @@ class PantallaTurnosExtraTest extends E2ETestCase
         $this->assertMatchesRegularExpression('/\*TURNOS EXTRA (ABIERTOS|ASIGNADOS) · /u', $texto);
         $this->assertStringContainsString(date('d/m', strtotime($fecha)), $texto);
         $this->assertStringContainsString('Nº 102', $texto, 'Dice quién cubre el turno');
-        $this->assertSame(1, substr_count($texto, '▪️'), 'Una línea por turno del filtro');
+        $this->assertSame(1, preg_match_all('/^- /m', $texto), 'Una línea por turno del filtro');
+        $this->assertDoesNotMatchRegularExpression('/\p{So}/u', $texto, 'Sin emoticonos');
 
         // El agente no lo tiene.
         $this->assertStringNotContainsString('Generar texto para WhatsApp', $this->puedeVer(3, '/turnos-extra?desde='.$fecha.'&hasta='.$fecha)->getContent());

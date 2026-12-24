@@ -8,6 +8,7 @@ use App\Services\TurnoExtraService;
 use App\Services\TurnoMunicipalService;
 use App\Support\AppState;
 use App\Support\CuadranteMensual;
+use App\Support\CuadranteRepository;
 use App\Support\Deshacer;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
@@ -212,7 +213,9 @@ class TurnoExtraController extends Controller
         $apuntados = $grupos->map(fn ($g) => $g['pendientes']->flatMap(fn ($v) => TurnoExtraService::inscripciones($v))
             ->filter(fn ($i) => ($i['estado'] ?? 'inscrito') === 'inscrito')->pluck('policiaId')->map(fn ($i) => (int) $i)->filter()->unique()->values());
         $nums = self::nums($apuntados->flatten());
+        $cobertura = $this->reparto->cobertura($grupos);
         $filas = $grupos->map(fn ($g, $k) => [
+            'cobertura' => $cobertura[$k],
             'ref' => "local-{$g['rep']}", 'fecha' => $g['fecha'], 'turno' => $g['turno'], 'mes' => substr($g['fecha'], 0, 7), 'limite' => $g['limite'],
             'valor' => in_array($g['turno'], ['dia', 'noche'], true) ? "tur|{$g['fecha']}|{$g['turno']}" : null,
             'inicio' => Fechas::inicioTurno($g['fecha'], $g['turno'])->format('Y-m-d\TH:i'), 'libres' => $g['sinLimite'] ? null : $g['pendientes']->count(),
@@ -233,7 +236,8 @@ class TurnoExtraController extends Controller
         $insc = $turnos->isEmpty() ? collect() : DB::table(TurnoMunicipalService::I)->whereIn('turno_municipal_id', $turnos->pluck('id'))->get()->groupBy('turno_municipal_id');
         $ahora = (new \DateTimeImmutable('now', Fechas::tz()))->format('Y-m-d H:i');
         [$enPlazo, $terminados] = $turnos->filter(fn ($t) => substr($t->fecha_inicio, 0, 10)." {$t->hora_inicio}" > $ahora)
-            ->map(fn ($t) => $this->itemMun($t, $insc[$t->id] ?? collect(), 0))->where('estado', 'abierto')
+            ->map(fn ($t) => [$t, $this->itemMun($t, $insc[$t->id] ?? collect(), 0)])->where('1.estado', 'abierto')
+            ->map(fn ($x) => $x[1] + ['cobertura' => $this->mun->cobertura($x[0], $insc[$x[0]->id] ?? collect())])
             ->partition(fn ($it) => TurnoExtraService::plazoAbierto($it['limite']));
 
         return ['municipios' => $enPlazo->values()->all(), 'municipiosTerminados' => $terminados->values()->all()];
@@ -305,7 +309,7 @@ class TurnoExtraController extends Controller
         if ($abiertos->isNotEmpty()) {
             $plazos = $abiertos->map(fn ($it) => $plazo($it['limite']))->unique()->values();
             $comun = $plazos->count() === 1 ? $plazos->first() : null;
-            $lineas = ["📢 *TURNOS EXTRA ABIERTOS · {$periodo}*"];
+            $lineas = ["*TURNOS EXTRA ABIERTOS · {$periodo}*"];
             foreach ($abiertos as $it) {
                 $libres = $it['plazas'] === null ? null : max(0, $it['plazas'] - count($it['asignados']));
                 $detalle = $libres === null ? 'plazas sin límite' : ($libres === 1 ? '1 plaza' : "{$libres} plazas");
@@ -315,19 +319,19 @@ class TurnoExtraController extends Controller
                 if (! $comun && $plazo($it['limite'])) {
                     $detalle .= ' · hasta el '.$plazo($it['limite']);
                 }
-                $lineas[] = "▪️ {$cuando($it)} · {$turno($it)}: {$detalle}";
+                $lineas[] = "- {$cuando($it)} · {$turno($it)}: {$detalle}";
             }
             if ($comun) {
-                $lineas[] = "⏳ Plazo para apuntarse: hasta el {$comun}.";
+                $lineas[] = "Plazo para apuntarse: hasta el {$comun}.";
             }
-            $lineas[] = '👉 Apuntaos desde la app, en Turnos extra.';
+            $lineas[] = 'Apuntaos desde la app, en Turnos extra.';
             $bloques[] = implode("\n", $lineas);
         }
         if ($asignados->isNotEmpty()) {
-            $lineas = ["✅ *TURNOS EXTRA ASIGNADOS · {$periodo}*"];
+            $lineas = ["*TURNOS EXTRA ASIGNADOS · {$periodo}*"];
             foreach ($asignados as $it) {
                 $faltan = $it['plazas'] === null ? 0 : max(0, $it['plazas'] - count($it['asignados']));
-                $lineas[] = "▪️ {$cuando($it)} · {$turno($it)}: {$quien($it)}".($faltan ? ($faltan === 1 ? ' (falta 1)' : " (faltan {$faltan})") : '');
+                $lineas[] = "- {$cuando($it)} · {$turno($it)}: {$quien($it)}".($faltan ? ($faltan === 1 ? ' (falta 1)' : " (faltan {$faltan})") : '');
             }
             $lineas[] = 'Cada uno tiene el detalle en la app.';
             $bloques[] = implode("\n", $lineas);
@@ -471,8 +475,10 @@ class TurnoExtraController extends Controller
             $mes = collect($meses)->filter(fn ($m) => $m['repartibles'] > 0)->keys()->first() ?? array_key_first($meses) ?? '';
         }
 
+        $estado = $mes !== '' ? $this->reparto->estado($mes) : null;
+
         return view('turnos-extra.reparto', [
-            'meses' => $meses, 'mes' => $mes, 'estado' => $mes !== '' ? $this->reparto->estado($mes) : null,
+            'meses' => $meses, 'mes' => $mes, 'estado' => $estado, 'pierde' => $estado ? $this->reparto->pierdeSiSeLeDa($estado) : [],
             'municipios' => $this->municipiosPorRepartir(),
         ]);
     }
@@ -589,6 +595,21 @@ class TurnoExtraController extends Controller
     }
 
     /**
+     * «Ver mi semana en el cuadrante»: los 5 días de antes y los 5 de después del turno. Solo se lee al pulsar el botón.
+     *
+     * @return list<array<string, mixed>>|null
+     */
+    private static function semana(Request $request, string $desde, string $hasta): ?array
+    {
+        if (! $request->boolean('semana')) {
+            return null;
+        }
+        $dia = fn (string $f, string $n) => (new \DateTimeImmutable($f))->modify($n)->format('Y-m-d');
+
+        return app(CuadranteRepository::class)->diasDelAgente((int) $request->user()->id, $dia($desde, '-5 days'), $dia($hasta, '+5 days'), Fechas::hoy());
+    }
+
+    /**
      * Ficha de un turno extra: solo lee lo que enseña. A los apuntados ya se les comprobó al apuntarse; se vuelve a
      * mirar (puede haber cambiado su cuadrante) únicamente cuando quien la abre puede asignar la plaza en ese momento.
      */
@@ -616,9 +637,15 @@ class TurnoExtraController extends Controller
             $item = $this->itemLocal($g, (int) $u->id, $inscritos);
             $puedeApuntarse = $g['estado'] === 'abierto' && $plazoAbierto && ! $empezado && ! $item['yoInscrito'] && ! $item['yoAsignado'];
 
+            $candidatos = $this->local->candidatos($g, $stats, $inscritos, $seReparte, $reparto['datos'] ?? null);
+            $preferencias = $base['puedeAsignar'] && $g['estado'] === 'abierto' && ! $empezado ? $this->reparto->preferenciasEn($g) : [];
+
             return view('turnos-extra.show-local', $base + [
+                'preferencias' => $preferencias, 'avisoPreferencias' => RepartoExtraService::avisoPreferencias($candidatos, $preferencias),
+                'semana' => self::semana($request, $g['fecha'], $g['fecha']),
                 'plazoTerminado' => $plazoTerminado, 'repartoSiguiente' => $reparto['siguiente'] ?? null, 'mesReparto' => substr($g['fecha'], 0, 7),
-                'g' => $g, 'item' => $item, 'candidatos' => $this->local->candidatos($g, $stats, $inscritos, $seReparte, $reparto['datos'] ?? null), 'stats' => $stats,
+                'pierde' => $reparto ? $this->reparto->pierdeSiSeLeDa($reparto, $g['fecha'].'|'.$g['turno']) : [],
+                'g' => $g, 'item' => $item, 'candidatos' => $candidatos, 'stats' => $stats,
                 'miValidacion' => $puedeApuntarse ? $this->local->validar($g['fecha'], $g['turno'], $u) : null, 'empezado' => $empezado,
                 'plazoAbierto' => $plazoAbierto, 'puedeCerrarPlazo' => $this->local->puedeEliminar($u), 'otrosAsignados' => $otros,
                 'puedeReanunciar' => $base['puedeAsignar'] && $this->local->sePuedeReanunciar($g), 'plazasLibres' => $g['sinLimite'] ? null : $g['pendientes']->count(),
@@ -637,6 +664,7 @@ class TurnoExtraController extends Controller
         $puedeApuntarse = $estado === 'abierto' && $plazoAbierto && ! $empezado && ! in_array($mia?->estado, ['inscrito', 'asignado', 'rechazado'], true);
 
         return view('turnos-extra.show-mun', $base + [
+            'semana' => self::semana($request, substr($t->fecha_inicio, 0, 10), substr($t->fecha_fin, 0, 10)),
             't' => $t, 'insc' => $insc, 'item' => $this->itemMun($t, $insc, (int) $u->id), 'candidatos' => $this->mun->candidatos($t, $insc, $stats, $base['puedeAsignar'] && $estado === 'abierto'), 'stats' => $stats,
             'mia' => $mia, 'estado' => $estado,
             'miBloqueo' => $puedeApuntarse ? $this->mun->motivoNoPuedeApuntarse($t, $u) : null,

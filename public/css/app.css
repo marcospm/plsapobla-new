@@ -3321,6 +3321,10 @@ tr.extra-prioridad-primero > td {
 .tg-turno-datos small { display: block; color: #4b5563; font-size: 0.88rem; margin-top: 0.15rem; }
 .tg-turno-datos summary { cursor: pointer; font-weight: 600; font-size: 0.92rem; padding: 0.25rem 0; }
 .tg-turno-plazas { white-space: nowrap; }
+.tg-cobertura-ok { border-left: 5px solid #16a34a; }
+.tg-cobertura-justo { border-left: 5px solid #d97706; }
+.tg-cobertura-falta { border-left: 5px solid #dc2626; }
+.tg-cobertura-resumen { margin: 0 0 0.6rem; font-weight: 600; }
 .tg-turno-enlace { font-size: 0.88rem; }
 .tg-barra { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 0.75rem; justify-content: space-between; align-items: center; padding: 0.85rem 1.1rem; margin: 1rem 0; border: 1px solid #cbd5e1; border-radius: 12px; background: #fff; box-shadow: 0 -4px 14px rgba(0, 0, 0, 0.08); }
 [data-te-vista="abiertos"]:not(.tg-varios) [data-te-solo-varios] { display: none; }
@@ -3343,7 +3347,17 @@ tr.extra-prioridad-primero > td {
 .tg-reparto-fecha { flex: 1; min-width: 12rem; }
 .tg-reparto-fecha small { display: block; }
 .tg-reparto-turno-no { color: #6b7280; }
-.te-fuera-orden summary { cursor: pointer; font-size: 0.85rem; color: #4b5563; text-decoration: underline; padding: 0.4rem 0; }
+.te-pierde { display: block; color: #92400e; font-weight: 600; }
+.te-preferencia { margin-top: 0.25rem; }
+.te-preferencia small { display: block; color: #4b5563; margin-top: 0.15rem; }
+.te-semana-titulo { font-size: 1.05rem; margin: 0 0 0.5rem; }
+.te-semana-dias { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: 0.35rem; }
+.te-semana-dia { display: grid; grid-template-columns: 5rem 3rem 1fr; gap: 0.6rem; align-items: center; padding: 0.35rem 0.5rem; border: 1px solid #e5e7eb; border-radius: 8px; }
+.te-semana-este { border: 2px solid #1d4ed8; background: #eff6ff; }
+.te-semana-fecha { font-weight: 600; font-size: 0.9rem; }
+.te-semana-codigo { text-align: center; font-weight: 700; padding: 0.3rem 0.2rem; border-radius: 6px; }
+.te-semana-texto { font-size: 0.9rem; }
+.te-semana-texto strong { display: block; color: #1d4ed8; }.te-fuera-orden summary { cursor: pointer; font-size: 0.85rem; color: #4b5563; text-decoration: underline; padding: 0.4rem 0; }
 
 @media (max-width: 640px) {
     .tg-paso { grid-template-columns: 2.75rem 1fr; }

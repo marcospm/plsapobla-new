@@ -29,8 +29,14 @@
                 <form method="POST" action="{{ route('turnos-extra.accion', [$ref, 'apuntarse']) }}">@csrf<button class="btn btn-primary" type="submit">Apuntarme</button></form>
             @endif
         @endif
+        @if ($semana === null && ! $empezado && strtolower((string) auth()->user()->username) !== 'admin')
+            <a href="{{ route('turnos-extra.show', [$ref, 'semana' => 1]) }}#mi-semana" class="btn btn-secondary">Ver mi semana en el cuadrante</a>
+        @endif
         <a href="{{ route('turnos-extra.index') }}" class="btn btn-volver">← Volver</a>
     </div>
+    @if ($semana !== null)
+        @include('turnos-extra._mi-semana')
+    @endif
 
     <div class="card mb-4"><div class="card-body">
         <h2 style="font-size:1.05rem;margin:0 0 0.5rem">Asignados</h2>

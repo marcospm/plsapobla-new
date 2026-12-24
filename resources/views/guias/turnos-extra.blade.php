@@ -32,7 +32,7 @@
 <h2 class="guia-part">Primera parte: apuntarse</h2>
 
 <x-guia-paso numero="1" titulo="Toca «Turnos extra»" img="e01-inicio.png" alt="Botón Turnos extra en Inicio">
-    <p>En la pantalla de <strong>Inicio</strong>, en el apartado <strong>Refuerzos y horas</strong>, toca <strong>Turnos extra</strong>.</p>
+    <p>Arriba en la pantalla de <strong>Inicio</strong>, en los botones azules, toca <strong>Turnos extra</strong>.</p>
 </x-guia-paso>
 
 <x-guia-paso numero="2" titulo="Toca «Ver los turnos»" img="e02-que-hacer.png" alt="Recuadro con los turnos disponibles">
@@ -51,7 +51,11 @@
     </ul>
     <p>Si lo quieres hacer, toca <strong>Apuntarme</strong>.</p>
 </x-guia-paso>
-
+<div class="guia-caja guia-info">
+    <p class="guia-caja-titulo">¿Dudas? Mira cómo tienes esos días</p>
+    <p>Toca <strong>Ver detalles</strong> y después <strong>Ver mi semana en el cuadrante</strong>. Verás tus <strong>5 días de antes y tus 5 de después</strong>: si trabajas, libras o estás de vacaciones. El día del turno extra sale marcado en azul.</p>
+    <figure class="guia-captura guia-captura-movil"><img src="{{ \App\Support\Recurso::url('images/guias/e03d-semana.png') }}" alt="Mi semana en el cuadrante, con el día del turno extra marcado en azul" loading="lazy"></figure>
+</div>
 <x-guia-paso numero="4" titulo="Ya estás apuntado" img="e04-apuntado.png" movil alt="Tarjeta con el mensaje Estás apuntado">
     <p>La tarjeta se pone en verde y sale <strong>«✓ Estás apuntado»</strong>.</p>
     <p>Todavía <strong>no tienes el turno asignado</strong>: solo has dicho que lo quieres hacer. La asignación se hace cuando acaba el plazo.</p>
@@ -80,6 +84,7 @@
     <p>Debajo de la lista de turnos está el recuadro <strong>2 · Tu orden de preferencia</strong>.</p>
     <p>Salen los turnos a los que estás apuntado, <strong>separados por meses</strong>. Cada mes se ordena por separado.</p>
     <p>Los turnos nuevos salen con la etiqueta <strong>Sin ordenar</strong>.</p>
+    <p>Si solo tienes <strong>un turno</strong> en un mes, no tienes que ordenar nada: cuenta como el primero.</p>
 </x-guia-paso>
 
 <div class="guia-caja guia-nota">

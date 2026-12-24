@@ -92,6 +92,16 @@
     <p>Toca <strong>Ver apuntados</strong>. En <strong>Turnos abiertos</strong> está cada turno publicado, con las plazas libres, hasta cuándo se pueden apuntar y cuántos agentes se han apuntado. Toca el número de apuntados para ver quiénes son.</p>
     <p>Cuando acaba el plazo, el turno pasa <strong>solo</strong> al paso 3, <strong>Repartir</strong>. La app no reparte: lo tienes que hacer tú.</p>
 </x-guia-paso>
+<div class="guia-caja guia-info">
+    <p class="guia-caja-titulo">¿Hay gente suficiente?</p>
+    <p>Cada turno lleva una señal, y arriba de la lista tienes cuántos hay de cada una:</p>
+    <ul>
+        <li><strong>✓ Gente suficiente</strong> (verde): hay apuntados que pueden hacerlo para todas las plazas.</li>
+        <li><strong>! Puede faltar gente</strong> (naranja): hay apuntados, pero también cuentan para otros turnos. Por ejemplo, el mismo agente está en dos turnos que no puede hacer a la vez, o en más de los que quiere ese mes.</li>
+        <li><strong>✕ Falta 1 agente</strong> (rojo): no hay bastantes apuntados para las plazas que quedan.</li>
+    </ul>
+    <p>No se cuenta a quien ya no puede hacerlo ni a quien ya tiene los turnos que quería. Es una orientación: la señal cambia sola si se apunta o se quita alguien, y no asigna nada. En los turnos de otros municipios se mira cada turno por separado.</p>
+</div>
 <div class="guia-caja guia-nota">
     <p class="guia-caja-titulo">El aviso «Ojo: se acercan y siguen sin asignar»</p>
     <p>Sale cuando a un turno abierto le faltan pocos días y todavía no está asignado. Puedes esperar a que acabe el plazo o tocar <strong>Cerrar ya</strong> para repartirlo antes. Los días se cambian al final de esta pantalla, en <strong>Avisar de los turnos sin asignar desde estos días antes</strong>: el cambio vale para todos los que gestionan, y con un 0 no se avisa.</p>
@@ -148,6 +158,10 @@
     <p class="guia-caja-titulo">Antes de repartir un mes, espera a que hayan acabado todos los plazos</p>
     <p>Si queda alguno abierto, la app te lo dice abajo del todo. Puedes repartir los que ya están a punto, pero es más justo hacerlos todos juntos: así cada agente recibe lo que prefiere de todo el mes.</p>
 </div>
+<div class="guia-caja guia-nota">
+    <p class="guia-caja-titulo">Si debajo de un turno pone «Ojo: si le das este…»</p>
+    <p>Dándole ese turno, el agente se quedaría sin otro que <strong>prefiere</strong>: porque no puede hacer los dos (por ejemplo, la Tarde de un día y el Día del siguiente) o porque con ese ya tendría los que quería. También avisa si el que prefiere sigue en plazo. Es solo un aviso: si lo tienes claro, toca <strong>Asignar igualmente</strong>.</p>
+</div>
 <x-guia-si-no>
     <x-slot:si>
         <li>Dar a quien le toca <strong>cualquiera de sus turnos</strong> que pueda hacer, no solo el preferido.</li>
@@ -181,7 +195,8 @@
 
 <x-guia-paso numero="13" titulo="Abre la ficha del turno" img="t13-ficha.png" ancha alt="Ficha de un turno con los asignados y los botones de gestión">
     <p>Llegas con <strong>Ver ficha</strong> o <strong>Ver</strong>. Está quién lo tiene asignado y quién se ha apuntado (por orden de prioridad). Abajo del todo están los demás botones:</p>
-    <figure class="guia-captura"><a href="{{ \App\Support\Recurso::url('images/guias/t16-ficha-botones.png') }}" target="_blank" rel="noopener" title="Ver la foto más grande"><img src="{{ \App\Support\Recurso::url('images/guias/t16-ficha-botones.png') }}" alt="Botones Asignar por urgencia, Editar y Eliminar al final de la ficha" loading="lazy"></a></figure>
+    <p>Mientras quedan plazas, junto a cada apuntado pone <strong>qué opción es para él</strong> este turno, entre los que tiene pendientes ese mes (por ejemplo, «Es su 5.ª opción de 7»), y cuáles prefiere antes. Si el que va delante en el orden de prioridad prefiere otros y a otro apuntado este le interesa más, sale un aviso. Es solo información: lo normal es repartir desde <strong>Repartir</strong> (paso 9).</p>
+    <figure class="guia-captura"><img src="{{ \App\Support\Recurso::url('images/guias/t13b-preferencias.png') }}" alt="Aviso y apuntados con la opción que es este turno para cada uno" loading="lazy"></figure>    <figure class="guia-captura"><a href="{{ \App\Support\Recurso::url('images/guias/t16-ficha-botones.png') }}" target="_blank" rel="noopener" title="Ver la foto más grande"><img src="{{ \App\Support\Recurso::url('images/guias/t16-ficha-botones.png') }}" alt="Botones Asignar por urgencia, Editar y Eliminar al final de la ficha" loading="lazy"></a></figure>
     <table class="guia-estados">
         <tr><td>Desasignar</td><td>Quita el turno al agente y de su cuadrante. Él recibe un aviso; el resto, no. La plaza queda libre y él sigue apuntado.</td></tr>
         <tr><td>Intercambiar (Art. 13)</td><td>Cambia los turnos extra de dos agentes que ya los tienen asignados. Solo sale si hay otro turno extra asignado con el que cambiar.</td></tr>

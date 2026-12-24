@@ -27,8 +27,14 @@
                 <p class="alert alert-warning" style="margin:0">{{ $miValidacion['self'] }}</p>
             @endif
         @endif
+        @if ($semana === null && ! $empezado && strtolower((string) auth()->user()->username) !== 'admin')
+            <a href="{{ route('turnos-extra.show', [$ref, 'semana' => 1]) }}#mi-semana" class="btn btn-secondary">Ver mi semana en el cuadrante</a>
+        @endif
         <a href="{{ route('turnos-extra.index') }}" class="btn btn-volver">← Volver</a>
     </div>
+    @if ($semana !== null)
+        @include('turnos-extra._mi-semana')
+    @endif
 
     {{-- Asignados --}}
     <div class="card mb-4"><div class="card-body">
@@ -86,6 +92,17 @@
                     <a href="{{ route('turnos-extra.reparto', ['mes' => $mesReparto]) }}">Ir al reparto</a>.</p>
             @endif
         @endif
+        @if ($avisoPreferencias)
+            <div class="alert alert-warning" id="te-aviso-preferencias">
+                <strong>Ojo:</strong> {{ $avisoPreferencias }}
+                @if ($plazoTerminado)
+                    Mejor repártelo desde la lista, que tiene en cuenta lo que prefiere cada uno.
+                    <p class="mb-0 mt-2"><a class="btn btn-sm btn-volver" href="{{ route('turnos-extra.reparto', ['mes' => $mesReparto]) }}">Ir al reparto</a></p>
+                @else
+                    Mientras el plazo siga abierto, pueden cambiar su orden.
+                @endif
+            </div>
+        @endif
         <table class="table table-stack-mobile">
             <thead><tr><th>#</th><th>Agente</th><th>Horas {{ $anioP }}</th><th>Antigüedad</th>@if ($puedeAsignar)<th>Por qué</th>@endif<th></th></tr></thead>
             <tbody>
@@ -93,12 +110,22 @@
                 @php
                     $pos = $c->ok ? $elegibles->search(fn ($x) => (int) $x->policia->id === (int) $c->policia->id) : false;
                     $delante = is_int($pos) && $pos > 0 ? $elegibles[$pos - 1]->policia : null;
+                    $ojo = $pierde[$c->policia->id.'|'.$g['fecha'].'|'.$g['turno']]['texto'] ?? null;
                     $esPrimero = $c->ok && $primero && (int) $primero->policia->id === (int) $c->policia->id;
                 @endphp
                 <tr @class(['extra-prioridad-primero' => $esPrimero])>
                     <td data-label="#">{{ $c->ok ? $n + 1 : '—' }}</td>
-                    <td data-label="Agente">@if ($puedeAsignar)<a href="{{ route('prioridad.show', ['id' => $c->policia->id, 'anio' => $anioP]) }}" title="Ver sus coberturas">Nº {{ $c->policia->numero_interno }}</a>@else Nº {{ $c->policia->numero_interno }}@endif {{ $c->policia->nombre }}</td>
-                    <td data-label="Horas">@include('turnos-extra._horas', ['st' => $c->stats])</td>
+                    <td data-label="Agente">@if ($puedeAsignar)<a href="{{ route('prioridad.show', ['id' => $c->policia->id, 'anio' => $anioP]) }}" title="Ver sus coberturas">Nº {{ $c->policia->numero_interno }}</a>@else Nº {{ $c->policia->numero_interno }}@endif {{ $c->policia->nombre }}
+                        @if ($pref = $preferencias[(int) $c->policia->id] ?? null)
+                            <div class="te-preferencia">
+                                @if ($pref['de'] === 1)<span class="badge badge-success">Su único turno</span>
+                                @elseif ($pref['puesto'] === null)<span class="badge badge-secondary">Sin ordenar</span>
+                                @else<span class="badge {{ $pref['puesto'] === 1 ? 'badge-success' : 'badge-warning' }}">Es su {{ $pref['puesto'] }}.ª opción de {{ $pref['de'] }}</span>@endif
+                                @if ($pref['antes'])<small>Prefiere antes: {{ implode(', ', array_slice($pref['antes'], 0, 5)) }}{{ count($pref['antes']) > 5 ? ' y '.(count($pref['antes']) - 5).' más' : '' }}</small>@endif
+                                @if ($pref['completo'])<small>Ya tiene los turnos que quería este mes.</small>@endif
+                            </div>
+                        @endif
+                    </td>                    <td data-label="Horas">@include('turnos-extra._horas', ['st' => $c->stats])</td>
                     <td data-label="Antigüedad">{{ $c->policia->fecha_antiguedad ? \App\Support\Fechas::corta($c->policia->fecha_antiguedad) : '—' }}{{ $c->policia->en_practicas ? ' · prácticas' : '' }}</td>
                     @if ($puedeAsignar)
                         <td data-label="Por qué">
@@ -113,10 +140,11 @@
                         @if (! $c->ok)
                             <span class="badge badge-secondary">No: {{ $c->motivo }}</span>
                         @elseif ($puedeAsignar && $item['estado'] === 'abierto')
+                            @if ($ojo)<small class="te-pierde">Ojo: {{ lcfirst($ojo) }}</small>@endif
                             @if ($esAqui && (int) $repartoSiguiente['policia']->id === (int) $c->policia->id)
                                 <form method="POST" action="{{ route('turnos-extra.accion', [$ref, 'asignar']) }}">@csrf {!! $oculto !!}
                                     <input type="hidden" name="policia_id" value="{{ $c->policia->id }}">
-                                    <button class="btn btn-sm btn-primary con-escudo" type="submit">Asignar</button>
+                                    <button class="btn btn-sm btn-primary con-escudo" type="submit" @if ($ojo) data-confirmar="{{ $ojo }} ¿Asignar igualmente a Nº {{ $c->policia->numero_interno }}?" data-confirmar-boton="Asignar igualmente" @endif>Asignar</button>
                                 </form>
                             @elseif ($plazoTerminado && ! $empezado)
                                 <details class="accion-motivo">
@@ -127,7 +155,7 @@
                                         <p class="text-muted" style="margin-top:0">Por el reparto ahora no le toca. Explica por qué se lo asignas: queda en el turno y en la auditoría.</p>
                                         <label class="form-label" for="fo-motivo-{{ $c->policia->id }}">Motivo</label>
                                         <textarea class="form-control" id="fo-motivo-{{ $c->policia->id }}" name="motivo" rows="2" required minlength="10" maxlength="500" placeholder="Por qué se asigna sin seguir el orden"></textarea>
-                                        <button class="btn btn-primary" type="submit" style="margin-top:0.5rem" data-confirmar="¿Asignar fuera de orden a Nº {{ $c->policia->numero_interno }}? Se le avisará y quedará registrado con el motivo.">Asignar</button>
+                                        <button class="btn btn-primary" type="submit" style="margin-top:0.5rem" data-confirmar="{{ $ojo ? $ojo.' ' : '' }}¿Asignar fuera de orden a Nº {{ $c->policia->numero_interno }}? Se le avisará y quedará registrado con el motivo.">Asignar</button>
                                     </div></form>
                                 </details>
                             @else
