@@ -38,13 +38,13 @@ class AppState
         'armamento' => ['Armamento', 'Material y buzón', null],
         'sugerencias' => ['Buzón de sugerencias', 'Material y buzón', null],
         'guias' => ['Guías de uso', 'Ayuda', null],
-        'historialCambios' => ['Historial cambios', 'Seguimiento', 'mando'],
-        'auditoria' => ['Auditoría', 'Seguimiento', 'admin'],
-        'policias' => ['Policías', 'Personal', 'admin'],
-        'especialidades' => ['Especialidades', 'Personal', 'admin'],
-        'cuadrantes' => ['Cuadrantes', 'Planificación', 'admin'],
-        'configuraciones' => ['Configuraciones', 'Planificación', 'admin'],
-        'configuracionWeb' => ['Configuración web', 'Planificación', 'admin'],
+        'historialCambios' => ['Historial de cambios de turno', 'Consultas e informes', 'mando'],
+        'auditoria' => ['Auditoría', 'Consultas e informes', 'admin'],
+        'policias' => ['Policías', 'Personal y cuadrante', 'admin'],
+        'especialidades' => ['Especialidades', 'Personal y cuadrante', 'admin'],
+        'cuadrantes' => ['Cuadrantes', 'Personal y cuadrante', 'admin'],
+        'configuraciones' => ['Configuraciones', 'Configuración y sistema', 'admin'],
+        'configuracionWeb' => ['Configuración web', 'Configuración y sistema', 'admin'],
     ];
 
     /** Módulos que por ahora no salen nunca en el inicio ni en Configuraciones (aunque estén encendidos). */

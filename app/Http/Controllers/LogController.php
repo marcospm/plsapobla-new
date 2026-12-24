@@ -11,7 +11,7 @@ use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
- * Ver logs (solo admin; la ruta lleva rol:admin): los errores del registro de la aplicación con su traza, filtrables por
+ * Registro de errores (solo admin; la ruta lleva rol:admin): los errores del registro de la aplicación con su traza, filtrables por
  * tipo de excepción, nivel y texto, para descargar el archivo o vaciarlo.
  */
 class LogController extends Controller

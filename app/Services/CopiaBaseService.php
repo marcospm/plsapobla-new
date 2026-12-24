@@ -95,7 +95,7 @@ class CopiaBaseService
             $e instanceof RequestException => 'Google Drive ha respondido con un error (HTTP '.$e->response->status().($e->response->json('error.errors.0.reason') ? ', '.$e->response->json('error.errors.0.reason') : '').').',
             $e instanceof ConnectionException => 'No se ha podido conectar con Google Drive.',
             $e::class === RuntimeException::class => $e->getMessage(),
-            default => 'Error inesperado: el detalle está en Ver logs.',
+            default => 'Error inesperado: el detalle está en Registro de errores.',
         };
     }
 

@@ -192,7 +192,7 @@ class RendimientoConsultasTest extends E2ETestCase
     {
         $this->noPuedeVer(3, '/diagnostico-base');
         $this->noPuedeVer(2, '/diagnostico-base');
-        // El botón, en Inicio → Seguimiento, solo le sale al admin.
+        // El botón, en Inicio → Configuración y sistema, solo le sale al admin.
         $this->puedeVer(1, '/inicio')->assertSee('Diagnóstico de la base')->assertSee(route('diagnostico-base'), false);
         foreach ([2, 3] as $agente) {
             $this->puedeVer($agente, '/inicio')->assertDontSee(route('diagnostico-base'), false);

@@ -129,9 +129,10 @@ class DashboardController extends Controller
             : [];
 
         $adminSecciones = $admin ? $conBotones([
-            $seccion('Personal', [$boton('policias', 'btn-admin'), $boton('especialidades', 'btn-admin'), $boton('mensajesGenerales', 'btn-admin', 'Mensaje general'), $boton('notificacionesEnviadas', 'btn-admin', 'Notificaciones enviadas')]),
-            $seccion('Planificación', [$boton('cuadrantes', 'btn-admin'), $boton('configuraciones', 'btn-admin')]),
-            $seccion('Seguimiento', [$boton('historialCambios', 'btn-admin'), $boton('auditoria', 'btn-admin'), $boton('logs', 'btn-admin', 'Ver logs'), $boton('diagnosticoBase', 'btn-admin', 'Diagnóstico de la base'), $boton('copiasBase', 'btn-admin', 'Copias de la base'), $boton('reportes', 'btn-admin')]),
+            $seccion('Personal y cuadrante', [$boton('policias', 'btn-admin'), $boton('cuadrantes', 'btn-admin'), $boton('especialidades', 'btn-admin')]),
+            $seccion('Comunicación', [$boton('mensajesGenerales', 'btn-admin', 'Mensaje general'), $boton('notificacionesEnviadas', 'btn-admin', 'Notificaciones enviadas')]),
+            $seccion('Consultas e informes', [$boton('reportes', 'btn-admin'), $boton('historialCambios', 'btn-admin'), $boton('auditoria', 'btn-admin')]),
+            $seccion('Configuración y sistema', [$boton('configuraciones', 'btn-admin'), $boton('copiasBase', 'btn-admin', 'Copias de la base'), $boton('diagnosticoBase', 'btn-admin', 'Diagnóstico de la base'), $boton('logs', 'btn-admin', 'Registro de errores')]),
         ]) : [];
 
         // Primero lo que solo puedes contestar tú (un cambio de turno que te han propuesto).

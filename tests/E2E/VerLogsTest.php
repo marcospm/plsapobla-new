@@ -5,7 +5,7 @@ namespace Tests\E2E;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Ver logs (solo admin): los errores del registro de la aplicación con su referencia y su traza, filtrables por tipo de
+ * Registro de errores (solo admin): los errores del registro de la aplicación con su referencia y su traza, filtrables por tipo de
  * excepción, y el registro se puede descargar y vaciar (queda en la auditoría).
  */
 class VerLogsTest extends E2ETestCase
@@ -42,7 +42,7 @@ class VerLogsTest extends E2ETestCase
     public function test_el_admin_ve_los_errores_y_los_filtra_por_tipo_de_excepcion(): void
     {
         // Sale en Inicio y en Auditoría; a un agente no se le abre.
-        $this->puedeVer(1, '/inicio')->assertSee('Ver logs')->assertSee(route('logs.index'), false);
+        $this->puedeVer(1, '/inicio')->assertSee('Registro de errores')->assertSee(route('logs.index'), false);
         $this->puedeVer(1, '/auditoria')->assertSee(route('logs.index'), false);
         $this->assertNotSame(200, $this->como(4)->get('/logs')->getStatusCode());
         $this->rechazado(4, '/logs/vaciar');

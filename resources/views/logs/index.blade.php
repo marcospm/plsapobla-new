@@ -1,12 +1,12 @@
 @extends('layouts.app')
 
-@section('title', 'Ver logs · Policía Local de Sa Pobla')
+@section('title', 'Registro de errores · Policía Local de Sa Pobla')
 
 @php $L = \App\Http\Controllers\LogController::class; @endphp
 
 @section('content')
 <div class="container">
-    <x-cabecera titulo="Ver logs" ayuda="Los errores que ha guardado la aplicación, con su referencia (la que ve el agente en «Algo ha fallado») y la traza para localizarlos." :volver="route('dashboard')">
+    <x-cabecera titulo="Registro de errores" ayuda="Los errores que ha guardado la aplicación, con su referencia (la que ve el agente en «Algo ha fallado») y la traza para localizarlos." :volver="route('dashboard')">
         @if ($tamano > 0)
             <a href="{{ route('logs.descargar') }}" class="btn btn-secondary">Descargar el registro</a>
             <form method="POST" action="{{ route('logs.vaciar') }}" style="display:inline"

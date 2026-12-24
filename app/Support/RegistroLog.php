@@ -5,7 +5,7 @@ namespace App\Support;
 use Illuminate\Support\Collection;
 
 /**
- * Lee el registro de la aplicación (storage/logs/laravel.log) para la pantalla «Ver logs» del admin: cada entrada con su
+ * Lee el registro de la aplicación (storage/logs/laravel.log) para la pantalla «Registro de errores» del admin: cada entrada con su
  * fecha, nivel, mensaje, tipo de excepción, referencia del error (la que ve el agente en «Algo ha fallado») y traza.
  */
 class RegistroLog

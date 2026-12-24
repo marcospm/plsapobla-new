@@ -66,14 +66,14 @@ class RevisionManualTest extends E2ETestCase
 
     public function test_historial_de_cambios_apagado_se_oculta_al_supervisor_pero_no_al_admin(): void
     {
-        $this->como(2)->get('/inicio')->assertOk()->assertSee('Historial cambios');
+        $this->como(2)->get('/inicio')->assertOk()->assertSee('Historial de cambios de turno');
         $this->puedeVer(2, '/cambios/historial');
 
         $this->guardarReglas(['dashboard' => ['modulos' => ['historialCambios' => false]]]);
 
-        $this->como(2)->get('/inicio')->assertOk()->assertDontSee('Historial cambios');
+        $this->como(2)->get('/inicio')->assertOk()->assertDontSee('Historial de cambios de turno');
         $this->noPuedeVer(2, '/cambios/historial');
-        $this->como(1)->get('/inicio')->assertOk()->assertSee('Historial cambios');
+        $this->como(1)->get('/inicio')->assertOk()->assertSee('Historial de cambios de turno');
         $this->puedeVer(1, '/cambios/historial');
     }
 
@@ -299,6 +299,7 @@ class RevisionManualTest extends E2ETestCase
         $inicio = $this->como(1)->get('/inicio')->assertOk()->getContent();
         $admin = (string) str($inicio)->after('Administración');
         $this->assertStringContainsString(route('reportes.index'), $admin, 'Reportes sale en Administración aunque esté apagado');
+        $this->assertSame(['Personal y cuadrante', 'Comunicación', 'Consultas e informes', 'Configuración y sistema'], str($admin)->matchAll('/inicio-grupo-titulo">([^<]+)</')->all());
         $this->assertSame(1, substr_count($inicio, 'href="'.route('reportes.index').'"'), 'Y no se repite en otro grupo');
         $this->puedeVer(1, '/reportes');
         $this->como(4)->get('/inicio')->assertOk()->assertDontSee('href="'.route('reportes.index').'"', false);
@@ -343,7 +344,7 @@ class RevisionManualTest extends E2ETestCase
         $this->guardarReglas(['dashboard' => ['modulos' => array_fill_keys(array_keys(AppState::MODULOS), true)]]);
         $this->guardarReglas(['dashboard' => ['modulos' => ['cambios' => false]]]);
 
-        $this->como(2)->get('/inicio')->assertOk()->assertDontSee('Historial cambios');
+        $this->como(2)->get('/inicio')->assertOk()->assertDontSee('Historial de cambios de turno');
         $this->noPuedeVer(2, '/cambios/historial');
     }
 }
