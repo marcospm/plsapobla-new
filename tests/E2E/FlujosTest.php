@@ -728,16 +728,16 @@ class FlujosTest extends E2ETestCase
     {
         auth()->forgetGuards();
         config(['cuadrante.pin_vista' => '']);
-        $this->get('/vista')->assertOk()->assertViewIs('vista');
+        $this->get('/vista')->assertOk()->assertViewIs('cuadrante.mensual');
 
         config(['cuadrante.pin_vista' => '4321']);
         // El PIN puede llevar letras: el campo no fuerza el teclado numérico.
-        $this->get('/vista')->assertOk()->assertViewIs('vista-pin')->assertDontSee('Vacantes D')->assertDontSee('inputmode="numeric"', false);
+        $this->get('/vista')->assertOk()->assertViewIs('vista-pin')->assertDontSee('cuadrante-mensual-grid')->assertDontSee('inputmode="numeric"', false);
         $this->post('/vista/pin', ['pin' => '1111', 'mes' => '2027-01'])->assertRedirect('/vista?mes=2027-01')->assertSessionHasErrors('pin')
             ->assertCookieMissing('vista_pin');
         $cookie = $this->post('/vista/pin', ['pin' => '4321'])->assertRedirect('/vista')->getCookie('vista_pin');
         $this->assertNotNull($cookie, 'Con el PIN bueno, el dispositivo lo recuerda');
-        $this->withCookie('vista_pin', $cookie->getValue())->get('/vista')->assertOk()->assertViewIs('vista');
+        $this->withCookie('vista_pin', $cookie->getValue())->get('/vista')->assertOk()->assertViewIs('cuadrante.mensual');
 
         // Si se cambia el PIN, se vuelve a pedir.
         config(['cuadrante.pin_vista' => '9999']);
@@ -746,8 +746,29 @@ class FlujosTest extends E2ETestCase
         $this->defaultCookies = [];
 
         // Con sesión iniciada no se pide.
-        $this->como(3)->get('/vista')->assertOk()->assertViewIs('vista');
+        $this->como(3)->get('/vista')->assertOk()->assertViewIs('cuadrante.mensual');
         config(['cuadrante.pin_vista' => '']);
+    }
+
+    public function test_16f_la_vista_es_la_misma_pagina_que_ve_un_agente(): void
+    {
+        $tabla = function (string $html): string {
+            $this->assertSame(1, preg_match('~<div class="cuadrante-mensual-wrapper">.*?</table>~s', $html, $m));
+
+            // Lo único propio del agente: su fila resaltada y la marca de ajuste a mano, que lleva el motivo.
+            $sin = str_replace([' class="fila-mia"', ' class=""', ' celda-ajuste-manual'], '', $m[0]);
+
+            return (string) preg_replace(['~ title="[^"]*"~', '~\s+~'], ['', ' '], $sin);
+        };
+        $mes = $this->mes(30);
+        $agente = (string) $this->puedeVer(3, "/cuadrante?mes={$mes}")->getContent();
+        auth()->forgetGuards();
+        $this->flushSession();
+        $r = $this->get("/vista?mes={$mes}")->assertOk()->assertSee('Entrar en la app')->assertSee('Descargar PDF')->assertSee('de servicio')
+            ->assertDontSee('Ver solo tus turnos')->assertDontSee('panel-celda-titulo"', false)->assertDontSee('manifest.json');
+        $this->assertSame($tabla($agente), $tabla((string) $r->getContent()));
+        // Ni el administrador ve ahí nada de gestión.
+        $this->puedeVer(1, "/vista?mes={$mes}")->assertDontSee('js-celda"', false)->assertDontSee('dia-dotacion-link');
     }
 
     public function test_16c_migracion_da_permiso_de_cuadrante_al_62(): void

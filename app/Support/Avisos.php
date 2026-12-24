@@ -2,16 +2,19 @@
 
 namespace App\Support;
 
+use App\Http\Controllers\NotificacionController;
 use App\Models\Policia;
+use App\Services\PushMovilService;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Throwable;
 
 /**
- * Avisos de la campana (app_notificaciones) y de Telegram, con las mismas
+ * Avisos de la campana (app_notificaciones), del móvil y de Telegram, con las mismas
  * preferencias por agente y el mismo "modo prueba" que la app original.
  * Un fallo al avisar nunca deshace la acción: solo se registra en el log.
  */
@@ -53,20 +56,47 @@ class Avisos
         return $tg['enabled'] && $tg['botToken'] !== '';
     }
 
-    /** Aviso en la campana. $clave: ap, bajas, vacaciones, cambios… (NOTIF_MENU_KEYS). */
+    /** Aviso en la campana y, si el agente lo ha marcado, en su móvil. $clave: ap, bajas, vacaciones, cambios… (NOTIF_MENU_KEYS). */
     public function campana(int $policiaId, string $tipo, string $mensaje, ?string $hash, ?string $clave): void
     {
         if ($this->enPausa) {
             return;
         }
         $prefs = $this->reglas->prefsAvisos($policiaId);
-        if (! $prefs['appEnabled'] || ($clave !== null && ($prefs['appByKey'][$clave] ?? true) === false)) {
+        $id = null;
+        if ($prefs['appEnabled'] && ($clave === null || ($prefs['appByKey'][$clave] ?? true) !== false)) {
+            $id = $this->guardarEnCampana($policiaId, $tipo, $mensaje, $hash);
+        }
+        $this->movil($policiaId, $mensaje, $hash, $clave ?? NotificacionController::tipo($hash), $prefs['movilByKey'], $id);
+    }
+
+    /**
+     * El mismo aviso, al móvil, si el agente ha marcado ese tipo. Al tocarlo se abre (y queda leído el de la campana).
+     *
+     * @param  array<string, bool>  $marcados
+     */
+    private function movil(int $policiaId, string $mensaje, ?string $hash, string $clave, array $marcados, ?string $id): void
+    {
+        if (($marcados[$clave] ?? false) !== true) {
             return;
         }
         try {
+            $url = $id !== null ? route('notificaciones.abrir', ['id' => $id, 'movil' => 1], false)
+                : '/'.ltrim(Str::after(NotificacionController::url($hash), url('/')), '/');
+            app(PushMovilService::class)->encolar($policiaId, NotificacionController::CLAVES[$clave] ?? 'Aviso', $mensaje, $url);
+        } catch (Throwable $e) {
+            Log::warning('No se pudo preparar el aviso al móvil', ['error' => $e->getMessage()]);
+        }
+    }
+
+    /** Devuelve el id del aviso guardado, o null si no se pudo. */
+    private function guardarEnCampana(int $policiaId, string $tipo, string $mensaje, ?string $hash): ?string
+    {
+        $id = 'n_'.base_convert((string) (int) (microtime(true) * 1000), 10, 36).'_'.substr(bin2hex(random_bytes(4)), 0, 6);
+        try {
             // Dentro de otra transacción va en un savepoint: si falla, no aborta lo demás.
             DB::transaction(fn () => DB::table('app_notificaciones')->insert([
-                'id' => 'n_'.base_convert((string) (int) (microtime(true) * 1000), 10, 36).'_'.substr(bin2hex(random_bytes(4)), 0, 6),
+                'id' => $id,
                 'user_id' => $policiaId,
                 'type' => $tipo,
                 'message' => $mensaje,
@@ -74,8 +104,12 @@ class Avisos
                 'created_at' => now(),
                 'read' => false,
             ]));
+
+            return $id;
         } catch (Throwable $e) {
             Log::warning('No se pudo guardar el aviso', ['error' => $e->getMessage()]);
+
+            return null;
         }
     }
 

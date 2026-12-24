@@ -128,8 +128,8 @@
     <p class="mb-1"><strong>1. La app completa</strong>: <strong>policialocalsapobla.es</strong></p>
     <p>Para hacerlo todo (perfil, cuadrante, permisos…). Hay que iniciar sesión.</p>
     <p class="mb-1"><strong>2. Vista directa del cuadrante</strong>: <strong>policialocalsapobla.es/vista</strong></p>
-    <p>Para consultar rápidamente el cuadrante del mes <strong>sin iniciar sesión</strong>, con un <strong>PIN</strong>. Se actualiza sola cada minuto.</p>
-    <figure class="guia-captura"><img src="{{ \App\Support\Recurso::url('images/guias/b07-vista.jpg') }}" alt="Vista directa del cuadrante" loading="lazy"></figure>
+    <p>Para consultar rápidamente el cuadrante del mes <strong>sin iniciar sesión</strong>, con un <strong>PIN</strong>. Es la misma página que ves en la app en Cuadrante mensual y se actualiza sola cada minuto.</p>
+    <figure class="guia-captura"><img src="{{ \App\Support\Recurso::url('images/guias/b07-vista.png') }}" alt="Vista directa del cuadrante" loading="lazy"></figure>
     <p class="text-muted texto-peq">Así se ve la vista directa del cuadrante (policialocalsapobla.es/vista).</p>
 </div>
 <div class="guia-caja guia-nota" id="pin-vista">

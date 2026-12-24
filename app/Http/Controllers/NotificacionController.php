@@ -2,14 +2,17 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\PushMovilService;
 use App\Support\AppState;
 use App\Support\ComoUsuario;
+use App\Support\ErrorNegocio;
 use App\Support\Reglas;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Sleep;
 
-/** Mis notificaciones (campana) y preferencias de avisos por tipo (app y Telegram). */
+/** Mis notificaciones (campana) y preferencias de avisos por tipo (app, Telegram y móvil). */
 class NotificacionController extends Controller
 {
     public const CLAVES = [
@@ -18,6 +21,9 @@ class NotificacionController extends Controller
         'hojas-servicio' => 'Hojas de servicio', 'informes-fds' => 'Informe semanal', 'ordenes-servicio' => 'Órdenes de servicio', 'vestuario' => 'Vestuario',
         'armamento' => 'Armamento', 'sugerencias' => 'Buzón de sugerencias', 'configuraciones' => 'Configuraciones', 'policias' => 'Policías',
     ];
+
+    /** Segundos que tarda en salir la prueba al móvil (menos de un minuto: muchos servidores cortan ahí la petición). */
+    public const ESPERA_PRUEBA = 50;
 
     /** Tipo de aviso según la pantalla a la que lleva (primer tramo de la ruta guardada). */
     public const TIPOS_RUTA = [
@@ -37,7 +43,7 @@ class NotificacionController extends Controller
         return isset(self::TIPOS_RUTA[$primero]) ? $primero : 'otros';
     }
 
-    public function index(Request $request, Reglas $reglas)
+    public function index(Request $request, Reglas $reglas, PushMovilService $push)
     {
         $u = $request->user();
         $soloNuevas = $request->query('ver') === 'nuevas';
@@ -61,7 +67,7 @@ class NotificacionController extends Controller
         $lista = $consulta->orderByDesc('created_at')->orderByDesc('id')->paginate(25)->withQueryString();
 
         return view('notificaciones.index', ['lista' => $lista, 'prefs' => $reglas->prefsAvisos((int) $u->id), 'soloNuevas' => $soloNuevas, 'tipo' => $tipo,
-            'porTipo' => $porTipo, 'sinLeer' => array_sum(array_column($porTipo, 'nuevas'))]);
+            'porTipo' => $porTipo, 'sinLeer' => array_sum(array_column($porTipo, 'nuevas')), 'movil' => $push->paraPantalla((int) $u->id)]);
     }
 
     /**
@@ -93,7 +99,11 @@ class NotificacionController extends Controller
 
     public function abrir(Request $request, string $id)
     {
-        $n = DB::table('app_notificaciones')->where('id', $id)->where('user_id', $request->user()->id)->first() ?? abort(404);
+        $n = DB::table('app_notificaciones')->where('id', $id)->where('user_id', $request->user()->id)->first();
+        if (! $n) {
+            // Desde el móvil se puede tocar un aviso que ya se borró de la campana: se ve la lista.
+            return $request->boolean('movil') ? redirect()->route('notificaciones') : abort(404);
+        }
         if (! $n->read) {
             ComoUsuario::run($request->user(), fn () => DB::table('app_notificaciones')->where('id', $id)->update(['read' => true, 'read_at' => now()]));
         }
@@ -130,15 +140,72 @@ class NotificacionController extends Controller
         $u = $request->user();
         $app = [];
         $tg = [];
+        $movil = [];
         foreach (array_keys(self::CLAVES) as $k) {
             $app[$k] = ! empty($request->input("app.{$k}"));
             $tg[$k] = ! empty($request->input("tg.{$k}"));
+            $movil[$k] = ! empty($request->input("movil.{$k}"));
         }
-        $state->actualizar($u, function (array &$pl) use ($u, $app, $tg, $request) {
-            $pl['meta']['notifPrefsByUser'][(string) $u->id] = ['appEnabled' => $request->boolean('app_enabled'), 'appByKey' => $app, 'telegramByKey' => $tg];
+        $state->actualizar($u, function (array &$pl) use ($u, $app, $tg, $movil, $request) {
+            $pl['meta']['notifPrefsByUser'][(string) $u->id] = ['appEnabled' => $request->boolean('app_enabled'), 'appByKey' => $app, 'telegramByKey' => $tg, 'movilByKey' => $movil];
         });
 
         return redirect()->route('notificaciones')->with('status', 'Preferencias guardadas.');
+    }
+
+    /** Activa las notificaciones en el móvil desde el que se pide (lo llama la pantalla, con los datos del navegador). */
+    public function activarMovil(Request $request, PushMovilService $push)
+    {
+        self::sinImpersonar($request);
+        $d = $request->validate(['endpoint' => ['required', 'string', 'max:2000'], 'p256dh' => ['required', 'string', 'max:200'], 'auth' => ['required', 'string', 'max:100']]);
+        ComoUsuario::run($request->user(), fn () => $push->activar((int) $request->user()->id, $d['endpoint'], $d['p256dh'], $d['auth'], (string) $request->userAgent()));
+        $request->session()->flash('status', 'Avisos activados en este dispositivo. Marca en la columna «Móvil» los que quieras recibir.');
+
+        return response()->json(['ok' => true]);
+    }
+
+    public function quitarMovil(Request $request, PushMovilService $push, int $id)
+    {
+        abort_unless(ComoUsuario::run($request->user(), fn () => $push->quitar((int) $request->user()->id, $id)), 404);
+
+        return back()->withFragment('movil')->with('status', 'Ese dispositivo ya no recibirá avisos.');
+    }
+
+    /**
+     * Aviso de prueba, con una espera para que dé tiempo a bloquear el móvil o cambiar de app. La espera es aquí porque
+     * el móvil para los relojes de la página al dejarla en segundo plano; mientras tanto se suelta la base de datos.
+     */
+    public function probarMovil(Request $request, PushMovilService $push)
+    {
+        self::sinImpersonar($request);
+        $uid = (int) $request->user()->id;
+        if (! $push->tieneMovil($uid)) {
+            throw new ErrorNegocio('No tienes ningún dispositivo activado.');
+        }
+        ignore_user_abort(true);
+        set_time_limit(self::ESPERA_PRUEBA + 60);
+        DB::disconnect();
+        Sleep::for(self::ESPERA_PRUEBA)->seconds();
+        try {
+            $r = $push->probar($uid);
+        } catch (\Throwable $e) {
+            report($e);
+            $r = ['enviados' => 0, 'caducados' => 0, 'fallos' => ['error interno']];
+        }
+        if ($r['enviados']) {
+            return response()->json(['message' => 'Prueba enviada. Te tiene que haber llegado o estar a punto.']);
+        }
+
+        return response()->json(['message' => $r['fallos'] !== [] ? 'No se ha podido enviar la prueba. Avisa al administrador. ('.$r['fallos'][0].')'
+            : 'Ese dispositivo ya no aceptaba avisos y se ha quitado de la lista. Vuelve a activarlo.'], 422);
+    }
+
+    /** Actuando como otro agente, el móvil del administrador quedaría a nombre de ese agente. */
+    private static function sinImpersonar(Request $request): void
+    {
+        if ($request->session()->has('impersonador_id')) {
+            throw new ErrorNegocio('Vuelve a tu cuenta para activar o probar los avisos en el móvil.');
+        }
     }
 
     /**

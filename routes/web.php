@@ -158,6 +158,9 @@ Route::middleware('auth')->group(function () {
     Route::post('/notificaciones/leer-todas', [NotificacionController::class, 'leerTodas'])->name('notificaciones.leerTodas');
     Route::post('/notificaciones/borrar-leidas', [NotificacionController::class, 'borrarLeidas'])->name('notificaciones.borrarLeidas');
     Route::post('/notificaciones/preferencias', [NotificacionController::class, 'preferencias'])->name('notificaciones.preferencias');
+    Route::post('/notificaciones/movil', [NotificacionController::class, 'activarMovil'])->middleware('throttle:10,1,movil-activar')->name('notificaciones.movil.activar');
+    Route::post('/notificaciones/movil/probar', [NotificacionController::class, 'probarMovil'])->middleware('throttle:3,5,movil-probar')->name('notificaciones.movil.probar');
+    Route::post('/notificaciones/movil/{id}/quitar', [NotificacionController::class, 'quitarMovil'])->whereNumber('id')->name('notificaciones.movil.quitar');
 
     // Ausencias: AP, compensación y bajas (mismas pantallas y acciones).
     $ausencias = [

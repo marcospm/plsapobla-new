@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\PushMovilService;
 use App\Support\ComoUsuario;
 use App\Support\Reglas;
 use Illuminate\Http\Request;
@@ -28,6 +29,8 @@ class PerfilController extends Controller
             'user' => $user,
             'roles' => $roles ? implode(' · ', $roles) : 'Usuario',
             'botTelegram' => app(Reglas::class)->telegram()['botUsername'],
+            'movil' => app(PushMovilService::class)->paraPantalla((int) $user->id),
+            'movilMarcados' => count(array_filter(app(Reglas::class)->prefsAvisos((int) $user->id)['movilByKey'])),
         ]);
     }
 

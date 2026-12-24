@@ -24,9 +24,6 @@
     if (\App\Support\ColoresCuadrante::hayTutor(auth()->user())) {
         $leyenda[] = ['PT Policía tutor', 'turno-tutor', '', 'Día en que el agente hace de policía tutor.', 'tutor'];
     }
-    if (! empty($vacantes)) {
-        $leyenda[] = ['Vacante', 'leyenda-vacante', '', 'Turno extra publicado que todavía no tiene a nadie asignado.', null];
-    }
     $usuarioColores = auth()->user();
 @endphp
 @if (! empty($plegable))

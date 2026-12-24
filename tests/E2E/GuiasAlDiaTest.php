@@ -3,6 +3,7 @@
 namespace Tests\E2E;
 
 use App\Http\Controllers\GuiaController;
+use App\Services\PushMovilService;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -111,7 +112,9 @@ class GuiasAlDiaTest extends E2ETestCase
         ],
         'notificaciones' => [
             '/inicio' => ['Mi cuenta', 'Mis notificaciones'],
-            '/notificaciones' => ['Mis notificaciones', 'Borrar leídas', 'Sin leer', 'Qué avisos quiero recibir', 'Recibir avisos en la aplicación', 'Telegram', 'Guardar preferencias'],
+            '/notificaciones' => ['Mis notificaciones', 'Borrar leídas', 'Sin leer', 'Qué avisos quiero recibir', 'Recibir avisos en la aplicación', 'Telegram', 'Guardar preferencias',
+                'Avisos en el móvil', 'Activar en este móvil', 'Móvil', 'Marcar todos los del móvil', 'Probar en 1 minuto', 'Dispositivos activados', 'Quitar'],
+            '/perfil' => ['Avisos en el móvil', 'Activar en este móvil'],
         ],
     ];
 
@@ -211,6 +214,10 @@ class GuiasAlDiaTest extends E2ETestCase
                 $this->ok(1, '/turnos-extra', ['modalidad' => 'turno12', 'fecha' => $f, 'turno' => 'noche', 'plazas' => 1, 'motivo' => 'Refuerzo', 'inscripcion_hasta' => $f.'T12:00']);
                 $this->ok(self::AGENTE, '/turnos-extra/apuntarme', ['turnos' => [$this->ultimo('app_vacantes')->id]]);
             }
+        }
+        if ($guia === 'notificaciones') {
+            // Con un móvil activado, para que salga la prueba.
+            DB::table(PushMovilService::MOVILES)->insert(['policia_id' => self::AGENTE, 'huella' => str_repeat('a', 64), 'endpoint' => 'https://fcm.googleapis.com/a', 'p256dh' => 'a', 'auth' => 'a', 'nombre' => 'Chrome en Android', 'creado_en' => now()]);
         }
         foreach (self::PANTALLAS[$guia] as $url => $textos) {
             if (str_contains($url, '{ultimo}')) {

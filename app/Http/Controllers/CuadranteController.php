@@ -239,7 +239,10 @@ class CuadranteController extends Controller
         return redirect($destino)->withCookie(cookie(self::COOKIE_PIN_VISTA, self::huellaPinVista(), 60 * 24 * 365));
     }
 
-    /** Consulta del plantel sin sesión, la misma que vista.html de la app anterior. Con PIN_VISTA, pide el PIN. */
+    /**
+     * Consulta del plantel sin sesión: la misma página que ve un agente en «Cuadrante mensual», sin nombres ni motivos y
+     * sin nada de gestión. Con PIN_VISTA, pide el PIN.
+     */
     public function vista(Request $request, CuadranteRepository $repo)
     {
         if (! self::vistaDesbloqueada($request)) {
@@ -252,11 +255,12 @@ class CuadranteController extends Controller
         [$year, $month] = $this->mesPedido($request, $hoy, $opcionesMes);
 
         return response()
-            ->view('vista', [
+            ->view('cuadrante.mensual', [
                 'vista' => $repo->vistaMensual($year, $month, $hoy, true),
-                'vacantes' => $repo->filasVacantes($year, $month),
+                'user' => $request->user(),
                 'opcionesMes' => $opcionesMes,
-                'dia' => ctype_digit((string) $request->query('dia')) ? (int) $request->query('dia') : null,
+                'publica' => true,
+                'puedeCrearExtra' => false, 'puedeAjustar' => false, 'puedeBaja' => false,
             ])
             ->header('Cache-Control', 'no-store, no-cache, must-revalidate');
     }

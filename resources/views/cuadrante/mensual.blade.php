@@ -3,14 +3,16 @@
 @section('title', 'Cuadrante mensual · Policía Local de Sa Pobla')
 
 @php
-    $uid = (int) $user->id;
+    // /vista: la misma página sin iniciar sesión ($user puede ser null). Se recarga sola cada minuto.
+    $publica ??= false;
+    $uid = (int) $user?->id;
     $hayGrupo = collect($vista['filas'])->contains(fn ($f) => $f['grupoId'] !== null);
     $ultimoGrupo = false;
     // Quien gestiona: al tocar una celda se abre un panel con lo que puede hacer en ese día.
     $conPanel = $puedeAjustar || $puedeCrearExtra || $puedeBaja;
     // Los avisos «!» de dotación baja, solo para quien gestiona (supervisor, admin, responsable del cuadrante o quien crea turnos extra);
     // la fila de totales (p. ej. 2/3) la ve todo el mundo.
-    $verAvisosDotacion = $puedeAjustar || $puedeCrearExtra || $user->isSupervisor();
+    $verAvisosDotacion = ! $publica && ($puedeAjustar || $puedeCrearExtra || $user->isSupervisor());
 @endphp
 
 @section('content')
@@ -22,12 +24,16 @@
             @include('partials.actualizado')
         </div>
         <div class="cuadrante-mensual-actions d-flex gap-2 no-print">
-            <a href="{{ route('cuadrante', ['mes' => $vista['mes'], 'mine' => 1]) }}" class="btn btn-primary" title="Ver solo tus turnos">Mi cuadrante</a>
+            @if ($user)
+                <a href="{{ route('cuadrante', ['mes' => $vista['mes'], 'mine' => 1]) }}" class="btn btn-primary" title="Ver solo tus turnos">Mi cuadrante</a>
+            @else
+                <a href="{{ route('login') }}" class="btn btn-primary">Entrar en la app</a>
+            @endif
             <button type="button" class="btn btn-secondary" id="cuad-pdf" data-orientacion="landscape" data-archivo="Cuadrante plantel {{ $vista['mes'] }}.pdf">Descargar PDF</button>
         </div>
     </div>
 
-    @include('partials.selector-mes')
+    @include('partials.selector-mes', $publica ? ['accionMes' => route('vista'), 'urlMes' => fn (string $mes) => route('vista', ['mes' => $mes])] : [])
 
     <p class="cuadrante-scroll-hint no-print">↔ Desliza horizontalmente para ver todos los días del mes.</p>
     <p class="text-muted no-print cuadrante-dia-filter-help">Toca un día para ver solo esa columna y quién trabaja ese día. Vuelve a tocarlo para mostrar todo.</p>
@@ -171,6 +177,8 @@
     var tabla = document.querySelector('.cuadrante-mensual-grid');
     if (!tabla) return;
     var activo = null;
+    var publica = @json($publica);
+    var automatico = false; // abierto en hoy sin que nadie lo toque: mañana tiene que abrirse en mañana
     tabla.querySelectorAll('.dia-toggle-btn').forEach(function (btn) {
         btn.addEventListener('click', function () {
             var day = btn.getAttribute('data-day');
@@ -191,6 +199,11 @@
             cerrar();
             document.getElementById('cuad-nadie').style.display = activo && nadie ? '' : 'none';
             tabla.classList.toggle('is-dia-filtrado', !!activo);
+            if (publica) { // al recargarse sola, sigue en lo que se estaba viendo
+                var url = new URL(location.href);
+                if (automatico) url.searchParams.delete('dia'); else url.searchParams.set('dia', activo || 'todos');
+                history.replaceState({}, '', url);
+            }
         });
     });
     // Se abre ya filtrado: en el día de ?dia= (p. ej. desde «Mi cuadrante») o, en el móvil, en el de hoy.
@@ -198,7 +211,13 @@
     var hoy = tabla.querySelector('th.dia-hoy');
     var inicial = pedido ? tabla.querySelector('.dia-toggle-btn[data-day="' + Number(pedido) + '"]')
         : (hoy && window.matchMedia('(max-width: 767px)').matches ? hoy.querySelector('.dia-toggle-btn') : null);
-    if (inicial) inicial.click();
+    if (inicial) { automatico = !pedido; inicial.click(); automatico = false; }
+    if (publica) {
+        // Mientras se prepara el PDF no se recarga.
+        var recargar = function () { if (!document.querySelector('.exportando-pdf')) location.reload(); };
+        setInterval(recargar, 60000);
+        document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') recargar(); });
+    }
 })();
 
 // Panel de una celda: ajustar, registrar baja, crear turno extra y ver lo que ha pasado ese día.

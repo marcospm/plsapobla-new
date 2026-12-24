@@ -73,7 +73,7 @@ class GuiaController extends Controller
         'sugerencias' => ['titulo' => 'Cómo usar el buzón de sugerencias', 'grupo' => 'material', 'modulos' => ['sugerencias'],
             'descripcion' => 'Enviar una sugerencia de servicio con tu nombre o anónima, ver si la han leído y editarla o retirarla.'],
         'notificaciones' => ['titulo' => 'Las notificaciones', 'grupo' => 'cuenta', 'modulos' => ['notificaciones'],
-            'descripcion' => 'Los avisos de la campana, los mensajes generales y qué avisos quieres recibir en la app y por Telegram.'],
+            'descripcion' => 'Los avisos de la campana, los mensajes generales y qué avisos quieres recibir en la app, en el móvil y por Telegram.'],
     ];
 
     public function index(): View

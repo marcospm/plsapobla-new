@@ -4,6 +4,7 @@ namespace Tests\E2E;
 
 use App\Http\Controllers\CuadranteController;
 use App\Services\MaterialService;
+use App\Services\PushMovilService;
 use App\Services\RepartoExtraService;
 use App\Services\TurnoExtraService;
 use App\Support\Avisos;
@@ -132,6 +133,9 @@ class CapturasGuiasTest extends E2ETestCase
         $this->foto('n01-inicio', 'a[href$="/notificaciones"]', 'section[aria-label="Mi cuenta"]');
         $this->volcar('cuadrante', '/cuadrante');
         $this->foto('q03-mensual', '.selector-mes, form[action$="/cuadrante"] select', $main, null, 520);
+        $this->app['auth']->forgetGuards();
+        $this->flushSession();
+        $this->foto('b07-vista', '.nada', $main, (string) $this->get('/vista')->assertOk()->getContent(), 900);
         $this->volcar('mi-cuadrante', '/cuadrante?mine=1');
         $this->foto('q02-mio', '.selector-mes, form[action$="/cuadrante"] select', $main, null, 520);
         $fNota = $this->diaTrabajo($a, $this->dia(3))[0];
@@ -318,6 +322,17 @@ class CapturasGuiasTest extends E2ETestCase
         $this->volcar('notificaciones', '/notificaciones');
         $this->foto('n03-lista', 'a[href*="ver=nuevas"], form[action*="leer-todas"] button', 'main > .container:last-child');
         $this->foto('n04-preferencias', 'button[type="submit"]', '#preferencias, details.notif-preferencias, form[action$="/preferencias"]');
+        $estado = fn (string $e) => 'document.querySelectorAll("#movil [data-estado]").forEach(function(d){d.hidden=d.dataset.estado!=="'.$e.'"});';
+        $this->foto('n07-activar-movil', '.js-movil-activar', '#movil', null, 400, 3, $estado('inactivo'));
+        $movil = DB::table(PushMovilService::MOVILES)->insertGetId(['policia_id' => $a, 'huella' => str_repeat('a', 64), 'endpoint' => 'https://fcm.googleapis.com/a', 'p256dh' => 'a', 'auth' => 'a', 'nombre' => 'Chrome en Android', 'creado_en' => now()]);
+        $prefs = json_decode((string) DB::table('cuadrante_app_state')->where('id', 1)->value('payload'), true);
+        $conMovil = $prefs;
+        $conMovil['meta']['notifPrefsByUser'][(string) $a]['movilByKey'] = ['turnos-extra' => true];
+        DB::table('cuadrante_app_state')->where('id', 1)->update(['payload' => json_encode($conMovil)]);
+        $this->volcar('notificaciones-movil', '/notificaciones');
+        $this->foto('n08-probar-movil', '.js-movil-probar', '#movil', null, 400, 3, $estado('activo').'document.querySelector(".js-movil-este").hidden=false;');
+        DB::table('cuadrante_app_state')->where('id', 1)->update(['payload' => json_encode($prefs)]);
+        DB::table(PushMovilService::MOVILES)->where('id', $movil)->delete();
         $this->ok(1, '/mensajes-generales/'.DB::table('app_mensajes_generales')->max('id').'/leer');
 
         // Cambio manual entre dos agentes (administrador o responsable del cuadrante).

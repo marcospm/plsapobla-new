@@ -62,12 +62,23 @@ class CuantosTurnosExtraQuiereTest extends E2ETestCase
         return $n === null ? null : (int) $n;
     }
 
+    /** Número de la pestaña «Mis turnos extra», que solo ve quien además gestiona (0 = sin número). */
+    private function numeroPestana(): int
+    {
+        $this->ponerRoles(self::CONFORME, ['ROLE_ADMIN']);
+        $html = (string) $this->puedeVer(self::CONFORME, '/turnos-extra')->assertSee('id="te-tab-agente"', false)->getContent();
+        $this->ponerRoles(self::CONFORME, []);
+
+        return preg_match('~Mis turnos extra\s*<span class="te-pestana-num"[^>]*>(\d+)</span>~', $html, $m) ? (int) $m[1] : 0;
+    }
+
     public function test_01_se_avisa_de_los_turnos_sin_ordenar_aunque_queden_otros_a_los_que_apuntarse(): void
     {
         // Con uno solo no hay nada que ordenar.
         $this->ok(self::CONFORME, '/turnos-extra/apuntarme', ['turnos' => [$this->rep(0)]]);
         $this->puedeVer(self::CONFORME, '/turnos-extra')->assertDontSee('Ordenar mis turnos')->assertDontSee('Sin ordenar')->assertDontSee('▲ Subir')
             ->assertSee('no hace falta ordenar nada')->assertSee('<span class="te-orden-num js-num" aria-hidden="true">1</span>', false);
+        $this->assertSame(0, $this->numeroPestana());
         // Y a quien reparte le sale como su primero.
         $plazo = DB::table('app_vacantes')->where('id', $this->rep(0))->value('inscripcion_hasta');
         $this->terminarPlazo('local-'.$this->rep(0));
@@ -79,6 +90,7 @@ class CuantosTurnosExtraQuiereTest extends E2ETestCase
         $this->puedeVer(self::CONFORME, '/turnos-extra')->assertSee('Hay 1 turno extra al que te puedes apuntar.')
             ->assertSee('Tienes 3 turnos sin ordenar.')->assertSee('Ordenar mis turnos');
         $this->puedeVer(self::CONFORME, '/inicio')->assertSee('urnos extra apuntados sin ordenar por preferencia');
+        $this->assertSame(3, $this->numeroPestana());
 
         // «Sí, guardar este orden» los numera tal como salen, y el aviso se va.
         $vacios = [$this->rep(0) => '', $this->rep(1) => '', $this->rep(2) => ''];

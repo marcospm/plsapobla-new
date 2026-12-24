@@ -77,6 +77,8 @@
         </form>
     </div></div>
 
+    @include('partials.avisos-movil')
+
     <div @class(['card', 'mb-4', 'perfil-falta' => isset($faltan['fecha_antiguedad'])])><div class="card-body">
         <h2 style="margin:0 0 1rem;font-size:1.1rem">Fecha de antigüedad @isset($faltan['fecha_antiguedad'])<span class="perfil-falta-etiqueta">Falta</span>@endisset</h2>
         <p class="text-muted">Se usa para el desempate de horas extra. Si las horas y la antigüedad empatan, tiene prioridad quien no está en prácticas.</p>

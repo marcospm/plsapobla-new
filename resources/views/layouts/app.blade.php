@@ -7,6 +7,8 @@
     <link rel="icon" href="{{ \App\Support\Recurso::url('favicon.ico') }}" sizes="any">
     <link rel="icon" href="{{ \App\Support\Recurso::url('favicon-32.png') }}" type="image/png" sizes="32x32">
     <link rel="apple-touch-icon" href="{{ \App\Support\Recurso::url('apple-touch-icon.png') }}">
+    {{-- No en /vista ni en el link compartido: su icono en el móvil tiene que abrir esa página, no la app. --}}
+    @unless (request()->routeIs('vista', 'vista.*', 'compartido', 'compartido.*') || request()->is('vista.html'))<link rel="manifest" href="/manifest.json">@endunless
     <link rel="stylesheet" href="{{ \App\Support\Recurso::url('css/app.css') }}">
     <link rel="stylesheet" href="{{ \App\Support\Recurso::url('css/extra.css') }}">
     <link rel="stylesheet" href="{{ \App\Support\Recurso::url('css/componentes.css') }}">

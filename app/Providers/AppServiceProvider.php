@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Services\PushMovilService;
 use App\Support\AppState;
 use Illuminate\Cache\RateLimiter;
 use Illuminate\Support\ServiceProvider;
@@ -15,6 +16,8 @@ class AppServiceProvider extends ServiceProvider
     {
         // Una lectura de cuadrante_app_state por petición.
         $this->app->scoped(AppState::class);
+        // Junta los avisos al móvil de toda la petición para enviarlos a la vez al terminar.
+        $this->app->scoped(PushMovilService::class);
 
         // Límites de intentos (login, PIN, contraseña, Telegram…). En Wasmer cada petición puede
         // caer en una instancia nueva, así que una caché en memoria o en disco no los cuenta:

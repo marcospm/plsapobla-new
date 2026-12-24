@@ -48,21 +48,26 @@
         @include('partials.paginador', ['p' => $lista])
     </div></div>
 
+    @include('partials.avisos-movil', ['movilMarcados' => count(array_filter($prefs['movilByKey']))])
+
     <details class="card" id="preferencias" open><summary class="card-body" style="cursor:pointer"><strong>Qué avisos quiero recibir</strong>
-        <span class="form-help" style="display:block;margin:.25rem 0 0">Por defecto se recibe todo. Desmarca lo que no quieras y pulsa «Guardar preferencias».</span></summary>
+        <span class="form-help" style="display:block;margin:.25rem 0 0">En la app y por Telegram lo recibes todo: desmarca lo que no quieras. En el móvil no recibes nada: marca lo que quieras. Después pulsa «Guardar preferencias».</span></summary>
         <form method="POST" action="{{ route('notificaciones.preferencias') }}" class="card-body" style="padding-top:0">
             @csrf
             <label class="d-flex gap-2" style="align-items:center;margin-bottom:0.75rem"><input type="checkbox" name="app_enabled" value="1" @checked($prefs['appEnabled'])> Recibir avisos en la aplicación</label>
             <table class="table" style="width:100%">
-                <thead><tr><th>Tipo</th><th style="text-align:center;width:5rem">App</th><th style="text-align:center;width:5rem">Telegram</th></tr></thead>
+                <thead><tr><th>Tipo</th><th style="text-align:center;width:4rem">App</th><th style="text-align:center;width:4rem">Móvil</th><th style="text-align:center;width:5rem">Telegram</th></tr></thead>
                 <tbody>
                 @foreach (\App\Http\Controllers\NotificacionController::CLAVES as $k => $l)
                     <tr><td>{{ $l }}</td>
                         <td style="text-align:center"><input type="checkbox" name="app[{{ $k }}]" value="1" aria-label="{{ $l }} en la app" @checked(($prefs['appByKey'][$k] ?? true) !== false)></td>
+                        <td style="text-align:center"><input type="checkbox" name="movil[{{ $k }}]" value="1" class="js-pref-movil" aria-label="{{ $l }} en el móvil" @checked(($prefs['movilByKey'][$k] ?? false) === true)></td>
                         <td style="text-align:center"><input type="checkbox" name="tg[{{ $k }}]" value="1" aria-label="{{ $l }} por Telegram" @checked(($prefs['telegramByKey'][$k] ?? true) !== false)></td></tr>
                 @endforeach
                 </tbody>
             </table>
+            <p><button type="button" class="btn btn-secondary btn-sm" onclick="document.querySelectorAll('.js-pref-movil').forEach(function (c) { c.checked = true; })">Marcar todos los del móvil</button></p>
+            <p class="form-help">Los del móvil solo llegan a los dispositivos activados en <a href="#movil">Avisos en el móvil</a>.</p>
             <p class="form-help">Las convocatorias de turnos extra llegan por Telegram a toda la plantilla aunque desactives ese tipo.</p>
             <button class="btn btn-primary" type="submit">Guardar preferencias</button>
         </form>

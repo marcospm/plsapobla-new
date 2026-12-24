@@ -373,7 +373,7 @@ class Reglas
         ];
     }
 
-    /** Preferencias de avisos del agente (meta.notifPrefsByUser). */
+    /** Preferencias de avisos del agente (meta.notifPrefsByUser): campana, Telegram y móvil. */
     public function prefsAvisos(int $policiaId): array
     {
         $p = (array) ($this->state()->meta()['notifPrefsByUser'][(string) $policiaId] ?? []);
@@ -382,6 +382,8 @@ class Reglas
             'appEnabled' => ($p['appEnabled'] ?? true) !== false,
             'appByKey' => (array) ($p['appByKey'] ?? []),
             'telegramByKey' => (array) ($p['telegramByKey'] ?? []),
+            // Al móvil, nada hasta que el agente lo marca.
+            'movilByKey' => (array) ($p['movilByKey'] ?? []),
         ];
     }
 

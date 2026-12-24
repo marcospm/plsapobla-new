@@ -9,7 +9,8 @@
     <ul class="mb-0">
         <li>Ver los <strong>avisos</strong> que te envía la app (aprobaciones, turnos extra, órdenes…).</li>
         <li>Marcarlos como leídos y borrar los viejos.</li>
-        <li>Elegir <strong>qué avisos quieres recibir</strong>, en la app y por Telegram.</li>
+        <li>Elegir <strong>qué avisos quieres recibir</strong>, en la app, en el móvil y por Telegram.</li>
+        <li>Recibir los avisos <strong>en el móvil</strong>, como los de cualquier app.</li>
         <li>Entender los <strong>mensajes generales</strong> de la administración.</li>
     </ul>
 </div>
@@ -41,9 +42,12 @@
 
 <h2 class="guia-part">Elegir qué avisos quieres recibir</h2>
 
-<x-guia-paso numero="4" titulo="«Qué avisos quiero recibir»" img="n04-preferencias.png" movil alt="Tabla de preferencias de avisos con las columnas App y Telegram">
-    <p>Debajo de la lista está el cuadro <strong>Qué avisos quiero recibir</strong>. Por defecto lo recibes <strong>todo</strong>.</p>
-    <p>Hay una fila para cada tema y dos columnas: <strong>App</strong> (la campana) y <strong>Telegram</strong>. Desmarca lo que no quieras recibir.</p>
+<x-guia-paso numero="4" titulo="«Qué avisos quiero recibir»" img="n04-preferencias.png" movil alt="Tabla de preferencias de avisos con las columnas App, Móvil y Telegram">
+    <p>Debajo está el cuadro <strong>Qué avisos quiero recibir</strong>, con una fila para cada tema y tres columnas:</p>
+    <ul>
+        <li><strong>App</strong> (la campana) y <strong>Telegram</strong>: lo tienes todo marcado. Desmarca lo que no quieras.</li>
+        <li><strong>Móvil</strong>: no tienes nada marcado. Marca lo que quieras, o toca <strong>Marcar todos los del móvil</strong>. Solo llegan si has hecho la parte siguiente.</li>
+    </ul>
     <p>Si desmarcas <strong>Recibir avisos en la aplicación</strong>, no recibirás ninguno en la campana.</p>
     <p>Toca <strong>Guardar preferencias</strong>.</p>
 </x-guia-paso>
@@ -53,9 +57,36 @@
     <p class="mb-0">Las convocatorias de turnos extra llegan por Telegram a toda la plantilla aunque desmarques este tipo.</p>
 </div>
 
+<h2 class="guia-part">Recibir los avisos en el móvil</h2>
+
+<p>Los avisos te saltan en el móvil como los de cualquier app, aunque tengas la web cerrada. Es opcional: <strong>están desactivados hasta que los actives tú</strong>.</p>
+
+<div class="guia-caja guia-nota">
+    <p class="guia-caja-titulo">Si tienes un iPhone</p>
+    <p>Primero tienes que poner la app en la pantalla de inicio (lo explica la parte 2 de <a href="{{ route('guias.show', 'pasos-basicos') }}">Pasos básicos</a>) y abrirla <strong>desde ese icono</strong>. Hace falta iOS 16.4 o posterior.</p>
+    <p class="mb-0">Si ya tenías el icono y no te sale el botón para activarlos, bórralo y vuelve a ponerlo.</p>
+</div>
+
+<x-guia-paso numero="5" titulo="Toca «Activar en este móvil»" img="n07-activar-movil.png" movil alt="Apartado Avisos en el móvil con el botón Activar en este móvil">
+    <p>En <strong>Mis notificaciones</strong> o en <strong>Mi perfil</strong>, busca el apartado <strong>Avisos en el móvil</strong> y toca <strong>Activar en este móvil</strong>.</p>
+    <p>El móvil te pregunta si dejas que la web te envíe avisos: toca <strong>Permitir</strong>.</p>
+    <p>Después marca en la columna <strong>Móvil</strong> los avisos que quieras (paso 4) y toca <strong>Guardar preferencias</strong>. Si no marcas ninguno, no te llegará nada.</p>
+</x-guia-paso>
+
+<x-guia-paso numero="6" titulo="Haz la prueba" img="n08-probar-movil.png" movil alt="Botón Probar en 1 minuto y lista de dispositivos activados">
+    <p>Toca <strong>Probar en 1 minuto</strong> y bloquea el móvil o cambia de app. En menos de un minuto te llega un aviso de prueba.</p>
+    <p>Al tocar un aviso se abre la app en lo que te explica. Si la sesión se ha cerrado, primero tendrás que entrar.</p>
+    <p>En <strong>Dispositivos activados</strong> ves dónde los recibes. Con <strong>Quitar</strong> dejas de recibirlos en ese dispositivo.</p>
+</x-guia-paso>
+
+<div class="guia-caja guia-alerta">
+    <p class="guia-caja-titulo">Se ven con el móvil bloqueado</p>
+    <p class="mb-0">El texto del aviso puede salir en la pantalla de bloqueo y te sigue llegando aunque cierres la sesión. Actívalo solo en <strong>tu</strong> móvil, no en uno compartido.</p>
+</div>
+
 <h2 class="guia-part">Los mensajes generales</h2>
 
-<x-guia-paso numero="5" titulo="Léelo y toca «Marcar como leído»" img="n05-mensaje-general.png" alt="Mensaje general en una ventana con el botón Marcar como leído">
+<x-guia-paso numero="7" titulo="Léelo y toca «Marcar como leído»" img="n05-mensaje-general.png" alt="Mensaje general en una ventana con el botón Marcar como leído">
     <p>Cuando la administración publica un aviso para toda la plantilla, te sale <strong>en una ventana encima de cualquier pantalla</strong> y no puedes hacer nada más hasta que lo marcas como leído. También le sale a quien lo ha escrito.</p>
     <p>Si lo modifican antes de que lo leas, verás directamente el texto nuevo.</p>
     <p>Toca <strong>Marcar como leído</strong> y ya no te volverá a salir. Si tienes más de uno sin leer, salen de uno en uno (abajo te dice cuántos tienes): al tocar <strong>Marcar como leído</strong> sale el siguiente. La administración ve quién lo ha leído y cuándo, y te lo puede volver a mostrar (te volverá a salir hasta que toques otra vez <strong>Marcar como leído</strong>).</p>

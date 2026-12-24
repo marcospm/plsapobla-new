@@ -1,0 +1,5 @@
+# OpenSSL pide un archivo de configuración para crear claves y en algunos servidores no hay ninguno. Con este basta
+# (App\Support\CifradoPush).
+[req]
+distinguished_name = nombre
+[nombre]
