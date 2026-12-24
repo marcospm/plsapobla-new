@@ -166,7 +166,7 @@ class TurnoExtraController extends Controller
             'puedeRepartir' => $puedeRepartir,
             'porRepartir' => $puedeRepartir ? count($gestionAbiertos['terminados']) : 0, 'gestionAbiertos' => $gestionAbiertos,
             'municipiosPorRepartir' => $puedeRepartir ? $gestionAbiertos['municipiosTerminados'] : [], 'plazoTexto' => self::plazoTexto(...),
-            'mis' => strtolower((string) $u->username) === 'admin' ? null : $this->reparto->misTurnos($u),
+            'mis' => strtolower((string) $u->username) === 'admin' ? null : $this->misTurnos($u),
             'misProximos' => $vigentes->where('yoAsignado', true)->values(),
             'abiertosOtros' => $vigentes->filter(fn ($it) => $it['origen'] !== 'local' && $it['estado'] === 'abierto' && ! $it['yoAsignado'] && TurnoExtraService::plazoAbierto($it['limite']))
                 ->map(fn ($it) => $it + ['bloqueo' => $this->bloqueo($it, $u)])->values(),
@@ -358,14 +358,28 @@ class TurnoExtraController extends Controller
         return $r['errores'] ? $volver->withErrors(['mis' => "No te has podido apuntar a:\n".implode("\n", $r['errores'])]) : $volver;
     }
 
-    /** El agente guarda el orden de preferencia de sus turnos. */
+    /** @return array<string, mixed> RepartoExtraService::misTurnos() con lo que quiere de cada mes y lo que le falta ordenar */
+    private function misTurnos(Policia $u): array
+    {
+        $mis = $this->reparto->misTurnos($u);
+
+        return $mis + ['cuantos' => $this->reparto->cuantosQuiere($u, $mis['lista']), 'sinOrdenar' => RepartoExtraService::sinOrdenar($mis['lista'])];
+    }
+
+    /** El agente guarda el orden de preferencia de sus turnos y con cuántos de cada mes se conforma. */
     public function guardarOrden(Request $request)
     {
         $volver = redirect()->to(route('turnos-extra.index').'#mi-orden');
         try {
-            $this->reparto->guardarOrden($request->user(), (array) $request->input('orden', []));
+            $cambios = $this->reparto->guardarCuantosQuiere($request->user(), (array) $request->input('quiere', []));
+            $this->reparto->guardarOrden($request->user(), (array) $request->input('orden', []), $request->boolean('tal_cual'));
         } catch (ErrorNegocio $e) {
             return $volver->withErrors(['mis' => $e->getMessage()]);
+        }
+
+        if ($cambios) {
+            return $volver->with('status', collect($cambios)->map(fn (?int $n, string $ym) => ucfirst(RepartoExtraService::nombreMes($ym)).': '
+                .($n === null ? 'quieres todos los turnos que te toquen.' : 'te conformas con '.($n === 1 ? '1 turno' : "{$n} turnos").'. Cuando los tengas, no te tocarán más.'))->implode(' '));
         }
 
         // Con «Subir» / «Bajar» se guarda al momento: la página resalta el turno movido.

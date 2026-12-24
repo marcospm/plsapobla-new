@@ -8,7 +8,7 @@
     <p class="guia-caja-titulo">Qué conseguirás con esta guía</p>
     <ul class="mb-0">
         <li>Apuntarte a un <strong>turno extra</strong> (un turno suelto, fuera de tu cuadrante).</li>
-        <li>Si te apuntas a varios turnos del mismo mes (por ejemplo, de enero), indicar <strong>cuál prefieres</strong>.</li>
+        <li>Si te apuntas a varios turnos del mismo mes (por ejemplo, de enero), indicar <strong>cuál prefieres</strong> y <strong>con cuántos te conformas</strong>.</li>
         <li>Saber cómo y cuándo se reparten.</li>
     </ul>
 </div>
@@ -23,7 +23,7 @@
     <p class="guia-caja-titulo">Cómo funciona, en tres ideas</p>
     <ol class="mb-0">
         <li><strong>Te apuntas</strong> a los turnos que quieres hacer, mientras el plazo está abierto.</li>
-        <li><strong>Los ordenas</strong>: el número 1 es el que más te interesa.</li>
+        <li><strong>Los ordenas</strong>: el número 1 es el que más te interesa. Si no los quieres todos, dices con cuántos te conformas.</li>
         <li>Cuando acaba el plazo, <strong>se reparten</strong> y recibes un aviso con los que te han tocado.</li>
     </ol>
     <p class="mb-0"><strong>Importante:</strong> apuntarte a un solo turno o a todos los del mes no es lo mismo. Si solo eliges un turno y lo quiere alguien con más prioridad, te puedes quedar sin nada. Lo explicamos en <a href="#suelto-o-todo-el-mes">¿Un turno suelto o todos los del mes?</a></p>
@@ -61,6 +61,7 @@
 <div class="guia-caja guia-nota">
     <p class="guia-caja-titulo">¿Por qué un turno dice «No puedes»?</p>
     <p>La app comprueba tu cuadrante. Si ese día ya trabajas, o si hacer el turno supondría demasiadas horas seguidas, no te deja apuntarte y te explica el motivo.</p>
+    <p>Lo que sí puedes es apuntarte a <strong>dos turnos que no podrías hacer juntos</strong> (por ejemplo, la Tarde del 11 y el Día del 12). Pon delante el que prefieras en el paso 6: cuando te asignen uno, el otro deja de poder tocarte.</p>
     <figure class="guia-captura guia-captura-movil"><img src="{{ \App\Support\Recurso::url('images/guias/e03c-no-puedes.png') }}" alt="Turno al que no te puedes apuntar, con el motivo" loading="lazy"></figure>
 </div>
 
@@ -80,6 +81,12 @@
     <p>Los turnos nuevos salen con la etiqueta <strong>Sin ordenar</strong>.</p>
 </x-guia-paso>
 
+<div class="guia-caja guia-nota">
+    <p class="guia-caja-titulo">El aviso de turnos sin ordenar</p>
+    <p>Si te queda alguno por ordenar, arriba de la pantalla sale un aviso que dice cuántos son, aunque ya hayas ordenado los demás. Toca <strong>Ordenar mis turnos</strong> para ir a la lista. También sale en <strong>Inicio</strong>.</p>
+    <figure class="guia-captura guia-captura-movil"><img src="{{ \App\Support\Recurso::url('images/guias/e05b-aviso.png') }}" alt="Aviso de turnos sin ordenar con el botón Ordenar mis turnos" loading="lazy"></figure>
+</div>
+
 <x-guia-paso numero="6" titulo="Sube el que más te interesa" img="e06-movido.png" movil alt="Lista ordenada con números 1, 2 y 3">
     <p>Toca <strong>▲ Subir</strong> para subir un turno y <strong>▼ Bajar</strong> para bajarlo.</p>
     <p><strong>El número 1 (el de arriba) es el que más te interesa.</strong></p>
@@ -87,7 +94,14 @@
     <p>Si el orden que sale ya te va bien, toca <strong>Sí, guardar este orden</strong>.</p>
 </x-guia-paso>
 
-<x-guia-paso numero="7" titulo="Si ya no quieres un turno, toca «Quitarme»" img="e07-quitar.png" alt="Enlace Quitarme de un turno">
+<x-guia-paso numero="7" titulo="Di con cuántos turnos te conformas" img="e09-cuantos.png" movil alt="Pregunta Con cuántos turnos del mes te conformas, con 2 turnos elegidos">
+    <p>Debajo de los turnos de cada mes está la pregunta <strong>¿Con cuántos turnos de… te conformas?</strong></p>
+    <p>Por ejemplo: te apuntas a 7 turnos de enero para tener más posibilidades, pero con <strong>2</strong> ya te basta. Elige <strong>2 turnos</strong> y, cuando los tengas, <strong>no te tocarán más</strong> ese mes.</p>
+    <p>Si los quieres todos, deja <strong>Todos los que me toquen</strong>. <strong>Se guarda solo</strong> y lo puedes cambiar mientras sigas apuntado a algún turno de ese mes que esté por repartir.</p>
+    <p>Cuentan todos los turnos extra de Sa Pobla que tengas asignados ese mes. Es un máximo, no una garantía: te pueden tocar menos.</p>
+</x-guia-paso>
+
+<x-guia-paso numero="8" titulo="Si ya no quieres un turno, toca «Quitarme»" img="e07-quitar.png" alt="Enlace Quitarme de un turno">
     <p>Mientras el plazo esté abierto, te puedes quitar de un turno tocando <strong>Quitarme</strong>. La app te pedirá que lo confirmes.</p>
 </x-guia-paso>
 
@@ -99,10 +113,10 @@
     <ol>
         <li>Los agentes se ponen en <strong>orden de prioridad</strong>: primero quien tiene <strong>menos horas extra</strong> este año; si empatan, quien tiene <strong>más antigüedad</strong>.</li>
         <li><strong>Primera vuelta:</strong> siguiendo ese orden, cada agente recibe <strong>un solo turno</strong>: el de más arriba de su lista que todavía tenga plaza y que pueda hacer (sin pasarse de horas ni de descanso).</li>
-        <li><strong>Segunda vuelta:</strong> cuando todos los que podían recibir un turno ya tienen uno, se vuelve a empezar y cada uno recibe su segundo turno. Y así hasta que no quedan plazas.</li>
+        <li><strong>Segunda vuelta:</strong> cuando todos los que podían recibir un turno ya tienen uno, se vuelve a empezar y cada uno recibe su segundo turno. Y así hasta que no quedan plazas. Quien ya tiene los turnos con los que se conforma (paso 7) deja de recibir.</li>
     </ol>
     <p><strong>Nadie recibe un segundo turno mientras otro que puede hacer alguno todavía no ha recibido ninguno.</strong></p>
-    <p>Normalmente recibes tu preferido. Si el servicio lo necesita, el administrador te puede asignar otro <strong>de los que tú has elegido</strong>, nunca uno al que no te hayas apuntado.</p>
+    <p>Normalmente recibes tu preferido. Si el servicio lo necesita, el administrador te puede asignar otro <strong>de los que tú has elegido</strong>, nunca uno al que no te hayas apuntado. Si un turno se queda sin nadie, también te lo puede asignar aunque ya tengas los que querías; tiene que explicar el motivo.</p>
     <p class="mb-0">Los turnos que dejes <strong>sin ordenar</strong> van al final de tu lista, por fecha.</p>
 </div>
 
@@ -113,7 +127,7 @@
         <tr><td>Varios o todos («Apuntarme a todos»)</td><td>Si tu preferido ya se lo ha llevado alguien con más prioridad, <strong>recibes el siguiente de tu lista</strong> que quede libre. Tienes muchas más posibilidades de hacer algún turno.</td></tr>
         <tr><td>Y si los ordenas</td><td>Decides <strong>cuál te dan primero</strong>. Si no los ordenas, el primero es el de fecha más próxima, aunque no sea el que más te interesa.</td></tr>
     </table>
-    <p>Apuntarte a todos <strong>no significa que te los den todos</strong>: en cada vuelta solo recibes uno, y los otros agentes también tienen su vez. Apúntate solo a los turnos que de verdad estás dispuesto a hacer, porque te pueden asignar cualquiera de ellos.</p>
+    <p>Apuntarte a todos <strong>no significa que te los den todos</strong>: en cada vuelta solo recibes uno, y los otros agentes también tienen su vez. Apúntate solo a los turnos que de verdad estás dispuesto a hacer, porque te pueden asignar cualquiera de ellos. Si no quieres hacer tantos, di con cuántos te conformas (paso 7).</p>
 </div>
 
 <div class="guia-caja guia-info">
@@ -127,7 +141,7 @@
     <p class="mb-0">Por eso, si quieres hacer horas extra un mes, te conviene apuntarte a todos los turnos que podrías hacer y <strong>ordenarlos</strong> en el paso 6.</p>
 </div>
 
-<x-guia-paso numero="8" titulo="Consulta tu posición" img="e08-prioridad.png" movil alt="Pantalla Prioridad horas extra con tu posición">
+<x-guia-paso numero="9" titulo="Consulta tu posición" img="e08-prioridad.png" movil alt="Pantalla Prioridad horas extra con tu posición">
     <p>En <strong>Inicio → Prioridad horas extra</strong> verás tu <strong>posición</strong> y las horas que llevas este año.</p>
     <p>Cada <strong>1 de enero</strong> todos vuelven a empezar de cero.</p>
 </x-guia-paso>
@@ -145,6 +159,7 @@
     <tr><td>Apuntarme</td><td>Dices que quieres hacer el turno. Todavía no está asignado.</td></tr>
     <tr><td>✓ Estás apuntado</td><td>Ya estás en la lista de ese turno.</td></tr>
     <tr><td>Sin ordenar</td><td>Todavía no has dicho qué preferencia tiene. Ordénalo en el paso 6.</td></tr>
+    <tr><td>¿Con cuántos te conformas?</td><td>Los turnos que quieres ese mes como máximo. Cuando los tienes, no te tocan más.</td></tr>
     <tr><td>Pendiente de reparto</td><td>El plazo ha acabado y se está repartiendo.</td></tr>
     <tr><td>Quitarme</td><td>Te quitas de ese turno.</td></tr>
 </table>
@@ -155,7 +170,7 @@
     <ol>
         <li><strong>Publicar turnos:</strong> elige el mes, marca los turnos (o <strong>Seleccionar todos los de…</strong> para marcar todo el mes) y toca <strong>Continuar</strong>. Elige el plazo (<strong>3 días</strong>, <strong>1 semana</strong>, <strong>10 días</strong> o los días que quieras en <strong>O escribe los días</strong>): la fecha de <strong>Apuntarse hasta</strong> se rellena sola y también la puedes cambiar a mano. Comprueba el resumen y publica. La plantilla recibe un solo aviso.</li>
         <li><strong>Turnos abiertos:</strong> ves quién se ha apuntado. Con <strong>Cambiar plazo</strong> pones otro plazo: elige los días, contados <strong>antes del turno</strong> o <strong>desde hoy</strong>, y la fecha se rellena sola. Con <strong>Cerrar ya</strong> lo acabas en ese momento, para repartir antes. Si a un turno abierto le faltan <strong>10 días o menos</strong> y todavía no está asignado, sale resaltado el aviso <strong>Ojo: se acercan y siguen sin asignar</strong>, con los días que faltan; en <strong>Inicio</strong> también sale, dentro del recuadro de los turnos convocados sin asignar. Los días se pueden cambiar en esta misma pantalla, en <strong>Avisar de los turnos sin asignar desde estos días antes</strong>. Para hacerlo con más de un turno, márcalos (o <strong>Seleccionar todos los de…</strong>) y usa los mismos botones en la barra de abajo.</li>
-        <li><strong>Repartir:</strong> están los agentes por orden, uno por línea. Al que le toca sale abierto con sus turnos por preferencia: toca <strong>Asignar</strong> en el que le quieres dar y la lista se vuelve a ordenar sola. Para ver los turnos de otro agente, toca su línea. Si te equivocas, toca <strong>Deshacer</strong>. También salen los turnos de otros municipios con el plazo acabado.</li>
+        <li><strong>Repartir:</strong> están los agentes por orden, uno por línea. Al que le toca sale abierto con sus turnos por preferencia: toca <strong>Asignar</strong> en el que le quieres dar y la lista se vuelve a ordenar sola. Para ver los turnos de otro agente, toca su línea. Quien ya tiene los turnos con los que se conforma pasa a <strong>Ya tienen los turnos que querían</strong> y no le toca más. Si te equivocas, toca <strong>Deshacer</strong>. También salen los turnos de otros municipios con el plazo acabado.</li>
     </ol>
     <ul class="mb-0">
         <li>Mientras el plazo está abierto, puedes <strong>apuntar a un agente en su nombre</strong>: en <strong>Turnos abiertos</strong>, toca <strong>Apuntar agente</strong> (o <strong>Ver ficha</strong> para ver todo el turno), elige el agente y toca <strong>Apuntar</strong>. Se comprueban las mismas reglas que si se apuntara él y le llega un aviso. Él se puede quitar.</li>

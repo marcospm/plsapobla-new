@@ -3640,6 +3640,10 @@ tr.extra-prioridad-primero > td {
 .te-sencillo .btn-grande { min-height: 3rem; padding: 0.6rem 1.4rem; font-size: 1.05rem; font-weight: 700; }
 .te-que-hacer { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 1.25rem; padding: 1rem 1.15rem; border: 2px solid #93c5fd; border-radius: 12px; background: #eff6ff; color: #1e3a8a; }
 .te-que-hacer p { margin: 0; font-size: 1.15rem; }
+.te-que-hacer.te-falta-ordenar { border-color: #fcd34d; background: #fffbeb; color: #78350f; }
+.te-cuantos { margin: 0.25rem 0 1rem; padding: 0.85rem 1rem; border: 1px solid #93c5fd; border-radius: 12px; background: #eff6ff; }
+.te-cuantos select { max-width: 20rem; margin: 0.4rem 0; }
+.te-cuantos .form-help { margin: 0; }
 .te-explica { margin: 0 0 1rem; color: #374151; }
 .te-mes-cab { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; margin: 1.25rem 0 0.6rem; }
 .te-mes-cab h3 { margin: 0; font-size: 1.15rem; }

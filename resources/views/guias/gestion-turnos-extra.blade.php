@@ -135,6 +135,7 @@
         <li><strong>Por meses:</strong> se reparten juntos todos los turnos del mes que tienen el plazo acabado.</li>
         <li><strong>Por vueltas:</strong> nadie recibe un segundo turno ese mes mientras otro que puede hacer alguno todavía no ha recibido ninguno.</li>
         <li><strong>Por prioridad:</strong> dentro de cada vuelta va primero quien tiene <strong>menos horas</strong> ese año (turnos extra, otros municipios, prolongaciones y horas especiales). Si empatan, quien tiene más antigüedad; después, el número de agente más bajo; y después, quien no está en prácticas.</li>
+        <li><strong>Hasta los que quiere cada uno:</strong> un agente puede decir con cuántos turnos del mes se conforma. En su línea sale, por ejemplo, <strong>1 asignado de 2 que quiere</strong>. Cuando los tiene, deja de tocarle y pasa a <strong>Ya tienen los turnos que querían</strong>.</li>
     </ol>
     <p class="mb-0">No tienes que calcular nada: quien sale arriba del todo con <strong>Le toca ahora</strong> es a quien le toca.</p>
 </div>
@@ -166,12 +167,13 @@
 </x-guia-paso>
 
 <x-guia-paso numero="11" titulo="Si lo tienes que hacer fuera de orden, explica por qué" img="t11-fuera-orden.png" ancha alt="Asignar fuera de orden con el turno y el motivo">
-    <p>Abre la línea del agente, toca <strong>Asignar fuera de orden</strong>, elige el turno y escribe el <strong>motivo</strong> (10 caracteres como mínimo).</p>
+    <p>Abre la línea del agente, toca <strong>Asignar fuera de orden</strong>, elige el turno y escribe el <strong>motivo</strong> (10 caracteres como mínimo). También sirve para dar otro turno a quien ya tiene los que quería.</p>
     <p>Úsalo solo cuando haga falta: quedan registrados el motivo, quién lo ha hecho y a quién le tocaba, en el turno y en la auditoría.</p>
 </x-guia-paso>
 
 <x-guia-paso numero="12" titulo="Si un turno se queda sin nadie, vuelve a abrirlo" img="t12-reabrir.png" ancha alt="Aviso de plazas libres con un plazo nuevo y el botón Avisar de nuevo a la plantilla">
     <p>En el reparto salen en <strong>Turnos que nadie puede hacer</strong>. Toca <strong>Volver a abrir</strong>: en la ficha, pon un plazo nuevo y toca <strong>Avisar de nuevo a la plantilla</strong>. Todos vuelven a recibir el aviso para apuntarse.</p>
+    <p>Si solo lo pueden hacer agentes que ya tienen los que querían, sale aparte, en <strong>Turnos que solo pueden hacer agentes que ya tienen los que querían</strong>. Decides tú: vuelve a abrirlo o dáselo a uno de ellos fuera de orden (paso 11).</p>
     <p>Si no hay tiempo, usa <strong>Asignar por urgencia</strong> (paso siguiente).</p>
 </x-guia-paso>
 

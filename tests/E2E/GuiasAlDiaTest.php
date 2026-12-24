@@ -62,7 +62,7 @@ class GuiasAlDiaTest extends E2ETestCase
         ],
         'turnos-extra' => [
             '/inicio' => ['Refuerzos y horas', 'Turnos extra'],
-            '/turnos-extra' => ['Turnos extra'],
+            '/turnos-extra' => ['Turnos extra', 'Tu orden de preferencia', 'Sin ordenar', 'turnos sin ordenar', 'Ordenar mis turnos', '▲ Subir', '▼ Bajar', 'Sí, guardar este orden', 'Quitarme', '¿Con cuántos turnos de', 'te conformas?', 'Todos los que me toquen', 'Se guarda solo'],
             '/hojas-horas-extra' => ['Mis hojas de horas extra'],
         ],
         'prioridad' => [
@@ -201,6 +201,16 @@ class GuiasAlDiaTest extends E2ETestCase
     public function test_los_botones_que_cita_la_guia_siguen_en_la_app(string $guia): void
     {
         $this->assertArrayHasKey($guia, self::PANTALLAS, "La guía «{$guia}» no dice qué pantallas explica: añádelas a GuiasAlDiaTest::PANTALLAS");
+        if ($guia === 'turnos-extra') {
+            // Apuntado a dos turnos del mismo mes y sin ordenar, para que salga la segunda parte de la guía.
+            $desde = date('Y-m-01', strtotime(date('Y-m-01').' +1 month'));
+            foreach ([1, 2] as $_) {
+                $f = $this->diaLibreHolgado(self::AGENTE, $desde);
+                $desde = date('Y-m-d', strtotime("{$f} +4 days"));
+                $this->ok(1, '/turnos-extra', ['modalidad' => 'turno12', 'fecha' => $f, 'turno' => 'noche', 'plazas' => 1, 'motivo' => 'Refuerzo', 'inscripcion_hasta' => $f.'T12:00']);
+                $this->ok(self::AGENTE, '/turnos-extra/apuntarme', ['turnos' => [$this->ultimo('app_vacantes')->id]]);
+            }
+        }
         foreach (self::PANTALLAS[$guia] as $url => $textos) {
             $html = html_entity_decode(strip_tags($this->puedeVer(self::AGENTE, $url)->getContent()));
             foreach ($textos as $texto) {

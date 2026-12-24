@@ -114,6 +114,15 @@ class GuiaGestionTurnosExtraTest extends E2ETestCase
         $sig = app(RepartoExtraService::class)->estado($mes)['siguiente'];
         $this->como(self::RESPONSABLE)->followingRedirects()->post('/turnos-extra/reparto', ['mes' => $mes, 'vacante_id' => $sig['g']['rep'], 'policia_id' => $sig['policia']->id])->assertSee('Deshacer');
         $this->sigueEnLaApp("/turnos-extra/local-{$sig['g']['rep']}", ['Desasignar']);
+
+        // Quien ya tiene los que quería sale aparte.
+        $pid = (int) $sig['policia']->id;
+        $f = $this->diaLibreHolgado($pid, date('Y-m-d', strtotime($sig['g']['fecha'].' +3 days')));
+        DB::table('app_vacantes')->insert(['fecha' => $f, 'turno' => 'dia', 'creado_por_id' => 1, 'creado_en' => now(), 'inscripcion_hasta' => gmdate('Y-m-d H:i:s', time() - 3600),
+            'inscripciones' => json_encode([['policiaId' => $pid, 'estado' => 'inscrito', 'inscritoEn' => date(DATE_ATOM)]])]);
+        DB::table('app_vacantes')->insert(['fecha' => $f, 'turno' => 'noche', 'policia_asignado_id' => $pid, 'creado_por_id' => 1, 'creado_en' => now()]);
+        DB::table(RepartoExtraService::MAXIMOS)->insert(['policia_id' => $pid, 'mes' => substr($f, 0, 7), 'maximo' => 1]);
+        $this->sigueEnLaApp('/turnos-extra/reparto?mes='.substr($f, 0, 7), ['que quiere', 'Ya tienen los turnos que querían', 'Turnos que solo pueden hacer agentes que ya tienen los que querían']);
     }
 
     public function test_05_los_avisos_que_promete_son_los_que_se_envian(): void

@@ -339,6 +339,29 @@ class CapturasGuiasTest extends E2ETestCase
         $this->assertTrue(true);
     }
 
+    /** Guía «Cómo apuntarse a un turno extra»: ordenar los turnos de un mes y decir con cuántos se conforma. */
+    public function test_orden_de_turnos_extra(): void
+    {
+        $desde = date('Y-m-01', strtotime(date('Y-m-01').' +2 months'));
+        $ids = [];
+        for ($i = 0; $i < 4; $i++) {
+            $f = $this->diaLibreHolgado(self::AGENTE, $desde);
+            $desde = date('Y-m-d', strtotime("{$f} +4 days"));
+            $this->ok(1, '/turnos-extra', ['modalidad' => 'turno12', 'fecha' => $f, 'turno' => $i % 2 ? 'noche' : 'dia', 'plazas' => 1, 'motivo' => 'Refuerzo', 'inscripcion_hasta' => $this->dia(7).'T15:00']);
+            $ids[] = $this->ultimo('app_vacantes')->id;
+        }
+        $this->ok(self::AGENTE, '/turnos-extra/apuntarme', ['turnos' => array_slice($ids, 0, 3)]);
+        // El bloque se recorta fuera de su pantalla: se lleva consigo la clase que le da el estilo.
+        $estilo = fn (string $bloque) => 'document.querySelector("'.$bloque.'").classList.add("te-sencillo");';
+        $this->volcar('extra-orden', '/turnos-extra');
+        $this->foto('e05-orden', '.js-orden-item:last-child .js-subir', '#mi-orden', antes: $estilo('#mi-orden'), alto: 2800);
+        $this->foto('e05b-aviso', '.te-falta-ordenar a', '.te-falta-ordenar', antes: $estilo('.te-falta-ordenar'));
+        $this->ok(self::AGENTE, '/turnos-extra/mi-orden', ['quiere' => [substr($f, 0, 7) => '2']]);
+        $this->volcar('extra-cuantos', '/turnos-extra');
+        $this->foto('e09-cuantos', '.te-cuantos select', '.te-cuantos', antes: $estilo('.te-cuantos'));
+        $this->assertTrue(true);
+    }
+
     /** Guía de gestión de turnos extra: capturas de ordenador (anchas), vistas por un responsable del cuadrante que hace turnos. */
     public function test_gestion_de_turnos_extra(): void
     {

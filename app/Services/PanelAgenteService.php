@@ -175,7 +175,7 @@ class PanelAgenteService
             ];
         }
 
-        $sinOrden = collect($mis['lista'])->filter(fn (array $x) => $x['orden'] === null && ! $x['plazoTerminado'])->count();
+        $sinOrden = RepartoExtraService::sinOrdenar($mis['lista']);
         if ($sinOrden) {
             $avisos[] = [
                 'num' => $sinOrden,

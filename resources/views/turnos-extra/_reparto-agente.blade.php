@@ -1,6 +1,7 @@
 {{--
     Un agente del reparto en una línea que se despliega con todos sus turnos. Abierto solo el agente al que le toca, que es
-    el único con botones «Asignar». Parámetros: $a (agente de RepartoExtraService::estado) y $puesto (null = ya no puede ninguno).
+    el único con botones «Asignar». Parámetros: $a (agente de RepartoExtraService::estado) y $puesto (null = ya no puede ninguno
+    o ya tiene los que quería).
 --}}
 @php
     $p = $a['policia'];
@@ -17,8 +18,8 @@
     <summary>
         <span class="tg-agente-puesto">{{ $puesto ?? '–' }}</span>
         <span class="tg-agente-nombre"><strong>Nº {{ $p->numero_interno }}</strong> {{ $p->nombre }} @if ($esSig)<span class="tg-toca">Le toca ahora</span>@endif</span>
-        <span class="tg-agente-dato">{{ $fmt($a['stats']['total']) }} h · {{ $nTurnos ? ($nTurnos === 1 ? '1 asignado' : "{$nTurnos} asignados") : 'sin turnos' }}</span>
-        <span class="tg-agente-prefiere">@if ($primero && ! $esSig){{ $primero['orden'] === null ? 'Sin ordenar' : 'Prefiere' }}: {{ $F::conDia($primero['g']['fecha']) }} <span class="turno-badge {{ $turnoClase($primero['g']['turno']) }}">{{ $CM::labelTurno($primero['g']['turno']) }}</span>@endif</span>
+        <span class="tg-agente-dato">{{ $fmt($a['stats']['total']) }} h · {{ $nTurnos ? ($nTurnos === 1 ? '1 asignado' : "{$nTurnos} asignados") : 'sin turnos' }}{{ $a['quiere'] !== null ? " de {$a['quiere']} que quiere" : '' }}</span>
+        <span class="tg-agente-prefiere">@if ($primero && ! $esSig && ! $a['completo']){{ $primero['orden'] === null ? 'Sin ordenar' : 'Prefiere' }}: {{ $F::conDia($primero['g']['fecha']) }} <span class="turno-badge {{ $turnoClase($primero['g']['turno']) }}">{{ $CM::labelTurno($primero['g']['turno']) }}</span>@endif</span>
     </summary>
     <div class="tg-agente-cuerpo">
         <p class="text-muted te-reparto-sub">Antigüedad {{ $p->fecha_antiguedad ? $F::corta($p->fecha_antiguedad) : '—' }}@if ($p->en_practicas) · prácticas @endif · {{ $fmt($a['stats']['total']) }} h en {{ $estado['anio'] }} · <a href="{{ route('prioridad.show', ['id' => $p->id, 'anio' => $estado['anio']]) }}">Ver sus horas</a></p>
@@ -57,7 +58,7 @@
                     @csrf
                     <input type="hidden" name="mes" value="{{ $mes }}">
                     <input type="hidden" name="policia_id" value="{{ $p->id }}">
-                    <p class="text-muted">Todavía no le toca a Nº {{ $p->numero_interno }}. Puedes darle un turno si explicas por qué: el motivo queda registrado.</p>
+                    <p class="text-muted">{{ $a['completo'] ? "Nº {$p->numero_interno} ya tiene los turnos que quería este mes." : "Todavía no le toca a Nº {$p->numero_interno}." }} Puedes darle un turno si explicas por qué: el motivo queda registrado.</p>
                     <label class="form-label" for="fo-turno-{{ $p->id }}">Turno</label>
                     <select class="form-control" id="fo-turno-{{ $p->id }}" name="vacante_id" required>
                         @foreach ($fuera as $o)<option value="{{ $o['g']['rep'] }}" @selected(old('vacante_id') == $o['g']['rep'])>{{ $etiqueta($o['g']) }}{{ $o['orden'] !== null ? ' · preferencia '.$o['orden'] : '' }}</option>@endforeach
