@@ -3,6 +3,7 @@
 namespace Tests\E2E;
 
 use App\Services\RepartoExtraService;
+use App\Services\TurnoExtraService;
 use App\Support\CuadranteMensual;
 use App\Support\Fechas;
 use Illuminate\Support\Facades\DB;
@@ -90,14 +91,15 @@ class CuantosTurnosExtraQuiereTest extends E2ETestCase
         $this->puedeVer(self::CONFORME, '/turnos-extra')->assertSee('Hay 1 turno extra al que te puedes apuntar.')
             ->assertSee('Tienes 3 turnos sin ordenar.')->assertSee('Ordenar mis turnos');
         $this->puedeVer(self::CONFORME, '/inicio')->assertSee('urnos extra apuntados sin ordenar por preferencia');
-        $this->assertSame(3, $this->numeroPestana());
+        $this->assertSame(4, $this->numeroPestana(), 'Tres sin ordenar y la pregunta sin contestar');
 
         // «Sí, guardar este orden» los numera tal como salen, y el aviso se va.
         $vacios = [$this->rep(0) => '', $this->rep(1) => '', $this->rep(2) => ''];
         $this->ok(self::CONFORME, '/turnos-extra/mi-orden', ['orden' => $vacios, 'tal_cual' => 1]);
         $this->assertSame([1, 2, 3], DB::table(RepartoExtraService::PREFERENCIAS)->where('policia_id', self::CONFORME)->orderBy('fecha')->pluck('orden')->map(fn ($o) => (int) $o)->all());
         $this->puedeVer(self::CONFORME, '/turnos-extra')->assertDontSee('Ordenar mis turnos')->assertDontSee('Sí, guardar este orden');
-        $this->puedeVer(self::CONFORME, '/inicio')->assertDontSee('sin ordenar por preferencia');
+        $this->puedeVer(self::CONFORME, '/inicio')->assertDontSee('sin ordenar por preferencia')->assertSee('en el que falta decir con cuántos turnos extra te conformas');
+        $this->puedeVer(self::CONFORME, '/turnos-extra')->assertSee('Te falta decir con cuántos turnos te conformas')->assertSee('Contestar ↓');
 
         // Se apunta a otro: solo falta ordenar ese.
         $this->ok(self::CONFORME, '/turnos-extra/apuntarme', ['turnos' => [$this->rep(3)]]);
@@ -107,7 +109,10 @@ class CuantosTurnosExtraQuiereTest extends E2ETestCase
     public function test_02_el_agente_dice_con_cuantos_se_conforma_y_lo_puede_cambiar(): void
     {
         $quiere = fn ($n) => ['quiere' => [self::$mes => $n]];
-        $this->puedeVer(self::CONFORME, '/turnos-extra')->assertSee('¿Con cuántos turnos de '.RepartoExtraService::nombreMes(self::$mes).' te conformas?')->assertSee('Todos los que me toquen');
+        $this->puedeVer(self::CONFORME, '/turnos-extra')->assertSee('¿Con cuántos turnos de '.RepartoExtraService::nombreMes(self::$mes).' te conformas?')->assertSee('Todos los que me toquen')
+            ->assertSee('Elige una respuesta')->assertSee('Te falta contestar.');
+        $this->ok(self::CONFORME, '/turnos-extra/mi-orden', $quiere(''));
+        $this->assertNull($this->maximo(self::CONFORME), 'Sin contestar no se guarda nada');
         foreach (['0', '-1', 'dos', '100'] as $malo) {
             $this->rechazado(self::CONFORME, '/turnos-extra/mi-orden', $quiere($malo));
         }
@@ -118,8 +123,10 @@ class CuantosTurnosExtraQuiereTest extends E2ETestCase
         $this->assertSame(2, $this->maximo(self::CONFORME));
         $this->puedeVer(self::CONFORME, '/turnos-extra')->assertSee('<option value="2" selected>2 turnos</option>', false);
 
-        $this->ok(self::CONFORME, '/turnos-extra/mi-orden', $quiere(''));
-        $this->assertNull($this->maximo(self::CONFORME), 'Vacío: todos los que le toquen');
+        $this->ok(self::CONFORME, '/turnos-extra/mi-orden', $quiere('todos'));
+        $this->assertSame(0, $this->maximo(self::CONFORME), 'Todos los que le toquen, elegido por él');
+        $this->puedeVer(self::CONFORME, '/turnos-extra')->assertSee('<option value="todos" selected>', false)->assertDontSee('Te falta contestar.')->assertDontSee('Elige una respuesta');
+        $this->puedeVer(self::CONFORME, '/inicio')->assertDontSee('falta decir con cuántos');
         $this->ok(self::CONFORME, '/turnos-extra/mi-orden', $quiere('1'));
 
         // Ordenar sin decir nada de esto no lo cambia, y un mes que no es de su lista no se guarda.
@@ -147,7 +154,7 @@ class CuantosTurnosExtraQuiereTest extends E2ETestCase
         // Al que todavía no le toca, el aviso le sale en «Asignar fuera de orden» (la guía de gestión cita estos textos).
         $this->ok(self::TODOS, '/turnos-extra/mi-orden', ['orden' => array_combine(array_map($this->rep(...), [0, 1, 2, 3]), ['1', '2', '3', '4']), 'quiere' => [self::$mes => '1']]);
         $this->puedeVer(1, $url)->assertSee('Ojo: si le das este')->assertSee('ojo: perdería el '.Fechas::corta(self::$fechas[0]).', que prefiere');
-        $this->ok(self::TODOS, '/turnos-extra/mi-orden', ['quiere' => [self::$mes => '']]);
+        $this->ok(self::TODOS, '/turnos-extra/mi-orden', ['quiere' => [self::$mes => 'todos']]);
 
         // Un turno a cada uno; a partir de ahí, solo le toca a quien no ha puesto límite.
         $dados = [];
@@ -169,6 +176,16 @@ class CuantosTurnosExtraQuiereTest extends E2ETestCase
         $this->ok(self::CONFORME, '/turnos-extra/mi-orden', ['quiere' => [self::$mes => '2']]);
         $this->assertFalse($this->agente(self::CONFORME)['completo']);
         $this->ok(self::CONFORME, '/turnos-extra/mi-orden', ['quiere' => [self::$mes => '1']]);
+        $this->assertTrue($this->agente(self::CONFORME)['completo'], 'Al cambiar el número siguen contando los que le han tocado');
+
+        // Un turno que ya tenía antes de elegir el número no resta, pero se sigue viendo.
+        $suyo = DB::table('app_vacantes')->where('policia_asignado_id', self::CONFORME);
+        $asignado = $suyo->value('asignado_en');
+        $suyo->update(['asignado_en' => now()->subDay()]);
+        $this->assertFalse($this->agente(self::CONFORME)['completo']);
+        $this->puedeVer(1, $url)->assertSee('sin turnos de 1 que quiere (y 1 de antes)')->assertDontSee('Ya tienen los turnos que querían (');
+        $this->puedeVer(self::CONFORME, '/turnos-extra')->assertSee('No cuenta el turno que ya tenías asignado')->assertDontSee('Ya tienes los que querías');
+        $suyo->update(['asignado_en' => $asignado]);
     }
 
     public function test_04_solo_se_le_puede_dar_otro_fuera_de_orden_y_al_deshacer_vuelve_a_la_lista(): void
@@ -179,7 +196,10 @@ class CuantosTurnosExtraQuiereTest extends E2ETestCase
         $this->assertStringContainsString('ya tiene los turnos que quería', $this->rechazado(1, '/turnos-extra/reparto', $datos));
 
         // El otro se conforma también: los que quedan no se asignan solos y salen aparte.
+        DB::table('app_vacantes')->where('policia_asignado_id', self::TODOS)->update(['asignado_en' => now()->subMinutes(30)]);
         $this->ok(self::TODOS, '/turnos-extra/mi-orden', ['quiere' => [self::$mes => '1']]);
+        $this->assertSame(self::TODOS, (int) $this->estado()['siguiente']['policia']->id, 'El que ya tenía al elegir el número no cuenta');
+        DB::table(RepartoExtraService::MAXIMOS)->where('policia_id', self::TODOS)->update(['actualizado_en' => now()->subHour()]);
         $this->assertNull($this->estado()['siguiente']);
         $this->puedeVer(1, '/turnos-extra/reparto?mes='.self::$mes)->assertSee('Reparto terminado')
             ->assertSee('Turnos que solo pueden hacer agentes que ya tienen los que querían')->assertDontSee('Turnos que nadie puede hacer');
@@ -194,6 +214,41 @@ class CuantosTurnosExtraQuiereTest extends E2ETestCase
         }
         $this->assertFalse($this->agente(self::CONFORME)['completo']);
         $this->assertSame(self::CONFORME, (int) $this->estado()['siguiente']['policia']->id);
+    }
+
+    public function test_04b_en_la_siguiente_ronda_se_vuelve_a_empezar(): void
+    {
+        $mes = substr($f = $this->diaLibreHolgado(self::CONFORME, date('Y-m-01', strtotime(self::$mes.'-01 +1 month'))), 0, 7);
+        $reps = [];
+        for ($i = 0; $i < 4; $i++) {
+            $this->assertSame($mes, substr($f, 0, 7));
+            $this->ok(1, '/turnos-extra', ['modalidad' => 'turno12', 'fecha' => $f, 'turno' => 'dia', 'plazas' => 1, 'motivo' => 'Refuerzo', 'inscripcion_hasta' => $this->plazo()]);
+            $reps[] = (int) $this->ultimo('app_vacantes')->id;
+            $f = $i === 3 ? $f : $this->diaLibreHolgado(self::CONFORME, date('Y-m-d', strtotime("{$f} +4 days")));
+        }
+        $completo = function () use ($mes): bool {
+            $this->app->forgetScopedInstances();
+            $svc = app(RepartoExtraService::class);
+
+            return $svc->preferenciasEn($svc->abiertas($mes)->first(fn ($g) => app(TurnoExtraService::class)->estaInscrito($g, self::CONFORME)))[self::CONFORME]['completo'];
+        };
+        $asignar = fn (int $rep, int $minutos) => DB::table('app_vacantes')->where('id', $rep)->update(['policia_asignado_id' => self::CONFORME, 'asignado_en' => now()->subMinutes($minutos)]);
+        $this->ok(self::CONFORME, '/turnos-extra/apuntarme', ['turnos' => [$reps[0], $reps[1]]]);
+        $this->ok(self::CONFORME, '/turnos-extra/mi-orden', ['quiere' => [$mes => '2']]);
+        DB::table(RepartoExtraService::MAXIMOS)->where('mes', $mes)->update(['actualizado_en' => now()->subHour()]);
+
+        // Le ha tocado uno de los dos que quiere y le queda otro en la lista: apuntarse a más es la misma ronda.
+        $asignar($reps[0], 30);
+        $this->ok(self::CONFORME, '/turnos-extra/apuntarme', ['turnos' => [$reps[2]]]);
+        $asignar($reps[1], 20);
+        $this->assertTrue($completo());
+        $this->puedeVer(self::CONFORME, '/turnos-extra')->assertSee('Si te apuntas a otro turno, se vuelve a contar desde cero.');
+
+        // Ya tiene los dos: al apuntarse a otro empieza otra ronda, con el mismo número.
+        $html = (string) $this->como(self::CONFORME)->followingRedirects()->post('/turnos-extra/apuntarme', ['turnos' => [$reps[3]]])->assertOk()->getContent();
+        $this->assertStringContainsString('Tienes puesto que te conformas con 2 turnos en '.RepartoExtraService::nombreMes($mes).'. Quizá te interesa cambiarlo.', $html);
+        $this->assertFalse($completo());
+        $this->assertSame(2, (int) DB::table(RepartoExtraService::MAXIMOS)->where('mes', $mes)->value('maximo'));
     }
 
     /** Tarde de un día y Día del siguiente: se puede apuntar a los dos y preferir uno, pero nunca le dan los dos. */

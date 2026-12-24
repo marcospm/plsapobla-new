@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Http\Controllers\NotificacionController;
 use DateTimeImmutable;
 use DateTimeInterface;
 use Illuminate\Support\Str;
@@ -382,8 +383,8 @@ class Reglas
             'appEnabled' => ($p['appEnabled'] ?? true) !== false,
             'appByKey' => (array) ($p['appByKey'] ?? []),
             'telegramByKey' => (array) ($p['telegramByKey'] ?? []),
-            // Al móvil, nada hasta que el agente lo marca.
-            'movilByKey' => (array) ($p['movilByKey'] ?? []),
+            // Al móvil, todos los tipos mientras no los desmarque (y solo si ha activado algún dispositivo).
+            'movilByKey' => (array) ($p['movilByKey'] ?? []) + array_fill_keys(array_keys(NotificacionController::CLAVES), true),
         ];
     }
 

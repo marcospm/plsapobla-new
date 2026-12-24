@@ -7,7 +7,7 @@
 @section('content')
 <div class="container">
     <h1>Hoja de horas extra</h1>
-    <p class="text-muted">{{ $a['municipio'] }} · {{ \App\Support\Fechas::conDia($a['fecha']) }} · {{ $a['hora_inicio'] ? $a['hora_inicio'].'–'.$a['hora_fin'] : \App\Support\CuadranteMensual::labelTurno($a['turno']) }}
+    <p class="text-muted">{{ $a['municipio'] }} · {{ \App\Support\Fechas::conDia($a['fecha']) }} · {{ $H::textoTurno($a) }}
         @if ($h) · @include('hojas-horas-extra._estado', ['estado' => $h->estado])@endif</p>
     <div class="card"><div class="card-body">
         <form method="POST" action="{{ route('hojas.guardar', [$a['origen'], $a['referencia_id']]) }}">

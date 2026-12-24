@@ -17,18 +17,22 @@
     $otrosApuntables = $abiertosOtros->filter(fn ($it) => ! $it['yoInscrito'] && ! $it['bloqueo']);
     $nParaMi = $apuntables->count() + $otrosApuntables->count();
     $nSinOrden = $mis['sinOrdenar'];
+    $faltaDecir = collect($mis['sinContestar'])->map(fn ($ym) => \App\Services\RepartoExtraService::nombreMes($ym))->implode(' y ');
     $nombreTurno = fn (array $g) => $F::conDia($g['fecha']).', '.$CM::labelTurno($g['turno']);
 @endphp
 <div id="mis-turnos" class="te-sencillo">
+
+    @include('partials.hojas-por-rellenar')
 
     {{-- Qué hay que hacer, en una frase --}}
     <div class="te-que-hacer" role="status">
         @if ($nParaMi)
             <p><strong>{{ $nParaMi === 1 ? 'Hay 1 turno extra al que te puedes apuntar.' : "Hay {$nParaMi} turnos extra a los que te puedes apuntar." }}</strong></p>
             <a href="#te-abiertos" class="btn btn-primary btn-grande">Ver los turnos ↓</a>
-        @elseif ($nSinOrden)
-            <p><strong>{{ $nSinOrden === 1 ? 'Tienes 1 turno sin ordenar.' : "Tienes {$nSinOrden} turnos sin ordenar." }}</strong> Dinos cuál prefieres.</p>
-            <a href="#mi-orden" class="btn btn-primary btn-grande">Ordenar mis turnos ↓</a>
+        @elseif ($nSinOrden || $faltaDecir)
+            <p>@if ($nSinOrden)<strong>{{ $nSinOrden === 1 ? 'Tienes 1 turno sin ordenar.' : "Tienes {$nSinOrden} turnos sin ordenar." }}</strong> Dinos cuál prefieres. @endif
+                @if ($faltaDecir)<strong>Te falta decir con cuántos turnos te conformas</strong> en {{ $faltaDecir }}.@endif</p>
+            <a href="{{ $nSinOrden ? '#mi-orden' : '#te-quiere-'.$mis['sinContestar'][0] }}" class="btn btn-primary btn-grande">{{ $nSinOrden ? 'Ordenar mis turnos ↓' : 'Contestar ↓' }}</a>
         @elseif ($lista->isNotEmpty())
             <p><strong>Todo hecho.</strong> Cuando termine el plazo se reparten los turnos y te avisamos.</p>
         @else
@@ -36,10 +40,11 @@
         @endif
     </div>
     {{-- Aunque queden turnos nuevos, que no se le pase ordenar los que ya tiene en la lista. --}}
-    @if ($nSinOrden && $nParaMi)
+    @if (($nSinOrden || $faltaDecir) && $nParaMi)
         <div class="te-que-hacer te-falta-ordenar" role="status">
-            <p><strong>{{ $nSinOrden === 1 ? 'Tienes 1 turno sin ordenar.' : "Tienes {$nSinOrden} turnos sin ordenar." }}</strong> Los que no ordenes van al final de tu lista.</p>
-            <a href="#mi-orden" class="btn btn-primary btn-grande">Ordenar mis turnos ↓</a>
+            <p>@if ($nSinOrden)<strong>{{ $nSinOrden === 1 ? 'Tienes 1 turno sin ordenar.' : "Tienes {$nSinOrden} turnos sin ordenar." }}</strong> Los que no ordenes van al final de tu lista. @endif
+                @if ($faltaDecir)<strong>Te falta decir con cuántos turnos te conformas</strong> en {{ $faltaDecir }}.@endif</p>
+            <a href="{{ $nSinOrden ? '#mi-orden' : '#te-quiere-'.$mis['sinContestar'][0] }}" class="btn btn-primary btn-grande">{{ $nSinOrden ? 'Ordenar mis turnos ↓' : 'Contestar ↓' }}</a>
         </div>
     @endif
 
@@ -96,6 +101,9 @@
                             <div class="te-tarjeta-accion">
                                 @if ($a['apuntado'])
                                     <span class="te-ok">✓ Estás apuntado</span>
+                                    @if (session('avisoNumero') && (int) session('avisoNumeroEn') === (int) $g['rep'])
+                                        <div class="te-cuantos te-cuantos-falta" role="status">{{ session('avisoNumero') }} <a href="#te-quiere-{{ substr($g['fecha'], 0, 7) }}">Ver o cambiar el número ↓</a></div>
+                                    @endif
                                     <form method="POST" action="{{ route('turnos-extra.accion', ['local-'.$g['rep'], 'desapuntarse']) }}">
                                         @csrf
                                         <input type="hidden" name="volver" value="mis">
@@ -154,6 +162,7 @@
             <div class="te-recien" id="te-recien" role="status">
                 <strong>{{ $nRecien === 1 ? 'Te has apuntado a 1 turno.' : "Te has apuntado a {$nRecien} turnos." }}</strong>
                 {{ $nRecien === 1 ? 'Ya está en tu lista, marcado como «Nuevo».' : 'Están en tu lista, marcados como «Nuevo». Ahora pon arriba el que más te interesa.' }}
+                @if (session('avisoNumero'))<strong>{{ session('avisoNumero') }}</strong>@endif
                 @if ($errors->has('mis'))<span class="te-recien-error">{{ $errors->first('mis') }}</span>@endif
             </div>
         @endif
@@ -204,18 +213,22 @@
                         </ol>
                         @php $c = $mis['cuantos'][$ym]; $nombreMes = \App\Services\RepartoExtraService::nombreMes($ym); @endphp
                         @if ($c['tope'] > 1)
-                            <div class="te-cuantos">
+                            <div @class(['te-cuantos', 'te-cuantos-falta' => ! $c['contestado']])>
                                 <label for="te-quiere-{{ $ym }}"><strong>¿Con cuántos turnos de {{ $nombreMes }} te conformas?</strong></label>
-                                <select class="form-control js-quiere" id="te-quiere-{{ $ym }}" name="quiere[{{ $ym }}]" autocomplete="off">
-                                    <option value="">Todos los que me toquen</option>
+                                <select class="form-control js-quiere" id="te-quiere-{{ $ym }}" name="quiere[{{ $ym }}]" autocomplete="off" required>
+                                    @unless ($c['contestado'])<option value="" disabled selected>Elige una respuesta</option>@endunless
+                                    <option value="todos" @selected($c['contestado'] && $c['quiere'] === null)>Todos los que me toquen</option>
                                     @for ($i = 1; $i <= max($c['tope'], $c['quiere'] ?? 0); $i++)<option value="{{ $i }}" @selected($c['quiere'] === $i)>{{ $i === 1 ? '1 turno' : "{$i} turnos" }}</option>@endfor
                                 </select>
                                 <p class="form-help">
-                                    @if ($c['quiere'] !== null && $c['asignados'] >= $c['quiere'])
-                                        <strong>Ya tienes los que querías ({{ $c['asignados'] }}): no te tocarán más este mes.</strong> Si quieres más, sube el número.
+                                    @if (! $c['contestado'])
+                                        <strong>Te falta contestar.</strong> Elige un número o «Todos los que me toquen».
+                                    @elseif ($c['quiere'] !== null && $c['asignados'] >= $c['quiere'])
+                                        <strong>Ya tienes los que querías ({{ $c['asignados'] }}): no te tocarán más este mes.</strong> Si quieres más, sube el número. Si te apuntas a otro turno, se vuelve a contar desde cero.
                                     @else
-                                        {{ $c['quiere'] === null ? 'Si eliges un número, cuando los tengas no te tocarán más ese mes.' : 'Cuando los tengas, no te tocarán más ese mes.' }}@if ($c['asignados']) Ya tienes {{ $c['asignados'] }} {{ $c['asignados'] === 1 ? 'asignado, que también cuenta' : 'asignados, que también cuentan' }}.@endif
+                                        {{ $c['quiere'] === null ? 'Si eliges un número, cuando los tengas no te tocarán más.' : 'Cuando los tengas, no te tocarán más.' }}@if ($c['asignados']) Ya te {{ $c['asignados'] === 1 ? 'ha tocado 1' : "han tocado {$c['asignados']}" }}.@endif
                                     @endif
+                                    @if ($c['antes']) No {{ $c['antes'] === 1 ? 'cuenta el turno que ya tenías asignado' : "cuentan los {$c['antes']} turnos que ya tenías asignados" }}.@endif
                                     Se guarda solo.
                                 </p>
                             </div>

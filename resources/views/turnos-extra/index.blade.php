@@ -10,7 +10,7 @@
     // Se abre en «Gestión» si se viene de una acción de gestión (filtros, aviso de dotación o un formulario con errores).
     $inicial = $esAgente && ! ($pestanas && ($conFiltros || $crearFecha || old('plazo_turnos') || old('turnos') || old('modalidad') || $errors->hasAny(['plazo', 'lote']))) ? 'agente' : 'gestion';
     $avisoGestion = $esGestor ? collect($porCubrir)->where('pendientes', '>', 0)->count() + $porRepartir + count($municipiosPorRepartir) + $hojasPendientes : 0;
-    $avisoAgente = $esAgente ? $mis['sinOrdenar'] : 0;
+    $avisoAgente = $esAgente ? $mis['sinOrdenar'] + count($mis['sinContestar']) : 0;
 @endphp
 
 @section('content')

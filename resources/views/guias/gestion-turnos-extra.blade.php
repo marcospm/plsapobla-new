@@ -145,7 +145,7 @@
         <li><strong>Por meses:</strong> se reparten juntos todos los turnos del mes que tienen el plazo acabado.</li>
         <li><strong>Por vueltas:</strong> nadie recibe un segundo turno ese mes mientras otro que puede hacer alguno todavía no ha recibido ninguno.</li>
         <li><strong>Por prioridad:</strong> dentro de cada vuelta va primero quien tiene <strong>menos horas</strong> ese año (turnos extra, otros municipios, prolongaciones y horas especiales). Si empatan, quien tiene más antigüedad; después, el número de agente más bajo; y después, quien no está en prácticas.</li>
-        <li><strong>Hasta los que quiere cada uno:</strong> un agente puede decir con cuántos turnos del mes se conforma. En su línea sale, por ejemplo, <strong>1 asignado de 2 que quiere</strong>. Cuando los tiene, deja de tocarle y pasa a <strong>Ya tienen los turnos que querían</strong>.</li>
+        <li><strong>Hasta los que quiere cada uno:</strong> un agente puede decir con cuántos turnos del mes se conforma. En su línea sale, por ejemplo, <strong>1 asignado de 2 que quiere</strong>. Solo cuentan los asignados desde que eligió el número: los anteriores salen como <strong>(y 1 de antes)</strong> y suman horas, pero no restan. Si después se apunta a turnos nuevos, se vuelve a contar desde cero. Cuando los tiene, deja de tocarle y pasa a <strong>Ya tienen los turnos que querían</strong>.</li>
     </ol>
     <p class="mb-0">No tienes que calcular nada: quien sale arriba del todo con <strong>Le toca ahora</strong> es a quien le toca.</p>
 </div>
@@ -245,7 +245,7 @@
 </x-guia-paso>
 
 <x-guia-paso numero="16" titulo="Repasar las hojas de horas">
-    <p>Cuando acaba el turno, el agente rellena y envía su hoja (antes la app no le deja, por si hay cambios). En <strong>Hojas de horas por revisar</strong> las puedes ver, imprimir o descargar en PDF. Cuando la hayas tramitado, toca <strong>Procesada</strong>.</p>
+    <p>Cuando acaba el turno, el agente rellena y envía su hoja (antes la app no le deja, por si hay cambios). También llegan aquí las hojas de los <strong>turnos especiales</strong> aprobados. En <strong>Hojas de horas por revisar</strong> las puedes ver, imprimir o descargar en PDF. Cuando la hayas tramitado, toca <strong>Procesada</strong>.</p>
     <p>En <strong>Prioridad horas extra</strong> ves el orden de todos los agentes con las horas que llevan este año. En <strong>Cuadrar con las ausencias</strong> está el recuento de policías que faltan y por qué.</p>
 </x-guia-paso>
 

@@ -194,9 +194,6 @@ class ApService extends AusenciaService
             $anio = $this->anioQueToca($user, $fecha, $editando);
             $this->assertPlazo($user, $anio);
         }
-        if (mb_strlen($motivo) < 5) {
-            throw new ErrorNegocio('Debes indicar el motivo (mínimo 5 caracteres).');
-        }
 
         $turnoCuadrante = $this->ausencias->turnoTrabajo((int) $user->id, $fecha, $turno);
         if (! $turnoCuadrante) {

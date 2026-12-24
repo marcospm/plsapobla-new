@@ -109,9 +109,13 @@ class CoberturaTurnosAbiertosTest extends E2ETestCase
 
         // Se le asigna una plaza de A y solo quería uno: B se queda sin nadie, y en A sigue bastando con el otro.
         $this->quiere(3, 1);
-        DB::table(TurnoExtraService::TABLA)->where('id', DB::table('app_vacantes')->where('fecha', self::$f['A'])->min('id'))->update(['policia_asignado_id' => 3]);
+        DB::table(TurnoExtraService::TABLA)->where('id', DB::table('app_vacantes')->where('fecha', self::$f['A'])->min('id'))->update(['policia_asignado_id' => 3, 'asignado_en' => now()->addMinute()]);
         $this->apuntar('A', 4);
         $this->assertSame(['A' => 'ok/0/0', 'B' => 'falta/1/1'], $this->senales());
+
+        // Si ya la tenía antes de elegir el número, no resta: sigue contando para B.
+        DB::table(TurnoExtraService::TABLA)->where('policia_asignado_id', 3)->update(['asignado_en' => now()->subDay()]);
+        $this->assertSame(['A' => 'ok/0/0', 'B' => 'ok/0/0'], $this->senales());
     }
 
     public function test_05_tambien_en_otros_municipios(): void

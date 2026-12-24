@@ -16,10 +16,43 @@
         $diaAnterior = null;
     @endphp
     <x-cabecera titulo="Mis notificaciones" :volver="route('dashboard')">
-        @if ($sinLeer)<form method="POST" action="{{ route('notificaciones.leerTodas') }}">@csrf<button class="btn btn-secondary" type="submit">Marcar todo leído</button></form>@endif
-        <form method="POST" action="{{ route('notificaciones.borrarLeidas') }}">@csrf<button class="btn btn-outline-danger" type="submit" data-confirmar="¿Borrar las notificaciones ya leídas?" data-confirmar-peligro>Borrar leídas</button></form>
+        @if ($sinLeer)<a class="btn btn-secondary" href="#lista-notificaciones">Ver {{ $sinLeer }} sin leer ↓</a>@endif
     </x-cabecera>
-    <div class="card mb-4"><div class="card-body">
+
+    @include('partials.avisos-movil', ['movilMarcados' => count(array_filter($prefs['movilByKey']))])
+
+    <details class="card mb-4" id="preferencias"><summary class="card-body" style="cursor:pointer"><strong style="font-size:1.1rem">Qué avisos quiero recibir</strong>
+        <span class="form-help" style="display:block;margin:.25rem 0 0">Toca aquí para elegirlos. De entrada los recibes todos: desmarca los que no quieras y pulsa «Guardar preferencias».</span></summary>
+        <form method="POST" action="{{ route('notificaciones.preferencias') }}" class="card-body" style="padding-top:0">
+            @csrf
+            <label class="d-flex gap-2" style="align-items:center;margin-bottom:0.75rem"><input type="checkbox" name="app_enabled" value="1" @checked($prefs['appEnabled'])> Recibir avisos en la aplicación</label>
+            <table class="table" style="width:100%">
+                <thead><tr><th>Tipo</th><th style="text-align:center;width:4rem">App</th><th style="text-align:center;width:4rem">Móvil</th><th style="text-align:center;width:5rem">Telegram</th></tr></thead>
+                <tbody>
+                @foreach ($tipos as $k => $t)
+                    @php $l = $t['nombre']; @endphp
+                    <tr><td>{{ $l }}@if ($t['ademas'])<br><small class="text-muted">{{ $t['ademas'] }}</small>@endif</td>
+                        <td style="text-align:center"><input type="checkbox" name="app[{{ $k }}]" value="1" aria-label="{{ $l }} en la app" @checked(($prefs['appByKey'][$k] ?? true) !== false)></td>
+                        <td style="text-align:center"><input type="checkbox" name="movil[{{ $k }}]" value="1" class="js-pref-movil" aria-label="{{ $l }} en el móvil" @checked($prefs['movilByKey'][$k] === true)></td>
+                        <td style="text-align:center"><input type="checkbox" name="tg[{{ $k }}]" value="1" aria-label="{{ $l }} por Telegram" @checked(($prefs['telegramByKey'][$k] ?? true) !== false)></td></tr>
+                @endforeach
+                </tbody>
+            </table>
+            <p><button type="button" class="btn btn-secondary btn-sm" onclick="document.querySelectorAll('.js-pref-movil').forEach(function (c) { c.checked = false; })">Desmarcar todos los del móvil</button></p>
+            <p class="form-help">Los del móvil solo llegan a los dispositivos activados en <a href="#movil">Avisos en el móvil</a>.</p>
+            <p class="form-help">Las convocatorias de turnos extra llegan por Telegram a toda la plantilla aunque desactives ese tipo.</p>
+            <button class="btn btn-primary" type="submit">Guardar preferencias</button>
+        </form>
+    </details>
+
+    <div class="card" id="lista-notificaciones"><div class="card-body">
+        <div class="d-flex gap-2 flex-wrap items-center mb-3" style="justify-content:space-between">
+            <h2 style="margin:0;font-size:1.1rem">Avisos recibidos</h2>
+            <div class="d-flex gap-2 flex-wrap">
+                @if ($sinLeer)<form method="POST" action="{{ route('notificaciones.leerTodas') }}">@csrf<button class="btn btn-secondary btn-sm" type="submit">Marcar todo leído</button></form>@endif
+                <form method="POST" action="{{ route('notificaciones.borrarLeidas') }}">@csrf<button class="btn btn-outline-danger btn-sm" type="submit" data-confirmar="¿Borrar las notificaciones ya leídas?" data-confirmar-peligro>Borrar leídas</button></form>
+            </div>
+        </div>
         <nav class="filtros-chips" aria-label="Mostrar">
             <a href="{{ $filtro(['ver' => null]) }}" @class(['chip', 'is-activo' => ! $soloNuevas]) @if (! $soloNuevas) aria-current="true" @endif>Todas</a>
             <a href="{{ $filtro(['ver' => 'nuevas']) }}" @class(['chip', 'is-activo' => $soloNuevas]) @if ($soloNuevas) aria-current="true" @endif>Sin leer <span class="chip-num">{{ $sinLeer }}</span></a>
@@ -47,30 +80,16 @@
         @endforelse
         @include('partials.paginador', ['p' => $lista])
     </div></div>
-
-    @include('partials.avisos-movil', ['movilMarcados' => count(array_filter($prefs['movilByKey']))])
-
-    <details class="card" id="preferencias" open><summary class="card-body" style="cursor:pointer"><strong>Qué avisos quiero recibir</strong>
-        <span class="form-help" style="display:block;margin:.25rem 0 0">En la app y por Telegram lo recibes todo: desmarca lo que no quieras. En el móvil no recibes nada: marca lo que quieras. Después pulsa «Guardar preferencias».</span></summary>
-        <form method="POST" action="{{ route('notificaciones.preferencias') }}" class="card-body" style="padding-top:0">
-            @csrf
-            <label class="d-flex gap-2" style="align-items:center;margin-bottom:0.75rem"><input type="checkbox" name="app_enabled" value="1" @checked($prefs['appEnabled'])> Recibir avisos en la aplicación</label>
-            <table class="table" style="width:100%">
-                <thead><tr><th>Tipo</th><th style="text-align:center;width:4rem">App</th><th style="text-align:center;width:4rem">Móvil</th><th style="text-align:center;width:5rem">Telegram</th></tr></thead>
-                <tbody>
-                @foreach (\App\Http\Controllers\NotificacionController::CLAVES as $k => $l)
-                    <tr><td>{{ $l }}</td>
-                        <td style="text-align:center"><input type="checkbox" name="app[{{ $k }}]" value="1" aria-label="{{ $l }} en la app" @checked(($prefs['appByKey'][$k] ?? true) !== false)></td>
-                        <td style="text-align:center"><input type="checkbox" name="movil[{{ $k }}]" value="1" class="js-pref-movil" aria-label="{{ $l }} en el móvil" @checked(($prefs['movilByKey'][$k] ?? false) === true)></td>
-                        <td style="text-align:center"><input type="checkbox" name="tg[{{ $k }}]" value="1" aria-label="{{ $l }} por Telegram" @checked(($prefs['telegramByKey'][$k] ?? true) !== false)></td></tr>
-                @endforeach
-                </tbody>
-            </table>
-            <p><button type="button" class="btn btn-secondary btn-sm" onclick="document.querySelectorAll('.js-pref-movil').forEach(function (c) { c.checked = true; })">Marcar todos los del móvil</button></p>
-            <p class="form-help">Los del móvil solo llegan a los dispositivos activados en <a href="#movil">Avisos en el móvil</a>.</p>
-            <p class="form-help">Las convocatorias de turnos extra llegan por Telegram a toda la plantilla aunque desactives ese tipo.</p>
-            <button class="btn btn-primary" type="submit">Guardar preferencias</button>
-        </form>
-    </details>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+// Al llegar desde un enlace a las preferencias, se abren.
+(function () {
+    function abrir() { if (location.hash === '#preferencias') { document.getElementById('preferencias').open = true; } }
+    abrir();
+    window.addEventListener('hashchange', abrir);
+})();
+</script>
+@endpush

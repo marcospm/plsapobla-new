@@ -103,8 +103,9 @@
 <x-guia-paso numero="7" titulo="Di con cuántos turnos te conformas" img="e09-cuantos.png" movil alt="Pregunta Con cuántos turnos del mes te conformas, con 2 turnos elegidos">
     <p>Debajo de los turnos de cada mes está la pregunta <strong>¿Con cuántos turnos de… te conformas?</strong></p>
     <p>Por ejemplo: te apuntas a 7 turnos de enero para tener más posibilidades, pero con <strong>2</strong> ya te basta. Elige <strong>2 turnos</strong> y, cuando los tengas, <strong>no te tocarán más</strong> ese mes.</p>
-    <p>Si los quieres todos, deja <strong>Todos los que me toquen</strong>. <strong>Se guarda solo</strong> y lo puedes cambiar mientras sigas apuntado a algún turno de ese mes que esté por repartir.</p>
-    <p>Cuentan todos los turnos extra de Sa Pobla que tengas asignados ese mes. Es un máximo, no una garantía: te pueden tocar menos.</p>
+    <p><strong>Lo tienes que contestar tú:</strong> mientras no lo hagas sale en amarillo, con un aviso arriba y otro en <strong>Inicio</strong>. Si los quieres todos, elige <strong>Todos los que me toquen</strong>. Si no contestas, se cuenta que los quieres todos. <strong>Se guarda solo</strong> y lo puedes cambiar mientras sigas apuntado a algún turno de ese mes que esté por repartir.</p>
+    <p>Vale para los turnos <strong>que están por repartir</strong>: los que ya tenías asignados antes de elegir el número no cuentan (sus horas sí, para la prioridad). Los que te toquen después sí cuentan, aunque cambies el número.</p>
+    <p><strong>En cada ronda se empieza de cero:</strong> si ya te han tocado los que querías y te apuntas a turnos nuevos, te pueden volver a tocar hasta el número que tengas puesto. Al apuntarte, la app te recuerda qué número tienes por si quieres cambiarlo. Es un máximo, no una garantía: te pueden tocar menos.</p>
 </x-guia-paso>
 
 <x-guia-paso numero="8" titulo="Si ya no quieres un turno, toca «Quitarme»" img="e07-quitar.png" alt="Enlace Quitarme de un turno">
@@ -152,11 +153,16 @@
     <p>Cada <strong>1 de enero</strong> todos vuelven a empezar de cero.</p>
 </x-guia-paso>
 
+<x-guia-paso numero="10" titulo="Después del turno, toca «Rellenar hoja»" img="e10-hoja.png" movil alt="Recuadro de Inicio con el botón Rellenar hoja">
+    <p>Cuando acaba el turno, arriba en <strong>Inicio</strong> y en <strong>Turnos extra</strong> te sale un recuadro con el botón <strong>Rellenar hoja</strong>. Se queda ahí hasta que la envías.</p>
+    <p>La fecha y las horas ya salen puestas. Revísalas, completa lo que falte y toca <strong>Enviar</strong>.</p>
+</x-guia-paso>
+
 <div class="guia-caja guia-ok">
     <p class="guia-caja-titulo">¿Y después?</p>
     <ul class="mb-0">
         <li>Recibirás un <strong>aviso</strong> con los turnos que te han asignado. Saldrán en <strong>Tus próximos turnos extra</strong> y en tu cuadrante.</li>
-        <li>Cuando acabe el turno, rellena y envía la hoja en <strong>Mis hojas de horas extra</strong>. Antes de que acabe no se puede, por si hay cambios.</li>
+        <li>Cuando acabe el turno, rellena y envía la hoja (paso 10). Las tienes todas en <strong>Mis hojas de horas extra</strong>. Antes de que acabe no se puede, por si hay cambios.</li>
     </ul>
 </div>
 
@@ -165,7 +171,7 @@
     <tr><td>Apuntarme</td><td>Dices que quieres hacer el turno. Todavía no está asignado.</td></tr>
     <tr><td>✓ Estás apuntado</td><td>Ya estás en la lista de ese turno.</td></tr>
     <tr><td>Sin ordenar</td><td>Todavía no has dicho qué preferencia tiene. Ordénalo en el paso 6.</td></tr>
-    <tr><td>¿Con cuántos te conformas?</td><td>Los turnos que quieres ese mes como máximo. Cuando los tienes, no te tocan más.</td></tr>
+    <tr><td>¿Con cuántos te conformas?</td><td>Cuántos quieres, como máximo, de los que están por repartir ese mes. Cuando los tienes, no te tocan más.</td></tr>
     <tr><td>Pendiente de reparto</td><td>El plazo ha acabado y se está repartiendo.</td></tr>
     <tr><td>Quitarme</td><td>Te quitas de ese turno.</td></tr>
 </table>

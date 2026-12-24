@@ -56,7 +56,7 @@ class Avisos
         return $tg['enabled'] && $tg['botToken'] !== '';
     }
 
-    /** Aviso en la campana y, si el agente lo ha marcado, en su móvil. $clave: ap, bajas, vacaciones, cambios… (NOTIF_MENU_KEYS). */
+    /** Aviso en la campana y, si lo ha activado, en el móvil del agente. $clave: ap, bajas, vacaciones, cambios… (NOTIF_MENU_KEYS). */
     public function campana(int $policiaId, string $tipo, string $mensaje, ?string $hash, ?string $clave): void
     {
         if ($this->enPausa) {
@@ -71,13 +71,14 @@ class Avisos
     }
 
     /**
-     * El mismo aviso, al móvil, si el agente ha marcado ese tipo. Al tocarlo se abre (y queda leído el de la campana).
+     * El mismo aviso, al móvil, si el agente no ha desmarcado ese tipo. Al tocarlo se abre (y queda leído el de la campana).
      *
      * @param  array<string, bool>  $marcados
      */
     private function movil(int $policiaId, string $mensaje, ?string $hash, string $clave, array $marcados, ?string $id): void
     {
-        if (($marcados[$clave] ?? false) !== true) {
+        // Los que no son de ningún tipo de la lista llegan mientras quede alguno marcado.
+        if (($marcados[$clave] ?? in_array(true, $marcados, true)) !== true) {
             return;
         }
         try {

@@ -16,7 +16,7 @@ use Throwable;
 
 /**
  * Notificaciones al móvil (Web Push): salen como las de cualquier app, aunque la web esté cerrada. Cada agente activa
- * sus móviles y elige qué avisos quiere (columna «Móvil» de Mis notificaciones); de entrada no recibe ninguno.
+ * sus móviles y elige qué avisos quiere (columna «Móvil» de Mis notificaciones); de entrada, todos.
  *
  * Los avisos se juntan durante la petición y se envían al terminarla, varios a la vez. Un fallo solo queda en el log.
  */

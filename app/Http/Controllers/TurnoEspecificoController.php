@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Policia;
 use App\Services\EspecialidadService;
+use App\Services\HojaHorasExtraService;
 use App\Services\TurnoEspecificoService;
 use App\Support\Ausencias;
 use App\Support\ErrorNegocio;
@@ -87,12 +88,15 @@ class TurnoEspecificoController extends Controller
         return redirect()->route('turnos-especificos.show', $s->id)->with('status', 'Turno específico asignado.');
     }
 
-    public function show(Request $request, int $id)
+    public function show(Request $request, int $id, HojaHorasExtraService $hojas)
     {
         $u = $request->user();
         $s = $this->svc->find($id) ?? abort(404);
+        // Aprobado, el agente rellena su hoja de horas extra (la misma que en los turnos extra).
+        $conHoja = (int) $s->solicitante_id === (int) $u->id ? $hojas->asignacion('especifico', $id, (int) $u->id) : null;
 
         return view('turnos-especificos.show', ['s' => $s, 'esp' => $this->svc->nombreEsp((int) $s->especialidad_id), 'agente' => Policia::find($s->solicitante_id), 'creador' => Policia::find($s->creado_por_id),
+            'conHoja' => $conHoja, 'hoja' => $conHoja ? $hojas->hojaDe('especifico', $id, (int) $u->id) : null,
             'puedeAprobar' => $this->svc->puedeAprobar($s, $u), 'puedeCancelar' => $this->svc->puedeCancelar($s, $u), 'puedeEditar' => $this->svc->puedeEditar($s, $u)]);
     }
 

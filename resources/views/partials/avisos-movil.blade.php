@@ -5,7 +5,7 @@
 --}}
 <div class="card mb-4" id="movil"><div class="card-body">
     <h2 style="margin:0 0 .5rem;font-size:1.1rem">Avisos en el móvil</h2>
-    <p class="text-muted">Te llegan como los de cualquier app, aunque tengas la web cerrada. Están desactivados hasta que los actives tú.</p>
+    <p class="text-muted">Te llegan como los de cualquier app, aunque tengas la web cerrada. Actívalos en cada móvil donde los quieras recibir.</p>
     @if ($movil === null)
         <p class="m-0">Ahora mismo no están disponibles. Inténtalo más tarde.</p>
     @else
@@ -19,8 +19,8 @@
 
         @if ($movil['moviles']->isNotEmpty())
             @unless ($movilMarcados)
-                <x-aviso tipo="aviso" titulo="Falta elegir qué avisos quieres" class="mb-4">
-                    Todavía no has marcado ninguno, así que no te llegará nada. <a href="{{ route('notificaciones') }}#preferencias">Marca los que quieras en la columna «Móvil»</a> y pulsa «Guardar preferencias».
+                <x-aviso tipo="aviso" titulo="No te llegará ningún aviso" class="mb-4">
+                    Los tienes todos desmarcados. <a href="{{ route('notificaciones') }}#preferencias">Marca los que quieras en la columna «Móvil»</a> y pulsa «Guardar preferencias».
                 </x-aviso>
             @endunless
             <p><button type="button" class="btn btn-secondary js-movil-probar">Probar en 1 minuto</button></p>

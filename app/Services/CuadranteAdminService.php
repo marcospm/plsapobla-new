@@ -406,8 +406,14 @@ class CuadranteAdminService
             }
             $archivosOrdenes = in_array('ordenes', $conservar, true) ? [] : DB::table('ordenes_servicio')->pluck('storage_path')->filter()->all();
             $borrarDocumentosPermisos = ! in_array('permisos', $conservar, true);
+            // Las hojas de horas extra van con su turno: las de turnos especiales, con los turnos específicos.
+            $hojas = DB::table(HojaHorasExtraService::TABLA)
+                ->when(in_array('turnos_extra', $conservar, true), fn ($q) => $q->where('origen', 'especifico'))
+                ->when(in_array('turnos_especificos', $conservar, true), fn ($q) => $q->where('origen', '!=', 'especifico'));
             foreach (self::TABLAS_RESTABLECER as $tabla => $concepto) {
-                if (! in_array($tabla, $tablasConservadas, true)) {
+                if ($tabla === HojaHorasExtraService::TABLA) {
+                    $n[$concepto] = $hojas->delete();
+                } elseif (! in_array($tabla, $tablasConservadas, true)) {
                     $n[$concepto] = DB::table($tabla)->delete();
                 }
             }

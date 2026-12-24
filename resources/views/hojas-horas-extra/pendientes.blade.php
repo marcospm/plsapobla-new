@@ -24,7 +24,7 @@
                 <tr>
                     <td data-label="Fecha">{{ \App\Support\Fechas::corta($h->fecha) }}@if (($h->fecha_fin ?? null) && substr($h->fecha_fin, 0, 10) !== substr($h->fecha, 0, 10)) – {{ \App\Support\Fechas::corta($h->fecha_fin) }}@endif</td>
                     <td data-label="Agente">{{ $nums[$h->policia_id] ?? $h->policia_id }}</td>
-                    <td data-label="Turno">{{ $h->municipio }} · {{ $h->hora_inicio ? $h->hora_inicio.'–'.$h->hora_fin : \App\Support\CuadranteMensual::labelTurno($h->turno) }}</td>
+                    <td data-label="Turno">{{ $h->municipio }} · {{ \App\Services\HojaHorasExtraService::textoTurno($h) }}</td>
                     <td data-label="Horas">{{ ($d['totalHores'] ?? '') ?: '—' }}</td>
                     <td data-label="Estado">@include('hojas-horas-extra._estado', ['estado' => $h->estado])</td>
                     <td data-label="" class="d-flex gap-2" style="flex-wrap:wrap">

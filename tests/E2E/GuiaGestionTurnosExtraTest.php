@@ -122,7 +122,7 @@ class GuiaGestionTurnosExtraTest extends E2ETestCase
         $f = $this->diaLibreHolgado($pid, date('Y-m-d', strtotime($sig['g']['fecha'].' +3 days')));
         DB::table('app_vacantes')->insert(['fecha' => $f, 'turno' => 'dia', 'creado_por_id' => 1, 'creado_en' => now(), 'inscripcion_hasta' => gmdate('Y-m-d H:i:s', time() - 3600),
             'inscripciones' => json_encode([['policiaId' => $pid, 'estado' => 'inscrito', 'inscritoEn' => date(DATE_ATOM)]])]);
-        DB::table('app_vacantes')->insert(['fecha' => $f, 'turno' => 'noche', 'policia_asignado_id' => $pid, 'creado_por_id' => 1, 'creado_en' => now()]);
+        DB::table('app_vacantes')->insert(['fecha' => $f, 'turno' => 'noche', 'policia_asignado_id' => $pid, 'asignado_en' => now(), 'creado_por_id' => 1, 'creado_en' => now()]);
         DB::table(RepartoExtraService::MAXIMOS)->insert(['policia_id' => $pid, 'mes' => substr($f, 0, 7), 'maximo' => 1]);
         $this->sigueEnLaApp('/turnos-extra/reparto?mes='.substr($f, 0, 7), ['que quiere', 'Ya tienen los turnos que querían', 'Turnos que solo pueden hacer agentes que ya tienen los que querían']);
     }

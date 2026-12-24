@@ -39,7 +39,7 @@ class GuiasAlDiaTest extends E2ETestCase
         'ap' => [
             '/inicio' => ['Permisos y cambios', 'AP'],
             '/ap' => ['Pedir AP', 'Días por año'],
-            '/ap/nueva' => ['Días de AP por año', 'Tus próximos días con turno', 'Turno', 'Año de los AP', 'Motivo', 'Enviar'],
+            '/ap/nueva' => ['Días de AP por año', 'Tus próximos días con turno', 'Turno', 'Año de los AP', 'Motivo (opcional)', 'Enviar'],
         ],
         'vacaciones' => [
             '/inicio' => ['Permisos y cambios', 'Vacaciones'],
@@ -62,8 +62,8 @@ class GuiasAlDiaTest extends E2ETestCase
             '/compensacion/nueva' => ['Tus próximos días con turno', 'Turno', 'Motivo (opcional)', 'Enviar'],
         ],
         'turnos-extra' => [
-            '/inicio' => ['Turnos extra'],
-            '/turnos-extra' => ['Turnos extra', 'Apuntados (1): tú', 'Tu orden de preferencia', 'Sin ordenar', 'turnos sin ordenar', 'Ordenar mis turnos', '▲ Subir', '▼ Bajar', 'Sí, guardar este orden', 'Quitarme', '¿Con cuántos turnos de', 'te conformas?', 'Todos los que me toquen', 'Se guarda solo', 'Ver detalles'],
+            '/inicio' => ['Turnos extra', 'por rellenar y enviar', 'Rellenar hoja'],
+            '/turnos-extra' => ['Turnos extra', 'Apuntados (1): tú', 'Tu orden de preferencia', 'Sin ordenar', 'turnos sin ordenar', 'Ordenar mis turnos', '▲ Subir', '▼ Bajar', 'Sí, guardar este orden', 'Quitarme', '¿Con cuántos turnos de', 'te conformas?', 'Todos los que me toquen', 'Te falta contestar', 'Se guarda solo', 'Ver detalles'],
             '/turnos-extra/local-{ultimo}' => ['Ver mi semana en el cuadrante'],
             '/hojas-horas-extra' => ['Mis hojas de horas extra'],
         ],
@@ -77,8 +77,10 @@ class GuiasAlDiaTest extends E2ETestCase
             '/prolongacion/nueva' => ['Comunicar prolongación', 'Fecha del turno prolongado', 'Turno', 'Horas', 'Minutos', 'Motivo', 'Guardar'],
         ],
         'turnos-especificos' => [
-            '/inicio' => ['Refuerzos y horas', 'Turnos/horas especiales'],
-            '/turnos-especificos' => ['Reportar horas'],
+            '/inicio' => ['Refuerzos y horas', 'Turnos/horas especiales', 'Rellenar hoja'],
+            '/turnos-especificos' => ['Reportar horas', 'Mis hojas de horas extra', 'Rellenar hoja'],
+            '/turnos-especificos/{especifico}' => ['Rellenar hoja de horas extra'],
+            '/hojas-horas-extra/especifico/{especifico}' => ['Hoja de horas extra', 'Enviar'],
             '/turnos-especificos/nuevo' => ['Especialidad', 'Fecha', 'Horas', 'Minutos', 'Detalle (opcional)', 'Guardar'],
         ],
         'hojas-servicio' => [
@@ -112,8 +114,8 @@ class GuiasAlDiaTest extends E2ETestCase
         ],
         'notificaciones' => [
             '/inicio' => ['Mi cuenta', 'Mis notificaciones'],
-            '/notificaciones' => ['Mis notificaciones', 'Borrar leídas', 'Sin leer', 'Qué avisos quiero recibir', 'Recibir avisos en la aplicación', 'Telegram', 'Guardar preferencias',
-                'Avisos en el móvil', 'Activar en este móvil', 'Móvil', 'Marcar todos los del móvil', 'Probar en 1 minuto', 'Dispositivos activados', 'Quitar'],
+            '/notificaciones' => ['Mis notificaciones', 'Avisos recibidos', 'Borrar leídas', 'Sin leer', 'Qué avisos quiero recibir', 'Recibir avisos en la aplicación', 'Telegram', 'Guardar preferencias',
+                'Avisos en el móvil', 'Activar en este móvil', 'Móvil', 'Desmarcar todos los del móvil', 'Probar en 1 minuto', 'Dispositivos activados', 'Quitar'],
             '/perfil' => ['Avisos en el móvil', 'Activar en este móvil'],
         ],
     ];
@@ -206,6 +208,8 @@ class GuiasAlDiaTest extends E2ETestCase
     {
         $this->assertArrayHasKey($guia, self::PANTALLAS, "La guía «{$guia}» no dice qué pantallas explica: añádelas a GuiasAlDiaTest::PANTALLAS");
         if ($guia === 'turnos-extra') {
+            // Uno ya hecho, para que salga la hoja.
+            DB::table('app_vacantes')->insert(['fecha' => $this->dia(-3), 'turno' => 'dia', 'policia_asignado_id' => self::AGENTE, 'creado_por_id' => 1, 'creado_en' => now()]);
             // Apuntado a dos turnos del mismo mes y sin ordenar, para que salga la segunda parte de la guía.
             $desde = date('Y-m-01', strtotime(date('Y-m-01').' +1 month'));
             foreach ([1, 2] as $_) {
@@ -219,7 +223,14 @@ class GuiasAlDiaTest extends E2ETestCase
             // Con un móvil activado, para que salga la prueba.
             DB::table(PushMovilService::MOVILES)->insert(['policia_id' => self::AGENTE, 'huella' => str_repeat('a', 64), 'endpoint' => 'https://fcm.googleapis.com/a', 'p256dh' => 'a', 'auth' => 'a', 'nombre' => 'Chrome en Android', 'creado_en' => now()]);
         }
+        $especifico = 0;
+        if ($guia === 'turnos-especificos') {
+            // Unas horas ya aprobadas, para que salga la hoja de horas extra.
+            $this->ok(1, '/turnos-especificos/asignar', ['policia_id' => self::AGENTE, 'fecha' => $this->dia(-2), 'especialidad_id' => $this->ultimo('app_especialidades')->id, 'horas' => '2', 'minutos' => '0', 'motivo' => '']);
+            $especifico = $this->ultimo('app_solicitudes_turno_especifico')->id;
+        }
         foreach (self::PANTALLAS[$guia] as $url => $textos) {
+            $url = str_replace('{especifico}', (string) $especifico, $url);
             if (str_contains($url, '{ultimo}')) {
                 $url = str_replace('{ultimo}', (string) $this->ultimo('app_vacantes')->id, $url);
             }

@@ -138,7 +138,7 @@ class AusenciaMismasReglasPorLasDosViasTest extends E2ETestCase
 
         foreach (['ap', 'compensacion'] as $modo) {
             $this->assertStringContainsString('elige cuál', $this->rechazado(self::RESPONSABLE, '/cuadrantes/ajuste', $this->ajuste($modo, $f, self::MOTIVO)));
-            $this->rechazado(self::RESPONSABLE, '/cuadrantes/ajuste/varios', ['policias' => [self::AGENTE], 'desde' => $f, 'hasta' => $this->dia(20), 'modo' => $modo, 'motivo' => 'x']);
+            $this->rechazado(self::RESPONSABLE, '/cuadrantes/ajuste/varios', ['policias' => [self::AGENTE], 'desde' => $f, 'hasta' => $f, 'modo' => $modo, 'motivo' => 'x']);
         }
         $this->assertSame(['trabajo:dia', 'trabajo:noche'], $this->tiposDia(self::AGENTE, $f), 'Un rechazo no deja nada a medias');
 

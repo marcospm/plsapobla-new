@@ -388,6 +388,7 @@ class TurnoExtraService
             if (! $val['ok']) {
                 throw new ErrorNegocio($val['self']);
             }
+            app(RepartoExtraService::class)->empezarRonda((int) $u->id, $g['fecha']);
             $ahora = date(DATE_ATOM);
             foreach ($g['pendientes'] as $v) {
                 $l = array_values(array_filter(self::inscripciones($v), fn ($i) => (int) ($i['policiaId'] ?? 0) !== (int) $u->id || ($i['estado'] ?? '') === 'asignado'));

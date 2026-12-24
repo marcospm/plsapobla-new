@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Policia;
+use App\Support\AppState;
 use App\Support\Ausencias;
 use App\Support\Bloqueo;
 use App\Support\ComoUsuario;
@@ -13,12 +14,13 @@ use App\Support\Jornada;
 use App\Support\Prioridad;
 use App\Support\Reglas;
 use DateTimeImmutable;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Hojas de horas extra (hojaHorasExtraService.js): el agente rellena una hoja oficial por cada turno extra
- * asignado; al enviarla queda para quien gestiona los turnos extra, que la marca como procesada.
+ * asignado y por cada turno especial (horas de especialidad) aprobado; al enviarla queda para quien gestiona los turnos extra, que la marca como procesada.
  */
 class HojaHorasExtraService
 {
@@ -43,7 +45,7 @@ class HojaHorasExtraService
         'pro_mas3' => ['Prolongación de jornada', 'PROLONGACIÓ DE JORNADA', 'Más de 3 horas', 'MÉS DE 3 HORES'],
     ];
 
-    public function __construct(private TurnoExtraService $te, private Reglas $reglas, private Ausencias $ausencias) {}
+    public function __construct(private TurnoExtraService $te, private Reglas $reglas, private Ausencias $ausencias, private AppState $state) {}
 
     public function puedeGestionar(Policia $u): bool
     {
@@ -67,7 +69,7 @@ class HojaHorasExtraService
         return (int) $h->policia_id === (int) $u->id || ($this->puedeGestionar($u) && in_array($h->estado, ['enviada', 'procesada'], true));
     }
 
-    /** Turnos extra asignados del agente (Sa Pobla y otros municipios). */
+    /** Turnos extra asignados del agente (Sa Pobla y otros municipios) y sus turnos especiales aprobados. */
     public function asignaciones(int $pid): Collection
     {
         $out = collect();
@@ -78,8 +80,34 @@ class HojaHorasExtraService
             ->where('i.policia_id', $pid)->where('i.estado', 'asignado')->orderByDesc('t.fecha_inicio')->get(['t.*']) as $t) {
             $out->push($this->asigMun($t, $pid));
         }
+        foreach ($this->especificos($pid)->orderByDesc('s.fecha')->get() as $s) {
+            $out->push($this->asigEspecifico($s));
+        }
 
         return $out->sortByDesc('fecha')->values();
+    }
+
+    /**
+     * Turnos extra terminados y turnos especiales aprobados del agente sin la hoja enviada, el más antiguo primero. Las
+     * hojas no tienen botón propio en Configuraciones: van con el de cada tipo de turno.
+     */
+    public function porRellenar(Policia $u): Collection
+    {
+        $especiales = $this->state->moduloVisible('turnosEspecificos');
+        $extra = $this->state->moduloVisible('turnosExtra');
+        // La cuenta «admin» no es un agente: no hace turnos.
+        if (strtolower((string) $u->username) === 'admin' || (! $especiales && ! $extra)) {
+            return collect();
+        }
+        $faltan = $this->asignaciones((int) $u->id)
+            ->filter(fn (array $a) => ($a['origen'] === 'especifico' ? $especiales : $extra) && self::terminado($a));
+        if ($faltan->isEmpty()) {
+            return $faltan;
+        }
+        $hechas = DB::table(self::TABLA)->where('policia_id', $u->id)->whereIn('estado', ['enviada', 'procesada'])->get(['origen', 'referencia_id'])
+            ->mapWithKeys(fn ($h) => ["{$h->origen}|{$h->referencia_id}" => true]);
+
+        return $faltan->reject(fn (array $a) => isset($hechas["{$a['origen']}|{$a['referencia_id']}"]))->sortBy('fecha')->values();
     }
 
     private function asigLocal(object $v): array
@@ -98,6 +126,35 @@ class HojaHorasExtraService
             'turno' => $ok ? "extra@{$t->hora_inicio}-{$t->hora_fin}" : 'extra', 'municipio' => $t->municipio, 'hora_inicio' => $t->hora_inicio, 'hora_fin' => $t->hora_fin, 'motivo' => (string) $t->detalle];
     }
 
+    private function especificos(int $pid): Builder
+    {
+        return DB::table(TurnoEspecificoService::TABLA.' as s')->leftJoin('app_especialidades as e', 'e.id', '=', 's.especialidad_id')
+            ->where('s.solicitante_id', $pid)->where('s.estado', 'aprobada')->select('s.*', 'e.nombre as esp_nombre');
+    }
+
+    /** Un turno especial no tiene horario, solo duración: como turno lleva el nombre de la especialidad. */
+    private function asigEspecifico(object $s): array
+    {
+        $esp = trim((string) $s->esp_nombre) ?: 'Turno especial';
+        $detalle = trim((string) $s->motivo);
+        $fecha = substr($s->fecha, 0, 10);
+
+        return ['origen' => 'especifico', 'referencia_id' => (int) $s->id, 'policia_id' => (int) $s->solicitante_id, 'fecha' => $fecha, 'fecha_fin' => $fecha,
+            'turno' => mb_substr($esp, 0, 40), 'municipio' => 'Sa Pobla', 'hora_inicio' => null, 'hora_fin' => null, 'motivo' => $esp.($detalle !== '' ? ": {$detalle}" : ''),
+            'minutos' => (int) $s->minutos, 'reportado' => $s->origen !== 'asignacion'];
+    }
+
+    /** Cómo se lee el turno de una asignación o de una hoja guardada: sus horas, la especialidad o el nombre del turno. */
+    public static function textoTurno(array|object $a): string
+    {
+        $a = (array) $a;
+        if ($a['hora_inicio']) {
+            return $a['hora_inicio'].'–'.$a['hora_fin'];
+        }
+
+        return $a['origen'] === 'especifico' ? (string) $a['turno'] : CuadranteMensual::labelTurno($a['turno']);
+    }
+
     /** La asignación tiene que seguir existiendo y ser del agente. */
     public function asignacion(string $origen, int $ref, int $pid): ?array
     {
@@ -112,6 +169,11 @@ class HojaHorasExtraService
 
             return $mia ? $this->asigMun($t, $pid) : null;
         }
+        if ($origen === 'especifico') {
+            $s = $this->especificos($pid)->where('s.id', $ref)->first();
+
+            return $s ? $this->asigEspecifico($s) : null;
+        }
 
         return null;
     }
@@ -119,6 +181,12 @@ class HojaHorasExtraService
     /** Cuándo acaba el turno (la noche, al día siguiente). Si no tiene horas, al terminar su último día. */
     public static function fin(array $a): DateTimeImmutable
     {
+        if ($a['origen'] === 'especifico') {
+            // Lo que reporta el agente ya está hecho; lo que le asignan puede ser de un día que aún no ha llegado.
+            $dia = new DateTimeImmutable($a['fecha'], Fechas::tz());
+
+            return $a['reportado'] ? $dia : $dia->modify('+1 day');
+        }
         if ($a['fecha_fin'] > $a['fecha'] && preg_match('/^\d{2}:\d{2}$/', (string) $a['hora_fin'])) {
             return new DateTimeImmutable("{$a['fecha_fin']} {$a['hora_fin']}", Fechas::tz());
         }
@@ -175,6 +243,9 @@ class HojaHorasExtraService
         $n = CuadranteMensual::normalizar($a['turno']);
         $porDia = in_array($n, ['dia', 'noche'], true) ? 12.0 : Prioridad::horasEntre($a['hora_inicio'], $a['hora_fin']);
         $total = $porDia ? round($porDia * count(self::dias($a['fecha'], $a['fecha_fin'])), 2) : null;
+        if (isset($a['minutos'])) {
+            $total = round($a['minutos'] / 60, 2);
+        }
 
         return [
             'any' => $any, 'mes' => $mes, 'dia' => $dia, 'nombre' => (string) $p->nombre, 'cpIntern' => (string) $p->numero_interno, 'categoria' => (string) $p->categoria,

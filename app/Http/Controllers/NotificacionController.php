@@ -2,9 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Policia;
+use App\Services\InformeFdsService;
+use App\Services\MaterialService;
 use App\Services\PushMovilService;
+use App\Services\SugerenciaService;
 use App\Support\AppState;
 use App\Support\ComoUsuario;
+use App\Support\DestinatariosAvisos;
 use App\Support\ErrorNegocio;
 use App\Support\Reglas;
 use Illuminate\Http\Request;
@@ -19,8 +24,12 @@ class NotificacionController extends Controller
         'cuadrante' => 'Cuadrante', 'cambios' => 'Cambios de turno', 'ap' => 'AP', 'bajas' => 'Bajas', 'compensacion' => 'Días de compensación', 'vacaciones' => 'Vacaciones', 'permisos' => 'Permisos',
         'prolongacion' => 'Prolongación', 'turnos-especificos' => 'Turnos/horas especiales', 'turnos-extra' => 'Turnos extra',
         'hojas-servicio' => 'Hojas de servicio', 'informes-fds' => 'Informe semanal', 'ordenes-servicio' => 'Órdenes de servicio', 'vestuario' => 'Vestuario',
-        'armamento' => 'Armamento', 'sugerencias' => 'Buzón de sugerencias', 'configuraciones' => 'Configuraciones', 'policias' => 'Policías',
+        'armamento' => 'Armamento', 'sugerencias' => 'Buzón de sugerencias',
     ];
+
+    /** Módulo del inicio de los tipos que solo avisan con él activado (los demás también llegan al cambiar un día en el cuadrante). */
+    private const MODULOS = ['prolongacion' => 'prolongacion', 'turnos-especificos' => 'turnosEspecificos', 'turnos-extra' => 'turnosExtra', 'hojas-servicio' => 'hojasServicio',
+        'informes-fds' => 'informeFinDeSemana', 'ordenes-servicio' => 'ordenesServicio', 'vestuario' => 'vestuario', 'armamento' => 'armamento', 'sugerencias' => 'sugerencias'];
 
     /** Segundos que tarda en salir la prueba al móvil (menos de un minuto: muchos servidores cortan ahí la petición). */
     public const ESPERA_PRUEBA = 50;
@@ -32,6 +41,41 @@ class NotificacionController extends Controller
         'cuadrante' => 'Cuadrante', 'cuadrantes' => 'Cuadrante', 'ordenes-servicio' => 'Órdenes de servicio', 'vestuario' => 'Material', 'armamento' => 'Material',
         'sugerencias' => 'Sugerencias', 'informes-fin-de-semana' => 'Informes', 'hojas-servicio' => 'Hojas de servicio',
     ];
+
+    /**
+     * Los tipos de aviso que le pueden llegar a este agente, con lo que recibe además de lo suyo (null = solo lo suyo).
+     * El informe semanal y el buzón solo avisan a quien los recibe según Configuraciones.
+     *
+     * @return array<string, array{nombre: string, ademas: ?string}>
+     */
+    public static function tiposDe(Policia $u): array
+    {
+        $state = app(AppState::class);
+        $gestiona = $u->gestionaCuadrante();
+        $tipos = [];
+        foreach (self::CLAVES as $k => $nombre) {
+            if (! $u->isAdmin() && isset(self::MODULOS[$k]) && ! $state->moduloVisible(self::MODULOS[$k])) {
+                continue;
+            }
+            $soloDestinatarios = match ($k) {
+                'informes-fds' => app(InformeFdsService::class),
+                'sugerencias' => app(SugerenciaService::class),
+                default => null,
+            };
+            if ($soloDestinatarios && ! $soloDestinatarios->destinatarios()->contains('id', $u->id)) {
+                continue;
+            }
+            $ademas = match (true) {
+                isset(DestinatariosAvisos::APARTADOS[$k]) => $gestiona
+                    && (DestinatariosAvisos::marcado($k, 'app', (int) $u->id) || DestinatariosAvisos::marcado($k, 'telegram', (int) $u->id)),
+                isset(MaterialService::TIPOS[$k]) => app(MaterialService::class)->esResponsable($k, $u),
+                default => false,
+            };
+            $tipos[$k] = ['nombre' => $nombre, 'ademas' => $ademas ? 'Lo tuyo y lo que piden los agentes' : null];
+        }
+
+        return $tipos;
+    }
 
     /** Clave de TIPOS_RUTA para el «hash» de una notificación, o 'otros'. */
     public static function tipo(?string $hash): string
@@ -67,7 +111,8 @@ class NotificacionController extends Controller
         $lista = $consulta->orderByDesc('created_at')->orderByDesc('id')->paginate(25)->withQueryString();
 
         return view('notificaciones.index', ['lista' => $lista, 'prefs' => $reglas->prefsAvisos((int) $u->id), 'soloNuevas' => $soloNuevas, 'tipo' => $tipo,
-            'porTipo' => $porTipo, 'sinLeer' => array_sum(array_column($porTipo, 'nuevas')), 'movil' => $push->paraPantalla((int) $u->id)]);
+            'porTipo' => $porTipo, 'sinLeer' => array_sum(array_column($porTipo, 'nuevas')), 'movil' => $push->paraPantalla((int) $u->id),
+            'tipos' => self::tiposDe($u)]);
     }
 
     /**
@@ -141,11 +186,14 @@ class NotificacionController extends Controller
         $app = [];
         $tg = [];
         $movil = [];
-        foreach (array_keys(self::CLAVES) as $k) {
+        $suyos = array_keys(self::tiposDe($u));
+        foreach ($suyos as $k) {
             $app[$k] = ! empty($request->input("app.{$k}"));
             $tg[$k] = ! empty($request->input("tg.{$k}"));
             $movil[$k] = ! empty($request->input("movil.{$k}"));
         }
+        // Los que no ve se quedan activados por si algún día le tocan, salvo en el móvil si no quiere ninguno.
+        $movil += array_fill_keys(array_keys(self::CLAVES), in_array(true, $movil, true));
         $state->actualizar($u, function (array &$pl) use ($u, $app, $tg, $movil, $request) {
             $pl['meta']['notifPrefsByUser'][(string) $u->id] = ['appEnabled' => $request->boolean('app_enabled'), 'appByKey' => $app, 'telegramByKey' => $tg, 'movilByKey' => $movil];
         });
@@ -159,7 +207,7 @@ class NotificacionController extends Controller
         self::sinImpersonar($request);
         $d = $request->validate(['endpoint' => ['required', 'string', 'max:2000'], 'p256dh' => ['required', 'string', 'max:200'], 'auth' => ['required', 'string', 'max:100']]);
         ComoUsuario::run($request->user(), fn () => $push->activar((int) $request->user()->id, $d['endpoint'], $d['p256dh'], $d['auth'], (string) $request->userAgent()));
-        $request->session()->flash('status', 'Avisos activados en este dispositivo. Marca en la columna «Móvil» los que quieras recibir.');
+        $request->session()->flash('status', 'Avisos activados en este dispositivo.');
 
         return response()->json(['ok' => true]);
     }

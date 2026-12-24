@@ -39,10 +39,10 @@
     <p>Toca el botón azul <strong>Pedir AP</strong>.</p>
 </x-guia-paso>
 
-<x-guia-paso numero="3" titulo="Elige el día, el turno y el motivo" img="a03-formulario.png" alt="Formulario de nuevo AP">
+<x-guia-paso numero="3" titulo="Elige el día y el turno" img="a03-formulario.png" alt="Formulario de nuevo AP">
     <p>Arriba, el recuadro azul te dice <strong>entre qué fechas</strong> lo puedes pedir hoy.</p>
     <p>En <strong>Tus próximos días con turno</strong>, toca el día que quieres (o escribe la fecha).</p>
-    <p>Comprueba el <strong>Turno</strong> (se rellena solo) y escribe el <strong>Motivo</strong>.</p>
+    <p>Comprueba el <strong>Turno</strong> (se rellena solo). El <strong>Motivo</strong> es opcional: lo puedes dejar vacío.</p>
     <p>En <strong>Año de los AP</strong> ves de qué año es el día de AP que gastas. No lo eliges tú: la app gasta primero los que te quedan del año anterior y, cuando se acaban, los del año del día elegido.</p>
     <p>En el cuadro <strong>Días de AP por año</strong> ves cuántos te quedan de cada año. Es solo para que lo sepas: al elegir el día, la app marca de qué año se gasta.</p>
     <p>Toca <strong>Enviar</strong>.</p>
@@ -80,7 +80,7 @@
     <p class="guia-caja-titulo">Si eres administrador o responsable del cuadrante</p>
     <ul class="mb-0">
         <li>En el formulario puedes elegir otro <strong>agente</strong> y pedirlo <strong>en su nombre</strong>: se comprueban las mismas reglas que si lo pidiera él, <strong>excepto la antelación mínima</strong> (para las urgencias), queda <strong>aprobado y aplicado</strong> al guardarlo y le llega un aviso.</li>
-        <li>Si pones un AP directamente en el <strong>cuadrante general</strong> (cambiando el día a mano), es lo mismo que pedirlo en su nombre, con las mismas reglas (motivo, antelación, días que le quedan, mínimo de agentes…). Si falla alguna, no se pone y te dice por qué; si no, sale en esta lista <strong>aprobado</strong>, gasta un día de sus AP y le llega un aviso. Si ese día tiene más de un turno, elige cuál en <strong>Turno</strong>; en <strong>Año de los AP</strong> ves de qué año es el día que gasta (primero los que le quedan del año anterior). Si lo cancelas desde la lista, el día del cuadrante vuelve a como estaba. Si en el cuadrante pones otra cosa encima (por ejemplo, <strong>Libre</strong>), el AP queda cancelado, el turno extra que lo cubría se retira si todavía no está asignado y le llega un aviso.</li>
+        <li>Si pones un AP directamente en el <strong>cuadrante general</strong> (cambiando el día a mano), es lo mismo que pedirlo en su nombre, con las mismas reglas (antelación, días que le quedan, mínimo de agentes…). Si falla alguna, no se pone y te dice por qué; si no, sale en esta lista <strong>aprobado</strong>, gasta un día de sus AP y le llega un aviso. Si ese día tiene más de un turno, elige cuál en <strong>Turno</strong>; en <strong>Año de los AP</strong> ves de qué año es el día que gasta (primero los que le quedan del año anterior). Si lo cancelas desde la lista, el día del cuadrante vuelve a como estaba. Si en el cuadrante pones otra cosa encima (por ejemplo, <strong>Libre</strong>), el AP queda cancelado, el turno extra que lo cubría se retira si todavía no está asignado y le llega un aviso.</li>
         <li>Si ya no le quedan AP, la app no lo pone y te avisa: primero tienes que aumentarle el cupo de AP de ese año en su ficha (<strong>Policías</strong>).</li>
         <li>Dentro de un AP, con <strong>Cambiar año</strong> puedes cambiar de qué año son los días que gasta, también si ya está aprobado (por ejemplo, un AP del año pasado que se hace ahora). Se comprueba que le queden de ese año, y no deja pasarlo al año nuevo mientras pueda gastar los del anterior. No toca el cuadrante.</li>
         <li>En <strong>Policías</strong> ves cuántos AP lleva y cuántos le quedan a cada agente de cada año. Los responsables del cuadrante lo pueden consultar; las fichas solo las cambia el administrador.</li>

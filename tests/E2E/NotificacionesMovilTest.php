@@ -2,16 +2,19 @@
 
 namespace Tests\E2E;
 
+use App\Http\Controllers\NotificacionController;
+use App\Models\Policia;
 use App\Services\PushMovilService;
 use App\Support\Avisos;
 use App\Support\CifradoPush;
+use App\Support\Reglas;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Sleep;
 
-/** Notificaciones al móvil: nadie recibe nada hasta que activa su móvil y marca qué avisos quiere. */
+/** Notificaciones al móvil: nadie recibe nada hasta que activa su móvil; desde entonces, todo menos lo que desmarque. */
 class NotificacionesMovilTest extends E2ETestCase
 {
     private const AGENTE = 3;
@@ -87,22 +90,60 @@ class NotificacionesMovilTest extends E2ETestCase
         parent::tearDown();
     }
 
-    public function test_01_de_entrada_no_se_recibe_nada(): void
+    public function test_01_todo_marcado_de_entrada_y_llega_al_activar_el_movil(): void
     {
-        $this->puedeVer(self::AGENTE, '/notificaciones')->assertSee('Avisos en el móvil')->assertSee('Activar en este móvil')->assertDontSee('Dispositivos activados')
-            ->assertDontSee('name="movil[ap]" value="1" class="js-pref-movil" aria-label="AP en el móvil" checked', false);
+        $casilla = 'name="movil[ap]" value="1" class="js-pref-movil" aria-label="AP en el móvil" checked';
+        $avisos = function (Avisos $a) {
+            $a->campana(self::AGENTE, 'success', 'Tu AP ha sido aprobado.', '/ap/1', 'ap');
+            $a->campana(self::AGENTE, 'info', 'Cambio de turno', '/cambios/1', 'cambios');
+            $a->campana(self::AGENTE, 'info', 'Sin tipo', '/inicio', null);
+        };
+        $this->puedeVer(self::AGENTE, '/notificaciones')->assertSee('Avisos en el móvil')->assertSee('Activar en este móvil')->assertDontSee('Dispositivos activados')->assertSee($casilla, false);
         $this->puedeVer(self::AGENTE, '/perfil')->assertSee('Avisos en el móvil')->assertDontSee('Probar en 1 minuto');
+        $this->assertSame([], $this->enviados($avisos), 'Sin activar el móvil no sale nada');
 
-        // Con el móvil activado pero sin marcar ningún tipo tampoco, y se le dice.
+        // Basta con activarlo desde Mi perfil.
         $this->activar(self::AGENTE);
-        $this->puedeVer(self::AGENTE, '/perfil')->assertSee('Chrome en Android')->assertSee('Falta elegir qué avisos quieres')->assertSee('Probar en 1 minuto');
-        $this->assertSame([], $this->enviados(fn (Avisos $a) => $a->campana(self::AGENTE, 'success', 'Tu AP ha sido aprobado.', '/ap/1', 'ap')));
+        $this->puedeVer(self::AGENTE, '/perfil')->assertSee('Chrome en Android')->assertSee('Probar en 1 minuto')->assertDontSee('No te llegará ningún aviso');
+        $this->assertCount(3, $this->enviados($avisos));
+
+        // Con todo desmarcado no llega nada, y se le dice.
+        $this->marcar(self::AGENTE, []);
+        $this->puedeVer(self::AGENTE, '/perfil')->assertSee('No te llegará ningún aviso');
+        $this->puedeVer(self::AGENTE, '/notificaciones')->assertDontSee($casilla, false);
+        $this->assertSame([], $this->enviados($avisos));
+
+        // Quien guardó cuando empezaban sin marcar pasa a tenerlos todos; quien eligió alguno, no cambia.
+        $this->marcar(self::OTRO, ['ap']);
+        (require database_path('migrations/2026_12_24_210000_avisos_al_movil_todos_marcados.php'))->up();
+        $this->app->forgetScopedInstances();
+        $this->assertCount(3, $this->enviados($avisos));
+        $this->assertCount(1, array_filter(array_intersect_key(app(Reglas::class)->prefsAvisos(self::OTRO)['movilByKey'], NotificacionController::tiposDe(Policia::find(self::OTRO)))));
+    }
+
+    public function test_01b_cada_uno_ve_arriba_solo_los_avisos_que_le_afectan(): void
+    {
+        $mandos = 'Lo tuyo y lo que piden los agentes';
+        $agente = $this->puedeVer(self::OTRO, '/notificaciones')->assertSeeInOrder(['Avisos en el móvil', 'Qué avisos quiero recibir', 'Avisos recibidos'])
+            ->assertSee('name="app[ap]"', false)->assertDontSee($mandos);
+        foreach (['informes-fds', 'sugerencias', 'configuraciones', 'policias'] as $clave) {
+            $agente->assertDontSee("name=\"app[{$clave}]\"", false);
+        }
+        // El administrador recibe el buzón si no se ha elegido a nadie.
+        $this->puedeVer(1, '/notificaciones')->assertSee($mandos)->assertSee('name="app[sugerencias]"', false)->assertDontSee('name="app[configuraciones]"', false);
+
+        // Lo que no ve no se guarda como desmarcado: si un día le toca, le llega.
+        $this->marcar(self::OTRO, ['ap']);
+        $this->guardarReglas(['informeFinDeSemana' => ['destinatariosTelegramIds' => [self::OTRO]], 'sugerencias' => ['destinatariosIds' => [self::OTRO]]]);
+        foreach (['informes-fds', 'sugerencias'] as $clave) {
+            $this->puedeVer(self::OTRO, '/notificaciones')->assertSeeInOrder(["name=\"app[{$clave}]\"", 'checked', "name=\"movil[{$clave}]\"", 'checked'], false);
+        }
     }
 
     public function test_02_llega_solo_lo_marcado_cifrado_y_con_el_enlace_al_aviso(): void
     {
         $this->marcar(self::AGENTE, ['ap']);
-        $this->puedeVer(self::AGENTE, '/notificaciones')->assertDontSee('Falta elegir qué avisos quieres')->assertSee('name="movil[ap]" value="1" class="js-pref-movil" aria-label="AP en el móvil" checked', false);
+        $this->puedeVer(self::AGENTE, '/notificaciones')->assertDontSee('No te llegará ningún aviso')->assertSee('name="movil[ap]" value="1" class="js-pref-movil" aria-label="AP en el móvil" checked', false);
         $envios = $this->enviados(function (Avisos $a) {
             $a->campana(self::AGENTE, 'success', 'Tu AP del 9 de enero ha sido aprobado.', '/ap/1', 'ap');
             $a->campana(self::AGENTE, 'info', 'Otra cosa', '/cambios/1', 'cambios');

@@ -37,8 +37,7 @@ class AusenciaDesdeCuadranteTest extends E2ETestCase
         [$f, $turno] = $this->diaTrabajo(self::AGENTE, $this->dia(10));
         $ajuste = ['policia_id' => self::AGENTE, 'fecha' => $f, 'modo' => 'ap'];
 
-        // Las reglas del apartado: motivo de 5 caracteres y antelación máxima.
-        $this->assertStringContainsString('motivo', $this->rechazado(1, '/cuadrantes/ajuste', $ajuste + ['motivo' => 'x']));
+        // Las reglas del apartado: antelación máxima.
         [$lejos] = $this->diaTrabajo(self::AGENTE, $this->dia(60));
         $this->rechazado(1, '/cuadrantes/ajuste', ['fecha' => $lejos, 'motivo' => 'Asunto familiar'] + $ajuste);
         $this->assertSame(0, DB::table('app_solicitudes_ap')->where('solicitante_id', self::AGENTE)->count());

@@ -24,11 +24,13 @@ use Illuminate\Support\Facades\Log;
  * (se resalta el preferido, pero quien reparte puede elegir cualquiera de ellos).
  * Nadie recibe un segundo turno mientras otro con turnos posibles no haya recibido el primero.
  * Cada agente puede decir con cuántos turnos del mes se conforma: al llegar a ese número deja de tocarle.
+ * Solo cuentan los asignados desde que lo eligió (los de antes suman horas, pero no restan), y en cada ronda se empieza de cero.
  */
 class RepartoExtraService
 {
     public const PREFERENCIAS = 'app_turnos_extra_preferencias';
 
+    /** Una fila por agente y mes que ha contestado con cuántos se conforma; «maximo» 0 = todos los que le toquen. */
     public const MAXIMOS = 'app_turnos_extra_maximos';
 
     public function __construct(private TurnoExtraService $te) {}
@@ -145,14 +147,25 @@ class RepartoExtraService
     }
 
     /**
-     * Con cuántos turnos de ese mes se conforma cada agente (quien no lo ha dicho no sale: todos los que le toquen).
+     * Con cuántos turnos de ese mes se conforma cada agente (quien no lo ha dicho, o los quiere todos, no sale).
      *
      * @param  list<int>  $pids
-     * @return array<int, int>
+     * @return array<int, object{maximo: int, actualizado_en: ?string}>
      */
     private function maximos(string $ym, array $pids): array
     {
-        return $pids ? DB::table(self::MAXIMOS)->where('mes', $ym)->whereIn('policia_id', $pids)->pluck('maximo', 'policia_id')->map(fn ($n) => (int) $n)->all() : [];
+        return $pids ? DB::table(self::MAXIMOS)->where('mes', $ym)->where('maximo', '>', 0)->whereIn('policia_id', $pids)->get()->keyBy('policia_id')->all() : [];
+    }
+
+    /**
+     * Cuántos de esos turnos asignados cuentan para el número que eligió: los asignados desde que lo eligió.
+     *
+     * @param  iterable<object{asignado_en: ?string}>  $asignados
+     * @param  object{actualizado_en: ?string}  $maximo  fila de MAXIMOS
+     */
+    private static function cuentan(iterable $asignados, object $maximo): int
+    {
+        return collect($asignados)->filter(fn ($v) => $v->asignado_en !== null && $v->asignado_en >= (string) $maximo->actualizado_en)->count();
     }
 
     // ---------------------------------------------------------------- el agente
@@ -169,11 +182,11 @@ class RepartoExtraService
     }
 
     /**
-     * Para cada mes de su lista: con cuántos turnos se conforma (null = todos los que le toquen), cuántos tiene ya
-     * asignados (también cuentan) y hasta cuántos puede elegir.
+     * Para cada mes de su lista: si ha contestado, con cuántos turnos se conforma (null = todos los que le toquen),
+     * cuántos le han asignado desde que lo dijo, cuántos tenía de antes (no cuentan) y hasta cuántos puede elegir.
      *
      * @param  iterable<array{g: array, orden: ?int}>  $lista  misTurnos()['lista']
-     * @return array<string, array{quiere: ?int, asignados: int, tope: int}>
+     * @return array<string, array{contestado: bool, quiere: ?int, asignados: int, antes: int, tope: int}>
      */
     public function cuantosQuiere(Policia $u, iterable $lista): array
     {
@@ -181,48 +194,82 @@ class RepartoExtraService
         if ($porMes->isEmpty()) {
             return [];
         }
-        $maximos = DB::table(self::MAXIMOS)->where('policia_id', $u->id)->whereIn('mes', $porMes->keys())->pluck('maximo', 'mes');
+        $maximos = DB::table(self::MAXIMOS)->where('policia_id', $u->id)->whereIn('mes', $porMes->keys())->get()->keyBy('mes');
         $asignados = DB::table(TurnoExtraService::TABLA)->where('policia_asignado_id', $u->id)
             ->where('fecha', '>=', $porMes->keys()->min().'-01')->where('fecha', '<=', $porMes->keys()->max().'-31')
-            ->pluck('fecha')->countBy(fn ($f) => substr((string) $f, 0, 7));
+            ->get(['fecha', 'asignado_en'])->groupBy(fn ($v) => substr((string) $v->fecha, 0, 7));
 
         return $porMes->map(function (int $apuntados, string $ym) use ($maximos, $asignados) {
-            $ya = (int) ($asignados[$ym] ?? 0);
+            $delMes = $asignados[$ym] ?? collect();
+            $quiere = (int) ($maximos[$ym]->maximo ?? 0) ?: null;
+            $ya = $quiere ? self::cuentan($delMes, $maximos[$ym]) : 0;
 
-            return ['quiere' => isset($maximos[$ym]) ? (int) $maximos[$ym] : null, 'asignados' => $ya, 'tope' => $ya + $apuntados];
+            return ['contestado' => isset($maximos[$ym]), 'quiere' => $quiere, 'asignados' => $ya, 'antes' => $delMes->count() - $ya, 'tope' => $ya + $apuntados];
         })->all();
     }
 
     /**
-     * Guarda con cuántos turnos de cada mes se conforma (vacío = todos los que le toquen). Solo los meses de su lista.
+     * Meses con más de un turno en su lista en los que le falta decir con cuántos se conforma (aunque sea «todos»).
      *
-     * @param  array<string, mixed>  $porMes  «2027-01» => número
-     * @return array<string, ?int> los meses que han cambiado
+     * @param  array<string, array{contestado: bool, tope: int}>  $cuantos  cuantosQuiere()
+     * @return list<string>
+     */
+    public static function sinContestar(array $cuantos): array
+    {
+        return array_keys(array_filter($cuantos, fn (array $c) => ! $c['contestado'] && $c['tope'] > 1));
+    }
+
+    /**
+     * Al apuntarse a más turnos con un número ya puesto: aviso para que lo revise (null si no ha puesto ninguno).
+     *
+     * @param  list<int>  $ids  plazas a las que se acaba de apuntar
+     */
+    public function avisoNumero(Policia $u, array $ids): ?string
+    {
+        $meses = DB::table(TurnoExtraService::TABLA)->whereIn('id', $ids)->pluck('fecha')->map(fn ($f) => substr((string) $f, 0, 7))->unique();
+        $puestos = DB::table(self::MAXIMOS)->where('policia_id', $u->id)->whereIn('mes', $meses)->where('maximo', '>', 0)->orderBy('mes')->get();
+        if ($puestos->isEmpty()) {
+            return null;
+        }
+
+        return 'Tienes puesto que te conformas con '.$puestos->map(fn ($m) => ((int) $m->maximo === 1 ? '1 turno' : "{$m->maximo} turnos").' en '.self::nombreMes($m->mes))->implode(' y ')
+            .'. Quizá te interesa cambiarlo.';
+    }
+
+    /**
+     * Guarda con cuántos turnos de cada mes se conforma («todos» = todos los que le toquen; vacío = sin contestar, no
+     * cambia nada). Solo los meses de su lista.
+     * «actualizado_en» es desde cuándo se cuenta (empezarRonda()): cambiar el número no lo mueve, y lo que ya le ha tocado sigue contando.
+     *
+     * @param  array<string, mixed>  $porMes  «2027-01» => número o «todos»
+     * @return array<string, ?int> los meses que han cambiado (null = todos)
      */
     public function guardarCuantosQuiere(Policia $u, array $porMes): array
     {
         $cambios = [];
+        $filas = [];
         foreach ($this->cuantosQuiere($u, $this->misTurnos($u)['lista']) as $ym => $mes) {
             if (! array_key_exists($ym, $porMes)) {
                 continue;
             }
             $n = is_scalar($porMes[$ym]) || $porMes[$ym] === null ? trim((string) $porMes[$ym]) : 'x';
-            if ($n !== '' && (! ctype_digit($n) || (int) $n < 1 || (int) $n > 99)) {
+            if ($n === '') {
+                continue;
+            }
+            if ($n !== 'todos' && (! ctype_digit($n) || (int) $n < 1 || (int) $n > 99)) {
                 throw new ErrorNegocio('Elige con cuántos turnos te conformas, o «Todos los que me toquen».');
             }
-            $quiere = $n === '' ? null : (int) $n;
-            if ($quiere !== $mes['quiere']) {
+            $quiere = $n === 'todos' ? null : (int) $n;
+            if (! $mes['contestado'] || $quiere !== $mes['quiere']) {
                 $cambios[$ym] = $quiere;
+                // Pasar de «todos» a un número empieza a contar ahora.
+                $filas[$ym] = ['maximo' => (int) $quiere] + ($mes['quiere'] === null ? ['actualizado_en' => now()] : []);
             }
         }
-        if ($cambios) {
-            ComoUsuario::run($u, function () use ($u, $cambios) {
-                foreach ($cambios as $ym => $quiere) {
-                    if ($quiere === null) {
-                        DB::table(self::MAXIMOS)->where('policia_id', $u->id)->where('mes', $ym)->delete();
-                    } else {
-                        DB::table(self::MAXIMOS)->updateOrInsert(['policia_id' => $u->id, 'mes' => $ym], ['maximo' => $quiere, 'actualizado_en' => now()]);
-                    }
+        if ($filas) {
+            ComoUsuario::run($u, function () use ($u, $filas) {
+                foreach ($filas as $ym => $fila) {
+                    DB::table(self::MAXIMOS)->updateOrInsert(['policia_id' => $u->id, 'mes' => $ym], $fila);
                 }
             });
         }
@@ -332,6 +379,24 @@ class RepartoExtraService
         return count($filas);
     }
 
+    /**
+     * Al apuntarse a otro turno del mes: si ya tenía los que quería o no le quedaba ninguno por repartir, empieza otra
+     * ronda y el número que eligió vuelve a contar de cero. Se llama antes de guardar la inscripción.
+     */
+    public function empezarRonda(int $pid, string $fecha): void
+    {
+        $ym = substr($fecha, 0, 7);
+        $maximo = $this->maximos($ym, [$pid])[$pid] ?? null;
+        if (! $maximo) {
+            return;
+        }
+        $asignados = DB::table(TurnoExtraService::TABLA)->where('policia_asignado_id', $pid)
+            ->where('fecha', '>=', "{$ym}-01")->where('fecha', '<=', "{$ym}-31")->get(['asignado_en']);
+        if (self::cuentan($asignados, $maximo) >= (int) $maximo->maximo || ! $this->abiertas($ym)->contains(fn ($g) => $this->te->estaInscrito($g, $pid))) {
+            DB::table(self::MAXIMOS)->where('id', $maximo->id)->update(['actualizado_en' => now()]);
+        }
+    }
+
     // ---------------------------------------------------------------- ¿hay gente suficiente?
 
     /**
@@ -356,9 +421,9 @@ class RepartoExtraService
         if ($pids) {
             $asignados = DB::table(TurnoExtraService::TABLA)->whereIn('policia_asignado_id', $pids)
                 ->where('fecha', '>=', substr($grupos->min('fecha'), 0, 7).'-01')->where('fecha', '<=', substr($grupos->max('fecha'), 0, 7).'-31')
-                ->get(['policia_asignado_id', 'fecha'])->countBy(fn ($v) => $v->policia_asignado_id.'|'.substr($v->fecha, 0, 7));
-            foreach (DB::table(self::MAXIMOS)->whereIn('policia_id', $pids)->get(['policia_id', 'mes', 'maximo']) as $m) {
-                $hueco["{$m->policia_id}|{$m->mes}"] = (int) $m->maximo - (int) ($asignados["{$m->policia_id}|{$m->mes}"] ?? 0);
+                ->get(['policia_asignado_id', 'fecha', 'asignado_en'])->groupBy(fn ($v) => $v->policia_asignado_id.'|'.substr($v->fecha, 0, 7));
+            foreach (DB::table(self::MAXIMOS)->where('maximo', '>', 0)->whereIn('policia_id', $pids)->get(['policia_id', 'mes', 'maximo', 'actualizado_en']) as $m) {
+                $hueco["{$m->policia_id}|{$m->mes}"] = (int) $m->maximo - self::cuentan($asignados["{$m->policia_id}|{$m->mes}"] ?? [], $m);
             }
         }
 
@@ -475,7 +540,7 @@ class RepartoExtraService
         // Turnos de Sa Pobla de este mes ya asignados a cada uno (marcan en qué vuelta va).
         $asignados = DB::table(TurnoExtraService::TABLA)->whereNotNull('policia_asignado_id')
             ->where('fecha', '>=', "{$ym}-01")->where('fecha', '<=', (new DateTimeImmutable("{$ym}-01"))->format('Y-m-t'))
-            ->orderBy('fecha')->get(['policia_asignado_id', 'fecha', 'turno'])->groupBy('policia_asignado_id');
+            ->orderBy('fecha')->get(['policia_asignado_id', 'fecha', 'turno', 'asignado_en'])->groupBy('policia_asignado_id');
         $ordenes = $this->ordenes(array_keys($porAgente));
         $maximos = $this->maximos($ym, array_keys($porAgente));
 
@@ -487,8 +552,9 @@ class RepartoExtraService
             $p = $policias[$pid];
             $opciones = [];
             $primera = null;
-            $quiere = $maximos[$pid] ?? null;
-            $completo = $quiere !== null && count($asignados[$pid] ?? []) >= $quiere;
+            $quiere = isset($maximos[$pid]) ? (int) $maximos[$pid]->maximo : null;
+            $tiene = $quiere === null ? 0 : self::cuentan($asignados[$pid] ?? [], $maximos[$pid]);
+            $completo = $quiere !== null && $tiene >= $quiere;
             foreach ($this->enSuOrden($pid, collect($gs), $ordenes) as $x) {
                 if ($primera !== null) {
                     $opciones[] = $x + ['estado' => 'espera', 'motivo' => null];
@@ -506,7 +572,7 @@ class RepartoExtraService
                 }
             }
             $agentes[] = ['policia' => $p, 'stats' => $stats[$pid] ?? Prioridad::vacio(), 'opciones' => $opciones, 'primera' => $primera,
-                'quiere' => $quiere, 'completo' => $completo,
+                'quiere' => $quiere, 'tiene' => $tiene, 'completo' => $completo,
                 'asignados' => collect($asignados[$pid] ?? [])->map(fn ($v) => ['fecha' => substr($v->fecha, 0, 10), 'turno' => (string) $v->turno])->values()->all()];
         }
         // Primero quienes pueden recibir un turno, por vueltas (menos turnos este mes) y en orden de prioridad.
@@ -566,7 +632,7 @@ class RepartoExtraService
         $ordenes = $this->ordenes($pids);
         $maximos = $this->maximos($ym, $pids);
         $asignados = $maximos ? DB::table(TurnoExtraService::TABLA)->whereIn('policia_asignado_id', array_keys($maximos))
-            ->where('fecha', '>=', "{$ym}-01")->where('fecha', '<=', "{$ym}-31")->pluck('policia_asignado_id')->countBy() : collect();
+            ->where('fecha', '>=', "{$ym}-01")->where('fecha', '<=', "{$ym}-31")->get(['policia_asignado_id', 'asignado_en'])->groupBy('policia_asignado_id') : collect();
         $corto = fn (array $x) => substr(Fechas::corta($x['fecha']), 0, 5).' '.(['dia' => 'Día', 'noche' => 'Tarde'][$x['turno']] ?? CuadranteMensual::labelTurno($x['turno']));
         $out = [];
         foreach ($pids as $pid) {
@@ -578,7 +644,7 @@ class RepartoExtraService
             $puesto = $suyos->count() === 1 || $suyos[$i]['orden'] !== null ? $i + 1 : null;
             $out[$pid] = ['puesto' => $puesto, 'de' => $suyos->count(),
                 'antes' => $suyos->take($i)->filter(fn ($x) => $x['orden'] !== null)->map(fn ($x) => $corto($x['g']))->values()->all(),
-                'completo' => isset($maximos[$pid]) && (int) ($asignados[$pid] ?? 0) >= $maximos[$pid]];
+                'completo' => isset($maximos[$pid]) && self::cuentan($asignados[$pid] ?? [], $maximos[$pid]) >= (int) $maximos[$pid]->maximo];
         }
 
         return $out;
@@ -628,7 +694,7 @@ class RepartoExtraService
                 ->concat($enPlazo->filter(fn ($x) => in_array($pid, $x['pids'], true))
                     ->map(fn ($x) => ['g' => $x['g'], 'orden' => $ordenes[$pid.'|'.self::clave($x['g']['fecha'], $x['g']['turno'])] ?? null, 'enPlazo' => true]))
                 ->sortBy(fn ($x) => $x['orden'] ?? PHP_INT_MAX)->values();
-            $llega = ! $a['completo'] && $a['quiere'] !== null && count($a['asignados']) + 1 >= $a['quiere'];
+            $llega = ! $a['completo'] && $a['quiere'] !== null && $a['quiere'] <= $a['tiene'] + 1;
             foreach ($suyos->where('enPlazo', false) as $este) {
                 $clave = self::clave($este['g']['fecha'], $este['g']['turno']);
                 if ($solo !== null && $clave !== $solo) {

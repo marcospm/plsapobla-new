@@ -315,8 +315,8 @@ Route::middleware('auth')->group(function () {
     Route::prefix('hojas-horas-extra')->name('hojas.')->controller(HojaHorasExtraController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::get('/enviadas', 'pendientes')->name('pendientes');
-        Route::get('/{origen}/{ref}', 'form')->where('origen', 'local|municipal')->whereNumber('ref')->name('form');
-        Route::post('/{origen}/{ref}', 'guardar')->where('origen', 'local|municipal')->whereNumber('ref')->name('guardar');
+        Route::get('/{origen}/{ref}', 'form')->where('origen', 'local|municipal|especifico')->whereNumber('ref')->name('form');
+        Route::post('/{origen}/{ref}', 'guardar')->where('origen', 'local|municipal|especifico')->whereNumber('ref')->name('guardar');
         Route::get('/{id}', 'show')->whereNumber('id')->name('show');
         Route::post('/{id}/procesar', 'procesar')->whereNumber('id')->name('procesar');
     });

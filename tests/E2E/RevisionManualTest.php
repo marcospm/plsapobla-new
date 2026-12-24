@@ -3,6 +3,7 @@
 namespace Tests\E2E;
 
 use App\Http\Controllers\NotificacionController;
+use App\Models\Policia;
 use App\Support\AppState;
 use App\Support\Avisos;
 use App\Support\Prioridad;
@@ -105,13 +106,13 @@ class RevisionManualTest extends E2ETestCase
 
         // Sin tocar nada, todas las casillas (app y Telegram) vienen marcadas.
         $html = $this->puedeVer(3, '/notificaciones')->getContent();
-        foreach (array_keys(NotificacionController::CLAVES) as $clave) {
+        foreach (array_keys(NotificacionController::tiposDe(Policia::find(3))) as $clave) {
             $this->assertMatchesRegularExpression('/name="app\['.preg_quote($clave, '/').'\]"[^>]*checked/', $html, "app.{$clave}");
             $this->assertMatchesRegularExpression('/name="tg\['.preg_quote($clave, '/').'\]"[^>]*checked/', $html, "tg.{$clave}");
         }
 
         // Si quita los AP, ya no le llegan a la campana; el resto sí.
-        $todas = array_fill_keys(array_keys(NotificacionController::CLAVES), 1);
+        $todas = array_fill_keys(array_keys(NotificacionController::tiposDe(Policia::find(3))), 1);
         $this->ok(3, '/notificaciones/preferencias', ['app_enabled' => 1, 'app' => array_diff_key($todas, ['ap' => 1]), 'tg' => $todas]);
         $antes = DB::table('app_notificaciones')->where('user_id', 3)->count();
         app(Avisos::class)->campana(3, 'info', 'Aviso de AP', '/ap', 'ap');

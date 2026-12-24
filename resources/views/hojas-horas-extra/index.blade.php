@@ -7,7 +7,7 @@
     <div class="d-flex justify-content-between mb-4 page-actions">
         <div>
             <h1>Mis hojas de horas extra</h1>
-            <p class="text-muted">Una hoja por cada turno extra que tienes asignado. Se rellena cuando el turno ha terminado. Al enviarla queda en PDF para quien crea los turnos extra.</p>
+            <p class="text-muted">Una hoja por cada turno extra que tienes asignado y por cada turno especial aprobado. Se rellena cuando el turno ha terminado. Al enviarla queda en PDF para quien crea los turnos extra.</p>
         </div>
         <div class="d-flex gap-2" style="flex-wrap:wrap">
             <a href="{{ route('turnos-extra.index') }}" class="btn btn-secondary">Turnos extra</a>
@@ -23,7 +23,7 @@
                 @php $h = $hojas[$a['origen'].'|'.$a['referencia_id']] ?? null; @endphp
                 <tr>
                     <td data-label="Fecha">{{ \App\Support\Fechas::conDia($a['fecha']) }}@if ($a['fecha_fin'] !== $a['fecha']) – {{ \App\Support\Fechas::corta($a['fecha_fin']) }}@endif</td>
-                    <td data-label="Turno">{{ $a['hora_inicio'] ? $a['hora_inicio'].'–'.$a['hora_fin'] : \App\Support\CuadranteMensual::labelTurno($a['turno']) }}</td>
+                    <td data-label="Turno">{{ \App\Services\HojaHorasExtraService::textoTurno($a) }}</td>
                     <td data-label="Lugar">{{ $a['municipio'] ?: '—' }}</td>
                     <td data-label="Estado">@include('hojas-horas-extra._estado', ['estado' => $h->estado ?? null])</td>
                     <td data-label="" class="d-flex gap-2" style="flex-wrap:wrap">
@@ -32,7 +32,7 @@
                     </td>
                 </tr>
             @empty
-                <tr><td colspan="5">No tienes turnos extra asignados.</td></tr>
+                <tr><td colspan="5">No tienes turnos extra asignados ni turnos especiales aprobados.</td></tr>
             @endforelse
             </tbody>
         </table>

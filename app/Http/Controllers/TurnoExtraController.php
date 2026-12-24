@@ -349,10 +349,11 @@ class TurnoExtraController extends Controller
         } catch (ErrorNegocio $e) {
             return $volver->withErrors(['mis' => $e->getMessage()]);
         }
+        session()->flash('avisoNumero', $r['apuntados'] ? $this->reparto->avisoNumero($request->user(), $r['ids']) : null);
         // Apuntado a uno solo: vuelve a ese turno, que ya sale como «Estás apuntado», para seguir apuntándose.
         if ($r['apuntados'] === 1 && count($r['ids']) === 1 && ! $r['errores']) {
             return redirect()->to(route('turnos-extra.index').'#te-turno-'.$r['ids'][0])
-                ->with('status', 'Te has apuntado. Cuando termines, ordena tus turnos en el paso 2.');
+                ->with('status', 'Te has apuntado. Cuando termines, ordena tus turnos en el paso 2.')->with('avisoNumeroEn', $r['ids'][0]);
         }
         // Apuntado a varios: directo a «Mi orden de preferencia», con los nuevos resaltados, para ordenarlos.
         if ($r['apuntados']) {
@@ -367,7 +368,9 @@ class TurnoExtraController extends Controller
     {
         $mis = $this->reparto->misTurnos($u);
 
-        return $mis + ['cuantos' => $this->reparto->cuantosQuiere($u, $mis['lista']), 'sinOrdenar' => RepartoExtraService::sinOrdenar($mis['lista'])];
+        $cuantos = $this->reparto->cuantosQuiere($u, $mis['lista']);
+
+        return $mis + ['cuantos' => $cuantos, 'sinContestar' => RepartoExtraService::sinContestar($cuantos), 'sinOrdenar' => RepartoExtraService::sinOrdenar($mis['lista'])];
     }
 
     /** El agente guarda el orden de preferencia de sus turnos y con cuántos de cada mes se conforma. */
@@ -758,6 +761,9 @@ class TurnoExtraController extends Controller
             $r = $fn();
         } catch (ErrorNegocio $e) {
             return redirect()->route('turnos-extra.show', $ref)->withErrors(['turno' => $e->getMessage()])->withInput();
+        }
+        if ($accion === 'apuntarse' && $origen === 'local' && ($numero = $this->reparto->avisoNumero($u, [$id]))) {
+            $ok .= ' '.$numero.' Lo tienes en «Turnos extra», debajo de tu lista.';
         }
         // «Quitarme» desde la pantalla del agente: se queda en ella, en sus turnos.
         if ($accion === 'desapuntarse' && $request->input('volver') === 'mis') {

@@ -29,8 +29,6 @@ class PanelAgenteService
 
         $avisos = [];
         if ($this->state->moduloVisible('turnosExtra')) {
-            // Las hojas de horas extra van con los turnos extra (no tienen botón propio en Configuraciones).
-            array_push($avisos, ...$this->hojasPorRellenar($u));
             array_push($avisos, ...$this->turnosExtra($u));
         }
         array_push($avisos, ...$this->misSolicitudes($u));
@@ -118,31 +116,6 @@ class PanelAgenteService
         return $out;
     }
 
-    /**
-     * Turnos extra ya terminados sin la hoja de horas extra enviada.
-     *
-     * @return list<array{num: int, texto: string, detalle: ?string, url: string, destacado: bool}>
-     */
-    private function hojasPorRellenar(Policia $u): array
-    {
-        $hojas = app(HojaHorasExtraService::class);
-        $faltan = $hojas->asignaciones((int) $u->id)
-            ->filter(fn (array $a) => HojaHorasExtraService::terminado($a))
-            ->reject(fn (array $a) => in_array($hojas->hojaDe($a['origen'], $a['referencia_id'], (int) $u->id)?->estado, ['enviada', 'procesada'], true));
-        if ($faltan->isEmpty()) {
-            return [];
-        }
-        $n = $faltan->count();
-
-        return [[
-            'num' => $n,
-            'texto' => $n === 1 ? 'hoja de horas extra por rellenar y enviar' : 'hojas de horas extra por rellenar y enviar',
-            'detalle' => 'De turnos extra que ya has hecho',
-            'url' => $n === 1 ? route('hojas.form', [$faltan->first()['origen'], $faltan->first()['referencia_id']]) : route('hojas.index'),
-            'destacado' => true,
-        ]];
-    }
-
     /** @return list<array{num: int, texto: string, detalle: ?string, url: string, destacado: bool}> */
     private function turnosExtra(Policia $u): array
     {
@@ -180,6 +153,17 @@ class PanelAgenteService
                 'num' => $sinOrden,
                 'texto' => $sinOrden === 1 ? 'turno extra apuntado sin ordenar por preferencia' : 'turnos extra apuntados sin ordenar por preferencia',
                 'detalle' => 'Los que no ordenes van al final de tu lista',
+                'url' => "{$index}#mi-orden",
+                'destacado' => false,
+            ];
+        }
+
+        $sinContestar = count(RepartoExtraService::sinContestar($this->reparto->cuantosQuiere($u, $mis['lista'])));
+        if ($sinContestar) {
+            $avisos[] = [
+                'num' => $sinContestar,
+                'texto' => $sinContestar === 1 ? 'mes en el que falta decir con cuántos turnos extra te conformas' : 'meses en los que falta decir con cuántos turnos extra te conformas',
+                'detalle' => 'Elige un número o «Todos los que me toquen»',
                 'url' => "{$index}#mi-orden",
                 'destacado' => false,
             ];

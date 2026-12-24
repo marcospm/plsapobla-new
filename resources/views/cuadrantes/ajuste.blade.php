@@ -129,7 +129,7 @@
                     </div>
                     <label class="d-flex gap-2 items-center mb-3"><input type="checkbox" name="publicar_extras" value="1"> Si tapa un turno de trabajo, crear ahora el turno extra para cubrirlo</label>
                 </div>
-                <div class="form-group"><label class="form-label" for="aj-motivo">Motivo <small class="text-muted">(obligatorio para AP y baja)</small></label><input class="form-control" id="aj-motivo" name="motivo" maxlength="300" value="{{ old('motivo') }}"></div>
+                <div class="form-group"><label class="form-label" for="aj-motivo">Motivo <small class="text-muted">(obligatorio para baja)</small></label><input class="form-control" id="aj-motivo" name="motivo" maxlength="300" value="{{ old('motivo') }}"></div>
                 <div class="actions d-flex gap-2 flex-wrap">
                     <button class="btn btn-primary" type="submit">Aplicar</button>
                 </div>

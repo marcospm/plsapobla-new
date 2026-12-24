@@ -8,6 +8,8 @@
 
     @include('partials.inicio-notificaciones')
 
+    @include('partials.hojas-por-rellenar')
+
     @if (count($alertas))
         <nav class="alertas-gestion" aria-label="Lo que pide actuar">
             @foreach ($alertas as $a)

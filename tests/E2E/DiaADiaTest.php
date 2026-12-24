@@ -202,8 +202,11 @@ class DiaADiaTest extends E2ETestCase
         // Más de 30 días de antelación: no.
         [$lejos, $tl] = $this->diaTrabajo(self::AGENTE_DE_JEFE_EQUIPO, $this->dia(35));
         $this->assertStringContainsString('30 días', $this->rechazado(self::AGENTE_DE_JEFE_EQUIPO, '/ap', ['fecha' => $lejos, 'turno' => $tl, 'motivo' => 'Muy lejos']));
-        // Motivo demasiado corto: no.
-        $this->rechazado(self::AGENTE_DE_JEFE_EQUIPO, '/ap', ['fecha' => $f2, 'turno' => $t2, 'motivo' => 'x']);
+        // El motivo es opcional: sin él también se pide.
+        $this->ok(self::AGENTE_DE_JEFE_EQUIPO, '/ap', ['fecha' => $f2, 'turno' => $t2, 'motivo' => '']);
+        $sinMotivo = $this->ultimo('app_solicitudes_ap');
+        $this->assertSame(['pendiente_aprobacion', ''], [$sinMotivo->estado, (string) $sinMotivo->motivo]);
+        $this->ok(self::AGENTE_DE_JEFE_EQUIPO, "/ap/{$sinMotivo->id}/cancelar");
     }
 
     public function test_05_ap_minimo_de_agentes_en_el_turno_y_cupo(): void

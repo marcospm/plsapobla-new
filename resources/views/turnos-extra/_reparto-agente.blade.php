@@ -10,7 +10,8 @@
     $primero = $posibles->first();
     $fuera = $esSig ? collect() : $posibles;
     $conError = old('policia_id') == $p->id && $errors->has('reparto');
-    $nTurnos = count($a['asignados']);
+    $nTurnos = $a['quiere'] === null ? count($a['asignados']) : $a['tiene'];
+    $deAntes = count($a['asignados']) - $nTurnos;
     // Los que se ven sin desplegar más: con listas largas, el resto queda plegado.
     $aLaVista = 4;
     // Con un solo turno no hay nada que ordenar: es su primero.
@@ -20,7 +21,7 @@
     <summary>
         <span class="tg-agente-puesto">{{ $puesto ?? '–' }}</span>
         <span class="tg-agente-nombre"><strong>Nº {{ $p->numero_interno }}</strong> {{ $p->nombre }} @if ($esSig)<span class="tg-toca">Le toca ahora</span>@endif</span>
-        <span class="tg-agente-dato">{{ $fmt($a['stats']['total']) }} h · {{ $nTurnos ? ($nTurnos === 1 ? '1 asignado' : "{$nTurnos} asignados") : 'sin turnos' }}{{ $a['quiere'] !== null ? " de {$a['quiere']} que quiere" : '' }}</span>
+        <span class="tg-agente-dato">{{ $fmt($a['stats']['total']) }} h · {{ $nTurnos ? ($nTurnos === 1 ? '1 asignado' : "{$nTurnos} asignados") : 'sin turnos' }}{{ $a['quiere'] !== null ? " de {$a['quiere']} que quiere".($deAntes ? " (y {$deAntes} de antes)" : '') : '' }}</span>
         <span class="tg-agente-prefiere">@if ($primero && ! $esSig && ! $a['completo']){{ $primero['orden'] === null && ! $unico ? 'Sin ordenar' : 'Prefiere' }}: {{ $F::conDia($primero['g']['fecha']) }} <span class="turno-badge {{ $turnoClase($primero['g']['turno']) }}">{{ $CM::labelTurno($primero['g']['turno']) }}</span>@endif</span>
     </summary>
     <div class="tg-agente-cuerpo">

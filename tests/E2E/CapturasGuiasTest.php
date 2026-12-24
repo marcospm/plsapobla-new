@@ -261,6 +261,9 @@ class CapturasGuiasTest extends E2ETestCase
         $x = $this->ultimo('app_solicitudes_turno_especifico');
         $this->volcar('especificos-ver', "/turnos-especificos/{$x->id}", $a);
         $this->foto('x04-pendiente', '.estado', $main);
+        $this->ok(1, "/turnos-especificos/{$x->id}/aprobar");
+        $this->volcar('especificos-aprobado', "/turnos-especificos/{$x->id}", $a);
+        $this->foto('x05-hoja', 'a[href*="/hojas-horas-extra/especifico/"]', $main);
 
         $a = self::AGENTE;
 
@@ -309,6 +312,8 @@ class CapturasGuiasTest extends E2ETestCase
         $fe = $this->diaLibre($a, $this->dia(-8));
         DB::table('app_vacantes')->insert(['fecha' => $fe, 'turno' => 'dia', 'policia_asignado_id' => $a, 'creado_por_id' => 1, 'creado_en' => now()]);
         $this->volcar('hojas-extra', '/hojas-horas-extra');
+        $this->volcar('inicio-hoja', '/inicio');
+        $this->foto('e10-hoja', '#hojas-por-rellenar .btn', '#hojas-por-rellenar');
 
         // Notificaciones y mensaje general.
         app(Avisos::class)->campana($a, 'info', 'Vacaciones aprobadas: del 18/02/2027 al 24/02/2027.', '/vacaciones', 'vacaciones');
@@ -320,18 +325,14 @@ class CapturasGuiasTest extends E2ETestCase
         $this->foto('n06-panel', '#inicio-notificaciones summary', '#inicio-notificaciones');
         $this->foto('n05-mensaje-general', '.mensaje-general button', '.mensaje-general');
         $this->volcar('notificaciones', '/notificaciones');
-        $this->foto('n03-lista', 'a[href*="ver=nuevas"], form[action*="leer-todas"] button', 'main > .container:last-child');
+        $this->foto('n03-lista', 'a[href*="ver=nuevas"], form[action*="leer-todas"] button', '#lista-notificaciones');
+        $this->ultimoHtml = str_replace('id="preferencias"', 'id="preferencias" open', $this->ultimoHtml);
         $this->foto('n04-preferencias', 'button[type="submit"]', '#preferencias, details.notif-preferencias, form[action$="/preferencias"]');
         $estado = fn (string $e) => 'document.querySelectorAll("#movil [data-estado]").forEach(function(d){d.hidden=d.dataset.estado!=="'.$e.'"});';
         $this->foto('n07-activar-movil', '.js-movil-activar', '#movil', null, 400, 3, $estado('inactivo'));
         $movil = DB::table(PushMovilService::MOVILES)->insertGetId(['policia_id' => $a, 'huella' => str_repeat('a', 64), 'endpoint' => 'https://fcm.googleapis.com/a', 'p256dh' => 'a', 'auth' => 'a', 'nombre' => 'Chrome en Android', 'creado_en' => now()]);
-        $prefs = json_decode((string) DB::table('cuadrante_app_state')->where('id', 1)->value('payload'), true);
-        $conMovil = $prefs;
-        $conMovil['meta']['notifPrefsByUser'][(string) $a]['movilByKey'] = ['turnos-extra' => true];
-        DB::table('cuadrante_app_state')->where('id', 1)->update(['payload' => json_encode($conMovil)]);
         $this->volcar('notificaciones-movil', '/notificaciones');
         $this->foto('n08-probar-movil', '.js-movil-probar', '#movil', null, 400, 3, $estado('activo').'document.querySelector(".js-movil-este").hidden=false;');
-        DB::table('cuadrante_app_state')->where('id', 1)->update(['payload' => json_encode($prefs)]);
         DB::table(PushMovilService::MOVILES)->where('id', $movil)->delete();
         $this->ok(1, '/mensajes-generales/'.DB::table('app_mensajes_generales')->max('id').'/leer');
 
