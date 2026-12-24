@@ -1,59 +1,59 @@
 @extends('guias._guia')
 
-@section('guia-titulo', 'Com reportar hores d\'especialitat')
-@section('guia-subtitulo', 'Torns i hores especials: VioGén, dron, tutor…')
+@section('guia-titulo', 'Cómo reportar horas de especialidad')
+@section('guia-subtitulo', 'Turnos y horas especiales: VioGén, dron, tutor…')
 
 @section('guia')
 <div class="guia-caja guia-info">
-    <p class="guia-caja-titulo">Què aconseguireu amb aquesta guia</p>
+    <p class="guia-caja-titulo">Qué conseguirás con esta guía</p>
     <ul class="mb-0">
-        <li>Reportar les hores que heu fet d'una <strong>especialitat</strong> (per exemple, VioGén).</li>
-        <li>Saber fins quan ho podeu fer i qui ho aprova.</li>
+        <li>Reportar las horas que has hecho de una <strong>especialidad</strong> (por ejemplo, VioGén).</li>
+        <li>Saber hasta cuándo lo puedes hacer y quién lo aprueba.</li>
     </ul>
 </div>
 <div class="guia-caja guia-alerta">
-    <p class="guia-caja-titulo">Només si teniu una especialitat assignada</p>
-    <p class="mb-0">Les especialitats les assigna l'administrador. Si no en teniu cap, l'app us diu <strong>«No tienes ninguna especialidad asignada. Pide al administrador que te la asigne.»</strong></p>
+    <p class="guia-caja-titulo">Solo si tienes una especialidad asignada</p>
+    <p class="mb-0">Las especialidades las asigna el administrador. Si no tienes ninguna, la app te dice <strong>«No tienes ninguna especialidad asignada. Pide al administrador que te la asigne.»</strong></p>
 </div>
 <div class="guia-caja guia-nota">
-    <p class="guia-caja-titulo">Hi ha un termini</p>
-    <p class="mb-0">Les hores es reporten <strong>quan ja s'han fet</strong>, dins les hores següents al final del vostre darrer torn d'aquell dia (per defecte, 6 hores). La pantalla us diu fins quan sou a temps.</p>
+    <p class="guia-caja-titulo">Hay un plazo</p>
+    <p class="mb-0">Las horas se reportan <strong>cuando ya se han hecho</strong>, en las horas siguientes al final de tu último turno de ese día (por defecto, 6 horas). La pantalla te dice hasta cuándo estás a tiempo.</p>
 </div>
 
-<h2 class="guia-part">Reportar les hores</h2>
+<h2 class="guia-part">Reportar las horas</h2>
 
-<x-guia-paso numero="1" titulo="Toqueu «Turnos/horas especiales»" img="x01-inicio.png" alt="Inici amb el botó Turnos/horas especiales">
-    <p>A la pantalla d'<strong>Inicio</strong>, a <strong>Refuerzos y horas</strong>, toqueu <strong>Turnos/horas especiales</strong>.</p>
+<x-guia-paso numero="1" titulo="Toca «Turnos/horas especiales»" img="x01-inicio.png" alt="Inicio con el botón Turnos/horas especiales">
+    <p>En la pantalla de <strong>Inicio</strong>, en <strong>Refuerzos y horas</strong>, toca <strong>Turnos/horas especiales</strong>.</p>
 </x-guia-paso>
 
-<x-guia-paso numero="2" titulo="Toqueu «Reportar horas»" img="x02-lista.png" movil alt="Pantalla Turnos extra específicos amb el botó Reportar horas">
-    <p>Veureu les hores que ja heu reportat. Toqueu <strong>Reportar horas</strong>.</p>
+<x-guia-paso numero="2" titulo="Toca «Reportar horas»" img="x02-lista.png" movil alt="Pantalla Turnos extra específicos con el botón Reportar horas">
+    <p>Verás las horas que ya has reportado. Toca <strong>Reportar horas</strong>.</p>
 </x-guia-paso>
 
-<x-guia-paso numero="3" titulo="Omplir-ho i toqueu «Guardar»" img="x03-formulario.png" movil alt="Formulari Reportar horas de especialidad">
-    <p>El requadre blau us diu <strong>de quins dies</strong> encara podeu reportar hores.</p>
-    <p>Triau l'<strong>Especialidad</strong> i la <strong>Fecha</strong>, i posau les <strong>Horas</strong> i els <strong>Minutos</strong>.</p>
-    <p>El <strong>Detalle</strong> és opcional (per exemple, «Seguiment de dos casos»). Toqueu <strong>Guardar</strong>.</p>
+<x-guia-paso numero="3" titulo="Rellénalo y toca «Guardar»" img="x03-formulario.png" movil alt="Formulario Reportar horas de especialidad">
+    <p>El recuadro azul te dice <strong>de qué días</strong> todavía puedes reportar horas.</p>
+    <p>Elige la <strong>Especialidad</strong> y la <strong>Fecha</strong>, y pon las <strong>Horas</strong> y los <strong>Minutos</strong>.</p>
+    <p>El <strong>Detalle</strong> es opcional (por ejemplo, «Seguimiento de dos casos»). Toca <strong>Guardar</strong>.</p>
 </x-guia-paso>
 
-<x-guia-paso numero="4" titulo="Queda «Pendiente de aprobación»" img="x04-pendiente.png" movil alt="Hores d'especialitat pendents d'aprovació">
-    <p>L'administrador i els responsables del quadrant reben un avís i un d'ells les aprova o les rebutja. Mentre estan pendents, les podeu corregir amb <strong>Editar</strong> o retirar amb <strong>Retirar solicitud</strong> (sense motiu).</p>
-    <p>Les hores aprovades compten a la <strong>Prioridad horas extra</strong> (si qui les aprova no indica el contrari) i surten als <strong>Reportes</strong>.</p>
+<x-guia-paso numero="4" titulo="Queda «Pendiente de aprobación»" img="x04-pendiente.png" movil alt="Horas de especialidad pendientes de aprobación">
+    <p>El administrador y los responsables del cuadrante reciben un aviso y uno de ellos las aprueba o las rechaza. Mientras están pendientes, las puedes corregir con <strong>Editar</strong> o retirar con <strong>Retirar solicitud</strong> (sin motivo).</p>
+    <p>Las horas aprobadas cuentan en la <strong>Prioridad horas extra</strong> (si quien las aprueba no indica lo contrario) y salen en los <strong>Reportes</strong>.</p>
 </x-guia-paso>
 
-<h2 class="guia-part">Els estats</h2>
+<h2 class="guia-part">Los estados</h2>
 <table class="guia-estados">
-    <tr><td>Pendiente de aprobación</td><td>Falta que les aprovi l'administrador o un responsable del quadrant.</td></tr>
-    <tr><td>Aprobada</td><td>Ja compten a les vostres hores.</td></tr>
-    <tr><td>Rechazada</td><td>No s'han aprovat. El motiu surt a la sol·licitud.</td></tr>
-    <tr><td>Cancelada</td><td>S'han retirat.</td></tr>
+    <tr><td>Pendiente de aprobación</td><td>Falta que las apruebe el administrador o un responsable del cuadrante.</td></tr>
+    <tr><td>Aprobada</td><td>Ya cuentan en tus horas.</td></tr>
+    <tr><td>Rechazada</td><td>No se han aprobado. El motivo sale en la solicitud.</td></tr>
+    <tr><td>Cancelada</td><td>Se han retirado.</td></tr>
 </table>
 
 <div class="guia-caja guia-info">
-    <p class="guia-caja-titulo">Si sou administrador o responsable del quadrant</p>
+    <p class="guia-caja-titulo">Si eres administrador o responsable del cuadrante</p>
     <ul class="mb-0">
-        <li>A <strong>Turnos/horas especiales</strong> teniu el botó <strong>Asignar</strong>: triau l'<strong>Agente</strong> (qualsevol amb especialitat) i registrau les hores en nom seu. Queden aprovades en guardar-les i li arriba un avís.</li>
-        <li>Les vostres pròpies hores queden pendents i les podeu <strong>aprovar vosaltres mateixos</strong>.</li>
+        <li>En <strong>Turnos/horas especiales</strong> tienes el botón <strong>Asignar</strong>: elige el <strong>Agente</strong> (cualquiera con especialidad) y registra las horas en su nombre. Quedan aprobadas al guardarlas y le llega un aviso.</li>
+        <li>Tus propias horas quedan pendientes y las puedes <strong>aprobar tú mismo</strong>.</li>
     </ul>
 </div>
 @endsection

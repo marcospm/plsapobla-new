@@ -1,74 +1,74 @@
 @extends('guias._guia')
 
-@section('guia-titulo', 'Com demanar un permís')
-@section('guia-subtitulo', 'Permisos per família, trasllat, exàmens… amb el document que ho justifica')
+@section('guia-titulo', 'Cómo pedir un permiso')
+@section('guia-subtitulo', 'Permisos por familia, traslado, exámenes… con el documento que lo justifica')
 
 @section('guia')
 <div class="guia-caja guia-info">
-    <p class="guia-caja-titulo">Què aconseguireu amb aquesta guia</p>
+    <p class="guia-caja-titulo">Qué conseguirás con esta guía</p>
     <ul class="mb-0">
-        <li>Demanar un <strong>permís</strong> d'un o més dies i triar-ne el <strong>tipus</strong>.</li>
-        <li>Adjuntar el <strong>document</strong> que el justifica (o explicar per què no en teniu).</li>
-        <li>Saber quan ja surt al quadrant.</li>
+        <li>Pedir un <strong>permiso</strong> de uno o más días y elegir su <strong>tipo</strong>.</li>
+        <li>Adjuntar el <strong>documento</strong> que lo justifica (o explicar por qué no lo tienes).</li>
+        <li>Saber cuándo sale ya en el cuadrante.</li>
     </ul>
 </div>
 <div class="guia-caja guia-nota">
-    <p class="guia-caja-titulo">Com s'usa aquesta guia</p>
+    <p class="guia-caja-titulo">Cómo se usa esta guía</p>
     <ol class="mb-0">
-        <li>Seguiu els passos en ordre.</li>
-        <li>A cada foto, el que heu de tocar està <span class="guia-rojo">marcat en vermell</span>.</li>
+        <li>Sigue los pasos en orden.</li>
+        <li>En cada foto, lo que tienes que tocar está <span class="guia-rojo">marcado en rojo</span>.</li>
     </ol>
 </div>
 <div class="guia-caja guia-info">
-    <p class="guia-caja-titulo">Els permisos no gasten dies</p>
-    <p class="mb-0">Un permís no descompta dies d'AP, de vacances ni de compensació. No cal antelació i es pot demanar per a dies ja passats.</p>
+    <p class="guia-caja-titulo">Los permisos no gastan días</p>
+    <p class="mb-0">Un permiso no descuenta días de AP, de vacaciones ni de compensación. No hace falta antelación y se puede pedir para días ya pasados.</p>
 </div>
 
-<h2 class="guia-part">Demanar el permís</h2>
+<h2 class="guia-part">Pedir el permiso</h2>
 
-<x-guia-paso numero="1" titulo="Toqueu «Permisos»" img="g01-inicio.png" alt="Inici amb el botó Permisos">
-    <p>A la pantalla d'<strong>Inicio</strong>, a <strong>Permisos y cambios</strong>, toqueu <strong>Permisos</strong>.</p>
+<x-guia-paso numero="1" titulo="Toca «Permisos»" img="g01-inicio.png" alt="Inicio con el botón Permisos">
+    <p>En la pantalla de <strong>Inicio</strong>, en <strong>Permisos y cambios</strong>, toca <strong>Permisos</strong>.</p>
 </x-guia-paso>
 
-<x-guia-paso numero="2" titulo="Toqueu «Pedir permiso»" img="g02-lista.png" movil alt="Llista de permisos amb el botó Pedir permiso">
-    <p>Veureu els permisos que ja heu demanat. Toqueu <strong>Pedir permiso</strong>.</p>
+<x-guia-paso numero="2" titulo="Toca «Pedir permiso»" img="g02-lista.png" movil alt="Lista de permisos con el botón Pedir permiso">
+    <p>Verás los permisos que ya has pedido. Toca <strong>Pedir permiso</strong>.</p>
 </x-guia-paso>
 
-<x-guia-paso numero="3" titulo="Triau el tipus, les dates i el document" img="g03-formulario.png" movil alt="Formulari per demanar un permís">
-    <p>Triau el <strong>Tipo de permiso</strong> i posau la <strong>Fecha de inicio</strong> i la <strong>Fecha de fin</strong> (si és un sol dia, la mateixa data a les dues).</p>
-    <p>A <strong>Documento que justifica el permiso</strong> adjuntau el justificant: un PDF, un Word, una foto… qualsevol arxiu.</p>
-    <p>Si no teniu el document, escriviu a <strong>Si no tienes documento, explica por qué</strong> el motiu (per exemple, que encara us l'han de donar). Sense document ni motiu no es pot enviar.</p>
-    <p>Toqueu <strong>Enviar</strong>. El període ha de tenir algun dia de servei. Si no, l'app us diu <strong>«No tienes turnos de trabajo asignados en ese periodo.»</strong></p>
+<x-guia-paso numero="3" titulo="Elige el tipo, las fechas y el documento" img="g03-formulario.png" movil alt="Formulario para pedir un permiso">
+    <p>Elige el <strong>Tipo de permiso</strong> y pon la <strong>Fecha de inicio</strong> y la <strong>Fecha de fin</strong> (si es un solo día, la misma fecha en las dos).</p>
+    <p>En <strong>Documento que justifica el permiso</strong> adjunta el justificante: un PDF, un Word, una foto… cualquier archivo.</p>
+    <p>Si no tienes el documento, escribe en <strong>Si no tienes documento, explica por qué</strong> el motivo (por ejemplo, que todavía te lo tienen que dar). Sin documento ni motivo no se puede enviar.</p>
+    <p>Toca <strong>Enviar</strong>. El periodo tiene que tener algún día de servicio. Si no, la app te dice <strong>«No tienes turnos de trabajo asignados en ese periodo.»</strong></p>
 </x-guia-paso>
 
-<x-guia-paso numero="4" titulo="Queda pendent: el podeu corregir" img="g04-pendiente.png" movil alt="Permís pendent amb el document adjunt">
-    <p>Mentre està pendent podeu tocar <strong>Editar</strong> per canviar el tipus, les dates o el document, o <strong>Retirar solicitud</strong> per retirar-lo.</p>
-    <p>A la llista de <strong>Permisos</strong>, amb <strong>Tipo</strong> podeu veure només els d'un tipus (per exemple, <strong>Consulta médica</strong>).</p>
+<x-guia-paso numero="4" titulo="Queda pendiente: lo puedes corregir" img="g04-pendiente.png" movil alt="Permiso pendiente con el documento adjunto">
+    <p>Mientras está pendiente puedes tocar <strong>Editar</strong> para cambiar el tipo, las fechas o el documento, o <strong>Retirar solicitud</strong> para retirarlo.</p>
+    <p>En la lista de <strong>Permisos</strong>, con <strong>Tipo</strong> puedes ver solo los de un tipo (por ejemplo, <strong>Consulta médica</strong>).</p>
 </x-guia-paso>
 
-<x-guia-paso numero="5" titulo="El responsable del quadrant l'aprova o el denega">
-    <p>L'administrador o un responsable del quadrant el revisa. Si l'aprova, rebeu un avís i a <strong>Mi cuadrante</strong> aquells dies surten amb una <strong>P</strong>.</p>
-    <p>Si el denega, us ha de dir per què: el motiu surt a la sol·licitud.</p>
+<x-guia-paso numero="5" titulo="El responsable del cuadrante lo aprueba o lo deniega">
+    <p>El administrador o un responsable del cuadrante lo revisa. Si lo aprueba, recibes un aviso y en <strong>Mi cuadrante</strong> esos días salen con una <strong>P</strong>.</p>
+    <p>Si lo deniega, tiene que decirte por qué: el motivo sale en la solicitud.</p>
 </x-guia-paso>
 
-@include('guias._agents-a-carrec')
+@include('guias._agentes-a-cargo')
 
-<h2 class="guia-part">Els estats d'un permís</h2>
+<h2 class="guia-part">Los estados de un permiso</h2>
 <table class="guia-estados">
-    <tr><td>Pendiente de aprobación</td><td>L'heu enviat i falta que l'aprovi l'administrador o un responsable del quadrant. El podeu editar.</td></tr>
-    <tr><td>Aprobada</td><td>Ja està al quadrant (P).</td></tr>
-    <tr><td>Rechazada</td><td>No s'ha aprovat. El motiu surt a la sol·licitud.</td></tr>
-    <tr><td>Cancelada</td><td>S'ha retirat.</td></tr>
+    <tr><td>Pendiente de aprobación</td><td>Lo has enviado y falta que lo apruebe el administrador o un responsable del cuadrante. Lo puedes editar.</td></tr>
+    <tr><td>Aprobada</td><td>Ya está en el cuadrante (P).</td></tr>
+    <tr><td>Rechazada</td><td>No se ha aprobado. El motivo sale en la solicitud.</td></tr>
+    <tr><td>Cancelada</td><td>Se ha retirado.</td></tr>
 </table>
 <div class="guia-caja guia-info">
-    <p class="guia-caja-titulo">Si sou administrador o responsable del quadrant</p>
+    <p class="guia-caja-titulo">Si eres administrador o responsable del cuadrante</p>
     <ul class="mb-0">
-        <li>A <strong>Permisos</strong> teniu el botó <strong>Tipos de permiso</strong>: hi podeu afegir tipus (<strong>Añadir tipo</strong>), canviar-los el nom (<strong>Guardar nombre</strong>) i eliminar-los (<strong>Eliminar</strong>). Un tipus que ja té permisos no es pot eliminar, només canviar-li el nom.</li>
-        <li>Al formulari podeu triar un altre <strong>Agent</strong> i demanar-lo en nom seu: el document no és obligatori, queda <strong>aprovat i aplicat</strong> en guardar-ho i li arriba un avís.</li>
-        <li>També el podeu posar des del <strong>quadrant general</strong> (<strong>Ajustar días a mano</strong>, opció <strong>Permiso</strong>, triant el tipus): és el mateix que registrar-lo en nom seu, sense document.</li>
-        <li>Els dies de permís compten per a la dotació mínima com qualsevol absència, però no impedeixen aprovar-lo.</li>
-        <li>A la llista de <strong>Permisos</strong> veis els de tothom i amb <strong>Tipo</strong> els podeu filtrar per tipus.</li>
-        <li>Els permisos surten a l'informe <strong>Permisos, ausencias y cambios</strong>, que es pot imprimir. Si hi marcau <strong>Permiso</strong>, a <strong>Tipos de permiso</strong> surten tots els tipus marcats: desmarcau els que no vulgueu (o <strong>Ninguno</strong> i triau-ne només un).</li>
+        <li>En <strong>Permisos</strong> tienes el botón <strong>Tipos de permiso</strong>: ahí puedes añadir tipos (<strong>Añadir tipo</strong>), cambiarles el nombre (<strong>Guardar nombre</strong>) y eliminarlos (<strong>Eliminar</strong>). Un tipo que ya tiene permisos no se puede eliminar, solo cambiarle el nombre.</li>
+        <li>En el formulario puedes elegir otro <strong>Agente</strong> y pedirlo en su nombre: el documento no es obligatorio, queda <strong>aprobado y aplicado</strong> al guardarlo y le llega un aviso.</li>
+        <li>También lo puedes poner desde el <strong>cuadrante general</strong> (<strong>Ajustar días a mano</strong>, opción <strong>Permiso</strong>, eligiendo el tipo): es lo mismo que registrarlo en su nombre, sin documento.</li>
+        <li>Los días de permiso cuentan para la dotación mínima como cualquier ausencia, pero no impiden aprobarlo.</li>
+        <li>En la lista de <strong>Permisos</strong> ves los de todos y con <strong>Tipo</strong> los puedes filtrar por tipo.</li>
+        <li>Los permisos salen en el informe <strong>Permisos, ausencias y cambios</strong>, que se puede imprimir. Si marcas <strong>Permiso</strong>, en <strong>Tipos de permiso</strong> salen todos los tipos marcados: desmarca los que no quieras (o <strong>Ninguno</strong> y elige solo uno).</li>
     </ul>
 </div>
 @endsection

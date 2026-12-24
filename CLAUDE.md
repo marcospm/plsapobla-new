@@ -127,7 +127,7 @@ This project has domain-specific skills available in `**/skills/**`. You MUST ac
 
 # Guías de uso (mantenerlas al día)
 
-Las guías para los agentes están en `resources/views/guias/` (en catalán, con capturas en `public/images/guias/`) y se listan en `App\Http\Controllers\GuiaController::GUIAS`. Cada guía va ligada a sus botones de Inicio (`modulos`): solo sale y solo se abre si alguno está activado en Configuraciones.
+Las guías para los agentes están en `resources/views/guias/` (en castellano, tuteando, con capturas en `public/images/guias/`) y se listan en `App\Http\Controllers\GuiaController::GUIAS`. Cada guía va ligada a sus botones de Inicio (`modulos`): solo sale y solo se abre si alguno está activado en Configuraciones.
 
 Siempre que cambies algo que un agente ve en una pantalla que explica una guía (textos de botones o campos, pasos, reglas, plazos, quién aprueba, estados…), en el mismo cambio:
 

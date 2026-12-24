@@ -7,7 +7,7 @@ use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 /**
- * Guías de uso para los agentes: páginas paso a paso (en catalán) con capturas en public/images/guias.
+ * Guías de uso para los agentes: páginas paso a paso con capturas en public/images/guias.
  * Cada guía va ligada a los botones de Inicio que explica: solo sale (y solo se abre) si un agente ve alguno de ellos
  * en Inicio, es decir, si está activado en Configuraciones (la misma regla que los botones, también para el admin).
  * Las guías sin botón (como «Pasos básicos») salen siempre.
@@ -113,7 +113,7 @@ class GuiaController extends Controller
 
         return view('guias.gestion-turnos-extra', [
             'guia' => ['titulo' => 'Gestión de turnos extra'], 'anterior' => null, 'siguiente' => null,
-            'volver' => ['url' => route('turnos-extra.index').'#te-inicio', 'texto' => '← Gestión de turnos extra', 'pie' => '← Tornar a la gestió'],
+            'volver' => ['url' => route('turnos-extra.index').'#te-inicio', 'texto' => '← Gestión de turnos extra', 'pie' => '← Volver a la gestión'],
         ]);
     }
 

@@ -4,270 +4,270 @@
 --}}
 @extends('guias._guia')
 
-@section('guia-titulo', 'Com gestionar els torns extra')
-@section('guia-subtitulo', 'Publicar, esperar i repartir, pas a pas. Només per a administradors i responsables del quadrant')
+@section('guia-titulo', 'Cómo gestionar los turnos extra')
+@section('guia-subtitulo', 'Publicar, esperar y repartir, paso a paso. Solo para administradores y responsables del cuadrante')
 
 @section('guia')
 <div class="guia-caja guia-info">
-    <p class="guia-caja-titulo">La idea, en tres passos</p>
+    <p class="guia-caja-titulo">La idea, en tres pasos</p>
     <ol>
-        <li><strong>Publicar:</strong> l'app us diu a quins torns falten policies. Vosaltres triau quins publicau i fins quan s'hi poden apuntar.</li>
-        <li><strong>Esperar:</strong> els agents s'hi apunten. Normalment no heu de fer res.</li>
-        <li><strong>Repartir:</strong> quan acaba el termini, l'app us diu a qui li toca i vosaltres assignau.</li>
+        <li><strong>Publicar:</strong> la app te dice en qué turnos faltan policías. Tú eliges cuáles publicas y hasta cuándo se pueden apuntar.</li>
+        <li><strong>Esperar:</strong> los agentes se apuntan. Normalmente no tienes que hacer nada.</li>
+        <li><strong>Repartir:</strong> cuando acaba el plazo, la app te dice a quién le toca y tú asignas.</li>
     </ol>
-    <p class="mb-0">Heu de tenir clar que <strong>apuntar-se no és tenir el torn</strong>. L'agent només el té quan vosaltres li assignau al pas 3.</p>
+    <p class="mb-0">Ten claro que <strong>apuntarse no es tener el turno</strong>. El agente solo lo tiene cuando tú se lo asignas en el paso 3.</p>
 </div>
 <div class="guia-caja guia-nota">
-    <p class="guia-caja-titulo">Com s'usa aquesta guia</p>
+    <p class="guia-caja-titulo">Cómo se usa esta guía</p>
     <ul class="mb-0">
-        <li>A cada foto, el que heu de tocar està <span class="guia-rojo">marcat en vermell</span>. Toqueu la foto per veure-la més gran.</li>
-        <li>Els noms dels botons surten com a l'app (en castellà). Les fotos són d'ordinador: al mòbil hi ha els mateixos botons, un davall l'altre.</li>
-        <li>A cada pas hi ha un requadre amb el que <strong>podeu</strong> i el que <strong>no podeu</strong> fer.</li>
+        <li>En cada foto, lo que tienes que tocar está <span class="guia-rojo">marcado en rojo</span>. Toca la foto para verla más grande.</li>
+        <li>Las fotos son de ordenador: en el móvil están los mismos botones, uno debajo del otro.</li>
+        <li>En cada paso hay un recuadro con lo que <strong>puedes</strong> y lo que <strong>no puedes</strong> hacer.</li>
     </ul>
 </div>
 
-<h2 class="guia-part">Abans de començar</h2>
+<h2 class="guia-part">Antes de empezar</h2>
 
-<x-guia-paso numero="1" titulo="Entrau a «Gestión»" img="t01-gestion.png" ancha alt="Pantalla Turnos extra amb la pestanya Gestión marcada">
-    <p>A <strong>Inicio</strong>, toqueu <strong>Turnos extra</strong>. A dalt hi ha dues pestanyes:</p>
+<x-guia-paso numero="1" titulo="Entra en «Gestión»" img="t01-gestion.png" ancha alt="Pantalla Turnos extra con la pestaña Gestión marcada">
+    <p>En <strong>Inicio</strong>, toca <strong>Turnos extra</strong>. Arriba hay dos pestañas:</p>
     <ul>
-        <li><strong>Mis turnos extra:</strong> el vostre, com a agent (apuntar-vos i ordenar).</li>
-        <li><strong>Gestión:</strong> el de tots. És la que explica aquesta guia.</li>
+        <li><strong>Mis turnos extra:</strong> lo tuyo, como agente (apuntarte y ordenar).</li>
+        <li><strong>Gestión:</strong> lo de todos. Es la que explica esta guía.</li>
     </ul>
-    <p>Si el vostre usuari no fa torns, no hi ha pestanyes: entrau directament a la gestió.</p>
+    <p>Si tu usuario no hace turnos, no hay pestañas: entras directamente en la gestión.</p>
 </x-guia-paso>
 
-<x-guia-paso numero="2" titulo="Mirau per on heu de començar" img="t02-pasos.png" ancha alt="Els tres passos de la gestió amb el que toca fer marcat">
-    <p>Hi surten els <strong>tres passos</strong>, cada un amb el que hi ha pendent. El que heu de fer primer duu l'etiqueta <strong>Empieza por aquí</strong>.</p>
-    <p>Si hi ha torns per repartir, l'app us envia primer al pas 3; si no, al pas 1. Quan surt <strong>Todo al día</strong>, no heu de fer res.</p>
+<x-guia-paso numero="2" titulo="Mira por dónde tienes que empezar" img="t02-pasos.png" ancha alt="Los tres pasos de la gestión con lo que toca hacer marcado">
+    <p>Salen los <strong>tres pasos</strong>, cada uno con lo que hay pendiente. El que tienes que hacer primero lleva la etiqueta <strong>Empieza por aquí</strong>.</p>
+    <p>Si hay turnos por repartir, la app te manda primero al paso 3; si no, al paso 1. Cuando sale <strong>Todo al día</strong>, no tienes que hacer nada.</p>
 </x-guia-paso>
 
-<h2 class="guia-part">Pas 1 de l'app: Publicar</h2>
+<h2 class="guia-part">Paso 1 de la app: Publicar</h2>
 
-<x-guia-paso numero="3" titulo="Si voleu, mirau per què falten policies" img="t03-desglose.png" ancha alt="Finestra Desglose amb els motius i els torns">
-    <p>Toqueu <strong>Desglose</strong>. Surten els motius (vacances, AP, baixa…) amb quants policies falten. Toqueu un motiu per veure els mesos, i un mes per veure els torns i qui hi falta. Amb <strong>Por mes</strong> s'agrupa primer per mesos.</p>
-    <p>És només per consultar: aquí no es publica ni es canvia res.</p>
+<x-guia-paso numero="3" titulo="Si quieres, mira por qué faltan policías" img="t03-desglose.png" ancha alt="Ventana Desglose con los motivos y los turnos">
+    <p>Toca <strong>Desglose</strong>. Salen los motivos (vacaciones, AP, baja…) con cuántos policías faltan. Toca un motivo para ver los meses, y un mes para ver los turnos y quién falta. Con <strong>Por mes</strong> se agrupa primero por meses.</p>
+    <p>Es solo para consultar: aquí no se publica ni se cambia nada.</p>
 </x-guia-paso>
 
-<x-guia-paso numero="4" titulo="Marcau els torns que voleu publicar" img="t04-marcar.png" ancha alt="Llista de torns per publicar amb les caselles i el botó Continuar">
-    <p>Toqueu <strong>Publicar turnos</strong> i triau el mes. Cada línia diu el dia, el torn, quants policies hi ha, qui hi falta i quantes places es publicaran.</p>
-    <p>Marcau els que vulgueu, o <strong>Seleccionar todos los de…</strong> per marcar tot el mes. Després toqueu <strong>Continuar</strong>. Encara no s'ha publicat res.</p>
+<x-guia-paso numero="4" titulo="Marca los turnos que quieres publicar" img="t04-marcar.png" ancha alt="Lista de turnos por publicar con las casillas y el botón Continuar">
+    <p>Toca <strong>Publicar turnos</strong> y elige el mes. Cada línea dice el día, el turno, cuántos policías hay, quién falta y cuántas plazas se publicarán.</p>
+    <p>Marca los que quieras, o <strong>Seleccionar todos los de…</strong> para marcar todo el mes. Después toca <strong>Continuar</strong>. Todavía no se ha publicado nada.</p>
 </x-guia-paso>
 <x-guia-si-no>
     <x-slot:si>
-        <li>Marcar torns de <strong>diversos mesos</strong> a la vegada: el que heu marcat es conserva quan canviau de mes.</li>
-        <li>Publicar-ne només alguns i deixar els altres per més endavant.</li>
-        <li>Canviar les places o el motiu d'un torn abans de publicar-lo, amb <strong>Cambiar datos</strong>.</li>
+        <li>Marcar turnos de <strong>varios meses</strong> a la vez: lo que has marcado se conserva cuando cambias de mes.</li>
+        <li>Publicar solo algunos y dejar los demás para más adelante.</li>
+        <li>Cambiar las plazas o el motivo de un turno antes de publicarlo, con <strong>Cambiar datos</strong>.</li>
     </x-slot:si>
     <x-slot:no>
-        <li>Publicar des d'aquí un torn que <strong>ja té el mínim</strong> de policies: no surt a la llista, encara que algú estigui de vacances. Si el voleu, publicau-lo a mà (pas 14).</li>
-        <li>Fer una <strong>segona convocatòria</strong> del mateix dia i torn. Si ja n'hi ha una i falten més places, obriu la seva fitxa, toqueu <strong>Editar</strong> i pujau les <strong>Plazas</strong>.</li>
-        <li>Publicar un torn que ja ha començat.</li>
+        <li>Publicar desde aquí un turno que <strong>ya tiene el mínimo</strong> de policías: no sale en la lista, aunque alguien esté de vacaciones. Si lo quieres, publícalo a mano (paso 14).</li>
+        <li>Hacer una <strong>segunda convocatoria</strong> del mismo día y turno. Si ya hay una y faltan más plazas, abre su ficha, toca <strong>Editar</strong> y sube las <strong>Plazas</strong>.</li>
+        <li>Publicar un turno que ya ha empezado.</li>
     </x-slot:no>
 </x-guia-si-no>
 
-<x-guia-paso numero="5" titulo="Triau el termini i publicau" img="t05-plazo.png" ancha alt="Elecció del termini amb el resum i el botó Publicar">
-    <p>Triau fins quan s'hi poden apuntar: <strong>3 días</strong>, <strong>1 semana</strong>, <strong>10 días</strong>, o els dies que vulgueu a <strong>O escribe los días</strong>, comptats <strong>desde hoy</strong> o <strong>antes del turno</strong>. La data d'<strong>Apuntarse hasta</strong> s'omple tota sola i també la podeu canviar a mà.</p>
-    <p>Llegiu el resum <strong>Vas a publicar</strong> i, si és correcte, toqueu el botó <strong>Publicar</strong>. Si us heu equivocat de torns, toqueu <strong>Cambiar los turnos marcados</strong>.</p>
+<x-guia-paso numero="5" titulo="Elige el plazo y publica" img="t05-plazo.png" ancha alt="Elección del plazo con el resumen y el botón Publicar">
+    <p>Elige hasta cuándo se pueden apuntar: <strong>3 días</strong>, <strong>1 semana</strong>, <strong>10 días</strong>, o los días que quieras en <strong>O escribe los días</strong>, contados <strong>desde hoy</strong> o <strong>antes del turno</strong>. La fecha de <strong>Apuntarse hasta</strong> se rellena sola y también la puedes cambiar a mano.</p>
+    <p>Lee el resumen <strong>Vas a publicar</strong> y, si es correcto, toca el botón <strong>Publicar</strong>. Si te has equivocado de turnos, toca <strong>Cambiar los turnos marcados</strong>.</p>
 </x-guia-paso>
 <div class="guia-caja guia-alerta">
-    <p class="guia-caja-titulo">En publicar s'avisa tota la plantilla</p>
-    <p>Repassau-ho bé abans. Si publicau diversos torns junts, la plantilla rep <strong>un sol avís</strong>. Si els publicau d'un en un, en rep un per cada torn: és millor publicar-los tots d'una vegada.</p>
+    <p class="guia-caja-titulo">Al publicar se avisa a toda la plantilla</p>
+    <p>Repásalo bien antes. Si publicas varios turnos juntos, la plantilla recibe <strong>un solo aviso</strong>. Si los publicas de uno en uno, recibe uno por cada turno: es mejor publicarlos todos de una vez.</p>
 </div>
 <x-guia-si-no>
     <x-slot:si>
-        <li>Posar un termini curt (d'unes hores) si el torn corre pressa.</li>
-        <li>Canviar el termini després de publicar (pas 7).</li>
+        <li>Poner un plazo corto (de unas horas) si el turno corre prisa.</li>
+        <li>Cambiar el plazo después de publicar (paso 7).</li>
     </x-slot:si>
     <x-slot:no>
-        <li>Publicar sense termini un torn de Sa Pobla: és obligatori, perquè el repartiment es fa quan acaba.</li>
-        <li>Posar un termini que ja ha passat o que acabi després de començar el torn.</li>
-        <li>Posar terminis diferents en una mateixa publicació: tots els torns marcats duen el mateix. Si en voleu de diferents, publicau-los en dues vegades.</li>
+        <li>Publicar sin plazo un turno de Sa Pobla: es obligatorio, porque el reparto se hace cuando acaba.</li>
+        <li>Poner un plazo que ya ha pasado o que acabe después de empezar el turno.</li>
+        <li>Poner plazos diferentes en una misma publicación: todos los turnos marcados llevan el mismo. Si los quieres diferentes, publícalos en dos veces.</li>
     </x-slot:no>
 </x-guia-si-no>
 
-<h2 class="guia-part">Pas 2 de l'app: Esperar que s'hi apuntin</h2>
+<h2 class="guia-part">Paso 2 de la app: Esperar a que se apunten</h2>
 
-<x-guia-paso numero="6" titulo="Mirau qui s'hi ha apuntat" img="t06-abiertos.png" ancha alt="Turnos abiertos amb els apuntats i els botons de cada torn">
-    <p>Toqueu <strong>Ver apuntados</strong>. A <strong>Turnos abiertos</strong> hi ha cada torn publicat, amb les places lliures, fins quan s'hi poden apuntar i quants agents s'hi han apuntat. Toqueu el nombre d'apuntats per veure'n els números.</p>
-    <p>Quan acaba el termini, el torn passa <strong>tot sol</strong> al pas 3, <strong>Repartir</strong>. L'app no reparteix: ho heu de fer vosaltres.</p>
+<x-guia-paso numero="6" titulo="Mira quién se ha apuntado" img="t06-abiertos.png" ancha alt="Turnos abiertos con los apuntados y los botones de cada turno">
+    <p>Toca <strong>Ver apuntados</strong>. En <strong>Turnos abiertos</strong> está cada turno publicado, con las plazas libres, hasta cuándo se pueden apuntar y cuántos agentes se han apuntado. Toca el número de apuntados para ver quiénes son.</p>
+    <p>Cuando acaba el plazo, el turno pasa <strong>solo</strong> al paso 3, <strong>Repartir</strong>. La app no reparte: lo tienes que hacer tú.</p>
 </x-guia-paso>
 <div class="guia-caja guia-nota">
-    <p class="guia-caja-titulo">L'avís «Ojo: se acercan y siguen sin asignar»</p>
-    <p>Surt quan a un torn obert li falten pocs dies i encara no està assignat. Podeu esperar que acabi el termini o tocar <strong>Cerrar ya</strong> per repartir-lo abans. Els dies es canvien al final d'aquesta pantalla, a <strong>Avisar de los turnos sin asignar desde estos días antes</strong>: el canvi val per a tots els que gestionen, i amb un 0 no s'avisa.</p>
+    <p class="guia-caja-titulo">El aviso «Ojo: se acercan y siguen sin asignar»</p>
+    <p>Sale cuando a un turno abierto le faltan pocos días y todavía no está asignado. Puedes esperar a que acabe el plazo o tocar <strong>Cerrar ya</strong> para repartirlo antes. Los días se cambian al final de esta pantalla, en <strong>Avisar de los turnos sin asignar desde estos días antes</strong>: el cambio vale para todos los que gestionan, y con un 0 no se avisa.</p>
 </div>
 
-<x-guia-paso numero="7" titulo="Canviau el termini o tancau-lo" img="t07-cambiar-plazo.png" ancha alt="Formulari Cambiar el plazo d'un torn obert">
-    <p><strong>Cambiar plazo:</strong> triau els dies o la data nova i toqueu <strong>Guardar el plazo</strong>. Serveix per allargar-lo o per escurçar-lo.</p>
-    <p><strong>Cerrar ya:</strong> el termini acaba en aquell moment i el torn passa a <strong>Repartir</strong>. L'app us demana que ho confirmeu.</p>
-    <p>Per fer-ho amb més d'un torn, marcau-los i usau els mateixos botons a la barra de davall.</p>
+<x-guia-paso numero="7" titulo="Cambia el plazo o ciérralo" img="t07-cambiar-plazo.png" ancha alt="Formulario Cambiar el plazo de un turno abierto">
+    <p><strong>Cambiar plazo:</strong> elige los días o la fecha nueva y toca <strong>Guardar el plazo</strong>. Sirve para alargarlo o para acortarlo.</p>
+    <p><strong>Cerrar ya:</strong> el plazo acaba en ese momento y el turno pasa a <strong>Repartir</strong>. La app te pide que lo confirmes.</p>
+    <p>Para hacerlo con más de un turno, márcalos y usa los mismos botones en la barra de abajo.</p>
 </x-guia-paso>
 <x-guia-si-no>
     <x-slot:si>
-        <li>Tornar a obrir un torn amb el termini acabat: és a <strong>Con el plazo ya terminado</strong>, al final de la llista. Toqueu <strong>Cambiar plazo</strong>.</li>
-        <li>Canviar el termini sense perdre ningú: els apuntats continuen apuntats.</li>
+        <li>Volver a abrir un turno con el plazo acabado: está en <strong>Con el plazo ya terminado</strong>, al final de la lista. Toca <strong>Cambiar plazo</strong>.</li>
+        <li>Cambiar el plazo sin perder a nadie: los apuntados siguen apuntados.</li>
     </x-slot:si>
     <x-slot:no>
-        <li>Confiar que la plantilla ho sabrà: quan canviau o tancau un termini, <strong>no s'avisa ningú</strong>. Si voleu que tothom ho sàpiga, usau <strong>Avisar de nuevo a la plantilla</strong> (pas 12).</li>
-        <li>Posar un termini posterior al començament del torn.</li>
+        <li>Confiar en que la plantilla lo sabrá: cuando cambias o cierras un plazo, <strong>no se avisa a nadie</strong>. Si quieres que todos lo sepan, usa <strong>Avisar de nuevo a la plantilla</strong> (paso 12).</li>
+        <li>Poner un plazo posterior al comienzo del turno.</li>
     </x-slot:no>
 </x-guia-si-no>
 
-<x-guia-paso numero="8" titulo="Apuntau un agent en nom seu" img="t08-apuntar.png" ancha alt="Requadre Apuntar a un agente a la fitxa del torn">
-    <p>Si un agent us demana que l'apunteu, toqueu <strong>Apuntar agente</strong> al torn, triau-lo de la llista i toqueu <strong>Apuntar</strong>. Rep un avís.</p>
+<x-guia-paso numero="8" titulo="Apunta a un agente en su nombre" img="t08-apuntar.png" ancha alt="Recuadro Apuntar a un agente en la ficha del turno">
+    <p>Si un agente te pide que lo apuntes, toca <strong>Apuntar agente</strong> en el turno, elígelo de la lista y toca <strong>Apuntar</strong>. Recibe un aviso.</p>
 </x-guia-paso>
 <x-guia-si-no>
     <x-slot:si>
-        <li>Fer-ho mentre el termini està obert. Queda apuntat igual que si ho hagués fet ell, i ell mateix es pot llevar.</li>
+        <li>Hacerlo mientras el plazo está abierto. Queda apuntado igual que si lo hubiera hecho él, y él mismo se puede quitar.</li>
     </x-slot:si>
     <x-slot:no>
-        <li>Saltar-vos les regles: no podeu apuntar qui aquell dia ja fa aquell torn, està de vacances, AP o baixa, o faria massa hores seguides. L'app us diu el motiu.</li>
-        <li>Donar-li el torn així: només està <strong>apuntat</strong>, i no té cap avantatge en el repartiment.</li>
-        <li>Apuntar-lo amb el termini acabat. Primer l'heu de tornar a obrir.</li>
+        <li>Saltarte las reglas: no puedes apuntar a quien ese día ya hace ese turno, está de vacaciones, AP o baja, o haría demasiadas horas seguidas. La app te dice el motivo.</li>
+        <li>Darle el turno así: solo está <strong>apuntado</strong>, y no tiene ninguna ventaja en el reparto.</li>
+        <li>Apuntarlo con el plazo acabado. Primero lo tienes que volver a abrir.</li>
     </x-slot:no>
 </x-guia-si-no>
 
-<h2 class="guia-part">Pas 3 de l'app: Repartir</h2>
+<h2 class="guia-part">Paso 3 de la app: Repartir</h2>
 
 <div class="guia-caja guia-info">
-    <p class="guia-caja-titulo">Com decideix l'app a qui li toca</p>
+    <p class="guia-caja-titulo">Cómo decide la app a quién le toca</p>
     <ol>
-        <li><strong>Per mesos:</strong> es reparteixen junts tots els torns del mes que tenen el termini acabat.</li>
-        <li><strong>Per voltes:</strong> ningú no rep un segon torn aquell mes mentre un altre que en pot fer algun encara no n'ha rebut cap.</li>
-        <li><strong>Per prioritat:</strong> dins cada volta va primer qui té <strong>menys hores</strong> aquell any (torns extra, altres municipis, prolongacions i hores especials). Si empaten, qui té més antiguitat; després, el número d'agent més baix; i després, qui no està en pràctiques.</li>
+        <li><strong>Por meses:</strong> se reparten juntos todos los turnos del mes que tienen el plazo acabado.</li>
+        <li><strong>Por vueltas:</strong> nadie recibe un segundo turno ese mes mientras otro que puede hacer alguno todavía no ha recibido ninguno.</li>
+        <li><strong>Por prioridad:</strong> dentro de cada vuelta va primero quien tiene <strong>menos horas</strong> ese año (turnos extra, otros municipios, prolongaciones y horas especiales). Si empatan, quien tiene más antigüedad; después, el número de agente más bajo; y después, quien no está en prácticas.</li>
     </ol>
-    <p class="mb-0">No heu de calcular res: qui surt a dalt de tot amb <strong>Le toca ahora</strong> és a qui li toca.</p>
+    <p class="mb-0">No tienes que calcular nada: quien sale arriba del todo con <strong>Le toca ahora</strong> es a quien le toca.</p>
 </div>
 
-<x-guia-paso numero="9" titulo="Assignau un torn a qui li toca" img="t09-repartir.png" ancha alt="Llista d'agents per ordre amb el primer obert i els botons Asignar">
-    <p>Toqueu <strong>Repartir</strong> i triau el mes. L'agent a qui li toca surt obert, amb els seus torns per ordre de preferència. El botó blau <strong>Asignar</strong> és el del seu preferit.</p>
-    <p>Toqueu <strong>Asignar</strong> i confirmau. El torn entra al seu quadrant, se li sumen les hores, rep un avís i la llista es torna a ordenar. Seguiu amb el següent fins que surti <strong>Reparto terminado</strong> o no quedin torns.</p>
+<x-guia-paso numero="9" titulo="Asigna un turno a quien le toca" img="t09-repartir.png" ancha alt="Lista de agentes por orden con el primero abierto y los botones Asignar">
+    <p>Toca <strong>Repartir</strong> y elige el mes. El agente al que le toca sale abierto, con sus turnos por orden de preferencia. El botón azul <strong>Asignar</strong> es el de su preferido.</p>
+    <p>Toca <strong>Asignar</strong> y confirma. El turno entra en su cuadrante, se le suman las horas, recibe un aviso y la lista se vuelve a ordenar. Sigue con el siguiente hasta que salga <strong>Reparto terminado</strong> o no queden turnos.</p>
 </x-guia-paso>
 <div class="guia-caja guia-nota">
-    <p class="guia-caja-titulo">Abans de repartir un mes, esperau que hagin acabat tots els terminis</p>
-    <p>Si en queda algun d'obert, l'app us ho diu a baix de tot. Podeu repartir els que ja estan a punt, però és més just fer-los tots junts: així cada agent rep el que prefereix de tot el mes.</p>
+    <p class="guia-caja-titulo">Antes de repartir un mes, espera a que hayan acabado todos los plazos</p>
+    <p>Si queda alguno abierto, la app te lo dice abajo del todo. Puedes repartir los que ya están a punto, pero es más justo hacerlos todos juntos: así cada agente recibe lo que prefiere de todo el mes.</p>
 </div>
 <x-guia-si-no>
     <x-slot:si>
-        <li>Donar a qui li toca <strong>qualsevol dels seus torns</strong> que pugui fer, no només el preferit.</li>
-        <li>Veure els torns d'un altre agent tocant la seva línia, i les seves hores amb <strong>Ver sus horas</strong>.</li>
-        <li>Deixar el repartiment a mitges i continuar un altre dia.</li>
+        <li>Dar a quien le toca <strong>cualquiera de sus turnos</strong> que pueda hacer, no solo el preferido.</li>
+        <li>Ver los turnos de otro agente tocando su línea, y sus horas con <strong>Ver sus horas</strong>.</li>
+        <li>Dejar el reparto a medias y continuar otro día.</li>
     </x-slot:si>
     <x-slot:no>
-        <li>Repartir un torn amb el termini encara obert. Si corre pressa, tancau-lo primer amb <strong>Cerrar ya</strong> (pas 7).</li>
-        <li>Assignar un torn a qui surt amb <strong>No puede</strong>: l'app en diu el motiu (ja treballa, està de vacances, faria massa hores…).</li>
-        <li>Assignar aquí un torn a algú que <strong>no s'hi ha apuntat</strong>. Per a això hi ha <strong>Asignar por urgencia</strong> (pas 13).</li>
+        <li>Repartir un turno con el plazo todavía abierto. Si corre prisa, ciérralo primero con <strong>Cerrar ya</strong> (paso 7).</li>
+        <li>Asignar un turno a quien sale con <strong>No puede</strong>: la app dice el motivo (ya trabaja, está de vacaciones, haría demasiadas horas…).</li>
+        <li>Asignar aquí un turno a alguien que <strong>no se ha apuntado</strong>. Para eso está <strong>Asignar por urgencia</strong> (paso 13).</li>
     </x-slot:no>
 </x-guia-si-no>
 
-<x-guia-paso numero="10" titulo="Si us equivocau, toqueu «Deshacer»" img="t10-deshacer.png" ancha alt="Missatge d'assignat amb el botó Deshacer">
-    <p>Després d'assignar surt un missatge amb el botó <strong>Deshacer</strong>. El torn surt del quadrant de l'agent, la plaça torna a quedar lliure i ell continua apuntat.</p>
-    <p>El botó només hi és <strong>just després</strong> d'assignar. Si ja no hi és, obriu la fitxa del torn i toqueu <strong>Desasignar</strong> (pas 13): fa el mateix.</p>
+<x-guia-paso numero="10" titulo="Si te equivocas, toca «Deshacer»" img="t10-deshacer.png" ancha alt="Mensaje de asignado con el botón Deshacer">
+    <p>Después de asignar sale un mensaje con el botón <strong>Deshacer</strong>. El turno sale del cuadrante del agente, la plaza vuelve a quedar libre y él sigue apuntado.</p>
+    <p>El botón solo está <strong>justo después</strong> de asignar. Si ya no está, abre la ficha del turno y toca <strong>Desasignar</strong> (paso 13): hace lo mismo.</p>
 </x-guia-paso>
 
-<x-guia-paso numero="11" titulo="Si ho heu de fer fora d'ordre, explicau per què" img="t11-fuera-orden.png" ancha alt="Asignar fuera de orden amb el torn i el motiu">
-    <p>Obriu la línia de l'agent, toqueu <strong>Asignar fuera de orden</strong>, triau el torn i escriviu el <strong>motiu</strong> (10 caràcters com a mínim).</p>
-    <p>Usau-ho només quan faci falta: queden registrats el motiu, qui ho ha fet i a qui li tocava, al torn i a l'auditoria.</p>
+<x-guia-paso numero="11" titulo="Si lo tienes que hacer fuera de orden, explica por qué" img="t11-fuera-orden.png" ancha alt="Asignar fuera de orden con el turno y el motivo">
+    <p>Abre la línea del agente, toca <strong>Asignar fuera de orden</strong>, elige el turno y escribe el <strong>motivo</strong> (10 caracteres como mínimo).</p>
+    <p>Úsalo solo cuando haga falta: quedan registrados el motivo, quién lo ha hecho y a quién le tocaba, en el turno y en la auditoría.</p>
 </x-guia-paso>
 
-<x-guia-paso numero="12" titulo="Si un torn queda sense ningú, tornau-lo a obrir" img="t12-reabrir.png" ancha alt="Avís de places lliures amb un termini nou i el botó Avisar de nuevo a la plantilla">
-    <p>Al repartiment surten a <strong>Turnos que nadie puede hacer</strong>. Toqueu <strong>Volver a abrir</strong>: a la fitxa, posau un termini nou i toqueu <strong>Avisar de nuevo a la plantilla</strong>. Tothom torna a rebre l'avís per apuntar-s'hi.</p>
-    <p>Si no hi ha temps, usau <strong>Asignar por urgencia</strong> (pas següent).</p>
+<x-guia-paso numero="12" titulo="Si un turno se queda sin nadie, vuelve a abrirlo" img="t12-reabrir.png" ancha alt="Aviso de plazas libres con un plazo nuevo y el botón Avisar de nuevo a la plantilla">
+    <p>En el reparto salen en <strong>Turnos que nadie puede hacer</strong>. Toca <strong>Volver a abrir</strong>: en la ficha, pon un plazo nuevo y toca <strong>Avisar de nuevo a la plantilla</strong>. Todos vuelven a recibir el aviso para apuntarse.</p>
+    <p>Si no hay tiempo, usa <strong>Asignar por urgencia</strong> (paso siguiente).</p>
 </x-guia-paso>
 
-<h2 class="guia-part">Corregir un torn: la fitxa</h2>
+<h2 class="guia-part">Corregir un turno: la ficha</h2>
 
-<x-guia-paso numero="13" titulo="Obriu la fitxa del torn" img="t13-ficha.png" ancha alt="Fitxa d'un torn amb els assignats i els botons de gestió">
-    <p>Hi arribau amb <strong>Ver ficha</strong> o <strong>Ver</strong>. Hi ha qui el té assignat, qui s'hi ha apuntat (per ordre de prioritat). A baix de tot hi ha els altres botons:</p>
-    <figure class="guia-captura"><a href="{{ \App\Support\Recurso::url('images/guias/t16-ficha-botones.png') }}" target="_blank" rel="noopener" title="Veure la foto més gran"><img src="{{ \App\Support\Recurso::url('images/guias/t16-ficha-botones.png') }}" alt="Botons Asignar por urgencia, Editar i Eliminar al final de la fitxa" loading="lazy"></a></figure>
+<x-guia-paso numero="13" titulo="Abre la ficha del turno" img="t13-ficha.png" ancha alt="Ficha de un turno con los asignados y los botones de gestión">
+    <p>Llegas con <strong>Ver ficha</strong> o <strong>Ver</strong>. Está quién lo tiene asignado y quién se ha apuntado (por orden de prioridad). Abajo del todo están los demás botones:</p>
+    <figure class="guia-captura"><a href="{{ \App\Support\Recurso::url('images/guias/t16-ficha-botones.png') }}" target="_blank" rel="noopener" title="Ver la foto más grande"><img src="{{ \App\Support\Recurso::url('images/guias/t16-ficha-botones.png') }}" alt="Botones Asignar por urgencia, Editar y Eliminar al final de la ficha" loading="lazy"></a></figure>
     <table class="guia-estados">
-        <tr><td>Desasignar</td><td>Lleva el torn a l'agent i del seu quadrant. Ell rep un avís; la resta, no. La plaça queda lliure i ell continua apuntat.</td></tr>
-        <tr><td>Intercambiar (Art. 13)</td><td>Canvia els torns extra de dos agents que ja els tenen assignats. Només surt si hi ha un altre torn extra assignat amb qui canviar.</td></tr>
-        <tr><td>Asignar por urgencia</td><td>Dona el torn a qualsevol agent, encara que no s'hi hagi apuntat i sense seguir l'ordre.</td></tr>
-        <tr><td>Editar</td><td>Canvia la data, l'horari, les places, el motiu o el termini. <strong>S'avisa la plantilla.</strong></td></tr>
-        <tr><td>Eliminar</td><td>Esborra la convocatòria sencera. Si algú la tenia assignada, el torn surt del seu quadrant. <strong>S'avisa la plantilla.</strong></td></tr>
+        <tr><td>Desasignar</td><td>Quita el turno al agente y de su cuadrante. Él recibe un aviso; el resto, no. La plaza queda libre y él sigue apuntado.</td></tr>
+        <tr><td>Intercambiar (Art. 13)</td><td>Cambia los turnos extra de dos agentes que ya los tienen asignados. Solo sale si hay otro turno extra asignado con el que cambiar.</td></tr>
+        <tr><td>Asignar por urgencia</td><td>Da el turno a cualquier agente, aunque no se haya apuntado y sin seguir el orden.</td></tr>
+        <tr><td>Editar</td><td>Cambia la fecha, el horario, las plazas, el motivo o el plazo. <strong>Se avisa a la plantilla.</strong></td></tr>
+        <tr><td>Eliminar</td><td>Borra la convocatoria entera. Si alguien la tenía asignada, el turno sale de su cuadrante. <strong>Se avisa a la plantilla.</strong></td></tr>
     </table>
 </x-guia-paso>
 <x-guia-si-no>
     <x-slot:si>
-        <li>Assignar per urgència amb el termini encara obert o amb el torn ja cobert (s'hi afegeix una plaça).</li>
-        <li>Marcar <strong>Asignar igualmente</strong> quan l'app avisa que l'agent no compleix la jornada o el descans. És decisió i responsabilitat vostra: pensau-ho abans.</li>
+        <li>Asignar por urgencia con el plazo todavía abierto o con el turno ya cubierto (se añade una plaza).</li>
+        <li>Marcar <strong>Asignar igualmente</strong> cuando la app avisa de que el agente no cumple la jornada o el descanso. Es decisión y responsabilidad tuya: piénsalo antes.</li>
     </x-slot:si>
     <x-slot:no>
-        <li>Assignar per urgència qui no té quadrant aquell dia o ja fa aquell mateix torn.</li>
-        <li>Posar menys places que agents assignats: primer n'heu de desassignar algun.</li>
-        <li>Canviar la data o l'horari si un agent assignat no pot fer el nou: primer l'heu de desassignar.</li>
-        <li>Recuperar un torn eliminat: s'hauria de tornar a publicar, i els apuntats s'hi haurien de tornar a apuntar.</li>
+        <li>Asignar por urgencia a quien no tiene cuadrante ese día o ya hace ese mismo turno.</li>
+        <li>Poner menos plazas que agentes asignados: primero tienes que desasignar a alguno.</li>
+        <li>Cambiar la fecha o el horario si un agente asignado no puede hacer el nuevo: primero lo tienes que desasignar.</li>
+        <li>Recuperar un turno eliminado: habría que volver a publicarlo, y los apuntados tendrían que volver a apuntarse.</li>
     </x-slot:no>
 </x-guia-si-no>
 <div class="guia-caja guia-nota">
-    <p class="guia-caja-titulo">Si una absència canvia després de publicar</p>
+    <p class="guia-caja-titulo">Si una ausencia cambia después de publicar</p>
     <ul class="mb-0">
-        <li><strong>S'anul·la l'absència</strong> (per exemple, l'agent ja no fa vacances): repassau el torn. La convocatòria no sempre s'esborra tota sola; si ja no fa falta, eliminau-la.</li>
-        <li><strong>L'agent assignat agafa la baixa:</strong> quan la baixa s'aprova, la plaça torna a quedar lliure. No s'avisa la plantilla: heu de decidir vosaltres si la tornau a obrir (pas 12) o l'assignau per urgència.</li>
+        <li><strong>Se anula la ausencia</strong> (por ejemplo, el agente ya no hace vacaciones): repasa el turno. La convocatoria no siempre se borra sola; si ya no hace falta, elimínala.</li>
+        <li><strong>El agente asignado coge la baja:</strong> cuando la baja se aprueba, la plaza vuelve a quedar libre. No se avisa a la plantilla: tienes que decidir tú si la vuelves a abrir (paso 12) o la asignas por urgencia.</li>
     </ul>
 </div>
 
-<h2 class="guia-part">Altres botons de la gestió</h2>
+<h2 class="guia-part">Otros botones de la gestión</h2>
 
-<x-guia-paso numero="14" titulo="Publicar un torn a mà" img="t14-a-mano.png" ancha alt="Formulari Publicar un turno extra a mano">
-    <p>Toqueu <strong>Publicar un turno a mano</strong> per a un reforç, un esdeveniment, un horari diferent o un torn d'un altre municipi. Ompliu el municipi, l'horari, la data, les places, el motiu i el termini, i toqueu <strong>Publicar</strong>. S'avisa la plantilla.</p>
+<x-guia-paso numero="14" titulo="Publicar un turno a mano" img="t14-a-mano.png" ancha alt="Formulario Publicar un turno extra a mano">
+    <p>Toca <strong>Publicar un turno a mano</strong> para un refuerzo, un evento, un horario diferente o un turno de otro municipio. Rellena el municipio, el horario, la fecha, las plazas, el motivo y el plazo, y toca <strong>Publicar</strong>. Se avisa a la plantilla.</p>
     <ul>
-        <li><strong>Plazas buides:</strong> no hi ha límit. El torn no es tanca tot sol: quan en tengueu prou, toqueu <strong>Marcar cubierto</strong> a la fitxa.</li>
-        <li><strong>Un altre municipi:</strong> no entra al quadrant, però les hores compten per a la prioritat. El termini és opcional i cada torn s'assigna <strong>a la seva fitxa</strong>, no per voltes: hi arribau des de <strong>Repartir</strong>, a <strong>Turnos de otros municipios</strong>.</li>
+        <li><strong>Plazas vacías:</strong> no hay límite. El turno no se cierra solo: cuando tengas suficientes, toca <strong>Marcar cubierto</strong> en la ficha.</li>
+        <li><strong>Otro municipio:</strong> no entra en el cuadrante, pero las horas cuentan para la prioridad. El plazo es opcional y cada turno se asigna <strong>en su ficha</strong>, no por vueltas: llegas desde <strong>Repartir</strong>, en <strong>Turnos de otros municipios</strong>.</li>
     </ul>
 </x-guia-paso>
 
-<x-guia-paso numero="15" titulo="Consultar els torns i preparar el missatge de WhatsApp" img="t15-consultar.png" ancha alt="Consultar turnos amb Ver por agente, els filtres i el text per a WhatsApp">
-    <p>Toqueu <strong>Consultar turnos</strong>:</p>
+<x-guia-paso numero="15" titulo="Consultar los turnos y preparar el mensaje de WhatsApp" img="t15-consultar.png" ancha alt="Consultar turnos con Ver por agente, los filtros y el texto para WhatsApp">
+    <p>Toca <strong>Consultar turnos</strong>:</p>
     <ul>
-        <li><strong>Ver por agente:</strong> escriviu el número o el nom. Surten els torns que han generat les seves absències, els que falten per publicar i on està assignat o apuntat.</li>
-        <li><strong>Todos los turnos convocados:</strong> la llista completa, amb filtres per estat, inscripció, dates i agent.</li>
-        <li><strong>Generar texto para WhatsApp:</strong> fa un missatge amb els torns que deixa el filtre. Podeu retocar-lo i copiar-lo. L'app <strong>no l'envia</strong>: l'heu d'aferrar vosaltres al grup.</li>
+        <li><strong>Ver por agente:</strong> escribe el número o el nombre. Salen los turnos que han generado sus ausencias, los que faltan por publicar y dónde está asignado o apuntado.</li>
+        <li><strong>Todos los turnos convocados:</strong> la lista completa, con filtros por estado, inscripción, fechas y agente.</li>
+        <li><strong>Generar texto para WhatsApp:</strong> hace un mensaje con los turnos que deja el filtro. Puedes retocarlo y copiarlo. La app <strong>no lo envía</strong>: lo tienes que pegar tú en el grupo.</li>
     </ul>
 </x-guia-paso>
 
-<x-guia-paso numero="16" titulo="Repassar els fulls d'hores">
-    <p>Un cop fet el torn, l'agent omple i envia el seu full. A <strong>Hojas de horas por revisar</strong> els podeu veure, imprimir o descarregar en PDF. Quan l'hàgiu tramitat, toqueu <strong>Procesada</strong>.</p>
-    <p>A <strong>Prioridad horas extra</strong> veis l'ordre de tots els agents amb les hores que duen aquest any. A <strong>Cuadrar con las ausencias</strong> hi ha el recompte de policies que falten i per què.</p>
+<x-guia-paso numero="16" titulo="Repasar las hojas de horas">
+    <p>Una vez hecho el turno, el agente rellena y envía su hoja. En <strong>Hojas de horas por revisar</strong> las puedes ver, imprimir o descargar en PDF. Cuando la hayas tramitado, toca <strong>Procesada</strong>.</p>
+    <p>En <strong>Prioridad horas extra</strong> ves el orden de todos los agentes con las horas que llevan este año. En <strong>Cuadrar con las ausencias</strong> está el recuento de policías que faltan y por qué.</p>
 </x-guia-paso>
 
-<h2 class="guia-part">Qui rep un avís cada vegada</h2>
+<h2 class="guia-part">Quién recibe un aviso cada vez</h2>
 <table class="guia-estados">
-    <tr><td>Publicar</td><td><strong>Tota la plantilla</strong>, menys qui publica. Un sol avís si publicau diversos torns junts.</td></tr>
-    <tr><td>Cambiar plazo · Cerrar ya</td><td>Ningú.</td></tr>
-    <tr><td>Apuntar agente</td><td>Només aquell agent.</td></tr>
-    <tr><td>Asignar</td><td>Només aquell agent. Els que no reben el torn no reben cap avís.</td></tr>
-    <tr><td>Deshacer · Desasignar</td><td>Només aquell agent.</td></tr>
-    <tr><td>Avisar de nuevo a la plantilla</td><td>Tota la plantilla.</td></tr>
-    <tr><td>Editar · Eliminar</td><td>Tota la plantilla.</td></tr>
+    <tr><td>Publicar</td><td><strong>Toda la plantilla</strong>, menos quien publica. Un solo aviso si publicas varios turnos juntos.</td></tr>
+    <tr><td>Cambiar plazo · Cerrar ya</td><td>Nadie.</td></tr>
+    <tr><td>Apuntar agente</td><td>Solo ese agente.</td></tr>
+    <tr><td>Asignar</td><td>Solo ese agente. Los que no reciben el turno no reciben ningún aviso.</td></tr>
+    <tr><td>Deshacer · Desasignar</td><td>Solo ese agente.</td></tr>
+    <tr><td>Avisar de nuevo a la plantilla</td><td>Toda la plantilla.</td></tr>
+    <tr><td>Editar · Eliminar</td><td>Toda la plantilla.</td></tr>
 </table>
 
-<h2 class="guia-part">Dubtes habituals</h2>
+<h2 class="guia-part">Dudas habituales</h2>
 <div class="guia-caja guia-info">
-    <p class="guia-caja-titulo">He publicat un torn per error. Què faig?</p>
-    <p>Obriu la seva fitxa i toqueu <strong>Eliminar</strong>. La plantilla rep un avís que s'ha eliminat.</p>
+    <p class="guia-caja-titulo">He publicado un turno por error. ¿Qué hago?</p>
+    <p>Abre su ficha y toca <strong>Eliminar</strong>. La plantilla recibe un aviso de que se ha eliminado.</p>
 </div>
 <div class="guia-caja guia-info">
-    <p class="guia-caja-titulo">Un torn que falta cobrir no surt a «Publicar turnos». Per què?</p>
-    <p>Perquè ja té el mínim de policies o perquè ja està publicat. Si està publicat, el trobareu a <strong>Turnos abiertos</strong>, a <strong>Repartir</strong> o a <strong>Consultar turnos</strong>.</p>
+    <p class="guia-caja-titulo">Un turno que falta cubrir no sale en «Publicar turnos». ¿Por qué?</p>
+    <p>Porque ya tiene el mínimo de policías o porque ya está publicado. Si está publicado, lo encontrarás en <strong>Turnos abiertos</strong>, en <strong>Repartir</strong> o en <strong>Consultar turnos</strong>.</p>
 </div>
 <div class="guia-caja guia-info">
-    <p class="guia-caja-titulo">Un agent ja no pot fer el torn que té assignat</p>
-    <p>Ell no s'hi pot llevar tot sol: us ho ha de dir. Obriu la fitxa, toqueu <strong>Desasignar</strong> i donau la plaça a un altre des de <strong>Repartir</strong>, o tornau-la a obrir. Com que continua apuntat, <strong>li pot tornar a tocar</strong>: si és així, no li assigneu.</p>
+    <p class="guia-caja-titulo">Un agente ya no puede hacer el turno que tiene asignado</p>
+    <p>Él no se puede quitar solo: te lo tiene que decir. Abre la ficha, toca <strong>Desasignar</strong> y da la plaza a otro desde <strong>Repartir</strong>, o vuelve a abrirla. Como sigue apuntado, <strong>le puede volver a tocar</strong>: si es así, no se lo asignes.</p>
 </div>
 <div class="guia-caja guia-info">
-    <p class="guia-caja-titulo">Ho pot fer qualsevol?</p>
-    <p>No. Tot el que explica aquesta guia ho poden fer l'administrador i els responsables del quadrant. Un agent només es pot apuntar, llevar i ordenar els seus torns.</p>
+    <p class="guia-caja-titulo">¿Lo puede hacer cualquiera?</p>
+    <p>No. Todo lo que explica esta guía lo pueden hacer el administrador y los responsables del cuadrante. Un agente solo se puede apuntar, quitar y ordenar sus turnos.</p>
 </div>
 
 <div class="guia-caja guia-ok">
-    <p class="guia-caja-titulo">Resum: el que heu de fer cada mes</p>
+    <p class="guia-caja-titulo">Resumen: lo que tienes que hacer cada mes</p>
     <ol class="mb-0">
-        <li>Entrau a <strong>Gestión</strong> i publicau <strong>tots els torns del mes junts</strong>, amb el mateix termini.</li>
-        <li>Esperau que acabi el termini.</li>
-        <li>Entrau a <strong>Repartir</strong> i assignau, un per un, a qui surt amb <strong>Le toca ahora</strong>.</li>
-        <li>Tornau a obrir els que hagin quedat sense ningú.</li>
+        <li>Entra en <strong>Gestión</strong> y publica <strong>todos los turnos del mes juntos</strong>, con el mismo plazo.</li>
+        <li>Espera a que acabe el plazo.</li>
+        <li>Entra en <strong>Repartir</strong> y asigna, uno por uno, a quien sale con <strong>Le toca ahora</strong>.</li>
+        <li>Vuelve a abrir los que se hayan quedado sin nadie.</li>
     </ol>
 </div>
 @endsection

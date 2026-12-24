@@ -1,89 +1,89 @@
 @extends('guias._guia')
 
-@section('guia-titulo', 'Com demanar un AP')
-@section('guia-subtitulo', 'Demanar un dia d\'assumptes propis i seguir-ne l\'aprovació')
+@section('guia-titulo', 'Cómo pedir un AP')
+@section('guia-subtitulo', 'Pedir un día de asuntos propios y seguir su aprobación')
 
 @section('guia')
 <div class="guia-caja guia-info">
-    <p class="guia-caja-titulo">Què aconseguireu amb aquesta guia</p>
+    <p class="guia-caja-titulo">Qué conseguirás con esta guía</p>
     <ul class="mb-0">
-        <li>Demanar un <strong>AP</strong> (assumptes propis) per a un dels vostres torns.</li>
-        <li>Saber qui l'aprova i en quin estat està.</li>
-        <li>Retirar-lo si us penediu.</li>
+        <li>Pedir un <strong>AP</strong> (asuntos propios) para uno de tus turnos.</li>
+        <li>Saber quién lo aprueba y en qué estado está.</li>
+        <li>Retirarlo si te arrepientes.</li>
     </ul>
 </div>
 <div class="guia-caja guia-nota">
-    <p class="guia-caja-titulo">Com s'usa aquesta guia</p>
+    <p class="guia-caja-titulo">Cómo se usa esta guía</p>
     <ol class="mb-0">
-        <li>Seguiu els passos en ordre.</li>
-        <li>A cada foto, el que heu de tocar està <span class="guia-rojo">marcat en vermell</span>.</li>
+        <li>Sigue los pasos en orden.</li>
+        <li>En cada foto, lo que tienes que tocar está <span class="guia-rojo">marcado en rojo</span>.</li>
     </ol>
 </div>
 <div class="guia-caja guia-info">
-    <p class="guia-caja-titulo">Bo de saber</p>
+    <p class="guia-caja-titulo">Bueno es saberlo</p>
     <ul class="mb-0">
-        <li>Un AP <strong>no l'ha d'acceptar cap company</strong>: només l'ha d'aprovar l'administrador o un responsable del quadrant.</li>
-        <li>Es demana amb <strong>antelació</strong>: la pantalla us diu entre quines dates el podeu demanar (ara mateix, d'entre 24 hores i 30 dies abans del torn). Si és <strong>urgent</strong> i no arribau a l'antelació mínima, posau-vos en contacte amb l'administrador o un responsable del quadrant: ells el poden registrar sense antelació mínima.</li>
-        <li>A la pantalla d'AP veureu <strong>quants dies us queden</strong>. Amb el botó <strong>Días por año</strong> veureu els gastats i els que us queden de cada any, per saber si encara en teniu de l'any passat.</li>
+        <li>Un AP <strong>no lo tiene que aceptar ningún compañero</strong>: solo lo tiene que aprobar el administrador o un responsable del cuadrante.</li>
+        <li>Se pide con <strong>antelación</strong>: la pantalla te dice entre qué fechas lo puedes pedir (ahora mismo, entre 24 horas y 30 días antes del turno). Si es <strong>urgente</strong> y no llegas a la antelación mínima, ponte en contacto con el administrador o un responsable del cuadrante: ellos lo pueden registrar sin antelación mínima.</li>
+        <li>En la pantalla de AP verás <strong>cuántos días te quedan</strong>. Con el botón <strong>Días por año</strong> verás los gastados y los que te quedan de cada año, para saber si todavía tienes del año pasado.</li>
     </ul>
 </div>
 
-<h2 class="guia-part">Demanar l'AP</h2>
+<h2 class="guia-part">Pedir el AP</h2>
 
-<x-guia-paso numero="1" titulo="Toqueu «AP»" img="a01-inicio.png" alt="Inici amb el botó AP">
-    <p>A la pantalla d'<strong>Inicio</strong>, a <strong>Permisos y cambios</strong>, toqueu <strong>AP</strong>.</p>
+<x-guia-paso numero="1" titulo="Toca «AP»" img="a01-inicio.png" alt="Inicio con el botón AP">
+    <p>En la pantalla de <strong>Inicio</strong>, en <strong>Permisos y cambios</strong>, toca <strong>AP</strong>.</p>
 </x-guia-paso>
 
-<x-guia-paso numero="2" titulo="Toqueu «Pedir AP»" img="a02-lista.png" alt="Botó Pedir AP">
-    <p>Veureu els vostres AP (si en teniu), amb l'any dels dies que gasten (<strong>Año de los AP</strong>), i els dies que encara podeu demanar.</p>
-    <p>Toqueu el botó blau <strong>Pedir AP</strong>.</p>
+<x-guia-paso numero="2" titulo="Toca «Pedir AP»" img="a02-lista.png" alt="Botón Pedir AP">
+    <p>Verás tus AP (si tienes), con el año de los días que gastan (<strong>Año de los AP</strong>), y los días que todavía puedes pedir.</p>
+    <p>Toca el botón azul <strong>Pedir AP</strong>.</p>
 </x-guia-paso>
 
-<x-guia-paso numero="3" titulo="Triau el dia, el torn i el motiu" img="a03-formulario.png" alt="Formulari de nou AP">
-    <p>A dalt, el requadre blau us diu <strong>entre quines dates</strong> el podeu demanar avui.</p>
-    <p>A <strong>Tus próximos días con turno</strong>, toqueu el dia que voleu (o escriviu la data).</p>
-    <p>Comprovau el <strong>Turno</strong> (s'omple tot sol) i escriviu el <strong>Motivo</strong>.</p>
-    <p>A <strong>Año de los AP</strong> triau de quin any són els dies d'AP que gastau: surt l'any del dia triat, però si us en queda algun de l'any anterior, triau aquell any.</p>
-    <p>Toqueu <strong>Enviar</strong>.</p>
+<x-guia-paso numero="3" titulo="Elige el día, el turno y el motivo" img="a03-formulario.png" alt="Formulario de nuevo AP">
+    <p>Arriba, el recuadro azul te dice <strong>entre qué fechas</strong> lo puedes pedir hoy.</p>
+    <p>En <strong>Tus próximos días con turno</strong>, toca el día que quieres (o escribe la fecha).</p>
+    <p>Comprueba el <strong>Turno</strong> (se rellena solo) y escribe el <strong>Motivo</strong>.</p>
+    <p>En <strong>Año de los AP</strong> ves de qué año es el día de AP que gastas. No lo eliges tú: la app gasta primero los que te quedan del año anterior y, cuando se acaban, los del año del día elegido.</p>
+    <p>Toca <strong>Enviar</strong>.</p>
 </x-guia-paso>
 
-<x-guia-paso numero="4" titulo="Queda «Pendiente de aprobación»" img="a04-pendiente.png" alt="AP pendent d'aprovació">
-    <p>Sortirà el missatge <strong>«Solicitud de AP enviada. Queda pendiente de aprobación»</strong>.</p>
-    <p>L'administrador i els responsables del quadrant reben un avís per aprovar-lo.</p>
-    <p>Mentre està pendent el podeu canviar amb <strong>Editar</strong> (es tornen a comprovar les mateixes regles) o, si us penediu, retirar-lo amb <strong>Retirar solicitud</strong>, sense posar cap motiu.</p>
-    <p>Si ja està aprovat i el voleu desfer, demanau-ho a l'administrador o a un responsable del quadrant.</p>
+<x-guia-paso numero="4" titulo="Queda «Pendiente de aprobación»" img="a04-pendiente.png" alt="AP pendiente de aprobación">
+    <p>Saldrá el mensaje <strong>«Solicitud de AP enviada. Queda pendiente de aprobación»</strong>.</p>
+    <p>El administrador y los responsables del cuadrante reciben un aviso para aprobarlo.</p>
+    <p>Mientras está pendiente lo puedes cambiar con <strong>Editar</strong> (se vuelven a comprobar las mismas reglas) o, si te arrepientes, retirarlo con <strong>Retirar solicitud</strong>, sin poner ningún motivo.</p>
+    <p>Si ya está aprobado y lo quieres deshacer, pídeselo al administrador o a un responsable del cuadrante.</p>
 </x-guia-paso>
 
-<h2 class="guia-part">L'aprovació</h2>
+<h2 class="guia-part">La aprobación</h2>
 
-<x-guia-paso numero="5" titulo="El responsable del quadrant toca «Aprobar y aplicar»" img="a05-aprobar.png" alt="Botó Aprobar y aplicar de l'AP">
-    <p>L'administrador o un responsable del quadrant obre la sol·licitud i toca <strong>Aprobar y aplicar</strong> (o <strong>Rechazar</strong>, amb el motiu).</p>
-    <p>Vosaltres no podeu aprovar el vostre propi AP.</p>
+<x-guia-paso numero="5" titulo="El responsable del cuadrante toca «Aprobar y aplicar»" img="a05-aprobar.png" alt="Botón Aprobar y aplicar del AP">
+    <p>El administrador o un responsable del cuadrante abre la solicitud y toca <strong>Aprobar y aplicar</strong> (o <strong>Rechazar</strong>, con el motivo).</p>
+    <p>Tú no puedes aprobar tu propio AP.</p>
 </x-guia-paso>
 
-<x-guia-paso numero="6" titulo="Fet: «Aprobada»" img="a06-aprobada.png" alt="AP aprovat">
-    <p>Rebeu un avís i l'estat passa a <strong>Aprobada</strong>.</p>
-    <p>A <strong>Mi cuadrante</strong> aquell dia ja surt com a <strong>AP</strong>.</p>
+<x-guia-paso numero="6" titulo="Hecho: «Aprobada»" img="a06-aprobada.png" alt="AP aprobado">
+    <p>Recibes un aviso y el estado pasa a <strong>Aprobada</strong>.</p>
+    <p>En <strong>Mi cuadrante</strong> ese día ya sale como <strong>AP</strong>.</p>
 </x-guia-paso>
 
-@include('guias._agents-a-carrec')
+@include('guias._agentes-a-cargo')
 
-<h2 class="guia-part">Els estats d'un AP</h2>
+<h2 class="guia-part">Los estados de un AP</h2>
 <table class="guia-estados">
-    <tr><td>Pendiente de aprobación</td><td>L'heu enviat i falta que l'aprovi l'administrador o un responsable del quadrant.</td></tr>
-    <tr><td>Aprobada</td><td>Ja està al quadrant.</td></tr>
-    <tr><td>Rechazada</td><td>No s'ha aprovat. Podeu veure el motiu a la sol·licitud.</td></tr>
-    <tr><td>Cancelada</td><td>S'ha retirat.</td></tr>
+    <tr><td>Pendiente de aprobación</td><td>Lo has enviado y falta que lo apruebe el administrador o un responsable del cuadrante.</td></tr>
+    <tr><td>Aprobada</td><td>Ya está en el cuadrante.</td></tr>
+    <tr><td>Rechazada</td><td>No se ha aprobado. Puedes ver el motivo en la solicitud.</td></tr>
+    <tr><td>Cancelada</td><td>Se ha retirado.</td></tr>
 </table>
 <div class="guia-caja guia-info">
-    <p class="guia-caja-titulo">Si sou administrador o responsable del quadrant</p>
+    <p class="guia-caja-titulo">Si eres administrador o responsable del cuadrante</p>
     <ul class="mb-0">
-        <li>Al formulari podeu triar un altre <strong>agent</strong> i demanar-ho <strong>en nom seu</strong>: es comproven les mateixes regles que si ho demanàs ell, <strong>excepte l'antelació mínima</strong> (per a les urgències), queda <strong>aprovat i aplicat</strong> en guardar-ho i li arriba un avís.</li>
-        <li>Si posau un AP directament al <strong>quadrant general</strong> (canviant el dia a mà), és el mateix que demanar-lo en nom seu, amb les mateixes regles (motiu, antelació, dies que li queden, mínim d'agents…). Si en falla alguna, no es posa i us diu per què; si no, surt en aquesta llista <strong>aprovat</strong>, gasta un dia dels seus AP i li arriba un avís. Si aquell dia té més d'un torn, triau quin a <strong>Turno</strong>; a <strong>Año de los AP</strong> podeu triar que gasti dies de l'any anterior. Si el cancel·lau des de la llista, el dia del quadrant torna a com estava. Si al quadrant hi posau una altra cosa damunt (per exemple, <strong>Libre</strong>), l'AP queda cancel·lat, el torn extra que el cobria es retira si encara no està assignat i li arriba un avís.</li>
-        <li>Si ja no li queden AP, l'app no el posa i us avisa: primer li heu d'augmentar el cupo d'AP d'aquell any a la seva fitxa (<strong>Policías</strong>).</li>
-        <li>Dins un AP, amb <strong>Cambiar año</strong> podeu canviar de quin any són els dies que gasta, també si ja està aprovat (per exemple, un AP de l'any passat que es fa ara). Es comprova que n'hi quedin d'aquell any. No toca el quadrant.</li>
-        <li>A <strong>Policías</strong> veis quants AP duu i quants n'hi queden a cada agent de cada any. Els responsables del quadrant ho poden consultar; les fitxes només les canvia l'administrador.</li>
-        <li>Les vostres pròpies sol·licituds queden pendents i les podeu <strong>aprovar vosaltres mateixos</strong> quan vulgueu.</li>
+        <li>En el formulario puedes elegir otro <strong>agente</strong> y pedirlo <strong>en su nombre</strong>: se comprueban las mismas reglas que si lo pidiera él, <strong>excepto la antelación mínima</strong> (para las urgencias), queda <strong>aprobado y aplicado</strong> al guardarlo y le llega un aviso.</li>
+        <li>Si pones un AP directamente en el <strong>cuadrante general</strong> (cambiando el día a mano), es lo mismo que pedirlo en su nombre, con las mismas reglas (motivo, antelación, días que le quedan, mínimo de agentes…). Si falla alguna, no se pone y te dice por qué; si no, sale en esta lista <strong>aprobado</strong>, gasta un día de sus AP y le llega un aviso. Si ese día tiene más de un turno, elige cuál en <strong>Turno</strong>; en <strong>Año de los AP</strong> ves de qué año es el día que gasta (primero los que le quedan del año anterior). Si lo cancelas desde la lista, el día del cuadrante vuelve a como estaba. Si en el cuadrante pones otra cosa encima (por ejemplo, <strong>Libre</strong>), el AP queda cancelado, el turno extra que lo cubría se retira si todavía no está asignado y le llega un aviso.</li>
+        <li>Si ya no le quedan AP, la app no lo pone y te avisa: primero tienes que aumentarle el cupo de AP de ese año en su ficha (<strong>Policías</strong>).</li>
+        <li>Dentro de un AP, con <strong>Cambiar año</strong> puedes cambiar de qué año son los días que gasta, también si ya está aprobado (por ejemplo, un AP del año pasado que se hace ahora). Se comprueba que le queden de ese año, y no deja pasarlo al año nuevo mientras pueda gastar los del anterior. No toca el cuadrante.</li>
+        <li>En <strong>Policías</strong> ves cuántos AP lleva y cuántos le quedan a cada agente de cada año. Los responsables del cuadrante lo pueden consultar; las fichas solo las cambia el administrador.</li>
+        <li>Tus propias solicitudes quedan pendientes y las puedes <strong>aprobar tú mismo</strong> cuando quieras.</li>
     </ul>
 </div>
 @endsection

@@ -1,58 +1,59 @@
 @extends('guias._guia')
 
-@section('guia-titulo', 'Com omplir el full de servei')
-@section('guia-subtitulo', 'El full de cada dia i torn: agents, ordres executades, serveis i signatura')
+@section('guia-titulo', 'Cómo rellenar la hoja de servicio')
+@section('guia-subtitulo', 'La hoja de cada día y turno: agentes, órdenes ejecutadas, servicios y firma')
 
 @section('guia')
 <div class="guia-caja guia-info">
-    <p class="guia-caja-titulo">Què aconseguireu amb aquesta guia</p>
+    <p class="guia-caja-titulo">Qué conseguirás con esta guía</p>
     <ul class="mb-0">
-        <li>Crear o obrir el <strong>full de servei</strong> del vostre torn.</li>
-        <li>Anotar-hi els serveis i les ordres executades.</li>
-        <li><strong>Signar-lo</strong> i imprimir-lo en PDF.</li>
+        <li>Crear o abrir la <strong>hoja de servicio</strong> de tu turno.</li>
+        <li>Anotar los servicios y las órdenes ejecutadas.</li>
+        <li><strong>Firmarla</strong> e imprimirla en PDF.</li>
     </ul>
 </div>
 <div class="guia-caja guia-info">
-    <p class="guia-caja-titulo">Bo de saber</p>
+    <p class="guia-caja-titulo">Bueno es saberlo</p>
     <ul class="mb-0">
-        <li>Hi ha <strong>un sol full per dia i torn</strong> (anvers i revers, 10 serveis). Si ja existeix, s'obre el mateix.</li>
-        <li><strong>Qualsevol agent</strong> el pot continuar omplint: no cal que l'acabi qui l'ha creat.</li>
-        <li>Els agents del torn s'omplen sols a partir del quadrant.</li>
+        <li>Hay <strong>una sola hoja por día y turno</strong> (anverso y reverso, 10 servicios). Si ya existe, se abre la misma.</li>
+        <li><strong>Cualquier agente</strong> la puede continuar rellenando: no hace falta que la acabe quien la ha creado.</li>
+        <li>Los agentes del turno se rellenan solos a partir del cuadrante.</li>
+        <li>Algunos rótulos de la hoja salen en catalán, como en la de papel.</li>
     </ul>
 </div>
 
-<h2 class="guia-part">Obrir el full</h2>
+<h2 class="guia-part">Abrir la hoja</h2>
 
-<x-guia-paso numero="1" titulo="Toqueu «Hojas de servicio»" img="h01-inicio.png" alt="Inici amb el botó Hojas de servicio">
-    <p>A la pantalla d'<strong>Inicio</strong>, a <strong>Documentación e informes</strong>, toqueu <strong>Hojas de servicio</strong>.</p>
+<x-guia-paso numero="1" titulo="Toca «Hojas de servicio»" img="h01-inicio.png" alt="Inicio con el botón Hojas de servicio">
+    <p>En la pantalla de <strong>Inicio</strong>, en <strong>Documentación e informes</strong>, toca <strong>Hojas de servicio</strong>.</p>
 </x-guia-paso>
 
-<x-guia-paso numero="2" titulo="Triau dia i torn i toqueu «Crear / abrir hoja»" img="h02-nueva.png" movil alt="Quadre Nueva hoja amb la data i el torn">
-    <p>Al quadre <strong>Nueva hoja</strong>, la <strong>Fecha</strong> és avui. Triau el <strong>Turno</strong> (Día o Tarde).</p>
-    <p>Toqueu <strong>Crear / abrir hoja</strong>. Més avall hi ha la llista dels fulls del mes.</p>
+<x-guia-paso numero="2" titulo="Elige día y turno y toca «Crear / abrir hoja»" img="h02-nueva.png" movil alt="Cuadro Nueva hoja con la fecha y el turno">
+    <p>En el cuadro <strong>Nueva hoja</strong>, la <strong>Fecha</strong> es hoy. Elige el <strong>Turno</strong> (Día o Tarde).</p>
+    <p>Toca <strong>Crear / abrir hoja</strong>. Más abajo está la lista de las hojas del mes.</p>
 </x-guia-paso>
 
-<h2 class="guia-part">Omplir-lo</h2>
+<h2 class="guia-part">Rellenarla</h2>
 
-<x-guia-paso numero="3" titulo="Agents, ordres i serveis" img="h03-editar.png" movil alt="Full de servei en mode edició">
-    <p>A <strong>Personal de servei</strong> surten els agents del torn segons el quadrant. Si en falta algun, triau-lo a <strong>Añadir agente</strong> i toqueu <strong>Añadir</strong>. Afegir un agent guarda al moment: guardau abans el que hàgiu escrit. Per llevar algú, demanau-ho a un responsable del quadrant.</p>
-    <p>A <strong>Órdenes de servicio ejecutadas</strong>, triau l'ordre del catàleg (o escriviu una referència lliure) amb l'hora d'inici, de final i el lloc.</p>
-    <p>A cada servei (1 a 10) posau l'<strong>Hora</strong> i el <strong>Servei / incidències</strong>. A sota hi ha les <strong>Observacions</strong>.</p>
-    <p>Toqueu <strong>Guardar</strong> sovint. Si intentau sortir sense guardar, l'app us avisa.</p>
+<x-guia-paso numero="3" titulo="Agentes, órdenes y servicios" img="h03-editar.png" movil alt="Hoja de servicio en modo edición">
+    <p>En <strong>Personal de servei</strong> salen los agentes del turno según el cuadrante. Si falta alguno, elígelo en <strong>Añadir agente</strong> y toca <strong>Añadir</strong>. Añadir un agente guarda al momento: guarda antes lo que hayas escrito. Para quitar a alguien, pídeselo a un responsable del cuadrante.</p>
+    <p>En <strong>Órdenes de servicio ejecutadas</strong>, elige la orden del catálogo (o escribe una referencia libre) con la hora de inicio, la de final y el lugar.</p>
+    <p>En cada servicio (1 a 10) pon la <strong>Hora</strong> y el <strong>Servei / incidències</strong>. Debajo están las <strong>Observacions</strong>.</p>
+    <p>Toca <strong>Guardar</strong> a menudo. Si intentas salir sin guardar, la app te avisa.</p>
 </x-guia-paso>
 
-<x-guia-paso numero="4" titulo="Signau la vostra casella">
-    <p>A la llista d'agents, marcau la casella <strong>Signar</strong> del vostre número i toqueu <strong>Guardar</strong>. Passarà a <strong>Signat</strong>.</p>
-    <p>Només podeu signar la vostra casella, i només si aquell dia estau de torn segons el quadrant.</p>
+<x-guia-paso numero="4" titulo="Firma tu casilla">
+    <p>En la lista de agentes, marca la casilla <strong>Signar</strong> de tu número y toca <strong>Guardar</strong>. Pasará a <strong>Signat</strong>.</p>
+    <p>Solo puedes firmar tu casilla, y solo si ese día estás de turno según el cuadrante.</p>
 </x-guia-paso>
 
-<x-guia-paso numero="5" titulo="Consultar i imprimir">
-    <p><strong>Consultar</strong> mostra el full sense poder-lo modificar. <strong>Editar</strong> torna al mode d'edició.</p>
-    <p><strong>Imprimir / PDF</strong> el treu en paper o en PDF, amb el format del full de sempre.</p>
+<x-guia-paso numero="5" titulo="Consultar e imprimir">
+    <p><strong>Consultar</strong> muestra la hoja sin poder modificarla. <strong>Editar</strong> vuelve al modo de edición.</p>
+    <p><strong>Imprimir / PDF</strong> la saca en papel o en PDF, con el formato de la hoja de siempre.</p>
 </x-guia-paso>
 
 <div class="guia-caja guia-info">
-    <p class="guia-caja-titulo">Instruccions previstes</p>
-    <p class="mb-0">Si els responsables han previst ordres o instruccions per al vostre torn, ja surten al full. També us poden arribar per Telegram uns minuts abans de començar.</p>
+    <p class="guia-caja-titulo">Instrucciones previstas</p>
+    <p class="mb-0">Si los responsables han previsto órdenes o instrucciones para tu turno, ya salen en la hoja. También te pueden llegar por Telegram unos minutos antes de empezar.</p>
 </div>
 @endsection

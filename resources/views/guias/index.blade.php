@@ -20,7 +20,7 @@
 </style>
 <div class="container">
     <x-cabecera titulo="Guías de uso" :volver="route('dashboard')" />
-    <p class="text-muted">Guías paso a paso con capturas de la app (en catalán). Si tienes cualquier problema o duda, contacta con David Uribe o Marcos Pacheco.</p>
+    <p class="text-muted">Guías paso a paso con capturas de la app. Si tienes cualquier problema o duda, contacta con David Uribe o Marcos Pacheco.</p>
 
     @if ($total === 0)
         <p class="text-muted">Todavía no hay guías disponibles.</p>

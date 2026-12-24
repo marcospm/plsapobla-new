@@ -7,7 +7,7 @@
 @section('title', $guia['titulo'].' · Guías de uso')
 
 @section('content')
-@php $volver ??= ['url' => route('guias.index'), 'texto' => '← Guías de uso', 'pie' => '← Tornar a les guies']; @endphp
+@php $volver ??= ['url' => route('guias.index'), 'texto' => '← Guías de uso', 'pie' => '← Volver a las guías']; @endphp
 <style>
     .guia { max-width: 52rem; margin: 0 auto; color: #1f2937; line-height: 1.55; }
     .guia-portada { text-align: center; margin: .5rem 0 1.5rem; }
@@ -62,22 +62,22 @@
     <div class="d-flex justify-content-between mb-2 page-actions" style="flex-wrap:wrap;gap:0.75rem">
         <a href="{{ $volver['url'] }}" class="btn btn-volver">{{ $volver['texto'] }}</a>
     </div>
-    <article class="guia" lang="ca">
+    <article class="guia">
         <header class="guia-portada">
             <img src="{{ \App\Support\Recurso::url('images/logo-policia-sa-pobla-md.png') }}" alt="Policia Local de Sa Pobla" width="110" height="110">
             <h1>@yield('guia-titulo')</h1>
             <p>@yield('guia-subtitulo')</p>
         </header>
-        <nav class="guia-toc" id="guia-toc" aria-label="En aquesta guia" hidden><p>En aquesta guia</p><ol></ol></nav>
+        <nav class="guia-toc" id="guia-toc" aria-label="En esta guía" hidden><p>En esta guía</p><ol></ol></nav>
         @yield('guia')
         <div class="guia-caja guia-info guia-fin">
-            <p class="guia-caja-titulo">Si teniu algun problema o dubte</p>
-            <p>Contactau amb <strong>David Uribe</strong> o <strong>Marcos Pacheco</strong>.</p>
+            <p class="guia-caja-titulo">Si tienes algún problema o duda</p>
+            <p>Contacta con <strong>David Uribe</strong> o <strong>Marcos Pacheco</strong>.</p>
         </div>
         @if ($anterior || $siguiente)
-            <nav class="guia-veinas" aria-label="Altres guies">
-                @if ($anterior)<a href="{{ route('guias.show', $anterior['clave']) }}" rel="prev"><small>← Guia anterior</small>{{ $anterior['titulo'] }}</a>@endif
-                @if ($siguiente)<a class="guia-seguent" href="{{ route('guias.show', $siguiente['clave']) }}" rel="next"><small>Guia següent →</small>{{ $siguiente['titulo'] }}</a>@endif
+            <nav class="guia-veinas" aria-label="Otras guías">
+                @if ($anterior)<a href="{{ route('guias.show', $anterior['clave']) }}" rel="prev"><small>← Guía anterior</small>{{ $anterior['titulo'] }}</a>@endif
+                @if ($siguiente)<a class="guia-seguent" href="{{ route('guias.show', $siguiente['clave']) }}" rel="next"><small>Guía siguiente →</small>{{ $siguiente['titulo'] }}</a>@endif
             </nav>
         @endif
         <p class="text-center"><a href="{{ $volver['url'] }}" class="btn btn-volver">{{ $volver['pie'] }}</a></p>
@@ -88,12 +88,12 @@
 @push('scripts')
 <script>
 (function () {
-    // Índex de la guia a partir dels seus apartats (si en té dos o més).
+    // Índice de la guía a partir de sus apartados (si tiene dos o más).
     var parts = document.querySelectorAll('.guia h2.guia-part'), toc = document.getElementById('guia-toc');
-    if (!toc || parts.length < 2 || document.querySelector('.guia .guia-indice')) return; // la guia ja en té un de propi
+    if (!toc || parts.length < 2 || document.querySelector('.guia .guia-indice')) return; // la guía ya tiene uno propio
     var ol = toc.querySelector('ol');
     parts.forEach(function (h, i) {
-        if (!h.id) h.id = 'apartat-' + (i + 1);
+        if (!h.id) h.id = 'apartado-' + (i + 1);
         var li = document.createElement('li'), a = document.createElement('a');
         a.href = '#' + h.id; a.textContent = h.textContent;
         li.appendChild(a); ol.appendChild(li);

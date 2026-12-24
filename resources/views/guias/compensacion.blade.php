@@ -1,65 +1,65 @@
 @extends('guias._guia')
 
-@section('guia-titulo', 'Com demanar un dia de compensació')
-@section('guia-subtitulo', 'Gastar un dia del saldo de compensació en un dels vostres torns')
+@section('guia-titulo', 'Cómo pedir un día de compensación')
+@section('guia-subtitulo', 'Gastar un día del saldo de compensación en uno de tus turnos')
 
 @section('guia')
 <div class="guia-caja guia-info">
-    <p class="guia-caja-titulo">Què aconseguireu amb aquesta guia</p>
+    <p class="guia-caja-titulo">Qué conseguirás con esta guía</p>
     <ul class="mb-0">
-        <li>Saber <strong>quants dies de compensació us queden</strong>.</li>
-        <li>Demanar-ne un per a un dels vostres torns.</li>
-        <li>Seguir-ne l'aprovació.</li>
+        <li>Saber <strong>cuántos días de compensación te quedan</strong>.</li>
+        <li>Pedir uno para uno de tus turnos.</li>
+        <li>Seguir su aprobación.</li>
     </ul>
 </div>
 <div class="guia-caja guia-nota">
-    <p class="guia-caja-titulo">Com s'usa aquesta guia</p>
+    <p class="guia-caja-titulo">Cómo se usa esta guía</p>
     <ol class="mb-0">
-        <li>Seguiu els passos en ordre.</li>
-        <li>A cada foto, el que heu de tocar està <span class="guia-rojo">marcat en vermell</span>.</li>
+        <li>Sigue los pasos en orden.</li>
+        <li>En cada foto, lo que tienes que tocar está <span class="guia-rojo">marcado en rojo</span>.</li>
     </ol>
 </div>
 
-<h2 class="guia-part">Demanar el dia</h2>
+<h2 class="guia-part">Pedir el día</h2>
 
-<x-guia-paso numero="1" titulo="Toqueu «Días de compensación»" img="d01-inicio.png" alt="Inici amb el botó Días de compensación">
-    <p>A la pantalla d'<strong>Inicio</strong>, a <strong>Permisos y cambios</strong>, toqueu <strong>Días de compensación</strong>.</p>
+<x-guia-paso numero="1" titulo="Toca «Días de compensación»" img="d01-inicio.png" alt="Inicio con el botón Días de compensación">
+    <p>En la pantalla de <strong>Inicio</strong>, en <strong>Permisos y cambios</strong>, toca <strong>Días de compensación</strong>.</p>
 </x-guia-paso>
 
-<x-guia-paso numero="2" titulo="Mirau el saldo i toqueu «Pedir compensación»" img="d02-lista.png" movil alt="Pantalla Días de compensación amb el saldo">
-    <p>A dalt surt el <strong>saldo</strong>: quants dies us queden aquest any (al desembre, també el de l'any següent).</p>
-    <p>Toqueu <strong>Pedir compensación</strong>.</p>
+<x-guia-paso numero="2" titulo="Mira el saldo y toca «Pedir compensación»" img="d02-lista.png" movil alt="Pantalla Días de compensación con el saldo">
+    <p>Arriba sale el <strong>saldo</strong>: cuántos días te quedan este año (en diciembre, también el del año siguiente).</p>
+    <p>Toca <strong>Pedir compensación</strong>.</p>
 </x-guia-paso>
 
-<x-guia-paso numero="3" titulo="Triau el dia i toqueu «Enviar»" img="d03-formulario.png" movil alt="Formulari Nuevo día de compensación amb els dies amb torn">
-    <p>A <strong>Tus próximos días con turno</strong>, toqueu el dia que voleu (o escriviu la data a <strong>Fecha</strong>).</p>
-    <p>Comprovau el <strong>Turno</strong>: s'omple tot sol. Si aquell dia en teniu dos, triau quin voleu compensar.</p>
-    <p>La <strong>tarda</strong> (18:00–06:00) no es pot compensar en divendres, dissabte, festiu ni en un esdeveniment d'alta assistència. En un esdeveniment normal, sí. El torn de dia es pot compensar sempre que quedin prou agents.</p>
-    <p>El <strong>Motivo</strong> és opcional. Toqueu <strong>Enviar</strong>.</p>
-    <p>Si ja no us queden dies, l'app us diu <strong>«No te quedan días de compensación»</strong>.</p>
+<x-guia-paso numero="3" titulo="Elige el día y toca «Enviar»" img="d03-formulario.png" movil alt="Formulario Nuevo día de compensación con los días con turno">
+    <p>En <strong>Tus próximos días con turno</strong>, toca el día que quieres (o escribe la fecha en <strong>Fecha</strong>).</p>
+    <p>Comprueba el <strong>Turno</strong>: se rellena solo. Si ese día tienes dos, elige cuál quieres compensar.</p>
+    <p>La <strong>tarde</strong> (18:00–06:00) no se puede compensar en viernes, sábado, festivo ni en un evento de alta asistencia. En un evento normal, sí. El turno de día se puede compensar siempre que queden suficientes agentes.</p>
+    <p>El <strong>Motivo</strong> es opcional. Toca <strong>Enviar</strong>.</p>
+    <p>Si ya no te quedan días, la app te dice <strong>«No te quedan días de compensación»</strong>.</p>
 </x-guia-paso>
 
-<x-guia-paso numero="4" titulo="Queda «Pendiente de aprobación»" img="d04-pendiente.png" movil alt="Compensació pendent d'aprovació">
-    <p>L'administrador i els responsables del quadrant reben un avís. Mentre està pendent, la podeu canviar amb <strong>Editar</strong> o retirar amb <strong>Retirar solicitud</strong> (sense motiu).</p>
-    <p>Quan l'aproven, rebeu un avís i a <strong>Mi cuadrante</strong> aquell dia surt amb <strong>DC</strong>.</p>
+<x-guia-paso numero="4" titulo="Queda «Pendiente de aprobación»" img="d04-pendiente.png" movil alt="Compensación pendiente de aprobación">
+    <p>El administrador y los responsables del cuadrante reciben un aviso. Mientras está pendiente, la puedes cambiar con <strong>Editar</strong> o retirar con <strong>Retirar solicitud</strong> (sin motivo).</p>
+    <p>Cuando la aprueban, recibes un aviso y en <strong>Mi cuadrante</strong> ese día sale con <strong>DC</strong>.</p>
 </x-guia-paso>
 
-@include('guias._agents-a-carrec')
+@include('guias._agentes-a-cargo')
 
-<h2 class="guia-part">Els estats</h2>
+<h2 class="guia-part">Los estados</h2>
 <table class="guia-estados">
-    <tr><td>Pendiente de aprobación</td><td>Falta que l'aprovi l'administrador o un responsable del quadrant.</td></tr>
-    <tr><td>Aprobada</td><td>Ja està al quadrant (DC) i s'ha descomptat del saldo.</td></tr>
-    <tr><td>Rechazada</td><td>No s'ha aprovat. El motiu surt a la sol·licitud.</td></tr>
-    <tr><td>Cancelada</td><td>S'ha retirat.</td></tr>
+    <tr><td>Pendiente de aprobación</td><td>Falta que la apruebe el administrador o un responsable del cuadrante.</td></tr>
+    <tr><td>Aprobada</td><td>Ya está en el cuadrante (DC) y se ha descontado del saldo.</td></tr>
+    <tr><td>Rechazada</td><td>No se ha aprobado. El motivo sale en la solicitud.</td></tr>
+    <tr><td>Cancelada</td><td>Se ha retirado.</td></tr>
 </table>
 <div class="guia-caja guia-info">
-    <p class="guia-caja-titulo">Si sou administrador o responsable del quadrant</p>
+    <p class="guia-caja-titulo">Si eres administrador o responsable del cuadrante</p>
     <ul class="mb-0">
-        <li>Al formulari podeu triar un altre <strong>agent</strong> i demanar-ho <strong>en nom seu</strong>: es comproven les mateixes regles que si ho demanàs ell, queda <strong>aprovat i aplicat</strong> en guardar-ho i li arriba un avís.</li>
-        <li>Si posau una compensació directament al <strong>quadrant general</strong> (canviant el dia a mà), és el mateix que demanar-la en nom seu, amb les mateixes regles (dies que li queden, mínim d'agents, altres absències…). Si en falla alguna, no es posa i us diu per què; si no, surt en aquesta llista <strong>aprovada</strong>, gasta un dia de compensació i li arriba un avís. Si aquell dia té més d'un torn, triau quin a <strong>Turno</strong>. Si la cancel·lau des de la llista, el dia del quadrant torna a com estava. Si al quadrant hi posau una altra cosa damunt (per exemple, <strong>Libre</strong>), la compensació queda cancel·lada, el torn extra que el cobria es retira si encara no està assignat i li arriba un avís.</li>
-        <li>Si ja no li queden dies, l'app no la posa i us avisa: primer li heu d'augmentar els <strong>Días de compensación / año</strong> a la seva fitxa (<strong>Policías</strong>).</li>
-        <li>Les vostres pròpies sol·licituds queden pendents i les podeu <strong>aprovar vosaltres mateixos</strong> quan vulgueu.</li>
+        <li>En el formulario puedes elegir otro <strong>agente</strong> y pedirlo <strong>en su nombre</strong>: se comprueban las mismas reglas que si lo pidiera él, queda <strong>aprobado y aplicado</strong> al guardarlo y le llega un aviso.</li>
+        <li>Si pones una compensación directamente en el <strong>cuadrante general</strong> (cambiando el día a mano), es lo mismo que pedirla en su nombre, con las mismas reglas (días que le quedan, mínimo de agentes, otras ausencias…). Si falla alguna, no se pone y te dice por qué; si no, sale en esta lista <strong>aprobada</strong>, gasta un día de compensación y le llega un aviso. Si ese día tiene más de un turno, elige cuál en <strong>Turno</strong>. Si la cancelas desde la lista, el día del cuadrante vuelve a como estaba. Si en el cuadrante pones otra cosa encima (por ejemplo, <strong>Libre</strong>), la compensación queda cancelada, el turno extra que la cubría se retira si todavía no está asignado y le llega un aviso.</li>
+        <li>Si ya no le quedan días, la app no la pone y te avisa: primero tienes que aumentarle los <strong>Días de compensación / año</strong> en su ficha (<strong>Policías</strong>).</li>
+        <li>Tus propias solicitudes quedan pendientes y las puedes <strong>aprobar tú mismo</strong> cuando quieras.</li>
     </ul>
 </div>
 @endsection

@@ -81,11 +81,11 @@ class RevisionManualTest extends E2ETestCase
     {
         $this->como(3)->get('/inicio')->assertOk()->assertSee('Guías de uso');
         $this->puedeVer(3, '/guias')->assertSee('Pasos básicos')->assertSee('Cómo pedir un cambio de turno')->assertSee('Cómo pedir un AP');
-        $this->puedeVer(3, '/guias/pasos-basicos')->assertSee('Guia fàcil, pas a pas')->assertSee('La vista directa demana un PIN');
-        $this->puedeVer(3, '/guias/cambio-de-turno')->assertSee('Com demanar un canvi de torn')->assertSee('images/guias/c05-recibes.png', false);
-        $this->puedeVer(3, '/guias/ap')->assertSee('Com demanar un AP');
+        $this->puedeVer(3, '/guias/pasos-basicos')->assertSee('Guía fácil, paso a paso')->assertSee('La vista directa pide un PIN');
+        $this->puedeVer(3, '/guias/cambio-de-turno')->assertSee('Cómo pedir un cambio de turno')->assertSee('images/guias/c05-recibes.png', false);
+        $this->puedeVer(3, '/guias/ap')->assertSee('Cómo pedir un AP');
         $this->puedeVer(3, '/guias')->assertSee('Cómo apuntarse a un turno extra');
-        $this->puedeVer(3, '/guias/turnos-extra')->assertSee('Com apuntar-se a un torn extra')->assertSee('Tu orden de preferencia')
+        $this->puedeVer(3, '/guias/turnos-extra')->assertSee('Cómo apuntarse a un turno extra')->assertSee('Tu orden de preferencia')
             ->assertSee('images/guias/e06-movido.png', false);
         $this->como(3)->get('/guias/no-existe')->assertNotFound();
         foreach (glob(public_path('images/guias/*')) ?: [] as $img) {

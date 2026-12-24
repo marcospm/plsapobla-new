@@ -43,8 +43,8 @@ class GuiaGestionTurnosExtraTest extends E2ETestCase
     public function test_01_solo_la_ven_el_administrador_y_los_responsables_del_cuadrante(): void
     {
         foreach ([1, self::RESPONSABLE] as $pid) {
-            $this->puedeVer($pid, self::URL)->assertSee('Com gestionar els torns extra')->assertSee('✕ No podeu')
-                ->assertSee(route('turnos-extra.index').'#te-inicio', false)->assertDontSee('Tornar a les guies');
+            $this->puedeVer($pid, self::URL)->assertSee('Cómo gestionar los turnos extra')->assertSee('✕ No puedes')
+                ->assertSee(route('turnos-extra.index').'#te-inicio', false)->assertDontSee('Volver a las guías');
             $html = (string) $this->puedeVer($pid, '/turnos-extra')->getContent();
             $this->assertStringContainsString(self::BOTON, $html);
             $this->assertLessThan(strpos($html, 'class="tg-pasos"'), strpos($html, self::BOTON), 'El botón va antes de los tres pasos');

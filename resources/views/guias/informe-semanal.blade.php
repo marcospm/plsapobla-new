@@ -1,44 +1,44 @@
 @extends('guias._guia')
 
-@section('guia-titulo', 'Com fer l\'informe de cap de setmana')
-@section('guia-subtitulo', 'El comunicat d\'intervencions de divendres a diumenge')
+@section('guia-titulo', 'Cómo hacer el informe de fin de semana')
+@section('guia-subtitulo', 'El comunicado de intervenciones de viernes a domingo')
 
 @section('guia')
 <div class="guia-caja guia-info">
-    <p class="guia-caja-titulo">Què aconseguireu amb aquesta guia</p>
+    <p class="guia-caja-titulo">Qué conseguirás con esta guía</p>
     <ul class="mb-0">
-        <li>Crear l'<strong>informe d'un cap de setmana</strong> (de divendres a diumenge).</li>
-        <li>Omplir-lo a partir dels fulls de servei.</li>
-        <li>Descarregar-lo en PDF o Word i notificar-lo.</li>
+        <li>Crear el <strong>informe de un fin de semana</strong> (de viernes a domingo).</li>
+        <li>Rellenarlo a partir de las hojas de servicio.</li>
+        <li>Descargarlo en PDF o Word y notificarlo.</li>
     </ul>
 </div>
 
-<h2 class="guia-part">Crear l'informe</h2>
+<h2 class="guia-part">Crear el informe</h2>
 
-<x-guia-paso numero="1" titulo="Toqueu «Informe semanal»" img="i01-inicio.png" alt="Inici amb el botó Informe semanal">
-    <p>A la pantalla d'<strong>Inicio</strong>, a <strong>Documentación e informes</strong>, toqueu <strong>Informe semanal</strong>.</p>
+<x-guia-paso numero="1" titulo="Toca «Informe semanal»" img="i01-inicio.png" alt="Inicio con el botón Informe semanal">
+    <p>En la pantalla de <strong>Inicio</strong>, en <strong>Documentación e informes</strong>, toca <strong>Informe semanal</strong>.</p>
 </x-guia-paso>
 
-<x-guia-paso numero="2" titulo="Toqueu «Nuevo informe»" img="i02-lista.png" movil alt="Llista d'informes de cap de setmana">
-    <p>Surten els informes que ja s'han fet. Toqueu <strong>Nuevo informe</strong>.</p>
+<x-guia-paso numero="2" titulo="Toca «Nuevo informe»" img="i02-lista.png" movil alt="Lista de informes de fin de semana">
+    <p>Salen los informes que ya se han hecho. Toca <strong>Nuevo informe</strong>.</p>
 </x-guia-paso>
 
-<x-guia-paso numero="3" titulo="Triau el cap de setmana i toqueu «Crear informe»" img="i03-nuevo.png" movil alt="Formulari Nuevo informe de fin de semana">
-    <p>A <strong>Fin de semana</strong> posau qualsevol dia de divendres a diumenge. Si triau un dia feiner, s'agafa el cap de setmana següent.</p>
-    <p>Triau l'<strong>Idioma</strong> (català o castellà) i l'<strong>Agente que redacta</strong>. El <strong>Nombre</strong> és opcional.</p>
-    <p>Toqueu <strong>Crear informe</strong>. Si hi ha fulls de servei d'aquells dies, els seus textos es copien sols.</p>
+<x-guia-paso numero="3" titulo="Elige el fin de semana y toca «Crear informe»" img="i03-nuevo.png" movil alt="Formulario Nuevo informe de fin de semana">
+    <p>En <strong>Fin de semana</strong> pon cualquier día de viernes a domingo. Si eliges un día laborable, se toma el fin de semana siguiente.</p>
+    <p>Elige el <strong>Idioma</strong> (catalán o castellano) y el <strong>Agente que redacta</strong>. El <strong>Nombre</strong> es opcional.</p>
+    <p>Toca <strong>Crear informe</strong>. Si hay hojas de servicio de esos días, sus textos se copian solos.</p>
 </x-guia-paso>
 
-<h2 class="guia-part">Omplir-lo i enviar-lo</h2>
+<h2 class="guia-part">Rellenarlo y enviarlo</h2>
 
-<x-guia-paso numero="4" titulo="Revisau els torns i toqueu «Guardar»">
-    <p>A <strong>Turnos del fin de semana</strong>, marcau els agents de cada torn i revisau el text de les intervencions.</p>
-    <p>Si heu omplert fulls de servei després, podeu tocar <strong>Copiar de las hojas de servicio</strong>: <strong>Rellenar turnos vacíos</strong> només omple els torns buits, i <strong>Reemplazar con las hojas</strong> ho substitueix tot.</p>
-    <p>Toqueu <strong>Guardar</strong>.</p>
+<x-guia-paso numero="4" titulo="Revisa los turnos y toca «Guardar»">
+    <p>En <strong>Turnos del fin de semana</strong>, marca los agentes de cada turno y revisa el texto de las intervenciones.</p>
+    <p>Si has rellenado hojas de servicio después, puedes tocar <strong>Copiar de las hojas de servicio</strong>: <strong>Rellenar turnos vacíos</strong> solo rellena los turnos vacíos, y <strong>Reemplazar con las hojas</strong> lo sustituye todo.</p>
+    <p>Toca <strong>Guardar</strong>.</p>
 </x-guia-paso>
 
-<x-guia-paso numero="5" titulo="Descarregau-lo o notificau-lo">
-    <p><strong>Descargar PDF</strong> o <strong>Word</strong> el descarreguen. <strong>Copiar texto</strong> copia el text per enganxar-lo on vulgueu.</p>
-    <p><strong>Notificar</strong> avisa les persones que el reben (es trien a <strong>Configuraciones → Informe semanal</strong>), a l'app i, si està activat, per Telegram. El pot notificar qui l'ha fet o un comandament.</p>
+<x-guia-paso numero="5" titulo="Descárgalo o notifícalo">
+    <p><strong>Descargar PDF</strong> o <strong>Word</strong> lo descargan. <strong>Copiar texto</strong> copia el texto para pegarlo donde quieras.</p>
+    <p><strong>Notificar</strong> avisa a las personas que lo reciben (se eligen en <strong>Configuraciones → Informe semanal</strong>), en la app y, si está activado, por Telegram. Lo puede notificar quien lo ha hecho o un mando.</p>
 </x-guia-paso>
 @endsection

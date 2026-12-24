@@ -1,43 +1,43 @@
 @extends('guias._guia')
 
-@section('guia-titulo', 'La prioritat d\'hores extra')
-@section('guia-subtitulo', 'En quin ordre us toquen els torns extra i com es calcula')
+@section('guia-titulo', 'La prioridad de horas extra')
+@section('guia-subtitulo', 'En qué orden te tocan los turnos extra y cómo se calcula')
 
 @section('guia')
 <div class="guia-caja guia-info">
-    <p class="guia-caja-titulo">Què aconseguireu amb aquesta guia</p>
+    <p class="guia-caja-titulo">Qué conseguirás con esta guía</p>
     <ul class="mb-0">
-        <li>Saber <strong>en quina posició</strong> estau per rebre torns extra.</li>
-        <li>Entendre <strong>com es calcula</strong> l'ordre i quan es reinicia.</li>
+        <li>Saber <strong>en qué posición</strong> estás para recibir turnos extra.</li>
+        <li>Entender <strong>cómo se calcula</strong> el orden y cuándo se reinicia.</li>
     </ul>
 </div>
 
-<x-guia-paso numero="1" titulo="Toqueu «Prioridad horas extra»" img="r01-inicio.png" alt="Inici amb el botó Prioridad horas extra">
-    <p>A la pantalla d'<strong>Inicio</strong>, a <strong>Refuerzos y horas</strong>, toqueu <strong>Prioridad horas extra</strong>.</p>
+<x-guia-paso numero="1" titulo="Toca «Prioridad horas extra»" img="r01-inicio.png" alt="Inicio con el botón Prioridad horas extra">
+    <p>En la pantalla de <strong>Inicio</strong>, en <strong>Refuerzos y horas</strong>, toca <strong>Prioridad horas extra</strong>.</p>
 </x-guia-paso>
 
-<x-guia-paso numero="2" titulo="Mirau «Tu posición»" img="r02-posicion.png" movil alt="Quadre Tu posición amb les hores de cada tipus">
-    <p>El quadre <strong>Tu posición</strong> us diu el vostre lloc (per exemple, <strong>#3 de 25</strong>) i les hores que duis aquest any de cada tipus.</p>
-    <p>A sota hi ha la llista de tota la plantilla. Podeu cercar per número o nom i triar un altre any.</p>
-    <p>Toqueu el número d'un agent per veure el detall de les seves cobertures de l'any.</p>
+<x-guia-paso numero="2" titulo="Mira «Tu posición»" img="r02-posicion.png" movil alt="Cuadro Tu posición con las horas de cada tipo">
+    <p>El cuadro <strong>Tu posición</strong> te dice tu lugar (por ejemplo, <strong>#3 de 25</strong>) y las horas que llevas este año de cada tipo.</p>
+    <p>Debajo está la lista de toda la plantilla. Puedes buscar por número o nombre y elegir otro año.</p>
+    <p>Toca el número de un agente para ver el detalle de sus coberturas del año.</p>
 </x-guia-paso>
 
-<h2 class="guia-part">Com s'ordena</h2>
+<h2 class="guia-part">Cómo se ordena</h2>
 <ol>
-    <li>Primer qui té <strong>menys hores de cobertura</strong> aquest any: torns extra, torns a un altre municipi, prolongacions i hores d'especialitat aprovades.</li>
-    <li>Si empaten, qui té <strong>més antiguitat</strong>: la data d'antiguitat més antiga, si tots dos en tenen.</li>
-    <li>Si a algun dels dos li falta la data d'antiguitat, o coincideix, el <strong>número d'agent més baix</strong>.</li>
-    <li>Si encara empaten, qui <strong>no està en pràctiques</strong>.</li>
+    <li>Primero quien tiene <strong>menos horas de cobertura</strong> este año: turnos extra, turnos en otro municipio, prolongaciones y horas de especialidad aprobadas.</li>
+    <li>Si empatan, quien tiene <strong>más antigüedad</strong>: la fecha de antigüedad más antigua, si los dos la tienen.</li>
+    <li>Si a alguno de los dos le falta la fecha de antigüedad, o coincide, el <strong>número de agente más bajo</strong>.</li>
+    <li>Si todavía empatan, quien <strong>no está en prácticas</strong>.</li>
 </ol>
 
 <div class="guia-caja guia-info">
-    <p class="guia-caja-titulo">Bo de saber</p>
+    <p class="guia-caja-titulo">Bueno es saberlo</p>
     <ul class="mb-0">
-        <li>Cada <strong>1 de gener</strong> tothom torna a 0 hores: no s'arrosseguen hores de l'any anterior.</li>
-        <li>La vostra <strong>data d'antiguitat</strong> la posau a <strong>Mi perfil</strong>, <strong>una sola vegada</strong>. Es fa servir per desempatar. Si està malament, demanau a l'administrador o a un responsable del quadrant que la corregeixi.</li>
-        <li>Si sou administrador o responsable del quadrant, la corregiu al detall de l'agent (tocant el seu número a la llista): canviau la data a <strong>Fecha de antigüedad</strong> i toqueu <strong>Cambiar antigüedad</strong>. Queda a l'auditoria.</li>
-        <li>L'administrador i la categoria de subinspector no compten en aquesta llista.</li>
-        @if (\App\Http\Controllers\GuiaController::visible('turnos-extra'))<li>Com es reparteixen els torns extra amb aquesta llista ho explica la guia <a href="{{ route('guias.show', 'turnos-extra') }}">Com apuntar-se a un torn extra</a>.</li>@endif
+        <li>Cada <strong>1 de enero</strong> todos vuelven a 0 horas: no se arrastran horas del año anterior.</li>
+        <li>Tu <strong>fecha de antigüedad</strong> la pones en <strong>Mi perfil</strong>, <strong>una sola vez</strong>. Se usa para desempatar. Si está mal, pide al administrador o a un responsable del cuadrante que la corrija.</li>
+        <li>Si eres administrador o responsable del cuadrante, la corriges en el detalle del agente (tocando su número en la lista): cambia la fecha en <strong>Fecha de antigüedad</strong> y toca <strong>Cambiar antigüedad</strong>. Queda en la auditoría.</li>
+        <li>El administrador y la categoría de subinspector no cuentan en esta lista.</li>
+        @if (\App\Http\Controllers\GuiaController::visible('turnos-extra'))<li>Cómo se reparten los turnos extra con esta lista lo explica la guía <a href="{{ route('guias.show', 'turnos-extra') }}">Cómo apuntarse a un turno extra</a>.</li>@endif
     </ul>
 </div>
 @endsection

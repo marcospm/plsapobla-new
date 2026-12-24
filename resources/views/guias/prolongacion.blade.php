@@ -1,69 +1,69 @@
 @extends('guias._guia')
 
-@section('guia-titulo', 'Com comunicar una prolongació')
-@section('guia-subtitulo', 'Quan us heu hagut de quedar més temps en acabar el torn')
+@section('guia-titulo', 'Cómo comunicar una prolongación')
+@section('guia-subtitulo', 'Cuando has tenido que quedarte más tiempo al acabar el turno')
 
 @section('guia')
 <div class="guia-caja guia-info">
-    <p class="guia-caja-titulo">Què aconseguireu amb aquesta guia</p>
+    <p class="guia-caja-titulo">Qué conseguirás con esta guía</p>
     <ul class="mb-0">
-        <li>Comunicar el temps que us heu quedat <strong>després d'acabar el torn</strong>.</li>
-        <li>Saber fins quan ho podeu fer i qui ho aprova.</li>
+        <li>Comunicar el tiempo que te has quedado <strong>después de acabar el turno</strong>.</li>
+        <li>Saber hasta cuándo lo puedes hacer y quién lo aprueba.</li>
     </ul>
 </div>
 <div class="guia-caja guia-nota">
-    <p class="guia-caja-titulo">Com s'usa aquesta guia</p>
+    <p class="guia-caja-titulo">Cómo se usa esta guía</p>
     <ol class="mb-0">
-        <li>Seguiu els passos en ordre.</li>
-        <li>A cada foto, el que heu de tocar està <span class="guia-rojo">marcat en vermell</span>.</li>
+        <li>Sigue los pasos en orden.</li>
+        <li>En cada foto, lo que tienes que tocar está <span class="guia-rojo">marcado en rojo</span>.</li>
     </ol>
 </div>
 <div class="guia-caja guia-alerta">
-    <p class="guia-caja-titulo">Hi ha un termini</p>
-    <p class="mb-0">La prolongació es comunica <strong>quan el torn ja s'ha fet</strong> i <strong>dins les hores següents al seu final</strong> (per defecte, 6 hores; la xifra exacta surt a la pantalla). Passat el termini, l'app no la deixa enviar i l'ha de posar l'administrador o un responsable del quadrant.</p>
+    <p class="guia-caja-titulo">Hay un plazo</p>
+    <p class="mb-0">La prolongación se comunica <strong>cuando el turno ya se ha hecho</strong> y <strong>en las horas siguientes a su final</strong> (por defecto, 6 horas; la cifra exacta sale en la pantalla). Pasado el plazo, la app no la deja enviar y la tiene que poner el administrador o un responsable del cuadrante.</p>
 </div>
 
-<h2 class="guia-part">Comunicar-la</h2>
+<h2 class="guia-part">Comunicarla</h2>
 
-<x-guia-paso numero="1" titulo="Toqueu «Prolongación»" img="p01-inicio.png" alt="Inici amb el botó Prolongación">
-    <p>A la pantalla d'<strong>Inicio</strong>, a <strong>Refuerzos y horas</strong>, toqueu <strong>Prolongación</strong>.</p>
+<x-guia-paso numero="1" titulo="Toca «Prolongación»" img="p01-inicio.png" alt="Inicio con el botón Prolongación">
+    <p>En la pantalla de <strong>Inicio</strong>, en <strong>Refuerzos y horas</strong>, toca <strong>Prolongación</strong>.</p>
 </x-guia-paso>
 
-<x-guia-paso numero="2" titulo="Toqueu «Reportar»" img="p02-lista.png" movil alt="Pantalla Prolongación de jornada amb el botó Reportar">
-    <p>Veureu les vostres prolongacions i el seu estat. Toqueu <strong>Reportar</strong>.</p>
+<x-guia-paso numero="2" titulo="Toca «Reportar»" img="p02-lista.png" movil alt="Pantalla Prolongación de jornada con el botón Reportar">
+    <p>Verás tus prolongaciones y su estado. Toca <strong>Reportar</strong>.</p>
 </x-guia-paso>
 
-<x-guia-paso numero="3" titulo="Omplir-la i toqueu «Guardar»" img="p03-formulario.png" movil alt="Formulari Comunicar prolongación">
-    <p>El requadre blau us diu <strong>per a quins torns encara sou a temps</strong> i fins a quina hora.</p>
-    <p>Posau la <strong>Fecha del turno prolongado</strong> i el <strong>Turno</strong>.</p>
-    <p>A <strong>Horas</strong> i <strong>Minutos</strong>, el temps que us heu quedat de més. Escriviu el <strong>Motivo</strong> (per exemple, «Detingut al final del torn»).</p>
-    <p>Toqueu <strong>Guardar</strong>.</p>
-    <p>El torn més la prolongació no poden passar de la jornada màxima seguida (16 hores, o la de l'excepció que hi hagi aquells dies).</p>
+<x-guia-paso numero="3" titulo="Rellénala y toca «Guardar»" img="p03-formulario.png" movil alt="Formulario Comunicar prolongación">
+    <p>El recuadro azul te dice <strong>para qué turnos todavía estás a tiempo</strong> y hasta qué hora.</p>
+    <p>Pon la <strong>Fecha del turno prolongado</strong> y el <strong>Turno</strong>.</p>
+    <p>En <strong>Horas</strong> y <strong>Minutos</strong>, el tiempo que te has quedado de más. Escribe el <strong>Motivo</strong> (por ejemplo, «Detenido al final del turno»).</p>
+    <p>Toca <strong>Guardar</strong>.</p>
+    <p>El turno más la prolongación no pueden pasar de la jornada máxima seguida (16 horas, o la de la excepción que haya esos días).</p>
 </x-guia-paso>
 
-<x-guia-paso numero="4" titulo="Queda «Pendiente de aprobación»" img="p04-pendiente.png" movil alt="Prolongació pendent d'aprovació">
-    <p>L'administrador i els responsables del quadrant reben un avís i un d'ells l'aprova o la rebutja. Vosaltres no podeu aprovar la vostra (l'administrador i els responsables del quadrant sí que poden aprovar la seva).</p>
-    <p>En aprovar-la, qui l'aprova marca la casella <strong>Cuenta para horas extra</strong> si ha de comptar per a les hores extra. <strong>Per defecte no hi compta.</strong> A la prolongació aprovada surt si compta o no.</p>
-    <p>Mentre està pendent, la podeu corregir amb <strong>Editar</strong> o retirar amb <strong>Retirar solicitud</strong> (sense motiu).</p>
+<x-guia-paso numero="4" titulo="Queda «Pendiente de aprobación»" img="p04-pendiente.png" movil alt="Prolongación pendiente de aprobación">
+    <p>El administrador y los responsables del cuadrante reciben un aviso y uno de ellos la aprueba o la rechaza. Tú no puedes aprobar la tuya (el administrador y los responsables del cuadrante sí pueden aprobar la suya).</p>
+    <p>Al aprobarla, quien la aprueba marca la casilla <strong>Cuenta para horas extra</strong> si tiene que contar para las horas extra. <strong>Por defecto no cuenta.</strong> En la prolongación aprobada sale si cuenta o no.</p>
+    <p>Mientras está pendiente, la puedes corregir con <strong>Editar</strong> o retirar con <strong>Retirar solicitud</strong> (sin motivo).</p>
 </x-guia-paso>
 
 <div class="guia-caja guia-info">
-    <p class="guia-caja-titulo">Per a què serveix</p>
+    <p class="guia-caja-titulo">Para qué sirve</p>
     <ul class="mb-0">
-        <li>Les prolongacions aprovades <strong>només</strong> compten com a <strong>hores de cobertura</strong> a la <strong>Prioridad horas extra</strong> si qui l'aprova ha marcat <strong>Cuenta para horas extra</strong>.</li>
-        <li>També surten als <strong>Reportes</strong>.</li>
-        <li>L'administrador o un responsable del quadrant també pot posar-vos una prolongació directament. En aquest cas rebeu un avís.</li>
-        <li>Si sou administrador o responsable del quadrant, a <strong>Prolongación</strong> teniu el botó <strong>Asignar</strong>: triau l'<strong>Agente</strong> i la registrau en nom seu (de qualsevol agent). Queda aprovada en guardar-la i li arriba un avís.</li>
+        <li>Las prolongaciones aprobadas <strong>solo</strong> cuentan como <strong>horas de cobertura</strong> en la <strong>Prioridad horas extra</strong> si quien la aprueba ha marcado <strong>Cuenta para horas extra</strong>.</li>
+        <li>También salen en los <strong>Reportes</strong>.</li>
+        <li>El administrador o un responsable del cuadrante también puede ponerte una prolongación directamente. En ese caso recibes un aviso.</li>
+        <li>Si eres administrador o responsable del cuadrante, en <strong>Prolongación</strong> tienes el botón <strong>Asignar</strong>: elige el <strong>Agente</strong> y regístrala en su nombre (de cualquier agente). Queda aprobada al guardarla y le llega un aviso.</li>
     </ul>
 </div>
 
-@include('guias._agents-a-carrec')
+@include('guias._agentes-a-cargo')
 
-<h2 class="guia-part">Els estats</h2>
+<h2 class="guia-part">Los estados</h2>
 <table class="guia-estados">
-    <tr><td>Pendiente de aprobación</td><td>Falta que l'aprovi l'administrador o un responsable del quadrant.</td></tr>
-    <tr><td>Aprobada</td><td>Ja compta a les vostres hores.</td></tr>
-    <tr><td>Rechazada</td><td>No s'ha aprovat. El motiu surt a la sol·licitud.</td></tr>
-    <tr><td>Cancelada</td><td>S'ha retirat.</td></tr>
+    <tr><td>Pendiente de aprobación</td><td>Falta que la apruebe el administrador o un responsable del cuadrante.</td></tr>
+    <tr><td>Aprobada</td><td>Ya cuenta en tus horas.</td></tr>
+    <tr><td>Rechazada</td><td>No se ha aprobado. El motivo sale en la solicitud.</td></tr>
+    <tr><td>Cancelada</td><td>Se ha retirado.</td></tr>
 </table>
 @endsection

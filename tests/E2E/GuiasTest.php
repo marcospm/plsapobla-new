@@ -21,7 +21,7 @@ class GuiasTest extends E2ETestCase
     public function test_cada_guia_sale_en_el_indice_y_se_abre(string $clave): void
     {
         $this->puedeVer(7, '/guias')->assertSee(GuiaController::GUIAS[$clave]['titulo'])->assertSee(route('guias.show', $clave), false);
-        $this->puedeVer(7, '/guias/'.$clave)->assertSee('David Uribe')->assertSee('Tornar a les guies');
+        $this->puedeVer(7, '/guias/'.$clave)->assertSee('David Uribe')->assertSee('Volver a las guías');
     }
 
     #[DataProvider('guias')]
@@ -72,7 +72,7 @@ class GuiasTest extends E2ETestCase
 
         $this->guardarReglas(['dashboard' => ['modulos' => ['vacaciones' => true]]]);
         $this->puedeVer(7, '/guias')->assertSee(GuiaController::GUIAS['vacaciones']['titulo']);
-        $this->puedeVer(7, '/guias/vacaciones')->assertSee('Com demanar vacances');
+        $this->puedeVer(7, '/guias/vacaciones')->assertSee('Cómo pedir vacaciones');
     }
 
     public function test_una_guia_de_dos_botones_sale_si_queda_uno_y_pasos_basicos_sale_siempre(): void
@@ -143,15 +143,15 @@ class GuiasTest extends E2ETestCase
         $claves = array_keys(GuiaController::GUIAS);
         $this->puedeVer(7, '/guias/'.$claves[1])
             ->assertSee('id="guia-toc"', false)
-            ->assertSee(route('guias.show', $claves[0]), false)->assertSee('Guia anterior')
-            ->assertSee(route('guias.show', $claves[2]), false)->assertSee('Guia següent');
-        $this->puedeVer(7, '/guias/'.$claves[0])->assertDontSee('Guia anterior');
+            ->assertSee(route('guias.show', $claves[0]), false)->assertSee('Guía anterior')
+            ->assertSee(route('guias.show', $claves[2]), false)->assertSee('Guía siguiente');
+        $this->puedeVer(7, '/guias/'.$claves[0])->assertDontSee('Guía anterior');
     }
 
     public function test_la_guia_del_buzon_de_sugerencias_explica_como_enviar_y_seguir(): void
     {
         $this->puedeVer(7, '/guias/sugerencias')
-            ->assertSee('Com usar la bústia de suggeriments')
+            ->assertSee('Cómo usar el buzón de sugerencias')
             ->assertSee('Nueva sugerencia')->assertSee('Anónimo')->assertSee('Con mi nombre')
             ->assertSee('Enviadas')->assertSee('Lecturas')->assertSee('Recibidas');
     }
@@ -159,10 +159,10 @@ class GuiasTest extends E2ETestCase
     public function test_la_guia_de_turnos_extra_explica_la_diferencia_entre_un_turno_suelto_y_todo_el_mes(): void
     {
         $this->puedeVer(7, '/guias/turnos-extra')
-            ->assertSee('Un torn solt o tots els del mes?')
-            ->assertSee('id="solt-o-tot-el-mes"', false)
-            ->assertSee('Ningú no rep un segon torn')
-            ->assertSee('Un exemple')
+            ->assertSee('¿Un turno suelto o todos los del mes?')
+            ->assertSee('id="suelto-o-todo-el-mes"', false)
+            ->assertSee('Nadie recibe un segundo turno')
+            ->assertSee('Un ejemplo')
             ->assertSee('Apuntarme a todos');
     }
 }
