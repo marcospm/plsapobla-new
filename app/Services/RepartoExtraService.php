@@ -231,22 +231,24 @@ class RepartoExtraService
     }
 
     /**
-     * Lo que ve el agente: los turnos abiertos (con el motivo si no puede apuntarse) y su lista de preferencia.
+     * Lo que ve el agente: los turnos abiertos (con quién se ha apuntado y el motivo si él no puede) y su lista de preferencia.
      *
-     * @return array{abiertos: list<array{g: array, apuntado: bool, puede: bool, motivo: ?string, mes: string}>, lista: list<array{g: array, orden: ?int, plazoTerminado: bool}>, meses: array<string, string>}
+     * @return array{abiertos: list<array{g: array, apuntado: bool, puede: bool, motivo: ?string, mes: string, inscritos: list<int>}>, lista: list<array{g: array, orden: ?int, plazoTerminado: bool}>, meses: array<string, string>}
      */
     public function misTurnos(Policia $u): array
     {
         $pid = (int) $u->id;
         $abiertas = $this->abiertas();
         $datos = $abiertas->isEmpty() ? null : new AgendaAgentes([$pid], $abiertas->pluck('fecha')->all());
+        $agentes = $this->te->agentesApuntados($abiertas);
         $abiertos = [];
         $mios = collect();
         foreach ($abiertas as $g) {
             if ($g['asignadas']->contains(fn ($v) => (int) $v->policia_asignado_id === $pid)) {
                 continue;
             }
-            $apuntado = $this->te->estaInscrito($g, $pid);
+            $inscritos = $this->te->inscritos($g, $agentes)->map(fn ($i) => (int) $i->policia->id)->all();
+            $apuntado = in_array($pid, $inscritos, true);
             if ($apuntado) {
                 $mios->push($g);
             }
@@ -254,7 +256,7 @@ class RepartoExtraService
                 continue;
             }
             $val = $apuntado ? ['ok' => true] : $this->te->validar($g['fecha'], $g['turno'], $u, $datos);
-            $abiertos[] = ['g' => $g, 'apuntado' => $apuntado, 'puede' => $val['ok'], 'motivo' => $val['ok'] ? null : $val['motivo'], 'mes' => substr($g['fecha'], 0, 7)];
+            $abiertos[] = ['g' => $g, 'apuntado' => $apuntado, 'puede' => $val['ok'], 'motivo' => $val['ok'] ? null : $val['motivo'], 'mes' => substr($g['fecha'], 0, 7), 'inscritos' => $inscritos];
         }
         $lista = $this->enSuOrden($pid, $mios, $this->ordenes([$pid]))
             ->map(fn ($x) => $x + ['plazoTerminado' => self::plazoTerminado($x['g'])])->all();

@@ -91,6 +91,7 @@
                                 <span class="te-tarjeta-meta">
                                     {{ $g['sinLimite'] ? 'Plazas sin límite' : ($g['pendientes']->count() === 1 ? '1 plaza libre' : $g['pendientes']->count().' plazas libres') }}@if ($hasta($g['limite'])) · Apúntate hasta el {{ $hasta($g['limite']) }}@endif
                                 </span>
+                                @include('turnos-extra._apuntados', ['inscritos' => $a['inscritos']])
                             </div>
                             <div class="te-tarjeta-accion">
                                 @if ($a['apuntado'])
@@ -126,6 +127,7 @@
                                 <span class="badge badge-secondary">{{ $it['horario'] }}</span>
                                 <span class="te-tarjeta-motivo"><strong>{{ $it['municipio'] }}</strong>{{ $it['motivo'] ? ' · '.$it['motivo'] : '' }}</span>
                                 @if ($hasta($it['limite']))<span class="te-tarjeta-meta">Apúntate hasta el {{ $hasta($it['limite']) }}</span>@endif
+                                @include('turnos-extra._apuntados', ['inscritos' => $it['inscritos']])
                             </div>
                             <div class="te-tarjeta-accion">
                                 @if ($it['yoInscrito'])

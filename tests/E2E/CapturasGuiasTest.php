@@ -350,10 +350,21 @@ class CapturasGuiasTest extends E2ETestCase
             $this->ok(1, '/turnos-extra', ['modalidad' => 'turno12', 'fecha' => $f, 'turno' => $i % 2 ? 'noche' : 'dia', 'plazas' => 1, 'motivo' => 'Refuerzo', 'inscripcion_hasta' => $this->dia(7).'T15:00']);
             $ids[] = $this->ultimo('app_vacantes')->id;
         }
-        $this->ok(self::AGENTE, '/turnos-extra/apuntarme', ['turnos' => array_slice($ids, 0, 3)]);
         // El bloque se recorta fuera de su pantalla: se lleva consigo la clase que le da el estilo.
         $estilo = fn (string $bloque) => 'document.querySelector("'.$bloque.'").classList.add("te-sencillo");';
+
+        // Las tarjetas: con otro agente ya apuntado, al apuntarse él y un turno que no puede hacer.
+        $this->ok(3, '/turnos-extra/apuntarme', ['turnos' => [$ids[0]]]);
+        [$fNo, $tNo] = $this->diaTrabajo(self::AGENTE, substr($f, 0, 7).'-01');
+        $this->ok(1, '/turnos-extra', ['modalidad' => 'turno12', 'fecha' => $fNo, 'turno' => $tNo === 'dia' ? 'noche' : 'dia', 'plazas' => 1, 'motivo' => 'Refuerzo de tráfico', 'inscripcion_hasta' => $this->dia(7).'T15:00']);
+        $no = $this->ultimo('app_vacantes')->id;
+        $this->volcar('extra-tarjetas', '/turnos-extra');
+        $this->foto('e03-tarjeta', "#te-turno-{$ids[0]} button", "#te-turno-{$ids[0]}", antes: $estilo("#te-turno-{$ids[0]}"));
+        $this->foto('e03c-no-puedes', "#te-turno-{$no} .te-motivo-no", "#te-turno-{$no}", antes: $estilo("#te-turno-{$no}"));
+
+        $this->ok(self::AGENTE, '/turnos-extra/apuntarme', ['turnos' => array_slice($ids, 0, 3)]);
         $this->volcar('extra-orden', '/turnos-extra');
+        $this->foto('e04-apuntado', "#te-turno-{$ids[0]} .te-ok", "#te-turno-{$ids[0]}", antes: $estilo("#te-turno-{$ids[0]}"));
         $this->foto('e05-orden', '.js-orden-item:last-child .js-subir', '#mi-orden', antes: $estilo('#mi-orden'), alto: 2800);
         $this->foto('e05b-aviso', '.te-falta-ordenar a', '.te-falta-ordenar', antes: $estilo('.te-falta-ordenar'));
         $this->ok(self::AGENTE, '/turnos-extra/mi-orden', ['quiere' => [substr($f, 0, 7) => '2']]);

@@ -3653,6 +3653,7 @@ tr.extra-prioridad-primero > td {
 .te-tarjeta-fecha { font-size: 1.15rem; font-weight: 700; color: #111827; }
 .te-tarjeta-motivo { color: #4b5563; }
 .te-tarjeta-meta { color: #6b7280; font-size: 0.95rem; }
+.te-tarjeta-apuntados { color: #374151; font-size: 0.95rem; overflow-wrap: anywhere; }
 .te-tarjeta-accion { display: flex; flex-direction: column; align-items: flex-end; gap: 0.35rem; margin-left: auto; text-align: right; }
 .te-tarjeta-apuntado { border: 2px solid #16a34a; background: #f0fdf4; }
 .te-tarjeta.te-fila-no { background: #f9fafb; color: #9ca3af; }

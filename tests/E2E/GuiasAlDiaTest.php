@@ -62,7 +62,7 @@ class GuiasAlDiaTest extends E2ETestCase
         ],
         'turnos-extra' => [
             '/inicio' => ['Refuerzos y horas', 'Turnos extra'],
-            '/turnos-extra' => ['Turnos extra', 'Tu orden de preferencia', 'Sin ordenar', 'turnos sin ordenar', 'Ordenar mis turnos', '▲ Subir', '▼ Bajar', 'Sí, guardar este orden', 'Quitarme', '¿Con cuántos turnos de', 'te conformas?', 'Todos los que me toquen', 'Se guarda solo'],
+            '/turnos-extra' => ['Turnos extra', 'Apuntados (1): tú', 'Tu orden de preferencia', 'Sin ordenar', 'turnos sin ordenar', 'Ordenar mis turnos', '▲ Subir', '▼ Bajar', 'Sí, guardar este orden', 'Quitarme', '¿Con cuántos turnos de', 'te conformas?', 'Todos los que me toquen', 'Se guarda solo'],
             '/hojas-horas-extra' => ['Mis hojas de horas extra'],
         ],
         'prioridad' => [

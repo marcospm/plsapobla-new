@@ -46,7 +46,8 @@
         <li>el <strong>día</strong>;</li>
         <li>el <strong>turno</strong> (Día o Tarde) y el horario;</li>
         <li>el <strong>motivo</strong> del servicio;</li>
-        <li>las <strong>plazas libres</strong> y hasta cuándo te puedes apuntar.</li>
+        <li>las <strong>plazas libres</strong> y hasta cuándo te puedes apuntar;</li>
+        <li>los <strong>apuntados</strong>: el número de los agentes que ya se han apuntado, para ayudarte a decidir. No es un orden de llegada: apuntarse antes no da ventaja.</li>
     </ul>
     <p>Si lo quieres hacer, toca <strong>Apuntarme</strong>.</p>
 </x-guia-paso>
