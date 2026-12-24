@@ -48,6 +48,7 @@ class DashboardController extends Controller
         'notificacionesEnviadas' => ['notificaciones-enviadas.index', []],
         'logs' => ['logs.index', []],
         'diagnosticoBase' => ['diagnostico-base', []],
+        'copiasBase' => ['copias-base', []],
     ];
 
     /** Las que se enseñan en el panel de Inicio; el resto, en «Mis notificaciones». */
@@ -78,7 +79,7 @@ class DashboardController extends Controller
         // El menú de gestión se ve siempre al admin: ocultarlo le dejaría sin acceso. Al supervisor, el
         // historial solo si está encendido (y Cambios de turno también, porque la ruta cuelga de ese módulo).
         // «Reportes» va siempre en Administración para el admin (aunque esté desactivado para el plantel).
-        $siempre = $admin ? ['policias', 'especialidades', 'cuadrantes', 'configuraciones', 'configuracionWeb', 'auditoria', 'historialCambios', 'reportes', 'mensajesGenerales', 'notificacionesEnviadas', 'logs', 'diagnosticoBase']
+        $siempre = $admin ? ['policias', 'especialidades', 'cuadrantes', 'configuraciones', 'configuracionWeb', 'auditoria', 'historialCambios', 'reportes', 'mensajesGenerales', 'notificacionesEnviadas', 'logs', 'diagnosticoBase', 'copiasBase']
             : ($user->gestionaCuadrante() ? ['policias'] : []);
         $faltaPerfil = count($user->datosPerfilPendientes());
         $boton = function (string $id, string $clase = 'btn-secondary', ?string $etiqueta = null) use ($state, $siempre, $porTipo, $claveTipo, $extraPorTurnos, $faltaPerfil) {
@@ -130,7 +131,7 @@ class DashboardController extends Controller
         $adminSecciones = $admin ? $conBotones([
             $seccion('Personal', [$boton('policias', 'btn-admin'), $boton('especialidades', 'btn-admin'), $boton('mensajesGenerales', 'btn-admin', 'Mensaje general'), $boton('notificacionesEnviadas', 'btn-admin', 'Notificaciones enviadas')]),
             $seccion('Planificación', [$boton('cuadrantes', 'btn-admin'), $boton('configuraciones', 'btn-admin')]),
-            $seccion('Seguimiento', [$boton('historialCambios', 'btn-admin'), $boton('auditoria', 'btn-admin'), $boton('logs', 'btn-admin', 'Ver logs'), $boton('diagnosticoBase', 'btn-admin', 'Diagnóstico de la base'), $boton('reportes', 'btn-admin')]),
+            $seccion('Seguimiento', [$boton('historialCambios', 'btn-admin'), $boton('auditoria', 'btn-admin'), $boton('logs', 'btn-admin', 'Ver logs'), $boton('diagnosticoBase', 'btn-admin', 'Diagnóstico de la base'), $boton('copiasBase', 'btn-admin', 'Copias de la base'), $boton('reportes', 'btn-admin')]),
         ]) : [];
 
         // Primero lo que solo puedes contestar tú (un cambio de turno que te han propuesto).

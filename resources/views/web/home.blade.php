@@ -62,7 +62,7 @@
             </div>
         </div>
     </section>
-    <footer class="pl-home-footer"><p>{{ $w['footer']['line'] }}</p><p class="pl-home-footer-meta">{{ $w['footer']['meta'] }}</p></footer>
+    <footer class="pl-home-footer"><p>{{ $w['footer']['line'] }}</p><p class="pl-home-footer-meta">{{ $w['footer']['meta'] }}</p><p class="pl-home-footer-meta"><a href="{{ route('web.privacidad') }}" style="color:inherit">Política de privacitat</a></p></footer>
 </div>
 </body>
 </html>

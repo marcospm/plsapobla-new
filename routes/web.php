@@ -10,6 +10,7 @@ use App\Http\Controllers\CambioController;
 use App\Http\Controllers\ColoresCuadranteController;
 use App\Http\Controllers\CompensacionController;
 use App\Http\Controllers\ConfiguracionController;
+use App\Http\Controllers\CopiaBaseController;
 use App\Http\Controllers\CuadranteAdminController;
 use App\Http\Controllers\CuadranteController;
 use App\Http\Controllers\DashboardController;
@@ -51,6 +52,7 @@ use Illuminate\Support\Facades\Route;
 // «/» lleva al login (o al inicio de la intranet si ya hay sesión). La web pública sigue en /web.
 Route::get('/', fn () => redirect(auth()->check() ? '/inicio' : '/login'));
 Route::get('/web', [WebController::class, 'home'])->name('web.home');
+Route::get('/privacidad', [WebController::class, 'privacidad'])->name('web.privacidad');
 Route::get('/vista', [CuadranteController::class, 'vista'])->name('vista');
 Route::get('/vista.html', [CuadranteController::class, 'vista']);
 Route::post('/vista/pin', [CuadranteController::class, 'vistaPin'])->middleware('throttle:10,1')->name('vista.pin');
@@ -414,6 +416,8 @@ Route::middleware('auth')->group(function () {
         Route::get('/auditoria', [AuditoriaController::class, 'index'])->name('auditoria');
         // Tiempos con la base de datos, para saber por qué va lenta la app.
         Route::get('/diagnostico-base', DiagnosticoBaseController::class)->name('diagnostico-base');
+        Route::get('/copias-base', [CopiaBaseController::class, 'index'])->name('copias-base');
+        Route::post('/copias-base', [CopiaBaseController::class, 'hacer'])->middleware('throttle:5,1')->name('copias-base.hacer');
         Route::get('/logs', [LogController::class, 'index'])->name('logs.index');
         Route::get('/logs/descargar', [LogController::class, 'descargar'])->name('logs.descargar');
         Route::post('/logs/vaciar', [LogController::class, 'vaciar'])->middleware('throttle:10,1')->name('logs.vaciar');

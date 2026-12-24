@@ -15,6 +15,12 @@ class WebController extends Controller
         return view('web.home', ['w' => WebContent::actual($state)]);
     }
 
+    /** Política de privacidad de la conexión con Google Drive (la pide Google para publicarla). */
+    public function privacidad(AppState $state)
+    {
+        return view('web.privacidad', ['w' => WebContent::actual($state)]);
+    }
+
     public function edit(AppState $state)
     {
         $w = WebContent::actual($state);

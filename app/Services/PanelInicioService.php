@@ -151,6 +151,10 @@ class PanelInicioService
     public function alertas(Policia $u, array $pendientesPorTipo = []): array
     {
         $alertas = [];
+        // rescue: justo después de desplegar, la tabla puede no existir todavía.
+        if ($u->isAdmin() && ($copia = rescue(fn () => app(CopiaBaseService::class)->aviso()))) {
+            $alertas[] = $copia + ['url' => route('copias-base'), 'urgente' => true];
+        }
         $puedeRepartir = $this->turnosExtra->puedeAsignar($u);
         $reparto = app(RepartoExtraService::class);
         $repartir = $puedeRepartir ? (int) collect($reparto->meses())->sum('repartibles') : 0;

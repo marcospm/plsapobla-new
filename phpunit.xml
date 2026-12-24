@@ -37,6 +37,7 @@
         <env name="UPLOADS_ROOT" value="storage/framework/testing/e2e-uploads" force="true"/>
         <env name="TELEGRAM_BOT_TOKEN" value="" force="true"/>
         <env name="CONFIGURACIONES_PIN" value="" force="true"/>
+        <env name="GOOGLE_DRIVE_REFRESH_TOKEN" value="" force="true"/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>

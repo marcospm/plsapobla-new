@@ -651,7 +651,9 @@ class FlujosTest extends E2ETestCase
         $datos = $this->formulario($html, '/configuracion-web');
         $this->como(1)->withSession(['config_pin_hasta' => time() + 600])->post('/configuracion-web', $datos);
         $this->assertSame([], self::errores(), 'Guardar la configuración web sin cambios dio error');
-        $this->get('/web')->assertOk();
+        $this->get('/web')->assertOk()->assertSee(route('web.privacidad'));
+        auth()->logout();
+        $this->get('/privacidad')->assertOk()->assertSee('Copias plsapobla');
 
         // Tipos del mapa.
         $this->ok(1, '/mapa/tipos', ['label' => 'Bache', 'color' => '#ff8800', 'abrev' => 'BAC', 'grupo' => 'operativo']);

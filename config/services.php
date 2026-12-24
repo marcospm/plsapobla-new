@@ -44,6 +44,13 @@ return [
         'webhook_secret' => env('TELEGRAM_WEBHOOK_SECRET'),
     ],
 
+    // Copia diaria de la base en el Google Drive del administrador (php artisan copia:base). Todo secreto: solo en el servidor.
+    'google_drive' => [
+        'client_id' => env('GOOGLE_DRIVE_CLIENT_ID'),
+        'client_secret' => env('GOOGLE_DRIVE_CLIENT_SECRET'),
+        'refresh_token' => env('GOOGLE_DRIVE_REFRESH_TOKEN'),
+    ],
+
     // PIN extra para entrar en Configuraciones y Configuración web (vacío = sin PIN).
     'configuraciones_pin' => env('CONFIGURACIONES_PIN', ''),
 
