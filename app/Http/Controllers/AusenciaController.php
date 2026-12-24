@@ -154,7 +154,7 @@ abstract class AusenciaController extends Controller
     }
 
     /**
-     * Años que se pueden elegir (AP y vacaciones) con lo que le queda al agente en cada uno.
+     * Años de los que se pueden gastar los días (AP y vacaciones; en los AP, el que toca) con lo que le queda al agente en cada uno.
      *
      * @return list<array{anio: int, texto: string}>
      */
@@ -164,7 +164,7 @@ abstract class AusenciaController extends Controller
         if (! $agente) {
             return [];
         }
-        $opciones = $this->servicio()->opcionesAnio($agente, $fecha, $uid === (int) $request->user()->id, (int) $request->query('excluir') ?: null, $request->user()->gestionaCuadrante());
+        $opciones = $this->servicio()->opcionesPara($request->user(), $agente, $fecha, (int) $request->query('excluir') ?: null);
 
         return array_map(fn (int $y, string $texto) => ['anio' => $y, 'texto' => $texto], array_keys($opciones), $opciones);
     }
@@ -229,16 +229,13 @@ abstract class AusenciaController extends Controller
             'fecha' => ['required', 'date_format:Y-m-d'],
             'turno' => ['required', 'string', 'max:40'],
             'motivo' => [$this->cfg()['motivoObligatorio'] ?? true ? 'required' : 'nullable', 'string', 'max:1000'],
-            'anio' => ['nullable', 'integer'],
         ], ['turno.required' => 'Indica un día y turno de trabajo válidos.']);
         $svc = $this->servicio();
         if (! method_exists($svc, 'editar')) {
             abort(404);
         }
-        // Los AP llevan además el año al que corresponden.
-        $extra = isset($this->cfg()['anio']) ? [isset($data['anio']) ? (int) $data['anio'] : null] : [];
         try {
-            $svc->editar($request->user(), $id, $data['fecha'], $data['turno'], (string) ($data['motivo'] ?? ''), ...$extra);
+            $svc->editar($request->user(), $id, $data['fecha'], $data['turno'], (string) ($data['motivo'] ?? ''));
         } catch (ErrorNegocio $e) {
             return back()->withInput()->withErrors(['solicitud' => $e->getMessage()]);
         }
@@ -258,7 +255,6 @@ abstract class AusenciaController extends Controller
             'fecha' => ['required', 'date_format:Y-m-d'],
             'turno' => ['required', 'string', 'max:40'],
             'motivo' => [$this->cfg()['motivoObligatorio'] ?? true ? 'required' : 'nullable', 'string', 'max:1000'],
-            'anio' => ['nullable', 'integer'],
         ]), ['turno.required' => 'Indica un día y turno de trabajo válidos.']);
 
         try {

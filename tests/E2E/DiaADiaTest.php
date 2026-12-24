@@ -216,8 +216,8 @@ class DiaADiaTest extends E2ETestCase
         $this->ok(self::ADMIN, '/ap/'.$this->ultimo('app_solicitudes_ap')->id.'/aprobar');
         $this->assertStringContainsString('Art. 20', $this->rechazado(self::JEFE_EQUIPO, '/ap', ['fecha' => $f, 'turno' => $t, 'motivo' => 'Tercera del día']));
 
-        // Cupo de AP del año agotado.
-        DB::table('policias')->where('id', self::AGENTE_G2)->update(['dias_ap_defecto' => DB::table('app_solicitudes_ap')->where('solicitante_id', self::AGENTE_G2)->whereIn('estado', ['aprobada', 'pendiente_aprobacion'])->whereYear('fecha', substr($f, 0, 4))->count()]);
+        // Sin cupo de AP, ni del año ni del anterior (que se gasta primero).
+        DB::table('policias')->where('id', self::AGENTE_G2)->update(['dias_ap_defecto' => 0]);
         [$f2, $t2] = $this->diaApLibreDeAp(self::AGENTE_G2, 12);
         if (substr($f2, 0, 4) === substr($f, 0, 4)) {
             $this->assertStringContainsString('No te quedan días', $this->rechazado(self::AGENTE_G2, '/ap', ['fecha' => $f2, 'turno' => $t2, 'motivo' => 'Sin cupo']));

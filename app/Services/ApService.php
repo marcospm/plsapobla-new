@@ -42,6 +42,23 @@ class ApService extends AusenciaService
         return $anio === AnioCupo::arrastrado() ? substr((string) ($p->ap_arrastrados_hasta ?: config('app.ap_arrastrados_hasta')), 0, 10) : null;
     }
 
+    /** Primero se gastan los AP que quedan del año anterior, mientras no acabe su plazo; después, los del año de la fecha. */
+    public function anioQueToca(Policia $p, string $fecha, ?int $excluirId = null): int
+    {
+        $anio = (int) substr($fecha, 0, 4);
+        $anterior = $anio - 1;
+        $quedan = in_array($anterior, AnioCupo::posibles($fecha), true) && ! $this->plazoCerrado($p, $anterior)
+            && $this->diasRestantes($p, $anterior, $excluirId) > 0;
+
+        return $quedan ? $anterior : $anio;
+    }
+
+    /** El año de un AP no se elige, lo pida quien lo pida: el que toca. Al editarlo, conserva el que tiene. */
+    public function aniosElegibles(Policia $quien, Policia $p, string $fecha, ?int $excluirId = null): array
+    {
+        return [$this->anioQueConserva($excluirId, $fecha) ?? $this->anioQueToca($p, $fecha, $excluirId)];
+    }
+
     /** Días de AP del año: cuota propia del agente > cuota anual > valor por defecto. Del año arrastrado, los de su ficha. */
     public function totalDias(Policia $p, int $anio): int
     {
@@ -116,9 +133,9 @@ class ApService extends AusenciaService
         $this->assertCuota($p, $anio, (int) $s->id);
     }
 
-    public function crear(Policia $user, string $fecha, string $turno, string $motivo, ?int $anio = null): object
+    public function crear(Policia $user, string $fecha, string $turno, string $motivo): object
     {
-        $id = $this->insertar($user, $this->validarNueva($user, $fecha, $turno, $motivo, $anio));
+        $id = $this->insertar($user, $this->validarNueva($user, $fecha, $turno, $motivo));
         $s = $this->find($id);
         $num = $user->numero_interno ?: $user->username;
         $this->avisarPendiente(
@@ -140,33 +157,30 @@ class ApService extends AusenciaService
      * pidiera él salvo la antelación mínima (urgencias: el Reglamento no la exige si lo autoriza el órgano competente),
      * y queda aprobado y aplicado al guardarlo. El suyo propio va como cualquier solicitud.
      */
-    public function crearEnNombreDe(Policia $autor, int $agenteId, string $fecha, string $turno, string $motivo, ?int $anio = null): object
+    public function crearEnNombreDe(Policia $autor, int $agenteId, string $fecha, string $turno, string $motivo): object
     {
         $agente = $this->agenteEnNombreDe($autor, $agenteId);
         if ((int) $agente->id === (int) $autor->id) {
-            return $this->crear($autor, $fecha, $turno, $motivo, $anio);
+            return $this->crear($autor, $fecha, $turno, $motivo);
         }
 
-        return $this->registrarEnNombreDe($autor, $agente, fn () => $this->validarNueva($agente, $fecha, $turno, $motivo, $anio, sinMinimo: true));
+        return $this->registrarEnNombreDe($autor, $agente, fn () => $this->validarNueva($agente, $fecha, $turno, $motivo, sinMinimo: true));
     }
 
-    /** Cambia día, turno, motivo o año de un AP pendiente (el agente o quien gestiona el cuadrante), con las mismas reglas. */
-    public function editar(Policia $user, int $id, string $fecha, string $turno, string $motivo, ?int $anio = null): object
+    /** Cambia día, turno o motivo de un AP pendiente (el agente o quien gestiona el cuadrante), con las mismas reglas. Conserva su año. */
+    public function editar(Policia $user, int $id, string $fecha, string $turno, string $motivo): object
     {
-        // La que ya era de un año con el plazo cerrado se pidió a tiempo: se puede seguir editando.
-        $antes = ($s = $this->find($id)) ? self::anioDe($s) : null;
-
-        return $this->editarPendiente($user, $id, fn (Policia $agente) => $this->validarNueva($agente, $fecha, $turno, $motivo, $anio, anioAnterior: $antes));
+        return $this->editarPendiente($user, $id, fn (Policia $agente) => $this->validarNueva($agente, $fecha, $turno, $motivo, editando: $id));
     }
 
     /**
      * Reglas para pedir un AP. Devuelve la fila a guardar. Con $sinMinimo no se mira la antelación mínima (urgencia que
-     * registra quien gestiona el cuadrante, Art. 42 bis.3). No hay límite de AP seguidos. $anioAnterior: el
-     * año que ya tenía la solicitud que se edita.
+     * registra quien gestiona el cuadrante, Art. 42 bis.3). No hay límite de AP seguidos. $editando: la
+     * solicitud que se edita, que conserva su año (también con el plazo ya cerrado: se pidió a tiempo).
      *
      * @return array{fecha: string, turno: string, motivo: string, anio: int}
      */
-    private function validarNueva(Policia $user, string $fecha, string $turno, string $motivo, ?int $anio = null, bool $sinMinimo = false, ?int $anioAnterior = null): array
+    private function validarNueva(Policia $user, string $fecha, string $turno, string $motivo, bool $sinMinimo = false, ?int $editando = null): array
     {
         $motivo = trim($motivo);
         if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha) || ! $turno || $turno === 'libre') {
@@ -175,8 +189,9 @@ class ApService extends AusenciaService
         if ($fecha < Fechas::hoy()) {
             throw new ErrorNegocio('No puedes solicitar AP para fechas pasadas.');
         }
-        $anio = AnioCupo::para($fecha, $anio, self::DIAS_DE);
-        if ($anio !== $anioAnterior) {
+        $anio = $this->anioQueConserva($editando, $fecha);
+        if ($anio === null) {
+            $anio = $this->anioQueToca($user, $fecha, $editando);
             $this->assertPlazo($user, $anio);
         }
         if (mb_strlen($motivo) < 5) {

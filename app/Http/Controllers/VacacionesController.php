@@ -57,7 +57,9 @@ class VacacionesController extends AusenciaController
 
         $sin = AnioCupo::anioSinCupo();
 
-        return ($partes ? implode(' · ', $partes).'. ' : '').'Se puede pedir un solo día.'.($sin ? " Si gastas días de {$sin}, elige ese año al pedirlos." : '');
+        return ($partes ? implode(' · ', $partes).'. ' : '').'Se puede pedir un solo día.'.(! $sin ? '' : ($user->gestionaCuadrante()
+            ? " Si gastas días de {$sin}, elige ese año al pedirlos."
+            : " Si te quedan de {$sin}, habla con el administrador o un responsable del cuadrante."));
     }
 
     /** Con policia_id de otro agente, en su nombre (lo comprueba el servicio: admin o responsable del cuadrante). */
@@ -114,12 +116,18 @@ class VacacionesController extends AusenciaController
         }
         $fin = preg_match('/^\d{4}-\d{2}-\d{2}$/', $fin) && $fin >= $ini ? $fin : $ini;
 
+        $anios = $this->aniosPara($request, $pid, $ini);
+        $periodo = $this->vac->describirPeriodo($pid, $ini, $fin);
+        if (! $anios && $periodo['ok']) {
+            $periodo = ['ok' => false, 'mensaje' => VacacionesService::avisoSoloGestion((int) substr($ini, 0, 4))] + $periodo;
+        }
+
         return response()->json([
             'dia' => Fechas::conDia($ini),
             'turnos' => [],
             'conflictos' => self::conflictosPara($request, $pid, $ausencias->conflictos('vacaciones', $pid, $ini, $fin, $this->excluirAlEditar($request))),
-            'periodo' => $this->vac->describirPeriodo($pid, $ini, $fin),
-            'anios' => $this->aniosPara($request, $pid, $ini),
+            'periodo' => $periodo,
+            'anios' => $anios,
         ]);
     }
 

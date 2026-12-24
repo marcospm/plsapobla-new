@@ -63,8 +63,7 @@ class AnioSinCupoTest extends E2ETestCase
         [$f, $t] = $this->diaAp();
         $sin = $this->anio - 1;
         $ap = ['fecha' => $f, 'turno' => $t, 'motivo' => 'Médico de prueba', 'anio' => $sin];
-        $this->assertStringContainsString("No te quedan días de AP disponibles para {$sin}", $this->rechazado(self::AGENTE, '/ap', $ap));
-        $this->assertStringContainsString("No te quedan días de AP disponibles para {$this->anio}", $this->rechazado(self::AGENTE, '/ap', ['anio' => $this->anio] + $ap));
+        $this->assertStringContainsString("No te quedan días de AP disponibles para {$this->anio}", $this->rechazado(self::AGENTE, '/ap', $ap));
 
         // Los pone el responsable del cuadrante; el agente, no.
         $this->noPuedeVer(self::AGENTE, '/policias/'.self::AGENTE.'/ap-pendientes');
@@ -77,7 +76,7 @@ class AnioSinCupoTest extends E2ETestCase
 
         $this->puedeVer(self::AGENTE, '/ap')->assertSee("e {$sin}: <strong>4</strong> (hasta el", false);
         $this->assertStringContainsString("{$sin} (te quedan 4)", (string) $this->como(self::AGENTE)->getJson("/ap/turnos?fecha={$f}")->json('anios.0.texto'));
-        $this->ok(self::AGENTE, '/ap', $ap);
+        $this->ok(self::AGENTE, '/ap', ['anio' => $this->anio] + $ap);
         $s = $this->ultimo('app_solicitudes_ap');
         $this->assertSame([$sin, 'pendiente_aprobacion', 3], [(int) $s->anio, $s->estado, $this->quedan()]);
         $this->puedeVer(self::RESPONSABLE, "/ap/{$s->id}")->assertDontSee('la app no sabe cuántos días');
@@ -97,12 +96,12 @@ class AnioSinCupoTest extends E2ETestCase
         $this->ok(self::RESPONSABLE, '/ap', ['policia_id' => self::AGENTE, 'fecha' => $f1, 'turno' => $t1, 'motivo' => $motivo, 'anio' => $sin]);
         [$f2] = $this->diaAp(1);
         $ajuste = ['policia_id' => self::AGENTE, 'fecha' => $f2, 'modo' => 'ap', 'motivo' => $motivo, 'anio' => $sin];
-        $this->puedeVer(self::RESPONSABLE, '/cuadrantes/ajuste?policia='.self::AGENTE."&fecha={$f2}")->assertSee("{$sin} (le quedan 3)")->assertSee("{$this->anio} (le quedan 0)");
+        $this->puedeVer(self::RESPONSABLE, '/cuadrantes/ajuste?policia='.self::AGENTE."&fecha={$f2}")->assertSee("<strong>{$sin} (le quedan 3)</strong>", false);
 
-        // Pasada la fecha límite, nadie: ni el agente ni quien gestiona, por ninguna vía.
+        // Pasada la fecha límite, nadie gasta de ese año: toca el siguiente, del que aquí no hay cupo.
         $this->arrastrados(['ap_arrastrados' => 3, 'ap_arrastrados_antes' => 3, 'ap_arrastrados_hasta' => $this->dia(-1)], 1);
         [$fx, $tx] = $this->diaAp(1);
-        $cerrado = "El plazo para pedir AP de {$sin} acabó el";
+        $cerrado = "quedan días de AP disponibles para {$this->anio}";
         $this->assertStringContainsString($cerrado, $this->rechazado(self::AGENTE, '/ap', ['fecha' => $fx, 'turno' => $tx, 'motivo' => $motivo, 'anio' => $sin]));
         foreach ([1, self::RESPONSABLE] as $gestor) {
             $this->assertStringContainsString($cerrado, $this->rechazado($gestor, '/ap', ['policia_id' => self::AGENTE, 'fecha' => $fx, 'turno' => $tx, 'motivo' => $motivo, 'anio' => $sin]));
@@ -127,21 +126,33 @@ class AnioSinCupoTest extends E2ETestCase
         }
         $this->puedeVer(self::AGENTE, "/ap/nueva?fecha={$f4}")->assertDontSee("<option value=\"{$sin}\"", false);
         $this->puedeVer(self::AGENTE, '/ap')->assertDontSee("{$sin}: <strong>", false);
-        $this->assertStringContainsString("auméntale el cupo de AP de {$sin}", $this->rechazado(self::RESPONSABLE, '/ap', ['policia_id' => self::AGENTE, 'fecha' => $f4, 'turno' => $t4, 'motivo' => $motivo, 'anio' => $sin]));
+        $this->assertStringContainsString("auméntale el cupo de AP de {$this->anio}", $this->rechazado(self::RESPONSABLE, '/ap', ['policia_id' => self::AGENTE, 'fecha' => $f4, 'turno' => $t4, 'motivo' => $motivo, 'anio' => $sin]));
 
         $aprobados = DB::table('app_solicitudes_ap')->where('solicitante_id', self::AGENTE)->where('estado', 'aprobada')->pluck('anio', 'id');
         $this->assertSame([$sin, $sin, $sin], $aprobados->map(fn ($a) => (int) $a)->values()->all());
         $this->assertSame(0, app(ApService::class)->diasUsados(self::AGENTE, $this->anio), 'No gastan días del año nuevo');
-        $this->assertStringContainsString("auméntale el cupo de AP de {$this->anio}", $this->rechazado(self::RESPONSABLE, "/ap/{$aprobados->keys()->first()}/anio", ['anio' => $this->anio]));
+        $this->assertStringContainsString("que van antes que los de {$this->anio}", $this->rechazado(self::RESPONSABLE, "/ap/{$aprobados->keys()->first()}/anio", ['anio' => $this->anio]));
     }
 
-    public function test_03_el_agente_pide_vacaciones_del_ano_sin_cupo_y_quien_aprueba_lo_sabe(): void
+    public function test_03_el_agente_no_pide_vacaciones_del_ano_sin_cupo_y_quien_gestiona_se_las_pasa_a_ese_ano(): void
     {
         $sin = $this->anio - 1;
         $f = $this->diaVacaciones(40);
         $this->assertStringContainsString('No te quedan días de vacaciones', $this->rechazado(self::AGENTE, '/vacaciones', ['periodos' => [['inicio' => $f, 'fin' => '', 'anio' => $this->anio]]]));
         $this->assertStringContainsString('El año de las vacaciones tiene que ser', $this->rechazado(self::AGENTE, '/vacaciones', ['periodos' => [['inicio' => $f, 'fin' => '', 'anio' => $sin - 1]]]));
-        $this->ok(self::AGENTE, '/vacaciones', ['periodos' => [['inicio' => $f, 'fin' => '', 'anio' => $sin]]]);
+        $this->assertStringContainsString("Las vacaciones de {$sin} no se piden desde la app", $this->rechazado(self::AGENTE, '/vacaciones', ['periodos' => [['inicio' => $f, 'fin' => '', 'anio' => $sin]]]));
+        $this->assertSame([$this->anio], array_column((array) $this->como(self::AGENTE)->getJson("/vacaciones/turnos?fecha={$f}")->json('anios'), 'anio'));
+        $this->assertSame([$sin, $this->anio], array_column((array) $this->como(self::RESPONSABLE)->getJson("/vacaciones/turnos?fecha={$f}&policia_id=".self::AGENTE)->json('anios'), 'anio'));
+        $this->puedeVer(self::AGENTE, '/vacaciones/nueva')->assertDontSee("<option value=\"{$sin}\"", false);
+
+        // Las pide del año nuevo y el responsable las pasa al anterior antes de aprobarlas.
+        $cuota = fn (int $n) => DB::table('app_cuotas')->where('policia_id', self::AGENTE)->where('anio', $this->anio)->update(['dias_vacaciones' => $n]);
+        $cuota(1);
+        $this->ok(self::AGENTE, '/vacaciones', ['periodos' => [['inicio' => $f, 'fin' => '']]]);
+        $v = $this->ultimo('app_solicitudes_vacaciones');
+        $this->assertSame($this->anio, (int) $v->anio);
+        $this->ok(self::RESPONSABLE, "/vacaciones/{$v->id}/anio", ['anio' => $sin]);
+        $cuota(0);
         $v = $this->ultimo('app_solicitudes_vacaciones');
         $this->assertSame([$sin, 'pendiente_aprobacion'], [(int) $v->anio, $v->estado]);
 
@@ -154,8 +165,8 @@ class AnioSinCupoTest extends E2ETestCase
         $this->assertSame([(int) $v->id], array_map(fn ($x) => (int) $x['s']->id, app(VacacionesService::class)->planificar($this->anio, true)));
         $this->assertSame([], app(VacacionesService::class)->planificar($sin));
 
-        // Editarlas conserva la elección, y aprobarlas no mira el cupo.
-        $this->ok(self::AGENTE, "/vacaciones/{$v->id}/editar", ['fecha_inicio' => $f, 'fecha_fin' => $f, 'anio' => $sin]);
+        // Si el agente las edita, siguen siendo de ese año, y aprobarlas no mira el cupo.
+        $this->ok(self::AGENTE, "/vacaciones/{$v->id}/editar", ['fecha_inicio' => $f, 'fecha_fin' => $f, 'anio' => $this->anio]);
         $this->ok(self::RESPONSABLE, "/vacaciones/{$v->id}/aprobar");
         $this->assertSame([$sin, 'aprobada'], [(int) $this->ultimo('app_solicitudes_vacaciones')->anio, $this->ultimo('app_solicitudes_vacaciones')->estado]);
     }

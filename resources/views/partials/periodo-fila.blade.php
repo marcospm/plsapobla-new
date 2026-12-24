@@ -11,7 +11,14 @@
     </div>
     <div class="form-group periodo-anio">
         <label class="form-label">Año de las vacaciones</label>
-        @php $anios = \App\Support\AnioCupo::posibles($inicio ?: null); $anioElegido = (int) ($anio ?: ($inicio ? substr($inicio, 0, 4) : max($anios))); @endphp
+        @php
+            $anios = \App\Support\AnioCupo::posibles($inicio ?: null);
+            // El agente solo pide de los años con cupo; los demás los pone quien gestiona el cuadrante.
+            if (! auth()->user()->gestionaCuadrante()) {
+                $anios = array_values(array_filter($anios, fn ($y) => \App\Support\AnioCupo::conCupo($y))) ?: [\App\Support\AnioCupo::primero()];
+            }
+            $anioElegido = (int) ($anio ?: ($inicio ? substr($inicio, 0, 4) : max($anios)));
+        @endphp
         <select class="form-control" name="periodos[{{ $i }}][anio]" data-anio data-elegido="{{ $anio }}" title="De qué año son los días que se gastan">
             @foreach ($anios as $y)
                 <option value="{{ $y }}" @selected($y === $anioElegido)>{{ \App\Support\AnioCupo::etiqueta($y) }}</option>

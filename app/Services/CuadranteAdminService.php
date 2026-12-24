@@ -595,7 +595,7 @@ class CuadranteAdminService
      * Pone a mano lo que lleva un día. AP, vacaciones, compensación y baja no se ponen a mano: se registran como si se
      * pidieran en nombre del agente desde su apartado (mismas reglas, aprobadas, en su lista) y se devuelven las
      * solicitudes creadas. Lo demás (día, tarde, doble, libre) solo cambia el cuadrante y devuelve una lista vacía.
-     * $turno (AP y compensación en un día con varios turnos) y $anio (de qué año son los días de AP o vacaciones), como en el formulario del apartado.
+     * $turno (AP y compensación en un día con varios turnos) y $anio (de qué año son los días de vacaciones), como en el formulario del apartado.
      *
      * @return list<object>
      */

@@ -93,25 +93,29 @@
             @endif
             @if (isset($cfg['anio']) && ! $variosPeriodos)
                 @php
+                    $anioFijo = $cfg['ruta'] === 'ap'; // El de los AP lo decide la app: primero los que quedan del año anterior.
                     $anioGuardado = $s ? (int) ($s->anio ?? substr((string) ($rango ? $s->fecha_inicio : $s->fecha), 0, 4)) : null;
                     $fechaAnio = old($rango ? 'fecha_inicio' : 'fecha', $s ? substr((string) ($rango ? $s->fecha_inicio : $s->fecha), 0, 10) : ($fechaInicial ?? ''));
-                    $anios = \App\Support\AnioCupo::posibles($fechaAnio ?: null);
-                    // Los AP que arrastra: ese año solo sale si le quedan (al elegir agente o fecha, lo dice el servidor).
-                    if ($cfg['ruta'] === 'ap' && ! $s) {
-                        $anios = $fechaAnio
-                            ? array_keys(app(\App\Services\ApService::class)->opcionesAnio(\App\Models\Policia::find((int) old('policia_id', request('policia'))) ?? auth()->user(), $fechaAnio, true))
-                            : [max($anios)];
-                    }
-                    $anioElegido = (int) old('anio', $anioGuardado ?? ($fechaAnio ? substr($fechaAnio, 0, 4) : max($anios)));
+                    $fechaAnio = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $fechaAnio) ? $fechaAnio : '';
+                    $deQuien = $s ? (int) $s->solicitante_id : (auth()->user()->gestionaCuadrante() ? (int) old('policia_id', request('policia')) : 0);
+                    $anios = $fechaAnio
+                        ? app($anioFijo ? \App\Services\ApService::class : \App\Services\VacacionesService::class)->opcionesPara(auth()->user(), \App\Models\Policia::find($deQuien) ?? auth()->user(), $fechaAnio, $s ? (int) $s->id : null)
+                        : [];
+                    $anioElegido = (int) old('anio', $anioGuardado ?? substr($fechaAnio, 0, 4));
                 @endphp
                 <div class="form-group">
                     <label class="form-label" for="f-anio">{{ $cfg['anio'] }}</label>
-                    <select class="form-control" name="anio" id="f-anio" data-elegido="{{ old('anio', $anioGuardado ?? '') }}">
-                        @foreach ($anios as $y)
-                            <option value="{{ $y }}" @selected($y === $anioElegido)>{{ $cfg['ruta'] === 'ap' ? $y : \App\Support\AnioCupo::etiqueta($y) }}</option>
-                        @endforeach
-                    </select>
-                    <p class="form-help">De qué año son los días que gastas. Si te queda alguno del año anterior, elige ese año.</p>
+                    @if ($anioFijo)
+                        <div><output id="f-anio"><strong>{{ reset($anios) ?: 'Elige la fecha' }}</strong></output></div>
+                        <p class="form-help">Lo pone la app: primero se gastan los que quedan del año anterior y, cuando se acaban, los del año de la fecha.</p>
+                    @else
+                        <select class="form-control" name="anio" id="f-anio" data-elegido="{{ old('anio', $anioGuardado ?? '') }}">
+                            @foreach ($anios as $y => $texto)
+                                <option value="{{ $y }}" @selected($y === $anioElegido)>{{ $texto }}</option>
+                            @endforeach
+                        </select>
+                        <p class="form-help">De qué año son los días que se gastan.</p>
+                    @endif
                 </div>
             @endif
             @if (!empty($cfg['periodo']) && ! $variosPeriodos)
@@ -203,7 +207,7 @@
         fetch(url + '?fecha=' + encodeURIComponent(desde) + (hasta ? '&hasta=' + encodeURIComponent(hasta) : '') + (agente && agente.value ? '&policia_id=' + encodeURIComponent(agente.value) : '') + (editando ? '&excluir=' + editando : ''), { headers: { 'Accept': 'application/json' } })
             .then(function (r) { return r.json(); }).then(cb);
     }
-    // AP y vacaciones: el año sale de la fecha (ese año o el anterior); se respeta el que haya elegido la persona si vale.
+    // AP: el año que toca, lo dice el servidor. Vacaciones: sale de la fecha y se respeta el que haya elegido la persona si vale.
     var anio = document.getElementById('f-anio');
     if (rango) {
         var ini = document.getElementById('f-inicio'), fin = document.getElementById('f-fin');

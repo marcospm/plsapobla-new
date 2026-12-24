@@ -68,7 +68,7 @@ class CuadranteAdminController extends Controller
             'historial' => $valida ? $this->svc->historialDia($pid, $f) : [],
             'cupos' => $valida ? collect(['ap', 'vacaciones', 'compensacion'])->mapWithKeys(fn ($m) => [$m => $this->svc->cupo($p, $f, $m)])->all() : [],
             // AP y vacaciones: de qué año son los días que gasta (el de la fecha o el anterior) y cuántos quedan de cada uno.
-            'anios' => $valida ? ['ap' => app(ApService::class)->opcionesAnio($p, $f, false, null, true), 'vacaciones' => app(VacacionesService::class)->opcionesAnio($p, $f, false, null, true)] : [],
+            'anios' => $valida ? ['ap' => app(ApService::class)->opcionesPara($request->user(), $p, $f), 'vacaciones' => app(VacacionesService::class)->opcionesPara($request->user(), $p, $f)] : [],
             'aniosVarios' => AnioCupo::posibles(Fechas::hoy()),
             'esTutor' => PoliciaTutorService::esTutor($p),
             'tiposPermiso' => TipoPermisoService::nombres(),

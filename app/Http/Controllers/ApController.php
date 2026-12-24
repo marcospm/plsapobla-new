@@ -76,11 +76,10 @@ class ApController extends AusenciaController
     protected function crear(Policia $user, array $data): object
     {
         $agenteId = (int) ($data['policia_id'] ?? 0);
-        $anio = isset($data['anio']) ? (int) $data['anio'] : null;
         if ($agenteId > 0 && $agenteId !== (int) $user->id) {
-            return $this->ap->crearEnNombreDe($user, $agenteId, $data['fecha'], $data['turno'], $data['motivo'], $anio);
+            return $this->ap->crearEnNombreDe($user, $agenteId, $data['fecha'], $data['turno'], $data['motivo']);
         }
 
-        return $this->ap->crear($user, $data['fecha'], $data['turno'], $data['motivo'], $anio);
+        return $this->ap->crear($user, $data['fecha'], $data['turno'], $data['motivo']);
     }
 }

@@ -45,6 +45,38 @@ trait GastaDiasDeUnAnio
         return $limite !== null && Fechas::hoy() > $limite;
     }
 
+    /** Año del que gasta los días una solicitud nueva de $fecha si nadie elige otro: el de la fecha. */
+    public function anioQueToca(Policia $p, string $fecha, ?int $excluirId = null): int
+    {
+        return (int) substr($fecha, 0, 4);
+    }
+
+    /**
+     * Años de los que $quien puede gastar los días de $p al pedirlos o al editar la solicitud $excluirId.
+     *
+     * @return list<int>
+     */
+    abstract public function aniosElegibles(Policia $quien, Policia $p, string $fecha, ?int $excluirId = null): array;
+
+    /**
+     * Los mismos años con su texto, para el formulario.
+     *
+     * @return array<int, string> año => texto
+     */
+    public function opcionesPara(Policia $quien, Policia $p, string $fecha, ?int $excluirId = null): array
+    {
+        return array_intersect_key($this->opcionesAnio($p, $fecha, (int) $p->id === (int) $quien->id, $excluirId, $quien->gestionaCuadrante()),
+            array_flip($this->aniosElegibles($quien, $p, $fecha, $excluirId)));
+    }
+
+    /** Año que ya tiene la solicitud que se edita, si también vale para $fecha. */
+    private function anioQueConserva(?int $id, string $fecha): ?int
+    {
+        $anio = $id && ($s = $this->find($id)) ? self::anioDe($s) : null;
+
+        return $anio !== null && in_array($anio, AnioCupo::posibles($fecha), true) ? $anio : null;
+    }
+
     /** Año del que gasta días una solicitud guardada: el indicado o, si no lo indica, el de su fecha. */
     public static function anioDe(object $s): int
     {
@@ -74,7 +106,12 @@ trait GastaDiasDeUnAnio
     {
         $out = [];
         $suyo = $excluirId && ($s = $this->find($excluirId)) ? self::anioDe($s) : null;
+        $toca = $this->anioQueToca($p, $fecha, $excluirId);
         foreach (AnioCupo::posibles($fecha) as $y) {
+            // Mientras queden del año anterior, del siguiente no se gasta (salvo la que ya es de ese año).
+            if ($y > $toca && $y !== $suyo) {
+                continue;
+            }
             // Un año con plazo sin nada que gastar no sale, salvo que sea el de la fecha o el que ya tiene la solicitud.
             if ($y !== (int) substr($fecha, 0, 4) && $y !== $suyo && $this->limiteDe($p, $y) !== null
                 && ($this->plazoCerrado($p, $y) || $this->diasRestantes($p, $y, $excluirId) < 1)) {
@@ -141,6 +178,10 @@ trait GastaDiasDeUnAnio
         }
         $agente = Policia::find($s->solicitante_id) ?? throw new ErrorNegocio('Agente no encontrado.');
         $num = $agente->numero_interno ?: $agente->username;
+        $toca = $this->anioQueToca($agente, $fecha, $id);
+        if ($anio > $toca) {
+            throw new ErrorNegocio("Nº {$num}: todavía puede gastar ".self::DIAS_DE." de {$toca}, que van antes que los de {$anio}.");
+        }
         try {
             $this->comprobarCupoDe($agente, $anio, $s);
         } catch (ErrorNegocio $e) {

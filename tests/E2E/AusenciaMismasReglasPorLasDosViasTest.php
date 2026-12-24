@@ -189,14 +189,13 @@ class AusenciaMismasReglasPorLasDosViasTest extends E2ETestCase
         }
     }
 
-    public function test_el_ap_puede_gastar_dias_del_anio_anterior(): void
+    public function test_el_ap_gasta_primero_los_dias_del_anio_anterior(): void
     {
         [$f] = $this->diaCompensable(self::AGENTE, $this->dia(5));
         $anterior = (int) substr($f, 0, 4) - 1;
         $this->anioSinCupo($anterior - 1);
-        $this->puedeVer(self::RESPONSABLE, '/cuadrantes/ajuste?policia='.self::AGENTE."&fecha={$f}")->assertSee("<option value=\"{$anterior}\"", false);
-        $this->rechazado(self::RESPONSABLE, '/cuadrantes/ajuste', $this->ajuste('ap', $f, self::MOTIVO + ['anio' => $anterior - 1]));
-        $this->ok(self::RESPONSABLE, '/cuadrantes/ajuste', $this->ajuste('ap', $f, self::MOTIVO + ['anio' => $anterior]));
+        $this->puedeVer(self::RESPONSABLE, '/cuadrantes/ajuste?policia='.self::AGENTE."&fecha={$f}")->assertSee("<strong>{$anterior} (le quedan", false);
+        $this->ok(self::RESPONSABLE, '/cuadrantes/ajuste', $this->ajuste('ap', $f, self::MOTIVO + ['anio' => $anterior + 1]));
         $this->assertSame($anterior, ApService::anioDe($this->ultimo('app_solicitudes_ap')));
     }
 }

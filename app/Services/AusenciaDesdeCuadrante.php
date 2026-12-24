@@ -62,7 +62,7 @@ class AusenciaDesdeCuadrante
      * sin turno se saltan y lo que no cumple una regla se apunta en errores (un solo día: lanza el error).
      * Un día con varios turnos no se adivina: como en el apartado, hay que decir cuál es ($turno, solo con un día).
      *
-     * @param  int|null  $anio  de qué año son los días (AP y vacaciones); sin indicar, el de la fecha
+     * @param  int|null  $anio  de qué año son los días de vacaciones; sin indicar, el de la fecha (el de los AP lo decide ApService)
      * @return array{creadas: list<object>, errores: list<string>}
      */
     public function poner(Policia $autor, int $pid, string $modo, string $ini, string $fin, string $motivo, ?int $tipoPermisoId = null, ?string $turno = null, ?int $anio = null): array
@@ -102,9 +102,7 @@ class AusenciaDesdeCuadrante
                 $errores[] = 'Nº '.$num.' · '.Fechas::corta($f).': tiene varios turnos ese día. Ponlo en «Ajustar días a mano», eligiendo el turno.';
             } else {
                 try {
-                    $creadas[] = $this->crear($autor, $pid, $modo, fn ($svc) => $modo === 'ap'
-                        ? $svc->crearEnNombreDe($autor, $pid, $f, $elegido, $motivo, $anio)
-                        : $svc->crearEnNombreDe($autor, $pid, $f, $elegido, $motivo));
+                    $creadas[] = $this->crear($autor, $pid, $modo, fn ($svc) => $svc->crearEnNombreDe($autor, $pid, $f, $elegido, $motivo));
                 } catch (ErrorNegocio $e) {
                     if ($unDia) {
                         throw $e;

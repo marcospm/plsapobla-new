@@ -35,6 +35,8 @@ class CupoPropioTest extends E2ETestCase
         [$fAp] = $this->diaTrabajo(self::AGENTE, $this->dia(10));
         $anioAp = (int) substr($fAp, 0, 4);
         DB::table('app_cuotas')->updateOrInsert(['policia_id' => self::AGENTE, 'anio' => $anioAp], ['id' => 9002, 'dias_ap' => 0, 'dias_vacaciones' => 0]);
+        // Tampoco del anterior, que es el que se gasta primero.
+        DB::table('app_cuotas')->updateOrInsert(['policia_id' => self::AGENTE, 'anio' => $anioAp - 1], ['id' => 9003, 'dias_ap' => 0, 'dias_vacaciones' => 0]);
         $ap = $this->rechazado(1, '/cuadrantes/ajuste', ['policia_id' => self::AGENTE, 'fecha' => $fAp, 'modo' => 'ap', 'motivo' => 'Asunto familiar']);
         $this->assertStringContainsString("auméntale el cupo de AP de {$anioAp}", $ap);
         $comp = $this->rechazado(1, '/compensacion', ['policia_id' => self::AGENTE, 'fecha' => $f, 'turno' => $this->diaTrabajo(self::AGENTE, $this->dia(30))[1], 'motivo' => '']);

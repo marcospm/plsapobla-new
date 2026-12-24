@@ -71,6 +71,43 @@ class VacacionesService extends AusenciaService
         return ['inicio' => $ini, 'fin' => $fin, 'anio' => AnioCupo::para($ini, $anio, self::DIAS_DE), 'mes' => (int) substr($ini, 5, 2)];
     }
 
+    /** Quien gestiona el cuadrante, cualquiera de los posibles; el agente, solo los que tienen cupo en la app. */
+    public function aniosElegibles(Policia $quien, Policia $p, string $fecha, ?int $excluirId = null): array
+    {
+        $posibles = AnioCupo::posibles($fecha);
+        if ($quien->gestionaCuadrante()) {
+            return $posibles;
+        }
+        // Si quien gestiona ya las pasó a un año sin cupo, el agente las edita sin cambiarlo.
+        $suyo = $this->anioQueConserva($excluirId, $fecha);
+        if ($suyo !== null && ! $this->llevaCupo($suyo)) {
+            return [$suyo];
+        }
+
+        return array_values(array_filter($posibles, fn (int $y) => $this->llevaCupo($y)));
+    }
+
+    /** Lo que se dice a un agente que quiere gastar vacaciones de un año sin cupo en la app. */
+    public static function avisoSoloGestion(int $anio): string
+    {
+        return "Las vacaciones de {$anio} no se piden desde la app: habla con el administrador o un responsable del cuadrante, que las pueden registrar.";
+    }
+
+    /** El año del que son los días, comprobando que $quien lo puede elegir. */
+    private function anioPara(Policia $quien, Policia $p, string $fecha, ?int $anio, ?int $editando = null): int
+    {
+        $elegibles = $this->aniosElegibles($quien, $p, $fecha, $editando);
+        if ($editando && count($elegibles) === 1) {
+            return $elegibles[0];
+        }
+        $anio = AnioCupo::para($fecha, $anio ?: $this->anioQueConserva($editando, $fecha), self::DIAS_DE);
+        if (! in_array($anio, $elegibles, true)) {
+            throw new ErrorNegocio(self::avisoSoloGestion($anio));
+        }
+
+        return $anio;
+    }
+
     /** Días del cuadrante del agente en el rango, agrupados por fecha. */
     private function diasCuadrante(int $pid, string $ini, string $fin): array
     {
@@ -620,10 +657,11 @@ class VacacionesService extends AusenciaService
             ?? throw new ErrorNegocio('Agente no encontrado o inactivo.');
     }
 
-    /** $anio: de qué año son los días (el de las fechas o el anterior); sin indicar, el de las fechas. */
+    /** $anio: de qué año son los días (el de las fechas o el anterior, si $user lo puede elegir); sin indicar, el de las fechas. */
     public function crear(Policia $user, string $ini, string $fin, ?int $anio = null): object
     {
-        $p = $this->resolverPeriodo($ini, $fin, $anio);
+        $p = $this->resolverPeriodo($ini, $fin);
+        $p['anio'] = $this->anioPara($user, $user, $p['inicio'], $anio);
         $servicios = $this->contarServicios((int) $user->id, $p['inicio'], $p['fin']);
         if ($p['inicio'] < Fechas::hoy()) {
             throw new ErrorNegocio('No puedes solicitar vacaciones para fechas pasadas.');
@@ -745,8 +783,9 @@ class VacacionesService extends AusenciaService
     /** Mismas reglas que al pedirlas; el estado no cambia. */
     public function editar(Policia $user, int $id, string $ini, string $fin, string $motivo = '', ?int $anio = null): object
     {
-        return $this->editarPendiente($user, $id, function (Policia $sol) use ($user, $ini, $fin, $anio) {
-            $p = $this->resolverPeriodo($ini, $fin, $anio);
+        return $this->editarPendiente($user, $id, function (Policia $sol) use ($user, $id, $ini, $fin, $anio) {
+            $p = $this->resolverPeriodo($ini, $fin);
+            $p['anio'] = $this->anioPara($user, $sol, $p['inicio'], $anio, $id);
             // Fechas pasadas: solo el agente tiene el límite (como al pedirlas); quien gestiona puede corregirlas.
             if ($p['inicio'] < Fechas::hoy() && ! $user->gestionaCuadrante()) {
                 throw new ErrorNegocio('No puedes solicitar vacaciones para fechas pasadas.');

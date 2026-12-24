@@ -81,7 +81,7 @@
                 </details>
             @endif
             @include('ausencias._editar-cancelar', ['parte' => 'gestion'])
-            @if ($aniosElegibles)
+            @if (array_diff(array_keys($aniosElegibles), [$anio]))
                 {{-- Cambiar el año también con la solicitud aprobada: así lo que se arrastra del año pasado no gasta días del nuevo. --}}
                 <details class="accion-motivo" id="cambiar-anio">
                     <summary class="btn btn-secondary">Cambiar año</summary>
