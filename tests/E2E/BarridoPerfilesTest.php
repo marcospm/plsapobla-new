@@ -99,7 +99,11 @@ class BarridoPerfilesTest extends E2ETestCase
         self::$ids['municipal'] = (int) DB::table('turnos_municipales')->insertGetId(['municipio' => 'Muro', 'plazas' => 1, 'fecha_inicio' => $this->dia(25), 'fecha_fin' => $this->dia(25),
             'hora_inicio' => '08:00', 'hora_fin' => '14:00', 'detalle' => 'Barrido', 'activo' => true, 'inscripcion_hasta' => now()->addDays(2), 'creado_por_id' => 1, 'creado_en' => $ahora]);
         DB::table('turnos_municipales_inscripciones')->insert(['turno_municipal_id' => self::$ids['municipal'], 'policia_id' => 7, 'estado' => 'asignado', 'inscrito_en' => $ahora, 'asignado_por_id' => 1, 'asignado_en' => $ahora]);
-        self::$ids['hoja_extra'] = (int) DB::table('app_hojas_horas_extra')->insertGetId(['origen' => 'municipal', 'referencia_id' => self::$ids['municipal'], 'policia_id' => 7, 'fecha' => $this->dia(25), 'municipio' => 'Muro',
+        // La hoja, de uno ya terminado: antes no se puede rellenar.
+        self::$ids['municipal_hecho'] = (int) DB::table('turnos_municipales')->insertGetId(['municipio' => 'Muro', 'plazas' => 1, 'fecha_inicio' => $this->dia(-3), 'fecha_fin' => $this->dia(-3),
+            'hora_inicio' => '08:00', 'hora_fin' => '14:00', 'detalle' => 'Barrido hecho', 'activo' => true, 'inscripcion_hasta' => now()->subDays(5), 'creado_por_id' => 1, 'creado_en' => $ahora]);
+        DB::table('turnos_municipales_inscripciones')->insert(['turno_municipal_id' => self::$ids['municipal_hecho'], 'policia_id' => 7, 'estado' => 'asignado', 'inscrito_en' => $ahora, 'asignado_por_id' => 1, 'asignado_en' => $ahora]);
+        self::$ids['hoja_extra'] = (int) DB::table('app_hojas_horas_extra')->insertGetId(['origen' => 'municipal', 'referencia_id' => self::$ids['municipal_hecho'], 'policia_id' => 7, 'fecha' => $this->dia(-3), 'municipio' => 'Muro',
             'hora_inicio' => '08:00', 'hora_fin' => '14:00', 'estado' => 'enviada', 'enviada_en' => $ahora, 'creado_en' => $ahora]);
         self::$ids['hoja_servicio'] = (int) DB::table('app_hojas_servicio')->insertGetId(['fecha' => $this->dia(-1), 'turno' => 'dia', 'agentes' => json_encode(array_map(fn ($p) => ['policiaId' => $p, 'numeroInterno' => (string) (99 + $p), 'nombre' => '', 'firma' => '', 'firmado' => false, 'firmadoEn' => null, 'firmadoPorId' => null], [3, 4])), 'notas' => 'Barrido', 'creado_en' => $ahora, 'creado_por_id' => 1]);
         self::$ids['informe'] = (int) DB::table('app_informes_fin_de_semana')->insertGetId(['nombre' => 'Barrido', 'idioma' => 'es', 'fecha_ref' => $this->dia(-5), 'fecha_viernes' => $this->dia(-5), 'fecha_domingo' => $this->dia(-3), 'redactor_id' => 2, 'creado_en' => $ahora, 'creado_por_id' => 2]);
@@ -130,7 +134,7 @@ class BarridoPerfilesTest extends E2ETestCase
             '/turnos-especificos', '/turnos-especificos/nuevo', '/turnos-especificos/asignar', "/turnos-especificos/{$i['turnos-especificos']}", "/turnos-especificos/{$i['turnos-especificos']}/editar",
             '/turnos-extra', '/turnos-extra?gestion=1', "/turnos-extra?crearFecha={$f}&crearTurno=noche", '/turnos-extra/nuevo', '/turnos-extra/reparto', "/turnos-extra/reparto?mes={$mes}", '/turnos-extra/vacaciones',
             "/turnos-extra/local-{$i['extra']}", "/turnos-extra/local-{$i['extra']}/editar", "/turnos-extra/mun-{$i['municipal']}", "/turnos-extra/mun-{$i['municipal']}/editar",
-            '/hojas-horas-extra', '/hojas-horas-extra/enviadas', "/hojas-horas-extra/{$i['hoja_extra']}", "/hojas-horas-extra/municipal/{$i['municipal']}",
+            '/hojas-horas-extra', '/hojas-horas-extra/enviadas', "/hojas-horas-extra/{$i['hoja_extra']}", "/hojas-horas-extra/municipal/{$i['municipal_hecho']}",
             '/hojas-servicio', '/hojas-servicio/planificar', "/hojas-servicio/{$i['hoja_servicio']}", "/hojas-servicio/{$i['hoja_servicio']}/editar",
             '/informes-fin-de-semana', '/informes-fin-de-semana/nuevo', "/informes-fin-de-semana/{$i['informe']}", "/informes-fin-de-semana/{$i['informe']}/word",
             '/ordenes-servicio', "/ordenes-servicio/{$i['orden']}/pdf", '/sugerencias', "/sugerencias/{$i['sugerencia']}",
@@ -274,7 +278,7 @@ class BarridoPerfilesTest extends E2ETestCase
             '{tipo}/{id}/{accion}' => ["vestuario/{$i['vestuario']}/aprobar", "armamento/{$i['armamento']}/rechazar"], '{tipo}' => ['vestuario', 'armamento'],
             'pendientes/{tipo}/{id}/{accion}' => ["pendientes/ap/{$i['ap']}/aprobar", "pendientes/cambios/{$i['cambios']}/rechazar"],
             'turnos-extra/{ref}/{accion}' => ["turnos-extra/local-{$i['extra']}/asignar", "turnos-extra/local-{$i['extra']}/desasignar", "turnos-extra/mun-{$i['municipal']}/apuntarse", "turnos-extra/local-{$i['extra']}/eliminar"],
-            'hojas-horas-extra/{origen}/{ref}' => ["hojas-horas-extra/municipal/{$i['municipal']}"],
+            'hojas-horas-extra/{origen}/{ref}' => ["hojas-horas-extra/municipal/{$i['municipal_hecho']}"],
             'destinatarios-avisos/{apartado}' => ['destinatarios-avisos/ap', 'destinatarios-avisos/cambios'],
         ];
         $valor = fn (string $param, string $uri) => match ($param) {

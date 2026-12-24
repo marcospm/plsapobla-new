@@ -7,7 +7,7 @@
     <div class="d-flex justify-content-between mb-4 page-actions">
         <div>
             <h1>Mis hojas de horas extra</h1>
-            <p class="text-muted">Una hoja por cada turno extra que tienes asignado. Al enviarla queda en PDF para quien crea los turnos extra.</p>
+            <p class="text-muted">Una hoja por cada turno extra que tienes asignado. Se rellena cuando el turno ha terminado. Al enviarla queda en PDF para quien crea los turnos extra.</p>
         </div>
         <div class="d-flex gap-2" style="flex-wrap:wrap">
             <a href="{{ route('turnos-extra.index') }}" class="btn btn-secondary">Turnos extra</a>
@@ -27,7 +27,7 @@
                     <td data-label="Lugar">{{ $a['municipio'] ?: '—' }}</td>
                     <td data-label="Estado">@include('hojas-horas-extra._estado', ['estado' => $h->estado ?? null])</td>
                     <td data-label="" class="d-flex gap-2" style="flex-wrap:wrap">
-                        <a class="btn btn-sm {{ $h ? 'btn-secondary' : 'btn-primary' }}" href="{{ route('hojas.form', [$a['origen'], $a['referencia_id']]) }}">{{ $h ? 'Editar' : 'Rellenar' }}</a>
+                        @if (! \App\Services\HojaHorasExtraService::terminado($a))<span class="text-muted">Cuando acabe el turno</span>@else<a class="btn btn-sm {{ $h ? 'btn-secondary' : 'btn-primary' }}" href="{{ route('hojas.form', [$a['origen'], $a['referencia_id']]) }}">{{ $h ? 'Editar' : 'Rellenar' }}</a>@endif
                         @if ($h && $h->estado !== 'borrador')<a class="btn btn-sm btn-secondary" href="{{ route('hojas.show', $h->id) }}">Ver / PDF</a>@endif
                     </td>
                 </tr>

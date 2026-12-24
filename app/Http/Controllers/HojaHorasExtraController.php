@@ -41,6 +41,9 @@ class HojaHorasExtraController extends Controller
         if (! $a) {
             return redirect()->route('hojas.index')->withErrors(['hoja' => 'Esa asignación ya no existe o no es tuya.']);
         }
+        if (! HojaHorasExtraService::terminado($a)) {
+            return redirect()->route('hojas.index')->withErrors(['hoja' => HojaHorasExtraService::motivoTodaviaNo($a)]);
+        }
         $h = $this->svc->hojaDe($origen, $ref, (int) $u->id);
 
         return view('hojas-horas-extra.form', ['a' => $a, 'h' => $h, 'd' => $h ? HojaHorasExtraService::datos($h) : $this->svc->inicial($a, $u)]);
@@ -60,7 +63,9 @@ class HojaHorasExtraController extends Controller
         $h = $this->svc->find($id) ?? abort(404);
         abort_unless($this->svc->puedeVer($h, $request->user()), 403);
 
-        return view('hojas-horas-extra.show', ['h' => $h, 'd' => HojaHorasExtraService::datos($h), 'gestor' => $this->svc->puedeGestionar($request->user()), 'agente' => Policia::find($h->policia_id)]);
+        $a = (int) $h->policia_id === (int) $request->user()->id ? $this->svc->asignacion($h->origen, (int) $h->referencia_id, (int) $h->policia_id) : null;
+
+        return view('hojas-horas-extra.show', ['h' => $h, 'corregible' => $a && HojaHorasExtraService::terminado($a), 'd' => HojaHorasExtraService::datos($h), 'gestor' => $this->svc->puedeGestionar($request->user()), 'agente' => Policia::find($h->policia_id)]);
     }
 
     public function procesar(Request $request, int $id)

@@ -291,11 +291,13 @@ class FlujosTest extends E2ETestCase
         $this->assertSame(3, (int) DB::table('app_vacantes')->where('id', $v->id)->value('policia_asignado_id'));
         $this->assertContains('trabajo:dia', $this->tiposDia(3, $f), 'El extra asignado en Sa Pobla debe entrar en el cuadrante');
 
-        // Hoja de horas extra del turno asignado.
+        // Hoja de horas extra del turno asignado, ya hecho.
+        $fecha = $this->darPorHecho('local', $v->id);
         $this->como(3)->get("/hojas-horas-extra/local/{$v->id}")->assertOk();
         $this->ok(3, "/hojas-horas-extra/local/{$v->id}", ['accion' => 'enviar', 'd' => ['observaciones' => 'Sin incidencias']]);
         $h = $this->ultimo('app_hojas_horas_extra');
         $this->ok(1, "/hojas-horas-extra/{$h->id}/procesar");
+        DB::table('app_vacantes')->where('id', $v->id)->update(['fecha' => $fecha]);
 
         $this->ok(1, "/turnos-extra/{$ref}/desasignar", ['vacante_id' => $v->id]);
 

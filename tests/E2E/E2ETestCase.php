@@ -128,6 +128,20 @@ abstract class E2ETestCase extends TestCase
             ->update(['inscripcion_hasta' => gmdate('Y-m-d H:i:s', time() - 3 * 3600)]);
     }
 
+    /** Pasa un turno extra asignado al pasado (la hoja de horas solo se rellena con el turno terminado). Devuelve la fecha que tenía. */
+    protected function darPorHecho(string $origen, int $id): string
+    {
+        if ($origen === 'local') {
+            $fecha = DB::table('app_vacantes')->where('id', $id)->value('fecha');
+            DB::table('app_vacantes')->where('id', $id)->update(['fecha' => $this->dia(-3)]);
+        } else {
+            $fecha = DB::table('turnos_municipales')->where('id', $id)->value('fecha_inicio');
+            DB::table('turnos_municipales')->where('id', $id)->update(['fecha_inicio' => $this->dia(-3), 'fecha_fin' => $this->dia(-3)]);
+        }
+
+        return substr((string) $fecha, 0, 10);
+    }
+
     /** Mes Y-m de la fecha a $dias de hoy. */
     protected function mes(int $dias): string
     {

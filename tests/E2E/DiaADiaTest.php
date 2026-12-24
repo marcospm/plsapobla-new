@@ -554,7 +554,9 @@ class DiaADiaTest extends E2ETestCase
         $this->rechazado(self::AGENTE_G2, "/hojas-horas-extra/local/{$v->id}", ['accion' => 'enviar', 'd' => ['motivoTareas' => 'x']]);
         $this->puedeVer(self::AGENTE_DE_JEFE_EQUIPO, '/hojas-horas-extra')->assertSee(Fechas::corta($f));
 
-        // Borrador, envío, revisión y procesado.
+        // Antes de que acabe el turno no se puede rellenar; después sí: borrador, envío, revisión y procesado.
+        $this->assertStringContainsString('cuando acabe el turno', $this->rechazado(self::AGENTE_DE_JEFE_EQUIPO, "/hojas-horas-extra/local/{$v->id}", ['accion' => 'enviar', 'd' => ['motivoTareas' => 'x']]));
+        $this->darPorHecho('local', $v->id);
         $this->hoja(self::AGENTE_DE_JEFE_EQUIPO, 'local', $v->id, 'guardar', ['motivoTareas' => 'Vigilancia del mercado']);
         $h = $this->ultimo('app_hojas_horas_extra');
         $this->assertSame('borrador', $h->estado);
@@ -646,6 +648,7 @@ class DiaADiaTest extends E2ETestCase
         $this->ok(self::ADMIN, "/turnos-extra/mun-{$m->id}/asignar", ['inscripcion_id' => $insc]);
         $this->assertSame('asignado', DB::table('turnos_municipales_inscripciones')->where('id', $insc)->value('estado'));
 
+        $this->darPorHecho('municipal', $m->id);
         $this->hoja(self::AGENTE_G2, 'municipal', $m->id, 'enviar', ['motivoTareas' => 'Apoyo en Muro']);
         $h = $this->ultimo('app_hojas_horas_extra');
         $this->assertSame('enviada', $h->estado);

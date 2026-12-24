@@ -119,16 +119,15 @@ class PanelAgenteService
     }
 
     /**
-     * Turnos extra ya hechos (hasta hoy) sin la hoja de horas extra enviada.
+     * Turnos extra ya terminados sin la hoja de horas extra enviada.
      *
      * @return list<array{num: int, texto: string, detalle: ?string, url: string, destacado: bool}>
      */
     private function hojasPorRellenar(Policia $u): array
     {
         $hojas = app(HojaHorasExtraService::class);
-        $hoy = Fechas::hoy();
         $faltan = $hojas->asignaciones((int) $u->id)
-            ->filter(fn (array $a) => $a['fecha'] <= $hoy)
+            ->filter(fn (array $a) => HojaHorasExtraService::terminado($a))
             ->reject(fn (array $a) => in_array($hojas->hojaDe($a['origen'], $a['referencia_id'], (int) $u->id)?->estado, ['enviada', 'procesada'], true));
         if ($faltan->isEmpty()) {
             return [];

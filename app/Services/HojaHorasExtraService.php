@@ -8,6 +8,8 @@ use App\Support\Bloqueo;
 use App\Support\ComoUsuario;
 use App\Support\CuadranteMensual;
 use App\Support\ErrorNegocio;
+use App\Support\Fechas;
+use App\Support\Jornada;
 use App\Support\Prioridad;
 use App\Support\Reglas;
 use DateTimeImmutable;
@@ -114,6 +116,30 @@ class HojaHorasExtraService
         return null;
     }
 
+    /** Cuándo acaba el turno (la noche, al día siguiente). Si no tiene horas, al terminar su último día. */
+    public static function fin(array $a): DateTimeImmutable
+    {
+        if ($a['fecha_fin'] > $a['fecha'] && preg_match('/^\d{2}:\d{2}$/', (string) $a['hora_fin'])) {
+            return new DateTimeImmutable("{$a['fecha_fin']} {$a['hora_fin']}", Fechas::tz());
+        }
+        try {
+            return Jornada::intervalo($a['fecha'], (string) $a['turno'])[1];
+        } catch (ErrorNegocio) {
+            return (new DateTimeImmutable($a['fecha_fin'], Fechas::tz()))->modify('+1 day');
+        }
+    }
+
+    /** La hoja solo se rellena con el turno ya terminado: antes todavía puede cambiar. */
+    public static function terminado(array $a): bool
+    {
+        return self::fin($a) <= now();
+    }
+
+    public static function motivoTodaviaNo(array $a): string
+    {
+        return 'Podrás rellenar la hoja cuando acabe el turno: el '.self::fin($a)->format('d/m/Y \a \l\a\s H:i').'.';
+    }
+
     public function hojaDe(string $origen, int $ref, int $pid): ?object
     {
         return DB::table(self::TABLA)->where('origen', $origen)->where('referencia_id', $ref)->where('policia_id', $pid)->first();
@@ -181,6 +207,9 @@ class HojaHorasExtraService
     public function guardar(Policia $u, string $origen, int $ref, array $raw, bool $enviar): object
     {
         $a = $this->asignacion($origen, $ref, (int) $u->id) ?? throw new ErrorNegocio('Solo el agente asignado puede rellenar esta hoja (o la asignación ya no existe).');
+        if (! self::terminado($a)) {
+            throw new ErrorNegocio(self::motivoTodaviaNo($a));
+        }
         $datos = self::normalizar($raw);
 
         $id = ComoUsuario::run($u, function () use ($u, $a, $datos, $enviar) {

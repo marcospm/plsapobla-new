@@ -151,7 +151,7 @@
     <p class="guia-caja-titulo">¿Y después?</p>
     <ul class="mb-0">
         <li>Recibirás un <strong>aviso</strong> con los turnos que te han asignado. Saldrán en <strong>Tus próximos turnos extra</strong> y en tu cuadrante.</li>
-        <li>Una vez hecho el turno, tienes que entregar la hoja en <strong>Mis hojas de horas extra</strong>.</li>
+        <li>Cuando acabe el turno, rellena y envía la hoja en <strong>Mis hojas de horas extra</strong>. Antes de que acabe no se puede, por si hay cambios.</li>
     </ul>
 </div>
 

@@ -230,7 +230,7 @@
 </x-guia-paso>
 
 <x-guia-paso numero="16" titulo="Repasar las hojas de horas">
-    <p>Una vez hecho el turno, el agente rellena y envía su hoja. En <strong>Hojas de horas por revisar</strong> las puedes ver, imprimir o descargar en PDF. Cuando la hayas tramitado, toca <strong>Procesada</strong>.</p>
+    <p>Cuando acaba el turno, el agente rellena y envía su hoja (antes la app no le deja, por si hay cambios). En <strong>Hojas de horas por revisar</strong> las puedes ver, imprimir o descargar en PDF. Cuando la hayas tramitado, toca <strong>Procesada</strong>.</p>
     <p>En <strong>Prioridad horas extra</strong> ves el orden de todos los agentes con las horas que llevan este año. En <strong>Cuadrar con las ausencias</strong> está el recuento de policías que faltan y por qué.</p>
 </x-guia-paso>
 
