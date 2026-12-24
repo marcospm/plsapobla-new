@@ -76,6 +76,14 @@ class AnioSinCupoTest extends E2ETestCase
 
         $this->puedeVer(self::AGENTE, '/ap')->assertSee("e {$sin}: <strong>4</strong> (hasta el", false);
         $this->assertStringContainsString("{$sin} (te quedan 4)", (string) $this->como(self::AGENTE)->getJson("/ap/turnos?fecha={$f}")->json('anios.0.texto'));
+        // En el formulario se ven los dos años, aunque el nuevo todavía no se pueda gastar.
+        $saldos = fn (int $quien, string $url) => array_column((array) $this->como($quien)->getJson($url)->json('saldos'), null, 'anio');
+        $ve = $saldos(self::AGENTE, "/ap/turnos?fecha={$f}");
+        $this->assertStringContainsString('te quedan 4 de 4, hasta el', $ve[$sin]['texto']);
+        $this->assertStringContainsString("te quedan 0 de 0. Se gastan cuando se acaben los de {$sin}.", $ve[$this->anio]['texto']);
+        $this->assertSame([true, false], [$ve[$sin]['toca'], $ve[$this->anio]['toca']]);
+        $this->assertStringContainsString('le quedan 4 de 4', $saldos(self::RESPONSABLE, "/ap/turnos?fecha={$f}&policia_id=".self::AGENTE)[$sin]['texto']);
+        $this->puedeVer(self::AGENTE, '/ap/nueva')->assertSee('Días de AP por año')->assertSee('te quedan 4 de 4')->assertSee("Se gastan cuando se acaben los de {$sin}.");
         $this->ok(self::AGENTE, '/ap', ['anio' => $this->anio] + $ap);
         $s = $this->ultimo('app_solicitudes_ap');
         $this->assertSame([$sin, 'pendiente_aprobacion', 3], [(int) $s->anio, $s->estado, $this->quedan()]);
@@ -144,6 +152,9 @@ class AnioSinCupoTest extends E2ETestCase
         $this->assertSame([$this->anio], array_column((array) $this->como(self::AGENTE)->getJson("/vacaciones/turnos?fecha={$f}")->json('anios'), 'anio'));
         $this->assertSame([$sin, $this->anio], array_column((array) $this->como(self::RESPONSABLE)->getJson("/vacaciones/turnos?fecha={$f}&policia_id=".self::AGENTE)->json('anios'), 'anio'));
         $this->puedeVer(self::AGENTE, '/vacaciones/nueva')->assertDontSee("<option value=\"{$sin}\"", false);
+
+        $this->puedeVer(self::AGENTE, '/vacaciones/nueva')->assertSee('Días de vacaciones por año')->assertSee('la app no lleva los de ese año');
+        $this->puedeVer(self::RESPONSABLE, '/vacaciones/nueva')->assertSee('La app no sabe cuántos quedan de ese año');
 
         // Las pide del año nuevo y el responsable las pasa al anterior antes de aprobarlas.
         $cuota = fn (int $n) => DB::table('app_cuotas')->where('policia_id', self::AGENTE)->where('anio', $this->anio)->update(['dias_vacaciones' => $n]);

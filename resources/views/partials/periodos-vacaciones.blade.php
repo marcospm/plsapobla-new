@@ -93,6 +93,7 @@
                 var p = d.periodo || { ok: false, mensaje: '', lineas: [], servicios: 0 };
                 f.dataset.ok = p.ok ? '1' : '0';
                 ponerAnios(f.querySelector('[data-anio]'), r[0], d.anios);
+                if (window.ponerSaldos) ponerSaldos(d.saldos);
                 f.dataset.servicios = p.servicios || 0;
                 var html = '<strong>' + esc(p.mensaje) + '</strong>';
                 if (p.lineas && p.lineas.length) html += ' <details class="periodo-detalle"><summary>Ver días</summary>' + p.lineas.map(esc).join('<br>') + '</details>';

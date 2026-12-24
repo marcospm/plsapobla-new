@@ -147,8 +147,8 @@ class CapturasGuiasTest extends E2ETestCase
         $ini = $this->diaTrabajo($a, $this->dia(60))[0];
         $this->volcar('vacaciones', '/vacaciones');
         $this->foto('v02-lista', 'a[href$="/vacaciones/nueva"]', $main);
-        $this->volcar('vacaciones-nueva', '/vacaciones/nueva');
-        $this->foto('v03-formulario', 'button[type="submit"]', $main);
+        $this->volcar('vacaciones-nueva', '/vacaciones/nueva?fecha='.$ini);
+        $this->foto('v03-formulario', 'button[type="submit"]', $main, antes: 'document.querySelector("[data-periodos-total]").textContent="";', alto: 2000);
         $this->ok($a, '/vacaciones', ['fecha_inicio' => $ini, 'fecha_fin' => date('Y-m-d', strtotime("{$ini} +6 days"))]);
         $v = $this->ultimo('app_solicitudes_vacaciones');
         $this->volcar('vacaciones-ver', "/vacaciones/{$v->id}");
@@ -187,7 +187,7 @@ class CapturasGuiasTest extends E2ETestCase
         $this->volcar('ap', '/ap');
         $this->foto('a02-lista', 'a[href$="/ap/nueva"]', $main);
         $this->volcar('ap-nueva', '/ap/nueva?fecha='.$this->diaTrabajo($a, $this->dia(12))[0]);
-        $this->foto('a03-formulario', '.dias-con-turno, #f-anio, button[type="submit"]', $main);
+        $this->foto('a03-formulario', '.dias-con-turno, #saldo-anios, button[type="submit"]', $main, alto: 2500);
         // Un día que no sea festivo, para que el botón de aprobar quepa en la captura.
         for ($i = 0; ! isset($fap) || app(Reglas::class)->etiquetaDiaEspecial($fap); $i++) {
             [$fap, $tap] = $this->diaTrabajo($a, $this->dia(12), $i);

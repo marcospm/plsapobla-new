@@ -150,6 +150,7 @@ abstract class AusenciaController extends Controller
             'turnos' => array_map(fn ($t) => ['value' => $t, 'label' => CuadranteMensual::labelTurno($t)], $ausencias->turnosTrabajo($uid, $fecha)),
             'conflictos' => self::conflictosPara($request, $uid, $ausencias->conflictos($this->cfg()['clave'], $uid, $fecha, $hasta, $this->excluirAlEditar($request))),
             'anios' => $this->aniosPara($request, $uid, $fecha),
+            'saldos' => $this->saldosPara($request, $uid, $fecha),
         ]);
     }
 
@@ -167,6 +168,18 @@ abstract class AusenciaController extends Controller
         $opciones = $this->servicio()->opcionesPara($request->user(), $agente, $fecha, (int) $request->query('excluir') ?: null);
 
         return array_map(fn (int $y, string $texto) => ['anio' => $y, 'texto' => $texto], array_keys($opciones), $opciones);
+    }
+
+    /**
+     * Lo que le queda al agente de cada año (AP y vacaciones), solo informativo.
+     *
+     * @return list<array{anio: int, texto: string, toca: bool}>
+     */
+    protected function saldosPara(Request $request, int $uid, string $fecha): array
+    {
+        $agente = isset($this->cfg()['anio']) ? Policia::find($uid) : null;
+
+        return $agente ? $this->servicio()->saldos($request->user(), $agente, $fecha, (int) $request->query('excluir') ?: null) : [];
     }
 
     /** Tus días gastados y los que te quedan de cada año (AP y vacaciones). Los de todos están en Gestión de policías. */

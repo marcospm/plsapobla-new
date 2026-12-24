@@ -69,6 +69,49 @@ trait GastaDiasDeUnAnio
             array_flip($this->aniosElegibles($quien, $p, $fecha, $excluirId)));
     }
 
+    /**
+     * Lo que queda de cada año, para verlo mientras se pide aunque ese año no se pueda elegir: el pasado, el actual, el
+     * de la fecha y, desde octubre, el siguiente. «toca»: el año del que se gasta, si lo decide la app (AP) y hay fecha.
+     *
+     * @return list<array{anio: int, texto: string, toca: bool}>
+     */
+    public function saldos(Policia $quien, Policia $p, ?string $fecha = null, ?int $excluirId = null): array
+    {
+        $y = (int) substr(Fechas::hoy(), 0, 4);
+        $base = $fecha ? (int) substr($fecha, 0, 4) : $y;
+        $anios = [$base - 1, $base, ...((int) substr(Fechas::hoy(), 5, 2) >= 10 ? [$y + 1] : [])];
+        $anios = array_filter(array_unique($anios), fn (int $a) => $a >= AnioCupo::arrastrado());
+        sort($anios);
+        $propio = (int) $p->id === (int) $quien->id;
+        $elegibles = $fecha ? $this->aniosElegibles($quien, $p, $fecha, $excluirId) : [];
+        $conDias = [];
+        $out = [];
+        foreach ($anios as $anio) {
+            if (! $this->llevaCupo($anio)) {
+                $texto = $quien->gestionaCuadrante()
+                    ? ($propio ? 'llevas ' : 'lleva ').AnioCupo::gastados($this->diasUsados((int) $p->id, $anio, $excluirId)).'. La app no sabe cuántos quedan de ese año.'
+                    : 'la app no lleva los de ese año. Si te quedan, habla con el administrador o un responsable del cuadrante.';
+                $out[] = ['anio' => $anio, 'texto' => $texto, 'toca' => false];
+
+                continue;
+            }
+            $quedan = $this->diasRestantes($p, $anio, $excluirId);
+            $cerrado = $this->plazoCerrado($p, $anio);
+            $limite = $this->limiteDe($p, $anio);
+            $texto = AnioCupo::quedan($quedan, $propio).' de '.$this->totalDias($p, $anio)
+                .($cerrado ? ', pero su plazo ya acabó' : ($limite && $quedan ? ', hasta el '.Fechas::corta($limite) : '')).'.';
+            if (in_array($anio - 1, $conDias, true)) {
+                $texto .= ' Se gastan cuando se acaben los de '.($anio - 1).'.';
+            }
+            if (self::KIND === 'ap' && $quedan > 0 && ! $cerrado) {
+                $conDias[] = $anio;
+            }
+            $out[] = ['anio' => $anio, 'texto' => $texto, 'toca' => self::KIND === 'ap' && in_array($anio, $elegibles, true)];
+        }
+
+        return $out;
+    }
+
     /** Año que ya tiene la solicitud que se edita, si también vale para $fecha. */
     private function anioQueConserva(?int $id, string $fecha): ?int
     {

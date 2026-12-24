@@ -44,6 +44,7 @@
     <p>En <strong>Tus próximos días con turno</strong>, toca el día que quieres (o escribe la fecha).</p>
     <p>Comprueba el <strong>Turno</strong> (se rellena solo) y escribe el <strong>Motivo</strong>.</p>
     <p>En <strong>Año de los AP</strong> ves de qué año es el día de AP que gastas. No lo eliges tú: la app gasta primero los que te quedan del año anterior y, cuando se acaban, los del año del día elegido.</p>
+    <p>En el cuadro <strong>Días de AP por año</strong> ves cuántos te quedan de cada año. Es solo para que lo sepas: al elegir el día, la app marca de qué año se gasta.</p>
     <p>Toca <strong>Enviar</strong>.</p>
 </x-guia-paso>
 

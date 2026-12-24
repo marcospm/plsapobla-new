@@ -128,6 +128,7 @@ class VacacionesController extends AusenciaController
             'conflictos' => self::conflictosPara($request, $pid, $ausencias->conflictos('vacaciones', $pid, $ini, $fin, $this->excluirAlEditar($request))),
             'periodo' => $periodo,
             'anios' => $anios,
+            'saldos' => $this->saldosPara($request, $pid, $ini),
         ]);
     }
 

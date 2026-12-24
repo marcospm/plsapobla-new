@@ -350,6 +350,10 @@
     .esp-anadir { max-width: none; }
     .esp-editar { margin-left: 0; }
 }
+/* AP y vacaciones: lo que queda de cada año (informativo) */
+.saldo-anios { margin-bottom: 1rem; padding: .75rem 1rem; border: 1px solid #e5e7eb; border-radius: 8px; background: #f8fafc; }
+.saldo-anios ul { margin: .35rem 0 0; padding: 0; list-style: none; }
+.saldo-anios li { padding: .2rem 0; }
 /* Vacaciones: varios días o tramos en un mismo envío */
 .periodos { margin-bottom: 1rem; }
 .periodos-lista { display: flex; flex-direction: column; gap: .6rem; }

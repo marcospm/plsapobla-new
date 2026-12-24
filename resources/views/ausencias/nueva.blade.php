@@ -50,6 +50,9 @@
                     @endif
                 </div>
             @endif
+            @if (isset($cfg['anio']))
+                @include('partials.saldo-anios', ['s' => $s])
+            @endif
             @if (! empty($cfg['permiso']))
                 <div class="form-group">
                     <label class="form-label" for="f-tipo">Tipo de permiso</label>
@@ -221,6 +224,7 @@
                 if (mia !== turnoPeticion) return; // llegó tarde: ya hay otra fecha elegida
 
                 ponerAnios(anio, ini.value, i.anios);
+                ponerSaldos(i.saldos);
                 pintarConflictos(i.conflictos);
                 // Un periodo sin ningún día con turno no se puede pedir.
                 enviar.disabled = !!(i.periodo && !i.periodo.ok);
@@ -247,6 +251,7 @@
         pedir(fecha.value, null, function (info) {
             dia.textContent = info.dia;
             ponerAnios(anio, fecha.value, info.anios);
+            if (window.ponerSaldos) ponerSaldos(info.saldos);
             var previo = sel.getAttribute('data-old');
             sel.innerHTML = info.turnos.length
                 ? info.turnos.map(function (t) { return '<option value="' + esc(t.value) + '"' + (t.value === previo ? ' selected' : '') + '>' + esc(t.label) + ' · ' + esc(info.dia) + '</option>'; }).join('')

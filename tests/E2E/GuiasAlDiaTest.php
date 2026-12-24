@@ -38,12 +38,12 @@ class GuiasAlDiaTest extends E2ETestCase
         'ap' => [
             '/inicio' => ['Permisos y cambios', 'AP'],
             '/ap' => ['Pedir AP', 'Días por año'],
-            '/ap/nueva' => ['Tus próximos días con turno', 'Turno', 'Año de los AP', 'Motivo', 'Enviar'],
+            '/ap/nueva' => ['Días de AP por año', 'Tus próximos días con turno', 'Turno', 'Año de los AP', 'Motivo', 'Enviar'],
         ],
         'vacaciones' => [
             '/inicio' => ['Permisos y cambios', 'Vacaciones'],
             '/vacaciones' => ['Cuota anual', 'Días por año', 'Pedir vacaciones'],
-            '/vacaciones/nueva' => ['Solicitar vacaciones', 'Desde', 'Hasta (vacío: un solo día)', 'Año de las vacaciones', '+ Añadir otro día o tramo', 'Enviar'],
+            '/vacaciones/nueva' => ['Días de vacaciones por año', 'Solicitar vacaciones', 'Desde', 'Hasta (vacío: un solo día)', 'Año de las vacaciones', '+ Añadir otro día o tramo', 'Enviar'],
         ],
         'bajas' => [
             '/inicio' => ['Permisos y cambios', 'Bajas'],

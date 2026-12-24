@@ -128,4 +128,16 @@ class AnioApTest extends E2ETestCase
         $this->ok(1, "/ap/{$pendiente}/aprobar");
         $this->assertSame([$y, $y], DB::table('app_solicitudes_ap')->whereIn('id', [$pendiente, $aprobado])->pluck('anio')->map(fn ($a) => (int) $a)->all());
     }
+
+    public function test_07_el_cuadro_de_dias_por_ano_solo_mira_el_ano_anterior_al_de_la_fecha(): void
+    {
+        [$f] = $this->diaTrabajo(3, $this->dia(20));
+        $y = (int) substr($f, 0, 4);
+        $saldos = array_column((array) $this->como(3)->getJson("/ap/turnos?fecha={$f}")->json('saldos'), null, 'anio');
+        $this->assertArrayNotHasKey($y - 2, $saldos);
+        $this->assertSame([true, false], [$saldos[$y - 1]['toca'], $saldos[$y]['toca']]);
+        $this->assertStringContainsString('Se gastan cuando se acaben los de '.($y - 1).'.', $saldos[$y]['texto']);
+        $this->puedeVer(3, "/ap/nueva?fecha={$f}")->assertSee('Se gasta de este año')->assertDontSee('se acaben los de '.($y - 2));
+        $this->assertSame([], (array) $this->como(3)->getJson("/compensacion/turnos?fecha={$f}")->json('saldos'), 'Solo AP y vacaciones');
+    }
 }

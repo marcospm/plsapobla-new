@@ -44,6 +44,7 @@
 <x-guia-paso numero="3" titulo="Pon las fechas y toca «Enviar»" img="v03-formulario.png" movil alt="Formulario Solicitar vacaciones con Desde y Hasta">
     <p>En <strong>Desde</strong> pon el primer día. En <strong>Hasta</strong>, el último. Si lo dejas vacío, pides <strong>un solo día</strong>.</p>
     <p>En <strong>Año de las vacaciones</strong> ves de qué año son los días que gastas: el de la fecha. Si te quedan días del año anterior y ese año no te sale, habla con el administrador o un responsable del cuadrante: ellos los pueden registrar.</p>
+    <p>En el cuadro <strong>Días de vacaciones por año</strong> ves cuántos te quedan de cada año.</p>
     <p>Si quieres más tramos durante el año, toca <strong>+ Añadir otro día o tramo</strong>: se envían todos juntos. Con la <strong>×</strong> quitas un tramo.</p>
     <p>Debajo de cada tramo, la app te dice cuántos servicios incluye y si hay algún problema. Un tramo sin ningún día de servicio no se puede enviar.</p>
     <p>Toca <strong>Enviar</strong>.</p>
