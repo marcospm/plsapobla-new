@@ -129,7 +129,7 @@ class ConfiguracionController extends Controller
         $r = $state->rules();
         $todos = Policia::query()->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))->where(fn ($q) => $q->whereNull('activo')->orWhere('activo', true))->get()
             ->sortBy(fn ($p) => str_pad((string) $p->numero_interno, 10, '0', STR_PAD_LEFT))->values();
-        $agentes = $todos->reject(fn ($p) => strtolower((string) $p->username) === 'admin')->values();
+        $agentes = $todos->reject(fn ($p) => $p->esCuentaAdmin())->values();
         $grupos = [];
         foreach (AppState::MODULOS as $id => [$label, $grupo, $solo]) {
             if ($id !== 'configuraciones' && ! in_array($id, AppState::OCULTOS, true)) {

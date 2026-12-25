@@ -17,9 +17,11 @@ class PrioridadController extends Controller
     private static function anio(Request $r): int
     {
         $actual = (int) substr(Fechas::hoy(), 0, 4);
-        $a = (int) $r->query('anio', $actual);
+        // Antes del primer año con cuadrante en la app no hay nada que contar: se abre en ese.
+        $defecto = min($actual + 1, max($actual, (int) config('app.primer_anio_con_cupo')));
+        $a = (int) $r->query('anio', $defecto);
 
-        return $a >= $actual - 5 && $a <= $actual + 1 ? $a : $actual;
+        return $a >= $actual - 5 && $a <= $actual + 1 ? $a : $defecto;
     }
 
     public function index(Request $request)
@@ -30,7 +32,7 @@ class PrioridadController extends Controller
         $stats = Prioridad::stats($anio);
         // Ranking completo (el número de prioridad no cambia al filtrar). Subinspector y la cuenta «admin» no entran en la rueda.
         $ranking = Policia::query()->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))->where(fn ($q) => $q->whereNull('activo')->orWhere('activo', true))
-            ->whereRaw("lower(coalesce(username,'')) <> 'admin'")->where(fn ($q) => $q->whereNull('categoria')->orWhere('categoria', '!=', 'Subinspector'))->get()
+            ->where(fn ($q) => $q->whereNull('categoria')->orWhere('categoria', '!=', 'Subinspector'))->get()->reject(fn (Policia $p) => $p->esCuentaAdmin())
             ->sort(fn ($a, $b) => Prioridad::comparar($a, $b, $stats))->values();
 
         $filas = $ranking->map(fn ($p, $i) => ['p' => $p, 's' => $stats[(int) $p->id] ?? Prioridad::vacio(), 'prioridad' => $i + 1]);
@@ -52,7 +54,7 @@ class PrioridadController extends Controller
         return view('prioridad.index', [
             'anio' => $anio, 'cat' => $cat, 'texto' => $texto, 'filas' => $filas->values(), 'conteo' => $conteo,
             'actual' => (int) substr(Fechas::hoy(), 0, 4), 'total' => $ranking->count(), 'todosCero' => $ranking->isNotEmpty() && $ranking->every(fn ($p) => ($stats[(int) $p->id]['total'] ?? 0) == 0),
-            'fueraRueda' => strtolower((string) $u->username) === 'admin' ? 'cuenta admin' : ($u->categoria === 'Subinspector' ? 'categoría subinspector' : null),
+            'fueraRueda' => $u->esCuentaAdmin() ? 'cuenta admin' : ($u->categoria === 'Subinspector' ? 'categoría subinspector' : null),
             'pos' => $pos === false ? null : $pos + 1, 'mias' => $stats[(int) $u->id] ?? Prioridad::vacio(),
         ]);
     }

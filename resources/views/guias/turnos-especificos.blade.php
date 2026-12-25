@@ -39,7 +39,7 @@
 
 <x-guia-paso numero="4" titulo="Queda «Pendiente de aprobación»" img="x04-pendiente.png" movil alt="Horas de especialidad pendientes de aprobación">
     <p>El administrador y los responsables del cuadrante reciben un aviso y uno de ellos las aprueba o las rechaza. Mientras están pendientes, las puedes corregir con <strong>Editar</strong> o retirar con <strong>Retirar solicitud</strong> (sin motivo).</p>
-    <p>Las horas aprobadas cuentan en la <strong>Prioridad horas extra</strong> (si quien las aprueba no indica lo contrario) y salen en los <strong>Reportes</strong>.</p>
+    <p>Las horas aprobadas cuentan en el <strong>Cómputo actual horas extra</strong> (si quien las aprueba no indica lo contrario) y salen en los <strong>Reportes</strong>.</p>
 </x-guia-paso>
 
 <h2 class="guia-part">Cuando te las aprueben: la hoja de horas extra</h2>

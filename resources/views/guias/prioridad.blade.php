@@ -12,12 +12,12 @@
     </ul>
 </div>
 
-<x-guia-paso numero="1" titulo="Toca «Prioridad horas extra»" img="r01-inicio.png" alt="Inicio con el botón Prioridad horas extra">
-    <p>En la pantalla de <strong>Inicio</strong>, en <strong>Refuerzos y horas</strong>, toca <strong>Prioridad horas extra</strong>.</p>
+<x-guia-paso numero="1" titulo="Toca «Cómputo actual horas extra»" img="r01-inicio.png" alt="Inicio con el botón Cómputo actual horas extra">
+    <p>En la pantalla de <strong>Inicio</strong>, en <strong>Refuerzos y horas</strong>, toca <strong>Cómputo actual horas extra</strong>.</p>
 </x-guia-paso>
 
 <x-guia-paso numero="2" titulo="Mira «Tu posición»" img="r02-posicion.png" movil alt="Cuadro Tu posición con las horas de cada tipo">
-    <p>El cuadro <strong>Tu posición</strong> te dice tu lugar (por ejemplo, <strong>#3 de 25</strong>) y las horas que llevas este año de cada tipo.</p>
+    <p>El cuadro <strong>Tu posición</strong> te dice tu lugar (por ejemplo, <strong>#3 de 25</strong>) y las horas que llevas en el año de cada tipo.</p>
     <p>Debajo está la lista de toda la plantilla. Puedes buscar por número o nombre y elegir otro año.</p>
     <p>Toca el número de un agente para ver el detalle de sus coberturas del año.</p>
 </x-guia-paso>

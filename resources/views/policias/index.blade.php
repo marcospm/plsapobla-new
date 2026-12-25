@@ -132,7 +132,7 @@
                                 @endif
                                 @if ($edita)
                                 <a href="{{ route('policias.edit', $p->id) }}" class="btn btn-sm btn-secondary">Editar</a>
-                                @if ($activo && (int) $p->id !== $yo && strtolower((string) $p->username) !== 'admin')
+                                @if ($activo && (int) $p->id !== $yo && ! $p->esCuentaAdmin())
                                     <button class="btn btn-sm btn-admin" type="submit" form="imp-{{ $p->id }}" data-confirmar="¿Entrar como {{ $p->numero_interno ?: $p->username }}?&#10;&#10;Verás y usarás la aplicación igual que esa persona. Quedará registrado en Auditoría.">Entrar como</button>
                                 @endif
                                 @endif

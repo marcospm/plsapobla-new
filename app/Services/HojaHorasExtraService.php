@@ -96,7 +96,7 @@ class HojaHorasExtraService
         $especiales = $this->state->moduloVisible('turnosEspecificos');
         $extra = $this->state->moduloVisible('turnosExtra');
         // La cuenta «admin» no es un agente: no hace turnos.
-        if (strtolower((string) $u->username) === 'admin' || (! $especiales && ! $extra)) {
+        if ($u->esCuentaAdmin() || (! $especiales && ! $extra)) {
             return collect();
         }
         $faltan = $this->asignaciones((int) $u->id)
@@ -110,7 +110,7 @@ class HojaHorasExtraService
         return $faltan->reject(fn (array $a) => isset($hechas["{$a['origen']}|{$a['referencia_id']}"]))->sortBy('fecha')->values();
     }
 
-    private function asigLocal(object $v): array
+    public static function asigLocal(object $v): array
     {
         preg_match('/^extra@(\d{2}:\d{2})-(\d{2}:\d{2})$/', (string) $v->turno, $m);
 
@@ -118,7 +118,7 @@ class HojaHorasExtraService
             'turno' => $v->turno, 'municipio' => 'Sa Pobla', 'hora_inicio' => $m[1] ?? null, 'hora_fin' => $m[2] ?? null, 'motivo' => (string) $v->motivo];
     }
 
-    private function asigMun(object $t, int $pid): array
+    public static function asigMun(object $t, int $pid): array
     {
         $ok = preg_match('/^\d{2}:\d{2}$/', (string) $t->hora_inicio) && preg_match('/^\d{2}:\d{2}$/', (string) $t->hora_fin);
 

@@ -30,7 +30,7 @@ class CuadranteAdminController extends Controller
         return view('cuadrantes.admin', [
             'grupos' => $this->svc->grupos(), 'resumen' => $this->svc->resumen(), 'fases' => CuadranteAdminService::fases(),
             'desde' => "{$anio}-01-01", 'hasta' => "{$anio}-12-31", 'referencia' => CuadranteAdminService::REFERENCIA,
-            'agentes' => Policia::query()->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))->whereRaw("lower(coalesce(username,'')) <> 'admin'")->get()
+            'agentes' => Policia::query()->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))->sinCuentaAdmin()->get()
                 ->sortBy(fn ($p) => str_pad((string) $p->numero_interno, 10, '0', STR_PAD_LEFT)),
         ]);
     }
@@ -73,7 +73,7 @@ class CuadranteAdminController extends Controller
             'esTutor' => PoliciaTutorService::esTutor($p),
             'tiposPermiso' => TipoPermisoService::nombres(),
             'tutor' => $valida ? DB::table('app_policia_tutor')->where('policia_id', $pid)->where('fecha_inicio', '<=', $f)->where('fecha_fin', '>=', $f)->first() : null,
-            'agentes' => Policia::query()->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))->whereRaw("lower(coalesce(username,'')) <> 'admin'")->get()
+            'agentes' => Policia::query()->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))->sinCuentaAdmin()->get()
                 ->sortBy(fn ($x) => str_pad((string) $x->numero_interno, 10, '0', STR_PAD_LEFT)),
         ]);
     }

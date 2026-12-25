@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * Reportes (reportes.js + renderTurnosExtraReporte, renderProlongacionReporte, renderReporte de específicos).
  * Cada reporte devuelve "partidas" seleccionables; el resumen agrupa por agente con sus líneas y horas.
- * Partida: [id, lugar, detalle, fecha, horario, horas, dias?, agentes => [pid...], extra?]
+ * Partida: [id, lugar, detalle, fecha, horario, horas, dias?, agentes => [pid...], extra?, hecha? (el turno ya ha terminado)]
  */
 class ReporteService
 {
@@ -68,7 +68,8 @@ class ReporteService
             $motivo = TurnoExtraService::motivoVisible($b->motivo) ?: ($b->solicitud_ap_id ? 'AP' : ($b->solicitud_baja_id ? 'Baja' : ($b->solicitud_vacaciones_id ? 'Vacaciones' : '')));
             $plazas = $vs->contains(fn ($v) => self::bool($v->sin_limite_plazas)) ? null : $vs->count();
             $out[] = ['id' => 'L'.$b->id, 'lugar' => 'Sa Pobla', 'detalle' => trim('Local'.($motivo ? ' · '.$motivo : '')), 'fecha' => Fechas::corta($fecha), 'orden' => $fecha,
-                'horario' => CuadranteMensual::labelTurno($turno), 'horas' => Prioridad::horasExtraLocal($turno), 'agentes' => $asig, 'plazas' => $plazas];
+                'horario' => CuadranteMensual::labelTurno($turno), 'horas' => Prioridad::horasExtraLocal($turno), 'agentes' => $asig, 'plazas' => $plazas,
+                'hecha' => HojaHorasExtraService::terminado(HojaHorasExtraService::asigLocal($b))];
         }
         $ts = DB::table('turnos_municipales')->when($desde, fn ($q) => $q->where('fecha_fin', '>=', $desde))->when($hasta, fn ($q) => $q->where('fecha_inicio', '<=', $hasta))->get();
         $insc = DB::table('turnos_municipales_inscripciones')->whereIn('turno_municipal_id', $ts->pluck('id')->all() ?: [0])->where('estado', 'asignado')->get()->groupBy('turno_municipal_id');
@@ -82,7 +83,8 @@ class ReporteService
             $d1 = substr((string) ($t->fecha_fin ?: $t->fecha_inicio), 0, 10);
             $out[] = ['id' => 'M'.$t->id, 'lugar' => $t->municipio ?: '—', 'detalle' => trim('Otro municipio'.($t->detalle ? ' · '.$t->detalle : '')), 'orden' => $d0,
                 'fecha' => Fechas::corta($d0).($d1 !== $d0 ? ' – '.Fechas::corta($d1) : ''), 'horario' => ($t->hora_inicio ?: '—').'–'.($t->hora_fin ?: '—'),
-                'horas' => Prioridad::horasMunicipal($t), 'agentes' => $asig, 'plazas' => $t->plazas];
+                'horas' => Prioridad::horasMunicipal($t), 'agentes' => $asig, 'plazas' => $t->plazas,
+                'hecha' => HojaHorasExtraService::terminado(HojaHorasExtraService::asigMun($t, 0))];
         }
         usort($out, fn ($a, $b) => strcmp($b['orden'], $a['orden']));
 
@@ -129,18 +131,40 @@ class ReporteService
         return $out;
     }
 
-    /** Resumen por agente de las partidas seleccionadas (orden: más horas primero). */
+    /**
+     * Fechas de los botones rápidos del filtro.
+     *
+     * @return array<string, array{0: string, 1: string}> nombre => [desde, hasta]
+     */
+    public static function periodos(string $fecha): array
+    {
+        $hoy = new DateTimeImmutable($fecha);
+        $pasado = $hoy->modify('first day of last month');
+
+        return ['Hoy' => [$hoy->format('Y-m-d'), $hoy->format('Y-m-d')], 'Este mes' => [$hoy->format('Y-m-01'), $hoy->format('Y-m-t')],
+            'Mes pasado' => [$pasado->format('Y-m-01'), $pasado->format('Y-m-t')], 'Este año' => [$hoy->format('Y-01-01'), $hoy->format('Y-12-31')]];
+    }
+
+    /** Resumen por agente de las partidas seleccionadas (orden: más horas primero). En turnos extra, «hechas» son las de turnos ya terminados y «mun», las de otro municipio. */
     public function resumen(array $partidas): array
     {
         $pol = Policia::whereIn('id', collect($partidas)->pluck('agentes')->flatten()->unique()->all() ?: [0])->get()->keyBy('id');
         $map = [];
-        $tot = 0.0;
+        $tot = $hechas = $mun = 0.0;
         $n = 0;
         foreach ($partidas as $it) {
             foreach ($it['agentes'] as $pid) {
-                $map[$pid] ??= ['label' => self::etiqueta($pol[$pid] ?? null, $pid), 'total' => 0, 'horas' => 0.0, 'dias' => 0, 'lineas' => []];
+                $map[$pid] ??= ['pid' => $pid, 'label' => self::etiqueta($pol[$pid] ?? null, $pid), 'total' => 0, 'horas' => 0.0, 'hechas' => 0.0, 'mun' => 0.0, 'dias' => 0, 'lineas' => []];
                 $map[$pid]['total']++;
                 $map[$pid]['horas'] = Prioridad::redondear($map[$pid]['horas'] + $it['horas']);
+                if ($it['hecha'] ?? true) {
+                    $map[$pid]['hechas'] = Prioridad::redondear($map[$pid]['hechas'] + $it['horas']);
+                    $hechas = Prioridad::redondear($hechas + $it['horas']);
+                }
+                if (str_starts_with($it['id'], 'M')) {
+                    $map[$pid]['mun'] = Prioridad::redondear($map[$pid]['mun'] + $it['horas']);
+                    $mun = Prioridad::redondear($mun + $it['horas']);
+                }
                 $map[$pid]['dias'] += $it['dias'] ?? 0;
                 $map[$pid]['lineas'][] = $it;
                 $tot = Prioridad::redondear($tot + $it['horas']);
@@ -150,7 +174,7 @@ class ReporteService
         $ag = array_values($map);
         usort($ag, fn ($a, $b) => [$b['horas'], $b['total'], $a['label']] <=> [$a['horas'], $a['total'], $b['label']]);
 
-        return ['agentes' => $ag, 'totalHoras' => $tot, 'asignaciones' => $n, 'partidas' => count($partidas)];
+        return ['agentes' => $ag, 'totalHoras' => $tot, 'hechas' => $hechas, 'mun' => $mun, 'asignaciones' => $n, 'partidas' => count($partidas)];
     }
 
     /** Balance de servicios: horas por tipo y agente (en el mes, o en el año en curso). */
@@ -159,7 +183,7 @@ class ReporteService
         $anio ??= (int) substr(Fechas::hoy(), 0, 4);
         [$ini, $fin] = $mes ? ["{$mes}-01", date('Y-m-t', strtotime("{$mes}-01"))] : ["{$anio}-01-01", "{$anio}-12-31"];
         $stats = Prioridad::statsEntre($ini, $fin);
-        $pol = Policia::where(fn ($w) => $w->whereNull('eliminado')->orWhere('eliminado', false))->where('activo', true)->whereRaw("lower(coalesce(username,'')) <> 'admin'")->get()->all();
+        $pol = Policia::where(fn ($w) => $w->whereNull('eliminado')->orWhere('eliminado', false))->where('activo', true)->sinCuentaAdmin()->get()->all();
         usort($pol, fn ($a, $b) => Prioridad::comparar($a, $b, $stats));
         $filas = [];
         foreach ($pol as $i => $p) {

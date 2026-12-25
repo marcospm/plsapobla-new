@@ -80,7 +80,7 @@ class CambioController extends Controller
         $agentes = Policia::query()->where('id', '!=', $u->id)
             ->where(fn ($w) => $w->whereNull('eliminado')->orWhere('eliminado', false))
             ->where(fn ($w) => $w->whereNull('activo')->orWhere('activo', true))
-            ->whereRaw("lower(coalesce(username,'')) <> 'admin'")->get()
+            ->sinCuentaAdmin()->get()
             ->sortBy(fn ($p) => str_pad((string) $p->numero_interno, 10, '0', STR_PAD_LEFT))->values();
 
         $fecha = (string) $request->query('fecha', '');
@@ -204,7 +204,7 @@ class CambioController extends Controller
         return Policia::query()
             ->where(fn ($w) => $w->whereNull('eliminado')->orWhere('eliminado', false))
             ->where(fn ($w) => $w->whereNull('activo')->orWhere('activo', true))
-            ->whereRaw("lower(coalesce(username,'')) <> 'admin'")->get()
+            ->sinCuentaAdmin()->get()
             ->sortBy(fn ($p) => str_pad((string) $p->numero_interno, 10, '0', STR_PAD_LEFT))->values();
     }
 

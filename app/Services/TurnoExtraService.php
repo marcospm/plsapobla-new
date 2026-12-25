@@ -304,7 +304,7 @@ class TurnoExtraService
     public function candidatos(array $g, ?array $stats = null, ?Collection $inscritos = null, bool $comprobar = true, ?AgendaAgentes $datos = null): Collection
     {
         $stats ??= Prioridad::stats((int) substr($g['fecha'], 0, 4));
-        $apuntados = ($inscritos ?? $this->inscritos($g))->filter(fn ($i) => (bool) $i->policia->activo && strtolower((string) $i->policia->username) !== 'admin');
+        $apuntados = ($inscritos ?? $this->inscritos($g))->filter(fn ($i) => (bool) $i->policia->activo && ! $i->policia->esCuentaAdmin());
         $datos ??= new AgendaAgentes($apuntados->map(fn ($i) => (int) $i->policia->id)->all(), [$g['fecha']]);
         $lista = $apuntados
             ->map(function ($i) use ($g, $stats, $comprobar, $datos) {
@@ -339,7 +339,7 @@ class TurnoExtraService
         return Policia::query()->whereKey($pid)
             ->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))
             ->where(fn ($q) => $q->whereNull('activo')->orWhere('activo', true))
-            ->whereRaw("lower(coalesce(username,'')) <> 'admin'")->first()
+            ->sinCuentaAdmin()->first()
             ?? throw new ErrorNegocio('Agente no encontrado o inactivo.');
     }
 
@@ -679,7 +679,7 @@ class TurnoExtraService
             $this->avisos->grupo($this->textos->render('extra.lote.grupo', $vars));
             $plantel = Policia::query()->where(fn ($q) => $q->whereNull('activo')->orWhere('activo', true))
                 ->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))
-                ->whereRaw("lower(coalesce(username,'')) <> 'admin'")->get()
+                ->sinCuentaAdmin()->get()
                 ->reject(fn ($p) => (int) $p->id === $excluir);
             $texto = $this->textos->render('extra.lote', $vars);
             $this->avisos->telegramMasivo($plantel->map(fn ($p) => [$p, $texto, null])->all(), 'turnos-extra', true);
@@ -712,7 +712,7 @@ class TurnoExtraService
         $suf = $urgente ? 'Se necesita cobertura lo antes posible. Apúntate si puedes.' : 'Apúntate si puedes cubrirlo.';
         $plantel = Policia::query()->where(fn ($q) => $q->whereNull('activo')->orWhere('activo', true))
             ->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))
-            ->whereRaw("lower(coalesce(username,'')) <> 'admin'")->get()
+            ->sinCuentaAdmin()->get()
             ->reject(fn ($p) => (int) $p->id === $excluir);
         foreach ($plantel as $p) {
             $this->avisos->campana((int) $p->id, $urgente ? 'warning' : 'info', "{$base} Tu turno ese día: ".self::resumenDia((int) $p->id, $fecha).". {$suf}", "/turnos-extra/local-{$vacanteId}", 'turnos-extra');

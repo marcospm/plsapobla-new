@@ -230,7 +230,7 @@ class Avisos
         return Policia::query()
             ->where(fn ($q) => $q->whereNull('activo')->orWhere('activo', true))
             ->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))
-            ->whereRaw("lower(coalesce(username, '')) <> 'admin' and lower(coalesce(nombre, '')) <> 'admin'")
+            ->sinCuentaAdmin()
             ->when($excluir !== null, fn ($q) => $q->whereKeyNot($excluir))
             ->get();
     }

@@ -19,7 +19,7 @@ class InformeFdsController extends Controller
     private function plantel()
     {
         return Policia::where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))->where('activo', true)
-            ->whereRaw("lower(coalesce(username,'')) <> 'admin'")->orderByRaw("lpad(coalesce(numero_interno,''), 10, '0')")->get(['id', 'numero_interno', 'nombre', 'username']);
+            ->sinCuentaAdmin()->orderByRaw("lpad(coalesce(numero_interno,''), 10, '0')")->get(['id', 'numero_interno', 'nombre', 'username']);
     }
 
     public function index(Request $request)

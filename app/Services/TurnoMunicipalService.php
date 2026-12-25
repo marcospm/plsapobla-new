@@ -90,7 +90,7 @@ class TurnoMunicipalService
     /** La cuenta técnica «admin» solo gestiona: ni se apunta ni entra en el orden por horas. */
     private static function esCuentaAdmin(Policia $p): bool
     {
-        return strtolower((string) $p->username) === 'admin';
+        return $p->esCuentaAdmin();
     }
 
     private function assertJornada(object $t, Policia $p, ?AgendaAgentes $datos = null): void
@@ -176,7 +176,7 @@ class TurnoMunicipalService
             ." ({$t->municipio}): ".Fechas::corta($f).($t->fecha_fin !== $t->fecha_inicio ? '–'.Fechas::corta($t->fecha_fin) : '')." ({$plz}).";
         $plantel = Policia::query()->where(fn ($q) => $q->whereNull('activo')->orWhere('activo', true))
             ->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))
-            ->whereRaw("lower(coalesce(username,'')) <> 'admin'")->get()->reject(fn ($p) => (int) $p->id === $excluir);
+            ->sinCuentaAdmin()->get()->reject(fn ($p) => (int) $p->id === $excluir);
         foreach ($plantel as $p) {
             $this->avisos->campana((int) $p->id, $urg ? 'warning' : 'info', "{$base} Tu turno ese día: ".TurnoExtraService::resumenDia((int) $p->id, $f).'. '.($urg ? 'Se necesita cobertura lo antes posible. Apúntate si puedes.' : 'Apúntate si puedes cubrirlo.'), "/turnos-extra/mun-{$t->id}", 'turnos-extra');
         }

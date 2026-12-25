@@ -68,7 +68,7 @@ class GuiasAlDiaTest extends E2ETestCase
             '/hojas-horas-extra' => ['Mis hojas de horas extra'],
         ],
         'prioridad' => [
-            '/inicio' => ['Refuerzos y horas', 'Prioridad horas extra'],
+            '/inicio' => ['Refuerzos y horas', 'Cómputo actual horas extra'],
             '/prioridad' => ['Tu posición', 'Año natural', 'Buscar'],
         ],
         'prolongacion' => [

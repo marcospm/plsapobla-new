@@ -234,7 +234,7 @@ class CambioTurnoService
         $colegas = Policia::query()->where('id', '!=', $solId)
             ->where(fn ($w) => $w->whereNull('eliminado')->orWhere('eliminado', false))
             ->where(fn ($w) => $w->whereNull('activo')->orWhere('activo', true))
-            ->whereRaw("lower(coalesce(username,'')) <> 'admin'")
+            ->sinCuentaAdmin()
             ->get(['id', 'numero_interno', 'username', 'grupo']);
 
         foreach ($colegas as $colega) {
@@ -617,7 +617,7 @@ class CambioTurnoService
         $activo = fn (int $id) => Policia::query()->whereKey($id)
             ->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))
             ->where(fn ($q) => $q->whereNull('activo')->orWhere('activo', true))
-            ->whereRaw("lower(coalesce(username,'')) <> 'admin'")->first();
+            ->sinCuentaAdmin()->first();
         $sol = $activo($solId);
         $dest = $activo($destId);
         if (! $sol || ! $dest) {

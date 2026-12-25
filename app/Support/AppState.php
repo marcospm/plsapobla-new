@@ -27,7 +27,7 @@ class AppState
         'prolongacion' => ['Prolongación', 'Refuerzos y horas', null],
         'turnosEspecificos' => ['Turnos/horas especiales', 'Refuerzos y horas', null],
         'turnosExtra' => ['Turnos extra', 'Refuerzos y horas', null],
-        'prioridadExtra' => ['Prioridad horas extra', 'Refuerzos y horas', null],
+        'prioridadExtra' => ['Cómputo actual horas extra', 'Refuerzos y horas', null],
         'hojasServicio' => ['Hojas de servicio', 'Documentación e informes', null],
         'ordenesServicio' => ['Órdenes de servicio', 'Documentación e informes', null],
         'informeFinDeSemana' => ['Informe semanal', 'Documentación e informes', null],

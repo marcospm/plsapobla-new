@@ -42,7 +42,7 @@ class HojaServicioService
     {
         return DB::table('app_cuadrante_dias as d')->join('app_cuadrantes as c', 'c.id', '=', 'd.cuadrante_id')->join('policias as p', 'p.id', '=', 'c.policia_id')
             ->where('d.fecha', $f)->where('d.tipo', 'trabajo')->where(fn ($q) => $q->whereNull('p.eliminado')->orWhere('p.eliminado', false))
-            ->whereRaw("lower(coalesce(p.username,'')) <> 'admin'")->get(['p.id', 'p.numero_interno', 'p.nombre', 'd.turno'])
+            ->whereRaw(Policia::sqlSinCuentaAdmin('p.'))->get(['p.id', 'p.numero_interno', 'p.nombre', 'd.turno'])
             ->filter(fn ($r) => CuadranteMensual::normalizar($r->turno) === $turno)->unique('id')
             ->sortBy(fn ($p) => str_pad((string) $p->numero_interno, 10, '0', STR_PAD_LEFT))->values();
     }
@@ -167,7 +167,7 @@ class HojaServicioService
                 }
             } elseif ($accion === 'anadir') {
                 $p = Policia::find($pid);
-                if (! $p || $p->eliminado || ! $p->activo || strtolower((string) $p->username) === 'admin') {
+                if (! $p || $p->eliminado || ! $p->activo || $p->esCuentaAdmin()) {
                     throw new ErrorNegocio('Agente no encontrado.');
                 }
                 if ($ag->has($pid)) {
@@ -223,7 +223,7 @@ class HojaServicioService
     {
         $agentes = DB::table('app_cuadrante_dias as d')->join('app_cuadrantes as c', 'c.id', '=', 'd.cuadrante_id')->join('policias as p', 'p.id', '=', 'c.policia_id')
             ->whereBetween('d.fecha', [$desde, $hasta])->where('d.tipo', 'trabajo')->where(fn ($q) => $q->whereNull('p.eliminado')->orWhere('p.eliminado', false))
-            ->whereRaw("lower(coalesce(p.username,'')) <> 'admin'")->get(['d.fecha', 'd.turno', 'p.id', 'p.numero_interno'])
+            ->whereRaw(Policia::sqlSinCuentaAdmin('p.'))->get(['d.fecha', 'd.turno', 'p.id', 'p.numero_interno'])
             ->groupBy(fn ($r) => substr((string) $r->fecha, 0, 10).'|'.CuadranteMensual::normalizar($r->turno))
             ->map(fn ($g) => $g->unique('id')->pluck('numero_interno')->map(fn ($n) => (string) $n)->sortBy(fn ($n) => str_pad($n, 10, '0', STR_PAD_LEFT))->values()->all());
         $previstas = $this->previstasEntre($desde, $hasta)->groupBy(fn ($v) => $v->fecha.'|'.$v->turno);

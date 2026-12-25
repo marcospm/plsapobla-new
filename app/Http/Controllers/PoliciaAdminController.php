@@ -98,7 +98,7 @@ class PoliciaAdminController extends Controller
     private static function datosQueFaltan(Collection $lista): Collection
     {
         return $lista->filter(fn (Policia $p) => $p->activo === null || (bool) $p->activo)
-            ->reject(fn (Policia $p) => strtolower((string) $p->username) === 'admin')
+            ->reject(fn (Policia $p) => $p->esCuentaAdmin())
             ->map(fn (Policia $p) => ['policia' => $p, 'faltan' => array_values(array_filter([
                 trim((string) $p->email) === '' ? 'email' : null,
                 empty($p->fecha_antiguedad) ? 'fecha de antigüedad' : null,
@@ -110,7 +110,7 @@ class PoliciaAdminController extends Controller
     public function grupos()
     {
         $pl = Policia::query()->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))->where(fn ($q) => $q->whereNull('activo')->orWhere('activo', true))
-            ->whereRaw("lower(coalesce(username,'')) <> 'admin'")->get()->sortBy(fn ($p) => str_pad((string) $p->numero_interno, 10, '0', STR_PAD_LEFT));
+            ->sinCuentaAdmin()->get()->sortBy(fn ($p) => str_pad((string) $p->numero_interno, 10, '0', STR_PAD_LEFT));
 
         return view('policias.grupos', ['porGrupo' => $pl->filter(fn ($p) => $p->grupo !== null)->groupBy('grupo')->sortKeys(), 'sinGrupo' => $pl->filter(fn ($p) => $p->grupo === null), 'total' => $pl->count()]);
     }
@@ -139,7 +139,7 @@ class PoliciaAdminController extends Controller
 
         return view('policias.form', [
             'p' => $p, 'apArr' => $p ? $this->svc->apArrastrados($p) : null, 'anio' => $anio, 'cuota' => $p ? DB::table('app_cuotas')->where('policia_id', $p->id)->where('anio', $anio)->first() : null,
-            'responsables' => Policia::query()->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))->whereRaw("lower(coalesce(username,'')) <> 'admin'")
+            'responsables' => Policia::query()->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))->sinCuentaAdmin()
                 ->when($p, fn ($q) => $q->where('id', '!=', $p->id))->get()->sortBy(fn ($x) => str_pad((string) $x->numero_interno, 10, '0', STR_PAD_LEFT)),
             'general' => ['ap' => $reglas->ap()['diasApDefecto'], 'bloques' => $reglas->vacaciones()['maxBloquesAnualesDefecto'] ?? null, 'diasBloque' => $reglas->vacaciones()['diasPorBloque'] ?? null],
             'tutor' => $p ? DB::table('app_policia_tutor')->where('policia_id', $p->id)->orderBy('fecha_inicio')->get() : collect(),
@@ -289,7 +289,7 @@ class PoliciaAdminController extends Controller
     /** Cuenta técnica «admin» (esCuentaAdminSistema de la app original): no es un agente del plantel. */
     private static function esCuentaSistema(Policia $p): bool
     {
-        return strtolower(trim((string) $p->username)) === 'admin' || strtolower(trim((string) $p->nombre)) === 'admin';
+        return $p->esCuentaAdmin();
     }
 
     public function tutorCrear(Request $request, int $id, PoliciaTutorService $tutor)

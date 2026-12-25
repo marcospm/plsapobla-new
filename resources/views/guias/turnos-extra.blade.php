@@ -155,8 +155,8 @@
     <p class="mb-0">Por eso, si quieres hacer horas extra un mes, te conviene apuntarte a todos los turnos que podrías hacer y <strong>ordenarlos</strong> en el paso 6.</p>
 </div>
 
-<x-guia-paso numero="9" titulo="Consulta tu posición" img="e08-prioridad.png" movil alt="Pantalla Prioridad horas extra con tu posición">
-    <p>En <strong>Inicio → Prioridad horas extra</strong> verás tu <strong>posición</strong> y las horas que llevas este año.</p>
+<x-guia-paso numero="9" titulo="Consulta tu posición" img="e08-prioridad.png" movil alt="Pantalla Cómputo actual horas extra con tu posición">
+    <p>En <strong>Inicio → Cómputo actual horas extra</strong> verás tu <strong>posición</strong> y las horas que llevas este año.</p>
     <p>Cada <strong>1 de enero</strong> todos vuelven a empezar de cero.</p>
 </x-guia-paso>
 

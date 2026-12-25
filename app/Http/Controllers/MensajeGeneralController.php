@@ -247,6 +247,6 @@ class MensajeGeneralController extends Controller
     /** Agentes que reciben los mensajes: los activos, sin la cuenta «admin». */
     private static function destinatarios(): Builder
     {
-        return Policia::query()->where(fn ($w) => $w->whereNull('eliminado')->orWhere('eliminado', false))->whereRaw("lower(coalesce(username,'')) <> 'admin'");
+        return Policia::query()->where(fn ($w) => $w->whereNull('eliminado')->orWhere('eliminado', false))->sinCuentaAdmin();
     }
 }

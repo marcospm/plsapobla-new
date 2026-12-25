@@ -78,7 +78,7 @@ class TurnoExtraController extends Controller
      */
     private function bloqueo(array $it, Policia $u): ?string
     {
-        if (strtolower((string) $u->username) === 'admin' || $it['estado'] !== 'abierto' || $it['yoInscrito'] || $it['yoAsignado'] || $it['fechaFin'] < Fechas::hoy() || ! TurnoExtraService::plazoAbierto($it['limite'])) {
+        if ($u->esCuentaAdmin() || $it['estado'] !== 'abierto' || $it['yoInscrito'] || $it['yoAsignado'] || $it['fechaFin'] < Fechas::hoy() || ! TurnoExtraService::plazoAbierto($it['limite'])) {
             return null;
         }
         [$origen, $id] = self::ref($it['ref']);
@@ -168,7 +168,7 @@ class TurnoExtraController extends Controller
             'puedeRepartir' => $puedeRepartir,
             'porRepartir' => $puedeRepartir ? count($gestionAbiertos['terminados']) : 0, 'gestionAbiertos' => $gestionAbiertos,
             'municipiosPorRepartir' => $puedeRepartir ? $gestionAbiertos['municipiosTerminados'] : [], 'plazoTexto' => self::plazoTexto(...),
-            'mis' => strtolower((string) $u->username) === 'admin' ? null : $this->misTurnos($u),
+            'mis' => $u->esCuentaAdmin() ? null : $this->misTurnos($u),
             'misProximos' => $vigentes->where('yoAsignado', true)->values(),
             'abiertosOtros' => $vigentes->filter(fn ($it) => $it['origen'] !== 'local' && $it['estado'] === 'abierto' && ! $it['yoAsignado'] && TurnoExtraService::plazoAbierto($it['limite']))
                 ->map(fn ($it) => $it + ['bloqueo' => $this->bloqueo($it, $u)])->values(),
@@ -673,7 +673,7 @@ class TurnoExtraController extends Controller
         $base = ['ref' => $ref, 'puedeAsignar' => $this->local->puedeAsignar($u), 'puedeApuntarOtros' => TurnoExtraService::puedeApuntarOtros($u), 'puedeEditar' => $origen === 'local' ? $this->local->puedeEliminar($u) : $this->mun->puedeCrear($u),
             // Para «Apuntar a un agente» y «Asignar por urgencia».
             'agentes' => ! $this->local->puedeAsignar($u) && ! TurnoExtraService::puedeApuntarOtros($u) ? collect() : Policia::query()->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))->where(fn ($q) => $q->whereNull('activo')->orWhere('activo', true))
-                ->whereRaw("lower(coalesce(username,'')) <> 'admin'")->get()->sortBy(fn ($p) => str_pad((string) $p->numero_interno, 10, '0', STR_PAD_LEFT))->values()];
+                ->sinCuentaAdmin()->get()->sortBy(fn ($p) => str_pad((string) $p->numero_interno, 10, '0', STR_PAD_LEFT))->values()];
 
         if ($origen === 'local') {
             $g = $this->local->grupo($id) ?? abort(404);

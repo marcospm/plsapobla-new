@@ -259,7 +259,7 @@ class ProlongacionService
             $comp = Policia::query()->where('grupo', $u->grupo)->where('id', '!=', $u->id)
                 ->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))
                 ->where(fn ($q) => $q->whereNull('activo')->orWhere('activo', true))->get()
-                ->reject(fn ($p) => in_array((int) $p->id, $ids, true) || strtolower((string) $p->username) === 'admin');
+                ->reject(fn ($p) => in_array((int) $p->id, $ids, true) || $p->esCuentaAdmin());
             foreach ($comp as $p) {
                 // Su responsable, si es de su grupo, ya tiene el suyo en la campana.
                 if ((int) $p->id !== (int) $responsable?->id) {

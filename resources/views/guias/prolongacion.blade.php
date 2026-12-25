@@ -50,7 +50,7 @@
 <div class="guia-caja guia-info">
     <p class="guia-caja-titulo">Para qué sirve</p>
     <ul class="mb-0">
-        <li>Las prolongaciones aprobadas <strong>solo</strong> cuentan como <strong>horas de cobertura</strong> en la <strong>Prioridad horas extra</strong> si quien la aprueba ha marcado <strong>Cuenta para horas extra</strong>.</li>
+        <li>Las prolongaciones aprobadas <strong>solo</strong> cuentan como <strong>horas de cobertura</strong> en el <strong>Cómputo actual horas extra</strong> si quien la aprueba ha marcado <strong>Cuenta para horas extra</strong>.</li>
         <li>También salen en los <strong>Reportes</strong>.</li>
         <li>El administrador o un responsable del cuadrante también puede ponerte una prolongación directamente. En ese caso recibes un aviso.</li>
         <li>Si eres administrador o responsable del cuadrante, en <strong>Prolongación</strong> tienes el botón <strong>Asignar</strong>: elige el <strong>Agente</strong> y regístrala en su nombre (de cualquier agente). Queda aprobada al guardarla y le llega un aviso.</li>

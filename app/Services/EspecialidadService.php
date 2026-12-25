@@ -120,7 +120,7 @@ class EspecialidadService
         $pendientes = Policia::query()
             ->where(fn ($w) => $w->whereNull('eliminado')->orWhere('eliminado', false))
             ->where('activo', true)
-            ->whereRaw("lower(coalesce(username,'')) <> 'admin'")
+            ->sinCuentaAdmin()
             ->whereNotIn('id', $ya)
             ->pluck('id');
 

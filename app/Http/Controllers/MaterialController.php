@@ -49,7 +49,7 @@ class MaterialController extends Controller
         // El responsable de este material puede registrarla en nombre de otro agente.
         $agentes = $this->svc->esResponsable($t, $request->user())
             ? Policia::query()->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))
-                ->where(fn ($q) => $q->whereNull('activo')->orWhere('activo', true))->whereRaw("lower(coalesce(username,'')) <> 'admin'")
+                ->where(fn ($q) => $q->whereNull('activo')->orWhere('activo', true))->sinCuentaAdmin()
                 ->get()->sortBy(fn ($p) => [is_numeric($p->numero_interno) ? (int) $p->numero_interno : PHP_INT_MAX, (string) $p->nombre])->values()
             : null;
 

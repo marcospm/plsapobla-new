@@ -23,7 +23,7 @@ class PanelAgenteService
     public function avisos(Policia $u): array
     {
         // La cuenta «admin» no es un agente: no se apunta a turnos.
-        if (strtolower((string) $u->username) === 'admin') {
+        if ($u->esCuentaAdmin()) {
             return [];
         }
 

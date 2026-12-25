@@ -437,7 +437,7 @@ class RepartoExtraService
         if ($grupos->isEmpty()) {
             return [];
         }
-        $agentes = $this->te->agentesApuntados($grupos)->reject(fn ($p) => strtolower((string) $p->username) === 'admin');
+        $agentes = $this->te->agentesApuntados($grupos)->reject(fn ($p) => $p->esCuentaAdmin());
         $pids = $agentes->keys()->map(fn ($i) => (int) $i)->all();
         $datos = $pids ? new AgendaAgentes($pids, $grupos->pluck('fecha')->all()) : null;
 
@@ -533,7 +533,7 @@ class RepartoExtraService
     public function plazasPorRepartir(array $g): int
     {
         return $g['sinLimite']
-            ? $this->te->inscritos($g)->filter(fn ($i) => $i->policia->activo && strtolower((string) $i->policia->username) !== 'admin')->count()
+            ? $this->te->inscritos($g)->filter(fn ($i) => $i->policia->activo && ! $i->policia->esCuentaAdmin())->count()
             : $g['pendientes']->count();
     }
 
@@ -546,7 +546,7 @@ class RepartoExtraService
     public function puestos(Policia $u, array $abiertos): array
     {
         $ids = collect($abiertos)->flatMap(fn ($a) => $a['inscritos'])->push((int) $u->id)->unique();
-        $agentes = Policia::query()->whereIn('id', $ids)->where('activo', true)->where('username', '!=', 'admin')->get()->keyBy('id');
+        $agentes = Policia::query()->whereIn('id', $ids)->where('activo', true)->sinCuentaAdmin()->get()->keyBy('id');
         $stats = collect($abiertos)->map(fn ($a) => (int) substr($a['mes'], 0, 4))->unique()->mapWithKeys(fn (int $anio) => [$anio => Prioridad::stats($anio)]);
         $out = [];
         foreach ($abiertos as $a) {
@@ -589,7 +589,7 @@ class RepartoExtraService
         foreach ($repartibles as $g) {
             foreach ($this->te->inscritos($g, $apuntados) as $i) {
                 $p = $i->policia;
-                if (! $p->activo || strtolower((string) $p->username) === 'admin') {
+                if (! $p->activo || $p->esCuentaAdmin()) {
                     continue;
                 }
                 $policias[(int) $p->id] = $p;

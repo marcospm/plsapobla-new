@@ -272,12 +272,12 @@
 
     <details class="te-como mb-4">
         <summary>¿Cómo se reparten los turnos extra?</summary>
-        <p>Cuando termina el plazo se reparten de uno en uno: le toca a quien va primero en el orden de prioridad (menos horas, más antigüedad, número de agente y, por último, quien no está en prácticas), con su turno preferido de los que quedan. Ese turno le suma horas y se vuelve a mirar a quién le toca. Los turnos sin ordenar van al final de tu lista. Si has dicho con cuántos te conformas, dejan de tocarte cuando los tienes. Puedes ver tu puesto en <a href="{{ route('prioridad.index') }}">Prioridad horas extra</a>.</p>
+        <p>Cuando termina el plazo se reparten de uno en uno: le toca a quien va primero en el orden de prioridad (menos horas, más antigüedad, número de agente y, por último, quien no está en prácticas), con su turno preferido de los que quedan. Ese turno le suma horas y se vuelve a mirar a quién le toca. Los turnos sin ordenar van al final de tu lista. Si has dicho con cuántos te conformas, dejan de tocarte cuando los tienes. Puedes ver tu puesto en <a href="{{ route('prioridad.index') }}">Cómputo actual horas extra</a>.</p>
     </details>
 
     <p class="te-enlaces-agente">
         <a href="{{ route('hojas.index') }}" class="btn btn-secondary">Mis hojas de horas extra</a>
-        <a href="{{ route('prioridad.index') }}" class="btn btn-secondary">Prioridad horas extra</a>
+        <a href="{{ route('prioridad.index') }}" class="btn btn-secondary">Cómputo actual horas extra</a>
     </p>
 </div>
 

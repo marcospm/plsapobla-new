@@ -182,7 +182,7 @@ class CuadranteAdminService
     {
         $meta = collect($this->state->meta()['gruposCuadrante'] ?? [])->keyBy(fn ($g) => (int) ($g['id'] ?? 0));
         $agentes = Policia::query()->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))->where(fn ($q) => $q->whereNull('activo')->orWhere('activo', true))
-            ->whereNotNull('grupo')->whereRaw("lower(coalesce(username,'')) <> 'admin'")->get();
+            ->whereNotNull('grupo')->sinCuentaAdmin()->get();
 
         return $agentes->groupBy('grupo')->map(function ($miembros, $gid) use ($meta) {
             $orden = array_flip(array_map('intval', $meta[$gid]['miembros'] ?? []));

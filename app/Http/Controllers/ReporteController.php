@@ -8,6 +8,7 @@ use App\Services\ReporteSolicitudesService;
 use App\Services\TipoPermisoService;
 use App\Support\Csv;
 use App\Support\Fechas;
+use App\Support\Prioridad;
 use Illuminate\Http\Request;
 
 class ReporteController extends Controller
@@ -50,8 +51,12 @@ class ReporteController extends Controller
             }
             $resumen = $this->svc->resumen($elegidas);
         }
+        // Los turnos extra salen resumidos (una línea por agente, con su total del año) si no se pide el detallado.
+        $resumido = $resumen && $tipo === 'turnos-extra' && $request->query('modo') !== 'detallado';
+        $anio = (int) substr($hasta ?: ($desde ?: Fechas::hoy()), 0, 4);
 
-        return view('reportes.ver', ['tipo' => $tipo, 'titulo' => ReporteService::TIPOS[$tipo][0], 'partidas' => $partidas, 'resumen' => $resumen,
+        return view('reportes.ver', ['resumido' => $resumido, 'anio' => $anio, 'delAnio' => $resumido ? Prioridad::stats($anio) : [], 'periodos' => ReporteService::periodos(Fechas::hoy()),
+            'tipo' => $tipo, 'titulo' => ReporteService::TIPOS[$tipo][0], 'partidas' => $partidas, 'resumen' => $resumen,
             'sel' => $sel, 'desde' => $desde, 'hasta' => $hasta, 'nums' => Policia::pluck('numero_interno', 'id')]);
     }
 
@@ -89,7 +94,7 @@ class ReporteController extends Controller
             }
             $resumen = $svc->resumen($elegidas);
         }
-        $agentes = Policia::where(fn ($w) => $w->whereNull('eliminado')->orWhere('eliminado', false))->whereRaw("lower(coalesce(username,'')) <> 'admin'")
+        $agentes = Policia::where(fn ($w) => $w->whereNull('eliminado')->orWhere('eliminado', false))->sinCuentaAdmin()
             ->get(['id', 'numero_interno', 'nombre', 'username'])->sortBy(fn ($p) => [(int) $p->numero_interno, (string) $p->numero_interno])->values();
 
         return view('reportes.solicitudes', ['lineas' => $lineas, 'resumen' => $resumen, 'sel' => $sel, 'tipos' => $tipos, 'agente' => $agente,

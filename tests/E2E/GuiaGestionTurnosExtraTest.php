@@ -81,7 +81,7 @@ class GuiaGestionTurnosExtraTest extends E2ETestCase
         }
         $this->sigueEnLaApp('/turnos-extra', ['Mis turnos extra', 'Gestión', 'Empieza por aquí', 'Desglose', 'Por mes', 'Publicar turnos', 'Seleccionar todos los de', 'Continuar', 'Cambiar datos',
             '3 días', '1 semana', '10 días', 'O escribe los días', 'desde hoy', 'antes del turno', 'Apuntarse hasta', 'Vas a publicar', 'Cambiar los turnos marcados',
-            'Consultar turnos', 'Publicar un turno a mano', 'Hojas de horas por revisar', 'Prioridad horas extra', 'Cuadrar con las ausencias', 'Ver por agente', 'Todos los turnos convocados', 'Plazas']);
+            'Consultar turnos', 'Publicar un turno a mano', 'Hojas de horas por revisar', 'Cómputo actual horas extra', 'Cuadrar con las ausencias', 'Ver por agente', 'Todos los turnos convocados', 'Plazas']);
         $this->sigueEnLaApp('/hojas-horas-extra/enviadas', ['Procesadas']);
 
         // Publicar desde el paso 1, con el turno del 102 (grupo 1) y el del 105 (grupo 2).

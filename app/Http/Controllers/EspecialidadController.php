@@ -16,7 +16,7 @@ class EspecialidadController extends Controller
     public function index()
     {
         $asig = DB::table('app_especialidades_asignacion')->get()->groupBy('especialidad_id');
-        $agentes = Policia::query()->where(fn ($w) => $w->whereNull('eliminado')->orWhere('eliminado', false))->whereRaw("lower(coalesce(username,'')) <> 'admin'")->get()
+        $agentes = Policia::query()->where(fn ($w) => $w->whereNull('eliminado')->orWhere('eliminado', false))->sinCuentaAdmin()->get()
             ->sortBy(fn ($p) => str_pad((string) $p->numero_interno, 10, '0', STR_PAD_LEFT))->values();
 
         return view('especialidades.index', ['lista' => $this->svc->todas(), 'asig' => $asig, 'agentes' => $agentes, 'nums' => $agentes->pluck('numero_interno', 'id')]);

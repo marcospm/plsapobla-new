@@ -15,7 +15,9 @@
     @foreach ($grupos as $tipo => $g)
         <div class="card mb-4"><div class="card-body">
             <h2 class="tarjeta-titulo">{{ $g['titulo'] }} <span class="text-muted">({{ count($g['items']) }})</span></h2>
-            @if (in_array($tipo, ['prolongacion', 'turnos-especificos'], true))
+            @if ($tipo === 'prolongacion')
+                <p class="form-help mt-0">Si la apruebas aquí, no cuenta para las horas extra. Si debe contar, ábrela, marca «Cuenta para horas extra» y apruébala desde su pantalla.</p>
+            @elseif ($tipo === 'turnos-especificos')
                 <p class="form-help mt-0">Aprobar aquí cuenta las horas para la prioridad de horas extra. Si no deben contar, ábrela y apruébala desde su pantalla.</p>
             @endif
             @foreach ($g['items'] as $p)

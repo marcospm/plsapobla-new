@@ -61,7 +61,7 @@ abstract class AusenciaController extends Controller
         return Policia::query()
             ->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))
             ->where(fn ($q) => $q->whereNull('activo')->orWhere('activo', true))
-            ->whereRaw("lower(coalesce(username,'')) <> 'admin'")
+            ->sinCuentaAdmin()
             ->get()->sortBy(fn ($p) => [is_numeric($p->numero_interno) ? (int) $p->numero_interno : PHP_INT_MAX, (string) $p->nombre])->values();
     }
 

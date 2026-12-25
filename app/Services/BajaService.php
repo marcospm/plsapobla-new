@@ -91,7 +91,7 @@ class BajaService extends AusenciaService
         $agente = Policia::query()->whereKey($agenteId)
             ->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))
             ->where(fn ($q) => $q->whereNull('activo')->orWhere('activo', true))
-            ->whereRaw("lower(coalesce(username,'')) <> 'admin'")->first()
+            ->sinCuentaAdmin()->first()
             ?? throw new ErrorNegocio('Agente no encontrado o inactivo.');
         $num = $agente->numero_interno ?: $agente->username;
 

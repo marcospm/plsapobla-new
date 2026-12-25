@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Services\CuadranteAdminService;
 use App\Support\Reglas;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 
 /**
@@ -79,6 +80,24 @@ class Policia extends Authenticatable
     public static function rolesParaBd(array $roles): string
     {
         return json_encode(array_values(array_unique(array_map('strval', $roles))));
+    }
+
+    /** Condición SQL para dejar fuera la cuenta técnica «admin» (como esCuentaAdmin()); $alias, el de la tabla policias en un join («p.»). */
+    public static function sqlSinCuentaAdmin(string $alias = ''): string
+    {
+        return implode(' and ', array_map(fn (string $col) => "lower(trim(coalesce({$alias}{$col},''))) <> 'admin'", ['username', 'numero_interno', 'nombre']));
+    }
+
+    /** Solo agentes de verdad: sin la cuenta técnica «admin». */
+    public function scopeSinCuentaAdmin(Builder $q): void
+    {
+        $q->whereRaw('('.self::sqlSinCuentaAdmin().')');
+    }
+
+    /** La cuenta técnica «admin», que no es un agente: lo dice su usuario, su número o su nombre. */
+    public function esCuentaAdmin(): bool
+    {
+        return in_array('admin', array_map(fn ($v) => strtolower(trim((string) $v)), [$this->username, $this->numero_interno, $this->nombre]), true);
     }
 
     public function isAdmin(): bool

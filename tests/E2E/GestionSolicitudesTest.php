@@ -79,6 +79,7 @@ class GestionSolicitudesTest extends E2ETestCase
         $p = $this->ultimo('app_solicitudes_prolongacion');
         $this->assertSame('pendiente_aprobacion', $p->estado);
 
+        $this->puedeVer(self::ADMIN, '/pendientes')->assertSee('Si la apruebas aquí, no cuenta para las horas extra.');
         $this->ok(self::ADMIN, "/pendientes/prolongacion/{$p->id}/aprobar");
         $p = DB::table('app_solicitudes_prolongacion')->where('id', $p->id)->first();
         $this->assertSame('aprobada', $p->estado);

@@ -10,7 +10,7 @@
 
 @section('content')
 <div class="container">
-    <div class="mb-3"><a href="{{ route('turnos-extra.index') }}" class="btn btn-secondary btn-sm">← Turnos extra</a> <a href="{{ route('prioridad.index', ['anio' => $anio]) }}" class="btn btn-secondary btn-sm">← Prioridad</a></div>
+    <div class="mb-3"><a href="{{ route('turnos-extra.index') }}" class="btn btn-secondary btn-sm">← Turnos extra</a> <a href="{{ route('prioridad.index', ['anio' => $anio]) }}" class="btn btn-secondary btn-sm">← Cómputo actual</a></div>
     <div class="card mb-4"><div class="card-body">
         <h1>Coberturas · {{ $p->numero_interno ?: $p->username }}{{ $p->nombre ? ' · '.$p->nombre : '' }}</h1>
         <p class="text-muted">Detalle de turnos extra, otros municipios, prolongaciones y turnos específicos en {{ $anio }}.</p>

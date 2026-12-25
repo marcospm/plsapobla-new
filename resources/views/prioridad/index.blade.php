@@ -1,17 +1,17 @@
 @extends('layouts.app')
 
-@section('title', 'Prioridad horas extra · Policía Local de Sa Pobla')
+@section('title', 'Cómputo actual horas extra · Policía Local de Sa Pobla')
 
 @php $P = \App\Support\Prioridad::class; $h = fn ($v) => $P::formatoHoras((float) $v); @endphp
 
 @section('content')
 <div class="container">
 <div class="prioridad-extra-page">
-    <x-cabecera titulo="Prioridad horas extra" ayuda="Orden de la plantilla para asignar turnos extra (Art. 12): primero quien tiene menos horas este año. Cada 1 de enero todos vuelven a 0 h." :volver="route('dashboard')">
+    <x-cabecera titulo="Cómputo actual horas extra" ayuda="Orden de la plantilla para asignar turnos extra (Art. 12): primero quien tiene menos horas en el año. Cada 1 de enero todos vuelven a 0 h." :volver="route('dashboard')">
         <a href="{{ route('turnos-extra.index') }}" class="btn btn-secondary">Turnos extra</a>
         <a href="{{ route('prioridad.index', array_filter(['anio' => $anio, 'cat' => $cat !== 'all' ? $cat : null, 'q' => $texto]) + ['formato' => 'csv']) }}" class="btn btn-secondary">Descargar CSV</a>
         <x-slot:mas>
-            <strong>Cómo se ordena ({{ $anio }}):</strong> primero quien tiene <strong>menos horas de cobertura en este año natural</strong> (turnos extra, otro municipio, prolongaciones y turnos específicos).
+            <strong>Cómo se ordena ({{ $anio }}):</strong> primero quien tiene <strong>menos horas de cobertura en ese año natural</strong> (turnos extra, otro municipio, prolongaciones y turnos específicos).
             Si empatan, gana quien tiene <strong>más antigüedad</strong>: la fecha de antigüedad más antigua si los dos la tienen; si a alguno de los dos le falta o coincide, el <strong>número de agente más bajo</strong>. Si aún empatan, quien <strong>no está en prácticas</strong>.
             El contador <strong>se reinicia a 0 cada 1 de enero</strong> (no se arrastran horas de {{ $anio === $actual ? $anio - 1 : 'años anteriores' }}).
             El <strong>administrador</strong> y la categoría <strong>subinspector</strong> no cuentan en este ranking.
