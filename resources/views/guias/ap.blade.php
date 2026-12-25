@@ -32,6 +32,7 @@
 
 <x-guia-paso numero="1" titulo="Toca «AP»" img="a01-inicio.png" alt="Inicio con el botón AP">
     <p>En la pantalla de <strong>Inicio</strong>, en <strong>Permisos y cambios</strong>, toca <strong>AP</strong>.</p>
+    <p>También puedes ir a <strong>Mi cuadrante</strong>, tocar el día y luego <strong>Pedir AP</strong>: se abre el formulario del paso 3 con la fecha ya puesta.</p>
 </x-guia-paso>
 
 <x-guia-paso numero="2" titulo="Toca «Pedir AP»" img="a02-lista.png" alt="Botón Pedir AP">

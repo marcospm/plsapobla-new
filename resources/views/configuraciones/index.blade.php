@@ -113,7 +113,7 @@
                                     <input type="checkbox" name="complemento_calendarios" value="1" @checked($leer('complementos.calendarioGoogle') === true)>
                                     <span class="config-toggle-ui" aria-hidden="true"></span>
                                     <span class="config-toggle-text"><strong>Mis calendarios de Google y Apple en «Mi cuadrante»</strong>
-                                        <span class="form-help" style="margin:0">Apagado (por defecto). Encendido: en «Mi cuadrante» sale el botón «Mis calendarios» y quien quiera puede conectar su Google Calendar o su calendario de Apple; sus eventos salen en su calendario mensual, solo para él.</span>
+                                        <span class="form-help" style="margin:0">Apagado (por defecto). Encendido: en «Mi cuadrante» sale el botón «Mis calendarios» y quien quiera puede conectar su Google Calendar o su calendario de Apple; sus eventos salen en su calendario mensual, solo para él. También puede crear un enlace privado para ver su cuadrante en Google Calendar o en el iPhone.</span>
                                     </span>
                                 </label>
                             </div>

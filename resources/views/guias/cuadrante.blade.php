@@ -13,6 +13,7 @@
         <li><strong>Compartir</strong> tu cuadrante con la familia con un link y un PIN.</li>
         @if (\App\Services\CalendarioExternoService::activo())
             <li>Ver en él los eventos de tu calendario de Google o de Apple (<strong>Mis calendarios</strong>).</li>
+            <li>Ver tus turnos en Google Calendar o en el calendario del iPhone.</li>
         @endif
         <li>Entender las letras y los colores, y descargarlo en PDF.</li>
     </ul>
@@ -32,7 +33,7 @@
 </x-guia-paso>
 
 <x-guia-paso numero="3" titulo="Toca un día para apuntar notas" img="q04-notas.png" movil alt="Día abierto de Mi cuadrante con Mis notas de este día">
-    <p><strong>Toca cualquier día</strong> del calendario: primero sale, grande y en azul, el botón <strong>Pedir cambio de turno</strong>. Debajo, en <strong>Quién trabaja ese día</strong>, los números de quienes trabajan de día y de tarde; si trabajas tú, también sale el tuyo, con el contorno marcado. Al final, dentro de un recuadro azul con la marca ✎ y plegado, está <strong>Mis notas de este día</strong> (con cuántas tienes entre paréntesis): tócalo para abrirlo y ver, añadir o borrar notas. Desde el móvil es más rápido con el botón <strong>+ Nota</strong> de arriba: abre el día elegido (u hoy) con las notas abiertas y el cursor ya puesto para escribir.</p>
+    <p><strong>Toca cualquier día</strong> del calendario: si ese día tienes turno, primero salen, grandes y en azul, los botones <strong>Pedir cambio de turno</strong>, <strong>Pedir AP</strong> y <strong>Pedir permiso</strong>, con la fecha ya puesta (si todavía es pronto para pedir el AP de ese día, te dice a partir de cuándo podrás). Debajo, en <strong>Quién trabaja ese día</strong>, los números de quienes trabajan de día y de tarde; si trabajas tú, también sale el tuyo, con el contorno marcado. Al final, dentro de un recuadro azul con la marca ✎ y plegado, está <strong>Mis notas de este día</strong> (con cuántas tienes entre paréntesis): tócalo para abrirlo y ver, añadir o borrar notas. Desde el móvil es más rápido con el botón <strong>+ Nota</strong> de arriba: abre el día elegido (u hoy) con las notas abiertas y el cursor ya puesto para escribir.</p>
     <p>Escríbela en <strong>Añadir nota</strong> y toca <strong>Guardar nota</strong>. Puedes poner más de una el mismo día, y cada una se puede <strong>Editar</strong> o <strong>Borrar</strong>.</p>
     <p>Si marcas <strong>Recordármelo</strong>, elige cuántos días antes (<strong>Días antes</strong>, 0 = el mismo día) y a qué hora (<strong>A las</strong>). A partir de ese momento te sale un aviso arriba en <strong>Mi cuadrante</strong> con la nota, hasta que toques <strong>Entendido</strong>.</p>
     <p>Si tienes el rol de <strong>jefe de policía</strong> y no tienes cuadrante propio, el calendario sale vacío: toca un día y verás quién trabaja, de día y de tarde.</p>
@@ -56,9 +57,18 @@
     <p>Pega el enlace en <strong>Enlace del calendario</strong> y toca <strong>Conectar</strong>. Los días con eventos llevan la marca <strong>C</strong>; al tocar el día, salen en <strong>De tus calendarios</strong>. Se actualizan solos cada media hora al abrir el cuadrante (si hay cambios, sale un aviso con <strong>Verlos</strong>), o con <strong>Actualizar ahora</strong>. Con <strong>Desconectar</strong> dejan de salir.</p>
     <p>No pases el enlace a nadie: quien lo tenga ve tu calendario.</p>
 </x-guia-paso>
+
+<x-guia-paso numero="6" titulo="Pon tu cuadrante en Google Calendar o en el iPhone" img="q06-calendario.png" movil alt="Enlace privado de Mi cuadrante con los pasos para Google Calendar y el iPhone">
+    <p>También al revés: en <strong>Más ▾</strong> → <strong>Mis calendarios</strong>, en <strong>Ver mi cuadrante en Google Calendar o en el iPhone</strong>, toca <strong>Crear mi enlace</strong>. Se pone una sola vez.</p>
+    <p><strong>Google Calendar:</strong> toca <strong>Copiar enlace</strong> y, en el ordenador, en calendar.google.com, ve a <strong>Otros calendarios</strong> → <strong>+</strong> → <strong>Desde URL</strong>, pégalo y toca <strong>Añadir calendario</strong>. Después sale también en la app del móvil.</p>
+    <p><strong>iPhone:</strong> desde el propio iPhone, abre <strong>Ponerlo en el iPhone</strong>, toca <strong>Añadir al iPhone</strong> y acepta la suscripción.</p>
+    <p>Salen tus turnos con sus horas, tus turnos extra y tus ausencias (AP, vacaciones, permisos, bajas…). Los libres y tus notas no salen.</p>
+    <p>Se actualiza solo, pero <strong>no al momento</strong>: Google y el iPhone deciden cuándo, y pueden tardar varias horas. Para un cambio de última hora, mira <strong>Mi cuadrante</strong>.</p>
+    <p>No le des el enlace a nadie: no pide PIN. Con <strong>Borrar enlace</strong> deja de funcionar.</p>
+</x-guia-paso>
 @endif
 
-<x-guia-paso numero="{{ \App\Services\CalendarioExternoService::activo() ? 6 : 5 }}" titulo="Toca «Ver cuadrante completo»" img="q03-mensual.png" movil alt="Cuadrante mensual de toda la plantilla">
+<x-guia-paso numero="{{ \App\Services\CalendarioExternoService::activo() ? 7 : 5 }}" titulo="Toca «Ver cuadrante completo»" img="q03-mensual.png" movil alt="Cuadrante mensual de toda la plantilla">
     <p>Salen todos los agentes, por grupos, y todos los días del mes. En el móvil, desliza de lado para ver todos los días.</p>
     <p>Con <strong>Descargar PDF</strong> lo descargas en una sola hoja, con el mes arriba.</p>
     <p><strong>Toca un día</strong> para ver solo esa columna y quién trabaja. Tócalo otra vez para verlo todo.</p>

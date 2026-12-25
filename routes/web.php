@@ -60,6 +60,9 @@ Route::post('/vista/pin', [CuadranteController::class, 'vistaPin'])->middleware(
 Route::get('/c/{token}', [CuadranteController::class, 'compartido'])->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:60,1')->name('compartido');
 Route::post('/c/{token}/pin', [CuadranteController::class, 'compartidoPin'])->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:10,1')->name('compartido.pin');
 
+// «Mi cuadrante» para Google Calendar y el iPhone: lo leen ellos, sin sesión, con el enlace privado del agente.
+Route::get('/calendario/{token}', [CalendarioExternoController::class, 'propio'])->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:120,1')->name('cuadrante.calendario');
+
 // Botones del bot de Telegram (lo llama Telegram, con su clave; sin sesión ni CSRF).
 Route::post('/telegram/webhook', TelegramWebhookController::class)->name('telegram.webhook')->middleware('throttle:120,1')
     ->withoutMiddleware([PreventRequestForgery::class, AgenteActivo::class, Inactividad::class]);
@@ -100,6 +103,8 @@ Route::middleware('auth')->group(function () {
         Route::post('/cuadrante/google', 'store')->middleware('throttle:10,1')->name('store');
         Route::post('/cuadrante/google/actualizar', 'actualizar')->middleware('throttle:10,1')->name('actualizar');
         Route::post('/cuadrante/google/renovar', 'renovar')->middleware('throttle:10,1')->name('renovar');
+        Route::post('/cuadrante/calendario', 'propioCrear')->middleware('throttle:10,1')->name('propio.crear');
+        Route::post('/cuadrante/calendario/borrar', 'propioBorrar')->name('propio.borrar');
         Route::post('/cuadrante/google/{id}/borrar', 'destroy')->whereNumber('id')->name('destroy');
     });
 

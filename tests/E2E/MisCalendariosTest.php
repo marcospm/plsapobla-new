@@ -3,6 +3,7 @@
 namespace Tests\E2E;
 
 use App\Services\CalendarioExternoService;
+use App\Services\CuadranteEnCalendarioService;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -27,6 +28,7 @@ class MisCalendariosTest extends E2ETestCase
         Http::swap(new Factory);
         Http::preventStrayRequests();
         DB::table(CalendarioExternoService::TABLA)->delete();
+        DB::table(CuadranteEnCalendarioService::TABLA)->delete();
         $this->guardarReglas(['complementos' => ['calendarioGoogle' => true]]);
     }
 
@@ -178,5 +180,73 @@ class MisCalendariosTest extends E2ETestCase
         $this->como(1)->get('/configuraciones')->assertOk()->assertSee('Mis calendarios de Google y Apple');
         $this->app->forgetScopedInstances();
         $this->assertFalse(CalendarioExternoService::activo());
+    }
+
+    /** @return list<array{fecha:string, hora:?string, fin:?string, titulo:string}> lo que vería Google o el iPhone, sin sesión */
+    private function calendarioDe(string $url): array
+    {
+        auth()->logout();
+        $this->flushSession();
+        $r = $this->get($url)->assertOk()->assertHeader('Content-Type', 'text/calendar; charset=utf-8');
+
+        return CalendarioExternoService::eventos((string) $r->getContent());
+    }
+
+    public function test_mi_cuadrante_en_google_calendar_o_en_el_iphone(): void
+    {
+        $this->como(6)->get('/cuadrante?mine=1')->assertOk()->assertSee('Crear mi enlace')->assertDontSee('id="mi-propio-url"', false);
+        $this->ok(6, '/cuadrante/calendario');
+        $url = (string) CuadranteEnCalendarioService::enlaceDe(6);
+        $this->ok(6, '/cuadrante/calendario');
+        $this->assertSame($url, CuadranteEnCalendarioService::enlaceDe(6), 'Repetirlo no cambia el enlace que ya ha puesto en su calendario');
+        $this->como(6)->get('/cuadrante?mine=1&google=1')->assertOk()->assertSee($url)->assertSee('Añadir al iPhone')->assertSee('href="webcal://', false)
+            // Lo que cita la guía del cuadrante.
+            ->assertSee('Ver mi cuadrante en Google Calendar o en el iPhone')->assertSee('Copiar enlace')->assertSee('Ponerlo en el iPhone')->assertSee('Borrar enlace');
+        $this->como(6)->get('/guias/cuadrante')->assertOk()->assertSee('Crear mi enlace')->assertSee('q06-calendario.png', false);
+        $this->assertStringNotContainsString($url, $this->como(7)->get('/cuadrante?mine=1&google=1')->getContent(), 'Cada uno ve solo el suyo');
+
+        [$f, $turno] = $this->diaTrabajo(6, $this->dia(10));
+        $libre = $this->diaLibre(6, $this->dia(10));
+        $delDia = fn (string $fecha) => array_values(array_filter($this->calendarioDe($url), fn ($e) => $e['fecha'] === $fecha));
+        $esperado = $turno === 'dia' ? ['06:00', '18:00', 'Turno de día'] : ['18:00', '06:00', 'Turno de tarde'];
+        $this->assertSame([$esperado], array_map(fn ($e) => [$e['hora'], $e['fin'], $e['titulo']], $delDia($f)), 'Con la hora de aquí, también en verano');
+        $this->assertSame([], $delDia($libre), 'Los libres no salen');
+
+        // Un cambio en el cuadrante sale la próxima vez que lo leen, sin tocar el enlace ni contar el motivo.
+        $this->ok(1, '/cuadrantes/ajuste', ['policia_id' => 6, 'fecha' => $libre, 'modo' => 'dia', 'motivo' => 'Motivo privado']);
+        $this->assertSame(['Turno de día'], array_column($delDia($libre), 'titulo'));
+        $this->assertStringNotContainsString('Motivo privado', (string) $this->get($url)->getContent());
+
+        // Una ausencia sale de todo el día, sin horas.
+        DB::table('app_cuadrante_dias as d')->join('app_cuadrantes as c', 'c.id', '=', 'd.cuadrante_id')->where('c.policia_id', 6)->where('d.fecha', $f)->update(['d.tipo' => 'ap']);
+        $this->assertSame([[null, 'AP (asuntos propios)']], array_map(fn ($e) => [$e['hora'], $e['titulo']], $delDia($f)));
+
+        // Un turno extra de noche en otro municipio, guardado con el día en que acaba, es uno solo.
+        $id = DB::table('turnos_municipales')->insertGetId(['municipio' => 'Muro', 'plazas' => 1, 'fecha_inicio' => $this->dia(20), 'fecha_fin' => $this->dia(21), 'hora_inicio' => '22:00', 'hora_fin' => '04:00', 'activo' => true]);
+        DB::table('turnos_municipales_inscripciones')->insert(['turno_municipal_id' => $id, 'policia_id' => 6, 'estado' => 'asignado']);
+        $muro = array_values(array_filter($this->calendarioDe($url), fn ($e) => $e['titulo'] === 'Turno extra en Muro'));
+        $this->assertSame([[$this->dia(20), '22:00', '04:00']], array_map(fn ($e) => [$e['fecha'], $e['hora'], $e['fin']], $muro));
+    }
+
+    public function test_el_enlace_del_cuadrante_deja_de_valer(): void
+    {
+        $this->ok(6, '/cuadrante/calendario');
+        $url = (string) CuadranteEnCalendarioService::enlaceDe(6);
+        $this->get(route('cuadrante.calendario', str_repeat('a', 40)))->assertNotFound();
+
+        DB::table('policias')->where('id', 6)->update(['activo' => false]);
+        $this->get($url)->assertNotFound();
+        DB::table('policias')->where('id', 6)->update(['activo' => true]);
+        $this->get($url)->assertOk();
+
+        $this->guardarReglas(['complementos' => ['calendarioGoogle' => false]]);
+        $this->app->forgetScopedInstances();
+        $this->get($url)->assertNotFound();
+        $this->como(7)->post('/cuadrante/calendario')->assertNotFound();
+        $this->guardarReglas(['complementos' => ['calendarioGoogle' => true]]);
+        $this->app->forgetScopedInstances();
+
+        $this->ok(6, '/cuadrante/calendario/borrar');
+        $this->get($url)->assertNotFound();
     }
 }

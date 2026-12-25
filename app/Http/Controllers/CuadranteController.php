@@ -6,10 +6,12 @@ use App\Models\Policia;
 use App\Services\BajaService;
 use App\Services\CalendarioExternoService;
 use App\Services\CuadranteAdminService;
+use App\Services\CuadranteEnCalendarioService;
 use App\Services\TurnoExtraService;
 use App\Support\AppState;
 use App\Support\CuadranteMensual;
 use App\Support\CuadranteRepository;
+use App\Support\Reglas;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -63,6 +65,7 @@ class CuadranteController extends Controller
             return view('cuadrante.mio', $datos + [
                 'complementoGoogle' => $google,
                 'calendariosGoogle' => $google ? CalendarioExternoService::delAgente((int) $user->id) : [],
+                'enlaceCalendario' => $google ? CuadranteEnCalendarioService::enlaceDe((int) $user->id) : null,
                 'eventosPorDia' => $google ? CalendarioExternoService::delMes((int) $user->id, $vista['mes']) : [],
                 'fila' => $fila,
                 // El jefe de policía no tiene cuadrante propio: su calendario es solo para ver quién trabaja cada día.
@@ -267,23 +270,27 @@ class CuadranteController extends Controller
 
     /**
      * Accesos directos al tocar un día de «Mi cuadrante». «FECHA» se sustituye por el día tocado.
-     * Solo pedir cambio de turno: quién trabaja ese día sale siempre debajo.
+     * Pedir cambio de turno, AP o permiso; quién trabaja ese día sale siempre debajo. El AP solo se puede pedir con una
+     * antelación máxima: «hasta» es el último día que se puede pedir hoy y «diasAntes», cuántos días antes se abre.
      *
-     * @return list<array{label: string, url: string, futuro: bool}>
+     * @return list<array{label: string, url: string, futuro: bool, hasta: ?string, diasAntes: ?int}>
      */
     private function accionesDia(Policia $user): array
     {
         $state = app(AppState::class);
         $visible = fn (string $modulo) => $user->isAdmin() || $state->moduloVisible($modulo);
+        $maxHorasAp = app(Reglas::class)->ap()['maxHorasAntelacion'];
         $acciones = [
-            ['cambios', 'Pedir cambio de turno', 'cambios.create', true],
+            ['cambios', 'Pedir cambio de turno', 'cambios.create', true, null, null],
+            ['ap', 'Pedir AP', 'ap.create', true, now(config('cuadrante.timezone'))->addHours($maxHorasAp)->toDateString(), intdiv($maxHorasAp, 24)],
+            ['permisos', 'Pedir permiso', 'permisos.create', true, null, null],
         ];
         $out = [];
-        foreach ($acciones as [$modulo, $label, $ruta, $futuro]) {
+        foreach ($acciones as [$modulo, $label, $ruta, $futuro, $hasta, $diasAntes]) {
             if (! $visible($modulo)) {
                 continue;
             }
-            $out[] = ['label' => $label, 'url' => route($ruta, ['fecha' => 'FECHA']), 'futuro' => $futuro];
+            $out[] = ['label' => $label, 'url' => route($ruta, ['fecha' => 'FECHA']), 'futuro' => $futuro, 'hasta' => $hasta, 'diasAntes' => $diasAntes];
         }
 
         return $out;

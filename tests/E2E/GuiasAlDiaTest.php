@@ -28,7 +28,7 @@ class GuiasAlDiaTest extends E2ETestCase
         ],
         'cuadrante' => [
             '/inicio' => ['Mi cuadrante', 'Ver cuadrante completo', 'Cambios de turno'],
-            '/cuadrante?mine=1' => ['Mi cuadrante', 'Plantilla', 'Más ▾', 'Descargar PDF', 'Ver leyenda', 'D* Día extra', 'T* Tarde extra', 'D+E Dos turnos', '✎ Notas', 'Pasa el ratón o toca un color para ver qué significa.', 'Puedes elegir tus propios colores', 'Pedir cambio de turno', 'Quién trabaja ese día', 'Mis notas de este día', '+ Nota', 'Recordármelo', 'Días antes', 'A las', 'Añadir nota', 'Guardar nota', 'Editar', 'Borrar', 'Compartir', 'Generar link'],
+            '/cuadrante?mine=1' => ['Mi cuadrante', 'Plantilla', 'Más ▾', 'Descargar PDF', 'Ver leyenda', 'D* Día extra', 'T* Tarde extra', 'D+E Dos turnos', '✎ Notas', 'Pasa el ratón o toca un color para ver qué significa.', 'Puedes elegir tus propios colores', 'Pedir cambio de turno', 'Pedir AP', 'Pedir permiso', 'Quién trabaja ese día', 'Mis notas de este día', '+ Nota', 'Recordármelo', 'Días antes', 'A las', 'Añadir nota', 'Guardar nota', 'Editar', 'Borrar', 'Compartir', 'Generar link'],
             '/cuadrante' => ['Cuadrante mensual', 'Descargar PDF', 'Pasa el ratón o toca un color para ver qué significa.', 'Puedes elegir tus propios colores', 'Toca un día para ver solo esa columna', 'Día 06–18', 'Tarde 18–06', 'Libre de ciclo', 'Vacaciones', 'Asuntos propios', 'Compensación', 'Baja', 'Permiso'],
         ],
         'cambio-de-turno' => [
@@ -38,6 +38,7 @@ class GuiasAlDiaTest extends E2ETestCase
         ],
         'ap' => [
             '/inicio' => ['Permisos y cambios', 'AP'],
+            '/cuadrante?mine=1' => ['Mi cuadrante', 'Pedir AP'],
             '/ap' => ['Pedir AP', 'Días por año'],
             '/ap/nueva' => ['Días de AP por año', 'Tus próximos días con turno', 'Turno', 'Año de los AP', 'Motivo (opcional)', 'Enviar'],
         ],

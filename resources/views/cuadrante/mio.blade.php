@@ -25,7 +25,7 @@
                     <button type="button" class="mi-mas-opcion" role="menuitem" id="cuad-pdf" data-orientacion="portrait" data-archivo="Cuadrante {{ $user->etiqueta() }} {{ $vista['mes'] }}.pdf" title="Descargar este mes en PDF">Descargar PDF</button>
                     <button type="button" class="mi-mas-opcion" role="menuitem" id="mi-compartir-btn" aria-controls="mi-compartir" aria-expanded="{{ $abrirCompartir ? 'true' : 'false' }}" title="{{ $enlace ? 'Ver, cambiar el PIN o borrar el link para compartir' : 'Generar un link con PIN para compartir tu cuadrante' }}">Compartir</button>
                     @if ($complementoGoogle)
-                        <button type="button" class="mi-mas-opcion" role="menuitem" id="mi-google-btn" aria-controls="mi-google" aria-expanded="{{ $abrirGoogle ? 'true' : 'false' }}" title="Ver en tu cuadrante los eventos de tu calendario de Google o de Apple">Mis calendarios</button>
+                        <button type="button" class="mi-mas-opcion" role="menuitem" id="mi-google-btn" aria-controls="mi-google" aria-expanded="{{ $abrirGoogle ? 'true' : 'false' }}" title="Ver tus eventos de Google o de Apple en tu cuadrante, o tu cuadrante en Google Calendar o en el iPhone">Mis calendarios</button>
                     @endif
                 </div>
             </details>
@@ -144,6 +144,48 @@
                         </form>
                     </details>
                 @endif
+
+                {{-- Al revés: el cuadrante en el calendario del agente, con un enlace privado que leen Google y Apple. --}}
+                @unless ($soloConsulta)
+                    <div class="mi-propio" id="mi-propio">
+                        <h2 class="mi-dia-trabajan-titulo">Ver mi cuadrante en Google Calendar o en el iPhone</h2>
+                        <p class="form-help" style="margin-top:0">Tus turnos, con sus horas, y tus ausencias salen en el calendario de tu móvil. Se pone una sola vez y después se actualiza solo, pero <strong>no al momento</strong>: puede tardar varias horas. Para un cambio de última hora, mira siempre Mi cuadrante.</p>
+                        @if ($enlaceCalendario)
+                            <label class="form-label" for="mi-propio-url">Tu enlace privado</label>
+                            <div class="d-flex gap-2" style="flex-wrap:wrap">
+                                <input class="form-control" type="text" id="mi-propio-url" value="{{ $enlaceCalendario }}" readonly style="flex:1 1 16rem">
+                                <button type="button" class="btn btn-primary" id="mi-propio-copiar">Copiar enlace</button>
+                            </div>
+                            <p class="form-help">No se lo des a nadie: quien lo tenga ve tus turnos y ausencias, sin PIN.</p>
+                            <details class="mi-google-como">
+                                <summary>Ponerlo en Google Calendar</summary>
+                                <ol class="form-help mi-google-pasos">
+                                    <li>Copia el enlace y, en el ordenador, abre <strong>calendar.google.com</strong> (en la app del móvil no se puede añadir).</li>
+                                    <li>A la izquierda, en <strong>Otros calendarios</strong>, toca <strong>+</strong> → <strong>Desde URL</strong>.</li>
+                                    <li>Pega el enlace y toca <strong>Añadir calendario</strong>.</li>
+                                    <li>Después sale también en la app de Google Calendar del móvil. Si no lo ves, ábrela, toca <strong>☰</strong> y marca <strong>Mi cuadrante</strong>.</li>
+                                </ol>
+                            </details>
+                            <details class="mi-google-como">
+                                <summary>Ponerlo en el iPhone</summary>
+                                <ol class="form-help mi-google-pasos">
+                                    <li>Desde el iPhone, toca <strong>Añadir al iPhone</strong> y acepta la suscripción.</li>
+                                    <li>Si no se abre, copia el enlace y ve a <strong>Calendario</strong> → <strong>Calendarios</strong> (abajo) → <strong>Añadir calendario</strong> → <strong>Añadir calendario de suscripción</strong>, y pégalo.</li>
+                                </ol>
+                                <a class="btn btn-secondary" href="{{ preg_replace('#^https?://#', 'webcal://', $enlaceCalendario) }}">Añadir al iPhone</a>
+                            </details>
+                            <form method="POST" action="{{ route('calendarios.propio.borrar') }}" style="margin-top:0.75rem" data-confirmar="¿Borrar el enlace? Tu cuadrante dejará de actualizarse en los calendarios donde lo hayas puesto." data-confirmar-boton="Borrar enlace" data-confirmar-peligro>
+                                @csrf
+                                <button class="btn btn-sm btn-outline-danger" type="submit">Borrar enlace</button>
+                            </form>
+                        @else
+                            <form method="POST" action="{{ route('calendarios.propio.crear') }}">
+                                @csrf
+                                <button class="btn btn-primary" type="submit">Crear mi enlace</button>
+                            </form>
+                        @endif
+                    </div>
+                @endunless
             </div>
         </div>
     @endif
@@ -165,10 +207,11 @@
             <div id="mi-dia-acciones">
                 <div class="mi-dia-acciones-principales">
                     @foreach ($accionesDia as $a)
-                        <a class="btn btn-primary mi-dia-accion-principal" data-url="{{ $a['url'] }}" data-futuro="{{ $a['futuro'] ? 1 : 0 }}" href="#">{{ $a['label'] }}</a>
+                        <a class="btn btn-primary mi-dia-accion-principal" data-url="{{ $a['url'] }}" data-futuro="{{ $a['futuro'] ? 1 : 0 }}" @if ($a['hasta']) data-hasta="{{ $a['hasta'] }}" data-dias-antes="{{ $a['diasAntes'] }}" @endif href="#">{{ $a['label'] }}</a>
                     @endforeach
                 </div>
             </div>
+            <p class="text-muted" id="mi-dia-ap-luego" style="margin:0.5rem 0 0" hidden></p>
             <p class="text-muted" id="mi-dia-pasado" style="margin:0.5rem 0 0" hidden>Es un día pasado: solo puedes consultarlo.</p>
             <p class="text-muted" id="mi-dia-sin-turno" style="margin:0.5rem 0 0" hidden>Ese día no tienes turno: no hay nada que pedir.</p>
             <div class="mi-dia-trabajan" aria-live="polite">
@@ -260,6 +303,17 @@
             navigator.share({ title: 'Mi cuadrante', text: 'Mi cuadrante de turnos (te pedirá el PIN):', url: url.value }).catch(function () {});
         });
     }
+})();
+
+// Enlace privado para Google Calendar y el iPhone: copiarlo.
+(function () {
+    var btn = document.getElementById('mi-propio-copiar'), url = document.getElementById('mi-propio-url');
+    if (!btn) return;
+    btn.addEventListener('click', function () {
+        var hecho = function () { btn.textContent = 'Copiado ✓'; setTimeout(function () { btn.textContent = 'Copiar enlace'; }, 2000); };
+        var aMano = function () { url.select(); document.execCommand('copy'); hecho(); };
+        if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(url.value).then(hecho, aMano); } else { aMano(); }
+    });
 })();
 
 // «Más»: se cierra al elegir una opción, al tocar fuera o con Esc.
@@ -393,10 +447,20 @@
         td.classList.add('mi-cal-elegido');
         document.getElementById('mi-dia-titulo').textContent = td.getAttribute('data-dia');
         document.getElementById('mi-dia-desc').textContent = soloConsulta ? '' : td.getAttribute('data-desc');
+        var luego = document.getElementById('mi-dia-ap-luego');
+        luego.hidden = true;
         panel.querySelectorAll('[data-url]').forEach(function (a) {
             a.href = a.getAttribute('data-url').replace(/FECHA/g, f).replace('MES', f.slice(0, 7)).replace('DIA', String(Number(f.slice(8, 10))));
             // Las peticiones (cambio, AP, vacaciones, compensación) solo en días futuros con turno.
             a.hidden = (pasado || !conTurno) && a.getAttribute('data-futuro') === '1';
+            // El AP de un día demasiado lejano todavía no se puede pedir: en lugar del botón, desde cuándo.
+            var hasta = a.getAttribute('data-hasta');
+            if (!a.hidden && hasta && f > hasta) {
+                var p = f.split('-'), abre = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]) - Number(a.getAttribute('data-dias-antes')));
+                a.hidden = true;
+                luego.textContent = 'El AP de este día lo podrás pedir a partir del ' + String(abre.getDate()).padStart(2, '0') + '/' + String(abre.getMonth() + 1).padStart(2, '0') + '/' + abre.getFullYear() + '.';
+                luego.hidden = false;
+            }
         });
         pintarTrabajan(Number(f.slice(8, 10)));
         pintarNotas(f);

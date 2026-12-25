@@ -447,6 +447,7 @@ a.nav-user-link[data-perfil-pendiente]:not([data-perfil-pendiente="0"]) { border
 .mi-google-error { color: #b91c1c; font-size: 0.85rem; }
 .mi-google-como > summary { cursor: pointer; font-weight: 700; margin-bottom: 0.5rem; }
 .mi-google-pasos { padding-left: 1.2rem; margin: 0 0 0.75rem; }
+.mi-propio { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid #e5e7eb; }
 .mi-dia-notas { margin-top: 1rem; padding: 0.35rem 0.85rem; background: #eff6ff; border: 1px solid #bfdbfe; border-left: 4px solid #1d4ed8; border-radius: 10px; }
 .mi-dia-notas[open] { padding-bottom: 0.85rem; }
 .mi-dia-notas > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 0.4rem; min-height: 2.75rem; }
@@ -620,14 +621,22 @@ a.nav-user-link[data-perfil-pendiente]:not([data-perfil-pendiente="0"]) { border
 .cambio-dotacion-cifras { display: flex; flex-wrap: wrap; gap: .4rem 1.5rem; }
 #dotacion-cambio { margin-bottom: 1.5rem; }
 
-/* En corto (Inicio, bandeja y lista): un bloque por agente, con lo que cede y lo que recibe en líneas aparte. */
-.cambio-corto { display: grid; gap: .9rem; margin: .5rem 0; line-height: 1.5; }
-.cambio-corto-agente { display: grid; gap: .35rem; }
-.cambio-corto-lado { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .6rem; }
-.cambio-corto-que { min-width: 3.6rem; color: #4b5563; }
+/* En corto (Inicio, bandeja y lista): una sola fila, lo que cede cada agente a un lado y otro de la flecha. */
+.cambio-corto { display: grid; grid-template-columns: minmax(0, max-content) auto minmax(0, max-content); justify-content: start; align-items: center; gap: .6rem; margin: .35rem 0; line-height: 1.4; }
+.cambio-corto-agente { display: grid; gap: .2rem; }
+.cambio-corto-turno { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .4rem; }
+.cambio-corto-turno > span:first-child { white-space: nowrap; }
+.cambio-corto-flecha { color: #4b5563; font-size: 1.15rem; }
+.cambio-corto-anio { display: none; }
 .cambio-corto + .badge-dia-especial { margin-left: 0; }
-@media (min-width: 768px) { .cambio-corto { grid-template-columns: repeat(2, max-content); gap: .9rem 2.5rem; } }
 .inicio-pendiente-resumen { flex: 1 1 100%; color: #4b5563; }
+@media (min-width: 768px) {
+    .cambio-corto { gap: 1rem; }
+    .cambio-corto-agente { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .5rem; }
+    .cambio-corto-anio { display: inline; }
+    .inicio-pendiente { align-items: center; }
+    .inicio-pendiente-resumen { flex: 0 1 auto; }
+}
 
 /* «Marcar como leída»: debajo de cada solicitud que se ve sin tener que aprobarla. */
 .marcar-leida { display: flex; justify-content: flex-end; margin: 0.25rem 0 0.6rem; }

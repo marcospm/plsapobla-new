@@ -28,6 +28,7 @@
 
 <x-guia-paso numero="1" titulo="Toca «Permisos»" img="g01-inicio.png" alt="Inicio con el botón Permisos">
     <p>En la pantalla de <strong>Inicio</strong>, en <strong>Permisos y cambios</strong>, toca <strong>Permisos</strong>.</p>
+    <p>También puedes ir a <strong>Mi cuadrante</strong>, tocar un día en el que tengas turno y luego <strong>Pedir permiso</strong>: se abre el formulario del paso 3 con la fecha ya puesta. Si el día ya ha pasado, pídelo desde <strong>Permisos</strong>.</p>
 </x-guia-paso>
 
 <x-guia-paso numero="2" titulo="Toca «Pedir permiso»" img="g02-lista.png" movil alt="Lista de permisos con el botón Pedir permiso">

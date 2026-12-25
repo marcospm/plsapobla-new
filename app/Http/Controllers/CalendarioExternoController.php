@@ -3,9 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Services\CalendarioExternoService;
+use App\Services\CuadranteEnCalendarioService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
@@ -57,8 +59,35 @@ class CalendarioExternoController extends Controller
         return $this->volver()->with('status', 'Calendario desconectado: sus eventos ya no salen en tu cuadrante.');
     }
 
-    private function volver(): RedirectResponse
+    /** Crea el enlace privado para ver «Mi cuadrante» en Google Calendar o en el iPhone. */
+    public function propioCrear(Request $request): RedirectResponse
     {
-        return redirect()->route('cuadrante', ['mine' => 1, 'google' => 1]);
+        abort_unless(CalendarioExternoService::activo(), 404);
+        CuadranteEnCalendarioService::crear((int) $request->user()->id);
+
+        return $this->volver('mi-propio')->with('status', 'Enlace creado. Sigue los pasos de Google Calendar o del iPhone.');
+    }
+
+    public function propioBorrar(Request $request): RedirectResponse
+    {
+        CuadranteEnCalendarioService::borrar((int) $request->user()->id);
+
+        return $this->volver('mi-propio')->with('status', 'Enlace borrado: tu cuadrante deja de actualizarse en los calendarios donde lo hayas puesto. Quítalo también allí.');
+    }
+
+    /** El calendario que leen Google y Apple, sin sesión: solo con el enlace del agente. */
+    public function propio(string $token, CuadranteEnCalendarioService $cuadrante): Response
+    {
+        $agente = CuadranteEnCalendarioService::agenteDe($token) ?? abort(404);
+
+        return response($cuadrante->ics($agente), 200, ['Content-Type' => 'text/calendar; charset=utf-8',
+            'Content-Disposition' => 'inline; filename="mi-cuadrante.ics"', 'Cache-Control' => 'no-store, no-cache, must-revalidate', 'X-Robots-Tag' => 'noindex']);
+    }
+
+    private function volver(?string $apartado = null): RedirectResponse
+    {
+        $pagina = redirect()->route('cuadrante', ['mine' => 1, 'google' => 1]);
+
+        return $apartado ? $pagina->withFragment($apartado) : $pagina;
     }
 }

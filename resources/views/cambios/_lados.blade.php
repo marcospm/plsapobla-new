@@ -1,12 +1,15 @@
-{{-- Un cambio de turno en corto: cada agente en su bloque, con lo que cede y lo que recibe en líneas aparte. $lados: CambioTurnoService::lados(). --}}
+{{--
+    Un cambio de turno en una sola fila: lo que cede cada agente, que es lo que recibe el otro. En el móvil, los dos lados
+    van uno junto al otro y la fecha sale sin el año. $lados: CambioTurnoService::lados().
+--}}
 <span class="cambio-corto">
     @foreach ($lados as $lado)
+        @unless ($loop->first)<span class="cambio-corto-flecha" role="img" aria-label="a cambio de">⇄</span>@endunless
+        @php($fecha = ucfirst(\App\Support\Fechas::conDia($lado['cede']['fecha'])))
         <span class="cambio-corto-agente">
-            <strong>Nº {{ $lado['num'] }}</strong>
-            @foreach (['cede' => 'Cede', 'recibe' => 'Recibe'] as $clave => $titulo)
-                <span class="cambio-corto-lado"><span class="cambio-corto-que">{{ $titulo }}</span> <span>{{ ucfirst(\App\Support\Fechas::conDia($lado[$clave]['fecha'])) }}</span>
-                    <span class="turno-badge turno-{{ \App\Support\CuadranteMensual::normalizar($lado[$clave]['turno']) }}">{{ $lado[$clave]['turno'] === 'libre' ? 'Libre' : \Illuminate\Support\Str::before(\App\Support\CuadranteMensual::labelTurno($lado[$clave]['turno']), ' (') }}</span></span>
-            @endforeach
+            <span><strong>Nº {{ $lado['num'] }}</strong> cede</span>
+            <span class="cambio-corto-turno"><span title="{{ $fecha }}">{{ mb_substr($fecha, 0, 3) }} {{ date('d/m', strtotime($lado['cede']['fecha'])) }}<span class="cambio-corto-anio">/{{ substr($lado['cede']['fecha'], 0, 4) }}</span></span>
+                <span class="turno-badge turno-{{ \App\Support\CuadranteMensual::normalizar($lado['cede']['turno']) }}">{{ $lado['cede']['turno'] === 'libre' ? 'Libre' : \Illuminate\Support\Str::before(\App\Support\CuadranteMensual::labelTurno($lado['cede']['turno']), ' (') }}</span></span>
         </span>
     @endforeach
 </span>

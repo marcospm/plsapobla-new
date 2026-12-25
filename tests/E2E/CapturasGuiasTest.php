@@ -3,6 +3,7 @@
 namespace Tests\E2E;
 
 use App\Http\Controllers\CuadranteController;
+use App\Services\CuadranteEnCalendarioService;
 use App\Services\MaterialService;
 use App\Services\PropuestaRepartoService;
 use App\Services\PushMovilService;
@@ -142,11 +143,20 @@ class CapturasGuiasTest extends E2ETestCase
         $fNota = $this->diaTrabajo($a, $this->dia(3))[0];
         $this->ok($a, '/cuadrante/notas', ['fecha' => $fNota, 'texto' => 'Portar l\'uniforme de gala per a la processó.']);
         $this->volcar('mi-cuadrante-notas', '/cuadrante?mine=1&mes='.substr($fNota, 0, 7).'&dia='.$fNota);
-        $this->foto('q04-notas', '#mi-dia-nota-form button[type="submit"], .mi-dia-nota', '#mi-dia');
+        $this->foto('q04-notas', '#mi-dia-nota-form button[type="submit"], .mi-dia-nota', '#mi-dia', alto: 2000);
         $this->ok($a, '/cuadrante/enlace', ['pin_enlace' => '2468']);
         $this->volcar('mi-cuadrante-compartir', '/cuadrante?mine=1&compartir=1');
         $urlEnlace = route('compartido', CuadranteController::enlaceDe($a)->token);
         $this->foto('q05-compartir', '#mi-compartir-copiar, #mi-compartir-url', '#mi-compartir', str_replace($urlEnlace, 'https://policia-sapobla/c/k3Jd9sQ2xV7…', $this->ultimoHtml));
+        // Con el complemento «Mis calendarios» encendido: el enlace privado para Google Calendar y el iPhone.
+        $this->guardarReglas(['complementos' => ['calendarioGoogle' => true]]);
+        $this->app->forgetScopedInstances();
+        $this->ok($a, '/cuadrante/calendario');
+        $this->volcar('mi-cuadrante-calendario', '/cuadrante?mine=1&google=1');
+        $this->foto('q06-calendario', '#mi-propio-copiar, #mi-propio details > summary', '#mi-propio',
+            str_replace((string) CuadranteEnCalendarioService::enlaceDe($a), 'https://policia-sapobla/calendario/k3Jd9sQ2…', $this->ultimoHtml));
+        $this->guardarReglas(['complementos' => ['calendarioGoogle' => false]]);
+        $this->app->forgetScopedInstances();
         $this->volcar('perfil', '/perfil');
         $this->volcar('reportes', '/reportes');
 
@@ -216,6 +226,8 @@ class CapturasGuiasTest extends E2ETestCase
         $this->foto('c06-enviada', '.estado', 'main#app');
         $this->volcar('cambio-inicio-companero', '/inicio', 5);
         $this->foto('c07-inicio-companero', '.inicio-pendiente', '.inicio-pendientes');
+        $this->volcar('cambio-lista-companero', '/cambios', 5);
+        $this->volcar('cambio-bandeja-companero', '/pendientes', 5);
         $this->volcar('cambio-responder', "/cambios/{$cambio}", 5);
         $this->ok(5, "/cambios/{$cambio}/aceptar");
         $this->volcar('cambio-aceptado', "/cambios/{$cambio}");
