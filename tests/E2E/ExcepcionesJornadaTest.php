@@ -117,15 +117,18 @@ class ExcepcionesJornadaTest extends E2ETestCase
         $this->guardarReglas(['excepcionesJornada' => [['desde' => "{$dia} 00:00", 'hasta' => "{$dia} 23:59", 'maxHoras' => 20]]]);
         $this->reglas();
 
-        $this->assertSame(18 * 60, ProlongacionService::minutos(18, 0, $dia));
-        $this->assertNegocio('no pueden superar 16', fn () => ProlongacionService::minutos(18, 0, $this->dia(26)));
+        $this->assertSame(18 * 60, ProlongacionService::minutosEntre('18:00', '12:00', $dia));
+        $this->assertNegocio('no pueden superar 16', fn () => ProlongacionService::minutosEntre('18:00', '12:00', $this->dia(26)));
     }
 
-    public function test_los_formularios_de_horas_admiten_la_jornada_mas_alta_de_las_excepciones(): void
+    public function test_sin_saber_el_dia_vale_la_jornada_mas_alta_de_las_excepciones(): void
     {
         $this->guardarReglas(['excepcionesJornada' => [['desde' => $this->dia(25).' 00:00', 'hasta' => $this->dia(25).' 23:59', 'maxHoras' => 20]]]);
 
-        $this->puedeVer(3, '/prolongacion/nueva')->assertSee('max="20"', false);
+        $this->reglas();
+
+        $this->assertSame(18 * 60, ProlongacionService::minutosEntre('18:00', '12:00'));
+        $this->assertNegocio('no pueden superar 20', fn () => ProlongacionService::minutosEntre('18:00', '15:00'));
     }
 
     // ------------------------------------------------------------------ toda la app usa la excepción

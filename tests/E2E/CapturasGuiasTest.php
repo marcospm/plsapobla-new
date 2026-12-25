@@ -244,8 +244,8 @@ class CapturasGuiasTest extends E2ETestCase
         $this->volcar('prolongacion', '/prolongacion', $a);
         $this->foto('p02-lista', 'a[href$="/prolongacion/nueva"]', $main);
         $this->volcar('prolongacion-nueva', '/prolongacion/nueva', $a);
-        $this->foto('p03-formulario', 'button[type="submit"]', $main);
-        $this->ok($a, '/prolongacion', ['fecha' => $fp, 'turno' => $tp, 'horas' => '1', 'minutos' => '30', 'motivo' => 'Detenido al final del turno']);
+        $this->foto('p03-formulario', 'button[type="submit"]', $main, alto: 2000);
+        $this->ok($a, '/prolongacion', ['fecha' => $fp, 'turno' => $tp, ...$this->trasTurno($tp, 90), 'motivo' => 'Detenido al final del turno']);
         $p = $this->ultimo('app_solicitudes_prolongacion');
         $this->volcar('prolongacion-ver', "/prolongacion/{$p->id}", $a);
         $this->foto('p04-pendiente', '.estado', $main);
@@ -257,8 +257,8 @@ class CapturasGuiasTest extends E2ETestCase
         $this->volcar('especificos', '/turnos-especificos', $a);
         $this->foto('x02-lista', 'a[href$="/turnos-especificos/nuevo"]', $main);
         $this->volcar('especificos-nuevo', '/turnos-especificos/nuevo', $a);
-        $this->foto('x03-formulario', 'button[type="submit"]', $main);
-        $this->ok($a, '/turnos-especificos', ['fecha' => $fp, 'especialidad_id' => $e->id, 'horas' => '2', 'minutos' => '0', 'motivo' => 'Seguimiento de dos casos']);
+        $this->foto('x03-formulario', 'button[type="submit"]', $main, alto: 2000);
+        $this->ok($a, '/turnos-especificos', ['fecha' => $fp, 'especialidad_id' => $e->id, ...$this->horasLibres($a, $fp, 120, 90), 'motivo' => 'Seguimiento de dos casos']);
         $x = $this->ultimo('app_solicitudes_turno_especifico');
         $this->volcar('especificos-ver', "/turnos-especificos/{$x->id}", $a);
         $this->foto('x04-pendiente', '.estado', $main);

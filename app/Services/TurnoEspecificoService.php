@@ -3,8 +3,10 @@
 namespace App\Services;
 
 use App\Models\Policia;
+use App\Support\AgendaAgentes;
 use App\Support\Ausencias;
 use App\Support\Avisos;
+use App\Support\Bloqueo;
 use App\Support\ComoUsuario;
 use App\Support\DestinatariosAvisos;
 use App\Support\ErrorNegocio;
@@ -111,12 +113,8 @@ class TurnoEspecificoService
         $out = [];
         for ($d = 2; $d >= 0; $d--) {
             $f = $ahora->modify("-{$d} days")->format('Y-m-d');
-            $turnos = Jornada::agenda($pid, $f);
-            if (! $turnos) {
-                continue;
-            }
-            $limite = max(array_map(fn ($t) => Jornada::intervalo($f, $t)[1], $turnos))->modify("+{$h} hours");
-            if ($ahora <= $limite) {
+            $limite = self::finDelTurno($pid, $f)?->modify("+{$h} hours");
+            if ($limite && $ahora <= $limite) {
                 $out[] = ['fecha' => $f, 'limite' => $limite];
             }
         }
@@ -124,16 +122,28 @@ class TurnoEspecificoService
         return $out;
     }
 
-    /** Plazo de reporte: N horas tras el final del último turno de ese día (+ lo reportado). */
-    private function assertPlazo(int $pid, string $f, int $min): void
+    /** Final del último turno de ese día; cuenta también el que empezó el día antes y acaba ese día (la tarde, a las 06:00). */
+    private static function finDelTurno(int $pid, string $f): ?DateTimeImmutable
     {
-        $turnos = Jornada::agenda($pid, $f);
-        if (! $turnos) {
-            throw new ErrorNegocio('No tienes turno de trabajo el '.Fechas::corta($f).' para calcular el plazo de reporte.');
-        }
-        $fin = max(array_map(fn ($t) => Jornada::intervalo($f, $t)[1], $turnos));
+        $ayer = (new DateTimeImmutable($f))->modify('-1 day')->format('Y-m-d');
+        $fines = [
+            ...array_map(fn ($t) => Jornada::intervalo($f, $t)[1], Jornada::agenda($pid, $f)),
+            ...array_filter(array_map(fn ($t) => Jornada::intervalo($ayer, $t)[1], Jornada::agenda($pid, $ayer)), fn ($fin) => $fin->format('Y-m-d') === $f),
+        ];
+
+        return $fines ? max($fines) : null;
+    }
+
+    /**
+     * Plazo de reporte: N horas tras el final del último turno de ese día (+ lo reportado) o tras acabar las horas, si fue después.
+     *
+     * @param  array{hora_inicio: string, hora_fin: string, minutos: int}  $horas
+     */
+    private function assertPlazo(int $pid, string $f, array $horas): void
+    {
+        $fin = self::finDelTurno($pid, $f) ?? throw new ErrorNegocio('No tienes turno de trabajo el '.Fechas::corta($f).' para calcular el plazo de reporte.');
         $h = $this->reglas->turnoEspecifico()['maxHorasPlazoSolicitud'];
-        $limite = $fin->modify("+{$min} minutes")->modify("+{$h} hours");
+        $limite = max($fin->modify("+{$horas['minutos']} minutes"), Jornada::intervalo($f, "extra@{$horas['hora_inicio']}-{$horas['hora_fin']}")[1])->modify("+{$h} hours");
         if (new DateTimeImmutable('now', Fechas::tz()) > $limite) {
             throw new ErrorNegocio("Fuera de plazo: solo puedes reportar turnos específicos en las {$h} horas posteriores a la finalización del turno (límite: ".$limite->format('d/m/Y, H:i').').');
         }
@@ -147,18 +157,34 @@ class TurnoEspecificoService
         return $id;
     }
 
+    /**
+     * Sus horas, que no se pueden pisar con otro servicio. Las que se asignan para más adelante respetan además la jornada
+     * máxima y el descanso; las ya hechas se registran igual.
+     *
+     * @return array{hora_inicio: string, hora_fin: string, minutos: int}
+     */
+    private function horas(Policia $p, bool $propia, string $f, mixed $desde, mixed $hasta, ?int $id = null): array
+    {
+        $minutos = ProlongacionService::minutosEntre($desde, $hasta, $f);
+        $horas = ['hora_inicio' => trim((string) $desde), 'hora_fin' => trim((string) $hasta), 'minutos' => $minutos];
+        $yaEmpezado = new DateTimeImmutable("{$f} {$horas['hora_inicio']}", Fechas::tz()) <= new DateTimeImmutable('now', Fechas::tz());
+        AgendaAgentes::assertCabe($p, $propia, $f, $horas['hora_inicio'], $horas['hora_fin'], $id ? ['especial', $id] : null, $yaEmpezado);
+
+        return $horas;
+    }
+
     /** El agente reporta sus horas. Queda pendiente: ni un administrador se la aprueba a sí mismo. */
-    public function crear(Policia $u, string $f, int $espId, mixed $horas, mixed $min, ?string $motivo): object
+    public function crear(Policia $u, string $f, int $espId, mixed $desde, mixed $hasta, ?string $motivo): object
     {
         $f = self::fecha($f);
         if ($f > Fechas::hoy()) {
             throw new ErrorNegocio('No puedes reportar horas en fechas futuras.');
         }
         $e = $this->assertEsp((int) $u->id, $espId, true);
-        $minutos = ProlongacionService::minutos($horas, $min, $f);
-        $this->assertPlazo((int) $u->id, $f, $minutos);
+        $horas = $this->horas($u, true, $f, $desde, $hasta);
+        $this->assertPlazo((int) $u->id, $f, $horas);
         $id = ComoUsuario::run($u, fn () => $this->insertar([
-            'especialidad_id' => $espId, 'solicitante_id' => $u->id, 'creado_por_id' => $u->id, 'fecha' => $f, 'minutos' => $minutos,
+            'especialidad_id' => $espId, 'solicitante_id' => $u->id, 'creado_por_id' => $u->id, 'fecha' => $f, ...$horas,
             'motivo' => trim((string) $motivo), 'cuenta_para_prioridad' => true, 'origen' => 'solicitud', 'estado' => 'pendiente_aprobacion',
         ]));
         if (! Responsable::tiene($u)) {
@@ -168,11 +194,12 @@ class TurnoEspecificoService
             }
         }
         $num = $u->numero_interno ?: $u->id;
+        $duracion = ProlongacionService::duracionYHoras((object) $horas);
         $txt = $this->avisos->texto('especifico.pendiente', ['agente' => $num, 'especialidad' => $e->nombre, 'fecha' => Fechas::conDia($f),
-            'duracion' => ProlongacionService::duracion($minutos), 'motivo' => trim((string) $motivo)]);
+            'duracion' => $duracion, 'motivo' => trim((string) $motivo)]);
         $aprobadores = $this->avisos->aprobadores((int) $u->id);
         foreach (DestinatariosAvisos::filtrar('turnos-especificos', 'app', $aprobadores) as $p) {
-            $this->avisos->campana((int) $p->id, 'info', "Nuevo turno específico ({$e->nombre}) de Nº {$num}: ".ProlongacionService::duracion($minutos).' el '.Fechas::corta($f).'.', "/turnos-especificos/{$id}", 'turnos-especificos');
+            $this->avisos->campana((int) $p->id, 'info', "Nuevo turno específico ({$e->nombre}) de Nº {$num}: {$duracion}".' el '.Fechas::corta($f).'.', "/turnos-especificos/{$id}", 'turnos-especificos');
         }
         foreach (DestinatariosAvisos::filtrar('turnos-especificos', 'telegram', $aprobadores) as $p) {
             $this->avisos->telegram($p, $txt, 'turnos-especificos', ['inline_keyboard' => [
@@ -185,7 +212,7 @@ class TurnoEspecificoService
     }
 
     /** El responsable asigna horas directamente (aprobadas). */
-    public function asignar(Policia $u, int $pid, string $f, int $espId, mixed $horas, mixed $min, ?string $motivo): object
+    public function asignar(Policia $u, int $pid, string $f, int $espId, mixed $desde, mixed $hasta, ?string $motivo): object
     {
         if (! $this->puedeAsignar($u)) {
             throw new ErrorNegocio('No tienes permiso para asignar turnos específicos.');
@@ -196,15 +223,21 @@ class TurnoEspecificoService
         }
         $f = self::fecha($f);
         $e = $this->assertEsp($pid, $espId, false);
-        $minutos = ProlongacionService::minutos($horas, $min, $f);
-        $id = ComoUsuario::autorizado($u, fn () => $this->insertar([
-            'especialidad_id' => $espId, 'solicitante_id' => $pid, 'creado_por_id' => $u->id, 'fecha' => $f, 'minutos' => $minutos,
-            'motivo' => trim((string) $motivo), 'cuenta_para_prioridad' => true, 'origen' => 'asignacion',
-            'estado' => 'aprobada', 'aprobada_en' => now(), 'aprobada_por_id' => $u->id, 'aplicada_en' => now(),
-        ]));
-        $this->avisos->campana($pid, 'info', 'Se te han asignado '.ProlongacionService::duracion($minutos)." de {$e->nombre} el ".Fechas::corta($f).'. Cuando estén hechas, rellena y envía su hoja de horas extra.', "/turnos-especificos/{$id}", 'turnos-especificos');
+        [$id, $horas] = ComoUsuario::autorizado($u, function () use ($u, $p, $pid, $f, $espId, $desde, $hasta, $motivo) {
+            // En la misma cola que los turnos extra: ve lo que se acaba de asignar.
+            Bloqueo::tomar(TurnoExtraService::COLA);
+            $horas = $this->horas($p, false, $f, $desde, $hasta);
+
+            return [$this->insertar([
+                'especialidad_id' => $espId, 'solicitante_id' => $pid, 'creado_por_id' => $u->id, 'fecha' => $f, ...$horas,
+                'motivo' => trim((string) $motivo), 'cuenta_para_prioridad' => true, 'origen' => 'asignacion',
+                'estado' => 'aprobada', 'aprobada_en' => now(), 'aprobada_por_id' => $u->id, 'aplicada_en' => now(),
+            ]), $horas];
+        });
+        $duracion = ProlongacionService::duracionYHoras((object) $horas);
+        $this->avisos->campana($pid, 'info', 'Se te han asignado '.$duracion." de {$e->nombre} el ".Fechas::corta($f).'. Cuando estén hechas, rellena y envía su hoja de horas extra.', "/turnos-especificos/{$id}", 'turnos-especificos');
         $this->avisos->telegram($p, $this->avisos->texto('especifico.asignado', ['especialidad' => $e->nombre, 'fecha' => Fechas::conDia($f),
-            'duracion' => ProlongacionService::duracion($minutos)]), 'turnos-especificos');
+            'duracion' => $duracion]), 'turnos-especificos');
 
         return $this->find($id);
     }
@@ -277,7 +310,7 @@ class TurnoEspecificoService
         return $s;
     }
 
-    public function editar(Policia $u, int $id, string $f, int $espId, mixed $horas, mixed $min, ?string $motivo): object
+    public function editar(Policia $u, int $id, string $f, int $espId, mixed $desde, mixed $hasta, ?string $motivo): object
     {
         $s = $this->find($id) ?? throw new ErrorNegocio('Solicitud no encontrada.');
         if (! $this->puedeEditar($s, $u)) {
@@ -286,18 +319,18 @@ class TurnoEspecificoService
         $f = self::fecha($f);
         $propia = (int) $s->solicitante_id === (int) $u->id;
         $this->assertEsp((int) $s->solicitante_id, $espId, $propia);
-        $minutos = ProlongacionService::minutos($horas, $min, $f);
+        $horas = $this->horas($propia ? $u : Policia::findOrFail($s->solicitante_id), $propia, $f, $desde, $hasta, $id);
         if ($s->estado === 'pendiente_aprobacion' && $propia) {
             // El agente corrige el suyo: mismas reglas que al reportarlo.
             if ($f > Fechas::hoy()) {
                 throw new ErrorNegocio('No puedes reportar horas en fechas futuras.');
             }
-            $this->assertPlazo((int) $u->id, $f, $minutos);
+            $this->assertPlazo((int) $u->id, $f, $horas);
         }
-        $this->actualizar($u, $id, $s->estado, ['fecha' => $f, 'especialidad_id' => $espId, 'minutos' => $minutos, 'motivo' => trim((string) $motivo),
+        $this->actualizar($u, $id, $s->estado, ['fecha' => $f, 'especialidad_id' => $espId, ...$horas, 'motivo' => trim((string) $motivo),
             'cuenta_para_prioridad' => true]);
         if (! $propia) {
-            $this->avisos->campana((int) $s->solicitante_id, 'info', 'Han actualizado tu turno específico del '.Fechas::corta($f).' ('.ProlongacionService::duracion($minutos).').', "/turnos-especificos/{$id}", 'turnos-especificos');
+            $this->avisos->campana((int) $s->solicitante_id, 'info', 'Han actualizado tu turno específico del '.Fechas::corta($f).': '.ProlongacionService::duracionYHoras((object) $horas).'.', "/turnos-especificos/{$id}", 'turnos-especificos');
         }
 
         return $this->find($id);

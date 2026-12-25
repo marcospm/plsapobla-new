@@ -67,15 +67,15 @@ class TurnoEspecificoController extends Controller
     {
         return $request->validate([
             'fecha' => ['required', 'date_format:Y-m-d'], 'especialidad_id' => ['required', 'integer'],
-            'horas' => ['nullable', 'string', 'max:5'], 'minutos' => ['nullable', 'string', 'max:5'],
+            'hora_inicio' => ['required', 'date_format:H:i'], 'hora_fin' => ['required', 'date_format:H:i'],
             'motivo' => ['nullable', 'string', 'max:1000'], 'policia_id' => ['nullable', 'integer'],
-        ], ['especialidad_id.required' => 'Selecciona la especialidad.']);
+        ], ['hora_inicio.*' => 'Indica la hora de inicio.', 'hora_fin.*' => 'Indica la hora de fin.', 'especialidad_id.required' => 'Selecciona la especialidad.']);
     }
 
     public function store(Request $request)
     {
         $d = $this->datos($request);
-        $s = $this->svc->crear($request->user(), $d['fecha'], (int) $d['especialidad_id'], $d['horas'] ?? '', $d['minutos'] ?? '', $d['motivo'] ?? '');
+        $s = $this->svc->crear($request->user(), $d['fecha'], (int) $d['especialidad_id'], $d['hora_inicio'], $d['hora_fin'], $d['motivo'] ?? '');
 
         return redirect()->route('turnos-especificos.show', $s->id)->with('status', $s->estado === 'aprobada' ? 'Horas registradas y aprobadas.' : 'Horas reportadas. Quedan pendientes de aprobación.');
     }
@@ -83,7 +83,7 @@ class TurnoEspecificoController extends Controller
     public function asignar(Request $request)
     {
         $d = $this->datos($request);
-        $s = $this->svc->asignar($request->user(), (int) ($d['policia_id'] ?? 0), $d['fecha'], (int) $d['especialidad_id'], $d['horas'] ?? '', $d['minutos'] ?? '', $d['motivo'] ?? '');
+        $s = $this->svc->asignar($request->user(), (int) ($d['policia_id'] ?? 0), $d['fecha'], (int) $d['especialidad_id'], $d['hora_inicio'], $d['hora_fin'], $d['motivo'] ?? '');
 
         return redirect()->route('turnos-especificos.show', $s->id)->with('status', 'Turno específico asignado.');
     }
@@ -113,7 +113,7 @@ class TurnoEspecificoController extends Controller
     public function update(Request $request, int $id)
     {
         $d = $this->datos($request);
-        $this->svc->editar($request->user(), $id, $d['fecha'], (int) $d['especialidad_id'], $d['horas'] ?? '', $d['minutos'] ?? '', $d['motivo'] ?? '');
+        $this->svc->editar($request->user(), $id, $d['fecha'], (int) $d['especialidad_id'], $d['hora_inicio'], $d['hora_fin'], $d['motivo'] ?? '');
 
         return redirect()->route('turnos-especificos.show', $id)->with('status', 'Turno específico actualizado.');
     }

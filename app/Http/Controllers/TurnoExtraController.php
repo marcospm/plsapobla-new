@@ -536,11 +536,13 @@ class TurnoExtraController extends Controller
             return redirect()->route('turnos-extra.reparto')->withErrors(['reparto' => 'No hay turnos listos para repartir.']);
         }
 
-        return view('turnos-extra.propuesta', ['p' => $propuestas->calcular($anio, self::cambiosPropuesta((array) old('agente', []), (array) old('propuesto', []), (array) old('fija', []))),
-            'motivos' => (array) old('motivos', [])]);
+        return view('turnos-extra.propuesta', ['p' => $propuestas->calcular($anio), 'motivos' => []]);
     }
 
-    /** Recalcula la propuesta con los cambios de quien reparte o, si confirma, asigna todos los turnos. */
+    /**
+     * Recalcula la propuesta con los cambios de quien reparte o, si confirma, asigna todos los turnos. La propuesta con cambios se
+     * enseña aquí mismo, sin pasar por la sesión: va en una cookie y con muchos turnos no caben, así que se perderían.
+     */
     public function confirmarPropuesta(Request $request, PropuestaRepartoService $propuestas)
     {
         $d = $request->validate(['anio' => ['required', 'integer'], 'huella' => ['nullable', 'string', 'max:64'], 'agente' => ['nullable', 'array'], 'agente.*' => ['nullable', 'integer'],
@@ -549,17 +551,22 @@ class TurnoExtraController extends Controller
         if (! $this->local->puedeAsignar($u)) {
             return redirect()->route('turnos-extra.index')->withErrors(['permiso' => 'Solo el administrador o un responsable de turnos extra pueden repartir.']);
         }
-        $volver = redirect()->route('turnos-extra.propuesta', ['anio' => $d['anio']]);
+        $anio = (int) $d['anio'];
+        $cambios = self::cambiosPropuesta($d['agente'] ?? [], $d['propuesto'] ?? [], $d['fija'] ?? []);
+        $propuesta = fn () => view('turnos-extra.propuesta', ['p' => $propuestas->calcular($anio, $cambios), 'motivos' => $d['motivos'] ?? []]);
+        if (! ($this->reparto->anios()[$anio]['repartibles'] ?? 0)) {
+            return redirect()->route('turnos-extra.reparto')->withErrors(['reparto' => 'No hay turnos listos para repartir.']);
+        }
         if ($request->input('hacer') === 'recalcular') {
-            return $volver->withInput()->withFragment('plaza-'.(int) $request->input('fila'));
+            return $propuesta();
         }
         try {
-            $n = $propuestas->confirmar($u, (int) $d['anio'], self::cambiosPropuesta($d['agente'] ?? [], $d['propuesto'] ?? [], $d['fija'] ?? []), $d['motivos'] ?? [], (string) ($d['huella'] ?? ''));
+            $n = $propuestas->confirmar($u, $anio, $cambios, $d['motivos'] ?? [], (string) ($d['huella'] ?? ''));
         } catch (ErrorNegocio $e) {
-            return $volver->withInput()->withErrors(['reparto' => $e->getMessage()]);
+            return response($propuesta()->withErrors(['reparto' => $e->getMessage()]), 422);
         }
 
-        return redirect()->route('turnos-extra.reparto', ['anio' => $d['anio']])->with('status', ($n === 1 ? 'Se ha asignado 1 turno' : "Se han asignado {$n} turnos")
+        return redirect()->route('turnos-extra.reparto', ['anio' => $anio])->with('status', ($n === 1 ? 'Se ha asignado 1 turno' : "Se han asignado {$n} turnos")
             .' y se ha avisado a los agentes. Si tienes que corregir alguno, abre su ficha y toca «Desasignar».');
     }
 

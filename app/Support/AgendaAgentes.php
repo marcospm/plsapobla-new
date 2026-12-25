@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\Policia;
 use DateTimeImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -31,6 +32,9 @@ class AgendaAgentes
 
     /** @var Collection<int, Collection<int, object>>|null */
     private ?Collection $cuadrantes = null;
+
+    /** @var Collection<int, Collection<int, object>>|null */
+    private ?Collection $servicios = null;
 
     /**
      * @param  list<int>  $pids
@@ -115,6 +119,93 @@ class AgendaAgentes
         }
 
         return null;
+    }
+
+    /**
+     * Por qué otro servicio que no sale como turno en el cuadrante (sus horas de policía tutor, un turno extra asignado en
+     * otro municipio, un turno especial o una prolongación) no deja hacer ese turno, con las reglas de cualquier jornada:
+     * no se pisan y, si entre los dos no queda el descanso mínimo, son una sola jornada, que no puede pasar del máximo de
+     * horas de principio a fin. Null si encajan.
+     *
+     * @param  array{string, int}|null  $salvo  tipo e id de lo que se está comprobando (municipal, especial o prolongacion): no choca consigo mismo
+     * @param  bool  $conCuadrante  mira también los turnos del cuadrante (para lo que no pasa por Jornada::assertAlAnadir())
+     * @param  bool  $soloSiSePisan  para lo que ya se ha hecho: se registra aunque no haya dejado el descanso
+     * @return array{tutor: bool, motivo: string}|null
+     */
+    public function choque(int $pid, string $fecha, string $turno, ?array $salvo = null, bool $conCuadrante = false, bool $soloSiSePisan = false): ?array
+    {
+        [$inicio, $fin] = Jornada::intervalo($fecha, $turno);
+        $reglas = null;
+        foreach ([-1, 0, 1] as $n) {
+            $dia = (new DateTimeImmutable($fecha))->modify("{$n} day")->format('Y-m-d');
+            $servicios = $this->otrosServicios($pid, $dia);
+            if ($conCuadrante) {
+                foreach ($this->agenda($pid, $dia) as $t) {
+                    $servicios[] = ['tipo' => 'cuadrante', 'id' => 0, 'que' => 'turno en el cuadrante', 'turno' => $t];
+                }
+            }
+            foreach ($servicios as $s) {
+                if ($salvo === [$s['tipo'], $s['id']]) {
+                    continue;
+                }
+                $reglas ??= app(Reglas::class)->jornada($inicio);
+                [$entra, $sale] = Jornada::intervalo($dia, $s['turno']);
+                $horas = fn (int $segundos) => str_replace('.', ',', (string) round($segundos / 3600, 1)).' h';
+                $descanso = max($inicio->getTimestamp() - $sale->getTimestamp(), $entra->getTimestamp() - $fin->getTimestamp());
+                $seguidas = max($sale, $fin)->getTimestamp() - min($entra, $inicio)->getTimestamp();
+                $noCabe = ! $soloSiSePisan && $seguidas > $reglas['maxHoras'] * 3600;
+                $porque = match (true) {
+                    $descanso < 0 => 'se pisan',
+                    $descanso === 0 && $noCabe => 'serían '.$horas($seguidas)." seguidas (máximo {$reglas['maxHoras']} h)",
+                    $descanso < $reglas['minHorasDescanso'] * 3600 && $noCabe => 'solo quedarían '.$horas($descanso)." de descanso (mínimo {$reglas['minHorasDescanso']} h)",
+                    default => null,
+                };
+                if ($porque) {
+                    return ['tutor' => $s['tipo'] === 'tutor', 'motivo' => "{$s['que']} el ".Fechas::corta($dia).' de '.$entra->format('H:i').' a '.$sale->format('H:i').": {$porque}"];
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Unas horas sueltas (turno especial o prolongación) no se pueden pisar con ningún otro servicio del agente.
+     *
+     * @param  array{string, int}|null  $salvo  ver choque()
+     */
+    public static function assertCabe(Policia $p, bool $propia, string $fecha, string $desde, string $hasta, ?array $salvo, bool $soloSiSePisan): void
+    {
+        $choque = (new self([(int) $p->id], [$fecha]))->choque((int) $p->id, $fecha, "extra@{$desde}-{$hasta}", $salvo, true, $soloSiSePisan);
+        if ($choque) {
+            throw new ErrorNegocio(($propia ? ($choque['tutor'] ? 'Eres ' : 'Tienes ') : 'Nº '.($p->numero_interno ?: $p->id).($choque['tutor'] ? ' es ' : ' tiene ')).$choque['motivo'].'.');
+        }
+    }
+
+    /** @return list<array{tipo: string, id: int, que: string, turno: string}> */
+    private function otrosServicios(int $pid, string $dia): array
+    {
+        if ($this->servicios === null) {
+            $pids = array_keys($this->pids);
+            $deUnDia = fn (string $tipo, string $tabla, string $fecha) => DB::table($tabla)->whereIn('solicitante_id', $pids)->whereIn('estado', Ausencias::ACTIVOS)
+                ->whereNotNull('hora_inicio')->whereBetween($fecha, [$this->desde, $this->hasta])
+                ->selectRaw("'{$tipo}' as tipo, id, solicitante_id as policia_id, {$fecha} as fecha_inicio, {$fecha} as fecha_fin, hora_inicio, hora_fin, null as municipio");
+            $this->servicios = DB::table('app_policia_tutor')->whereIn('policia_id', $pids)
+                ->where('fecha_inicio', '<=', $this->hasta)->where('fecha_fin', '>=', $this->desde)
+                ->selectRaw("'tutor' as tipo, id, policia_id, fecha_inicio, fecha_fin, hora_inicio, hora_fin, null as municipio")
+                ->unionAll(DB::table('turnos_municipales_inscripciones as i')->join('turnos_municipales as t', 't.id', '=', 'i.turno_municipal_id')
+                    ->whereIn('i.policia_id', $pids)->where('i.estado', 'asignado')
+                    ->where('t.fecha_inicio', '<=', $this->hasta)->where('t.fecha_fin', '>=', $this->desde)
+                    ->selectRaw("'municipal' as tipo, t.id, i.policia_id, t.fecha_inicio, t.fecha_fin, t.hora_inicio, t.hora_fin, t.municipio"))
+                ->unionAll($deUnDia('especial', 'app_solicitudes_turno_especifico', 'fecha'))
+                ->unionAll($deUnDia('prolongacion', 'app_solicitudes_prolongacion', 'dia_inicio'))
+                ->get()->groupBy('policia_id');
+        }
+
+        return ($this->servicios[$pid] ?? collect())->filter(fn ($s) => substr($s->fecha_inicio, 0, 10) <= $dia && substr($s->fecha_fin, 0, 10) >= $dia)
+            ->map(fn ($s) => ['tipo' => $s->tipo, 'id' => (int) $s->id, 'turno' => 'extra@'.substr($s->hora_inicio, 0, 5).'-'.substr($s->hora_fin, 0, 5), 'que' => match ($s->tipo) {
+                'tutor' => 'policía tutor', 'municipal' => "un turno extra en {$s->municipio}", 'especial' => 'un turno especial', default => 'una prolongación',
+            }])->values()->all();
     }
 
     /** Cuadrante del agente vigente ese día. */

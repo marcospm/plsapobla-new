@@ -2,7 +2,10 @@
 
 namespace Tests\E2E;
 
+use App\Models\Policia;
 use App\Services\TurnoExtraService;
+use App\Support\CuadranteRepository;
+use App\Support\Fechas;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -91,5 +94,37 @@ class DesgloseFaltanPoliciasTest extends E2ETestCase
         [$desglose, $cuadre] = $this->datos();
         $this->assertSame([1, 1], [$desglose[self::$tutor]['faltan'], $desglose[self::$tutor]['convocadas']]);
         $this->assertSame([3, 2, 1], [$cuadre['faltan'], $cuadre['porPublicar'], $cuadre['convocadas']]);
+    }
+
+    public function test_05_el_tutor_cuenta_en_el_turno_extra_que_tiene_asignado(): void
+    {
+        [$f, $t] = explode('|', self::$tutor);
+        $celda = fn () => collect(app(CuadranteRepository::class)->vistaMensual((int) substr($f, 0, 4), (int) substr($f, 5, 2), date('Y-m-d'))['filas'])->firstWhere('policiaId', 5)['celdas'][(int) substr($f, 8, 2)];
+        $this->assertSame('PT', $celda()['codigo']);
+        // Se le da a él el turno que faltaba por cubrir (su turno de siempre, tapado por ser tutor, no contaba).
+        DB::table(TurnoExtraService::TABLA)->where('fecha', $f)->where('turno', $t)->update(['policia_asignado_id' => 5, 'asignado_en' => now()]);
+        [$desglose, $cuadre] = $this->datos();
+        $this->assertArrayNotHasKey(self::$tutor, $desglose, 'Ya no falta nadie en ese turno');
+        $this->assertSame(2, $cuadre['faltan']);
+        $this->assertSame('PT+'.($t === 'dia' ? 'D' : 'T').'*', $celda()['codigo']);
+        $this->assertStringContainsString('servicio extraordinario', $celda()['title']);
+        $this->puedeVer(1, '/cuadrante?mes='.substr($f, 0, 7));
+    }
+
+    public function test_06_las_horas_de_tutor_siguen_las_reglas_de_jornada_al_coger_un_turno_extra(): void
+    {
+        $f = $this->diaLibreHolgado(5, $this->dia(60));
+        $agente = Policia::find(5);
+        $motivo = fn (string $turno, int $dias = 0) => app(TurnoExtraService::class)->validar(date('Y-m-d', strtotime("{$f} {$dias} days")), $turno, $agente)['motivo'] ?? null;
+        $this->assertNull($motivo('dia'));
+        $this->assertNull($motivo('noche'));
+        DB::table('app_policia_tutor')->insert(['policia_id' => 5, 'fecha_inicio' => $f, 'fecha_fin' => $f, 'hora_inicio' => '08:00', 'hora_fin' => '15:00']);
+        $tutor = 'Es policía tutor el '.Fechas::corta($f).' de 08:00 a 15:00: ';
+        $this->assertSame("{$tutor}se pisan", $motivo('dia'));
+        $this->assertSame("{$tutor}se pisan", $motivo('extra@14:00-20:00'));
+        $this->assertSame("{$tutor}solo quedarían 3 h de descanso (mínimo 11 h)", $motivo('noche'));
+        $this->assertSame("{$tutor}serían 18 h seguidas (máximo 16 h)", $motivo('extra@15:00-02:00'));
+        $this->assertNull($motivo('extra@15:00-20:00'), 'Uno detrás de otro, 12 h');
+        $this->assertStringNotContainsString('tutor', (string) $motivo('dia', 1), 'Al día siguiente ya ha descansado');
     }
 }

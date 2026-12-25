@@ -24,12 +24,11 @@
         <p class="alert alert-warning">{{ $p['enPlazo'] === 1 ? 'Queda 1 turno' : "Quedan {$p['enPlazo']} turnos" }} todavía en plazo para apuntarse. No {{ $p['enPlazo'] === 1 ? 'entra' : 'entran' }} en la propuesta: es más justo esperar y repartirlos todos juntos.</p>
     @endif
 
-    <form method="POST" action="{{ route('turnos-extra.confirmarPropuesta') }}" id="te-propuesta" autocomplete="off">
+    <form method="POST" action="{{ route('turnos-extra.confirmarPropuesta', ['anio' => $p['anio']]) }}" id="te-propuesta" autocomplete="off">
         @csrf
         <input type="hidden" name="anio" value="{{ $p['anio'] }}">
         <input type="hidden" name="huella" value="{{ $p['huella'] }}">
         <input type="hidden" name="hacer" value="confirmar">
-        <input type="hidden" name="fila" value="0">
         @foreach ($p['plazas'] as $k => $x)
             @php $g = $x['g']; $i = $loop->index; @endphp
             <div @class(['tg-turno', 'te-plaza', 'te-plaza-cambiada' => $x['cambiada']]) id="plaza-{{ $i }}">
@@ -83,7 +82,7 @@
     f.querySelectorAll('.js-plaza').forEach(function (s) {
         s.addEventListener('change', function () {
             f.elements.hacer.value = 'recalcular';
-            f.elements.fila.value = s.dataset.fila;
+            f.action = f.action.split('#')[0] + '#plaza-' + s.dataset.fila;
             f.submit();
         });
     });

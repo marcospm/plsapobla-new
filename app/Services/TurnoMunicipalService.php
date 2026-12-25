@@ -72,7 +72,7 @@ class TurnoMunicipalService
         return preg_match('/^\d{2}:\d{2}$/', (string) $t->hora_inicio) && preg_match('/^\d{2}:\d{2}$/', (string) $t->hora_fin) ? "extra@{$t->hora_inicio}-{$t->hora_fin}" : null;
     }
 
-    /** Por qué el agente no puede apuntarse por su jornada (16 h seguidas, descanso, solapes), o null si puede. */
+    /** Por qué el agente no puede apuntarse por su jornada (16 h seguidas, descanso, solapes) o una ausencia, o null si puede. */
     public function motivoNoPuedeApuntarse(object $t, Policia $p): ?string
     {
         if (self::esCuentaAdmin($p)) {
@@ -102,7 +102,13 @@ class TurnoMunicipalService
         $f = substr($t->fecha_inicio, 0, 10);
         $fin = substr($t->fecha_fin, 0, 10);
         $datos ??= new AgendaAgentes([(int) $p->id], [$f, $fin]);
+        $pid = (int) $p->id;
         for ($i = 0; $f <= $fin && $i < 31; $i++) {
+            $ausencia = $datos->ausencia($pid, $f);
+            $motivo = $ausencia ? "{$ausencia} el ".Fechas::corta($f) : ($datos->choque($pid, $f, $b, isset($t->id) ? ['municipal', (int) $t->id] : null)['motivo'] ?? null);
+            if ($motivo) {
+                throw new ErrorNegocio('Nº '.($p->numero_interno ?: $pid).": {$motivo}");
+            }
             Jornada::assertAlAnadir($p, $f, $b, 'el turno extra de otro municipio', $datos);
             $f = (new DateTimeImmutable($f))->modify('+1 day')->format('Y-m-d');
         }
@@ -212,12 +218,13 @@ class TurnoMunicipalService
         [$municipio, $plazas, $ini, $fin, $hi, $hf, $detalle] = self::validarDatos($d);
         $limite = TurnoExtraService::limite($d['inscripcion_hasta'] ?? null, new DateTimeImmutable("{$ini} {$hi}", Fechas::tz()), false);
         [$antes, $asignados] = ComoUsuario::run($u, function () use ($id, $municipio, $plazas, $ini, $fin, $hi, $hf, $detalle, $limite, $d) {
+            Bloqueo::tomar(TurnoExtraService::COLA);
             $t = $this->find($id, true) ?? throw new ErrorNegocio('Turno extra en otro municipio no encontrado.');
             $asig = $this->inscripciones($id)->where('estado', 'asignado');
             if ($plazas !== null && $plazas < $asig->count()) {
                 throw new ErrorNegocio("Hay {$asig->count()} policía(s) asignado(s). Las plazas no pueden ser menos.");
             }
-            $nuevo = (object) ['fecha_inicio' => $ini, 'fecha_fin' => $fin, 'hora_inicio' => $hi, 'hora_fin' => $hf];
+            $nuevo = (object) ['id' => $id, 'fecha_inicio' => $ini, 'fecha_fin' => $fin, 'hora_inicio' => $hi, 'hora_fin' => $hf];
             $cambio = $ini !== substr($t->fecha_inicio, 0, 10) || $fin !== substr($t->fecha_fin, 0, 10) || $hi !== $t->hora_inicio || $hf !== $t->hora_fin;
             if ($cambio) {
                 $conf = [];
@@ -370,6 +377,7 @@ class TurnoMunicipalService
             throw new ErrorNegocio('No tienes permiso para asignar turnos extra.');
         }
         [$t, $p, $cubierto, $insc] = ComoUsuario::autorizado($u, function () use ($u, $inscripcionId) {
+            Bloqueo::tomar(TurnoExtraService::COLA);
             $ins = DB::table(self::I)->where('id', $inscripcionId)->first() ?? throw new ErrorNegocio('Inscripción no encontrada.');
             $t = $this->find((int) $ins->turno_municipal_id, true) ?? throw new ErrorNegocio('Turno no encontrado.');
             if ($ins->estado !== 'inscrito') {
@@ -437,7 +445,7 @@ class TurnoMunicipalService
 
             return (object) ['inscripcion' => $i, 'policia' => $p, 'ok' => $ok, 'motivo' => $motivo, 'stats' => $stats[(int) $p->id] ?? Prioridad::vacio()];
         })->filter();
-        $eleg = $lista->filter(fn ($c) => $c->ok)->sort(fn ($a, $b) => Prioridad::comparar($a->policia, $b->policia, $stats))->values();
+        $eleg = collect(Prioridad::ordenar($lista->filter(fn ($c) => $c->ok), $stats, fn ($c) => $c->policia));
 
         return $eleg->concat($lista->reject(fn ($c) => $c->ok)->values());
     }
@@ -465,6 +473,7 @@ class TurnoMunicipalService
             throw new ErrorNegocio('No tienes permiso para asignar turnos extra.');
         }
         [$t, $p] = ComoUsuario::autorizado($u, function () use ($u, $id, $pid, $forzar) {
+            Bloqueo::tomar(TurnoExtraService::COLA);
             $t = $this->find($id, true) ?? throw new ErrorNegocio('Turno no encontrado.');
             if (! $t->activo) {
                 throw new ErrorNegocio('Esta convocatoria está cerrada.');

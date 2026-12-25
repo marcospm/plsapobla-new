@@ -33,7 +33,7 @@ class PrioridadController extends Controller
         // Ranking completo (el número de prioridad no cambia al filtrar). Subinspector y la cuenta «admin» no entran en la rueda.
         $ranking = Policia::query()->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))->where(fn ($q) => $q->whereNull('activo')->orWhere('activo', true))
             ->where(fn ($q) => $q->whereNull('categoria')->orWhere('categoria', '!=', 'Subinspector'))->get()->reject(fn (Policia $p) => $p->esCuentaAdmin())
-            ->sort(fn ($a, $b) => Prioridad::comparar($a, $b, $stats))->values();
+            ->pipe(fn ($todos) => collect(Prioridad::ordenar($todos, $stats, fn (Policia $p) => $p)));
 
         $filas = $ranking->map(fn ($p, $i) => ['p' => $p, 's' => $stats[(int) $p->id] ?? Prioridad::vacio(), 'prioridad' => $i + 1]);
         $conteo = ['all' => $ranking->count(), 'Policía' => $ranking->where('categoria', 'Policía')->count(), 'Oficial' => $ranking->where('categoria', 'Oficial')->count()];
@@ -115,7 +115,7 @@ class PrioridadController extends Controller
             foreach (DB::table($tabla)->where('solicitante_id', $id)->where('estado', 'aprobada')->whereBetween('fecha', [$ini, $fin])
                 ->when($tipo === 'prolongacion', fn ($q) => $q->where('cuenta_para_prioridad', true))->get() as $s) {
                 $filas->push(['tipo' => $tipo, 'fecha' => substr($s->fecha, 0, 10), 'fechaFin' => substr($s->fecha, 0, 10),
-                    'lugar' => $tipo === 'especifico' ? ($esp[$s->especialidad_id] ?? 'Específico') : 'Sa Pobla', 'horario' => isset($s->turno) && $s->turno ? $CM::labelTurno($s->turno) : '—',
+                    'lugar' => $tipo === 'especifico' ? ($esp[$s->especialidad_id] ?? 'Específico') : 'Sa Pobla', 'horario' => ProlongacionService::horario($s) ?? (isset($s->turno) && $s->turno ? $CM::labelTurno($s->turno) : '—'),
                     'detalle' => (string) $s->motivo, 'duracion' => ProlongacionService::duracion((int) $s->minutos), 'url' => route($ruta, $s->id)]);
             }
         }

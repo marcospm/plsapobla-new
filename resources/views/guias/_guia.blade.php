@@ -44,7 +44,8 @@
     @media (min-width: 720px) { .guia-si-no { grid-template-columns: 1fr 1fr; } }
     .guia-estados { width: 100%; border-collapse: collapse; margin: .5rem 0; }
     .guia-estados td { border-top: 1px solid #e5e7eb; padding: .45rem .4rem; vertical-align: top; }
-    .guia-estados td:first-child { white-space: nowrap; font-weight: 700; }
+    .guia-estados td:first-child { font-weight: 700; }
+    @media (min-width: 720px) { .guia-estados td:first-child { white-space: nowrap; } }
     .guia-indice a { font-weight: 600; }
     .guia-fin { text-align: center; margin: 2rem 0 1rem; }
     .guia h2.guia-part { scroll-margin-top: 5rem; }

@@ -57,7 +57,7 @@ class SolicitudesDeMisAgentesTest extends E2ETestCase
         // Ayer trabajó de día: todavía está en plazo para comunicarla, caiga donde caiga su ciclo.
         DB::table('app_cuadrante_dias')->where('fecha', $this->dia(-1))->whereIn('cuadrante_id', DB::table('app_cuadrantes')->where('policia_id', $agente)->select('id'))
             ->update(['tipo' => 'trabajo', 'turno' => 'dia']);
-        $this->ok($agente, '/prolongacion', ['fecha' => $this->dia(-1), 'turno' => 'dia', 'horas' => '1', 'minutos' => '0', 'motivo' => 'Atestado largo']);
+        $this->ok($agente, '/prolongacion', ['fecha' => $this->dia(-1), 'turno' => 'dia', ...$this->trasTurno('dia', 60), 'motivo' => 'Atestado largo']);
 
         return array_combine(self::APARTADOS, array_map(fn ($t) => (int) $this->ultimo($t)->id, ['app_solicitudes_ap', 'app_solicitudes_baja',
             'app_solicitudes_compensacion', 'app_solicitudes_vacaciones', 'app_solicitudes_permiso', 'app_solicitudes_prolongacion']));

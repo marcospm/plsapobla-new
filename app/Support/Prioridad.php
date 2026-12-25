@@ -133,6 +133,27 @@ class Prioridad
     }
 
     /**
+     * Una lista en el orden de prioridad. Si a alguien le falta la fecha de antigüedad puede no haber un orden único (el 1 va antes que el 2 y
+     * el 2 que el 3 por número, y el 3 que el 1 por fecha). Por eso se parte siempre del número de agente: los mismos agentes
+     * salen siempre igual, vengan como vengan.
+     *
+     * @template T
+     *
+     * @param  iterable<T>  $lista
+     * @param  callable(T): object  $policia  el agente de cada elemento
+     * @return list<T>
+     */
+    public static function ordenar(iterable $lista, array $stats, callable $policia): array
+    {
+        $lista = collect($lista)->values()->all();
+        $base = fn (object $p) => [Antiguedad::numero($p), (int) $p->id];
+        usort($lista, fn ($a, $b) => $base($policia($a)) <=> $base($policia($b)));
+        usort($lista, fn ($a, $b) => self::comparar($policia($a), $policia($b), $stats));
+
+        return $lista;
+    }
+
+    /**
      * Por qué $este va detrás de $delante (o por qué va primero, si $delante es null).
      * Misma regla que comparar(): horas y después antigüedad.
      */

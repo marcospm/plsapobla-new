@@ -31,6 +31,12 @@ class TurnoExtraService
 {
     public const TABLA = 'app_vacantes';
 
+    /**
+     * Asignar, quitar o mover un turno extra (de aquí o de otro municipio) se hace de uno en uno: así quien va segundo ve lo
+     * que acaba de hacer el primero y no se dan a la vez dos turnos que no caben en la misma jornada.
+     */
+    public const COLA = 'turnos-extra-asignar';
+
     public function __construct(private Reglas $reglas, private Ausencias $ausencias, private Avisos $avisos, private PlantillasTelegram $textos) {}
 
     // ---------------------------------------------------------------- permisos
@@ -130,17 +136,19 @@ class TurnoExtraService
     }
 
     /**
-     * Inscripción activa de cada agente en la convocatoria: su id y cuándo se apuntó.
+     * Inscripción activa de cada agente en la convocatoria: su id y cuándo se apuntó. Sin los que ya tienen una plaza de este
+     * mismo turno, aunque sigan apuntados en otra que se ha añadido después.
      *
      * @return array<int, ?string>
      */
-    private static function apuntados(array $g): array
+    public static function apuntados(array $g): array
     {
         $vistos = [];
+        $asignados = $g['asignadas']->mapWithKeys(fn ($v) => [(int) $v->policia_asignado_id => true])->all();
         foreach ($g['pendientes'] as $v) {
             foreach (self::inscripciones($v) as $i) {
                 $pid = (int) ($i['policiaId'] ?? 0);
-                if ($pid && ($i['estado'] ?? 'inscrito') === 'inscrito' && ! isset($vistos[$pid])) {
+                if ($pid && ($i['estado'] ?? 'inscrito') === 'inscrito' && ! isset($vistos[$pid]) && ! isset($asignados[$pid])) {
                     $vistos[$pid] = $i['inscritoEn'] ?? null;
                 }
             }
@@ -248,12 +256,6 @@ class TurnoExtraService
         return (string) ($p->numero_interno ?: ($p->username ?: '#'.$p->id));
     }
 
-    /** Ausencia (aprobada o pendiente) que impide trabajar ese día. */
-    private function ausenciaEseDia(int $pid, string $f): ?string
-    {
-        return (new AgendaAgentes([$pid], [$f]))->ausencia($pid, $f);
-    }
-
     /**
      * ¿Puede el agente cubrir este turno? ['ok', 'error' (3.ª persona), 'self' (2.ª persona), 'motivo', 'cuadrante'].
      *
@@ -278,6 +280,9 @@ class TurnoExtraService
         }
         if ($aus = $datos->ausencia($pid, $fecha)) {
             return $no('El '.Fechas::corta($fecha)." está de {$aus}", 'No puedes apuntarte a este turno extra: el '.Fechas::corta($fecha)." estás de {$aus}.");
+        }
+        if ($choque = $datos->choque($pid, $fecha, $turno)) {
+            return $no(($choque['tutor'] ? 'Es ' : 'Tiene ').$choque['motivo'], 'No puedes apuntarte a este turno extra: '.($choque['tutor'] ? 'eres ' : 'tienes ').$choque['motivo'].'.');
         }
         try {
             Jornada::assertAlAnadir($p, $fecha, $turno, 'el turno extra', $datos);
@@ -313,7 +318,7 @@ class TurnoExtraService
                 return (object) ['policia' => $i->policia, 'inscritoEn' => $i->inscritoEn, 'ok' => $val['ok'], 'motivo' => $val['ok'] ? null : $val['motivo'],
                     'stats' => $stats[(int) $i->policia->id] ?? Prioridad::vacio()];
             });
-        $eleg = $lista->filter(fn ($c) => $c->ok)->sort(fn ($a, $b) => Prioridad::comparar($a->policia, $b->policia, $stats))->values();
+        $eleg = collect(Prioridad::ordenar($lista->filter(fn ($c) => $c->ok), $stats, fn ($c) => $c->policia));
         $no = $lista->reject(fn ($c) => $c->ok)->sortBy(fn ($c) => str_pad((string) $c->policia->numero_interno, 10, '0', STR_PAD_LEFT))->values();
 
         return $eleg->concat($no);
@@ -766,6 +771,7 @@ class TurnoExtraService
         }
         $motivoFueraDeOrden = trim((string) $motivoFueraDeOrden);
         $res = ComoUsuario::autorizado($u, function () use ($u, $vacanteId, $p, $manual, $forzar, $motivoFueraDeOrden, $enBlanco) {
+            Bloqueo::tomar(self::COLA);
             $fueraDeOrden = null;
             $g = $this->grupo($vacanteId, true) ?? throw new ErrorNegocio('Turno extra no encontrado.');
             if ($g['asignadas']->contains(fn ($v) => (int) $v->policia_asignado_id === (int) $p->id)) {
@@ -990,6 +996,7 @@ class TurnoExtraService
         }
         $renuncia = $propio && ! $deshacer;
         $g = ComoUsuario::autorizado($u, function () use ($vacanteId, $pid, $renuncia) {
+            Bloqueo::tomar(self::COLA);
             $g = $this->grupo($vacanteId, true);
             $v = $g['vacantes']->firstWhere('id', $vacanteId);
             if ((int) $v->policia_asignado_id !== $pid) {
@@ -1221,6 +1228,7 @@ class TurnoExtraService
             throw new ErrorNegocio('Solo el administrador o un responsable del cuadrante pueden eliminar turnos extra.');
         }
         $g = ComoUsuario::autorizado($u, function () use ($vacanteId) {
+            Bloqueo::tomar(self::COLA);
             $g = $this->grupo($vacanteId, true) ?? throw new ErrorNegocio('Turno extra no encontrado.');
             foreach ($g['asignadas'] as $v) {
                 $this->quitarDeCuadrante((int) $v->policia_asignado_id, $g['fecha'], $g['turno']);
@@ -1261,6 +1269,7 @@ class TurnoExtraService
         $urgente = false;
 
         [$g, $rep, $cambioHorario] = ComoUsuario::autorizado($u, function () use ($u, $vacanteId, $fecha, $turno, $plazas, $motivo, $limite, $urgente) {
+            Bloqueo::tomar(self::COLA);
             $g = $this->grupo($vacanteId, true) ?? throw new ErrorNegocio('Turno extra no encontrado.');
             $cambio = $fecha !== $g['fecha'] || $turno !== $g['turno'];
             if ($cambio && DB::table(self::TABLA)->where('fecha', $fecha)->where('turno', $turno)->exists()) {
@@ -1328,7 +1337,7 @@ class TurnoExtraService
         return $rep;
     }
 
-    /** Jornada del agente si su bloque ($f1,$t1) pasa a ser ($f2,$t2). */
+    /** Ausencias y jornada del agente si su bloque ($f1,$t1) pasa a ser ($f2,$t2). */
     private function assertSustitucion(?Policia $p, string $f1, string $t1, string $f2, string $t2): void
     {
         if (! $p || $p->eliminado) {
@@ -1338,6 +1347,13 @@ class TurnoExtraService
             throw new ErrorNegocio('Nº '.self::num($p).': sin cuadrante vigente el '.Fechas::corta($f2));
         }
         $pid = (int) $p->id;
+        $datos = new AgendaAgentes([$pid], [$f2]);
+        if ($aus = $datos->ausencia($pid, $f2)) {
+            throw new ErrorNegocio('Nº '.self::num($p)." está de {$aus} el ".Fechas::corta($f2).'.');
+        }
+        if ($choque = $datos->choque($pid, $f2, $t2)) {
+            throw new ErrorNegocio('Nº '.self::num($p).($choque['tutor'] ? ' es ' : ' tiene ').$choque['motivo'].'.');
+        }
         $fechas = [];
         foreach ([$f1, $f2] as $f) {
             for ($i = -2; $i <= 2; $i++) {
@@ -1369,6 +1385,7 @@ class TurnoExtraService
             throw new ErrorNegocio('Selecciona dos turnos extra distintos.');
         }
         [$a, $b] = ComoUsuario::autorizado($u, function () use ($u, $idA, $idB) {
+            Bloqueo::tomar(self::COLA);
             $rows = DB::table(self::TABLA)->whereIn('id', [$idA, $idB])->lockForUpdate()->get()->keyBy('id');
             $a = $rows[$idA] ?? null;
             $b = $rows[$idB] ?? null;
@@ -1393,12 +1410,6 @@ class TurnoExtraService
             }
             $this->assertSustitucion($pa, $fa, $a->turno, $fb, $b->turno);
             $this->assertSustitucion($pb, $fb, $b->turno, $fa, $a->turno);
-            if ($aus = $this->ausenciaEseDia((int) $pa->id, $fb)) {
-                throw new ErrorNegocio('Nº '.self::num($pa)." está de {$aus} el ".Fechas::corta($fb).'.');
-            }
-            if ($aus = $this->ausenciaEseDia((int) $pb->id, $fa)) {
-                throw new ErrorNegocio('Nº '.self::num($pb)." está de {$aus} el ".Fechas::corta($fa).'.');
-            }
             $this->quitarDeCuadrante((int) $pa->id, $fa, $a->turno);
             $this->quitarDeCuadrante((int) $pb->id, $fb, $b->turno);
             foreach ([[$pa, $fb, $b->turno], [$pb, $fa, $a->turno]] as [$p, $f, $t]) {

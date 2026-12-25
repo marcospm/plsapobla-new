@@ -3,7 +3,6 @@
 @php
     $titulo = ['nuevo' => 'Reportar horas de especialidad', 'asignar' => 'Asignar turno específico', 'editar' => 'Editar turno específico'][$modo];
     $accion = ['nuevo' => route('turnos-especificos.store'), 'asignar' => route('turnos-especificos.asignar'), 'editar' => $s ? route('turnos-especificos.update', $s->id) : ''][$modo];
-    $min = $s ? (int) $s->minutos : null;
 @endphp
 
 @section('title', $titulo.' · Policía Local de Sa Pobla')
@@ -47,10 +46,7 @@
                 <label class="form-label" for="ts-fecha">Fecha</label>
                 <input class="form-control" type="date" id="ts-fecha" name="fecha" required value="{{ old('fecha', $s ? substr($s->fecha, 0, 10) : '') }}" @if ($modo === 'nuevo') max="{{ \App\Support\Fechas::hoy() }}" @endif>
             </div>
-            <div class="d-flex gap-2" style="flex-wrap:wrap">
-                <div class="form-group" style="max-width:9rem"><label class="form-label" for="ts-h">Horas</label><input class="form-control" type="number" min="0" max="{{ app(\App\Support\Reglas::class)->maxHorasPosible() }}" step="1" id="ts-h" name="horas" value="{{ old('horas', $min !== null ? intdiv($min, 60) : '') }}"></div>
-                <div class="form-group" style="max-width:9rem"><label class="form-label" for="ts-m">Minutos</label><input class="form-control" type="number" min="0" max="59" step="1" id="ts-m" name="minutos" value="{{ old('minutos', $min !== null ? $min % 60 : '') }}"></div>
-            </div>
+            @include('partials.horas-desde-hasta', ['id' => 'ts', 's' => $s])
             <div class="form-group">
                 <label class="form-label" for="ts-motivo">Detalle (opcional)</label>
                 <textarea class="form-control" id="ts-motivo" name="motivo" rows="2" maxlength="1000">{{ old('motivo', $s->motivo ?? '') }}</textarea>

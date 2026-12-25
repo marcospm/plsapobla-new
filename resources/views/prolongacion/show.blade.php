@@ -10,6 +10,7 @@
     @endif
     <div class="card"><div class="card-body">
         <p><strong>Fecha:</strong> {{ \App\Support\Fechas::conDia($s->fecha) }} · {{ \App\Support\CuadranteMensual::labelTurno($s->turno) }}</p>
+        @if ($horario = \App\Services\ProlongacionService::horario($s))<p><strong>Horario:</strong> {{ $horario }}</p>@endif
         <p><strong>Duración:</strong> {{ \App\Services\ProlongacionService::duracion((int) $s->minutos) }}</p>
         <p><strong>Motivo:</strong> {{ $s->motivo }}</p>
         <p><strong>Origen:</strong> {{ $s->origen === 'asignacion' ? 'Asignada por Nº '.($creador?->numero_interno ?: '—') : 'Comunicada por el agente' }}</p>

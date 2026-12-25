@@ -6,6 +6,7 @@ use App\Models\Policia;
 use App\Support\AppState;
 use App\Support\CuadranteMensual;
 use App\Support\Fechas;
+use App\Support\Jornada;
 use App\Support\PlantillasTelegram;
 use App\Support\Reglas;
 use DateTimeImmutable;
@@ -347,5 +348,25 @@ abstract class E2ETestCase extends TestCase
         $nuevo = is_file($log) ? (string) file_get_contents($log, false, null, static::$tamanoLog) : '';
 
         return array_values(array_map(fn ($l) => mb_substr($l, 0, 400), array_filter(preg_split('/\R/', $nuevo), fn ($l) => preg_match('/\.(ERROR|CRITICAL|ALERT|EMERGENCY):/', $l))));
+    }
+
+    /** @return array{hora_inicio: string, hora_fin: string} una prolongación de esos minutos al acabar el turno (día o tarde) */
+    protected function trasTurno(string $turno, int $minutos): array
+    {
+        $inicio = CuadranteMensual::normalizar($turno) === 'dia' ? '18:00' : '06:00';
+
+        return ['hora_inicio' => $inicio, 'hora_fin' => date('H:i', strtotime("2027-01-01 {$inicio} +{$minutos} minutes"))];
+    }
+
+    /**
+     * @param  int  $despues  minutos que pasan antes de empezar (p. ej. los de una prolongación de ese día)
+     * @return array{hora_inicio: string, hora_fin: string} unas horas sueltas que no se pisan con el turno que tenga ese día
+     */
+    protected function horasLibres(int $pid, string $fecha, int $minutos, int $despues = 0): array
+    {
+        $noches = collect(Jornada::turnosTrabajo($pid, $fecha))->contains(fn ($t) => CuadranteMensual::normalizar($t) !== 'dia');
+        $inicio = date('H:i', strtotime('2027-01-01 '.($noches ? '10:00' : '18:00')." +{$despues} minutes"));
+
+        return ['hora_inicio' => $inicio, 'hora_fin' => date('H:i', strtotime("2027-01-01 {$inicio} +{$minutos} minutes"))];
     }
 }

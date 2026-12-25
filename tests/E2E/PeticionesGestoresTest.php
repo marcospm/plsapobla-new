@@ -128,7 +128,7 @@ class PeticionesGestoresTest extends E2ETestCase
 
         // Prolongación en nombre de otro agente (botón «Asignar»): el responsable del cuadrante, a cualquiera; un agente, no.
         [$fp, $tp] = $this->diaTrabajo(self::AGENTE, $this->dia(-10));
-        $pro = ['policia_id' => self::AGENTE, 'fecha' => $fp, 'turno' => $tp, 'horas' => '1', 'minutos' => '30', 'motivo' => 'Detenido al final del turno'];
+        $pro = ['policia_id' => self::AGENTE, 'fecha' => $fp, 'turno' => $tp, ...$this->trasTurno($tp, 90), 'motivo' => 'Detenido al final del turno'];
         $this->rechazado(5, '/prolongacion/asignar', $pro);
         $this->puedeVer(self::RESPONSABLE_CUADRANTE, '/prolongacion')->assertSee('Asignar');
         $this->puedeVer(self::RESPONSABLE_CUADRANTE, '/prolongacion/asignar')->assertSee('Se registra en nombre del agente');
@@ -141,7 +141,7 @@ class PeticionesGestoresTest extends E2ETestCase
         $this->ok(self::ADMIN, '/especialidades', ['codigo' => 'MOTO', 'nombre' => 'Motorista']);
         $esp = $this->ultimo('app_especialidades')->id;
         $this->ok(self::ADMIN, "/especialidades/{$esp}/asignar", ['policia_id' => self::AGENTE]);
-        $hes = ['policia_id' => self::AGENTE, 'fecha' => $fp, 'especialidad_id' => $esp, 'horas' => '2', 'minutos' => '0', 'motivo' => 'Escolta'];
+        $hes = ['policia_id' => self::AGENTE, 'fecha' => $fp, 'especialidad_id' => $esp, ...$this->horasLibres(self::AGENTE, $fp, 120, 90), 'motivo' => 'Escolta'];
         $this->rechazado(5, '/turnos-especificos/asignar', $hes);
         $this->puedeVer(self::RESPONSABLE_CUADRANTE, '/turnos-especificos')->assertSee('Asignar');
         $this->puedeVer(self::RESPONSABLE_CUADRANTE, '/turnos-especificos/asignar')->assertSee('Se registra en nombre del agente');

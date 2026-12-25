@@ -75,7 +75,7 @@ class GestionSolicitudesTest extends E2ETestCase
     public function test_01_prolongacion_aprobada_desde_la_bandeja_no_cuenta_para_horas_extra(): void
     {
         [$f, $t] = $this->diaTrabajo(self::AGENTE, $this->dia(-20));
-        $this->ok(self::AGENTE, '/prolongacion', ['fecha' => $f, 'turno' => $t, 'horas' => '1', 'minutos' => '0', 'motivo' => 'Detenido al final del turno']);
+        $this->ok(self::AGENTE, '/prolongacion', ['fecha' => $f, 'turno' => $t, ...$this->trasTurno($t, 60), 'motivo' => 'Detenido al final del turno']);
         $p = $this->ultimo('app_solicitudes_prolongacion');
         $this->assertSame('pendiente_aprobacion', $p->estado);
 
@@ -281,7 +281,7 @@ class GestionSolicitudesTest extends E2ETestCase
 
         // Prolongación propia pendiente: también sin motivo.
         [$fp, $tp] = $this->diaTrabajo(self::AGENTE, $this->dia(-20), 3);
-        $this->ok(self::AGENTE, '/prolongacion', ['fecha' => $fp, 'turno' => $tp, 'horas' => '0', 'minutos' => '45', 'motivo' => 'Relevo tardío']);
+        $this->ok(self::AGENTE, '/prolongacion', ['fecha' => $fp, 'turno' => $tp, ...$this->trasTurno($tp, 45), 'motivo' => 'Relevo tardío']);
         $p = $this->ultimo('app_solicitudes_prolongacion');
         $this->puedeVer(self::AGENTE, "/prolongacion/{$p->id}")->assertSee('Retirar solicitud');
         $this->ok(self::AGENTE, "/prolongacion/{$p->id}/cancelar");
@@ -339,10 +339,10 @@ class GestionSolicitudesTest extends E2ETestCase
         for ($n = 5; ([$fp, $tp] = $this->diaTrabajo(self::AGENTE, $this->dia(-20), $n)) && $fp >= $this->dia(0); $n--) {
             $this->assertGreaterThan(0, $n);
         }
-        $this->ok(self::AGENTE, '/prolongacion', ['fecha' => $fp, 'turno' => $tp, 'horas' => '1', 'minutos' => '0', 'motivo' => 'Atestado']);
+        $this->ok(self::AGENTE, '/prolongacion', ['fecha' => $fp, 'turno' => $tp, ...$this->trasTurno($tp, 60), 'motivo' => 'Atestado']);
         $p = $this->ultimo('app_solicitudes_prolongacion');
         $this->puedeVer(self::AGENTE, "/prolongacion/{$p->id}/editar")->assertDontSee('Cuenta para horas extra');
-        $this->ok(self::AGENTE, "/prolongacion/{$p->id}/editar", ['fecha' => $fp, 'turno' => $tp, 'horas' => '1', 'minutos' => '30', 'motivo' => 'Atestado largo']);
+        $this->ok(self::AGENTE, "/prolongacion/{$p->id}/editar", ['fecha' => $fp, 'turno' => $tp, ...$this->trasTurno($tp, 90), 'motivo' => 'Atestado largo']);
         $p = DB::table('app_solicitudes_prolongacion')->where('id', $p->id)->first();
         $this->assertSame(['pendiente_aprobacion', 90], [$p->estado, (int) $p->minutos]);
     }

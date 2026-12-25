@@ -77,6 +77,10 @@ class TurnosExtraDeVariosMesesTest extends E2ETestCase
         $this->ok(1, '/turnos-extra/reparto', ['anio' => self::anio(), 'vacante_id' => $this->rep(0), 'policia_id' => self::A]);
         $a = collect(app(RepartoExtraService::class)->estado(self::anio())['agentes'])->first(fn ($x) => (int) $x['policia']->id === self::A);
         $this->assertSame([2, 1, false], [$a['quiere'], $a['tiene'], $a['completo']]);
+        // Los que le quedan se numeran 1, 2, 3, sin el hueco del que ya le han dado, igual en su lista que en el reparto.
+        preg_match_all('/js-num" aria-hidden="true">([^<]*)</', (string) $this->puedeVer(self::A, '/turnos-extra')->getContent(), $m);
+        $this->assertSame(['1', '2', '3'], $m[1]);
+        $this->assertSame([2], array_column($a['opciones'], 'orden'), 'Su preferido, el 1, sigue en plazo');
         $plaza = $this->rep(0);
         // «Deshacer» vuelve al reparto.
         $this->como(1)->post("/turnos-extra/local-{$plaza}/desasignar", ['deshacer' => 1, 'vacante_id' => $plaza, '_fecha' => self::$f[0], '_turno' => 'dia', 'volver_anio' => self::anio()])

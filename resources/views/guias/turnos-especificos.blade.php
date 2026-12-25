@@ -33,7 +33,8 @@
 
 <x-guia-paso numero="3" titulo="Rellénalo y toca «Guardar»" img="x03-formulario.png" movil alt="Formulario Reportar horas de especialidad">
     <p>El recuadro azul te dice <strong>de qué días</strong> todavía puedes reportar horas.</p>
-    <p>Elige la <strong>Especialidad</strong> y la <strong>Fecha</strong>, y pon las <strong>Horas</strong> y los <strong>Minutos</strong>.</p>
+    <p>Elige la <strong>Especialidad</strong> y la <strong>Fecha</strong>, y pon la <strong>Hora de inicio</strong> y la <strong>Hora de fin</strong>. La app calcula cuánto tiempo es.</p>
+    <p>Esas horas no se pueden pisar con tu turno ni con otro servicio que ya tengas (un turno extra, las horas de policía tutor…).</p>
     <p>El <strong>Detalle</strong> es opcional (por ejemplo, «Seguimiento de dos casos»). Toca <strong>Guardar</strong>.</p>
 </x-guia-paso>
 
@@ -61,7 +62,8 @@
 <div class="guia-caja guia-info">
     <p class="guia-caja-titulo">Si eres administrador o responsable del cuadrante</p>
     <ul class="mb-0">
-        <li>En <strong>Turnos/horas especiales</strong> tienes el botón <strong>Asignar</strong>: elige el <strong>Agente</strong> (cualquiera con especialidad) y registra las horas en su nombre. Quedan aprobadas al guardarlas, le llega un aviso y le sale la hoja de horas extra por rellenar (si el día aún no ha pasado, al terminar ese día).</li>
+        <li>En <strong>Turnos/horas especiales</strong> tienes el botón <strong>Asignar</strong>: elige el <strong>Agente</strong> (cualquiera con especialidad) y registra las horas en su nombre. Quedan aprobadas al guardarlas, le llega un aviso y le sale la hoja de horas extra por rellenar (cuando acaben).</li>
+        <li>Si son para más adelante, la app no deja asignarlas si se pisan con otro servicio del agente, si no le dejan el descanso o si se pasa de la jornada máxima. Tampoco le dejará coger después un turno extra que no encaje con ellas.</li>
         <li>Tus propias horas quedan pendientes y las puedes <strong>aprobar tú mismo</strong>.</li>
     </ul>
 </div>

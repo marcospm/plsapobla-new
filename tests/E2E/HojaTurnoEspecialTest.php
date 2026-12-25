@@ -4,6 +4,7 @@ namespace Tests\E2E;
 
 use App\Models\Policia;
 use App\Services\CuadranteAdminService;
+use App\Support\Fechas;
 use Illuminate\Support\Facades\DB;
 
 /** Los turnos especiales (horas de especialidad) aprobados llevan la misma hoja de horas extra que los turnos extra. */
@@ -75,11 +76,14 @@ class HojaTurnoEspecialTest extends E2ETestCase
 
     public function test_lo_asignado_para_otro_dia_espera_a_que_pase(): void
     {
-        $this->ok(1, '/turnos-especificos/asignar', ['policia_id' => self::AGENTE, 'fecha' => $this->dia(3), 'especialidad_id' => $this->ultimo('app_especialidades')->id, 'horas' => '2', 'minutos' => '0', 'motivo' => '']);
+        $f = $this->dia(3);
+        $this->ok(1, '/turnos-especificos/asignar', ['policia_id' => self::AGENTE, 'fecha' => $f, 'especialidad_id' => $this->ultimo('app_especialidades')->id, 'hora_inicio' => '10:00', 'hora_fin' => '12:00', 'motivo' => '']);
         $url = '/hojas-horas-extra/especifico/'.$this->ultimo('app_solicitudes_turno_especifico')->id;
         $this->noPuedeVer(self::AGENTE, $url);
         $this->puedeVer(self::AGENTE, '/hojas-horas-extra')->assertSee('Cuando acabe el turno');
-        $this->travelTo(now()->addDays(4));
+        $this->travelTo(new \DateTimeImmutable("{$f} 11:30", Fechas::tz()));
+        $this->noPuedeVer(self::AGENTE, $url);
+        $this->travelTo(new \DateTimeImmutable("{$f} 12:30", Fechas::tz()));
         $this->puedeVer(self::AGENTE, $url);
         $this->travelBack();
     }

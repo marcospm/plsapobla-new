@@ -28,7 +28,7 @@
                     <td data-label="Agente">{{ $s->numero_interno ?: '—' }}</td>
                     <td data-label="Especialidad">{{ $s->esp_nombre ?: '—' }}</td>
                     <td data-label="Fecha">{{ \App\Support\Fechas::conDia($s->fecha) }}</td>
-                    <td data-label="Duración">{{ \App\Services\ProlongacionService::duracion((int) $s->minutos) }}</td>
+                    <td data-label="Duración">{{ \App\Services\ProlongacionService::duracionYHoras($s) }}</td>
                     <td data-label="Motivo">@if (trim((string) $s->motivo) !== '')<span title="{{ $s->motivo }}">{{ \Illuminate\Support\Str::limit(trim($s->motivo), 80, '…') }}</span>@else—@endif</td>
                     <td data-label="Estado">@include('partials.estado', ['estado' => $s->estado])</td>
                     <td data-label=""><a href="{{ route('turnos-especificos.show', $s->id) }}" class="btn btn-sm btn-secondary">Ver</a></td>

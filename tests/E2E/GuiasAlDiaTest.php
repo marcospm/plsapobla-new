@@ -74,14 +74,14 @@ class GuiasAlDiaTest extends E2ETestCase
         'prolongacion' => [
             '/inicio' => ['Refuerzos y horas', 'Prolongación'],
             '/prolongacion' => ['Reportar'],
-            '/prolongacion/nueva' => ['Comunicar prolongación', 'Fecha del turno prolongado', 'Turno', 'Horas', 'Minutos', 'Motivo', 'Guardar'],
+            '/prolongacion/nueva' => ['Comunicar prolongación', 'Fecha del turno prolongado', 'Turno', 'Hora de inicio', 'Hora de fin', 'Motivo', 'Guardar'],
         ],
         'turnos-especificos' => [
             '/inicio' => ['Refuerzos y horas', 'Turnos/horas especiales', 'Rellenar hoja'],
             '/turnos-especificos' => ['Reportar horas', 'Mis hojas de horas extra', 'Rellenar hoja'],
             '/turnos-especificos/{especifico}' => ['Rellenar hoja de horas extra'],
             '/hojas-horas-extra/especifico/{especifico}' => ['Hoja de horas extra', 'Enviar'],
-            '/turnos-especificos/nuevo' => ['Especialidad', 'Fecha', 'Horas', 'Minutos', 'Detalle (opcional)', 'Guardar'],
+            '/turnos-especificos/nuevo' => ['Especialidad', 'Fecha', 'Hora de inicio', 'Hora de fin', 'Detalle (opcional)', 'Guardar'],
         ],
         'hojas-servicio' => [
             '/inicio' => ['Documentación e informes', 'Hojas de servicio'],
@@ -229,7 +229,7 @@ class GuiasAlDiaTest extends E2ETestCase
         $especifico = 0;
         if ($guia === 'turnos-especificos') {
             // Unas horas ya aprobadas, para que salga la hoja de horas extra.
-            $this->ok(1, '/turnos-especificos/asignar', ['policia_id' => self::AGENTE, 'fecha' => $this->dia(-2), 'especialidad_id' => $this->ultimo('app_especialidades')->id, 'horas' => '2', 'minutos' => '0', 'motivo' => '']);
+            $this->ok(1, '/turnos-especificos/asignar', ['policia_id' => self::AGENTE, 'fecha' => $this->dia(-2), 'especialidad_id' => $this->ultimo('app_especialidades')->id, ...$this->horasLibres(self::AGENTE, $this->dia(-2), 120), 'motivo' => '']);
             $especifico = $this->ultimo('app_solicitudes_turno_especifico')->id;
         }
         foreach (self::PANTALLAS[$guia] as $url => $textos) {

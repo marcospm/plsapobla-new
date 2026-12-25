@@ -97,7 +97,7 @@ class ReporteService
 
         // cuentaExtra: si quien la aprobó marcó «Cuenta para horas extra» (solo esas suman en la prioridad).
         return $q->get()->map(fn ($s) => ['id' => 'P'.$s->id, 'lugar' => 'Prolongación', 'detalle' => trim((string) $s->motivo),
-            'fecha' => Fechas::corta($s->fecha), 'horario' => CuadranteMensual::labelTurno($s->turno), 'horas' => Prioridad::redondear(((int) $s->minutos) / 60), 'agentes' => [(int) $s->solicitante_id],
+            'fecha' => Fechas::corta($s->fecha), 'horario' => ProlongacionService::horario($s) ?? CuadranteMensual::labelTurno($s->turno), 'horas' => Prioridad::redondear(((int) $s->minutos) / 60), 'agentes' => [(int) $s->solicitante_id],
             'cuentaExtra' => self::bool($s->cuenta_para_prioridad ?? false)])->all();
     }
 
@@ -107,7 +107,7 @@ class ReporteService
         $q = DB::table('app_solicitudes_turno_especifico')->where('estado', 'aprobada')->when($desde, fn ($q) => $q->where('fecha', '>=', $desde))->when($hasta, fn ($q) => $q->where('fecha', '<=', $hasta))->orderByDesc('fecha')->orderByDesc('id');
 
         return $q->get()->map(fn ($s) => ['id' => 'E'.$s->id, 'lugar' => $esp[$s->especialidad_id] ?? 'Especialidad', 'detalle' => trim((string) $s->motivo),
-            'fecha' => Fechas::corta($s->fecha), 'horario' => Prioridad::formatoHoras(((int) $s->minutos) / 60).' h', 'horas' => Prioridad::redondear(((int) $s->minutos) / 60), 'agentes' => [(int) $s->solicitante_id]])->all();
+            'fecha' => Fechas::corta($s->fecha), 'horario' => ProlongacionService::horario($s) ?? Prioridad::formatoHoras(((int) $s->minutos) / 60).' h', 'horas' => Prioridad::redondear(((int) $s->minutos) / 60), 'agentes' => [(int) $s->solicitante_id]])->all();
     }
 
     private function tutor(?string $desde, ?string $hasta): array
@@ -184,7 +184,7 @@ class ReporteService
         [$ini, $fin] = $mes ? ["{$mes}-01", date('Y-m-t', strtotime("{$mes}-01"))] : ["{$anio}-01-01", "{$anio}-12-31"];
         $stats = Prioridad::statsEntre($ini, $fin);
         $pol = Policia::where(fn ($w) => $w->whereNull('eliminado')->orWhere('eliminado', false))->where('activo', true)->sinCuentaAdmin()->get()->all();
-        usort($pol, fn ($a, $b) => Prioridad::comparar($a, $b, $stats));
+        $pol = Prioridad::ordenar($pol, $stats, fn ($p) => $p);
         $filas = [];
         foreach ($pol as $i => $p) {
             $filas[] = ['p' => $p, 's' => $stats[(int) $p->id] ?? Prioridad::vacio(), 'prioridad' => $i + 1];

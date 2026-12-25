@@ -229,7 +229,7 @@ class RolesTest extends E2ETestCase
             $this->ok(self::ADMIN, "/especialidades/{$esp}/asignar", ['policia_id' => $pid]);
         }
         $datos = fn (int $pid, int $saltar = 0) => ['policia_id' => $pid, 'fecha' => $this->diaTrabajo($pid, $this->dia(-20), $saltar)[0], 'especialidad_id' => $esp,
-            'horas' => '2', 'minutos' => '0', 'motivo' => 'Escolta', 'cuenta_para_prioridad' => 1];
+            ...$this->horasLibres($pid, $this->diaTrabajo($pid, $this->dia(-20), $saltar)[0], 120, 60), 'motivo' => 'Escolta', 'cuenta_para_prioridad' => 1];
 
         $this->rechazado(self::RASO, '/turnos-especificos/asignar', $datos(self::AGENTE_DE_SUPERVISOR));
         $this->noPuedeVer(self::RASO, '/turnos-especificos/asignar');
@@ -242,7 +242,7 @@ class RolesTest extends E2ETestCase
         $this->ok(self::ASIGNADOR_ESPECIFICOS, '/turnos-especificos/asignar', $datos(self::RASO));
 
         $pro = fn (int $pid, int $saltar = 0) => ['policia_id' => $pid, 'fecha' => $this->diaTrabajo($pid, $this->dia(-20), $saltar)[0],
-            'turno' => $this->diaTrabajo($pid, $this->dia(-20), $saltar)[1], 'horas' => '1', 'minutos' => '0', 'motivo' => 'Diligencias', 'cuenta_para_prioridad' => 1];
+            'turno' => $this->diaTrabajo($pid, $this->dia(-20), $saltar)[1], ...$this->trasTurno($this->diaTrabajo($pid, $this->dia(-20), $saltar)[1], 60), 'motivo' => 'Diligencias', 'cuenta_para_prioridad' => 1];
         foreach ([self::RASO, self::ASIGNADOR_ESPECIFICOS, self::ASIGNADOR_EXTRAS] as $sinPermiso) {
             $this->rechazado($sinPermiso, '/prolongacion/asignar', $pro(self::AGENTE_DE_SUPERVISOR));
         }

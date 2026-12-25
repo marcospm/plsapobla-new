@@ -321,16 +321,16 @@ class FlujosTest extends E2ETestCase
         $this->ok(1, "/especialidades/{$e->id}/asignar", ['policia_id' => 3]);
 
         $fecha = $this->diaTrabajo(3, $this->dia(-20))[0];
-        $this->assertStringContainsString('Fuera de plazo', $this->rechazado(3, '/turnos-especificos', ['fecha' => $fecha, 'especialidad_id' => $e->id, 'horas' => '3', 'minutos' => '30', 'motivo' => 'Vuelo en la feria']));
-        $this->ok(1, '/turnos-especificos/asignar', ['policia_id' => 3, 'fecha' => $fecha, 'especialidad_id' => $e->id, 'horas' => '3', 'minutos' => '30', 'motivo' => 'Vuelo en la feria', 'cuenta_para_prioridad' => 1]);
+        $this->assertStringContainsString('Fuera de plazo', $this->rechazado(3, '/turnos-especificos', ['fecha' => $fecha, 'especialidad_id' => $e->id, ...$this->horasLibres(3, $fecha, 210), 'motivo' => 'Vuelo en la feria']));
+        $this->ok(1, '/turnos-especificos/asignar', ['policia_id' => 3, 'fecha' => $fecha, 'especialidad_id' => $e->id, ...$this->horasLibres(3, $fecha, 210), 'motivo' => 'Vuelo en la feria', 'cuenta_para_prioridad' => 1]);
         $s = $this->ultimo('app_solicitudes_turno_especifico');
         if ($s->estado !== 'aprobada') {
             $this->rechazado(4, "/turnos-especificos/{$s->id}/aprobar");
             $this->ok(1, "/turnos-especificos/{$s->id}/aprobar", ['cuenta_para_prioridad' => 1]);
         }
         $this->assertSame('aprobada', DB::table('app_solicitudes_turno_especifico')->where('id', $s->id)->value('estado'));
-        $this->ok(1, "/turnos-especificos/{$s->id}/editar", ['fecha' => $fecha, 'especialidad_id' => $e->id, 'horas' => '4', 'minutos' => '0', 'motivo' => 'Vuelo en la feria (corregido)', 'cuenta_para_prioridad' => 1]);
-        $this->ok(1, '/turnos-especificos/asignar', ['policia_id' => 3, 'fecha' => $this->diaTrabajo(3, $this->dia(-20), 1)[0], 'especialidad_id' => $e->id, 'horas' => '2', 'minutos' => '0', 'motivo' => 'Apoyo', 'cuenta_para_prioridad' => 0, 'motivo_no_prioridad' => 'Formación']);
+        $this->ok(1, "/turnos-especificos/{$s->id}/editar", ['fecha' => $fecha, 'especialidad_id' => $e->id, ...$this->horasLibres(3, $fecha, 240), 'motivo' => 'Vuelo en la feria (corregido)', 'cuenta_para_prioridad' => 1]);
+        $this->ok(1, '/turnos-especificos/asignar', ['policia_id' => 3, 'fecha' => $this->diaTrabajo(3, $this->dia(-20), 1)[0], 'especialidad_id' => $e->id, ...$this->horasLibres(3, $this->diaTrabajo(3, $this->dia(-20), 1)[0], 120), 'motivo' => 'Apoyo', 'cuenta_para_prioridad' => 0, 'motivo_no_prioridad' => 'Formación']);
         $s2 = $this->ultimo('app_solicitudes_turno_especifico');
         $this->ok(1, "/turnos-especificos/{$s2->id}/cancelar", ['motivo' => 'Se suspende']);
         foreach (['/turnos-especificos', "/turnos-especificos/{$s->id}", '/turnos-especificos/asignar', '/especialidades'] as $url) {
@@ -363,14 +363,14 @@ class FlujosTest extends E2ETestCase
     public function test_09_prolongacion(): void
     {
         [$f, $t] = $this->diaTrabajo(4, $this->dia(-20));
-        $this->assertStringContainsString('Fuera de plazo', $this->rechazado(4, '/prolongacion', ['fecha' => $f, 'turno' => $t, 'horas' => '1', 'minutos' => '30', 'motivo' => 'Accidente al final del turno']));
-        $this->ok(1, '/prolongacion/asignar', ['policia_id' => 4, 'fecha' => $f, 'turno' => $t, 'horas' => '1', 'minutos' => '30', 'motivo' => 'Accidente al final del turno', 'cuenta_para_prioridad' => 1]);
+        $this->assertStringContainsString('Fuera de plazo', $this->rechazado(4, '/prolongacion', ['fecha' => $f, 'turno' => $t, ...$this->trasTurno($t, 90), 'motivo' => 'Accidente al final del turno']));
+        $this->ok(1, '/prolongacion/asignar', ['policia_id' => 4, 'fecha' => $f, 'turno' => $t, ...$this->trasTurno($t, 90), 'motivo' => 'Accidente al final del turno', 'cuenta_para_prioridad' => 1]);
         $p = $this->ultimo('app_solicitudes_prolongacion');
         if ($p->estado !== 'aprobada') {
             $this->ok(1, "/prolongacion/{$p->id}/aprobar", ['cuenta_para_prioridad' => 1]);
         }
-        $this->ok(1, "/prolongacion/{$p->id}/editar", ['fecha' => $f, 'turno' => $t, 'horas' => '2', 'minutos' => '0', 'motivo' => 'Accidente (corregido)', 'cuenta_para_prioridad' => 1]);
-        $this->ok(1, '/prolongacion/asignar', ['policia_id' => 5, 'fecha' => $this->diaTrabajo(5, $this->dia(-20))[0], 'turno' => $this->diaTrabajo(5, $this->dia(-20))[1], 'horas' => '2', 'minutos' => '0', 'motivo' => 'Detenido', 'cuenta_para_prioridad' => 1]);
+        $this->ok(1, "/prolongacion/{$p->id}/editar", ['fecha' => $f, 'turno' => $t, ...$this->trasTurno($t, 120), 'motivo' => 'Accidente (corregido)', 'cuenta_para_prioridad' => 1]);
+        $this->ok(1, '/prolongacion/asignar', ['policia_id' => 5, 'fecha' => $this->diaTrabajo(5, $this->dia(-20))[0], 'turno' => $this->diaTrabajo(5, $this->dia(-20))[1], ...$this->trasTurno($this->diaTrabajo(5, $this->dia(-20))[1], 120), 'motivo' => 'Detenido', 'cuenta_para_prioridad' => 1]);
         $p2 = $this->ultimo('app_solicitudes_prolongacion');
         $this->ok(1, "/prolongacion/{$p2->id}/cancelar", ['motivo' => 'Duplicada']);
         $this->como(4)->get('/prolongacion')->assertOk();

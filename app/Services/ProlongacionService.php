@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Policia;
+use App\Support\AgendaAgentes;
 use App\Support\Ausencias;
 use App\Support\Avisos;
 use App\Support\ComoUsuario;
@@ -39,37 +40,57 @@ class ProlongacionService
         return $h <= 0 ? "{$m} min" : ($m <= 0 ? "{$h} h" : "{$h} h {$m} min");
     }
 
-    public static function minutos(mixed $horas, mixed $minutos, ?string $fecha = null): int
+    /** Minutos que van de una hora a otra; si acaba antes de empezar, acaba al día siguiente. */
+    public static function minutosEntre(mixed $desde, mixed $hasta, ?string $fecha = null): int
     {
+        $partes = [];
+        foreach ([[$desde, 'inicio'], [$hasta, 'fin']] as [$hora, $cual]) {
+            if (! preg_match('/^([01]\d|2[0-3]):([0-5]\d)$/', trim((string) $hora), $m)) {
+                throw new ErrorNegocio("Indica la hora de {$cual}.");
+            }
+            $partes[] = (int) $m[1] * 60 + (int) $m[2];
+        }
+        $total = ($partes[1] - $partes[0] + 24 * 60) % (24 * 60);
+        if ($total === 0) {
+            throw new ErrorNegocio('La hora de fin tiene que ser distinta de la de inicio.');
+        }
         $tope = $fecha !== null ? app(Reglas::class)->jornada($fecha)['maxHoras'] : app(Reglas::class)->maxHorasPosible();
-        $h = trim(str_replace(',', '.', (string) $horas));
-        $m = trim(str_replace(',', '.', (string) $minutos));
-        $hN = $h === '' ? 0 : $h;
-        $mN = $m === '' ? 0 : $m;
-        if (! is_numeric($hN) || $hN < 0) {
-            throw new ErrorNegocio("Las horas deben ser un número entre 0 y {$tope}.");
-        }
-        if (! is_numeric($mN) || $mN < 0) {
-            throw new ErrorNegocio('Los minutos deben ser un número entre 0 y 59.');
-        }
-        if (floor((float) $hN) != $hN) {
-            throw new ErrorNegocio('Las horas deben ser un número entero (los minutos van en el otro campo).');
-        }
-        if (floor((float) $mN) != $mN || $mN >= 60) {
-            throw new ErrorNegocio('Los minutos deben ser un número entero entre 0 y 59.');
-        }
-        if ($hN > $tope) {
-            throw new ErrorNegocio("Las horas no pueden superar {$tope}. Usa horas + minutos (ej. 6 h y 20 min).");
-        }
-        $total = (int) $hN * 60 + (int) $mN;
-        if ($total <= 0) {
-            throw new ErrorNegocio('Indica una duración mayor que cero (puedes poner 0 horas y solo minutos).');
-        }
         if ($total > $tope * 60) {
-            throw new ErrorNegocio("La prolongación indicada no puede superar {$tope} horas.");
+            throw new ErrorNegocio("De {$desde} a {$hasta} son ".self::duracion($total).": no pueden superar {$tope} horas. Revisa la hora de inicio y la de fin.");
         }
 
         return $total;
+    }
+
+    /** «18:00–19:30», o null en lo registrado antes de que se pidieran las horas. */
+    public static function horario(object $s): ?string
+    {
+        return ($s->hora_inicio ?? null) ? "{$s->hora_inicio}–{$s->hora_fin}" : null;
+    }
+
+    /** «1 h 30 min (18:00–19:30)», para una prolongación o un turno especial. */
+    public static function duracionYHoras(object $s): string
+    {
+        return self::duracion((int) $s->minutos).(($h = self::horario($s)) ? " ({$h})" : '');
+    }
+
+    /**
+     * Las horas de la prolongación, que va pegada al turno: empieza cuando acaba (o acaba cuando empieza, si se entró antes).
+     *
+     * @return array{dia_inicio: string, hora_inicio: string, hora_fin: string, minutos: int}
+     */
+    private function horas(int $pid, string $f, string $turno, mixed $desde, mixed $hasta): array
+    {
+        $minutos = self::minutosEntre($desde, $hasta, $f);
+        [$ini, $fin] = Jornada::intervalo($f, $this->turnoCuadrante($pid, $f, $turno) ?? $turno);
+        $empieza = match (true) {
+            trim((string) $desde) === $fin->format('H:i') => $fin,
+            trim((string) $hasta) === $ini->format('H:i') => $ini->modify("-{$minutos} minutes"),
+            default => throw new ErrorNegocio('La prolongación va seguida del turno, que es de '.$ini->format('H:i').' a '.$fin->format('H:i').': tiene que empezar a las '.$fin->format('H:i')
+                .' (o acabar a las '.$ini->format('H:i').', si se entró antes).'),
+        };
+
+        return ['dia_inicio' => $empieza->format('Y-m-d'), 'hora_inicio' => trim((string) $desde), 'hora_fin' => trim((string) $hasta), 'minutos' => $minutos];
     }
 
     private static function turno(?string $t): string
@@ -216,24 +237,27 @@ class ProlongacionService
         return $s->estado === 'aprobada' && $u->gestionaCuadrante();
     }
 
-    public function crear(Policia $u, string $f, string $turno, mixed $horas, mixed $min, string $motivo): object
+    public function crear(Policia $u, string $f, string $turno, mixed $desde, mixed $hasta, string $motivo): object
     {
         if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $f)) {
             throw new ErrorNegocio('Indica la fecha de la prolongación.');
         }
-        $minutos = self::minutos($horas, $min, $f);
         $turno = self::turno($turno);
+        $horas = $this->horas((int) $u->id, $f, $turno, $desde, $hasta);
+        $minutos = $horas['minutos'];
         $motivo = self::motivo($motivo);
         $this->assertMax16((int) $u->id, $f, $turno, $minutos);
         $this->assertPlazo((int) $u->id, $f, $turno, $minutos);
         $this->assertSinDuplicado((int) $u->id, $f, $turno);
+        AgendaAgentes::assertCabe($u, true, $horas['dia_inicio'], $horas['hora_inicio'], $horas['hora_fin'], null, true);
 
         $id = ComoUsuario::run($u, fn () => $this->insertar([
-            'solicitante_id' => $u->id, 'creado_por_id' => $u->id, 'fecha' => $f, 'turno' => $turno, 'minutos' => $minutos,
+            'solicitante_id' => $u->id, 'creado_por_id' => $u->id, 'fecha' => $f, 'turno' => $turno, ...$horas,
             'motivo' => $motivo, 'cuenta_para_prioridad' => false, 'origen' => 'solicitud', 'estado' => 'pendiente_aprobacion',
         ]));
 
         $s = $this->find($id);
+        $duracion = self::duracionYHoras($s);
         $num = $u->numero_interno ?: $u->id;
         if (! Responsable::tiene($u)) {
             try {
@@ -243,9 +267,9 @@ class ProlongacionService
         }
         $aprobadores = $this->avisos->aprobadores((int) $u->id);
         $texto = $this->avisos->texto('prolongacion.pendiente', ['agente' => $num, 'fecha' => Fechas::conDia($f), 'turno' => CuadranteMensual::labelTurno($turno),
-            'duracion' => self::duracion($minutos), 'motivo' => $motivo]);
+            'duracion' => $duracion, 'motivo' => $motivo]);
         foreach (DestinatariosAvisos::filtrar('prolongacion', 'app', $aprobadores) as $p) {
-            $this->avisos->campana((int) $p->id, 'info', "Nueva prolongación de jornada de Nº {$num}: ".self::duracion($minutos).' el '.Fechas::corta($f).'.', "/prolongacion/{$id}", 'prolongacion');
+            $this->avisos->campana((int) $p->id, 'info', "Nueva prolongación de jornada de Nº {$num}: {$duracion}".' el '.Fechas::corta($f).'.', "/prolongacion/{$id}", 'prolongacion');
         }
         foreach (DestinatariosAvisos::filtrar('prolongacion', 'telegram', $aprobadores) as $p) {
             $this->avisos->telegram($p, $texto, 'prolongacion', ['inline_keyboard' => [
@@ -253,7 +277,7 @@ class ProlongacionService
                 [['text' => '❌ Rechazar', 'callback_data' => "pn|{$id}|{$p->id}"]],
             ]]);
         }
-        $responsable = $this->avisos->responsable($u, "Nueva prolongación de jornada de Nº {$num}: ".self::duracion($minutos).' el '.Fechas::corta($f).'.', "/prolongacion/{$id}", 'prolongacion');
+        $responsable = $this->avisos->responsable($u, "Nueva prolongación de jornada de Nº {$num}: {$duracion}".' el '.Fechas::corta($f).'.', "/prolongacion/{$id}", 'prolongacion');
         $ids = array_map(fn ($p) => (int) $p->id, $aprobadores);
         if ($u->grupo !== null) {
             $comp = Policia::query()->where('grupo', $u->grupo)->where('id', '!=', $u->id)
@@ -278,7 +302,7 @@ class ProlongacionService
      * El administrador o un responsable del cuadrante la asigna directamente (queda aprobada).
      * $cuentaHorasExtra: si suma para la prioridad de horas extra (por defecto, no).
      */
-    public function asignar(Policia $u, int $pid, string $f, string $turno, mixed $horas, mixed $min, string $motivo, bool $cuentaHorasExtra = false): object
+    public function asignar(Policia $u, int $pid, string $f, string $turno, mixed $desde, mixed $hasta, string $motivo, bool $cuentaHorasExtra = false): object
     {
         if (! $this->puedeAsignar($u)) {
             throw new ErrorNegocio('No tienes permiso para asignar prolongaciones de jornada.');
@@ -290,21 +314,23 @@ class ProlongacionService
         if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $f)) {
             throw new ErrorNegocio('Indica la fecha de la prolongación.');
         }
-        $minutos = self::minutos($horas, $min, $f);
         $turno = self::turno($turno);
+        $horas = $this->horas($pid, $f, $turno, $desde, $hasta);
         $motivo = self::motivo($motivo);
-        $this->assertMax16($pid, $f, $turno, $minutos);
+        $this->assertMax16($pid, $f, $turno, $horas['minutos']);
         $this->assertSinDuplicado($pid, $f, $turno);
+        AgendaAgentes::assertCabe($p, false, $horas['dia_inicio'], $horas['hora_inicio'], $horas['hora_fin'], null, true);
 
         // Permiso comprobado arriba.
         $id = ComoUsuario::autorizado($u, fn () => $this->insertar([
-            'solicitante_id' => $pid, 'creado_por_id' => $u->id, 'fecha' => $f, 'turno' => $turno, 'minutos' => $minutos,
+            'solicitante_id' => $pid, 'creado_por_id' => $u->id, 'fecha' => $f, 'turno' => $turno, ...$horas,
             'motivo' => $motivo, 'cuenta_para_prioridad' => $cuentaHorasExtra, 'origen' => 'asignacion', 'estado' => 'aprobada',
             'aprobada_en' => now(), 'aprobada_por_id' => $u->id, 'aplicada_en' => now(),
         ]));
-        $this->avisos->campana($pid, 'info', 'Se te ha asignado una prolongación de jornada de '.self::duracion($minutos).' el '.Fechas::corta($f).'.', "/prolongacion/{$id}", 'prolongacion');
+        $duracion = self::duracionYHoras((object) $horas);
+        $this->avisos->campana($pid, 'info', 'Se te ha asignado una prolongación de jornada de '.$duracion.' el '.Fechas::corta($f).'.', "/prolongacion/{$id}", 'prolongacion');
         $this->avisos->telegram($p, $this->avisos->texto('prolongacion.asignada', ['fecha' => Fechas::conDia($f), 'turno' => CuadranteMensual::labelTurno($turno),
-            'duracion' => self::duracion($minutos), 'motivo' => $motivo]), 'prolongacion');
+            'duracion' => $duracion, 'motivo' => $motivo]), 'prolongacion');
 
         return $this->find($id);
     }
@@ -385,7 +411,7 @@ class ProlongacionService
     }
 
     /** $cuentaHorasExtra null: lo deja como estaba. */
-    public function editar(Policia $u, int $id, string $f, string $turno, mixed $horas, mixed $min, string $motivo, ?bool $cuentaHorasExtra = null): object
+    public function editar(Policia $u, int $id, string $f, string $turno, mixed $desde, mixed $hasta, string $motivo, ?bool $cuentaHorasExtra = null): object
     {
         $s = $this->find($id) ?? throw new ErrorNegocio('Solicitud no encontrada.');
         if (! $this->puedeEditar($s, $u)) {
@@ -394,17 +420,19 @@ class ProlongacionService
         if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $f)) {
             throw new ErrorNegocio('Indica la fecha de la prolongación.');
         }
-        $minutos = self::minutos($horas, $min, $f);
         $turno = self::turno($turno);
+        $horas = $this->horas((int) $s->solicitante_id, $f, $turno, $desde, $hasta);
+        $minutos = $horas['minutos'];
         $motivo = self::motivo($motivo);
         $this->assertMax16((int) $s->solicitante_id, $f, $turno, $minutos);
         $this->assertSinDuplicado((int) $s->solicitante_id, $f, $turno, $id);
         $propia = (int) $s->solicitante_id === (int) $u->id;
+        AgendaAgentes::assertCabe($propia ? $u : Policia::findOrFail($s->solicitante_id), $propia, $horas['dia_inicio'], $horas['hora_inicio'], $horas['hora_fin'], ['prolongacion', $id], true);
         if ($s->estado === 'pendiente_aprobacion' && $propia) {
             // El agente corrige la suya: mismo plazo que al comunicarla.
             $this->assertPlazo((int) $u->id, $f, $turno, $minutos);
         }
-        $cambios = ['fecha' => $f, 'turno' => $turno, 'minutos' => $minutos, 'motivo' => $motivo];
+        $cambios = ['fecha' => $f, 'turno' => $turno, ...$horas, 'motivo' => $motivo];
         if ($s->estado === 'aprobada') {
             $cambios['cuenta_para_prioridad'] = $cuentaHorasExtra ?? (bool) $s->cuenta_para_prioridad;
         }

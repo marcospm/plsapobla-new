@@ -113,7 +113,7 @@ class PropuestaRepartoService
             if (! $siguen) {
                 break;
             }
-            usort($siguen, fn ($a, $b) => Prioridad::comparar($a['policia'], $b['policia'], $stats));
+            $siguen = Prioridad::ordenar($siguen, $stats, fn ($a) => $a['policia']);
             ['pid' => $pid, 'clave' => $clave] = $siguen[0];
             $k = array_shift($libres[$clave]);
             $plazas[$k]['porque'] = self::porque($siguen[0]['policia'], $siguen[1]['policia'] ?? null, $stats).' · '.$plazas[$k]['apuntados'][$pid]['opcion'];

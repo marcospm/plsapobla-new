@@ -36,7 +36,8 @@
 <x-guia-paso numero="3" titulo="Rellénala y toca «Guardar»" img="p03-formulario.png" movil alt="Formulario Comunicar prolongación">
     <p>El recuadro azul te dice <strong>para qué turnos todavía estás a tiempo</strong> y hasta qué hora.</p>
     <p>Pon la <strong>Fecha del turno prolongado</strong> y el <strong>Turno</strong>.</p>
-    <p>En <strong>Horas</strong> y <strong>Minutos</strong>, el tiempo que te has quedado de más. Escribe el <strong>Motivo</strong> (por ejemplo, «Detenido al final del turno»).</p>
+    <p>La <strong>Hora de inicio</strong> sale puesta: es la hora a la que acaba el turno. En <strong>Hora de fin</strong>, pon a qué hora has terminado de verdad. La app calcula cuánto tiempo es.</p>
+    <p>Escribe el <strong>Motivo</strong> (por ejemplo, «Detenido al final del turno»).</p>
     <p>Toca <strong>Guardar</strong>.</p>
     <p>El turno más la prolongación no pueden pasar de la jornada máxima seguida (16 horas, o la de la excepción que haya esos días).</p>
 </x-guia-paso>

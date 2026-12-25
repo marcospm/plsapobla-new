@@ -3,7 +3,6 @@
 @php
     $titulo = ['nueva' => 'Comunicar prolongación', 'asignar' => 'Asignar prolongación', 'editar' => 'Editar prolongación'][$modo];
     $accion = ['nueva' => route('prolongacion.store'), 'asignar' => route('prolongacion.asignar'), 'editar' => $s ? route('prolongacion.update', $s->id) : ''][$modo];
-    $min = $s ? (int) $s->minutos : null;
 @endphp
 
 @section('title', $titulo.' · Policía Local de Sa Pobla')
@@ -48,16 +47,7 @@
                 </select>
                 <p class="form-help" id="p-turno-msg"></p>
             </div>
-            <div class="d-flex gap-2" style="flex-wrap:wrap">
-                <div class="form-group" style="max-width:9rem">
-                    <label class="form-label" for="p-horas">Horas</label>
-                    <input class="form-control" type="number" min="0" max="{{ app(\App\Support\Reglas::class)->maxHorasPosible() }}" step="1" id="p-horas" name="horas" value="{{ old('horas', $min !== null ? intdiv($min, 60) : '') }}">
-                </div>
-                <div class="form-group" style="max-width:9rem">
-                    <label class="form-label" for="p-min">Minutos</label>
-                    <input class="form-control" type="number" min="0" max="59" step="1" id="p-min" name="minutos" value="{{ old('minutos', $min !== null ? $min % 60 : '') }}">
-                </div>
-            </div>
+            @include('partials.horas-desde-hasta', ['id' => 'p', 's' => $s, 'ayuda' => 'La prolongación empieza a la hora a la que acaba el turno.'])
             <div class="form-group">
                 <label class="form-label" for="p-motivo">Motivo</label>
                 <textarea class="form-control" id="p-motivo" name="motivo" rows="2" required minlength="5">{{ old('motivo', $s->motivo ?? '') }}</textarea>
@@ -83,6 +73,14 @@
 <script>
 (function () {
     var f = document.getElementById('p-fecha'), sel = document.getElementById('p-turno'), msg = document.getElementById('p-turno-msg'), ag = document.getElementById('p-agente');
+    var desde = document.getElementById('p-desde'), puesta = '', turnos = [];
+    // La hora de inicio sale puesta con la hora a la que acaba el turno, salvo que ya se haya escrito otra.
+    function ponerInicio() {
+        var t = turnos.filter(function (x) { return x.value === sel.value; })[0], fin = t ? t.fin : (sel.value === 'dia' ? '18:00' : '06:00');
+        if (!f.value || (desde.value && desde.value !== puesta)) return;
+        desde.value = puesta = fin; desde.dispatchEvent(new Event('input'));
+    }
+    sel.addEventListener('change', ponerInicio);
     function cargar() {
         if (!f.value || (ag && !ag.value)) return;
         fetch(@json(route('prolongacion.turnos')) + '?fecha=' + encodeURIComponent(f.value) + (ag ? '&policia=' + encodeURIComponent(ag.value) : ''), { headers: { 'Accept': 'application/json' } })
@@ -90,7 +88,9 @@
             .then(function (i) {
                 msg.textContent = i.turnos.length ? 'Turno en cuadrante: ' + i.turnos.map(function (t) { return t.label; }).join(', ') : 'Sin turno de trabajo en el cuadrante ese día.';
                 msg.className = i.turnos.length ? 'form-help' : 'form-help turno-hint-warning';
+                turnos = i.turnos;
                 if (i.turnos.length === 1) sel.value = i.turnos[0].value;
+                ponerInicio();
             });
     }
     f.addEventListener('change', cargar); if (ag) ag.addEventListener('change', cargar); cargar();

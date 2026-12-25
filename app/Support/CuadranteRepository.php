@@ -238,6 +238,7 @@ class CuadranteRepository
 
     /**
      * Policía tutor («PT» sobre turnos y libres, no sobre ausencias) y marca de los días ajustados a mano.
+     * Si ese día además tiene asignado un turno extra, se ven las dos cosas («PT+T*»).
      */
     private function marcarTutorYAjustes(array &$vista, string $ini, string $fin, bool $publica = false): void
     {
@@ -249,6 +250,7 @@ class CuadranteRepository
         } catch (Throwable $e) {
             report($e);
         }
+        $extras = $tutor ? $this->extrasAsignados($ini, $fin) : [];
         $ajustes = [];
         try {
             $raw = $this->payload();
@@ -268,6 +270,9 @@ class CuadranteRepository
                     if ($f >= substr($t->fecha_inicio, 0, 10) && $f <= substr($t->fecha_fin, 0, 10)
                         && ! in_array($c['clase'], ['celda-ap', 'celda-compensacion', 'celda-baja', 'celda-vacaciones', 'celda-permiso'], true)) {
                         $c = ['codigo' => 'PT', 'clase' => 'celda-tutor', 'title' => "Policía tutor {$t->hora_inicio}–{$t->hora_fin}"];
+                        if ($suyos = $extras["{$pid}|{$f}"] ?? []) {
+                            $c = self::tutorConExtra($c, array_keys($suyos));
+                        }
                     }
                 }
                 // AP, vacaciones, compensación, baja y permiso son solicitudes de su lista: solo su color, sin marca de ajuste.
@@ -279,6 +284,36 @@ class CuadranteRepository
             unset($c);
         }
         unset($fila);
+    }
+
+    /** @return array<string, array<string, true>> «agente|fecha» => turnos extra que tiene asignados ese día (dia o noche) */
+    private function extrasAsignados(string $ini, string $fin): array
+    {
+        $extras = [];
+        foreach (rescue(fn () => $this->asignadasEntre($ini, $fin), []) as $v) {
+            $turno = CuadranteMensual::normalizar($v->turno);
+            if (in_array($turno, ['dia', 'noche'], true)) {
+                $extras[(int) $v->policia_asignado_id.'|'.substr((string) $v->fecha, 0, 10)][$turno] = true;
+            }
+        }
+
+        return $extras;
+    }
+
+    /**
+     * @param  array{codigo: string, clase: string, title: string}  $tutor  celda «PT»
+     * @param  list<string>  $turnos
+     * @return array{codigo: string, clase: string, title: string, partes: list<array{codigo: string, clase: string}>}
+     */
+    private static function tutorConExtra(array $tutor, array $turnos): array
+    {
+        $partes = [['codigo' => 'PT', 'clase' => 'celda-parte-tutor']];
+        foreach ($turnos as $turno) {
+            $partes[] = ['codigo' => CuadranteMensual::codigo($turno).'*', 'clase' => "celda-parte-{$turno}"];
+            $tutor['title'] .= ' + '.CuadranteMensual::labelTurno($turno).' (servicio extraordinario)';
+        }
+
+        return ['codigo' => implode('+', array_column($partes, 'codigo')), 'clase' => 'celda-combo', 'partes' => $partes, 'title' => $tutor['title']];
     }
 
     /**
@@ -324,7 +359,7 @@ class CuadranteRepository
 
     /**
      * Día o Tarde con cuadrante programado y menos policías de servicio que el mínimo de Configuraciones (3 por defecto).
-     * No cuentan AP, vacaciones, baja, compensación, permiso ni policía tutor.
+     * No cuentan AP, vacaciones, baja, compensación, permiso ni policía tutor (salvo en el turno extra que tenga asignado).
      */
     private function marcarDotacion(array &$vista, array $dias, array $ausencias, string $ini, string $fin): void
     {
@@ -351,7 +386,11 @@ class CuadranteRepository
             }
         }
 
-        $esTutor = function (int $pid, string $fecha) use ($tutor): bool {
+        $extras = $tutor ? $this->extrasAsignados($ini, $fin) : [];
+        $tapadoPorTutor = function (int $pid, string $fecha, string $turno) use ($tutor, $extras): bool {
+            if (isset($extras["{$pid}|{$fecha}"][$turno])) {
+                return false;
+            }
             foreach ($tutor[$pid] ?? [] as [$a, $b]) {
                 if ($fecha >= $a && $fecha <= $b) {
                     return true;
@@ -381,13 +420,13 @@ class CuadranteRepository
             $conteo[$fecha][$turno]['programado'] = ($conteo[$fecha][$turno]['programado'] ?? 0) + 1;
             $ausente = in_array($dia['tipo'] ?? '', ['ap', 'vacaciones', 'baja', 'compensacion', 'permiso'], true)
                 || (isset($overlay["{$pid}|{$fecha}"]) && ! in_array($dia['tipo'] ?? '', ['ap', 'compensacion'], true));
-            if (! $ausente && ($dia['tipo'] ?? '') === 'trabajo' && ! $esTutor($pid, $fecha)) {
+            if (! $ausente && ($dia['tipo'] ?? '') === 'trabajo' && ! $tapadoPorTutor($pid, $fecha, $turno)) {
                 $conteo[$fecha][$turno]['disponibles'] = ($conteo[$fecha][$turno]['disponibles'] ?? 0) + 1;
             } else {
                 // Por qué no cuenta: es lo que habría que cubrir (para el motivo del turno extra).
                 $tipo = $dia['tipo'] ?? '';
                 $por = in_array($tipo, ['ap', 'vacaciones', 'baja', 'compensacion', 'permiso'], true) ? $tipo
-                    : ($overlay["{$pid}|{$fecha}"] ?? ($tipo === 'trabajo' && $esTutor($pid, $fecha) ? 'tutor' : null));
+                    : ($overlay["{$pid}|{$fecha}"] ?? ($tipo === 'trabajo' && $tapadoPorTutor($pid, $fecha, $turno) ? 'tutor' : null));
                 if ($por) {
                     $conteo[$fecha][$turno]['ausentes'][] = ['policiaId' => $pid, 'tipo' => $por];
                 }

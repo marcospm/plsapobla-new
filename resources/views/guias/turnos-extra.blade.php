@@ -66,7 +66,7 @@
 
 <div class="guia-caja guia-nota">
     <p class="guia-caja-titulo">¿Por qué un turno dice «No puedes»?</p>
-    <p>Los turnos que no puedes hacer están al final de cada mes, plegados en <strong>Turnos que no puedes hacer</strong>. Tócalo para verlos.</p>
+    <p>Los turnos que no puedes hacer están al final de cada mes, plegados en <strong>Turnos que no puedes hacer</strong>. Tócalo para verlos y saber por qué: por ejemplo, porque ese día ya tienes turno, o porque no encaja con tus horas de policía tutor o con un turno extra que tienes en otro municipio.</p>
     <p>La app comprueba tu cuadrante. Si ese día ya trabajas, o si hacer el turno supondría demasiadas horas seguidas, no te deja apuntarte y te explica el motivo.</p>
     <p>Lo que sí puedes es apuntarte a <strong>dos turnos que no podrías hacer juntos</strong> (por ejemplo, la Tarde del 11 y el Día del 12). Pon delante el que prefieras en el paso 6: cuando te asignen uno, el otro deja de poder tocarte.</p>
     <figure class="guia-captura guia-captura-movil"><img src="{{ \App\Support\Recurso::url('images/guias/e03c-no-puedes.png') }}" alt="Turno al que no te puedes apuntar, con el motivo" loading="lazy"></figure>

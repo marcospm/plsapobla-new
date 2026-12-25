@@ -8,6 +8,7 @@
     <div class="card"><div class="card-body">
         <p><strong>Especialidad:</strong> {{ $esp }}</p>
         <p><strong>Fecha:</strong> {{ \App\Support\Fechas::conDia($s->fecha) }}</p>
+        @if ($horario = \App\Services\ProlongacionService::horario($s))<p><strong>Horario:</strong> {{ $horario }}</p>@endif
         <p><strong>Duración:</strong> {{ \App\Services\ProlongacionService::duracion((int) $s->minutos) }}</p>
         @if ($s->motivo)<p><strong>Detalle:</strong> {{ $s->motivo }}</p>@endif
         <p><strong>Origen:</strong> {{ $s->origen === 'asignacion' ? 'Asignado por Nº '.($creador?->numero_interno ?: '—') : 'Reportado por el agente' }}</p>

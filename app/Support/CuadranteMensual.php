@@ -243,6 +243,7 @@ class CuadranteMensual
                 str_contains($c, 'extra') => 'var(--cuad-extra-bg)',
                 str_contains($c, 'noche') => 'var(--cuad-noche-bg)',
                 str_contains($c, 'dia') => 'var(--cuad-manana-bg)',
+                str_contains($c, 'tutor') => 'var(--cuad-tutor-bg)',
                 default => 'var(--cuad-vacia-bg)',
             };
         };

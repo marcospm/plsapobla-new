@@ -34,7 +34,7 @@
                     <td data-label="Agente">{{ $s->numero_interno ?: '—' }}</td>
                     <td data-label="Fecha">{{ \App\Support\Fechas::conDia($s->fecha) }}</td>
                     <td data-label="Turno">@if ($s->turno)<span class="turno-badge turno-{{ \App\Support\CuadranteMensual::normalizar($s->turno) }}">{{ \App\Support\CuadranteMensual::labelTurno($s->turno) }}</span>@else—@endif</td>
-                    <td data-label="Duración">{{ \App\Services\ProlongacionService::duracion((int) $s->minutos) }}</td>
+                    <td data-label="Duración">{{ \App\Services\ProlongacionService::duracionYHoras($s) }}</td>
                     <td data-label="Motivo">{{ $s->motivo ?: '—' }}</td>
                     <td data-label="Estado">@include('partials.estado', ['estado' => $s->estado])</td>
                     <td data-label=""><a href="{{ route('prolongacion.show', $s->id) }}" class="btn btn-sm btn-secondary">Ver</a></td>

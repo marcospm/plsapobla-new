@@ -132,7 +132,7 @@ class HojaHorasExtraService
             ->where('s.solicitante_id', $pid)->where('s.estado', 'aprobada')->select('s.*', 'e.nombre as esp_nombre');
     }
 
-    /** Un turno especial no tiene horario, solo duración: como turno lleva el nombre de la especialidad. */
+    /** Como turno lleva el nombre de la especialidad. Los registrados antes de pedir las horas solo tienen duración. */
     private function asigEspecifico(object $s): array
     {
         $esp = trim((string) $s->esp_nombre) ?: 'Turno especial';
@@ -140,7 +140,7 @@ class HojaHorasExtraService
         $fecha = substr($s->fecha, 0, 10);
 
         return ['origen' => 'especifico', 'referencia_id' => (int) $s->id, 'policia_id' => (int) $s->solicitante_id, 'fecha' => $fecha, 'fecha_fin' => $fecha,
-            'turno' => mb_substr($esp, 0, 40), 'municipio' => 'Sa Pobla', 'hora_inicio' => null, 'hora_fin' => null, 'motivo' => $esp.($detalle !== '' ? ": {$detalle}" : ''),
+            'turno' => mb_substr($esp, 0, 40), 'municipio' => 'Sa Pobla', 'hora_inicio' => $s->hora_inicio, 'hora_fin' => $s->hora_fin, 'motivo' => $esp.($detalle !== '' ? ": {$detalle}" : ''),
             'minutos' => (int) $s->minutos, 'reportado' => $s->origen !== 'asignacion'];
     }
 
@@ -148,11 +148,12 @@ class HojaHorasExtraService
     public static function textoTurno(array|object $a): string
     {
         $a = (array) $a;
-        if ($a['hora_inicio']) {
-            return $a['hora_inicio'].'–'.$a['hora_fin'];
+        $horas = $a['hora_inicio'] ? $a['hora_inicio'].'–'.$a['hora_fin'] : null;
+        if ($a['origen'] === 'especifico') {
+            return $a['turno'].($horas ? " · {$horas}" : '');
         }
 
-        return $a['origen'] === 'especifico' ? (string) $a['turno'] : CuadranteMensual::labelTurno($a['turno']);
+        return $horas ?? CuadranteMensual::labelTurno($a['turno']);
     }
 
     /** La asignación tiene que seguir existiendo y ser del agente. */
@@ -181,6 +182,9 @@ class HojaHorasExtraService
     /** Cuándo acaba el turno (la noche, al día siguiente). Si no tiene horas, al terminar su último día. */
     public static function fin(array $a): DateTimeImmutable
     {
+        if ($a['origen'] === 'especifico' && $a['hora_inicio']) {
+            return Jornada::intervalo($a['fecha'], "extra@{$a['hora_inicio']}-{$a['hora_fin']}")[1];
+        }
         if ($a['origen'] === 'especifico') {
             // Lo que reporta el agente ya está hecho; lo que le asignan puede ser de un día que aún no ha llegado.
             $dia = new DateTimeImmutable($a['fecha'], Fechas::tz());

@@ -123,13 +123,16 @@ class PropuestaRepartoTest extends E2ETestCase
         // El preferido, para B: ya tiene el que quería y A se queda los demás. El último, sin asignar.
         $cambios = [self::k(1) => self::B, self::k(3) => 0];
         $this->assertSame([self::A, self::B, self::A, null], self::agentes($this->propuesta($cambios)));
-        $html = $this->como(1)->followingRedirects()->post('/turnos-extra/reparto/propuesta', ['agente' => [self::k(1) => (string) self::B, self::k(3) => ''], 'hacer' => 'recalcular'] + $this->envioPropuesta())->assertOk();
+        $html = $this->como(1)->post('/turnos-extra/reparto/propuesta', ['agente' => [self::k(1) => (string) self::B, self::k(3) => ''], 'hacer' => 'recalcular'] + $this->envioPropuesta())->assertOk();
+        // No puede pasar por la sesión: va en una cookie y, con muchos turnos, el navegador la descarta.
+        $html->assertSessionMissing('_old_input');
         $html->assertSee('Deshacer mis cambios')->assertSee('Motivo del cambio')->assertSee('Se asignarán 3 turnos · 2 cambios tuyos')->assertSee('La has dejado sin asignar');
         $this->assertSame([null, null, null, null], $this->asignados());
 
         // Sin motivo, o si algo ha cambiado mientras tanto, no se asigna nada.
-        $this->rechazado(1, '/turnos-extra/reparto/propuesta', $this->envioPropuesta($cambios));
-        $this->rechazado(1, '/turnos-extra/reparto/propuesta', $this->envioPropuesta($cambios, [self::k(1) => 'Conoce el dispositivo'], ['huella' => 'otra']));
+        $this->como(1)->post('/turnos-extra/reparto/propuesta', $this->envioPropuesta($cambios))->assertStatus(422)->assertSee('Explica el motivo de cada cambio')->assertSee('2 cambios tuyos');
+        $this->como(1)->post('/turnos-extra/reparto/propuesta', $this->envioPropuesta($cambios, [self::k(1) => 'Conoce el dispositivo'], ['huella' => 'otra']))
+            ->assertStatus(422)->assertSee('La propuesta ha cambiado mientras la revisabas')->assertSee('value="Conoce el dispositivo"', false)->assertSessionMissing('_old_input');
         $this->assertSame([null, null, null, null], $this->asignados());
 
         $this->ok(1, '/turnos-extra/reparto/propuesta', $this->envioPropuesta($cambios, [self::k(1) => 'Conoce el dispositivo']));
