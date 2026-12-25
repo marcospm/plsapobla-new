@@ -14,7 +14,7 @@
 <div class="container">
 <div class="turnos-extra-page tg-reparto">
     <x-cabecera titulo="Repartir turnos extra" ayuda="Los agentes salen por orden. Asigna un turno al primero y la lista se reordena sola. Pulsa en otro agente para ver sus turnos." :volver="route('turnos-extra.index').'#te-inicio'">
-        <x-slot:mas>Por vueltas: nadie recibe un segundo turno mientras otro con turnos posibles no haya recibido el primero. En cada vuelta, en orden de prioridad (menos horas; si empatan, más antigüedad; después, número de agente más bajo; y después, quien no está en prácticas), cada agente recibe un turno. El número es su orden de preferencia; si falta alguno, ese turno es de otro mes, sigue en plazo o ya está asignado. Se resalta su preferido, pero puedes darle cualquiera de los suyos que siga libre y pueda hacer. Al asignar, el agente suma las horas y el turno desaparece de las listas de los demás cuando tiene todas sus plazas cubiertas. Si hace falta, con «Asignar fuera de orden» puedes dar un turno a otro apuntado aunque no le toque, indicando el motivo: queda registrado en el turno y en la auditoría. Si un agente ha dicho con cuántos turnos del mes se conforma, al tenerlos deja de tocarle y pasa a «Ya tienen los turnos que querían».</x-slot:mas>
+        <x-slot:mas>Le toca siempre a quien va primero en el orden de prioridad: menos horas; si empatan, más antigüedad; después, número de agente más bajo; y después, quien no está en prácticas. Cada turno que asignas le suma horas y la lista se vuelve a ordenar, así que a un mismo agente le pueden tocar dos seguidos si sigue teniendo menos horas. El número es su orden de preferencia; si falta alguno, ese turno es de otro mes, sigue en plazo o ya está asignado. Se resalta su preferido, pero puedes darle cualquiera de los suyos que siga libre y pueda hacer. Al asignar, el agente suma las horas y el turno desaparece de las listas de los demás cuando tiene todas sus plazas cubiertas. Si hace falta, con «Asignar fuera de orden» puedes dar un turno a otro apuntado aunque no le toque, indicando el motivo: queda registrado en el turno y en la auditoría. Si un agente ha dicho con cuántos turnos del mes se conforma, al tenerlos deja de tocarle y pasa a «Ya tienen los turnos que querían».</x-slot:mas>
     </x-cabecera>
 
     @if (! $meses && ! $municipios)
@@ -42,14 +42,15 @@
         @if ($estado['agentes'])
             <h2 class="turnos-extra-h2">Agentes, por orden</h2>
             @if ($sig)
-                <p>Siguiente asignación ({{ $sig['vuelta'] }}.ª vuelta): le toca a <strong>Nº {{ $sig['policia']->numero_interno }}</strong>. Pulsa «Asignar» en uno de sus turnos.</p>
+                <p class="te-proponer"><a class="btn btn-volver" id="te-proponer" href="{{ route('turnos-extra.propuesta', ['mes' => $mes]) }}">Proponer reparto</a> <span class="text-muted">Te propone un agente para cada turno que hay por cubrir. Es solo una propuesta: no asigna nada ni avisa a nadie, y puedes cambiar lo que quieras antes de confirmar.</span></p>
+                <p>Siguiente asignación: le toca a <strong>Nº {{ $sig['policia']->numero_interno }}</strong>. Pulsa «Asignar» en uno de sus turnos.</p>
             @else
                 <p class="alert alert-info">Reparto terminado: ninguno de los apuntados puede hacer los turnos que quedan de este mes{{ $completos->isNotEmpty() ? ' o ya tienen los que querían' : '' }}.</p>
             @endif
             @php [$conTurnos, $sinTurnos] = $enReparto->partition(fn ($a) => $a['primera']); @endphp
             <div class="tg-agentes">
                 @foreach ($conTurnos->values() as $n => $a)
-                    @include('turnos-extra._reparto-agente', ['puesto' => $n + 1])
+                    @include('turnos-extra._reparto-agente', ['puesto' => $n + 1, 'delante' => $n ? $conTurnos->values()[$n - 1]['policia'] : null, 'detras' => $conTurnos->values()[$n + 1]['policia'] ?? null])
                 @endforeach
             </div>
             @if ($completos->isNotEmpty())

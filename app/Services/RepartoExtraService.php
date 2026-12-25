@@ -19,12 +19,12 @@ use Illuminate\Support\Facades\Log;
  * Turnos extra de Sa Pobla publicados con antelación (por ejemplo, todo febrero a mediados de enero).
  *
  * El agente se apunta a los que quiere y los ordena por preferencia en una sola lista. Cuando termina el plazo,
- * quien reparte elige un mes y se reparte por vueltas: en cada vuelta, los agentes en orden de prioridad
- * (horas, antigüedad, número, prácticas) reciben un turno de los suyos que siga libre y que puedan hacer
- * (se resalta el preferido, pero quien reparte puede elegir cualquiera de ellos).
- * Nadie recibe un segundo turno mientras otro con turnos posibles no haya recibido el primero.
- * Cada agente puede decir con cuántos turnos del mes se conforma: al llegar a ese número deja de tocarle.
- * Solo cuentan los asignados desde que lo eligió (los de antes suman horas, pero no restan), y en cada ronda se empieza de cero.
+ * quien reparte elige un mes y se asigna de uno en uno: le toca siempre al primero en orden de prioridad (menos horas,
+ * antigüedad, número, prácticas), que recibe un turno de los suyos que siga libre y que pueda hacer (se resalta el
+ * preferido, pero quien reparte puede elegir cualquiera de ellos). Cada turno suma sus horas y se vuelve a ordenar; los
+ * turnos que ya tenía solo cuentan por sus horas.
+ * Cada agente dice con cuántos turnos del mes se conforma: al llegar a ese número deja de tocarle.
+ * Cuando ya tiene los que quería o los suyos se han repartido todos, al apuntarse a otros vuelve a decirlo (empezarRonda()).
  */
 class RepartoExtraService
 {
@@ -40,7 +40,7 @@ class RepartoExtraService
         return new DateTimeImmutable('now', Fechas::tz());
     }
 
-    private static function clave(string $fecha, string $turno): string
+    public static function clave(string $fecha, string $turno): string
     {
         return $fecha.'|'.$turno;
     }
@@ -220,26 +220,40 @@ class RepartoExtraService
     }
 
     /**
-     * Al apuntarse a más turnos con un número ya puesto: aviso para que lo revise (null si no ha puesto ninguno).
+     * Al apuntarse a más turnos: aviso para que revise el número que tiene puesto o, si es una ronda nueva, para que vuelva
+     * a contestar (null si no hay nada que revisar).
      *
      * @param  list<int>  $ids  plazas a las que se acaba de apuntar
+     * @param  bool  $ronda  lo que ha devuelto inscribirse()
      */
-    public function avisoNumero(Policia $u, array $ids): ?string
+    public function avisoNumero(Policia $u, array $ids, bool $ronda = false): ?string
     {
         $meses = DB::table(TurnoExtraService::TABLA)->whereIn('id', $ids)->pluck('fecha')->map(fn ($f) => substr((string) $f, 0, 7))->unique();
-        $puestos = DB::table(self::MAXIMOS)->where('policia_id', $u->id)->whereIn('mes', $meses)->where('maximo', '>', 0)->orderBy('mes')->get();
-        if ($puestos->isEmpty()) {
-            return null;
+        $textos = [];
+        $cuantos = $this->cuantosQuiere($u, $this->misTurnos($u)['lista']);
+        if ($ronda && ($nuevos = collect(self::sinContestar($cuantos))->filter(fn (string $ym) => $meses->contains($ym)))->isNotEmpty()) {
+            return 'Vuelve a decir con cuántos turnos de '.$nuevos->map(self::nombreMes(...))->implode(' y ').' te conformas: ya se han repartido los que tenías o ya te han tocado los que querías.';
+        }
+        foreach ($cuantos as $ym => $c) {
+            if ($c['quiere'] === null || ! $meses->contains($ym)) {
+                continue;
+            }
+            $texto = 'Tienes puesto que te conformas con '.($c['quiere'] === 1 ? '1 turno' : "{$c['quiere']} turnos").' en '.self::nombreMes($ym).'.';
+            $tiene = $c['asignados'] + $c['antes'];
+            $mas = min($c['quiere'], $c['tope']) - $c['asignados'];
+            if ($tiene && $mas > 0) {
+                $texto .= " Ya tienes {$tiene} ".($tiene === 1 ? 'asignado' : 'asignados').' ese mes y, con ese número, te '.($mas === 1 ? 'puede tocar 1 más.' : "pueden tocar hasta {$mas} más.");
+            }
+            $textos[] = $texto;
         }
 
-        return 'Tienes puesto que te conformas con '.$puestos->map(fn ($m) => ((int) $m->maximo === 1 ? '1 turno' : "{$m->maximo} turnos").' en '.self::nombreMes($m->mes))->implode(' y ')
-            .'. Quizá te interesa cambiarlo.';
+        return $textos ? implode(' ', $textos).' Quizá te interesa cambiarlo.' : null;
     }
 
     /**
      * Guarda con cuántos turnos de cada mes se conforma («todos» = todos los que le toquen; vacío = sin contestar, no
      * cambia nada). Solo los meses de su lista.
-     * «actualizado_en» es desde cuándo se cuenta (empezarRonda()): cambiar el número no lo mueve, y lo que ya le ha tocado sigue contando.
+     * «actualizado_en» es desde cuándo se cuenta (la primera vez que contesta en cada ronda, empezarRonda()): cambiar el número no lo mueve, y lo que ya le ha tocado sigue contando.
      *
      * @param  array<string, mixed>  $porMes  «2027-01» => número o «todos»
      * @return array<string, ?int> los meses que han cambiado (null = todos)
@@ -316,7 +330,7 @@ class RepartoExtraService
      * Se apunta a varios turnos de una vez. Los nuevos van al final de su lista, sin ordenar.
      *
      * @param  list<int>  $ids  plaza representativa de cada turno
-     * @return array{apuntados: int, ids: list<int>, errores: list<string>}
+     * @return array{apuntados: int, ids: list<int>, errores: list<string>, ronda: bool}
      */
     public function apuntarseVarios(Policia $u, array $ids): array
     {
@@ -326,9 +340,10 @@ class RepartoExtraService
         }
         $ok = [];
         $errores = [];
+        $ronda = false;
         foreach ($ids as $id) {
             try {
-                $this->te->inscribirse($u, $id);
+                $ronda = $this->te->inscribirse($u, $id) || $ronda;
                 $ok[] = $id;
             } catch (ErrorNegocio $e) {
                 $g = $this->te->grupo($id);
@@ -336,7 +351,7 @@ class RepartoExtraService
             }
         }
 
-        return ['apuntados' => count($ok), 'ids' => $ok, 'errores' => $errores];
+        return ['apuntados' => count($ok), 'ids' => $ok, 'errores' => $errores, 'ronda' => $ronda];
     }
 
     /**
@@ -380,21 +395,31 @@ class RepartoExtraService
     }
 
     /**
-     * Al apuntarse a otro turno del mes: si ya tenía los que quería o no le quedaba ninguno por repartir, empieza otra
-     * ronda y el número que eligió vuelve a contar de cero. Se llama antes de guardar la inscripción.
+     * Al apuntarse a otro turno del mes: si ya tiene los que quería o los suyos ya se han repartido todos, empieza otra
+     * ronda y tiene que volver a decir con cuántos se conforma (se borra el número). Si le queda alguno por repartir, el
+     * número se conserva. El orden de preferencia no se borra nunca. Se llama antes de guardar la inscripción.
      */
-    public function empezarRonda(int $pid, string $fecha): void
+    public function empezarRonda(int $pid, string $fecha): bool
     {
         $ym = substr($fecha, 0, 7);
+        $fila = DB::table(self::MAXIMOS)->where('policia_id', $pid)->where('mes', $ym);
+        if (! $fila->exists()) {
+            return false;
+        }
+        if (! $this->tieneLosQueQueria($pid, $ym) && $this->abiertas($ym)->contains(fn (array $g) => $this->te->estaInscrito($g, $pid))) {
+            return false;
+        }
+
+        return $fila->delete() > 0;
+    }
+
+    /** ¿Tiene ya los turnos de ese mes con los que se conforma? */
+    public function tieneLosQueQueria(int $pid, string $ym): bool
+    {
         $maximo = $this->maximos($ym, [$pid])[$pid] ?? null;
-        if (! $maximo) {
-            return;
-        }
-        $asignados = DB::table(TurnoExtraService::TABLA)->where('policia_asignado_id', $pid)
-            ->where('fecha', '>=', "{$ym}-01")->where('fecha', '<=', "{$ym}-31")->get(['asignado_en']);
-        if (self::cuentan($asignados, $maximo) >= (int) $maximo->maximo || ! $this->abiertas($ym)->contains(fn ($g) => $this->te->estaInscrito($g, $pid))) {
-            DB::table(self::MAXIMOS)->where('id', $maximo->id)->update(['actualizado_en' => now()]);
-        }
+
+        return $maximo && self::cuentan(DB::table(TurnoExtraService::TABLA)->where('policia_asignado_id', $pid)
+            ->where('fecha', '>=', "{$ym}-01")->where('fecha', '<=', "{$ym}-31")->get(['asignado_en']), $maximo) >= (int) $maximo->maximo;
     }
 
     // ---------------------------------------------------------------- ¿hay gente suficiente?
@@ -504,22 +529,56 @@ class RepartoExtraService
                 'enPlazo' => $gs->reject(fn ($g) => self::plazoTerminado($g))->count()])->all();
     }
 
+    /** Plazas de un turno que se pueden repartir ahora: las libres o, sin límite, una por apuntado. */
+    public function plazasPorRepartir(array $g): int
+    {
+        return $g['sinLimite']
+            ? $this->te->inscritos($g)->filter(fn ($i) => $i->policia->activo && strtolower((string) $i->policia->username) !== 'admin')->count()
+            : $g['pendientes']->count();
+    }
+
+    /**
+     * En qué puesto va el agente, por horas y antigüedad, entre los apuntados a cada turno abierto (o iría, si se apunta).
+     *
+     * @param  list<array{g: array, apuntado: bool, puede: bool, mes: string, inscritos: list<int>}>  $abiertos  misTurnos()['abiertos']
+     * @return array<int, array{puesto: int, de: int}> por plaza representativa
+     */
+    public function puestos(Policia $u, array $abiertos): array
+    {
+        $ids = collect($abiertos)->flatMap(fn ($a) => $a['inscritos'])->push((int) $u->id)->unique();
+        $agentes = Policia::query()->whereIn('id', $ids)->where('activo', true)->where('username', '!=', 'admin')->get()->keyBy('id');
+        $stats = collect($abiertos)->map(fn ($a) => (int) substr($a['mes'], 0, 4))->unique()->mapWithKeys(fn (int $anio) => [$anio => Prioridad::stats($anio)]);
+        $out = [];
+        foreach ($abiertos as $a) {
+            $otros = $agentes->only($a['inscritos'])->reject(fn (Policia $p) => (int) $p->id === (int) $u->id);
+            if (! $a['puede'] || (! $a['apuntado'] && $otros->isEmpty())) {
+                continue;
+            }
+            $delante = $otros->filter(fn (Policia $p) => Prioridad::comparar($p, $u, $stats[(int) substr($a['mes'], 0, 4)]) < 0)->count();
+            $out[(int) $a['g']['rep']] = ['puesto' => $delante + 1, 'de' => $otros->count() + 1];
+        }
+
+        return $out;
+    }
+
     /**
      * Estado del reparto de un mes: los agentes en el orden en que se les asigna, con sus turnos en el orden que
      * eligieron (el siguiente que le toca, los que se saltan con su motivo y los que esperan), y la próxima asignación.
-     * Quien ya tiene los turnos con los que se conforma («completo») no entra en las vueltas: solo fuera de orden.
+     * Quien ya tiene los turnos con los que se conforma («completo») no entra en el orden: solo fuera de él.
      *
      * @param  array<int, array<string, float>>|null  $stats  Prioridad::stats() de ese año, si ya se han leído
+     * @param  array<string, int>  $enBlanco  «fecha|turno» => plazas que quien reparte deja sin asignar en la propuesta
      * @return array{mes: string, nombre: string, anio: int, repartibles: Collection, enPlazo: Collection, agentes: list<array>, siguiente: ?array, stats: array, datos: ?AgendaAgentes}
      */
-    public function estado(string $ym, ?array $stats = null): array
+    public function estado(string $ym, ?array $stats = null, array $enBlanco = []): array
     {
         if (! preg_match('/^\d{4}-\d{2}$/', $ym)) {
             throw new ErrorNegocio('Mes no válido.');
         }
         $anio = (int) substr($ym, 0, 4);
         $grupos = $this->abiertas($ym);
-        $repartibles = $grupos->filter(fn ($g) => self::plazoTerminado($g))->values();
+        $repartibles = $grupos->filter(fn ($g) => self::plazoTerminado($g))
+            ->reject(fn ($g) => ($n = $enBlanco[self::clave($g['fecha'], $g['turno'])] ?? 0) && $this->plazasPorRepartir($g) <= $n)->values();
         $enPlazo = $grupos->reject(fn ($g) => self::plazoTerminado($g))->values();
         $stats ??= Prioridad::stats($anio);
 
@@ -537,12 +596,13 @@ class RepartoExtraService
                 $porAgente[(int) $p->id][] = $g;
             }
         }
-        // Turnos de Sa Pobla de este mes ya asignados a cada uno (marcan en qué vuelta va).
+        // Turnos de Sa Pobla de este mes ya asignados a cada uno.
         $asignados = DB::table(TurnoExtraService::TABLA)->whereNotNull('policia_asignado_id')
             ->where('fecha', '>=', "{$ym}-01")->where('fecha', '<=', (new DateTimeImmutable("{$ym}-01"))->format('Y-m-t'))
             ->orderBy('fecha')->get(['policia_asignado_id', 'fecha', 'turno', 'asignado_en'])->groupBy('policia_asignado_id');
         $ordenes = $this->ordenes(array_keys($porAgente));
         $maximos = $this->maximos($ym, array_keys($porAgente));
+        $contestado = DB::table(self::MAXIMOS)->where('mes', $ym)->whereIn('policia_id', array_keys($porAgente))->pluck('policia_id')->flip();
 
         // Cuadrantes y ausencias de todos los apuntados, leídos de una vez.
         $datos = $porAgente ? new AgendaAgentes(array_keys($porAgente), $grupos->pluck('fecha')->all()) : null;
@@ -572,18 +632,15 @@ class RepartoExtraService
                 }
             }
             $agentes[] = ['policia' => $p, 'stats' => $stats[$pid] ?? Prioridad::vacio(), 'opciones' => $opciones, 'primera' => $primera,
-                'quiere' => $quiere, 'tiene' => $tiene, 'completo' => $completo,
+                'quiere' => $quiere, 'tiene' => $tiene, 'completo' => $completo, 'sinContestar' => count($gs) > 1 && ! $contestado->has($pid),
                 'asignados' => collect($asignados[$pid] ?? [])->map(fn ($v) => ['fecha' => substr($v->fecha, 0, 10), 'turno' => (string) $v->turno])->values()->all()];
         }
-        // Primero quienes pueden recibir un turno, por vueltas (menos turnos este mes) y en orden de prioridad.
+        // Primero quienes pueden recibir un turno, en orden de prioridad.
         usort($agentes, function ($a, $b) use ($stats) {
             $pa = $a['primera'] !== null ? 0 : 1;
             $pb = $b['primera'] !== null ? 0 : 1;
             if ($pa !== $pb) {
                 return $pa <=> $pb;
-            }
-            if ($pa === 0 && count($a['asignados']) !== count($b['asignados'])) {
-                return count($a['asignados']) <=> count($b['asignados']);
             }
 
             return Prioridad::comparar($a['policia'], $b['policia'], $stats);
@@ -603,7 +660,7 @@ class RepartoExtraService
                 }
             }
             unset($o);
-            $siguiente = ['policia' => $primero['policia'], 'g' => $primero['primera'], 'turnos' => $turnos, 'vuelta' => count($primero['asignados']) + 1];
+            $siguiente = ['policia' => $primero['policia'], 'g' => $primero['primera'], 'turnos' => $turnos];
             unset($primero);
         }
 
@@ -715,11 +772,12 @@ class RepartoExtraService
                 if ($pierde->isEmpty()) {
                     continue;
                 }
-                $nombres = $pierde->take(2)->map(fn ($x) => 'el '.Fechas::conDia($x['g']['fecha']).' · '.CuadranteMensual::labelTurno($x['g']['turno']).($x['enPlazo'] ? ' (todavía en plazo)' : ''));
+                $nombres = $pierde->take(2)->map(fn ($x) => 'el '.Fechas::conDia($x['g']['fecha']).' · '.CuadranteMensual::labelTurno($x['g']['turno'])
+                    ." (su {$x['orden']}.ª opción".($x['enPlazo'] ? ', todavía en plazo)' : ')'));
                 $resto = $pierde->count() - $nombres->count();
                 $avisos[$pid.'|'.$clave] = [
-                    'texto' => 'Si le das este, ya no podrá tener '.$nombres->implode($resto ? ', ' : ' ni ').($resto ? " ni {$resto} más" : '').', que prefiere.',
-                    'corto' => 'perdería el '.Fechas::corta($pierde[0]['g']['fecha']).($pierde->count() > 1 ? ' y '.($pierde->count() - 1).' más' : '').', que prefiere',
+                    'texto' => 'Si le das este ('.($este['orden'] === null ? 'sin ordenar' : "su {$este['orden']}.ª opción").'), ya no podrá tener '.$nombres->implode($resto ? ', ' : ' ni ').($resto ? " ni {$resto} más" : '').', que prefiere.',
+                    'corto' => 'perdería el '.Fechas::corta($pierde[0]['g']['fecha'])." (su {$pierde[0]['orden']}.ª opción)".($pierde->count() > 1 ? ' y '.($pierde->count() - 1).' más' : '').', que prefiere',
                 ];
             }
         }
@@ -730,11 +788,13 @@ class RepartoExtraService
     /**
      * Al asignar un turno con el plazo terminado: tiene que ser para el agente al que le toca en el reparto del mes,
      * y uno de los suyos que pueda hacer (el preferido u otro).
+     *
+     * @param  array<string, int>  $enBlanco  como en estado()
      */
-    public function assertEsElSiguiente(array $g, Policia $p): void
+    public function assertEsElSiguiente(array $g, Policia $p, array $enBlanco = []): void
     {
         $ym = substr($g['fecha'], 0, 7);
-        $estado = $this->estado($ym);
+        $estado = $this->estado($ym, null, $enBlanco);
         $suyo = collect($estado['agentes'])->first(fn ($a) => (int) $a['policia']->id === (int) $p->id);
         if ($suyo && $suyo['completo']) {
             throw new ErrorNegocio('Nº '.($p->numero_interno ?: $p->id).' ya tiene los turnos que quería en '.self::nombreMes($ym)." ({$suyo['quiere']}).");
@@ -745,7 +805,7 @@ class RepartoExtraService
         }
         $num = $sig['policia']->numero_interno ?: $sig['policia']->id;
         if ((int) $sig['policia']->id !== (int) $p->id) {
-            throw new ErrorNegocio('Por el orden del reparto de '.self::nombreMes($ym)." ahora toca asignar un turno a Nº {$num}. Se reparte por vueltas, en orden de prioridad.");
+            throw new ErrorNegocio('Por el orden del reparto de '.self::nombreMes($ym)." ahora toca asignar un turno a Nº {$num}. Va primero quien tiene menos horas y, si empatan, más antigüedad.");
         }
         if (! collect($sig['turnos'])->contains(fn ($t) => $t['fecha'] === $g['fecha'] && $t['turno'] === $g['turno'])) {
             throw new ErrorNegocio("Este turno no es uno de los que Nº {$num} puede recibir ahora en el reparto de ".self::nombreMes($ym).'.');

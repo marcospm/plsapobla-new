@@ -150,6 +150,17 @@ class TurnoExtraService
     }
 
     /**
+     * Los que siguen apuntados en una plaza, también si ya está asignada a otro.
+     *
+     * @return list<int>
+     */
+    public static function apuntadosEn(object $plaza): array
+    {
+        return collect(self::inscripciones($plaza))->filter(fn ($i) => ($i['estado'] ?? 'inscrito') === 'inscrito')
+            ->map(fn ($i) => (int) ($i['policiaId'] ?? 0))->filter()->unique()->values()->all();
+    }
+
+    /**
      * Agentes apuntados a alguna de estas convocatorias, leídos de una vez.
      *
      * @param  iterable<array>  $grupos
@@ -349,25 +360,30 @@ class TurnoExtraService
     {
         $agente = self::agenteParaApuntar($autor, $pid);
         try {
-            $this->inscribirse($agente, $vacanteId, $autor);
+            $ronda = $this->inscribirse($agente, $vacanteId, $autor);
         } catch (ErrorNegocio $e) {
             throw new ErrorNegocio(self::enTercera($agente, $e->getMessage()));
         }
         $g = $this->grupo($vacanteId);
         $label = CuadranteMensual::labelTurno($g['turno']);
-        $this->avisos->campana((int) $agente->id, 'info', 'Nº '.self::num($autor)." te ha apuntado al turno extra {$label} del ".Fechas::corta($g['fecha']).'. Se asignará por prioridad entre los apuntados. Si no puedes, desapúntate.',
+        $numero = app(RepartoExtraService::class)->avisoNumero($agente, [$vacanteId], $ronda);
+        $this->avisos->campana((int) $agente->id, 'info', 'Nº '.self::num($autor)." te ha apuntado al turno extra {$label} del ".Fechas::corta($g['fecha']).'. Se asignará por prioridad entre los apuntados. Si no puedes, desapúntate.'.($numero ? " {$numero}" : ''),
             "/turnos-extra/local-{$vacanteId}", 'turnos-extra');
         $this->auditar($autor, 'extra_apuntar_otro', (int) $agente->id, self::num($agente), "Apuntado al turno extra {$label} del ".Fechas::corta($g['fecha']),
             'Nº '.self::num($autor).' apunta a Nº '.self::num($agente).'.');
     }
 
-    /** @param  Policia|null  $autor  quien lo apunta en su nombre (null si se apunta él) */
-    public function inscribirse(Policia $u, int $vacanteId, ?Policia $autor = null): void
+    /**
+     * @param  Policia|null  $autor  quien lo apunta en su nombre (null si se apunta él)
+     * @return bool si empieza una ronda nueva: tiene que volver a decir con cuántos se conforma
+     */
+    public function inscribirse(Policia $u, int $vacanteId, ?Policia $autor = null): bool
     {
         if ($u->eliminado || ! $u->activo) {
             throw new ErrorNegocio('Usuario no válido.');
         }
-        ComoUsuario::run($autor ?? $u, function () use ($u, $vacanteId, $autor) {
+
+        return ComoUsuario::run($autor ?? $u, function () use ($u, $vacanteId, $autor): bool {
             $g = $this->grupo($vacanteId, true) ?? throw new ErrorNegocio('Turno extra no encontrado.');
             if ($g['estado'] === 'cubierto') {
                 throw new ErrorNegocio('Este turno extra ya está cubierto.');
@@ -388,13 +404,15 @@ class TurnoExtraService
             if (! $val['ok']) {
                 throw new ErrorNegocio($val['self']);
             }
-            app(RepartoExtraService::class)->empezarRonda((int) $u->id, $g['fecha']);
+            $ronda = app(RepartoExtraService::class)->empezarRonda((int) $u->id, $g['fecha']);
             $ahora = date(DATE_ATOM);
             foreach ($g['pendientes'] as $v) {
                 $l = array_values(array_filter(self::inscripciones($v), fn ($i) => (int) ($i['policiaId'] ?? 0) !== (int) $u->id || ($i['estado'] ?? '') === 'asignado'));
                 $l[] = ['policiaId' => (int) $u->id, 'estado' => 'inscrito', 'inscritoEn' => $ahora] + ($autor ? ['apuntadoPorId' => (int) $autor->id] : []);
                 DB::table(self::TABLA)->where('id', $v->id)->update(['inscripciones' => json_encode($l), 'actualizado_en' => now()]);
             }
+
+            return $ronda;
         });
     }
 
@@ -734,8 +752,10 @@ class TurnoExtraService
      * agente; si no cumple la jornada hay que confirmar con $forzar. Si no quedan plazas libres, abre una.
      * Con $motivoFueraDeOrden, la asignación normal puede darse a cualquier apuntado aunque no le toque por el
      * reparto: el motivo queda en la plaza y en la auditoría.
+     *
+     * @param  array<string, int>  $enBlanco  plazas que la propuesta deja sin asignar (RepartoExtraService::estado())
      */
-    public function asignar(Policia $u, int $vacanteId, int $pid, bool $manual = false, bool $forzar = false, ?string $motivoFueraDeOrden = null): void
+    public function asignar(Policia $u, int $vacanteId, int $pid, bool $manual = false, bool $forzar = false, ?string $motivoFueraDeOrden = null, array $enBlanco = []): void
     {
         if (! $this->puedeAsignar($u)) {
             throw new ErrorNegocio('No tienes permiso para asignar turnos extra.');
@@ -745,7 +765,7 @@ class TurnoExtraService
             throw new ErrorNegocio('El policía indicado no existe o no está activo.');
         }
         $motivoFueraDeOrden = trim((string) $motivoFueraDeOrden);
-        $res = ComoUsuario::autorizado($u, function () use ($u, $vacanteId, $p, $manual, $forzar, $motivoFueraDeOrden) {
+        $res = ComoUsuario::autorizado($u, function () use ($u, $vacanteId, $p, $manual, $forzar, $motivoFueraDeOrden, $enBlanco) {
             $fueraDeOrden = null;
             $g = $this->grupo($vacanteId, true) ?? throw new ErrorNegocio('Turno extra no encontrado.');
             if ($g['asignadas']->contains(fn ($v) => (int) $v->policia_asignado_id === (int) $p->id)) {
@@ -763,10 +783,10 @@ class TurnoExtraService
                 if ($g['limite'] !== null && self::plazoAbierto($g['limite'])) {
                     throw new ErrorNegocio('El plazo para apuntarse todavía no ha terminado (hasta el '.(new DateTimeImmutable($g['limite']))->setTimezone(Fechas::tz())->format('d/m/Y H:i').'). Se reparte cuando termine.');
                 }
-                // Reparto del mes: por vueltas, en el orden de prioridad. Saltárselo exige un motivo, que queda registrado.
+                // Reparto del mes: en el orden de prioridad. Saltárselo exige un motivo, que queda registrado.
                 $reparto = app(RepartoExtraService::class);
                 try {
-                    $reparto->assertEsElSiguiente($g, $p);
+                    $reparto->assertEsElSiguiente($g, $p, $enBlanco);
                 } catch (ErrorNegocio $e) {
                     if ($motivoFueraDeOrden === '') {
                         throw new ErrorNegocio($e->getMessage().' Para asignárselo igualmente, usa «Asignar fuera de orden» e indica el motivo.');
@@ -774,7 +794,7 @@ class TurnoExtraService
                     if (mb_strlen($motivoFueraDeOrden) < 10) {
                         throw new ErrorNegocio('Explica el motivo de asignarlo fuera de orden (al menos 10 caracteres).');
                     }
-                    $fueraDeOrden = ['motivo' => $motivoFueraDeOrden, 'tocaba' => $reparto->estado(substr($g['fecha'], 0, 7))['siguiente']['policia'] ?? null];
+                    $fueraDeOrden = ['motivo' => $motivoFueraDeOrden, 'tocaba' => $reparto->estado(substr($g['fecha'], 0, 7), null, $enBlanco)['siguiente']['policia'] ?? null];
                 }
                 $candidatos = $this->candidatos($g, $stats);
                 $val = $this->validar($g['fecha'], $g['turno'], $p);
@@ -1385,8 +1405,9 @@ class TurnoExtraService
                 $cuad = DB::table('app_cuadrantes')->where('policia_id', $p->id)->where('fecha_inicio', '<=', $f)->where('fecha_fin', '>=', $f)->orderBy('id')->value('id');
                 $this->ponerEnCuadrante((int) $cuad, (int) $p->id, $f, $t);
             }
-            DB::table(self::TABLA)->where('id', $idA)->update(['policia_asignado_id' => $pb->id, 'asignado_por_id' => $u->id, 'asignado_en' => now(), 'actualizado_en' => now()]);
-            DB::table(self::TABLA)->where('id', $idB)->update(['policia_asignado_id' => $pa->id, 'asignado_por_id' => $u->id, 'asignado_en' => now(), 'actualizado_en' => now()]);
+            // Cada uno conserva la fecha de asignación del que da: el intercambio no altera los que cuentan para su número.
+            DB::table(self::TABLA)->where('id', $idA)->update(['policia_asignado_id' => $pb->id, 'asignado_por_id' => $u->id, 'asignado_en' => $b->asignado_en, 'actualizado_en' => now()]);
+            DB::table(self::TABLA)->where('id', $idB)->update(['policia_asignado_id' => $pa->id, 'asignado_por_id' => $u->id, 'asignado_en' => $a->asignado_en, 'actualizado_en' => now()]);
 
             return [[$pa, $fa, $a->turno], [$pb, $fb, $b->turno]];
         });

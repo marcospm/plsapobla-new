@@ -87,7 +87,7 @@
             @if (! $plazoTerminado)
                 <p class="extra-prioridad-resumen">Se reparte cuando termine el plazo para apuntarse, en <a href="{{ route('turnos-extra.reparto', ['mes' => $mesReparto]) }}">Repartir turnos extra</a> ({{ \App\Services\RepartoExtraService::nombreMes($mesReparto) }}).</p>
             @elseif ($repartoSiguiente)
-                <p class="extra-prioridad-resumen">Este turno se reparte con todos los de {{ \App\Services\RepartoExtraService::nombreMes($mesReparto) }}, por vueltas y según el orden de preferencia de cada agente.
+                <p class="extra-prioridad-resumen">Este turno se reparte con todos los de {{ \App\Services\RepartoExtraService::nombreMes($mesReparto) }}, por orden de prioridad y según la preferencia de cada agente.
                     @if ($esAqui)Ahora toca un turno a Nº {{ $repartoSiguiente['policia']->numero_interno }} y puedes darle este.@else La siguiente asignación del reparto es para Nº {{ $repartoSiguiente['policia']->numero_interno }} (su preferido: {{ \App\Support\Fechas::corta($repartoSiguiente['g']['fecha']) }} · {{ \App\Support\CuadranteMensual::labelTurno($repartoSiguiente['g']['turno']) }}).@endif
                     <a href="{{ route('turnos-extra.reparto', ['mes' => $mesReparto]) }}">Ir al reparto</a>.</p>
             @endif

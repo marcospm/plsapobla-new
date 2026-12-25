@@ -161,7 +161,7 @@ class GuiasTest extends E2ETestCase
         $this->puedeVer(7, '/guias/turnos-extra')
             ->assertSee('¿Un turno suelto o todos los del mes?')
             ->assertSee('id="suelto-o-todo-el-mes"', false)
-            ->assertSee('Nadie recibe un segundo turno')
+            ->assertSee('Te pueden tocar dos seguidos')
             ->assertSee('Un ejemplo')
             ->assertSee('Apuntarme a todos');
     }

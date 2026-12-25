@@ -28,7 +28,7 @@ class GuiasAlDiaTest extends E2ETestCase
         ],
         'cuadrante' => [
             '/inicio' => ['Mi cuadrante', 'Ver cuadrante completo', 'Cambios de turno'],
-            '/cuadrante?mine=1' => ['Mi cuadrante', 'Plantilla', 'Más ▾', 'Descargar PDF', 'Ver leyenda', 'Pasa el ratón o toca un color para ver qué significa.', 'Puedes elegir tus propios colores', 'Pedir cambio de turno', 'Quién trabaja ese día', 'Mis notas de este día', '+ Nota', 'Recordármelo', 'Días antes', 'A las', 'Añadir nota', 'Guardar nota', 'Editar', 'Borrar', 'Compartir', 'Generar link'],
+            '/cuadrante?mine=1' => ['Mi cuadrante', 'Plantilla', 'Más ▾', 'Descargar PDF', 'Ver leyenda', 'D* Día extra', 'T* Tarde extra', 'D+E Dos turnos', '✎ Notas', 'Pasa el ratón o toca un color para ver qué significa.', 'Puedes elegir tus propios colores', 'Pedir cambio de turno', 'Quién trabaja ese día', 'Mis notas de este día', '+ Nota', 'Recordármelo', 'Días antes', 'A las', 'Añadir nota', 'Guardar nota', 'Editar', 'Borrar', 'Compartir', 'Generar link'],
             '/cuadrante' => ['Cuadrante mensual', 'Descargar PDF', 'Pasa el ratón o toca un color para ver qué significa.', 'Puedes elegir tus propios colores', 'Toca un día para ver solo esa columna', 'Día 06–18', 'Tarde 18–06', 'Libre de ciclo', 'Vacaciones', 'Asuntos propios', 'Compensación', 'Baja', 'Permiso'],
         ],
         'cambio-de-turno' => [
@@ -63,7 +63,7 @@ class GuiasAlDiaTest extends E2ETestCase
         ],
         'turnos-extra' => [
             '/inicio' => ['Turnos extra', 'por rellenar y enviar', 'Rellenar hoja'],
-            '/turnos-extra' => ['Turnos extra', 'Apuntados (1): tú', 'Tu orden de preferencia', 'Sin ordenar', 'turnos sin ordenar', 'Ordenar mis turnos', '▲ Subir', '▼ Bajar', 'Sí, guardar este orden', 'Quitarme', '¿Con cuántos turnos de', 'te conformas?', 'Todos los que me toquen', 'Te falta contestar', 'Se guarda solo', 'Ver detalles'],
+            '/turnos-extra' => ['Turnos extra', 'Apuntados (1): tú', 'De momento eres el único apuntado', 'Tu orden de preferencia', 'Sin ordenar', 'turnos sin ordenar', 'Ordenar mis turnos', '▲ Subir', '▼ Bajar', 'Sí, guardar este orden', 'Quitarme', '¿Con cuántos turnos de', 'te conformas?', 'Todos los que me toquen', 'Te falta contestar', 'Se guarda solo', 'Ver detalles', 'Turnos que no puedes hacer', 'No puedes:'],
             '/turnos-extra/local-{ultimo}' => ['Ver mi semana en el cuadrante'],
             '/hojas-horas-extra' => ['Mis hojas de horas extra'],
         ],
@@ -218,6 +218,9 @@ class GuiasAlDiaTest extends E2ETestCase
                 $this->ok(1, '/turnos-extra', ['modalidad' => 'turno12', 'fecha' => $f, 'turno' => 'noche', 'plazas' => 1, 'motivo' => 'Refuerzo', 'inscripcion_hasta' => $f.'T12:00']);
                 $this->ok(self::AGENTE, '/turnos-extra/apuntarme', ['turnos' => [$this->ultimo('app_vacantes')->id]]);
             }
+            // Y uno que no puede hacer, porque ese día trabaja.
+            [$f, $t] = $this->diaTrabajo(self::AGENTE, $desde);
+            $this->ok(1, '/turnos-extra', ['modalidad' => 'turno12', 'fecha' => $f, 'turno' => $t === 'dia' ? 'noche' : 'dia', 'plazas' => 1, 'motivo' => 'Refuerzo', 'inscripcion_hasta' => $f.'T05:00']);
         }
         if ($guia === 'notificaciones') {
             // Con un móvil activado, para que salga la prueba.

@@ -38,6 +38,18 @@ jobs:
         command: bash
         cli_args: ["-lc", "cd /app && php artisan copia:base --no-interaction"]
 
+  # Avisos de los turnos extra, al móvil y en la campana (a las 10:00 en invierno y las 11:00 en verano): recordatorio de la
+  # víspera del plazo, turnos cubiertos que no han tocado y, a quien reparte, plazos terminados. Repetirlo no duplica.
+  - name: avisos-turnos-extra
+    trigger: "0 9 * * *"
+    timeout: 5m
+    retries: 2
+    max_schedule_drift: 30m
+    action:
+      execute:
+        command: bash
+        cli_args: ["-lc", "cd /app && php artisan turnos-extra:avisos --no-interaction"]
+
   # Avisos de Telegram del turno (php artisan avisos:turno cada minuto): quitados de momento porque no se usa
   # Telegram y cada ejecución ocupa el servidor. Para volver a activarlos, añadir aquí el job con trigger "* * * * *".
 

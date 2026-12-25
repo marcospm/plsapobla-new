@@ -4,6 +4,7 @@ namespace Tests\E2E;
 
 use App\Http\Controllers\CuadranteController;
 use App\Services\MaterialService;
+use App\Services\PropuestaRepartoService;
 use App\Services\PushMovilService;
 use App\Services\RepartoExtraService;
 use App\Services\TurnoExtraService;
@@ -453,11 +454,22 @@ class CapturasGuiasTest extends E2ETestCase
         foreach ($turnos as $v) {
             $this->terminarPlazo("local-{$v->id}");
         }
+        // Todos han dicho con cuántos se conforman menos uno.
+        foreach ([2 => 2, 3 => 1, 6 => 0, 7 => 2] as $pid => $maximo) {
+            DB::table(RepartoExtraService::MAXIMOS)->updateOrInsert(['policia_id' => $pid, 'mes' => substr($mes, 0, 7)], ['maximo' => $maximo, 'actualizado_en' => now()]);
+        }
         $reparto = '/turnos-extra/reparto?mes='.substr($mes, 0, 7);
         $this->volcar('gestion-extra-reparto', $reparto, $resp);
         $this->foto('t09-repartir', '#te-asignar-siguiente', $pagina, null, $ancho);
         $this->foto('t11-fuera-orden', '.te-fuera-orden[open] button', '.tg-agente:not(.tg-agente-toca)', null, $ancho, 3,
-            'var o=document.querySelector(".tg-agente:not(.tg-agente-toca)");o.open=true;o.querySelectorAll("details").forEach(function(d){d.open=/fuera de orden/.test(d.querySelector("summary").textContent)});o.querySelector("textarea").value="Ho demana el servei: coneix el dispositiu.";');
+            'var o=document.querySelector(".tg-agente:not(.tg-agente-toca)");o.open=true;o.querySelectorAll("details").forEach(function(d){d.open=/fuera de orden/.test(d.querySelector("summary").textContent)});o.querySelector("textarea").value="Lo pide el servicio: conoce el dispositivo.";');
+        // La propuesta de todo el mes, con un turno cambiado por quien reparte.
+        $propuesta = $this->app->make(PropuestaRepartoService::class)->calcular(substr($mes, 0, 7));
+        $cambio = collect($propuesta['plazas'])->map(fn ($x) => collect($x['apuntados'])->filter(fn ($a, $pid) => ! $a['no'] && $pid !== $x['agente'])->keys()->first())->filter();
+        $k = (string) $cambio->keys()->first();
+        $r = $this->como($resp)->followingRedirects()->post('/turnos-extra/reparto/propuesta', ['mes' => substr($mes, 0, 7), 'hacer' => 'recalcular', 'agente' => [$k => $cambio[$k]],
+            'propuesto' => [$k => $propuesta['plazas'][$k]['agente']], 'motivos' => [$k => 'Conoce el dispositivo de ese día']]);
+        $this->foto('t17-propuesta', '#te-confirmar-reparto', $pagina, $r->getContent(), $ancho);
         // Un turno en el que el que va delante por horas prefiere otros.
         $conAviso = $turnos->first(fn ($v) => str_contains((string) $this->como($resp)->get("/turnos-extra/local-{$v->id}")->getContent(), 'te-aviso-preferencias'));
         $this->assertNotNull($conAviso);

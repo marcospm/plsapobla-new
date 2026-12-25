@@ -2,6 +2,7 @@
     Cada color explica qué significa al pasar el ratón o al tocarlo (texto en la línea de abajo y en el title).
     Con sesión iniciada, el círculo de al lado de cada color deja elegir el color propio (ColoresCuadrante): se guarda
     al momento y se aplica en todos sus cuadrantes; solo lo ve él.
+    $general: las marcas que solo salen en el cuadrante de toda la plantilla. $notas: las que solo salen en «Mi cuadrante».
 --}}
 @php
     $leyenda = [
@@ -19,10 +20,26 @@
         ['DC Compensación', '', 'background:var(--cuad-compensacion-bg);color:var(--cuad-compensacion-text)', 'Día de compensación aprobado.', 'compensacion'],
         ['B Baja', '', 'background:var(--cuad-baja-bg);color:var(--cuad-baja-text)', 'Ese día el agente está de baja.', 'baja'],
         ['P Permiso', '', 'background:var(--cuad-permiso-bg);color:var(--cuad-permiso-text)', 'Permiso aprobado (familiar, mudanza…). No gasta días.', 'permiso'],
-        ['D* Extra', 'turno-manana', '', 'Día o tarde que el agente hace por un turno extra.', null],
+        ['D* Día extra', 'turno-manana', '', 'Turno de día que el agente hace por un turno extra.', null],
+        ['T* Tarde extra', 'turno-noche', '', 'Turno de tarde que el agente hace por un turno extra.', null],
+        ['D+E Dos turnos', '', 'background:linear-gradient(135deg, var(--cuad-manana-bg) 50%, var(--cuad-extra-bg) 50%) border-box;color:#111', 'Dos cosas el mismo día, cada una con su color: por ejemplo, un turno y unas horas extra (D+E, E+T) o día y tarde (D+T).', null],
     ]);
     if (\App\Support\ColoresCuadrante::hayTutor(auth()->user())) {
         $leyenda[] = ['PT Policía tutor', 'turno-tutor', '', 'Día en que el agente hace de policía tutor.', 'tutor'];
+    }
+    if (! empty($general)) {
+        $leyenda[] = ['◷ Otro horario', '', 'background:#fff;color:#111', 'Ese día el turno tiene un horario distinto del normal. Pasa el ratón por el día para verlo.', null];
+        // La vista pública no marca los ajustes.
+        if (auth()->check()) {
+            $leyenda[] = ['Ajuste a mano', '', 'background:#fff;color:#5b21b6;box-shadow:inset 0 0 0 2px #6d28d9', 'Borde morado: el responsable del cuadrante ha cambiado ese día a mano.', null];
+        }
+        $leyenda[] = ['— Sin cuadrante', '', 'background:#fff;color:#111', 'El agente no tiene cuadrante ese día.', null];
+    }
+    if (! empty($notas)) {
+        $leyenda[] = ['✎ Notas', '', 'background:#fff;color:#111', 'Tienes alguna nota ese día. Toca el día para leerla.', null];
+        if (\App\Services\CalendarioExternoService::activo()) {
+            $leyenda[] = ['C Tus calendarios', '', 'background:#fff;color:#111', 'Ese día tienes algo en los calendarios que has conectado. Toca el día para verlo.', null];
+        }
     }
     $usuarioColores = auth()->user();
 @endphp

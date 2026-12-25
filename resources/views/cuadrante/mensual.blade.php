@@ -140,7 +140,7 @@
         </table>
     </div>
 
-    @include('partials.leyenda', ['clase' => 'no-print', 'conCap' => count($vista['caps']) > 0, 'dotacion' => $verAvisosDotacion, 'puedeCrearExtra' => $puedeCrearExtra])
+    @include('partials.leyenda', ['clase' => 'no-print', 'general' => true, 'conCap' => count($vista['caps']) > 0, 'dotacion' => $verAvisosDotacion, 'puedeCrearExtra' => $puedeCrearExtra])
 
     @if ($conPanel)
         <dialog class="panel-celda" id="panel-celda" aria-labelledby="panel-celda-titulo">

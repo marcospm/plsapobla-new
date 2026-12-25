@@ -334,7 +334,10 @@ class GestionSolicitudesTest extends E2ETestCase
         $this->assertSame(date('Y-m-d', strtotime("{$ini} +3 days")), substr(DB::table('app_solicitudes_vacaciones')->where('id', $v->id)->value('fecha_fin'), 0, 10));
 
         // Prolongación propia pendiente: el agente la corrige; sigue pendiente.
-        [$fp, $tp] = $this->diaTrabajo(self::AGENTE, $this->dia(-20), 5);
+        // El 6.º turno desde el principio, o el último que ya ha pasado (según el día, el 6.º aún no ha empezado).
+        for ($n = 5; ([$fp, $tp] = $this->diaTrabajo(self::AGENTE, $this->dia(-20), $n)) && $fp >= $this->dia(0); $n--) {
+            $this->assertGreaterThan(0, $n);
+        }
         $this->ok(self::AGENTE, '/prolongacion', ['fecha' => $fp, 'turno' => $tp, 'horas' => '1', 'minutos' => '0', 'motivo' => 'Atestado']);
         $p = $this->ultimo('app_solicitudes_prolongacion');
         $this->puedeVer(self::AGENTE, "/prolongacion/{$p->id}/editar")->assertDontSee('Cuenta para horas extra');

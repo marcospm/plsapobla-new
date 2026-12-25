@@ -3347,6 +3347,14 @@ tr.extra-prioridad-primero > td {
 .tg-reparto-fecha { flex: 1; min-width: 12rem; }
 .tg-reparto-fecha small { display: block; }
 .tg-reparto-turno-no { color: #6b7280; }
+.te-proponer { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: center; }
+.te-plaza { align-items: flex-start; }
+.te-plaza-agente { flex: 1; min-width: 15rem; }
+.te-plaza-agente small { display: block; color: #4b5563; margin-top: 0.25rem; }
+.te-plaza-cambiada { border-color: #d97706; background: #fffbeb; }
+.te-horas { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 0.5rem; margin-bottom: 1rem; }
+.te-horas > div { padding: 0.6rem 0.8rem; border: 1px solid #e5e7eb; border-radius: 10px; background: #fff; }
+.te-horas small { display: block; color: #4b5563; }
 .te-pierde { display: block; color: #92400e; font-weight: 600; }
 .te-preferencia { margin-top: 0.25rem; }
 .te-preferencia small { display: block; color: #4b5563; margin-top: 0.15rem; }
@@ -3683,6 +3691,13 @@ tr.extra-prioridad-primero > td {
 .te-sencillo .te-orden-flechas .btn { min-width: 6.5rem; min-height: 2.75rem; font-weight: 600; }
 .te-orden-item.te-orden-movido { border: 2px solid var(--color-primary); background: #eff6ff; }
 .te-sencillo .te-orden-guardar { justify-content: space-between; padding: 0.75rem 1rem; margin-top: 0.5rem; border: 1px solid #fcd34d; border-radius: 10px; background: #fffbeb; }
+.te-sencillo .te-orden-flechas .btn:disabled { background: #f3f4f6; border-color: #e5e7eb; color: #b6bcc6; cursor: not-allowed; }
+.te-guardado { margin: 0.25rem 0; color: #15803d; font-weight: 700; }
+.te-no-puedes { margin-top: 0.75rem; }
+.te-no-puedes > summary { cursor: pointer; padding: 0.7rem 1rem; border: 1px solid #d1d5db; border-radius: 12px; background: #f9fafb; color: #4b5563; font-weight: 600; }
+.te-no-puedes[open] > summary { margin-bottom: 0.6rem; }
+.te-siguiente { margin: 0.4rem 0; max-width: 22rem; text-align: left; }
+.te-siguiente p { margin: 0 0 0.6rem; }
 .te-guardando { margin: 0.5rem 0 0; font-weight: 700; color: var(--color-primary); }
 @media (max-width: 640px) {
     .te-tarjeta-accion { align-items: stretch; width: 100%; text-align: center; }

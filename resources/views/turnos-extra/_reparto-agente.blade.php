@@ -1,7 +1,7 @@
 {{--
     Un agente del reparto en una línea que se despliega con todos sus turnos. Abierto solo el agente al que le toca, que es
-    el único con botones «Asignar». Parámetros: $a (agente de RepartoExtraService::estado) y $puesto (null = ya no puede ninguno
-    o ya tiene los que quería).
+    el único con botones «Asignar». Parámetros: $a (agente de RepartoExtraService::estado), $puesto (null = ya no puede ninguno
+    o ya tiene los que quería) y, si tiene puesto, $delante y $detras (los agentes de al lado, o null).
 --}}
 @php
     $p = $a['policia'];
@@ -21,16 +21,21 @@
     <summary>
         <span class="tg-agente-puesto">{{ $puesto ?? '–' }}</span>
         <span class="tg-agente-nombre"><strong>Nº {{ $p->numero_interno }}</strong> {{ $p->nombre }} @if ($esSig)<span class="tg-toca">Le toca ahora</span>@endif</span>
-        <span class="tg-agente-dato">{{ $fmt($a['stats']['total']) }} h · {{ $nTurnos ? ($nTurnos === 1 ? '1 asignado' : "{$nTurnos} asignados") : 'sin turnos' }}{{ $a['quiere'] !== null ? " de {$a['quiere']} que quiere".($deAntes ? " (y {$deAntes} de antes)" : '') : '' }}</span>
+        <span class="tg-agente-dato">{{ $fmt($a['stats']['total']) }} h · {{ $nTurnos ? ($nTurnos === 1 ? '1 asignado' : "{$nTurnos} asignados") : 'sin turnos' }}{{ $a['quiere'] !== null ? " de {$a['quiere']} que quiere".($deAntes ? " (y {$deAntes} de antes)" : '') : '' }}@if ($a['sinContestar']) · <strong>No ha dicho cuántos quiere</strong>@endif</span>
         <span class="tg-agente-prefiere">@if ($primero && ! $esSig && ! $a['completo']){{ $primero['orden'] === null && ! $unico ? 'Sin ordenar' : 'Prefiere' }}: {{ $F::conDia($primero['g']['fecha']) }} <span class="turno-badge {{ $turnoClase($primero['g']['turno']) }}">{{ $CM::labelTurno($primero['g']['turno']) }}</span>@endif</span>
     </summary>
     <div class="tg-agente-cuerpo">
         <p class="text-muted te-reparto-sub">Antigüedad {{ $p->fecha_antiguedad ? $F::corta($p->fecha_antiguedad) : '—' }}@if ($p->en_practicas) · prácticas @endif · {{ $fmt($a['stats']['total']) }} h en {{ $estado['anio'] }} · <a href="{{ route('prioridad.show', ['id' => $p->id, 'anio' => $estado['anio']]) }}">Ver sus horas</a></p>
+        @if ($puesto)
+            <p class="te-reparto-sub te-porque"><strong>Por qué va el {{ $puesto }}.º:</strong> {{ $delante ? \App\Support\Prioridad::motivoFrenteA($delante, $p, $estado['stats'], $estado['anio']) : \App\Services\PropuestaRepartoService::porque($p, $detras, $estado['stats']).'.' }}</p>
+        @endif
         @if ($nTurnos)
             <p class="te-reparto-sub">Ya asignados: @foreach ($a['asignados'] as $as)<span class="te-chip te-chip-asignado">{{ $F::conDia($as['fecha']) }} <span class="turno-badge {{ $turnoClase($as['turno']) }}">{{ $CM::labelTurno($as['turno']) }}</span></span> @endforeach</p>
         @endif
         @if (! $unico && collect($a['opciones'])->every(fn ($o) => $o['orden'] === null))
             <p class="text-muted te-reparto-sub">No los ha ordenado: salen por fecha.</p>
+        @elseif (! $unico)
+            <p class="text-muted te-reparto-sub">Sus turnos salen por su orden de preferencia: el 1.º es el que más le interesa.</p>
         @endif
         @foreach ($a['opciones'] as $o)
             @if ($loop->index === $aLaVista)<details class="te-fuera-orden"><summary>Ver {{ $loop->count - $aLaVista }} más</summary>@endif

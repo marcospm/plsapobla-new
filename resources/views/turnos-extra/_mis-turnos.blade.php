@@ -13,6 +13,10 @@
     $recien = array_map('intval', (array) session('recienApuntados', []));
     $nRecien = $lista->filter(fn ($x) => in_array((int) $x['g']['rep'], $recien, true))->count();
     $movido = (int) session('movido', 0);
+    // «Guardado», junto a lo que ha cambiado: en el turno movido, en la pregunta del mes o arriba de la lista.
+    $guardado = session('guardado');
+    $guardadoMeses = (array) session('guardadoMeses', []);
+    $porMes = $lista->countBy(fn ($x) => substr($x['g']['fecha'], 0, 7));
     $apuntables = $abiertos->where('apuntado', false)->where('puede', true);
     $otrosApuntables = $abiertosOtros->filter(fn ($it) => ! $it['yoInscrito'] && ! $it['bloqueo']);
     $nParaMi = $apuntables->count() + $otrosApuntables->count();
@@ -85,8 +89,12 @@
                         </form>
                     @endif
                 </div>
+                {{-- Primero los que puede hacer; los demás, plegados al final del mes. --}}
+                @foreach ($delMes->partition(fn ($a) => $a['apuntado'] || $a['puede']) as $parte => $turnosParte)
+                @continue($turnosParte->isEmpty())
+                @if ($parte === 1)<details class="te-no-puedes"><summary>Turnos que no puedes hacer ({{ $turnosParte->count() }})</summary>@endif
                 <ul class="te-tarjetas">
-                    @foreach ($delMes as $a)
+                    @foreach ($turnosParte as $a)
                         @php $g = $a['g']; @endphp
                         <li id="te-turno-{{ $g['rep'] }}" @class(['te-tarjeta', 'te-tarjeta-apuntado' => $a['apuntado'], 'te-fila-no' => ! $a['puede']])>
                             <div class="te-tarjeta-info">
@@ -97,12 +105,18 @@
                                     {{ $g['sinLimite'] ? 'Plazas sin límite' : ($g['pendientes']->count() === 1 ? '1 plaza libre' : $g['pendientes']->count().' plazas libres') }}@if ($hasta($g['limite'])) · Apúntate hasta el {{ $hasta($g['limite']) }}@endif
                                 </span>
                                 @include('turnos-extra._apuntados', ['inscritos' => $a['inscritos']])
+                                @if ($pto = $mis['puestos'][(int) $g['rep']] ?? null)
+                                    <span class="te-tarjeta-meta te-puesto">@if ($pto['de'] === 1)De momento eres el único apuntado.@elseif ($a['apuntado'])Por horas y antigüedad vas el <strong>{{ $pto['puesto'] }}.º de {{ $pto['de'] }}</strong>.@else Si te apuntas, irías el <strong>{{ $pto['puesto'] }}.º de {{ $pto['de'] }}</strong> por horas y antigüedad.@endif</span>
+                                @endif
                             </div>
                             <div class="te-tarjeta-accion">
                                 @if ($a['apuntado'])
                                     <span class="te-ok">✓ Estás apuntado</span>
-                                    @if (session('avisoNumero') && (int) session('avisoNumeroEn') === (int) $g['rep'])
-                                        <div class="te-cuantos te-cuantos-falta" role="status">{{ session('avisoNumero') }} <a href="#te-quiere-{{ substr($g['fecha'], 0, 7) }}">Ver o cambiar el número ↓</a></div>
+                                    @if ((int) session('recienEn') === (int) $g['rep'] && (session('avisoNumero') || ($porMes[$ym] ?? 0) > 1))
+                                        <div class="te-cuantos te-cuantos-falta te-siguiente" role="status">
+                                            <p>{{ session('avisoNumero') ?: 'Cuando termines de apuntarte, ordena tus turnos'.(in_array($ym, $mis['sinContestar'], true) ? ' y di con cuántos te conformas.' : '.') }}</p>
+                                            <a class="btn btn-secondary" href="#mi-orden">Ordenar mis turnos ↓</a>
+                                        </div>
                                     @endif
                                     <form method="POST" action="{{ route('turnos-extra.accion', ['local-'.$g['rep'], 'desapuntarse']) }}">
                                         @csrf
@@ -123,12 +137,17 @@
                         </li>
                     @endforeach
                 </ul>
+                @if ($parte === 1)</details>@endif
+                @endforeach
             @endforeach
 
             @if ($abiertosOtros->isNotEmpty())
                 <div class="te-mes-cab"><h3>Turnos especiales en otros municipios</h3></div>
+                @foreach ($abiertosOtros->partition(fn ($it) => $it['yoInscrito'] || ! $it['bloqueo']) as $parte => $turnosParte)
+                @continue($turnosParte->isEmpty())
+                @if ($parte === 1)<details class="te-no-puedes"><summary>Turnos que no puedes hacer ({{ $turnosParte->count() }})</summary>@endif
                 <ul class="te-tarjetas">
-                    @foreach ($abiertosOtros as $it)
+                    @foreach ($turnosParte as $it)
                         <li @class(['te-tarjeta', 'te-tarjeta-apuntado' => $it['yoInscrito'], 'te-fila-no' => ! $it['yoInscrito'] && $it['bloqueo']])>
                             <div class="te-tarjeta-info">
                                 <span class="te-tarjeta-fecha">@if ($it['fechaFin'] === $it['fecha']){{ $F::conDia($it['fecha']) }}@else{{ $F::corta($it['fecha']) }} – {{ $F::corta($it['fechaFin']) }}@endif</span>
@@ -151,6 +170,8 @@
                         </li>
                     @endforeach
                 </ul>
+                @if ($parte === 1)</details>@endif
+                @endforeach
             @endif
         @endif
     </div></div>
@@ -166,6 +187,7 @@
                 @if ($errors->has('mis'))<span class="te-recien-error">{{ $errors->first('mis') }}</span>@endif
             </div>
         @endif
+        @if ($guardado && ! $movido && ! $guardadoMeses)<p class="te-guardado" role="status">✓ {{ $guardado }}</p>@endif
         @if ($lista->isEmpty())
             <p class="text-muted" style="margin-bottom:0">Todavía no estás apuntado a ningún turno extra de Sa Pobla pendiente de repartir.</p>
         @else
@@ -192,6 +214,7 @@
                                     <div class="te-orden-datos">
                                         <strong class="te-tarjeta-fecha">{{ $F::conDia($g['fecha']) }}</strong>
                                         <span class="turno-badge turno-{{ $CM::normalizar($g['turno']) }}">{{ $CM::labelTurno($g['turno']) }}</span>
+                                        @if ($guardado && $movido === (int) $g['rep'])<p class="te-guardado" role="status">✓ {{ $guardado }}</p>@endif
                                         <div class="te-orden-meta">
                                             @if ($esNuevo)<span class="badge badge-success">Nuevo</span>@endif
                                             @if ($x['orden'] === null && $delMes->count() > 1)<span class="badge badge-secondary">Sin ordenar</span>@endif
@@ -220,11 +243,12 @@
                                     <option value="todos" @selected($c['contestado'] && $c['quiere'] === null)>Todos los que me toquen</option>
                                     @for ($i = 1; $i <= max($c['tope'], $c['quiere'] ?? 0); $i++)<option value="{{ $i }}" @selected($c['quiere'] === $i)>{{ $i === 1 ? '1 turno' : "{$i} turnos" }}</option>@endfor
                                 </select>
+                                @if (in_array($ym, $guardadoMeses, true))<p class="te-guardado" role="status">✓ {{ $guardado }}</p>@endif
                                 <p class="form-help">
                                     @if (! $c['contestado'])
                                         <strong>Te falta contestar.</strong> Elige un número o «Todos los que me toquen».
                                     @elseif ($c['quiere'] !== null && $c['asignados'] >= $c['quiere'])
-                                        <strong>Ya tienes los que querías ({{ $c['asignados'] }}): no te tocarán más este mes.</strong> Si quieres más, sube el número. Si te apuntas a otro turno, se vuelve a contar desde cero.
+                                        <strong>Ya tienes los que querías ({{ $c['asignados'] }}): no te tocarán más este mes.</strong> Si quieres más, sube el número. Si te apuntas a otro turno, tendrás que volver a decir cuántos quieres.
                                     @else
                                         {{ $c['quiere'] === null ? 'Si eliges un número, cuando los tengas no te tocarán más.' : 'Cuando los tengas, no te tocarán más.' }}@if ($c['asignados']) Ya te {{ $c['asignados'] === 1 ? 'ha tocado 1' : "han tocado {$c['asignados']}" }}.@endif
                                     @endif
@@ -248,7 +272,7 @@
 
     <details class="te-como mb-4">
         <summary>¿Cómo se reparten los turnos extra?</summary>
-        <p>Cuando termina el plazo se reparten por vueltas: primero el turno preferido de cada agente, en orden de prioridad (menos horas, más antigüedad, número de agente y, por último, quien no está en prácticas); después el siguiente de cada uno, y así. Los turnos sin ordenar van al final de tu lista. Si has dicho con cuántos te conformas, dejan de tocarte cuando los tienes. Puedes ver tu puesto en <a href="{{ route('prioridad.index') }}">Prioridad horas extra</a>.</p>
+        <p>Cuando termina el plazo se reparten de uno en uno: le toca a quien va primero en el orden de prioridad (menos horas, más antigüedad, número de agente y, por último, quien no está en prácticas), con su turno preferido de los que quedan. Ese turno le suma horas y se vuelve a mirar a quién le toca. Los turnos sin ordenar van al final de tu lista. Si has dicho con cuántos te conformas, dejan de tocarte cuando los tienes. Puedes ver tu puesto en <a href="{{ route('prioridad.index') }}">Prioridad horas extra</a>.</p>
     </details>
 
     <p class="te-enlaces-agente">
@@ -261,9 +285,11 @@
 <script>
 (function () {
     // Tras apuntarse, quitar, mover o guardar: la página vuelve al mismo sitio y lo resalta.
-    var destino = document.querySelector('.te-orden-movido') || document.getElementById('te-recien')
+    var destino = document.querySelector('.te-orden-movido') || document.querySelector('.te-guardado') || document.getElementById('te-recien')
         || (location.hash && location.hash.indexOf('#te-turno-') === 0 ? document.querySelector(location.hash) : null);
     if (destino) {
+        var plegado = destino.closest('details');
+        if (plegado) { plegado.open = true; }
         setTimeout(function () { destino.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 150);
     }
     // «Subir» / «Bajar»: mueve el turno, numera el mes de arriba abajo y guarda al momento.

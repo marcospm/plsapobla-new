@@ -124,7 +124,7 @@
 </x-guia-si-no>
 
 <x-guia-paso numero="8" titulo="Apunta a un agente en su nombre" img="t08-apuntar.png" ancha alt="Recuadro Apuntar a un agente en la ficha del turno">
-    <p>Si un agente te pide que lo apuntes, toca <strong>Apuntar agente</strong> en el turno, elígelo de la lista y toca <strong>Apuntar</strong>. Recibe un aviso.</p>
+    <p>Si un agente te pide que lo apuntes, toca <strong>Apuntar agente</strong> en el turno, elígelo de la lista y toca <strong>Apuntar</strong>. Recibe un aviso, que también le recuerda con cuántos turnos se conforma o le pide que vuelva a decirlo.</p>
 </x-guia-paso>
 <x-guia-si-no>
     <x-slot:si>
@@ -143,24 +143,26 @@
     <p class="guia-caja-titulo">Cómo decide la app a quién le toca</p>
     <ol>
         <li><strong>Por meses:</strong> se reparten juntos todos los turnos del mes que tienen el plazo acabado.</li>
-        <li><strong>Por vueltas:</strong> nadie recibe un segundo turno ese mes mientras otro que puede hacer alguno todavía no ha recibido ninguno.</li>
-        <li><strong>Por prioridad:</strong> dentro de cada vuelta va primero quien tiene <strong>menos horas</strong> ese año (turnos extra, otros municipios, prolongaciones y horas especiales). Si empatan, quien tiene más antigüedad; después, el número de agente más bajo; y después, quien no está en prácticas.</li>
-        <li><strong>Hasta los que quiere cada uno:</strong> un agente puede decir con cuántos turnos del mes se conforma. En su línea sale, por ejemplo, <strong>1 asignado de 2 que quiere</strong>. Solo cuentan los asignados desde que eligió el número: los anteriores salen como <strong>(y 1 de antes)</strong> y suman horas, pero no restan. Si después se apunta a turnos nuevos, se vuelve a contar desde cero. Cuando los tiene, deja de tocarle y pasa a <strong>Ya tienen los turnos que querían</strong>.</li>
+        <li><strong>Por prioridad:</strong> va siempre primero quien tiene <strong>menos horas</strong> ese año (turnos extra, otros municipios, prolongaciones y horas especiales). Si empatan, quien tiene más antigüedad; después, el número de agente más bajo; y después, quien no está en prácticas.</li>
+        <li><strong>De uno en uno:</strong> cada turno que asignas suma sus horas y la lista se vuelve a ordenar. A un mismo agente le pueden tocar dos seguidos si sigue teniendo menos horas. De los turnos de repartos anteriores solo cuentan las horas.</li>
+        <li><strong>Hasta los que quiere cada uno:</strong> un agente puede decir con cuántos turnos del mes se conforma. En su línea sale, por ejemplo, <strong>1 asignado de 2 que quiere</strong>. Solo cuentan los asignados desde que eligió el número: los anteriores salen como <strong>(y 1 de antes)</strong> y suman horas, pero no restan. Si se apunta a otro turno cuando ya tiene los que quería o cuando los suyos ya se han repartido, tiene que volver a contestar. Si pone <strong>No ha dicho cuántos quiere</strong>, cuenta como que los quiere todos: pregúntale si tienes dudas. Cuando tiene los que quería, deja de tocarle y pasa a <strong>Ya tienen los turnos que querían</strong>.</li>
     </ol>
     <p class="mb-0">No tienes que calcular nada: quien sale arriba del todo con <strong>Le toca ahora</strong> es a quien le toca.</p>
 </div>
 
 <x-guia-paso numero="9" titulo="Asigna un turno a quien le toca" img="t09-repartir.png" ancha alt="Lista de agentes por orden con el primero abierto y los botones Asignar">
     <p>Toca <strong>Repartir</strong> y elige el mes. El agente al que le toca sale abierto, con sus turnos por orden de preferencia. El botón azul <strong>Asignar</strong> es el de su preferido.</p>
+    <p>Dentro de cada agente pone <strong>por qué va en ese puesto</strong>: por las horas o, si empata, por la antigüedad.</p>
     <p>Toca <strong>Asignar</strong> y confirma. El turno entra en su cuadrante, se le suman las horas, recibe un aviso y la lista se vuelve a ordenar. Sigue con el siguiente hasta que salga <strong>Reparto terminado</strong> o no queden turnos.</p>
 </x-guia-paso>
 <div class="guia-caja guia-nota">
     <p class="guia-caja-titulo">Antes de repartir un mes, espera a que hayan acabado todos los plazos</p>
+    <p>La mañana después de que acabe un plazo te llega un aviso si quedan turnos por repartir.</p>
     <p>Si queda alguno abierto, la app te lo dice abajo del todo. Puedes repartir los que ya están a punto, pero es más justo hacerlos todos juntos: así cada agente recibe lo que prefiere de todo el mes.</p>
 </div>
 <div class="guia-caja guia-nota">
     <p class="guia-caja-titulo">Si debajo de un turno pone «Ojo: si le das este…»</p>
-    <p>Dándole ese turno, el agente se quedaría sin otro que <strong>prefiere</strong>: porque no puede hacer los dos (por ejemplo, la Tarde de un día y el Día del siguiente) o porque con ese ya tendría los que quería. También avisa si el que prefiere sigue en plazo. Es solo un aviso: si lo tienes claro, toca <strong>Asignar igualmente</strong>.</p>
+    <p>Dándole ese turno, el agente se quedaría sin otro que <strong>prefiere</strong>: porque no puede hacer los dos (por ejemplo, la Tarde de un día y el Día del siguiente) o porque con ese ya tendría los que quería. Te dice qué opción es cada uno para el agente (por ejemplo, este es su 3.ª y el que perdería, su 1.ª). También avisa si el que prefiere sigue en plazo. Es solo un aviso: si lo tienes claro, toca <strong>Asignar igualmente</strong>.</p>
 </div>
 <x-guia-si-no>
     <x-slot:si>
@@ -174,6 +176,18 @@
         <li>Asignar aquí un turno a alguien que <strong>no se ha apuntado</strong>. Para eso está <strong>Asignar por urgencia</strong> (paso 13).</li>
     </x-slot:no>
 </x-guia-si-no>
+
+<h3 id="proponer-reparto">Más rápido: «Proponer reparto»</h3>
+<div class="guia-caja guia-info">
+    <p>Encima de la lista, <strong>Proponer reparto</strong> te propone de una vez un agente para cada turno del mes que hay por cubrir, con las mismas reglas, y debajo de cada turno te dice <strong>por qué le toca a ese agente</strong>. Es un <strong>borrador</strong>: míralo sin miedo, porque no asigna nada ni avisa a nadie hasta que confirmas. No es obligatorio: puedes seguir asignando de uno en uno, o asignar unos cuantos y pedir la propuesta para el resto.</p>
+    <figure class="guia-captura"><img src="{{ \App\Support\Recurso::url('images/guias/t17-propuesta.png') }}" alt="Propuesta de reparto con el agente de cada turno y un cambio con su motivo" loading="lazy"></figure>
+    <ul class="mb-0">
+        <li><strong>Para cambiar un turno</strong>, elige a otro agente en su lista o <strong>Dejar sin asignar</strong>. Tu cambio se queda fijo y el resto se recalcula. Si eliges a otro agente, escribe el <strong>motivo</strong>.</li>
+        <li><strong>Deshacer mis cambios</strong> vuelve a la propuesta original.</li>
+        <li><strong>Volver al reparto normal</strong> sale sin asignar ni guardar nada.</li>
+        <li><strong>Confirmar reparto</strong> asigna todos los turnos y avisa a cada agente. Aquí no hay «Deshacer»: para corregir uno, toca <strong>Desasignar</strong> en su ficha (paso 13).</li>
+    </ul>
+</div>
 
 <x-guia-paso numero="10" titulo="Si te equivocas, toca «Deshacer»" img="t10-deshacer.png" ancha alt="Mensaje de asignado con el botón Deshacer">
     <p>Después de asignar sale un mensaje con el botón <strong>Deshacer</strong>. El turno sale del cuadrante del agente, la plaza vuelve a quedar libre y él sigue apuntado.</p>
@@ -199,7 +213,7 @@
     <figure class="guia-captura"><img src="{{ \App\Support\Recurso::url('images/guias/t13b-preferencias.png') }}" alt="Aviso y apuntados con la opción que es este turno para cada uno" loading="lazy"></figure>    <figure class="guia-captura"><a href="{{ \App\Support\Recurso::url('images/guias/t16-ficha-botones.png') }}" target="_blank" rel="noopener" title="Ver la foto más grande"><img src="{{ \App\Support\Recurso::url('images/guias/t16-ficha-botones.png') }}" alt="Botones Asignar por urgencia, Editar y Eliminar al final de la ficha" loading="lazy"></a></figure>
     <table class="guia-estados">
         <tr><td>Desasignar</td><td>Quita el turno al agente y de su cuadrante. Él recibe un aviso; el resto, no. La plaza queda libre y él sigue apuntado.</td></tr>
-        <tr><td>Intercambiar (Art. 13)</td><td>Cambia los turnos extra de dos agentes que ya los tienen asignados. Solo sale si hay otro turno extra asignado con el que cambiar.</td></tr>
+        <tr><td>Intercambiar (Art. 13)</td><td>Cambia los turnos extra de dos agentes que ya los tienen asignados. Solo sale si hay otro turno extra asignado con el que cambiar. No altera los turnos que cuentan para el número con el que se conforma cada uno.</td></tr>
         <tr><td>Asignar por urgencia</td><td>Da el turno a cualquier agente, aunque no se haya apuntado y sin seguir el orden.</td></tr>
         <tr><td>Editar</td><td>Cambia la fecha, el horario, las plazas, el motivo o el plazo. <strong>Se avisa a la plantilla.</strong></td></tr>
         <tr><td>Eliminar</td><td>Borra la convocatoria entera. Si alguien la tenía asignada, el turno sale de su cuadrante. <strong>Se avisa a la plantilla.</strong></td></tr>
@@ -231,7 +245,7 @@
     <p>Toca <strong>Publicar un turno a mano</strong> para un refuerzo, un evento, un horario diferente o un turno de otro municipio. Rellena el municipio, el horario, la fecha, las plazas, el motivo y el plazo, y toca <strong>Publicar</strong>. Se avisa a la plantilla.</p>
     <ul>
         <li><strong>Plazas vacías:</strong> no hay límite. El turno no se cierra solo: cuando tengas suficientes, toca <strong>Marcar cubierto</strong> en la ficha.</li>
-        <li><strong>Otro municipio:</strong> no entra en el cuadrante, pero las horas cuentan para la prioridad. El plazo es opcional y cada turno se asigna <strong>en su ficha</strong>, no por vueltas: llegas desde <strong>Repartir</strong>, en <strong>Turnos de otros municipios</strong>.</li>
+        <li><strong>Otro municipio:</strong> no entra en el cuadrante, pero las horas cuentan para la prioridad. El plazo es opcional y cada turno se asigna <strong>en su ficha</strong>, de uno en uno: llegas desde <strong>Repartir</strong>, en <strong>Turnos de otros municipios</strong>.</li>
     </ul>
 </x-guia-paso>
 

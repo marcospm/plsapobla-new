@@ -226,7 +226,7 @@
     @endif
 
     {{-- En el móvil ocupa mucho: plegada, se abre con «Ver leyenda». --}}
-    @include('partials.leyenda', ['plegable' => true])
+    @include('partials.leyenda', ['plegable' => true, 'notas' => ! $soloConsulta])
 </div>
 </div>
 @endsection

@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Http;
 
 /**
  * Turnos extra publicados con antelación: el responsable publica varios a la vez con el mismo plazo (un solo aviso),
- * los agentes se apuntan y los ordenan por preferencia, y cuando termina el plazo se reparten por vueltas
+ * los agentes se apuntan y los ordenan por preferencia, y cuando termina el plazo se reparten de uno en uno
  * respetando la prioridad (horas, antigüedad, número, prácticas) y el orden de cada agente.
  */
 class RepartoTurnosExtraTest extends E2ETestCase
@@ -115,7 +115,7 @@ class RepartoTurnosExtraTest extends E2ETestCase
         // Los turnos que no puede coger salen en gris, con el motivo.
         $noPuede = collect([3, 4, 5, 6, 7])->first(fn ($pid) => count($puede[$pid]) < count(self::$turnos));
         if ($noPuede) {
-            $this->puedeVer($noPuede, '/turnos-extra')->assertSee('te-fila-no', false)->assertSee('No puedes:');
+            $this->puedeVer($noPuede, '/turnos-extra')->assertSee('te-fila-no', false)->assertSee('No puedes:')->assertSee('Turnos que no puedes hacer (');
         }
 
         [$t1, $t2] = [$puede[$a][0], $puede[$a][1]];
@@ -163,7 +163,7 @@ class RepartoTurnosExtraTest extends E2ETestCase
         $this->assertSame(0, DB::table(RepartoExtraService::PREFERENCIAS)->where('policia_id', $b)->whereNotNull('orden')->count());
     }
 
-    public function test_03_cuando_termina_el_plazo_se_reparte_por_vueltas_y_sin_saltarse_el_orden(): void
+    public function test_03_cuando_termina_el_plazo_se_reparte_por_prioridad_y_sin_saltarse_el_orden(): void
     {
         [$a, $b] = self::$agentes;
         $reparto = app(RepartoExtraService::class);
@@ -217,7 +217,7 @@ class RepartoTurnosExtraTest extends E2ETestCase
         $horasDespues = Prioridad::stats((int) substr($sig['g']['fecha'], 0, 4))[(int) $sig['policia']->id]['total'];
         $this->assertEquals($horasAntes + Prioridad::horasExtraLocal($sig['g']['turno']), $horasDespues, 'Las horas del turno se suman al agente');
 
-        // 1.ª vuelta: el siguiente no puede ser quien ya tiene un turno este mes si el otro aún puede recibir el primero.
+        // Se vuelve a ordenar con las horas nuevas.
         $this->app->forgetScopedInstances();
         $estado2 = $reparto->estado(substr($sig['g']['fecha'], 0, 7));
         $this->assertEquals($horasDespues, collect($estado2['agentes'])->firstWhere('policia.id', $sig['policia']->id)['stats']['total'] ?? $horasDespues, 'La lista del reparto ya muestra las horas nuevas');
@@ -225,10 +225,9 @@ class RepartoTurnosExtraTest extends E2ETestCase
         if ($deEse) {
             $this->assertFalse(collect($deEse['opciones'])->contains(fn ($o) => $o['g']['fecha'] === $sig['g']['fecha'] && $o['g']['turno'] === $sig['g']['turno']), 'El turno asignado sale de su lista');
         }
-        $sinTurno = collect($estado2['agentes'])->first(fn ($x) => $x['primera'] !== null && count($x['asignados']) === 0);
-        if ($sinTurno && $estado2['siguiente']) {
-            $this->assertSame(0, $estado2['siguiente']['vuelta'] - 1, 'Sigue la primera vuelta');
-            $this->assertNotSame((int) $sig['policia']->id, (int) $estado2['siguiente']['policia']->id);
+        if ($estado2['siguiente']) {
+            $primero = collect($estado2['agentes'])->filter(fn ($x) => $x['primera'] !== null)->pluck('policia')->sort(fn ($x, $y) => Prioridad::comparar($x, $y, $estado2['stats']))->first();
+            $this->assertSame((int) $primero->id, (int) $estado2['siguiente']['policia']->id);
         }
         // Un turno con todas sus plazas cubiertas ya no sale en las listas de nadie.
         $g = $this->te()->grupoDe($sig['g']['fecha'], $sig['g']['turno']);
