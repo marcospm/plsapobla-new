@@ -40,14 +40,36 @@
         return { actualizar: actualizar, casillas: casillas };
     }
 
+    /** Los turnos de Sa Pobla que ya están abiertos con plazo (las casillas de «Turnos abiertos»). */
+    function abiertos() { return lista(document, '#card-plazo input.js-plazo[data-limite]'); }
+
+    /**
+     * Aviso de que hay otros turnos abiertos que acaban en otro momento: se repartirían por separado. Si todos acaban a la vez,
+     * el botón pone ese mismo plazo. Devuelve la función que lo pone al día.
+     */
+    function otrosPlazos(bloque, campo, otros, vale) {
+        var texto = bloque.querySelector('[data-te-otros-texto]'), usar = bloque.querySelector('[data-te-otros-usar]'), comun = '';
+        usar.addEventListener('click', function () { campo.value = comun; campo.dispatchEvent(new Event('input', { bubbles: true })); });
+        return function () {
+            var todos = otros().map(function (c) { return c.getAttribute('data-limite'); }), plazos = todos.filter(function (x, i, a) { return a.indexOf(x) === i; }).sort();
+            bloque.hidden = !todos.length || (plazos.length === 1 && plazos[0] === campo.value);
+            if (bloque.hidden) { return; }
+            comun = plazos.length === 1 && vale(plazos[0]) ? plazos[0] : '';
+            usar.hidden = !comun;
+            texto.textContent = 'Ojo: ya hay ' + (todos.length === 1 ? 'otro turno abierto' : 'otros ' + todos.length + ' turnos abiertos') + (plazos.length === 1 ? ' hasta el ' + cuando(plazos[0]) : ' con plazos distintos (el último acaba el ' + cuando(plazos[plazos.length - 1]) + ')')
+                + '. Con otro plazo se repartirán por separado, y a un agente le pueden tocar turnos que prefería menos. Lo mejor es que acaben todos a la vez.';
+        };
+    }
+
     /**
      * Plazo por días (botones o el número escrito, desde hoy o antes del turno) o con la fecha puesta a mano. Los días rellenan
      * la fecha. Devuelve el valor elegido si vale para esos turnos; si no, dice por qué.
      */
-    function elegirPlazo(caja, turnos, pasadoVale, alCambiar) {
+    function elegirPlazo(caja, turnos, pasadoVale, otros, alCambiar) {
         var campo = caja.querySelector('input[type="datetime-local"]'), aviso = caja.querySelector('[data-te-plazo-aviso]');
         var dias = caja.querySelector('[data-te-dias]'), desde = caja.querySelector('[data-te-desde]'), explica = caja.querySelector('[data-te-plazo-texto]');
         var ayuda = explica.textContent;
+        var avisarOtros = otrosPlazos(caja.querySelector('[data-te-otros-plazos]'), campo, otros, function (v) { return turnos().every(function (c) { return c.getAttribute('data-inicio') >= v; }); });
         function primero() { return turnos().slice().sort(function (a, b) { return a.getAttribute('data-inicio') < b.getAttribute('data-inicio') ? -1 : 1; })[0]; }
         function hayDias() { return dias.value !== '' && dias.checkValidity(); }
         /** Pone en el campo la fecha que toca por los días elegidos; conserva la hora que hubiera (si no, las 14:00). */
@@ -72,6 +94,7 @@
             else if (malos.length) { texto = n(malos.length, 'turno empieza', 'turnos empiezan') + ' antes de que termine el plazo: ' + malos.map(function (c) { return c.getAttribute('data-texto'); }).join(', ') + '. Elige un plazo más corto.'; }
             aviso.textContent = texto; aviso.hidden = !texto;
             explica.textContent = explicar(v);
+            avisarOtros();
             alCambiar(texto ? '' : v);
         }
         function porDias() { rellenar(); actualizar(); }
@@ -89,6 +112,16 @@
         // Al volver con otros turnos marcados, los días se cuentan otra vez.
         return { actualizar: porDias, campo: campo };
     }
+    // ---- Publicar un turno a mano
+    (function () {
+        var campo = document.getElementById('te-limite'), bloque = campo && campo.form.querySelector('[data-te-otros-plazos]'), fecha = document.getElementById('te-fecha');
+        if (!bloque) { return; }
+        var avisar = otrosPlazos(bloque, campo, abiertos, function (v) { return !fecha.value || v.slice(0, 10) < fecha.value; });
+        campo.addEventListener('input', avisar);
+        fecha.addEventListener('input', avisar);
+        avisar();
+    })();
+
     // ---- Paso 1: publicar
     (function () {
         var form = document.getElementById('te-lote');
@@ -97,7 +130,7 @@
         var continuar = document.getElementById('te-lote-continuar'), boton = document.getElementById('te-lote-boton'), resumen = form.querySelector('[data-te-resumen]');
         var m = meses(elegir, 'js-lote', function (total) { continuar.disabled = total === 0; });
         function marcados() { return marcadas(m.casillas()); }
-        var plazo = elegirPlazo(paso2, marcados, false, function (v) {
+        var plazo = elegirPlazo(paso2, marcados, false, abiertos, function (v) {
             resumen.hidden = !v;
             if (!v) { return; }
             var sel = marcados(), plazas = sel.reduce(function (s, c) { return s + (+c.getAttribute('data-plazas')); }, 0);
@@ -129,7 +162,7 @@
             lista(caja, '.js-plazo-cambiar, .js-plazo-cerrar').forEach(function (b) { b.disabled = total === 0; });
         }) : { actualizar: function () {} };
         // Un plazo ya pasado cierra las inscripciones: para eso está «Cerrar ya», así que aquí no se admite.
-        var plazo = elegirPlazo(form, function () { return marcadas(todas()); }, false, function (v) { guardar.disabled = !v; });
+        var plazo = elegirPlazo(form, function () { return marcadas(todas()); }, false, function () { return abiertos().filter(function (c) { return !c.checked; }); }, function (v) { guardar.disabled = !v; });
         // Con alguno marcado sale la barra para todos ellos y se esconden los botones de plazo de cada fila.
         function ponerVarios(si) { seccion.classList.toggle('tg-varios', si); }
         function alMarcar() {

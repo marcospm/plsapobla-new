@@ -70,6 +70,10 @@
     <p>Elige hasta cuándo se pueden apuntar: <strong>3 días</strong>, <strong>1 semana</strong>, <strong>10 días</strong>, o los días que quieras en <strong>O escribe los días</strong>, contados <strong>desde hoy</strong> o <strong>antes del turno</strong>. La fecha de <strong>Apuntarse hasta</strong> se rellena sola y también la puedes cambiar a mano.</p>
     <p>Lee el resumen <strong>Vas a publicar</strong> y, si es correcto, toca el botón <strong>Publicar</strong>. Si te has equivocado de turnos, toca <strong>Cambiar los turnos marcados</strong>.</p>
 </x-guia-paso>
+<div class="guia-caja guia-nota">
+    <p class="guia-caja-titulo">Pon el mismo plazo a todos los turnos abiertos</p>
+    <p>Si ya hay otros turnos abiertos que acaban en otro momento, sale el aviso <strong>Ojo: ya hay otros turnos abiertos</strong>. Con plazos distintos se reparten por separado, y a un agente le pueden tocar turnos que prefería menos. Toca <strong>Usar el mismo plazo</strong> y la fecha se rellena sola. Si queda poco tiempo para apuntarse, pon un plazo más largo y cambia también el de los que ya estaban abiertos (paso 7). Es solo un aviso: puedes publicar igualmente.</p>
+</div>
 <div class="guia-caja guia-alerta">
     <p class="guia-caja-titulo">Al publicar se avisa a toda la plantilla</p>
     <p>Repásalo bien antes. Si publicas varios turnos juntos, la plantilla recibe <strong>un solo aviso</strong>. Si los publicas de uno en uno, recibe uno por cada turno: es mejor publicarlos todos de una vez.</p>
@@ -97,7 +101,7 @@
     <p>Cada turno lleva una señal, y arriba de la lista tienes cuántos hay de cada una:</p>
     <ul>
         <li><strong>✓ Gente suficiente</strong> (verde): hay apuntados que pueden hacerlo para todas las plazas.</li>
-        <li><strong>! Puede faltar gente</strong> (naranja): hay apuntados, pero también cuentan para otros turnos. Por ejemplo, el mismo agente está en dos turnos que no puede hacer a la vez, o en más de los que quiere ese mes.</li>
+        <li><strong>! Puede faltar gente</strong> (naranja): hay apuntados, pero también cuentan para otros turnos. Por ejemplo, el mismo agente está en dos turnos que no puede hacer a la vez, o en más de los que quiere.</li>
         <li><strong>✕ Falta 1 agente</strong> (rojo): no hay bastantes apuntados para las plazas que quedan.</li>
     </ul>
     <p>No se cuenta a quien ya no puede hacerlo ni a quien ya tiene los turnos que quería. Es una orientación: la señal cambia sola si se apunta o se quita alguien, y no asigna nada. En los turnos de otros municipios se mira cada turno por separado.</p>
@@ -124,7 +128,7 @@
 </x-guia-si-no>
 
 <x-guia-paso numero="8" titulo="Apunta a un agente en su nombre" img="t08-apuntar.png" ancha alt="Recuadro Apuntar a un agente en la ficha del turno">
-    <p>Si un agente te pide que lo apuntes, toca <strong>Apuntar agente</strong> en el turno, elígelo de la lista y toca <strong>Apuntar</strong>. Recibe un aviso, que también le recuerda con cuántos turnos se conforma o le pide que vuelva a decirlo.</p>
+    <p>Si un agente te pide que lo apuntes, toca <strong>Apuntar agente</strong> en el turno, elígelo de la lista y toca <strong>Apuntar</strong>. Recibe un aviso, que también le pide que vuelva a decir con cuántos turnos se conforma, si ya lo había dicho.</p>
 </x-guia-paso>
 <x-guia-si-no>
     <x-slot:si>
@@ -142,23 +146,23 @@
 <div class="guia-caja guia-info">
     <p class="guia-caja-titulo">Cómo decide la app a quién le toca</p>
     <ol>
-        <li><strong>Por meses:</strong> se reparten juntos todos los turnos del mes que tienen el plazo acabado.</li>
+        <li><strong>Todos juntos:</strong> se reparten a la vez todos los turnos que tienen el plazo acabado, aunque sean de meses distintos. Solo si hay turnos de dos años (diciembre y enero) salen en dos repartos, porque las horas empiezan de cero cada 1 de enero.</li>
         <li><strong>Por prioridad:</strong> va siempre primero quien tiene <strong>menos horas</strong> ese año (turnos extra, otros municipios, prolongaciones y horas especiales). Si empatan, quien tiene más antigüedad; después, el número de agente más bajo; y después, quien no está en prácticas.</li>
         <li><strong>De uno en uno:</strong> cada turno que asignas suma sus horas y la lista se vuelve a ordenar. A un mismo agente le pueden tocar dos seguidos si sigue teniendo menos horas. De los turnos de repartos anteriores solo cuentan las horas.</li>
-        <li><strong>Hasta los que quiere cada uno:</strong> un agente puede decir con cuántos turnos del mes se conforma. En su línea sale, por ejemplo, <strong>1 asignado de 2 que quiere</strong>. Solo cuentan los asignados desde que eligió el número: los anteriores salen como <strong>(y 1 de antes)</strong> y suman horas, pero no restan. Si se apunta a otro turno cuando ya tiene los que quería o cuando los suyos ya se han repartido, tiene que volver a contestar. Si pone <strong>No ha dicho cuántos quiere</strong>, cuenta como que los quiere todos: pregúntale si tienes dudas. Cuando tiene los que quería, deja de tocarle y pasa a <strong>Ya tienen los turnos que querían</strong>.</li>
+        <li><strong>Hasta los que quiere cada uno:</strong> cada agente dice con cuántos se conforma, de todos los que tiene por repartir. En su línea sale, por ejemplo, <strong>1 asignado de 2 que quiere</strong>. Solo cuentan los asignados desde que eligió el número: los anteriores salen como <strong>(y 1 de antes)</strong> y suman horas, pero no restan. Si se apunta a más turnos, tiene que volver a contestar. Si pone <strong>No ha dicho cuántos quiere</strong>, cuenta como que los quiere todos: pregúntale si tienes dudas. Cuando tiene los que quería, deja de tocarle y pasa a <strong>Ya tienen los turnos que querían</strong>.</li>
     </ol>
     <p class="mb-0">No tienes que calcular nada: quien sale arriba del todo con <strong>Le toca ahora</strong> es a quien le toca.</p>
 </div>
 
 <x-guia-paso numero="9" titulo="Asigna un turno a quien le toca" img="t09-repartir.png" ancha alt="Lista de agentes por orden con el primero abierto y los botones Asignar">
-    <p>Toca <strong>Repartir</strong> y elige el mes. El agente al que le toca sale abierto, con sus turnos por orden de preferencia. El botón azul <strong>Asignar</strong> es el de su preferido.</p>
+    <p>Toca <strong>Repartir</strong>. El agente al que le toca sale abierto, con sus turnos por orden de preferencia. El botón azul <strong>Asignar</strong> es el de su preferido.</p>
     <p>Dentro de cada agente pone <strong>por qué va en ese puesto</strong>: por las horas o, si empata, por la antigüedad.</p>
     <p>Toca <strong>Asignar</strong> y confirma. El turno entra en su cuadrante, se le suman las horas, recibe un aviso y la lista se vuelve a ordenar. Sigue con el siguiente hasta que salga <strong>Reparto terminado</strong> o no queden turnos.</p>
 </x-guia-paso>
 <div class="guia-caja guia-nota">
-    <p class="guia-caja-titulo">Antes de repartir un mes, espera a que hayan acabado todos los plazos</p>
+    <p class="guia-caja-titulo">Antes de repartir, espera a que hayan acabado todos los plazos</p>
     <p>La mañana después de que acabe un plazo te llega un aviso si quedan turnos por repartir.</p>
-    <p>Si queda alguno abierto, la app te lo dice abajo del todo. Puedes repartir los que ya están a punto, pero es más justo hacerlos todos juntos: así cada agente recibe lo que prefiere de todo el mes.</p>
+    <p>Si queda alguno abierto, la app te lo dice arriba, en amarillo. Puedes repartir los que ya están a punto, pero lo que des ya cuenta para el número que ha dicho cada agente: si llega a su número, no le tocarán los que se repartan después, aunque los prefiera. Es más justo hacerlos todos juntos.</p>
 </div>
 <div class="guia-caja guia-nota">
     <p class="guia-caja-titulo">Si debajo de un turno pone «Ojo: si le das este…»</p>
@@ -179,7 +183,7 @@
 
 <h3 id="proponer-reparto">Más rápido: «Proponer reparto»</h3>
 <div class="guia-caja guia-info">
-    <p>Encima de la lista, <strong>Proponer reparto</strong> te propone de una vez un agente para cada turno del mes que hay por cubrir, con las mismas reglas, y debajo de cada turno te dice <strong>por qué le toca a ese agente</strong>. Es un <strong>borrador</strong>: míralo sin miedo, porque no asigna nada ni avisa a nadie hasta que confirmas. No es obligatorio: puedes seguir asignando de uno en uno, o asignar unos cuantos y pedir la propuesta para el resto.</p>
+    <p>Encima de la lista, <strong>Proponer reparto</strong> te propone de una vez un agente para cada turno que hay por cubrir, con las mismas reglas, y debajo de cada turno te dice <strong>por qué le toca a ese agente</strong>. Es un <strong>borrador</strong>: míralo sin miedo, porque no asigna nada ni avisa a nadie hasta que confirmas. No es obligatorio: puedes seguir asignando de uno en uno, o asignar unos cuantos y pedir la propuesta para el resto.</p>
     <figure class="guia-captura"><img src="{{ \App\Support\Recurso::url('images/guias/t17-propuesta.png') }}" alt="Propuesta de reparto con el agente de cada turno y un cambio con su motivo" loading="lazy"></figure>
     <ul class="mb-0">
         <li><strong>Para cambiar un turno</strong>, elige a otro agente en su lista o <strong>Dejar sin asignar</strong>. Tu cambio se queda fijo y el resto se recalcula. Si eliges a otro agente, escribe el <strong>motivo</strong>.</li>
@@ -209,7 +213,7 @@
 
 <x-guia-paso numero="13" titulo="Abre la ficha del turno" img="t13-ficha.png" ancha alt="Ficha de un turno con los asignados y los botones de gestión">
     <p>Llegas con <strong>Ver ficha</strong> o <strong>Ver</strong>. Está quién lo tiene asignado y quién se ha apuntado (por orden de prioridad). Abajo del todo están los demás botones:</p>
-    <p>Mientras quedan plazas, junto a cada apuntado pone <strong>qué opción es para él</strong> este turno, entre los que tiene pendientes ese mes (por ejemplo, «Es su 5.ª opción de 7»), y cuáles prefiere antes. Si el que va delante en el orden de prioridad prefiere otros y a otro apuntado este le interesa más, sale un aviso. Es solo información: lo normal es repartir desde <strong>Repartir</strong> (paso 9).</p>
+    <p>Mientras quedan plazas, junto a cada apuntado pone <strong>qué opción es para él</strong> este turno, entre los que tiene pendientes (por ejemplo, «Es su 5.ª opción de 7»), y cuáles prefiere antes. Si el que va delante en el orden de prioridad prefiere otros y a otro apuntado este le interesa más, sale un aviso. Es solo información: lo normal es repartir desde <strong>Repartir</strong> (paso 9).</p>
     <figure class="guia-captura"><img src="{{ \App\Support\Recurso::url('images/guias/t13b-preferencias.png') }}" alt="Aviso y apuntados con la opción que es este turno para cada uno" loading="lazy"></figure>    <figure class="guia-captura"><a href="{{ \App\Support\Recurso::url('images/guias/t16-ficha-botones.png') }}" target="_blank" rel="noopener" title="Ver la foto más grande"><img src="{{ \App\Support\Recurso::url('images/guias/t16-ficha-botones.png') }}" alt="Botones Asignar por urgencia, Editar y Eliminar al final de la ficha" loading="lazy"></a></figure>
     <table class="guia-estados">
         <tr><td>Desasignar</td><td>Quita el turno al agente y de su cuadrante. Él recibe un aviso; el resto, no. La plaza queda libre y él sigue apuntado.</td></tr>

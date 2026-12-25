@@ -52,7 +52,7 @@
                     <form method="POST" action="{{ route('turnos-extra.repartoAsignar') }}" class="te-chip-form js-reparto-asignar"
                           data-confirmar="{{ $ojo ? $ojo.' ' : '' }}¿Asignar {{ $ojo ? 'igualmente ' : '' }}el {{ $etiqueta($g) }} a Nº {{ $p->numero_interno }}? Se le avisará." data-confirmar-boton="{{ $ojo ? 'Asignar igualmente' : 'Asignar' }}">
                         @csrf
-                        <input type="hidden" name="mes" value="{{ $mes }}">
+                        <input type="hidden" name="anio" value="{{ $anio }}">
                         <input type="hidden" name="vacante_id" value="{{ $g['rep'] }}">
                         <input type="hidden" name="policia_id" value="{{ $p->id }}">
                         <button type="submit" class="btn {{ $preferido ? 'btn-primary' : 'btn-volver' }}" @if ($preferido) id="te-asignar-siguiente" @endif aria-label="Asignar el {{ $etiqueta($g) }}">Asignar</button>
@@ -66,9 +66,9 @@
                 <summary>Asignar fuera de orden</summary>
                 <form method="POST" action="{{ route('turnos-extra.repartoAsignar') }}">
                     @csrf
-                    <input type="hidden" name="mes" value="{{ $mes }}">
+                    <input type="hidden" name="anio" value="{{ $anio }}">
                     <input type="hidden" name="policia_id" value="{{ $p->id }}">
-                    <p class="text-muted">{{ $a['completo'] ? "Nº {$p->numero_interno} ya tiene los turnos que quería este mes." : "Todavía no le toca a Nº {$p->numero_interno}." }} Puedes darle un turno si explicas por qué: el motivo queda registrado.</p>
+                    <p class="text-muted">{{ $a['completo'] ? "Nº {$p->numero_interno} ya tiene los turnos que quería." : "Todavía no le toca a Nº {$p->numero_interno}." }} Puedes darle un turno si explicas por qué: el motivo queda registrado.</p>
                     <label class="form-label" for="fo-turno-{{ $p->id }}">Turno</label>
                     <select class="form-control" id="fo-turno-{{ $p->id }}" name="vacante_id" required>
                         @foreach ($fuera as $o)<option value="{{ $o['g']['rep'] }}" @selected(old('vacante_id') == $o['g']['rep'])>{{ $etiqueta($o['g']) }}{{ $o['orden'] !== null ? ' · preferencia '.$o['orden'] : '' }}{{ isset($pierde[$p->id.'|'.$clave($o['g'])]) ? ' · ojo: '.$pierde[$p->id.'|'.$clave($o['g'])]['corto'] : '' }}</option>@endforeach

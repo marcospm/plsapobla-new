@@ -58,5 +58,6 @@
                 <input class="form-control" type="datetime-local" id="te-limite" name="inscripcion_hasta" value="{{ $v('inscripcion_hasta') }}" @if ($esLocal && $modo !== 'nuevo') required @endif>
                 <p class="form-help" data-solo-mun="0">Obligatorio en Sa Pobla. Cuando termina el plazo se reparte en «Repartir turnos extra», respetando la prioridad y el orden de preferencia de cada agente. Si corre prisa, pon un plazo corto (por ejemplo, unas horas).</p>
                 <p class="form-help" data-solo-mun="1">En otro municipio es opcional.</p>
+                @if ($modo === 'nuevo')<div data-solo-mun="0">@include('turnos-extra._otros-plazos')</div>@endif
             </div>
             <label class="d-flex gap-2" style="align-items:center;margin-bottom:1rem" data-solo-mun="1"><input type="checkbox" name="urgente" value="1" @checked($v('urgente'))> Urgente</label>

@@ -157,7 +157,7 @@ class PanelInicioService
         }
         $puedeRepartir = $this->turnosExtra->puedeAsignar($u);
         $reparto = app(RepartoExtraService::class);
-        $repartir = $puedeRepartir ? (int) collect($reparto->meses())->sum('repartibles') : 0;
+        $repartir = $puedeRepartir ? (int) collect($reparto->anios())->sum('repartibles') : 0;
         // Los que se acercan sin nadie asignado, con el plazo abierto o ya terminado: resaltados en su recuadro.
         $cercanos = $puedeRepartir || $this->turnosExtra->puedeEnlaceDotacion($u) ? RepartoExtraService::cercanosSinAsignar($reparto->abiertas()) : [];
         $nCercanos = (int) array_sum(array_column($cercanos, 'turnos'));

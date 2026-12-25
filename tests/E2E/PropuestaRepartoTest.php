@@ -59,7 +59,7 @@ class PropuestaRepartoTest extends E2ETestCase
     {
         $this->app->forgetScopedInstances();
 
-        return app(PropuestaRepartoService::class)->calcular(self::$mes, $cambios);
+        return app(PropuestaRepartoService::class)->calcular((int) self::$mes, $cambios);
     }
 
     /** @return list<?int> agente de cada uno de los cuatro turnos */
@@ -79,7 +79,7 @@ class PropuestaRepartoTest extends E2ETestCase
     {
         $p = $this->propuesta($cambios);
 
-        return $mas + ['mes' => self::$mes, 'hacer' => 'confirmar', 'huella' => $p['huella'], 'agente' => array_map(fn ($x) => $x['agente'] ?? '', $p['plazas']),
+        return $mas + ['anio' => (int) self::$mes, 'hacer' => 'confirmar', 'huella' => $p['huella'], 'agente' => array_map(fn ($x) => $x['agente'] ?? '', $p['plazas']),
             'propuesto' => array_map(fn ($x) => $x['agente'] ?? '', $p['plazas']), 'fija' => array_map(fn () => '1', $cambios), 'motivos' => $motivos];
     }
 
@@ -100,15 +100,15 @@ class PropuestaRepartoTest extends E2ETestCase
         foreach ([0, 1, 2, 3] as $i) {
             $this->terminarPlazo('local-'.$this->rep($i));
         }
-        DB::table(RepartoExtraService::MAXIMOS)->insert(['policia_id' => self::B, 'mes' => self::$mes, 'maximo' => 1, 'actualizado_en' => now()->subHour()]);
+        DB::table(RepartoExtraService::MAXIMOS)->insert(['policia_id' => self::B, 'maximo' => 1, 'actualizado_en' => now()->subHour()]);
         // A (más antiguo) su 1.ª; B, el siguiente que prefiere y ya no quiere más; el resto, A.
         $p = $this->propuesta();
         $this->assertSame([self::B, self::A, self::A, self::A], self::agentes($p));
         $this->assertStringContainsString('y tiene más antigüedad · su 1.ª opción', $p['plazas'][self::k(1)]['porque']);
         $this->assertStringContainsString('Es quien menos horas tiene (0 h) · su 2.ª opción', $p['plazas'][self::k(0)]['porque']);
 
-        $url = '/turnos-extra/reparto/propuesta?mes='.self::$mes;
-        $this->puedeVer(1, '/turnos-extra/reparto?mes='.self::$mes)->assertSee('Proponer reparto')->assertSee('no asigna nada ni avisa a nadie')->assertSee('Por qué va el 1.º:')->assertSee('Empata a 0 h con')
+        $url = '/turnos-extra/reparto/propuesta?anio='.(int) self::$mes;
+        $this->puedeVer(1, '/turnos-extra/reparto?anio='.(int) self::$mes)->assertSee('Proponer reparto')->assertSee('no asigna nada ni avisa a nadie')->assertSee('Por qué va el 1.º:')->assertSee('Empata a 0 h con')
             ->assertSee('Por qué va el 2.º:')->assertSee('por antigüedad')->assertSee('Sus turnos salen por su orden de preferencia');
         $this->puedeVer(1, $url)->assertSee('Confirmar reparto')->assertSee('Volver al reparto normal')->assertSee('Se asignarán 4 turnos')->assertDontSee('Deshacer mis cambios');
         $this->assertSame([null, null, null, null], $this->asignados());
@@ -146,6 +146,6 @@ class PropuestaRepartoTest extends E2ETestCase
         $this->assertSame([self::k(3)], array_keys($p['plazas']));
         $this->ok(1, '/turnos-extra/reparto/propuesta', $this->envioPropuesta());
         $this->assertSame([self::A, self::B, self::A, self::A], $this->asignados());
-        $this->como(1)->get('/turnos-extra/reparto/propuesta?mes='.self::$mes)->assertRedirect();
+        $this->como(1)->get('/turnos-extra/reparto/propuesta?anio='.(int) self::$mes)->assertRedirect();
     }
 }

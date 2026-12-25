@@ -1,7 +1,7 @@
 {{-- Un turno publicado sin cubrir, con sus apuntados y lo que se puede hacer con su plazo. Parámetros: $t, $cerrado (plazo terminado). --}}
 <div class="tg-turno tg-cobertura-{{ $t['cobertura']['nivel'] }}">
     @if ($t['valor'])
-        <input type="checkbox" class="js-plazo" form="te-plazo" name="plazo_turnos[]" value="{{ $t['valor'] }}" data-mes="{{ $t['mes'] }}" data-grupo="{{ \App\Services\TurnoExtraService::diaDelPlazo($t['limite']) }}" data-inicio="{{ $t['inicio'] }}" data-texto="{{ $F::conDia($t['fecha']) }}" aria-label="Seleccionar {{ $F::conDia($t['fecha']) }} {{ $CM::labelTurno($t['turno']) }}" @checked(in_array($t['valor'], $plazoMarcados, true)) @if ($cerrado) hidden @endif>
+        <input type="checkbox" class="js-plazo" form="te-plazo" name="plazo_turnos[]" value="{{ $t['valor'] }}" data-mes="{{ $t['mes'] }}" data-grupo="{{ \App\Services\TurnoExtraService::diaDelPlazo($t['limite']) }}" data-inicio="{{ $t['inicio'] }}" @if (! $cerrado && $t['limite']) data-limite="{{ (new DateTimeImmutable($t['limite']))->setTimezone($F::tz())->format('Y-m-d\TH:i') }}" @endif data-texto="{{ $F::conDia($t['fecha']) }}" aria-label="Seleccionar {{ $F::conDia($t['fecha']) }} {{ $CM::labelTurno($t['turno']) }}" @checked(in_array($t['valor'], $plazoMarcados, true)) @if ($cerrado) hidden @endif>
     @endif
     <div class="tg-turno-datos">
         <strong>{{ ucfirst($F::conDia($t['fecha'])) }}</strong> <span class="turno-badge turno-{{ $CM::normalizar($t['turno']) }}">{{ $CM::labelTurno($t['turno']) }}</span>

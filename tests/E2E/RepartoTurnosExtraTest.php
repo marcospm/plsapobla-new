@@ -171,15 +171,15 @@ class RepartoTurnosExtraTest extends E2ETestCase
         $alguno = collect(self::$turnos)->first(fn ($t) => $this->te()->estaInscrito($this->te()->grupo($t['rep']), $a));
 
         // Con el plazo abierto no se reparte.
-        $this->rechazado(1, '/turnos-extra/reparto', ['mes' => $mes, 'vacante_id' => $alguno['rep'], 'policia_id' => $a]);
-        $this->rechazado(4, '/turnos-extra/reparto', ['mes' => $mes, 'vacante_id' => $alguno['rep'], 'policia_id' => $a]);
+        $this->rechazado(1, '/turnos-extra/reparto', ['anio' => (int) $mes, 'vacante_id' => $alguno['rep'], 'policia_id' => $a]);
+        $this->rechazado(4, '/turnos-extra/reparto', ['anio' => (int) $mes, 'vacante_id' => $alguno['rep'], 'policia_id' => $a]);
         foreach (self::$turnos as $t) {
             $this->terminarPlazo('local-'.$t['rep']);
         }
         $this->app->forgetScopedInstances();
 
         // Va primero quien tiene prioridad, con su turno preferido.
-        $estado = $reparto->estado(substr($alguno['fecha'], 0, 7));
+        $estado = $reparto->estado((int) substr($alguno['fecha'], 0, 7));
         $this->assertNotNull($estado['siguiente']);
         $agentesMes = collect($estado['agentes'])->filter(fn ($x) => $x['primera'] !== null)->pluck('policia');
         $esperado = $agentesMes->sort(fn ($x, $y) => Prioridad::comparar($x, $y, $estado['stats']))->first();
@@ -188,7 +188,7 @@ class RepartoTurnosExtraTest extends E2ETestCase
         $primeraOpcion = collect($estado['agentes'])->firstWhere('policia.id', $sig['policia']->id)['opciones'][0];
         $this->assertSame($primeraOpcion['g']['fecha'], $sig['g']['fecha'], 'Le toca su turno preferido');
 
-        $html = $this->puedeVer(1, '/turnos-extra/reparto?mes='.substr($sig['g']['fecha'], 0, 7))->assertSee('Siguiente asignación')->assertSee('Nº '.$sig['policia']->numero_interno)->getContent();
+        $html = $this->puedeVer(1, '/turnos-extra/reparto?anio='.(int) substr($sig['g']['fecha'], 0, 7))->assertSee('Siguiente asignación')->assertSee('Nº '.$sig['policia']->numero_interno)->getContent();
         // Solo se pueden pulsar los turnos posibles del agente al que le toca; el resaltado es su preferido.
         $this->assertTrue(collect($sig['turnos'])->contains(fn ($t) => $t['rep'] === $sig['g']['rep']), 'Su preferido está entre los que se le pueden dar');
         $this->assertSame(count($sig['turnos']), substr_count($html, 'class="te-chip-form js-reparto-asignar"'), 'Solo se pueden pulsar los turnos de quien le toca');
@@ -205,12 +205,12 @@ class RepartoTurnosExtraTest extends E2ETestCase
         $otro = (int) $sig['policia']->id === $a ? $b : $a;
         $deOtro = collect(self::$turnos)->first(fn ($t) => substr($t['fecha'], 0, 7) === substr($sig['g']['fecha'], 0, 7) && $this->te()->estaInscrito($this->te()->grupo($t['rep']), $otro));
         if ($deOtro) {
-            $this->rechazado(1, '/turnos-extra/reparto', ['mes' => substr($sig['g']['fecha'], 0, 7), 'vacante_id' => $deOtro['rep'], 'policia_id' => $otro]);
+            $this->rechazado(1, '/turnos-extra/reparto', ['anio' => (int) substr($sig['g']['fecha'], 0, 7), 'vacante_id' => $deOtro['rep'], 'policia_id' => $otro]);
         }
 
         // Se asigna la siguiente: entra en el cuadrante, se avisa al agente y suma las horas del turno.
         $horasAntes = $estado['stats'][(int) $sig['policia']->id]['total'] ?? 0;
-        $this->ok(1, '/turnos-extra/reparto', ['mes' => substr($sig['g']['fecha'], 0, 7), 'vacante_id' => $sig['g']['rep'], 'policia_id' => $sig['policia']->id]);
+        $this->ok(1, '/turnos-extra/reparto', ['anio' => (int) substr($sig['g']['fecha'], 0, 7), 'vacante_id' => $sig['g']['rep'], 'policia_id' => $sig['policia']->id]);
         $this->assertContains('trabajo:'.$sig['g']['turno'], $this->tiposDia((int) $sig['policia']->id, $sig['g']['fecha']));
         $this->assertTrue(DB::table('app_notificaciones')->where('user_id', $sig['policia']->id)->where('message', 'like', 'Te han asignado un turno extra%')->exists());
         $this->assertStringContainsString('suma ', $this->ultimoAviso);
@@ -219,7 +219,7 @@ class RepartoTurnosExtraTest extends E2ETestCase
 
         // Se vuelve a ordenar con las horas nuevas.
         $this->app->forgetScopedInstances();
-        $estado2 = $reparto->estado(substr($sig['g']['fecha'], 0, 7));
+        $estado2 = $reparto->estado((int) substr($sig['g']['fecha'], 0, 7));
         $this->assertEquals($horasDespues, collect($estado2['agentes'])->firstWhere('policia.id', $sig['policia']->id)['stats']['total'] ?? $horasDespues, 'La lista del reparto ya muestra las horas nuevas');
         $deEse = collect($estado2['agentes'])->firstWhere('policia.id', $sig['policia']->id);
         if ($deEse) {
@@ -252,25 +252,25 @@ class RepartoTurnosExtraTest extends E2ETestCase
         $this->app->forgetScopedInstances();
 
         $mes = collect(self::$turnos)->map(fn ($t) => substr($t['fecha'], 0, 7))->unique()
-            ->first(fn ($ym) => count($reparto->estado($ym)['siguiente']['turnos'] ?? []) > 1);
+            ->first(fn ($ym) => count($reparto->estado((int) $ym)['siguiente']['turnos'] ?? []) > 1);
         if ($mes === null) {
             $this->markTestSkipped('Nadie tiene ahora más de un turno posible.');
         }
-        $sig = $reparto->estado($mes)['siguiente'];
+        $sig = $reparto->estado((int) $mes)['siguiente'];
         $otroTurno = collect($sig['turnos'])->first(fn ($t) => $t['rep'] !== $sig['g']['rep']);
 
         // Un turno que no es su preferido también se le puede asignar.
-        $this->ok(1, '/turnos-extra/reparto', ['mes' => $mes, 'vacante_id' => $otroTurno['rep'], 'policia_id' => $sig['policia']->id]);
+        $this->ok(1, '/turnos-extra/reparto', ['anio' => (int) $mes, 'vacante_id' => $otroTurno['rep'], 'policia_id' => $sig['policia']->id]);
         $this->assertContains('trabajo:'.$otroTurno['turno'], $this->tiposDia((int) $sig['policia']->id, $otroTurno['fecha']));
         $this->assertNotContains('trabajo:'.$sig['g']['turno'], $this->tiposDia((int) $sig['policia']->id, $sig['g']['fecha']), 'Su preferido no se le asigna');
 
         // Un turno al que no está apuntado no se le puede dar aunque le toque.
         $this->app->forgetScopedInstances();
-        $sig2 = $reparto->estado($mes)['siguiente'];
+        $sig2 = $reparto->estado((int) $mes)['siguiente'];
         if ($sig2) {
             $ajeno = collect(self::$turnos)->first(fn ($t) => substr($t['fecha'], 0, 7) === $mes && ! collect($sig2['turnos'])->contains(fn ($x) => $x['rep'] === $t['rep']));
             if ($ajeno) {
-                $this->rechazado(1, '/turnos-extra/reparto', ['mes' => $mes, 'vacante_id' => $ajeno['rep'], 'policia_id' => $sig2['policia']->id]);
+                $this->rechazado(1, '/turnos-extra/reparto', ['anio' => (int) $mes, 'vacante_id' => $ajeno['rep'], 'policia_id' => $sig2['policia']->id]);
             }
         }
     }
@@ -288,7 +288,7 @@ class RepartoTurnosExtraTest extends E2ETestCase
         // Un mes con alguien a quien no le toca y que tiene algún turno que puede hacer.
         $caso = null;
         foreach (collect(self::$turnos)->map(fn ($t) => substr($t['fecha'], 0, 7))->unique() as $ym) {
-            $estado = $reparto->estado($ym);
+            $estado = $reparto->estado((int) $ym);
             $sig = $estado['siguiente'];
             foreach ($estado['agentes'] as $a) {
                 $o = collect($a['opciones'])->first(fn ($o) => $o['estado'] !== 'salta');
@@ -299,10 +299,10 @@ class RepartoTurnosExtraTest extends E2ETestCase
             }
         }
         $this->assertNotNull($caso, 'Hace falta un apuntado al que no le toque');
-        $datos = ['mes' => $caso['mes'], 'vacante_id' => $caso['g']['rep'], 'policia_id' => $caso['p']->id];
+        $datos = ['anio' => (int) $caso['mes'], 'vacante_id' => $caso['g']['rep'], 'policia_id' => $caso['p']->id];
 
         // La fila de ese agente ofrece «Asignar fuera de orden».
-        $this->puedeVer(1, "/turnos-extra/reparto?mes={$caso['mes']}")->assertSee('Asignar fuera de orden');
+        $this->puedeVer(1, '/turnos-extra/reparto?anio='.(int) $caso['mes'])->assertSee('Asignar fuera de orden');
 
         // Sin motivo, o con uno demasiado corto, no se puede; un agente tampoco puede.
         $this->assertStringContainsString('fuera de orden', $this->rechazado(1, '/turnos-extra/reparto', $datos));
@@ -341,16 +341,16 @@ class RepartoTurnosExtraTest extends E2ETestCase
     public function test_03d_deshacer_un_turno_que_se_ha_asignado_uno_mismo_lo_deja_apuntado(): void
     {
         $reparto = app(RepartoExtraService::class);
-        $mes = collect(self::$turnos)->map(fn ($t) => substr($t['fecha'], 0, 7))->unique()->first(fn ($ym) => $reparto->estado($ym)['siguiente'] !== null);
+        $mes = collect(self::$turnos)->map(fn ($t) => substr($t['fecha'], 0, 7))->unique()->first(fn ($ym) => $reparto->estado((int) $ym)['siguiente'] !== null);
         $this->assertNotNull($mes);
-        $sig = $reparto->estado($mes)['siguiente'];
+        $sig = $reparto->estado((int) $mes)['siguiente'];
         $pid = (int) $sig['policia']->id;
         $limite = $sig['g']['limite'];
         $this->guardarReglas(['turnosExtra' => ['asignadoresIds' => [$pid]]]);
         $this->app->forgetScopedInstances();
         $grupo = fn () => $this->te()->grupoDe($sig['g']['fecha'], $sig['g']['turno']);
         $asignar = function () use ($pid, $mes, $sig, $grupo): array {
-            $r = $this->como($pid)->post('/turnos-extra/reparto', ['mes' => $mes, 'vacante_id' => $grupo()['rep'], 'policia_id' => $pid]);
+            $r = $this->como($pid)->post('/turnos-extra/reparto', ['anio' => (int) $mes, 'vacante_id' => $grupo()['rep'], 'policia_id' => $pid]);
             $r->assertSessionHasNoErrors();
             $this->assertContains('trabajo:'.$sig['g']['turno'], $this->tiposDia($pid, $sig['g']['fecha']));
 
@@ -362,7 +362,7 @@ class RepartoTurnosExtraTest extends E2ETestCase
         $this->app->forgetScopedInstances();
         $this->assertTrue($this->te()->estaInscrito($grupo(), $pid), 'Sigue apuntado');
         $this->assertSame($limite, $grupo()['limite'], 'El plazo sigue terminado');
-        $this->assertSame($pid, (int) $reparto->estado($mes)['siguiente']['policia']->id, 'Le vuelve a tocar a él');
+        $this->assertSame($pid, (int) $reparto->estado((int) $mes)['siguiente']['policia']->id, 'Le vuelve a tocar a él');
 
         // Quitárselo desde la ficha sí es renunciar.
         $campos = $asignar()['campos'];

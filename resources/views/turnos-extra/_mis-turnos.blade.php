@@ -13,15 +13,14 @@
     $recien = array_map('intval', (array) session('recienApuntados', []));
     $nRecien = $lista->filter(fn ($x) => in_array((int) $x['g']['rep'], $recien, true))->count();
     $movido = (int) session('movido', 0);
-    // «Guardado», junto a lo que ha cambiado: en el turno movido, en la pregunta del mes o arriba de la lista.
+    // «Guardado», junto a lo que ha cambiado: en el turno movido, en la pregunta de cuántos o arriba de la lista.
     $guardado = session('guardado');
-    $guardadoMeses = (array) session('guardadoMeses', []);
-    $porMes = $lista->countBy(fn ($x) => substr($x['g']['fecha'], 0, 7));
+    $guardadoNumero = (bool) session('guardadoNumero');
     $apuntables = $abiertos->where('apuntado', false)->where('puede', true);
     $otrosApuntables = $abiertosOtros->filter(fn ($it) => ! $it['yoInscrito'] && ! $it['bloqueo']);
     $nParaMi = $apuntables->count() + $otrosApuntables->count();
     $nSinOrden = $mis['sinOrdenar'];
-    $faltaDecir = collect($mis['sinContestar'])->map(fn ($ym) => \App\Services\RepartoExtraService::nombreMes($ym))->implode(' y ');
+    $faltaDecir = $mis['sinContestar'];
     $nombreTurno = fn (array $g) => $F::conDia($g['fecha']).', '.$CM::labelTurno($g['turno']);
 @endphp
 <div id="mis-turnos" class="te-sencillo">
@@ -35,8 +34,8 @@
             <a href="#te-abiertos" class="btn btn-primary btn-grande">Ver los turnos ↓</a>
         @elseif ($nSinOrden || $faltaDecir)
             <p>@if ($nSinOrden)<strong>{{ $nSinOrden === 1 ? 'Tienes 1 turno sin ordenar.' : "Tienes {$nSinOrden} turnos sin ordenar." }}</strong> Dinos cuál prefieres. @endif
-                @if ($faltaDecir)<strong>Te falta decir con cuántos turnos te conformas</strong> en {{ $faltaDecir }}.@endif</p>
-            <a href="{{ $nSinOrden ? '#mi-orden' : '#te-quiere-'.$mis['sinContestar'][0] }}" class="btn btn-primary btn-grande">{{ $nSinOrden ? 'Ordenar mis turnos ↓' : 'Contestar ↓' }}</a>
+                @if ($faltaDecir)<strong>Te falta decir con cuántos turnos te conformas.</strong>@endif</p>
+            <a href="{{ $nSinOrden ? '#mi-orden' : '#te-quiere' }}" class="btn btn-primary btn-grande">{{ $nSinOrden ? 'Ordenar mis turnos ↓' : 'Contestar ↓' }}</a>
         @elseif ($lista->isNotEmpty())
             <p><strong>Todo hecho.</strong> Cuando termine el plazo se reparten los turnos y te avisamos.</p>
         @else
@@ -47,8 +46,8 @@
     @if (($nSinOrden || $faltaDecir) && $nParaMi)
         <div class="te-que-hacer te-falta-ordenar" role="status">
             <p>@if ($nSinOrden)<strong>{{ $nSinOrden === 1 ? 'Tienes 1 turno sin ordenar.' : "Tienes {$nSinOrden} turnos sin ordenar." }}</strong> Los que no ordenes van al final de tu lista. @endif
-                @if ($faltaDecir)<strong>Te falta decir con cuántos turnos te conformas</strong> en {{ $faltaDecir }}.@endif</p>
-            <a href="{{ $nSinOrden ? '#mi-orden' : '#te-quiere-'.$mis['sinContestar'][0] }}" class="btn btn-primary btn-grande">{{ $nSinOrden ? 'Ordenar mis turnos ↓' : 'Contestar ↓' }}</a>
+                @if ($faltaDecir)<strong>Te falta decir con cuántos turnos te conformas.</strong>@endif</p>
+            <a href="{{ $nSinOrden ? '#mi-orden' : '#te-quiere' }}" class="btn btn-primary btn-grande">{{ $nSinOrden ? 'Ordenar mis turnos ↓' : 'Contestar ↓' }}</a>
         </div>
     @endif
 
@@ -112,9 +111,9 @@
                             <div class="te-tarjeta-accion">
                                 @if ($a['apuntado'])
                                     <span class="te-ok">✓ Estás apuntado</span>
-                                    @if ((int) session('recienEn') === (int) $g['rep'] && (session('avisoNumero') || ($porMes[$ym] ?? 0) > 1))
+                                    @if ((int) session('recienEn') === (int) $g['rep'] && (session('avisoNumero') || $lista->count() > 1))
                                         <div class="te-cuantos te-cuantos-falta te-siguiente" role="status">
-                                            <p>{{ session('avisoNumero') ?: 'Cuando termines de apuntarte, ordena tus turnos'.(in_array($ym, $mis['sinContestar'], true) ? ' y di con cuántos te conformas.' : '.') }}</p>
+                                            <p>{{ session('avisoNumero') ?: 'Cuando termines de apuntarte, ordena tus turnos'.($faltaDecir ? ' y di con cuántos te conformas.' : '.') }}</p>
                                             <a class="btn btn-secondary" href="#mi-orden">Ordenar mis turnos ↓</a>
                                         </div>
                                     @endif
@@ -187,29 +186,26 @@
                 @if ($errors->has('mis'))<span class="te-recien-error">{{ $errors->first('mis') }}</span>@endif
             </div>
         @endif
-        @if ($guardado && ! $movido && ! $guardadoMeses)<p class="te-guardado" role="status">✓ {{ $guardado }}</p>@endif
+        @if ($guardado && ! $movido && ! $guardadoNumero)<p class="te-guardado" role="status">✓ {{ $guardado }}</p>@endif
         @if ($lista->isEmpty())
             <p class="text-muted" style="margin-bottom:0">Todavía no estás apuntado a ningún turno extra de Sa Pobla pendiente de repartir.</p>
         @else
-            @php $porMeses = $lista->groupBy(fn ($x) => substr($x['g']['fecha'], 0, 7)); @endphp
-            @if ($porMeses->contains(fn ($delMes) => $delMes->count() > 1))
+            @if ($lista->count() > 1)
                 <p class="te-explica">Si te apuntas a varios, dinos cuál prefieres. <strong>El de arriba (el 1) es el que más te interesa.</strong>
                     Usa los botones <strong>«Subir»</strong> y <strong>«Bajar»</strong>: el cambio se guarda solo.</p>
             @else
-                <p class="te-explica">Solo tienes un turno por mes: no hace falta ordenar nada.</p>
+                <p class="te-explica">Solo tienes un turno: no hace falta ordenar nada.</p>
             @endif
             <form method="POST" action="{{ route('turnos-extra.guardarOrden') }}" id="te-orden">
                 @csrf
                 <input type="hidden" name="movido" value="" class="js-movido">
                 <input type="hidden" name="volver" value="mis">
-                @foreach ($porMeses as $ym => $delMes)
-                    <section class="te-orden-mes js-orden-mes">
-                        <div class="te-mes-cab"><h3>{{ ucfirst(\App\Services\RepartoExtraService::nombreMes($ym)) }}</h3></div>
+                    <section class="te-orden-mes">
                         <ol class="te-orden-lista js-orden-lista">
-                            @foreach ($delMes as $x)
+                            @foreach ($lista as $x)
                                 @php $g = $x['g']; $esNuevo = in_array((int) $g['rep'], $recien, true); @endphp
                                 <li @class(['te-orden-item', 'js-orden-item', 'te-orden-nuevo' => $esNuevo, 'te-orden-movido' => $movido === (int) $g['rep']]) id="te-orden-{{ $g['rep'] }}" data-rep="{{ $g['rep'] }}">
-                                    <span class="te-orden-num js-num" aria-hidden="true">{{ $delMes->count() === 1 ? 1 : ($x['orden'] ?? '—') }}</span>
+                                    <span class="te-orden-num js-num" aria-hidden="true">{{ $lista->count() === 1 ? 1 : ($x['orden'] ?? '—') }}</span>
                                     <input type="hidden" class="js-pos" name="orden[{{ $g['rep'] }}]" value="{{ $x['orden'] }}">
                                     <div class="te-orden-datos">
                                         <strong class="te-tarjeta-fecha">{{ $F::conDia($g['fecha']) }}</strong>
@@ -217,7 +213,7 @@
                                         @if ($guardado && $movido === (int) $g['rep'])<p class="te-guardado" role="status">✓ {{ $guardado }}</p>@endif
                                         <div class="te-orden-meta">
                                             @if ($esNuevo)<span class="badge badge-success">Nuevo</span>@endif
-                                            @if ($x['orden'] === null && $delMes->count() > 1)<span class="badge badge-secondary">Sin ordenar</span>@endif
+                                            @if ($x['orden'] === null && $lista->count() > 1)<span class="badge badge-secondary">Sin ordenar</span>@endif
                                             @if ($x['plazoTerminado'])<span class="badge badge-info">Pendiente de reparto</span>@elseif ($hasta($g['limite']))Apúntate hasta el {{ $hasta($g['limite']) }}@endif
                                         </div>
                                         <div class="te-orden-enlaces">
@@ -225,7 +221,7 @@
                                             <button class="te-enlace-boton" type="submit" formaction="{{ route('turnos-extra.accion', ['local-'.$g['rep'], 'desapuntarse']) }}" formnovalidate data-confirmar="¿Quitarte del turno del {{ $nombreTurno($g) }}?" data-confirmar-peligro>Quitarme</button>
                                         </div>
                                     </div>
-                                    @if ($delMes->count() > 1)
+                                    @if ($lista->count() > 1)
                                         <div class="te-orden-flechas">
                                             <button type="button" class="btn btn-secondary js-subir" @disabled($loop->first) aria-label="Subir el {{ $nombreTurno($g) }}">▲ Subir</button>
                                             <button type="button" class="btn btn-secondary js-bajar" @disabled($loop->last) aria-label="Bajar el {{ $nombreTurno($g) }}">▼ Bajar</button>
@@ -234,31 +230,30 @@
                                 </li>
                             @endforeach
                         </ol>
-                        @php $c = $mis['cuantos'][$ym]; $nombreMes = \App\Services\RepartoExtraService::nombreMes($ym); @endphp
+                        @php $c = $mis['cuantos']; @endphp
                         @if ($c['tope'] > 1)
                             <div @class(['te-cuantos', 'te-cuantos-falta' => ! $c['contestado']])>
-                                <label for="te-quiere-{{ $ym }}"><strong>¿Con cuántos turnos de {{ $nombreMes }} te conformas?</strong></label>
-                                <select class="form-control js-quiere" id="te-quiere-{{ $ym }}" name="quiere[{{ $ym }}]" autocomplete="off" required>
+                                <label for="te-quiere"><strong>{{ $lista->count() === 1 ? 'Estás apuntado a 1 turno.' : "Estás apuntado a {$lista->count()} turnos." }} ¿Con cuántos te conformas?</strong></label>
+                                <select class="form-control js-quiere" id="te-quiere" name="quiere" autocomplete="off" required>
                                     @unless ($c['contestado'])<option value="" disabled selected>Elige una respuesta</option>@endunless
                                     <option value="todos" @selected($c['contestado'] && $c['quiere'] === null)>Todos los que me toquen</option>
                                     @for ($i = 1; $i <= max($c['tope'], $c['quiere'] ?? 0); $i++)<option value="{{ $i }}" @selected($c['quiere'] === $i)>{{ $i === 1 ? '1 turno' : "{$i} turnos" }}</option>@endfor
                                 </select>
-                                @if (in_array($ym, $guardadoMeses, true))<p class="te-guardado" role="status">✓ {{ $guardado }}</p>@endif
+                                @if ($guardadoNumero)<p class="te-guardado" role="status">✓ {{ $guardado }}</p>@endif
                                 <p class="form-help">
                                     @if (! $c['contestado'])
                                         <strong>Te falta contestar.</strong> Elige un número o «Todos los que me toquen».
                                     @elseif ($c['quiere'] !== null && $c['asignados'] >= $c['quiere'])
-                                        <strong>Ya tienes los que querías ({{ $c['asignados'] }}): no te tocarán más este mes.</strong> Si quieres más, sube el número. Si te apuntas a otro turno, tendrás que volver a decir cuántos quieres.
+                                        <strong>Ya tienes los que querías ({{ $c['asignados'] }}): no te tocarán más.</strong> Si quieres más, sube el número.
                                     @else
                                         {{ $c['quiere'] === null ? 'Si eliges un número, cuando los tengas no te tocarán más.' : 'Cuando los tengas, no te tocarán más.' }}@if ($c['asignados']) Ya te {{ $c['asignados'] === 1 ? 'ha tocado 1' : "han tocado {$c['asignados']}" }}.@endif
                                     @endif
                                     @if ($c['antes']) No {{ $c['antes'] === 1 ? 'cuenta el turno que ya tenías asignado' : "cuentan los {$c['antes']} turnos que ya tenías asignados" }}.@endif
-                                    Se guarda solo.
+                                    Se guarda solo. Si te apuntas a más turnos, te lo volveremos a preguntar.
                                 </p>
                             </div>
                         @endif
                     </section>
-                @endforeach
                 @if ($nSinOrden)
                     <div class="te-orden-guardar">
                         <span>¿Te va bien este orden tal como está?</span>
@@ -292,7 +287,7 @@
         if (plegado) { plegado.open = true; }
         setTimeout(function () { destino.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 150);
     }
-    // «Subir» / «Bajar»: mueve el turno, numera el mes de arriba abajo y guarda al momento.
+    // «Subir» / «Bajar»: mueve el turno, numera la lista de arriba abajo y guarda al momento.
     var form = document.getElementById('te-orden');
     if (!form) return;
     // «¿Con cuántos turnos te conformas?»: se guarda al elegir.

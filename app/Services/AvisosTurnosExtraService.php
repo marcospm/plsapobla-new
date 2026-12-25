@@ -43,7 +43,7 @@ class AvisosTurnosExtraService
 
     /**
      * La víspera de que acabe el plazo, avisa (campana y móvil) a los apuntados que no han dicho con cuántos turnos se
-     * conforman o tienen turnos sin ordenar ese mes. Una sola vez por agente y día de plazo, aunque se lance más veces.
+     * conforman o tienen turnos sin ordenar. Una sola vez por agente y día de plazo, aunque se lance más veces.
      *
      * @return int a cuántos agentes se ha avisado
      */
@@ -60,8 +60,7 @@ class AvisosTurnosExtraService
         }
         $avisados = 0;
         foreach ($suyos as $pid => $gs) {
-            $meses = collect($gs)->map(fn (array $g) => substr($g['fecha'], 0, 7))->unique();
-            $lista = collect($this->reparto->misTurnos($agentes[$pid])['lista'])->filter(fn (array $x) => $meses->contains(substr($x['g']['fecha'], 0, 7)));
+            $lista = $this->reparto->misTurnos($agentes[$pid])['lista'];
             $sinOrden = RepartoExtraService::sinOrdenar($lista);
             $falta = array_filter([
                 $sinOrden ? 'ordenar '.($sinOrden === 1 ? '1 turno' : "{$sinOrden} turnos") : null,
@@ -71,7 +70,7 @@ class AvisosTurnosExtraService
                 continue;
             }
             $hora = (new DateTimeImmutable(collect($gs)->min('limite')))->setTimezone(Fechas::tz())->format('H:i');
-            $this->avisos->campana($pid, 'info', "Mañana a las {$hora} acaba el plazo de tus turnos extra de ".$meses->map(RepartoExtraService::nombreMes(...))->implode(' y ')
+            $this->avisos->campana($pid, 'info', "Mañana a las {$hora} acaba el plazo de tus turnos extra de ".RepartoExtraService::nombreMeses($gs)
                 .'. Te falta '.implode(' y ', $falta).'.', '/turnos-extra#mi-orden', 'turnos-extra');
             $avisados++;
         }
@@ -129,7 +128,7 @@ class AvisosTurnosExtraService
         if ($yo && ! $yo['elegible']) {
             return 'ese día no podías hacerlo: '.lcfirst(rtrim((string) $yo['motivoNoElegible'], '.'));
         }
-        if ($this->reparto->tieneLosQueQueria($pid, substr($g['fecha'], 0, 7))) {
+        if ($this->reparto->tieneLosQueQueria($pid)) {
             return 'ya tenías los turnos que querías';
         }
         $otro = $ranking[(int) $ultima->policia_asignado_id] ?? null;
@@ -154,10 +153,10 @@ class AvisosTurnosExtraService
             return 0;
         }
         $reparten = collect($this->avisos->aprobadores(0))->filter(fn (Policia $p) => $this->te->puedeAsignar($p));
-        foreach ($terminados->groupBy(fn (array $g) => substr($g['fecha'], 0, 7)) as $ym => $gs) {
+        foreach ($terminados->groupBy(fn (array $g) => (int) substr($g['fecha'], 0, 4)) as $anio => $gs) {
             $n = $gs->count();
-            $sinDecir = collect($this->reparto->estado($ym)['agentes'])->where('sinContestar', true)->count();
-            $texto = 'Ha terminado el plazo de '.($n === 1 ? '1 turno extra' : "{$n} turnos extra").' de '.RepartoExtraService::nombreMes($ym).'. Ya '.($n === 1 ? 'lo' : 'los').' puedes repartir.'
+            $sinDecir = collect($this->reparto->estado($anio)['agentes'])->where('sinContestar', true)->count();
+            $texto = 'Ha terminado el plazo de '.($n === 1 ? '1 turno extra' : "{$n} turnos extra").' de '.RepartoExtraService::nombreMeses($gs).'. Ya '.($n === 1 ? 'lo' : 'los').' puedes repartir.'
                 .($sinDecir ? ($sinDecir === 1 ? ' 1 agente no ha' : " {$sinDecir} agentes no han").' dicho cuántos quiere'.($sinDecir === 1 ? '' : 'n').'.' : '');
             foreach ($reparten as $p) {
                 $this->avisos->campana((int) $p->id, 'info', $texto, '/turnos-extra/reparto', 'turnos-extra');

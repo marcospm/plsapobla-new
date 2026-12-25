@@ -40,7 +40,7 @@ class CoberturaTurnosAbiertosTest extends E2ETestCase
     {
         $this->app->forgetScopedInstances();
         $svc = app(RepartoExtraService::class);
-        $grupos = $svc->abiertas(self::$mes);
+        $grupos = $svc->abiertas();
         $c = $svc->cobertura($grupos);
 
         return $grupos->mapWithKeys(fn ($g, $k) => [$g['turno'] === 'dia' ? array_search($g['fecha'], self::$f, true) : 'N' => implode('/', $c[$k])])->all();
@@ -50,7 +50,7 @@ class CoberturaTurnosAbiertosTest extends E2ETestCase
     {
         DB::table(RepartoExtraService::MAXIMOS)->where('policia_id', $pid)->delete();
         if ($n) {
-            DB::table(RepartoExtraService::MAXIMOS)->insert(['policia_id' => $pid, 'mes' => self::$mes, 'maximo' => $n, 'actualizado_en' => now()]);
+            DB::table(RepartoExtraService::MAXIMOS)->insert(['policia_id' => $pid, 'maximo' => $n, 'actualizado_en' => now()]);
         }
     }
 

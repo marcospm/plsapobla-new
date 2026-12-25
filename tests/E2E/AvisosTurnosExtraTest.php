@@ -52,7 +52,7 @@ class AvisosTurnosExtraTest extends E2ETestCase
         $mes = substr(self::$fechas[0], 0, 7);
         $this->ok(self::A, '/turnos-extra/apuntarme', ['turnos' => [$this->rep(0), $this->rep(1)]]);
         $this->ok(self::B, '/turnos-extra/apuntarme', ['turnos' => [$this->rep(0), $this->rep(1)]]);
-        $this->ok(self::B, '/turnos-extra/mi-orden', ['orden' => [$this->rep(0) => '1', $this->rep(1) => '2'], 'quiere' => [$mes => 'todos']]);
+        $this->ok(self::B, '/turnos-extra/mi-orden', ['orden' => [$this->rep(0) => '1', $this->rep(1) => '2'], 'quiere' => 'todos']);
 
         $this->plazoEn(2);
         $this->assertSame([], $this->recordar(self::A), 'Dos días antes, todavía no');
@@ -77,15 +77,15 @@ class AvisosTurnosExtraTest extends E2ETestCase
         // El de A es de antes de elegir su número (no cuenta); el de B, de después (cuenta).
         DB::table('app_vacantes')->where('policia_asignado_id', self::A)->update(['asignado_en' => now()->subHours(3)]);
         DB::table('app_vacantes')->where('policia_asignado_id', self::B)->update(['asignado_en' => now()->subHour()]);
-        DB::table(RepartoExtraService::MAXIMOS)->where('mes', $mes)->delete();
+        DB::table(RepartoExtraService::MAXIMOS)->delete();
         foreach ([self::A, self::B] as $pid) {
-            DB::table(RepartoExtraService::MAXIMOS)->insert(['policia_id' => $pid, 'mes' => $mes, 'maximo' => 2, 'actualizado_en' => now()->subHours(2)]);
+            DB::table(RepartoExtraService::MAXIMOS)->insert(['policia_id' => $pid, 'maximo' => 2, 'actualizado_en' => now()->subHours(2)]);
         }
         $cuentan = function () use ($mes): array {
             $this->app->forgetScopedInstances();
             $this->terminarPlazo('local-'.$this->rep(2));
 
-            return collect(app(RepartoExtraService::class)->estado($mes)['agentes'])->mapWithKeys(fn ($a) => [(int) $a['policia']->id => $a['tiene']])->sortKeys()->all();
+            return collect(app(RepartoExtraService::class)->estado((int) $mes)['agentes'])->mapWithKeys(fn ($a) => [(int) $a['policia']->id => $a['tiene']])->sortKeys()->all();
         };
         $this->assertSame([self::A => 0, self::B => 1], $cuentan());
 
@@ -112,10 +112,10 @@ class AvisosTurnosExtraTest extends E2ETestCase
         $this->assertSame([], $de(self::A, 'Ha terminado el plazo de%'));
 
         // Los dos quieren el tercero y los dos llevan 12 h: le toca al que va delante.
-        $estado = app(RepartoExtraService::class)->estado($mes);
+        $estado = app(RepartoExtraService::class)->estado((int) $mes);
         $gana = (int) $estado['siguiente']['policia']->id;
         $pierde = $gana === self::A ? self::B : self::A;
-        $this->ok(1, '/turnos-extra/reparto', ['mes' => $mes, 'vacante_id' => $this->rep(2), 'policia_id' => $gana]);
+        $this->ok(1, '/turnos-extra/reparto', ['anio' => (int) $mes, 'vacante_id' => $this->rep(2), 'policia_id' => $gana]);
         $del3 = '%no te ha%'.Fechas::corta(self::$fechas[2]).'%';
         $this->assertSame([], $de($pierde, $del3), 'Recién asignado, todavía se puede deshacer');
         DB::table('app_vacantes')->where('id', $this->rep(2))->update(['asignado_en' => now()->subHour()]);
@@ -134,13 +134,13 @@ class AvisosTurnosExtraTest extends E2ETestCase
         DB::table('app_vacantes')->whereIn('fecha', self::$fechas)->update(['policia_asignado_id' => null, 'asignado_en' => null]);
         DB::table('app_vacantes')->where('id', $this->rep(2))->update(['inscripciones' => json_encode([['policiaId' => self::A, 'estado' => 'inscrito'], ['policiaId' => self::B, 'estado' => 'inscrito']])]);
         DB::table('app_vacantes')->where('id', $this->rep(0))->update(['policia_asignado_id' => self::A, 'asignado_en' => now()->subDays(9)]);
-        DB::table(RepartoExtraService::MAXIMOS)->where('mes', $mes)->delete();
+        DB::table(RepartoExtraService::MAXIMOS)->delete();
         $otroMes = date('Y-m-d', strtotime("{$mes}-01 +1 month"));
         foreach (['dia', 'noche'] as $turno) {
             DB::table('app_vacantes')->insert(['fecha' => $otroMes, 'turno' => $turno, 'motivo' => 'Refuerzo', 'policia_asignado_id' => self::B, 'asignado_en' => now()->subDays(9)]);
         }
         $this->app->forgetScopedInstances();
-        $estado = app(RepartoExtraService::class)->estado($mes);
+        $estado = app(RepartoExtraService::class)->estado((int) $mes);
         $this->assertSame([12.0, 24.0], [$estado['stats'][self::A]['total'], $estado['stats'][self::B]['total']]);
         $this->assertSame(self::A, (int) $estado['siguiente']['policia']->id);
     }

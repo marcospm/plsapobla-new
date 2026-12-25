@@ -350,7 +350,7 @@ class TurnoExtraController extends Controller
         } catch (ErrorNegocio $e) {
             return $volver->withErrors(['mis' => $e->getMessage()]);
         }
-        session()->flash('avisoNumero', $r['apuntados'] ? $this->reparto->avisoNumero($request->user(), $r['ids'], $r['ronda']) : null);
+        session()->flash('avisoNumero', $r['apuntados'] ? $this->reparto->avisoNumero($request->user(), $r['ronda']) : null);
         // Apuntado a uno solo: vuelve a ese turno, que ya sale como «Estás apuntado», para seguir apuntándose.
         if ($r['apuntados'] === 1 && count($r['ids']) === 1 && ! $r['errores']) {
             return redirect()->to(route('turnos-extra.index').'#te-turno-'.$r['ids'][0])
@@ -364,7 +364,7 @@ class TurnoExtraController extends Controller
         return $r['errores'] ? $volver->withErrors(['mis' => "No te has podido apuntar a:\n".implode("\n", $r['errores'])]) : $volver;
     }
 
-    /** @return array<string, mixed> RepartoExtraService::misTurnos() con lo que quiere de cada mes y lo que le falta ordenar */
+    /** @return array<string, mixed> RepartoExtraService::misTurnos() con cuántos quiere y lo que le falta ordenar */
     private function misTurnos(Policia $u): array
     {
         $mis = $this->reparto->misTurnos($u);
@@ -375,20 +375,22 @@ class TurnoExtraController extends Controller
         return $mis + ['cuantos' => $cuantos, 'sinContestar' => RepartoExtraService::sinContestar($cuantos), 'sinOrdenar' => RepartoExtraService::sinOrdenar($mis['lista'])];
     }
 
-    /** El agente guarda el orden de preferencia de sus turnos y con cuántos de cada mes se conforma. */
+    /** El agente guarda el orden de preferencia de sus turnos y con cuántos se conforma. */
     public function guardarOrden(Request $request)
     {
         $volver = redirect()->to(route('turnos-extra.index').'#mi-orden');
         try {
-            $cambios = $this->reparto->guardarCuantosQuiere($request->user(), (array) $request->input('quiere', []));
+            $numero = $this->reparto->guardarCuantosQuiere($request->user(), $request->input('quiere'));
             $this->reparto->guardarOrden($request->user(), (array) $request->input('orden', []), $request->boolean('tal_cual'));
         } catch (ErrorNegocio $e) {
             return $volver->withErrors(['mis' => $e->getMessage()]);
         }
 
-        if ($cambios) {
-            return $volver->with('guardadoMeses', array_keys($cambios))->with('guardado', collect($cambios)->map(fn (?int $n, string $ym) => ucfirst(RepartoExtraService::nombreMes($ym)).': '
-                .($n === null ? 'quieres todos los turnos que te toquen.' : 'te conformas con '.($n === 1 ? '1 turno' : "{$n} turnos").'. Cuando los tengas, no te tocarán más.'))->implode(' '));
+        if ($numero) {
+            $n = $numero['quiere'];
+
+            return $volver->with('guardadoNumero', true)->with('guardado', $n === null ? 'Quieres todos los turnos que te toquen.'
+                : 'Te conformas con '.($n === 1 ? '1 turno' : "{$n} turnos").'. Cuando los tengas, no te tocarán más.');
         }
 
         // Con «Subir» / «Bajar» se guarda al momento: la página resalta el turno movido y lo dice ahí mismo, sin tapar nada.
@@ -467,23 +469,23 @@ class TurnoExtraController extends Controller
         return $r['errores'] ? $volver->withErrors(['plazo' => "No se ha podido cerrar el periodo de:\n".implode("\n", $r['errores'])])->withInput() : $volver;
     }
 
-    /** Reparto por meses de los turnos con el plazo terminado. */
+    /** Reparto de todos los turnos con el plazo terminado (por años, si los hay de dos). */
     public function reparto(Request $request)
     {
         $u = $request->user();
         if (! $this->local->puedeAsignar($u)) {
             return redirect()->route('turnos-extra.index')->withErrors(['permiso' => 'Solo el administrador o un responsable de turnos extra pueden repartir.']);
         }
-        $meses = $this->reparto->meses();
-        $mes = (string) $request->query('mes', '');
-        if (! isset($meses[$mes])) {
-            $mes = collect($meses)->filter(fn ($m) => $m['repartibles'] > 0)->keys()->first() ?? array_key_first($meses) ?? '';
+        $anios = $this->reparto->anios();
+        $anio = (int) $request->query('anio');
+        if (! isset($anios[$anio])) {
+            $anio = collect($anios)->filter(fn ($a) => $a['repartibles'] > 0)->keys()->first() ?? array_key_first($anios);
         }
 
-        $estado = $mes !== '' ? $this->reparto->estado($mes) : null;
+        $estado = $anio ? $this->reparto->estado($anio) : null;
 
         return view('turnos-extra.reparto', [
-            'meses' => $meses, 'mes' => $mes, 'estado' => $estado, 'pierde' => $estado ? $this->reparto->pierdeSiSeLeDa($estado) : [],
+            'anios' => $anios, 'anio' => $anio, 'estado' => $estado, 'pierde' => $estado ? $this->reparto->pierdeSiSeLeDa($estado) : [],
             'municipios' => $this->municipiosPorRepartir(),
         ]);
     }
@@ -506,9 +508,9 @@ class TurnoExtraController extends Controller
     /** Asigna al agente al que le toca uno de sus turnos posibles (la app comprueba que sea él y que pueda hacerlo). */
     public function repartoAsignar(Request $request)
     {
-        $d = $request->validate(['mes' => ['required', 'regex:/^\d{4}-\d{2}$/'], 'vacante_id' => ['required', 'integer'], 'policia_id' => ['required', 'integer'],
+        $d = $request->validate(['anio' => ['required', 'integer'], 'vacante_id' => ['required', 'integer'], 'policia_id' => ['required', 'integer'],
             'motivo' => ['nullable', 'string', 'max:500']], ['motivo.max' => 'El motivo no puede pasar de 500 caracteres.']);
-        $volver = redirect()->route('turnos-extra.reparto', ['mes' => $d['mes']]);
+        $volver = redirect()->route('turnos-extra.reparto', ['anio' => $d['anio']]);
         try {
             $this->local->asignar($request->user(), (int) $d['vacante_id'], (int) $d['policia_id'], motivoFueraDeOrden: $d['motivo'] ?? null);
         } catch (ErrorNegocio $e) {
@@ -516,48 +518,48 @@ class TurnoExtraController extends Controller
         }
         $p = Policia::find($d['policia_id']);
         $turno = (string) DB::table(TurnoExtraService::TABLA)->where('id', (int) $d['vacante_id'])->value('turno');
-        $total = Prioridad::stats((int) substr($d['mes'], 0, 4))[(int) $d['policia_id']]['total'] ?? 0;
+        $total = Prioridad::stats((int) $d['anio'])[(int) $d['policia_id']]['total'] ?? 0;
 
         return $volver->with('status', 'Asignado a Nº '.($p?->numero_interno ?: $d['policia_id']).': suma '.Prioridad::formatoHoras(Prioridad::horasExtraLocal($turno))
             .' h y ahora lleva '.Prioridad::formatoHoras($total).' h este año. Se le ha avisado y la lista se ha reordenado.')
-            ->with('deshacer', $this->deshacerAsignacion((int) $d['vacante_id'], (int) $d['policia_id'], $d['mes']));
+            ->with('deshacer', $this->deshacerAsignacion((int) $d['vacante_id'], (int) $d['policia_id'], (int) $d['anio']));
     }
 
-    /** Borrador con todo el reparto de un mes, que se puede cambiar antes de confirmarlo. No asigna nada. */
+    /** Borrador con todo el reparto, que se puede cambiar antes de confirmarlo. No asigna nada. */
     public function propuesta(Request $request, PropuestaRepartoService $propuestas)
     {
         if (! $this->local->puedeAsignar($request->user())) {
             return redirect()->route('turnos-extra.index')->withErrors(['permiso' => 'Solo el administrador o un responsable de turnos extra pueden repartir.']);
         }
-        $mes = (string) $request->query('mes', '');
-        if (! ($this->reparto->meses()[$mes]['repartibles'] ?? 0)) {
-            return redirect()->route('turnos-extra.reparto', array_filter(['mes' => $mes]))->withErrors(['reparto' => 'Ese mes no tiene turnos listos para repartir.']);
+        $anio = (int) $request->query('anio');
+        if (! ($this->reparto->anios()[$anio]['repartibles'] ?? 0)) {
+            return redirect()->route('turnos-extra.reparto')->withErrors(['reparto' => 'No hay turnos listos para repartir.']);
         }
 
-        return view('turnos-extra.propuesta', ['mes' => $mes, 'p' => $propuestas->calcular($mes, self::cambiosPropuesta((array) old('agente', []), (array) old('propuesto', []), (array) old('fija', []))),
+        return view('turnos-extra.propuesta', ['p' => $propuestas->calcular($anio, self::cambiosPropuesta((array) old('agente', []), (array) old('propuesto', []), (array) old('fija', []))),
             'motivos' => (array) old('motivos', [])]);
     }
 
     /** Recalcula la propuesta con los cambios de quien reparte o, si confirma, asigna todos los turnos. */
     public function confirmarPropuesta(Request $request, PropuestaRepartoService $propuestas)
     {
-        $d = $request->validate(['mes' => ['required', 'regex:/^\d{4}-\d{2}$/'], 'huella' => ['nullable', 'string', 'max:64'], 'agente' => ['nullable', 'array'], 'agente.*' => ['nullable', 'integer'],
+        $d = $request->validate(['anio' => ['required', 'integer'], 'huella' => ['nullable', 'string', 'max:64'], 'agente' => ['nullable', 'array'], 'agente.*' => ['nullable', 'integer'],
             'propuesto' => ['nullable', 'array'], 'fija' => ['nullable', 'array'], 'motivos' => ['nullable', 'array'], 'motivos.*' => ['nullable', 'string', 'max:500']], ['motivos.*.max' => 'El motivo no puede pasar de 500 caracteres.']);
         $u = $request->user();
         if (! $this->local->puedeAsignar($u)) {
             return redirect()->route('turnos-extra.index')->withErrors(['permiso' => 'Solo el administrador o un responsable de turnos extra pueden repartir.']);
         }
-        $volver = redirect()->route('turnos-extra.propuesta', ['mes' => $d['mes']]);
+        $volver = redirect()->route('turnos-extra.propuesta', ['anio' => $d['anio']]);
         if ($request->input('hacer') === 'recalcular') {
             return $volver->withInput()->withFragment('plaza-'.(int) $request->input('fila'));
         }
         try {
-            $n = $propuestas->confirmar($u, $d['mes'], self::cambiosPropuesta($d['agente'] ?? [], $d['propuesto'] ?? [], $d['fija'] ?? []), $d['motivos'] ?? [], (string) ($d['huella'] ?? ''));
+            $n = $propuestas->confirmar($u, (int) $d['anio'], self::cambiosPropuesta($d['agente'] ?? [], $d['propuesto'] ?? [], $d['fija'] ?? []), $d['motivos'] ?? [], (string) ($d['huella'] ?? ''));
         } catch (ErrorNegocio $e) {
             return $volver->withInput()->withErrors(['reparto' => $e->getMessage()]);
         }
 
-        return redirect()->route('turnos-extra.reparto', ['mes' => $d['mes']])->with('status', ($n === 1 ? 'Se ha asignado 1 turno' : "Se han asignado {$n} turnos")
+        return redirect()->route('turnos-extra.reparto', ['anio' => $d['anio']])->with('status', ($n === 1 ? 'Se ha asignado 1 turno' : "Se han asignado {$n} turnos")
             .' y se ha avisado a los agentes. Si tienes que corregir alguno, abre su ficha y toca «Desasignar».');
     }
 
@@ -572,11 +574,11 @@ class TurnoExtraController extends Controller
     }
 
     /**
-     * «Deshacer» tras asignar una plaza local: la desasigna (vuelve a quedar apuntado) y regresa al reparto del mes.
+     * «Deshacer» tras asignar una plaza local: la desasigna (vuelve a quedar apuntado) y regresa al reparto.
      *
      * @return array{url: string, campos: array<string, string|int>, pregunta: string, texto: string}|null
      */
-    private function deshacerAsignacion(int $vacanteId, int $pid, ?string $mes = null): ?array
+    private function deshacerAsignacion(int $vacanteId, int $pid, ?int $anio = null): ?array
     {
         $rep = DB::table(TurnoExtraService::TABLA)->where('id', $vacanteId)->first(['fecha', 'turno']);
         $plaza = $rep ? DB::table(TurnoExtraService::TABLA)->where('fecha', $rep->fecha)->where('turno', $rep->turno)->where('policia_asignado_id', $pid)->value('id') : null;
@@ -585,7 +587,7 @@ class TurnoExtraController extends Controller
         }
 
         return Deshacer::datos(route('turnos-extra.accion', ['local-'.$plaza, 'desasignar']),
-            array_filter(['deshacer' => 1, 'vacante_id' => (int) $plaza, '_fecha' => (string) $rep->fecha, '_turno' => (string) $rep->turno, 'volver_mes' => $mes]),
+            array_filter(['deshacer' => 1, 'vacante_id' => (int) $plaza, '_fecha' => (string) $rep->fecha, '_turno' => (string) $rep->turno, 'volver_anio' => $anio]),
             '¿Deshacer la asignación? Se quitará del cuadrante del agente y volverá a quedar apuntado.');
     }
 
@@ -685,7 +687,7 @@ class TurnoExtraController extends Controller
             $plazoTerminado = RepartoExtraService::plazoTerminado($g);
             $plazoAbierto = TurnoExtraService::plazoAbierto($g['limite']);
             $seReparte = $base['puedeAsignar'] && $plazoTerminado && $g['estado'] === 'abierto' && ! $empezado;
-            $reparto = $seReparte ? $this->reparto->estado(substr($g['fecha'], 0, 7), $stats) : null;
+            $reparto = $seReparte ? $this->reparto->estado((int) substr($g['fecha'], 0, 4), $stats) : null;
             $inscritos = $this->local->inscritos($g);
             $item = $this->itemLocal($g, (int) $u->id, $inscritos);
             $puedeApuntarse = $g['estado'] === 'abierto' && $plazoAbierto && ! $empezado && ! $item['yoInscrito'] && ! $item['yoAsignado'];
@@ -696,7 +698,7 @@ class TurnoExtraController extends Controller
             return view('turnos-extra.show-local', $base + [
                 'preferencias' => $preferencias, 'avisoPreferencias' => RepartoExtraService::avisoPreferencias($candidatos, $preferencias),
                 'semana' => self::semana($request, $g['fecha'], $g['fecha']),
-                'plazoTerminado' => $plazoTerminado, 'repartoSiguiente' => $reparto['siguiente'] ?? null, 'mesReparto' => substr($g['fecha'], 0, 7),
+                'plazoTerminado' => $plazoTerminado, 'repartoSiguiente' => $reparto['siguiente'] ?? null, 'anioReparto' => (int) substr($g['fecha'], 0, 4),
                 'pierde' => $reparto ? $this->reparto->pierdeSiSeLeDa($reparto, $g['fecha'].'|'.$g['turno']) : [],
                 'g' => $g, 'item' => $item, 'candidatos' => $candidatos, 'stats' => $stats,
                 'miValidacion' => $puedeApuntarse ? $this->local->validar($g['fecha'], $g['turno'], $u) : null, 'empezado' => $empezado,
@@ -812,7 +814,7 @@ class TurnoExtraController extends Controller
         } catch (ErrorNegocio $e) {
             return redirect()->route('turnos-extra.show', $ref)->withErrors(['turno' => $e->getMessage()])->withInput();
         }
-        if ($accion === 'apuntarse' && $origen === 'local' && ($numero = $this->reparto->avisoNumero($u, [$id], (bool) $r))) {
+        if ($accion === 'apuntarse' && $origen === 'local' && ($numero = $this->reparto->avisoNumero($u, (bool) $r))) {
             $ok .= ' '.$numero.' Lo tienes en «Turnos extra», debajo de tu lista.';
         }
         // «Quitarme» desde la pantalla del agente: se queda en ella, en sus turnos.
@@ -822,10 +824,10 @@ class TurnoExtraController extends Controller
         if ($accion === 'eliminar') {
             return redirect()->route('turnos-extra.index')->with('status', "Turno extra eliminado ({$r['eliminadas']} plaza(s); {$r['desasignados']} asignación(es) anulada(s)).");
         }
-        // «Deshacer» desde el reparto del mes: volver allí.
-        $volverMes = (string) $request->input('volver_mes', '');
-        if ($accion === 'desasignar' && preg_match('/^\d{4}-\d{2}$/', $volverMes)) {
-            return redirect()->route('turnos-extra.reparto', ['mes' => $volverMes])->with('status', 'Asignación deshecha: la plaza vuelve a estar libre y el agente sigue apuntado.');
+        // «Deshacer» desde el reparto: volver allí.
+        $volverAnio = (int) $request->input('volver_anio');
+        if ($accion === 'desasignar' && $volverAnio > 0) {
+            return redirect()->route('turnos-extra.reparto', ['anio' => $volverAnio])->with('status', 'Asignación deshecha: la plaza vuelve a estar libre y el agente sigue apuntado.');
         }
         if ($accion === 'asignar' && $origen === 'local' && $pid) {
             session()->flash('deshacer', $this->deshacerAsignacion($id, $pid));

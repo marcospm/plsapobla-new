@@ -390,7 +390,7 @@ class CapturasGuiasTest extends E2ETestCase
         $this->foto('e04-apuntado', "#te-turno-{$ids[0]} .te-ok", "#te-turno-{$ids[0]}", antes: $estilo("#te-turno-{$ids[0]}"));
         $this->foto('e05-orden', '.js-orden-item:last-child .js-subir', '#mi-orden', antes: $estilo('#mi-orden'), alto: 2800);
         $this->foto('e05b-aviso', '.te-falta-ordenar a', '.te-falta-ordenar', antes: $estilo('.te-falta-ordenar'));
-        $this->ok(self::AGENTE, '/turnos-extra/mi-orden', ['quiere' => [substr($f, 0, 7) => '2']]);
+        $this->ok(self::AGENTE, '/turnos-extra/mi-orden', ['quiere' => '2']);
         $this->volcar('extra-cuantos', '/turnos-extra');
         $this->foto('e09-cuantos', '.te-cuantos select', '.te-cuantos', antes: $estilo('.te-cuantos'));
         $this->assertTrue(true);
@@ -456,18 +456,18 @@ class CapturasGuiasTest extends E2ETestCase
         }
         // Todos han dicho con cuántos se conforman menos uno.
         foreach ([2 => 2, 3 => 1, 6 => 0, 7 => 2] as $pid => $maximo) {
-            DB::table(RepartoExtraService::MAXIMOS)->updateOrInsert(['policia_id' => $pid, 'mes' => substr($mes, 0, 7)], ['maximo' => $maximo, 'actualizado_en' => now()]);
+            DB::table(RepartoExtraService::MAXIMOS)->updateOrInsert(['policia_id' => $pid], ['maximo' => $maximo, 'actualizado_en' => now()]);
         }
-        $reparto = '/turnos-extra/reparto?mes='.substr($mes, 0, 7);
+        $reparto = '/turnos-extra/reparto?anio='.(int) substr($mes, 0, 7);
         $this->volcar('gestion-extra-reparto', $reparto, $resp);
         $this->foto('t09-repartir', '#te-asignar-siguiente', $pagina, null, $ancho);
         $this->foto('t11-fuera-orden', '.te-fuera-orden[open] button', '.tg-agente:not(.tg-agente-toca)', null, $ancho, 3,
             'var o=document.querySelector(".tg-agente:not(.tg-agente-toca)");o.open=true;o.querySelectorAll("details").forEach(function(d){d.open=/fuera de orden/.test(d.querySelector("summary").textContent)});o.querySelector("textarea").value="Lo pide el servicio: conoce el dispositivo.";');
         // La propuesta de todo el mes, con un turno cambiado por quien reparte.
-        $propuesta = $this->app->make(PropuestaRepartoService::class)->calcular(substr($mes, 0, 7));
+        $propuesta = $this->app->make(PropuestaRepartoService::class)->calcular((int) substr($mes, 0, 7));
         $cambio = collect($propuesta['plazas'])->map(fn ($x) => collect($x['apuntados'])->filter(fn ($a, $pid) => ! $a['no'] && $pid !== $x['agente'])->keys()->first())->filter();
         $k = (string) $cambio->keys()->first();
-        $r = $this->como($resp)->followingRedirects()->post('/turnos-extra/reparto/propuesta', ['mes' => substr($mes, 0, 7), 'hacer' => 'recalcular', 'agente' => [$k => $cambio[$k]],
+        $r = $this->como($resp)->followingRedirects()->post('/turnos-extra/reparto/propuesta', ['anio' => (int) substr($mes, 0, 7), 'hacer' => 'recalcular', 'agente' => [$k => $cambio[$k]],
             'propuesto' => [$k => $propuesta['plazas'][$k]['agente']], 'motivos' => [$k => 'Conoce el dispositivo de ese día']]);
         $this->foto('t17-propuesta', '#te-confirmar-reparto', $pagina, $r->getContent(), $ancho);
         // Un turno en el que el que va delante por horas prefiere otros.
@@ -475,9 +475,9 @@ class CapturasGuiasTest extends E2ETestCase
         $this->assertNotNull($conAviso);
         $this->volcar('gestion-extra-preferencias', "/turnos-extra/local-{$conAviso->id}", $resp);
         $this->foto('t13b-preferencias', '#te-aviso-preferencias', '.card:has(> .card-body > #te-aviso-preferencias)', null, $ancho);
-        $sig = app(RepartoExtraService::class)->estado(substr($mes, 0, 7))['siguiente'];
+        $sig = app(RepartoExtraService::class)->estado((int) substr($mes, 0, 7))['siguiente'];
         $asignado = "/turnos-extra/local-{$sig['g']['rep']}";
-        $r = $this->como($resp)->followingRedirects()->post('/turnos-extra/reparto', ['mes' => substr($mes, 0, 7), 'vacante_id' => $sig['g']['rep'], 'policia_id' => $sig['policia']->id]);
+        $r = $this->como($resp)->followingRedirects()->post('/turnos-extra/reparto', ['anio' => (int) substr($mes, 0, 7), 'vacante_id' => $sig['g']['rep'], 'policia_id' => $sig['policia']->id]);
         $this->foto('t10-deshacer', '.alert form button, .alert button[type="submit"]', '.alert-success', $r->getContent(), $ancho);
         $this->volcar('gestion-extra-reabrir', "/turnos-extra/local-{$sinNadie->id}", $resp);
         $this->foto('t12-reabrir', 'form[action$="/reanunciar"] button', '.alert-warning', null, $ancho);

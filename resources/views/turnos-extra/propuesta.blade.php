@@ -17,16 +17,16 @@
     <x-cabecera titulo="Propuesta de reparto · {{ $p['nombre'] }}" ayuda="Es un borrador: nadie recibe nada hasta que confirmes. Si no te convence un turno, elige a otro agente y el resto se recalcula." />
 
     <div class="tg-botones mb-4">
-        <a class="btn btn-volver" id="te-al-reparto" href="{{ route('turnos-extra.reparto', ['mes' => $mes]) }}">← Volver al reparto normal</a>
-        @if ($nCambios)<a class="btn btn-volver" id="te-deshacer-cambios" href="{{ route('turnos-extra.propuesta', ['mes' => $mes]) }}">Deshacer mis cambios</a>@endif
+        <a class="btn btn-volver" id="te-al-reparto" href="{{ route('turnos-extra.reparto', ['anio' => $p['anio']]) }}">← Volver al reparto normal</a>
+        @if ($nCambios)<a class="btn btn-volver" id="te-deshacer-cambios" href="{{ route('turnos-extra.propuesta', ['anio' => $p['anio']]) }}">Deshacer mis cambios</a>@endif
     </div>
     @if ($p['enPlazo'])
-        <p class="alert alert-warning">{{ $p['enPlazo'] === 1 ? 'Queda 1 turno de este mes' : "Quedan {$p['enPlazo']} turnos de este mes" }} todavía en plazo para apuntarse. No {{ $p['enPlazo'] === 1 ? 'entra' : 'entran' }} en la propuesta: es más justo esperar y repartirlos todos juntos.</p>
+        <p class="alert alert-warning">{{ $p['enPlazo'] === 1 ? 'Queda 1 turno' : "Quedan {$p['enPlazo']} turnos" }} todavía en plazo para apuntarse. No {{ $p['enPlazo'] === 1 ? 'entra' : 'entran' }} en la propuesta: es más justo esperar y repartirlos todos juntos.</p>
     @endif
 
     <form method="POST" action="{{ route('turnos-extra.confirmarPropuesta') }}" id="te-propuesta" autocomplete="off">
         @csrf
-        <input type="hidden" name="mes" value="{{ $mes }}">
+        <input type="hidden" name="anio" value="{{ $p['anio'] }}">
         <input type="hidden" name="huella" value="{{ $p['huella'] }}">
         <input type="hidden" name="hacer" value="confirmar">
         <input type="hidden" name="fila" value="0">

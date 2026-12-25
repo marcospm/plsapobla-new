@@ -1,14 +1,14 @@
 @extends('guias._guia')
 
 @section('guia-titulo', 'Cómo apuntarse a un turno extra')
-@section('guia-subtitulo', 'Apuntarse a un turno suelto y ordenar los turnos de un mes por preferencia')
+@section('guia-subtitulo', 'Apuntarse a un turno suelto y ordenar tus turnos por preferencia')
 
 @section('guia')
 <div class="guia-caja guia-info">
     <p class="guia-caja-titulo">Qué conseguirás con esta guía</p>
     <ul class="mb-0">
         <li>Apuntarte a un <strong>turno extra</strong> (un turno suelto, fuera de tu cuadrante).</li>
-        <li>Si te apuntas a varios turnos del mismo mes (por ejemplo, de enero), indicar <strong>cuál prefieres</strong> y <strong>con cuántos te conformas</strong>.</li>
+        <li>Si te apuntas a varios turnos, indicar <strong>cuál prefieres</strong> y <strong>con cuántos te conformas</strong>.</li>
         <li>Saber cómo y cuándo se reparten.</li>
     </ul>
 </div>
@@ -61,7 +61,7 @@
     <p>La tarjeta se pone en verde y sale <strong>«✓ Estás apuntado»</strong>.</p>
     <p>Todavía <strong>no tienes el turno asignado</strong>: solo has dicho que lo quieres hacer. La asignación se hace cuando acaba el plazo.</p>
     <p>Si te has equivocado, toca <strong>Quitarme</strong>.</p>
-    <p>Puedes repetir el paso 3 con todos los turnos que quieras. Si ya tienes más de uno en el mismo mes, en la tarjeta sale el botón <strong>Ordenar mis turnos</strong>, que te lleva a la segunda parte.</p>
+    <p>Puedes repetir el paso 3 con todos los turnos que quieras. Si ya tienes más de uno, en la tarjeta sale el botón <strong>Ordenar mis turnos</strong>, que te lleva a la segunda parte.</p>
 </x-guia-paso>
 
 <div class="guia-caja guia-nota">
@@ -78,15 +78,15 @@
     <figure class="guia-captura guia-captura-movil"><img src="{{ \App\Support\Recurso::url('images/guias/e03b-todos.png') }}" alt="Botón Apuntarme a todos" loading="lazy"></figure>
 </div>
 
-<h2 class="guia-part">Segunda parte: ordenar los turnos de un mes</h2>
+<h2 class="guia-part">Segunda parte: ordenar tus turnos</h2>
 
-<p>Si te has apuntado a varios turnos del mismo mes (por ejemplo, a tres turnos de <strong>enero</strong>), tienes que indicar cuál prefieres. Así, si no te pueden dar todos, te darán primero los que más te interesan.</p>
+<p>Si te has apuntado a varios turnos, tienes que indicar cuál prefieres. Así, si no te pueden dar todos, te darán primero los que más te interesan.</p>
 
 <x-guia-paso numero="5" titulo="Baja hasta «Tu orden de preferencia»" img="e05-orden.png" movil alt="Lista Tu orden de preferencia con los botones Subir y Bajar">
     <p>Debajo de la lista de turnos está el recuadro <strong>2 · Tu orden de preferencia</strong>.</p>
-    <p>Salen los turnos a los que estás apuntado, <strong>separados por meses</strong>. Cada mes se ordena por separado.</p>
+    <p>Salen todos los turnos a los que estás apuntado y que están por repartir, <strong>en una sola lista</strong>, aunque sean de meses distintos.</p>
     <p>Los turnos nuevos salen con la etiqueta <strong>Sin ordenar</strong>.</p>
-    <p>Si solo tienes <strong>un turno</strong> en un mes, no tienes que ordenar nada: cuenta como el primero.</p>
+    <p>Si solo tienes <strong>un turno</strong>, no tienes que ordenar nada: cuenta como el primero.</p>
 </x-guia-paso>
 
 <div class="guia-caja guia-nota">
@@ -104,13 +104,13 @@
     <p>Si el orden que sale ya te va bien, toca <strong>Sí, guardar este orden</strong>.</p>
 </x-guia-paso>
 
-<x-guia-paso numero="7" titulo="Di con cuántos turnos te conformas" img="e09-cuantos.png" movil alt="Pregunta Con cuántos turnos del mes te conformas, con 2 turnos elegidos">
-    <p>Debajo de los turnos de cada mes está la pregunta <strong>¿Con cuántos turnos de… te conformas?</strong></p>
-    <p>Por ejemplo: te apuntas a 7 turnos de enero para tener más posibilidades, pero con <strong>2</strong> ya te basta. Elige <strong>2 turnos</strong> y, cuando los tengas, <strong>no te tocarán más</strong> ese mes.</p>
-    <p><strong>Lo tienes que contestar tú:</strong> mientras no lo hagas sale en amarillo, con un aviso arriba y otro en <strong>Inicio</strong>. Si los quieres todos, elige <strong>Todos los que me toquen</strong>. Si no contestas, se cuenta que los quieres todos. <strong>Se guarda solo</strong> y lo puedes cambiar mientras sigas apuntado a algún turno de ese mes que esté por repartir.</p>
+<x-guia-paso numero="7" titulo="Di con cuántos turnos te conformas" img="e09-cuantos.png" movil alt="Pregunta Con cuántos te conformas, con 2 turnos elegidos">
+    <p>Debajo de tu lista está la pregunta <strong>¿Con cuántos te conformas?</strong> Es un solo número para todos los turnos de la lista.</p>
+    <p>Por ejemplo: te apuntas a 7 turnos para tener más posibilidades, pero con <strong>2</strong> ya te basta. Elige <strong>2 turnos</strong> y, cuando los tengas, <strong>no te tocarán más</strong>.</p>
+    <p><strong>Lo tienes que contestar tú:</strong> mientras no lo hagas sale en amarillo, con un aviso arriba y otro en <strong>Inicio</strong>. Si los quieres todos, elige <strong>Todos los que me toquen</strong>. Si no contestas, se cuenta que los quieres todos. <strong>Se guarda solo</strong> y lo puedes cambiar mientras sigas apuntado a algún turno que esté por repartir.</p>
     <p>Vale para los turnos <strong>que están por repartir</strong>: los que ya tenías asignados antes de contestar no cuentan (sus horas sí, para la prioridad). Es un máximo, no una garantía: te pueden tocar menos.</p>
-    <p><strong>Si te apuntas a otro turno y todavía te queda alguno por repartir</strong>, tu respuesta se queda como está. La app te recuerda qué número tienes, por si quieres cambiarlo.</p>
-    <p><strong>Tienes que volver a contestar</strong> si te apuntas a otro cuando ya te han tocado los que querías, o cuando ya se han repartido todos los turnos a los que te habías apuntado.</p>
+    <p><strong>Si te apuntas a más turnos, te lo volvemos a preguntar</strong>, porque tu lista ha cambiado. Por ejemplo: dijiste 2 cuando tenías 3 turnos y ahora tienes 6.</p>
+    <p><strong>Si unos turnos se reparten antes que otros</strong>, los que te toquen restan de tu número: si dijiste 2 y ya te ha tocado 1, solo te puede tocar 1 más.</p>
     <p><strong>Tu orden de preferencia no se borra nunca:</strong> el turno nuevo sale como «Sin ordenar» y lo colocas donde quieras.</p>
 </x-guia-paso>
 
@@ -122,7 +122,7 @@
 
 <div class="guia-caja guia-info" id="como-se-reparten">
     <p class="guia-caja-titulo">Cómo se reparten</p>
-    <p>Cuando acaba el plazo, el administrador reparte los turnos del mes <strong>de uno en uno</strong>:</p>
+    <p>Cuando acaba el plazo, el administrador reparte todos los turnos juntos, <strong>de uno en uno</strong>:</p>
     <ol>
         <li>Los agentes se ponen en <strong>orden de prioridad</strong>: primero quien tiene <strong>menos horas extra</strong> este año; si empatan, quien tiene <strong>más antigüedad</strong>.</li>
         <li>Le toca a <strong>quien va primero</strong>, y recibe <strong>un turno</strong>: el de más arriba de su lista que todavía tenga plaza y que pueda hacer (sin pasarse de horas ni de descanso).</li>
@@ -178,7 +178,7 @@
     <tr><td>Apuntarme</td><td>Dices que quieres hacer el turno. Todavía no está asignado.</td></tr>
     <tr><td>✓ Estás apuntado</td><td>Ya estás en la lista de ese turno.</td></tr>
     <tr><td>Sin ordenar</td><td>Todavía no has dicho qué preferencia tiene. Ordénalo en el paso 6.</td></tr>
-    <tr><td>¿Con cuántos te conformas?</td><td>Cuántos quieres, como máximo, de los que están por repartir ese mes. Cuando los tienes, no te tocan más.</td></tr>
+    <tr><td>¿Con cuántos te conformas?</td><td>Cuántos quieres, como máximo, de los que tienes por repartir. Cuando los tienes, no te tocan más.</td></tr>
     <tr><td>Pendiente de reparto</td><td>El plazo ha acabado y se está repartiendo.</td></tr>
     <tr><td>Quitarme</td><td>Te quitas de ese turno.</td></tr>
 </table>

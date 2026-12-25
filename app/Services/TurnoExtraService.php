@@ -366,7 +366,7 @@ class TurnoExtraService
         }
         $g = $this->grupo($vacanteId);
         $label = CuadranteMensual::labelTurno($g['turno']);
-        $numero = app(RepartoExtraService::class)->avisoNumero($agente, [$vacanteId], $ronda);
+        $numero = app(RepartoExtraService::class)->avisoNumero($agente, $ronda);
         $this->avisos->campana((int) $agente->id, 'info', 'Nº '.self::num($autor)." te ha apuntado al turno extra {$label} del ".Fechas::corta($g['fecha']).'. Se asignará por prioridad entre los apuntados. Si no puedes, desapúntate.'.($numero ? " {$numero}" : ''),
             "/turnos-extra/local-{$vacanteId}", 'turnos-extra');
         $this->auditar($autor, 'extra_apuntar_otro', (int) $agente->id, self::num($agente), "Apuntado al turno extra {$label} del ".Fechas::corta($g['fecha']),
@@ -404,7 +404,7 @@ class TurnoExtraService
             if (! $val['ok']) {
                 throw new ErrorNegocio($val['self']);
             }
-            $ronda = app(RepartoExtraService::class)->empezarRonda((int) $u->id, $g['fecha']);
+            $ronda = app(RepartoExtraService::class)->empezarRonda((int) $u->id);
             $ahora = date(DATE_ATOM);
             foreach ($g['pendientes'] as $v) {
                 $l = array_values(array_filter(self::inscripciones($v), fn ($i) => (int) ($i['policiaId'] ?? 0) !== (int) $u->id || ($i['estado'] ?? '') === 'asignado'));
@@ -783,7 +783,7 @@ class TurnoExtraService
                 if ($g['limite'] !== null && self::plazoAbierto($g['limite'])) {
                     throw new ErrorNegocio('El plazo para apuntarse todavía no ha terminado (hasta el '.(new DateTimeImmutable($g['limite']))->setTimezone(Fechas::tz())->format('d/m/Y H:i').'). Se reparte cuando termine.');
                 }
-                // Reparto del mes: en el orden de prioridad. Saltárselo exige un motivo, que queda registrado.
+                // Reparto: en el orden de prioridad. Saltárselo exige un motivo, que queda registrado.
                 $reparto = app(RepartoExtraService::class);
                 try {
                     $reparto->assertEsElSiguiente($g, $p, $enBlanco);
@@ -794,7 +794,7 @@ class TurnoExtraService
                     if (mb_strlen($motivoFueraDeOrden) < 10) {
                         throw new ErrorNegocio('Explica el motivo de asignarlo fuera de orden (al menos 10 caracteres).');
                     }
-                    $fueraDeOrden = ['motivo' => $motivoFueraDeOrden, 'tocaba' => $reparto->estado(substr($g['fecha'], 0, 7), null, $enBlanco)['siguiente']['policia'] ?? null];
+                    $fueraDeOrden = ['motivo' => $motivoFueraDeOrden, 'tocaba' => $reparto->estado((int) substr($g['fecha'], 0, 4), null, $enBlanco)['siguiente']['policia'] ?? null];
                 }
                 $candidatos = $this->candidatos($g, $stats);
                 $val = $this->validar($g['fecha'], $g['turno'], $p);

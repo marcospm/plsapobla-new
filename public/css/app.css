@@ -3270,7 +3270,7 @@ tr.extra-prioridad-primero > td {
 }
 
 /* Gestión de turnos extra: portada con tres pasos y una vista por paso. Lo secundario va en claro: solo destaca lo que toca. */
-[data-te-vista][hidden], .te-panel-gestion [hidden] { display: none !important; }
+[data-te-vista][hidden], .te-panel-gestion [hidden], [data-te-otros-plazos] [hidden] { display: none !important; }
 .te-panel-gestion .btn, .tg-reparto .btn { min-height: 2.75rem; font-family: inherit; }
 .tg-intro { color: #4b5563; margin: 0 0 1rem; }
 .tg-pasos { list-style: none; padding: 0; margin: 0 0 1.25rem; }

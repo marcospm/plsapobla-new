@@ -80,7 +80,7 @@ class GuiaGestionTurnosExtraTest extends E2ETestCase
             $this->ok(1, '/cuadrantes/ajuste', ['policia_id' => $pid, 'fecha' => $this->diaTrabajo($pid, $this->dia(40))[0], 'modo' => 'vacaciones']);
         }
         $this->sigueEnLaApp('/turnos-extra', ['Mis turnos extra', 'Gestión', 'Empieza por aquí', 'Desglose', 'Por mes', 'Publicar turnos', 'Seleccionar todos los de', 'Continuar', 'Cambiar datos',
-            '3 días', '1 semana', '10 días', 'O escribe los días', 'desde hoy', 'antes del turno', 'Apuntarse hasta', 'Vas a publicar', 'Cambiar los turnos marcados',
+            '3 días', '1 semana', '10 días', 'O escribe los días', 'desde hoy', 'antes del turno', 'Apuntarse hasta', 'Usar el mismo plazo', 'Vas a publicar', 'Cambiar los turnos marcados',
             'Consultar turnos', 'Publicar un turno a mano', 'Hojas de horas por revisar', 'Cómputo actual horas extra', 'Cuadrar con las ausencias', 'Ver por agente', 'Todos los turnos convocados', 'Plazas']);
         $this->sigueEnLaApp('/hojas-horas-extra/enviadas', ['Procesadas']);
 
@@ -107,14 +107,14 @@ class GuiaGestionTurnosExtraTest extends E2ETestCase
         $this->sigueEnLaApp('/turnos-extra', ['Con el plazo ya terminado', 'Repartir']);
         DB::table(RepartoExtraService::PREFERENCIAS)->insert(['policia_id' => reset($apuntados), 'fecha' => substr($turnos[0]->fecha, 0, 10), 'turno' => $turnos[0]->turno, 'orden' => 1]);
         $this->puedeVer(self::RESPONSABLE, "/turnos-extra/local-{$turnos[0]->id}")->assertSee('Su único turno');
-        $this->sigueEnLaApp("/turnos-extra/reparto?mes={$mes}", ['Le toca ahora', 'Asignar', 'Ver sus horas', 'Asignar fuera de orden']);
+        $this->sigueEnLaApp('/turnos-extra/reparto?anio='.(int) $mes, ['Le toca ahora', 'Asignar', 'Ver sus horas', 'Asignar fuera de orden']);
         $ultimo = $turnos->last();
-        $this->sigueEnLaApp('/turnos-extra/reparto?mes='.substr($ultimo->fecha, 0, 7), ['Turnos que nadie puede hacer', 'Volver a abrir']);
+        $this->sigueEnLaApp('/turnos-extra/reparto?anio='.(int) substr($ultimo->fecha, 0, 7), ['Turnos que nadie puede hacer', 'Volver a abrir']);
         $this->sigueEnLaApp("/turnos-extra/local-{$ultimo->id}", ['Avisar de nuevo a la plantilla', 'Nuevo plazo para apuntarse']);
 
         // Al asignar sale «Deshacer» y, en la ficha, «Desasignar».
-        $sig = app(RepartoExtraService::class)->estado($mes)['siguiente'];
-        $this->como(self::RESPONSABLE)->followingRedirects()->post('/turnos-extra/reparto', ['mes' => $mes, 'vacante_id' => $sig['g']['rep'], 'policia_id' => $sig['policia']->id])->assertSee('Deshacer');
+        $sig = app(RepartoExtraService::class)->estado((int) $mes)['siguiente'];
+        $this->como(self::RESPONSABLE)->followingRedirects()->post('/turnos-extra/reparto', ['anio' => (int) $mes, 'vacante_id' => $sig['g']['rep'], 'policia_id' => $sig['policia']->id])->assertSee('Deshacer');
         $this->sigueEnLaApp("/turnos-extra/local-{$sig['g']['rep']}", ['Desasignar']);
 
         // Quien ya tiene los que quería sale aparte.
@@ -123,8 +123,8 @@ class GuiaGestionTurnosExtraTest extends E2ETestCase
         DB::table('app_vacantes')->insert(['fecha' => $f, 'turno' => 'dia', 'creado_por_id' => 1, 'creado_en' => now(), 'inscripcion_hasta' => gmdate('Y-m-d H:i:s', time() - 3600),
             'inscripciones' => json_encode([['policiaId' => $pid, 'estado' => 'inscrito', 'inscritoEn' => date(DATE_ATOM)]])]);
         DB::table('app_vacantes')->insert(['fecha' => $f, 'turno' => 'noche', 'policia_asignado_id' => $pid, 'asignado_en' => now(), 'creado_por_id' => 1, 'creado_en' => now()]);
-        DB::table(RepartoExtraService::MAXIMOS)->insert(['policia_id' => $pid, 'mes' => substr($f, 0, 7), 'maximo' => 1]);
-        $this->sigueEnLaApp('/turnos-extra/reparto?mes='.substr($f, 0, 7), ['que quiere', 'Ya tienen los turnos que querían', 'Turnos que solo pueden hacer agentes que ya tienen los que querían']);
+        DB::table(RepartoExtraService::MAXIMOS)->insert(['policia_id' => $pid, 'maximo' => 1]);
+        $this->sigueEnLaApp('/turnos-extra/reparto?anio='.(int) substr($f, 0, 7), ['que quiere', 'Ya tienen los turnos que querían', 'Turnos que solo pueden hacer agentes que ya tienen los que querían']);
     }
 
     public function test_05_los_avisos_que_promete_son_los_que_se_envian(): void

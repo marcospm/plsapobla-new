@@ -52,7 +52,7 @@ class CuadranteAdminService
         'app_solicitudes_vestuario' => 'solicitudes de vestuario',
         'app_hojas_horas_extra' => 'hojas de horas extra',
         RepartoExtraService::PREFERENCIAS => 'preferencias de turnos extra',
-        RepartoExtraService::MAXIMOS => 'turnos extra que quiere cada agente al mes',
+        RepartoExtraService::MAXIMOS => 'con cuántos turnos extra se conforma cada agente',
         TurnoExtraService::TABLA => 'plazas de turnos extra',
         'turnos_municipales_inscripciones' => 'apuntados a otro municipio',
         'turnos_municipales' => 'turnos de otro municipio',

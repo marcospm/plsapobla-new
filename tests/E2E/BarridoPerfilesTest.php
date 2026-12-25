@@ -132,7 +132,7 @@ class BarridoPerfilesTest extends E2ETestCase
             '/cambios', '/cambios/nueva', '/cambios/historial', "/cambios/{$i['cambios']}", "/cambios/asignaciones?fecha={$f}", "/cambios/sugerencias?fecha={$f}&turno=dia",
             '/prolongacion', '/prolongacion/nueva', '/prolongacion/asignar', "/prolongacion/turnos?fecha={$this->dia(-3)}", "/prolongacion/{$i['prolongacion']}", "/prolongacion/{$i['prolongacion']}/editar",
             '/turnos-especificos', '/turnos-especificos/nuevo', '/turnos-especificos/asignar', "/turnos-especificos/{$i['turnos-especificos']}", "/turnos-especificos/{$i['turnos-especificos']}/editar",
-            '/turnos-extra', '/turnos-extra?gestion=1', "/turnos-extra?crearFecha={$f}&crearTurno=noche", '/turnos-extra/nuevo', '/turnos-extra/reparto', "/turnos-extra/reparto?mes={$mes}", '/turnos-extra/vacaciones',
+            '/turnos-extra', '/turnos-extra?gestion=1', "/turnos-extra?crearFecha={$f}&crearTurno=noche", '/turnos-extra/nuevo', '/turnos-extra/reparto', '/turnos-extra/reparto?anio='.(int) $mes, '/turnos-extra/vacaciones',
             "/turnos-extra/local-{$i['extra']}", "/turnos-extra/local-{$i['extra']}/editar", "/turnos-extra/mun-{$i['municipal']}", "/turnos-extra/mun-{$i['municipal']}/editar",
             '/hojas-horas-extra', '/hojas-horas-extra/enviadas', "/hojas-horas-extra/{$i['hoja_extra']}", "/hojas-horas-extra/municipal/{$i['municipal_hecho']}",
             '/hojas-servicio', '/hojas-servicio/planificar', "/hojas-servicio/{$i['hoja_servicio']}", "/hojas-servicio/{$i['hoja_servicio']}/editar",

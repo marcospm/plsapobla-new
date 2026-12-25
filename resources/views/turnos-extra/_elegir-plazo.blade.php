@@ -29,4 +29,5 @@
         <p class="form-help" data-te-plazo-texto aria-live="polite">Se rellena sola al elegir los días. También puedes cambiarla a mano.</p>
     </div>
     <p class="alert alert-warning" data-te-plazo-aviso role="alert" hidden></p>
+    @include('turnos-extra._otros-plazos')
 </div>

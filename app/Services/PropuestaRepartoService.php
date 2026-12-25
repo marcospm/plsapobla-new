@@ -9,7 +9,7 @@ use App\Support\Fechas;
 use App\Support\Prioridad;
 
 /**
- * «Proponer reparto»: propone de una vez un agente para cada turno por cubrir de un mes con las mismas reglas que la lista (RepartoExtraService):
+ * «Proponer reparto»: propone de una vez un agente para cada turno por cubrir de un año, sea del mes que sea, con las mismas reglas que la lista (RepartoExtraService):
  * menos horas, más antigüedad y el turno preferido de cada uno. Es un borrador: quien reparte puede cambiar plazas (quedan
  * fijas y el resto se recalcula) y no se asigna nada hasta que confirma.
  */
@@ -19,11 +19,11 @@ class PropuestaRepartoService
 
     /**
      * @param  array<string, int>  $cambios  plaza («fecha|turno|n») => agente elegido a mano (0 = dejar sin asignar)
-     * @return array{mes: string, nombre: string, anio: int, enPlazo: int, plazas: array<string, array<string, mixed>>, agentes: list<array<string, mixed>>, orden: list<string>, enBlanco: array<string, int>, errores: int, huella: string}
+     * @return array{nombre: string, anio: int, enPlazo: int, plazas: array<string, array<string, mixed>>, agentes: list<array<string, mixed>>, orden: list<string>, enBlanco: array<string, int>, errores: int, huella: string}
      */
-    public function calcular(string $ym, array $cambios = []): array
+    public function calcular(int $anio, array $cambios = []): array
     {
-        $estado = $this->reparto->estado($ym);
+        $estado = $this->reparto->estado($anio);
         $stats = $estado['stats'];
         $datos = $estado['datos'];
         $agentes = collect($estado['agentes'])->keyBy(fn ($a) => (int) $a['policia']->id)->map(fn ($a) => $a + ['suman' => 0])->all();
@@ -125,7 +125,7 @@ class PropuestaRepartoService
             'suman' => $a['suman'], 'quiere' => $a['quiere'], 'tiene' => $a['tiene'], 'sinContestar' => $a['sinContestar']])
             ->sortBy(fn ($a) => Antiguedad::numero($a['policia']))->values()->all();
 
-        return ['mes' => $ym, 'nombre' => $estado['nombre'], 'anio' => $estado['anio'], 'enPlazo' => $estado['enPlazo']->count(), 'plazas' => $plazas,
+        return ['nombre' => $estado['nombre'], 'anio' => $estado['anio'], 'enPlazo' => $estado['enPlazo']->count(), 'plazas' => $plazas,
             'agentes' => $resumen, 'orden' => $orden, 'enBlanco' => $enBlanco, 'errores' => collect($plazas)->whereNotNull('error')->count(),
             'huella' => md5((string) json_encode([$orden, array_map(fn ($p) => [$p['agente'], $p['cambiada'], $p['error']], $plazas)]))];
     }
@@ -138,9 +138,9 @@ class PropuestaRepartoService
      * @param  string  $huella  la de la propuesta que ha visto quien confirma
      * @return int plazas asignadas
      */
-    public function confirmar(Policia $u, string $ym, array $cambios, array $motivos, string $huella): int
+    public function confirmar(Policia $u, int $anio, array $cambios, array $motivos, string $huella): int
     {
-        $p = $this->calcular($ym, $cambios);
+        $p = $this->calcular($anio, $cambios);
         if (! hash_equals($p['huella'], $huella)) {
             throw new ErrorNegocio('La propuesta ha cambiado mientras la revisabas. No se ha asignado nada: vuelve a mirarla y confirma otra vez.');
         }

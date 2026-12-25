@@ -94,14 +94,14 @@ class PreferenciaEnFichaTest extends E2ETestCase
 
         // Si el de detrás ya tiene los que quería, no se propone como mejor opción.
         $mes = substr(self::$f[2], 0, 7);
-        DB::table(RepartoExtraService::MAXIMOS)->insert(['policia_id' => self::DETRAS, 'mes' => $mes, 'maximo' => 1]);
+        DB::table(RepartoExtraService::MAXIMOS)->insert(['policia_id' => self::DETRAS, 'maximo' => 1]);
         DB::table(TurnoExtraService::TABLA)->insert(['fecha' => $mes.'-28', 'turno' => 'noche', 'policia_asignado_id' => self::DETRAS, 'asignado_en' => now(), 'creado_por_id' => 1, 'creado_en' => now()]);
         $texto = $this->ficha(2);
-        $this->assertStringContainsString('Ya tiene los turnos que quería este mes.', $texto);
+        $this->assertStringContainsString('Ya tiene los turnos que quería.', $texto);
         $this->assertStringNotContainsString('va delante en el orden de prioridad', $texto);
         // Con ese turno de antes de elegir el número, sí cuenta.
         DB::table(RepartoExtraService::MAXIMOS)->update(['actualizado_en' => now()->addHour()]);
-        $this->assertStringNotContainsString('Ya tiene los turnos que quería este mes.', $this->ficha(2));
+        $this->assertStringNotContainsString('Ya tiene los turnos que quería.', $this->ficha(2));
         DB::table(RepartoExtraService::MAXIMOS)->delete();
     }
 
@@ -111,7 +111,7 @@ class PreferenciaEnFichaTest extends E2ETestCase
             $this->terminarPlazo('local-'.$this->id($i));
         }
         $this->assertStringContainsString('Mejor repártelo desde la lista', $this->ficha(2));
-        $sig = app(RepartoExtraService::class)->estado(substr(self::$f[2], 0, 7))['siguiente'];
+        $sig = app(RepartoExtraService::class)->estado((int) substr(self::$f[2], 0, 7))['siguiente'];
         $this->assertSame([self::DELANTE, self::$f[0]], [(int) $sig['policia']->id, $sig['g']['fecha']]);
     }
 }

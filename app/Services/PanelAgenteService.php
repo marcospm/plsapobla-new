@@ -158,11 +158,11 @@ class PanelAgenteService
             ];
         }
 
-        $sinContestar = count(RepartoExtraService::sinContestar($this->reparto->cuantosQuiere($u, $mis['lista'])));
-        if ($sinContestar) {
+        $cuantos = $this->reparto->cuantosQuiere($u, $mis['lista']);
+        if (RepartoExtraService::sinContestar($cuantos)) {
             $avisos[] = [
-                'num' => $sinContestar,
-                'texto' => $sinContestar === 1 ? 'mes en el que falta decir con cuántos turnos extra te conformas' : 'meses en los que falta decir con cuántos turnos extra te conformas',
+                'num' => $cuantos['tope'],
+                'texto' => 'turnos extra apuntados: falta decir con cuántos te conformas',
                 'detalle' => 'Elige un número o «Todos los que me toquen»',
                 'url' => "{$index}#mi-orden",
                 'destacado' => false,
