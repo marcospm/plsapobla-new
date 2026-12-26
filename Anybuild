@@ -1,13 +1,9 @@
-# Receta de build de Wasmer (Anybuild 0.34.0), igual que la que genera solo para Laravel salvo en cómo se instala PHP.
+# Receta de build de Wasmer (Anybuild), igual que la que genera solo para Laravel salvo en composer_build_script.
 #
-# TEMPORAL: la generada pide PHP con «ubi:adwinying/php», y las versiones nuevas de mise ya no tienen el backend ubi
-# (el build falla desde el 18/12/2026). Aquí se pide con «github:adwinying/php», el mismo paquete por otra vía.
-# Cuando Wasmer lo arregle, se puede volver a la generada, pero conservando composer_build_script = "wasmer-build"
-# (si no, se pierden la caché de rutas y vistas y las huellas de CSS e imágenes calculadas al construir).
+# Hace falta Anybuild 0.34.1 o posterior: la 0.34.0 pide PHP con «ubi:adwinying/php» y mise ya no tiene el backend ubi
+# (el build falla). Si vuelve a pasar, el arreglo que lo pedía con «github:adwinying/php» está en el commit ff552d1.
 
-load("//anybuild:serve.bzl", crear_build = "build")
 load("//anybuild/tools:laravel.bzl", "laravel_build", "laravel_config", "laravel_serve")
-load("//anybuild/tools:node.bzl", "node_toolchain")
 
 config = laravel_config(
     schema = 1,
@@ -23,22 +19,6 @@ config = laravel_config(
     php_public_dir = "public",
 )
 
-generado = laravel_build(config)
-
-# El primer paso de la receta instala las herramientas: se cambia solo el PHP.
-php = dep("mise:github:adwinying/php", config.php_version)
-herramientas = [php, generado.composer] + list(node_toolchain(config, serving = False).build_deps)
-
-build = crear_build(
-    steps = [use(*herramientas)] + list(generado.steps[1:]),
-    serve_deps = generado.serve_deps,
-    mounts = generado.mounts,
-    env = generado.env,
-    app = generado.app,
-    assets = generado.assets,
-    php = php,
-    composer = generado.composer,
-    typecho_usr = generado.typecho_usr,
-)
+build = laravel_build(config)
 
 laravel_serve(config, build, name = "plsapobla-new")
