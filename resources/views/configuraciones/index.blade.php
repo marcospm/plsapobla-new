@@ -4,7 +4,6 @@
 
 @php
     $C = \App\Http\Controllers\ConfiguracionController::class;
-    $R = \App\Support\Reglas::class;
     // Valor efectivo (guardado o por defecto) para un campo numérico.
     $num = function (string $ruta) use ($C, $leer) { $v = $leer($ruta); return $v === null || $v === '' ? $C::NUMEROS[$ruta][3] : $v; };
     $campo = function (string $ruta, string $id, ?string $label = null, ?string $ayuda = null) use ($C, $num) {
@@ -22,7 +21,7 @@
         'turnos' => ['Jornada y turnos', 'Límites de jornada, turnos extra y prioridad'],
         'responsables' => ['Responsables', 'Quién gestiona y quién recibe'],
         'material' => ['Vestuario y armamento', 'Artículos y responsables'],
-        'telegram' => ['Telegram', 'Avisos y modo prueba'],
+        'avisos' => ['Avisos', 'Avisos del turno y para aprobar'],
         'pruebas' => ['Pruebas', 'Restablecer el cuadrante'],
     ];
 @endphp
@@ -34,7 +33,7 @@
             <h1>Configuraciones</h1>
             <p class="text-muted">Todas las reglas de la app en un sitio. Cada cifra muestra su valor por defecto debajo. Los cambios no se aplican hasta pulsar <strong>Guardar</strong>. El contenido de la web pública está en <a href="{{ route('web.edit') }}">Configuración web</a>.</p>
         </div>
-        <a href="{{ route('dashboard') }}" class="btn btn-volver">← Volver</a>
+        <a href="{{ route('dashboard') }}" class="btn btn-volver" data-volver>← Volver</a>
     </div>
 
     <form method="POST" action="{{ route('configuraciones.guardar') }}" id="form-reglas" data-confirmar-salida>
@@ -45,11 +44,7 @@
                 <div class="cfg-tabs" role="tablist">
                     @foreach ($pestanas as $id => [$titulo, $sub])
                         <button type="button" class="cfg-tab" role="tab" data-cfg-tab="{{ $id }}" aria-controls="cfg-{{ $id }}">
-                            <span class="cfg-tab-titulo">{{ $titulo }}
-                                @if ($id === 'telegram')
-                                    @if (! $tg['enabled'])<span class="badge badge-secondary">Desactivado</span>@elseif ($tg['redirectAll'])<span class="badge badge-warning">Modo prueba</span>@else<span class="badge badge-success">Activo</span>@endif
-                                @endif
-                            </span>
+                            <span class="cfg-tab-titulo">{{ $titulo }}</span>
                             <span class="cfg-tab-sub">{{ $sub }}</span>
                         </button>
                     @endforeach
@@ -348,8 +343,8 @@
                     <div class="card cfg-card" data-cfg-card>
                         <div class="card-body">
                             <h3 class="cfg-card-titulo">Informe semanal</h3>
-                            <p class="form-help">Quién recibe el informe semanal. Cuando quien lo hace pulsa «Notificar», les llega el aviso en la app y, si Telegram está activado y lo tienen vinculado, también por Telegram. Al «Enviar por Telegram» el PDF salen preseleccionados.</p>
-                            @include('configuraciones._personas', ['ruta' => 'informeFinDeSemana.destinatariosTelegramIds', 'label' => 'Destinatarios del informe semanal', 'lista' => $agentes, 'extra' => fn ($p) => $R::chatId($p->telegram_chat_id) ? '' : ' · sin Telegram'])
+                            <p class="form-help">Quién recibe el informe semanal. Cuando quien lo hace pulsa «Notificar», les llega un aviso con el enlace para abrirlo.</p>
+                            @include('configuraciones._personas', ['ruta' => 'informeFinDeSemana.destinatariosIds', 'label' => 'Destinatarios del informe semanal', 'lista' => $agentes, 'extra' => null])
                         </div>
                     </div>
                 </section>
@@ -357,7 +352,7 @@
                 {{-- ============ VESTUARIO Y ARMAMENTO ============ --}}
                 <section class="cfg-panel" id="cfg-material" data-cfg-panel="material" role="tabpanel">
                     <h2 class="cfg-panel-titulo">Vestuario y armamento</h2>
-                    @foreach (['vestuario' => ['Vestuario', 'Quién recibe y resuelve las peticiones de vestuario (avisos en la app y Telegram). Podrán ver pendientes, aprobar y rechazar.', 'Aparecen en la petición de vestuario. «Pedir descripción» sirve para artículos tipo «Altre uniformitat».'],
+                    @foreach (['vestuario' => ['Vestuario', 'Quién recibe y resuelve las peticiones de vestuario. Podrán ver pendientes, aprobar y rechazar.', 'Aparecen en la petición de vestuario. «Pedir descripción» sirve para artículos tipo «Altre uniformitat».'],
                                'armamento' => ['Armamento', 'Quién recibe y resuelve las peticiones de armamento.', 'Pistolas, cargadores, sprays… Si no hay ninguno, el agente no podrá enviar peticiones.']] as $tipo => [$titulo, $ayuda, $ayudaArt])
                         <div class="card cfg-card" data-cfg-card>
                             <div class="card-body">
@@ -394,137 +389,38 @@
                     @endforeach
                 </section>
 
-                {{-- ============ TELEGRAM ============ --}}
-                <section class="cfg-panel" id="cfg-telegram" data-cfg-panel="telegram" role="tabpanel">
-                    <h2 class="cfg-panel-titulo">Telegram</h2>
+                {{-- ============ AVISOS ============ --}}
+                <section class="cfg-panel" id="cfg-avisos" data-cfg-panel="avisos" role="tabpanel">
+                    <h2 class="cfg-panel-titulo">Avisos</h2>
+                    <p class="form-help">Todos los avisos salen en la campana de la app y en los móviles que cada agente ha activado. Cada uno elige cuáles quiere en «Mis notificaciones».</p>
 
                     <div class="card cfg-card" data-cfg-card>
                         <div class="card-body">
-                            <h3 class="cfg-card-titulo">Avisos</h3>
-                            @unless ($tokenConfigurado)<p class="alert alert-warning">Falta el token del bot (más abajo, en «Bot»): no se enviará nada por Telegram.</p>@endunless
-                            <div class="cfg-toggles">
-                                <label class="config-toggle"><input type="checkbox" name="tg_enabled" value="1" @checked($tg['enabled'])><span class="config-toggle-ui" aria-hidden="true"></span>
-                                    <span class="config-toggle-text"><strong>Avisos de Telegram</strong><span class="form-help" style="margin:0">Apagado no se envía ningún mensaje: ni avisos, ni documentos, ni el informe semanal. Los avisos siguen apareciendo dentro de la app.</span></span></label>
-                                <label class="config-toggle"><input type="checkbox" name="tg_grupo_prolongacion" value="1" @checked($tg['notifyGrupoProlongacion'])><span class="config-toggle-ui" aria-hidden="true"></span>
-                                    <span class="config-toggle-text"><strong>Avisar al grupo al solicitar prolongación</strong><span class="form-help" style="margin:0">Cuando un agente pide una prolongación se avisa por Telegram a los demás de su grupo de cuadrante.</span></span></label>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="card cfg-card" data-cfg-card>
-                        <div class="card-body">
-                            <h3 class="cfg-card-titulo">Bot</h3>
-                            <p class="form-help">Telegram es opcional: quien no lo tenga sigue usándolo todo desde la app. Si un campo se deja vacío se usa el de las variables de entorno del servidor, si lo hay.</p>
+                            <h3 class="cfg-card-titulo">Avisos automáticos del turno</h3>
+                            <p class="form-help">Llegan a los agentes que trabajan ese turno según el cuadrante. Solo se envían si «Hojas de servicio» está activado en General → Inicio{{ $visible('hojasServicio') ? '' : ' (ahora está desactivado: no se envía ninguno)' }}.</p>
                             <div class="cfg-grid-campos">
-                                <div class="form-group">
-                                    <label class="form-label" for="tg-bot-token">Token del bot</label>
-                                    <input class="form-control" type="password" id="tg-bot-token" name="tg_bot_token" autocomplete="new-password" spellcheck="false"
-                                           placeholder="{{ trim((string) ($tgGuardado['botToken'] ?? '')) !== '' ? 'Guardado (termina en …'.substr((string) $tgGuardado['botToken'], -4).'). Vacío = no cambia' : ($tokenConfigurado ? 'Se usa el del servidor. Vacío = no cambia' : 'El que da @BotFather, p. ej. 123456:ABC…') }}">
-                                    @if (trim((string) ($tgGuardado['botToken'] ?? '')) !== '')
-                                        <label class="form-help" style="display:flex;gap:.4rem;align-items:center;margin-top:.3rem"><input type="checkbox" name="tg_bot_token_borrar" value="1"> Borrar el token guardado</label>
-                                    @endif
-                                </div>
-                                <div class="form-group">
-                                    <label class="form-label" for="tg-bot-username">Usuario del bot</label>
-                                    <input class="form-control" type="text" id="tg-bot-username" name="tg_bot_username" autocomplete="off" spellcheck="false" placeholder="{{ $tg['botUsername'] }}" value="{{ $tgGuardado['botUsername'] ?? '' }}">
-                                </div>
-                                <div class="form-group">
-                                    <label class="form-label" for="tg-chat-grupo">Chat del grupo de la plantilla</label>
-                                    <input class="form-control" type="text" inputmode="numeric" id="tg-chat-grupo" name="tg_chat_grupo" autocomplete="off" spellcheck="false" placeholder="{{ $grupoChat ?: 'Ej. -1001234567890' }}" value="{{ $tgGuardado['chatGrupo'] ?? '' }}">
-                                </div>
-                                <div class="form-group">
-                                    <label class="form-label" for="tg-webhook-secret">Clave del webhook (botones)</label>
-                                    <input class="form-control" type="password" id="tg-webhook-secret" name="tg_webhook_secret" autocomplete="new-password" spellcheck="false"
-                                           placeholder="{{ $webhookListo ? 'Guardada. Vacío = no cambia' : 'Vacío = se crea una al guardar' }}">
-                                </div>
-                            </div>
-                            <p class="form-help">Para que funcionen los botones de los mensajes (aceptar o rechazar un cambio de turno), guarda y luego pulsa «Registrar webhook». Solo hace falta una vez, o al cambiar el token o la clave.</p>
-                            <div class="cfg-acciones-linea">
-                                <button type="submit" form="form-tg-webhook" name="accion" value="registrar" class="btn btn-volver" @disabled(! $tokenConfigurado || ! $webhookListo)>Registrar webhook</button>
-                                <button type="submit" form="form-tg-webhook" name="accion" value="ver" class="btn btn-volver" @disabled(! $tokenConfigurado)>Ver estado</button>
-                                <button type="submit" form="form-tg-webhook" name="accion" value="quitar" class="btn btn-volver" @disabled(! $tokenConfigurado)>Dar de baja</button>
+                                {!! $campo('avisosTurno.minutosAntesInicio', 'at-inicio', 'Órdenes e instrucciones: minutos antes de empezar', 'Por defecto: 10 min (máximo 60). Solo se envía si hay órdenes o instrucciones previstas para ese turno (Hojas de servicio → Planificar).') !!}
+                                {!! $campo('avisosTurno.minutosAntesFin', 'at-fin', 'Parte diario: minutos antes de acabar', 'Por defecto: 60 min (máximo 60). Recuerda rellenar el parte diario de servicio.') !!}
                             </div>
                         </div>
                     </div>
 
                     <div class="card cfg-card" data-cfg-card>
                         <div class="card-body">
-                            <h3 class="cfg-card-titulo">Modo prueba</h3>
-                            <label class="config-toggle"><input type="checkbox" name="tg_redirect_all" value="1" @checked($tg['redirectAll'])><span class="config-toggle-ui" aria-hidden="true"></span>
-                                <span class="config-toggle-text"><strong>Enviar todo a un solo chat</strong><span class="form-help" style="margin:0">Todas las notificaciones (avisos y documentos) van a este chat y no a los agentes. Sirve para probar sin avisar a la plantilla.</span></span></label>
-                            <div class="cfg-grid-campos" style="margin-top:.75rem">
-                                <div class="form-group">
-                                    <label class="form-label" for="tg-redirect-agente">Chat de un agente</label>
-                                    <select class="form-control" id="tg-redirect-agente" name="tg_redirect_policia" @disabled($conTelegram->isEmpty())>
-                                        <option value="">{{ $conTelegram->isEmpty() ? 'Ningún agente tiene chat de Telegram' : 'Elegir un agente…' }}</option>
-                                        @foreach ($conTelegram as $p)<option value="{{ $p->id }}" data-chat="{{ $R::chatId($p->telegram_chat_id) }}" @selected((int) $leer('telegram.redirectPoliciaId') === (int) $p->id)>{{ $etq($p) }}</option>@endforeach
-                                    </select>
-                                </div>
-                                <div class="form-group">
-                                    <label class="form-label" for="tg-redirect-chat">Chat ID de prueba</label>
-                                    <input class="form-control" type="text" inputmode="numeric" id="tg-redirect-chat" name="tg_redirect_chat" autocomplete="off" spellcheck="false" placeholder="Ej. 123456789 o -1001234567890" value="{{ $tg['redirectChatId'] }}">
-                                </div>
-                            </div>
-                            <p class="form-help">Elige el chat guardado de un agente o escribe un ID (el de @userinfobot o un grupo de pruebas). Guarda para que empiece a aplicarse.</p>
-                            <div class="cfg-acciones-linea">
-                                <button type="submit" form="form-tg-grupo" class="btn btn-volver">Probar envío al grupo</button>
-                                <button type="submit" form="form-tg-chat" class="btn btn-volver" id="btn-tg-chat">Probar este chat</button>
-                                <span class="form-help" style="margin:0">Chat del grupo: <code>{{ $grupoChat ?: '— (sin configurar)' }}</code></span>
-                            </div>
+                            <h3 class="cfg-card-titulo">Recordatorio del informe semanal</h3>
+                            <p class="form-help" style="margin-bottom:0">Los domingos a las 19:30 se avisa a los agentes que están en el turno de tarde de que hay que hacer el informe semanal, salvo que ya esté notificado. Se envía solo si «Informe semanal» está activado en General → Inicio{{ $visible('informeFinDeSemana') ? '' : ' (ahora está desactivado: no se envía)' }}.</p>
                         </div>
                     </div>
 
                     <div class="card cfg-card" data-cfg-card>
                         <div class="card-body">
                             <h3 class="cfg-card-titulo">Quién recibe los avisos para aprobar</h3>
-                            <p class="form-help">Se elige en la pantalla de cada apartado, al final («Quién recibe el aviso para aprobar»), por separado para la app y para Telegram. Por defecto los recibe todo el que puede aprobar.</p>
+                            <p class="form-help">Se elige en la pantalla de cada apartado, al final («Quién recibe el aviso para aprobar»). Por defecto los recibe todo el que puede aprobar.</p>
                             <div class="d-flex gap-2" style="flex-wrap:wrap">
                                 @foreach (\App\Support\DestinatariosAvisos::APARTADOS as $apartadoAv => [$nombreAv, $rutaAv])
                                     <a class="btn btn-volver btn-sm" href="{{ route($rutaAv) }}#destinatarios-avisos">{{ $nombreAv }}</a>
                                 @endforeach
                             </div>
-                        </div>
-                    </div>
-
-                    <div class="card cfg-card" data-cfg-card>
-                        <div class="card-body">
-                            <h3 class="cfg-card-titulo">Avisos automáticos del turno</h3>
-                            <p class="form-help">Llegan por Telegram a los agentes que trabajan ese turno según el cuadrante. Para decidir si se envían o no, y cambiar el texto, usa sus interruptores en «Textos de los mensajes» → «Avisos automáticos del turno».</p>
-                            <div class="cfg-grid-campos">
-                                {!! $campo('avisosTurno.minutosAntesInicio', 'at-inicio', 'Órdenes e instrucciones: minutos antes de empezar', 'Por defecto: 10 min. Solo se envía si hay órdenes o instrucciones previstas para ese turno (Hojas de servicio → Planificar).') !!}
-                                {!! $campo('avisosTurno.minutosAntesFin', 'at-fin', 'Parte diario: minutos antes de acabar', 'Por defecto: 60 min. Recuerda rellenar el parte diario de servicio.') !!}
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="card cfg-card" data-cfg-card>
-                        <div class="card-body">
-                            <h3 class="cfg-card-titulo">Textos de los mensajes</h3>
-                            <p class="form-help">Lo que va entre llaves, como <code>{fecha}</code>, se cambia al enviar por el dato real: muévelo donde quieras o pulsa un marcador para ponerlo donde está el cursor. Si un dato viene vacío (por ejemplo, sin motivo), esa línea no se envía. Los botones (Aceptar, Apuntarse…) se añaden solos debajo del texto.</p>
-                            <p class="form-help"><strong>Interruptor de cada mensaje:</strong> todos empiezan apagados; solo se envía por Telegram el que enciendas. Apagado, el aviso dentro de la app sigue llegando. Manda por encima «Avisos de Telegram»: si está apagado no sale ninguno, estén como estén estos; al volver a encenderlo, cada mensaje vuelve a como lo dejaste.</p>
-                            @unless ($tg['enabled'])<p class="alert alert-warning">«Avisos de Telegram» está apagado: ahora mismo no se envía ningún mensaje.</p>@endunless
-                            @foreach ($plantillas as $grupoTpl => $lista)
-                                @php $apagados = $lista->where('activo', false)->count(); @endphp
-                                <details class="tpl-grupo" style="margin-top:.75rem">
-                                    <summary><strong>{{ $grupoTpl }}</strong> <span class="form-help" style="margin:0">({{ count($lista) }} mensajes{{ $lista->where('cambiado', true)->count() ? ' · '.$lista->where('cambiado', true)->count().' cambiados' : '' }}{{ $apagados ? ' · '.$apagados.' desactivados' : '' }})</span></summary>
-                                    @foreach ($lista as $clave => $tpl)
-                                        <div class="form-group tpl-item" style="margin-top:.75rem">
-                                            <label class="config-toggle" style="margin-bottom:.35rem">
-                                                <input type="checkbox" name="tpl_on[{{ $clave }}]" value="1" class="tpl-on" @checked($tpl['activo'])>
-                                                <span class="config-toggle-ui" aria-hidden="true"></span>
-                                                <span class="config-toggle-text"><strong>{{ $tpl['titulo'] }}</strong> @if ($tpl['cambiado'])<span class="badge badge-info">cambiado</span>@endif @unless ($tpl['activo'])<span class="badge badge-secondary">desactivado</span>@endunless</span>
-                                            </label>
-                                            <textarea class="form-control tpl-texto" id="tpl-{{ Str::slug($clave) }}" aria-label="Texto: {{ $tpl['titulo'] }}" name="tpl[{{ $clave }}]" rows="{{ min(12, substr_count($tpl['actual'], "\n") + 2) }}" spellcheck="false" data-original="{{ $tpl['texto'] }}">{{ $tpl['actual'] }}</textarea>
-                                            <div class="d-flex gap-2" style="flex-wrap:wrap;margin-top:.35rem;align-items:center">
-                                                @foreach ($tpl['marcadores'] as $m => $desc)
-                                                    <button type="button" class="btn btn-volver btn-sm tpl-marcador" data-marcador="{{ '{'.$m.'}' }}" title="{{ $desc }}" style="padding:.15rem .5rem;font-family:monospace">{{ '{'.$m.'}' }}</button>
-                                                @endforeach
-                                                <button type="button" class="btn btn-outline-danger btn-sm tpl-original" style="padding:.15rem .5rem;margin-left:auto">Volver al original</button>
-                                            </div>
-                                        </div>
-                                    @endforeach
-                                </details>
-                            @endforeach
                         </div>
                     </div>
                 </section>
@@ -582,9 +478,6 @@
             </div>
         </div>
     </form>
-    <form method="POST" action="{{ route('configuraciones.probarTelegram') }}" id="form-tg-grupo">@csrf</form>
-    <form method="POST" action="{{ route('configuraciones.webhookTelegram') }}" id="form-tg-webhook">@csrf</form>
-    <form method="POST" action="{{ route('configuraciones.probarTelegram') }}" id="form-tg-chat">@csrf<input type="hidden" name="chat" id="tg-chat-probar"></form>
     <form method="POST" action="{{ route('configuraciones.restablecer') }}" id="form-restablecer">@csrf</form>
 </div>
 @endsection
@@ -677,9 +570,9 @@
     function total() { t.textContent = (parseInt(b.value, 10) || 0) * (parseInt(d.value, 10) || 0); }
     b.addEventListener('input', total); d.addEventListener('input', total);
 
-    // Restaurar valores de norma (solo números y Sant Antoni; Telegram, personas y artículos no se tocan)
+    // Restaurar valores de norma (solo números y Sant Antoni; personas y artículos no se tocan)
     document.getElementById('btn-restaurar').onclick = function () {
-        confirmarDialogo('¿Poner los valores por defecto en todas las cifras? Telegram, las personas autorizadas y los artículos no se cambian. Después hay que pulsar Guardar.', { boton: 'Poner por defecto' }).then(function (si) {
+        confirmarDialogo('¿Poner los valores por defecto en todas las cifras? Las personas autorizadas y los artículos no se cambian. Después hay que pulsar Guardar.', { boton: 'Poner por defecto' }).then(function (si) {
             if (!si) { return; }
             form.querySelectorAll('input[data-def]').forEach(function (i) { i.value = i.dataset.def; });
             form.querySelectorAll('input[name="sa_inicio"], input[name="sa_fin"]').forEach(function (i) { i.value = ''; });
@@ -695,36 +588,6 @@
             inp.nextElementSibling.querySelectorAll('label').forEach(function (l) { l.style.display = !q || l.textContent.toLowerCase().indexOf(q) >= 0 ? '' : 'none'; });
         });
         inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') e.preventDefault(); });
-    });
-
-    // Telegram: chat de un agente → chat de prueba
-    var sel = document.getElementById('tg-redirect-agente'), chat = document.getElementById('tg-redirect-chat');
-    sel.addEventListener('change', function () { var o = sel.selectedOptions[0]; if (o && o.dataset.chat) chat.value = o.dataset.chat; });
-    chat.addEventListener('input', function () { var o = sel.selectedOptions[0]; if (o && o.dataset.chat !== chat.value.trim()) sel.value = ''; });
-    document.getElementById('form-tg-chat').addEventListener('submit', function (e) {
-        if (!chat.value.trim()) { e.preventDefault(); alert('Escribe o elige primero un chat de prueba.'); return; }
-        document.getElementById('tg-chat-probar').value = chat.value.trim();
-    });
-
-    // Textos de Telegram: el marcador pulsado se pone donde está el cursor; «Volver al original» repone el texto.
-    var ultimoTpl = null;
-    document.querySelectorAll('.tpl-texto').forEach(function (ta) { ta.addEventListener('focus', function () { ultimoTpl = ta; }); });
-    document.querySelectorAll('.tpl-marcador').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-            var ta = btn.closest('.tpl-item').querySelector('.tpl-texto');
-            var ini = ultimoTpl === ta ? ta.selectionStart : ta.value.length, fin = ultimoTpl === ta ? ta.selectionEnd : ta.value.length;
-            ta.value = ta.value.slice(0, ini) + btn.dataset.marcador + ta.value.slice(fin);
-            ta.focus(); ta.selectionStart = ta.selectionEnd = ini + btn.dataset.marcador.length;
-            ta.dispatchEvent(new Event('input', { bubbles: true }));
-        });
-    });
-    document.querySelectorAll('.tpl-original').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-            var ta = btn.closest('.tpl-item').querySelector('.tpl-texto');
-            function reponer() { ta.value = ta.dataset.original; ta.dispatchEvent(new Event('input', { bubbles: true })); }
-            if (ta.value === ta.dataset.original) { return; }
-            confirmarDialogo('¿Volver al texto original de este mensaje? Después hay que pulsar Guardar.', { boton: 'Volver al original' }).then(function (si) { if (si) { reponer(); } });
-        });
     });
 
     // Festivos y eventos

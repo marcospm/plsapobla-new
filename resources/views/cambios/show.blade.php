@@ -88,7 +88,7 @@
             @if ($interesado)
                 @include('cambios._rechazar-cancelar')
             @endif
-            <a href="{{ route('cambios.index') }}" class="btn btn-volver">← Volver</a>
+            <a href="{{ route('cambios.index') }}" class="btn btn-volver" data-volver>← Volver</a>
         </div>
         @if ($interesado && $s->estado === 'aprobada' && ! $puedeCancelar)
             <p class="text-muted mt-3 mb-0" id="aviso-deshacer">Este cambio ya está aprobado y aplicado. Si os arrepentís, pedid al administrador o a un responsable del cuadrante que lo deshaga.</p>

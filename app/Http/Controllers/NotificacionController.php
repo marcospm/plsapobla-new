@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\Policia;
-use App\Services\InformeFdsService;
 use App\Services\MaterialService;
 use App\Services\PushMovilService;
 use App\Services\SugerenciaService;
@@ -17,7 +16,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Sleep;
 
-/** Mis notificaciones (campana) y preferencias de avisos por tipo (app, Telegram y móvil). */
+/** Mis notificaciones (campana) y preferencias de avisos por tipo (app y móvil). */
 class NotificacionController extends Controller
 {
     public const CLAVES = [
@@ -44,7 +43,7 @@ class NotificacionController extends Controller
 
     /**
      * Los tipos de aviso que le pueden llegar a este agente, con lo que recibe además de lo suyo (null = solo lo suyo).
-     * El informe semanal y el buzón solo avisan a quien los recibe según Configuraciones.
+     * El buzón solo avisa a quien lo recibe según Configuraciones.
      *
      * @return array<string, array{nombre: string, ademas: ?string}>
      */
@@ -57,17 +56,11 @@ class NotificacionController extends Controller
             if (! $u->isAdmin() && isset(self::MODULOS[$k]) && ! $state->moduloVisible(self::MODULOS[$k])) {
                 continue;
             }
-            $soloDestinatarios = match ($k) {
-                'informes-fds' => app(InformeFdsService::class),
-                'sugerencias' => app(SugerenciaService::class),
-                default => null,
-            };
-            if ($soloDestinatarios && ! $soloDestinatarios->destinatarios()->contains('id', $u->id)) {
+            if ($k === 'sugerencias' && ! app(SugerenciaService::class)->destinatarios()->contains('id', $u->id)) {
                 continue;
             }
             $ademas = match (true) {
-                isset(DestinatariosAvisos::APARTADOS[$k]) => $gestiona
-                    && (DestinatariosAvisos::marcado($k, 'app', (int) $u->id) || DestinatariosAvisos::marcado($k, 'telegram', (int) $u->id)),
+                isset(DestinatariosAvisos::APARTADOS[$k]) => $gestiona && DestinatariosAvisos::marcado($k, 'app', (int) $u->id),
                 isset(MaterialService::TIPOS[$k]) => app(MaterialService::class)->esResponsable($k, $u),
                 default => false,
             };
@@ -184,18 +177,16 @@ class NotificacionController extends Controller
     {
         $u = $request->user();
         $app = [];
-        $tg = [];
         $movil = [];
         $suyos = array_keys(self::tiposDe($u));
         foreach ($suyos as $k) {
             $app[$k] = ! empty($request->input("app.{$k}"));
-            $tg[$k] = ! empty($request->input("tg.{$k}"));
             $movil[$k] = ! empty($request->input("movil.{$k}"));
         }
         // Los que no ve se quedan activados por si algún día le tocan, salvo en el móvil si no quiere ninguno.
         $movil += array_fill_keys(array_keys(self::CLAVES), in_array(true, $movil, true));
-        $state->actualizar($u, function (array &$pl) use ($u, $app, $tg, $movil, $request) {
-            $pl['meta']['notifPrefsByUser'][(string) $u->id] = ['appEnabled' => $request->boolean('app_enabled'), 'appByKey' => $app, 'telegramByKey' => $tg, 'movilByKey' => $movil];
+        $state->actualizar($u, function (array &$pl) use ($u, $app, $movil, $request) {
+            $pl['meta']['notifPrefsByUser'][(string) $u->id] = ['appEnabled' => $request->boolean('app_enabled'), 'appByKey' => $app, 'movilByKey' => $movil];
         });
 
         return redirect()->route('notificaciones')->with('status', 'Preferencias guardadas.');

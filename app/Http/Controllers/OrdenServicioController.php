@@ -7,9 +7,6 @@ use App\Support\AppState;
 use App\Support\Avisos;
 use App\Support\ComoUsuario;
 use App\Support\ErrorNegocio;
-use App\Support\Fechas;
-use App\Support\PlantillasTelegram;
-use App\Support\Reglas;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -80,55 +77,8 @@ class OrdenServicioController extends Controller
             throw $e;
         }
         $avisos->campanaPlantel('info', 'Nueva orden de servicio: '.trim($d['titulo']).'.', '/ordenes-servicio', 'ordenes-servicio', (int) $u->id);
-        // Telegram a cada agente que lo tenga (si Telegram está desactivado en Configuraciones, no sale nada).
-        if ($avisos->telegramActivo()) {
-            $avisos->sinFallar('orden de servicio', function () use ($avisos, $path, $u) {
-                $o = DB::table('ordenes_servicio')->where('storage_path', $path)->first();
-                if ($o) {
-                    [$texto, $teclado] = self::mensajeTelegram($o);
-                    $avisos->telegramMasivo($avisos->plantel((int) $u->id)->map(fn (Policia $p) => [$p, $texto, $teclado])->all(), 'ordenes-servicio');
-                }
-            });
-        }
 
         return redirect()->route('ordenes.index')->with('status', 'Orden de servicio publicada.');
-    }
-
-    /**
-     * Texto y botón del aviso de una orden de servicio.
-     *
-     * @return array{0: string, 1: array<string, mixed>}
-     */
-    private static function mensajeTelegram(object $o): array
-    {
-        $texto = app(PlantillasTelegram::class)->render('orden.nueva', [
-            'fecha' => Fechas::conDia($o->fecha), 'titulo' => trim((string) $o->titulo) ?: 'Sin título', 'descripcion' => $o->descripcion]);
-
-        return [$texto, ['inline_keyboard' => [[['text' => '📄 Abrir orden de servicio', 'url' => self::urlPublica($o)]]]]];
-    }
-
-    /** Aviso al grupo de Telegram con el botón para abrir el PDF (notifyOrdenServicio). */
-    public function telegram(Request $request, AppState $state, Avisos $avisos, int $id)
-    {
-        if (! self::puedeGestionar($request->user(), $state)) {
-            throw new ErrorNegocio('No tienes permiso para avisar de órdenes.');
-        }
-        $o = DB::table('ordenes_servicio')->where('id', $id)->first() ?? abort(404);
-        $tg = app(Reglas::class)->telegram();
-        $chat = $tg['chatGrupo'];
-        if (! $tg['enabled'] || ! $chat) {
-            throw new ErrorNegocio('Telegram está desactivado o falta el chat del grupo: no se ha enviado nada.');
-        }
-        [$texto, $teclado] = self::mensajeTelegram($o);
-        if ($texto === '') {
-            throw new ErrorNegocio('El mensaje «Nueva orden de servicio» está desactivado en Configuraciones → Telegram → Textos: no se ha enviado nada.');
-        }
-        $ok = $avisos->enviar($chat, $texto, $teclado);
-        if (! $ok) {
-            throw new ErrorNegocio('Telegram no aceptó el mensaje. Revisa el token y el chat del grupo.');
-        }
-
-        return back()->with('status', 'Aviso enviado a Telegram.');
     }
 
     public function destroy(Request $request, AppState $state, int $id)

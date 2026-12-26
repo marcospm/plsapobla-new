@@ -11,7 +11,7 @@
         </div>
         <div class="d-flex gap-2">
             @if ($gestiona)<button type="button" class="btn btn-gestion" title="Solo administración y responsables" onclick="var d=document.getElementById('os-nueva');d.hidden=!d.hidden;if(!d.hidden)d.querySelector('input').focus()">Colgar PDF</button>@endif
-            <a href="{{ route('dashboard') }}" class="btn btn-volver">← Volver</a>
+            <a href="{{ route('dashboard') }}" class="btn btn-volver" data-volver>← Volver</a>
         </div>
     </div>
     @if ($gestiona)
@@ -53,7 +53,6 @@
                                 <div class="d-flex gap-2" style="flex-wrap:wrap">
                                     @if ($url)<a class="btn btn-sm btn-primary" href="{{ $url }}" target="_blank" rel="noopener">Ver PDF</a>@endif
                                     @if ($gestiona)
-                                        <form method="POST" action="{{ route('ordenes.telegram', $o->id) }}">@csrf<button class="btn btn-sm btn-gestion" type="submit" title="Solo quien gestiona las órdenes">Enviar a Telegram</button></form>
                                         <form method="POST" action="{{ route('ordenes.destroy', $o->id) }}">@csrf<button class="btn btn-sm btn-danger con-escudo" type="submit" title="Solo quien gestiona las órdenes" data-confirmar="¿Eliminar esta orden de servicio?" data-confirmar-peligro>Eliminar</button></form>
                                     @endif
                                 </div>

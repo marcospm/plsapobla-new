@@ -13,8 +13,8 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Avisos de cada mañana de los turnos extra de Sa Pobla (campana y móvil): el recordatorio de la víspera, a quien no le ha
- * tocado un turno ya cubierto y, a quien reparte, que ha terminado un plazo. Cada aviso sale una sola vez.
+ * Avisos de cada mañana de los turnos extra (campana y móvil): el recordatorio de la víspera, a quien no le ha tocado un
+ * turno ya cubierto (también de otros municipios) y, a quien reparte, que ha terminado un plazo. Cada aviso sale una sola vez.
  */
 class AvisosTurnosExtraService
 {
@@ -24,7 +24,7 @@ class AvisosTurnosExtraService
     /** Minutos sin cambios para dar por buena una asignación (da tiempo a «Deshacer»). */
     private const MARGEN = 30;
 
-    public function __construct(private RepartoExtraService $reparto, private TurnoExtraService $te, private Avisos $avisos, private AppState $state) {}
+    public function __construct(private RepartoExtraService $reparto, private TurnoExtraService $te, private TurnoMunicipalService $municipal, private Avisos $avisos, private AppState $state) {}
 
     /** @return array{recordatorios: int, noAsignados: int, finDePlazo: int} avisos enviados de cada tipo */
     public function enviar(): array
@@ -103,6 +103,9 @@ class AvisosTurnosExtraService
                 $lineas[$pid][] = CuadranteMensual::labelTurno($g['turno']).' del '.Fechas::corta($g['fecha']).': '.(count($asignados) === 1 ? 'lo tiene ' : 'lo tienen ').$quien.($motivo ? " ({$motivo})" : '').'.';
             }
         }
+        foreach ($this->noAsignadosMunicipales($desde, $hasta) as $pid => $suyas) {
+            $lineas[$pid] = array_merge($lineas[$pid] ?? [], $suyas);
+        }
         $activos = Policia::query()->whereIn('id', array_keys($lineas))->where('activo', true)
             ->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))->pluck('id');
         foreach ($activos as $pid) {
@@ -111,6 +114,33 @@ class AvisosTurnosExtraService
         }
 
         return $activos->count();
+    }
+
+    /**
+     * Lo mismo de los turnos extra de otros municipios: los que siguen apuntados a uno que ya se ha cubierto.
+     *
+     * @return array<int, list<string>> agente => una línea por turno
+     */
+    private function noAsignadosMunicipales(string $desde, string $hasta): array
+    {
+        $lineas = [];
+        foreach (DB::table(TurnoMunicipalService::T)->where('fecha_inicio', '>=', Fechas::hoy())->orderBy('fecha_inicio')->get() as $t) {
+            $inscripciones = $this->municipal->inscripciones((int) $t->id);
+            $asignados = $inscripciones->where('estado', 'asignado');
+            $cuando = $t->cubierto_en ?? $asignados->max('asignado_en');
+            if (! TurnoMunicipalService::cubierto($t, $inscripciones) || ! $cuando || $cuando < $desde || $cuando > $hasta) {
+                continue;
+            }
+            $quien = Policia::query()->whereIn('id', $asignados->pluck('policia_id'))->pluck('numero_interno')->map(fn ($n) => "Nº {$n}")->implode(', ');
+            foreach ($inscripciones->where('estado', 'inscrito') as $i) {
+                if (self::unaVez("no-asignado-mun:{$i->policia_id}:{$t->id}")) {
+                    $lineas[(int) $i->policia_id][] = "{$t->municipio} del ".Fechas::corta($t->fecha_inicio)
+                        .($quien !== '' ? ': '.($asignados->count() === 1 ? 'lo tiene ' : 'lo tienen ').$quien : '').'.';
+                }
+            }
+        }
+
+        return $lineas;
     }
 
     /**

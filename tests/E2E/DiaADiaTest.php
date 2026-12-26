@@ -557,8 +557,8 @@ class DiaADiaTest extends E2ETestCase
         $this->rechazado(self::AGENTE_G2, "/hojas-horas-extra/local/{$v->id}", ['accion' => 'enviar', 'd' => ['motivoTareas' => 'x']]);
         $this->puedeVer(self::AGENTE_DE_JEFE_EQUIPO, '/hojas-horas-extra')->assertSee(Fechas::corta($f));
 
-        // Antes de que acabe el turno no se puede rellenar; después sí: borrador, envío, revisión y procesado.
-        $this->assertStringContainsString('cuando acabe el turno', $this->rechazado(self::AGENTE_DE_JEFE_EQUIPO, "/hojas-horas-extra/local/{$v->id}", ['accion' => 'enviar', 'd' => ['motivoTareas' => 'x']]));
+        // Antes del día del turno no se puede rellenar; después sí: borrador, envío, revisión y procesado.
+        $this->assertStringContainsString('desde el día del turno', $this->rechazado(self::AGENTE_DE_JEFE_EQUIPO, "/hojas-horas-extra/local/{$v->id}", ['accion' => 'enviar', 'd' => ['motivoTareas' => 'x']]));
         $this->darPorHecho('local', $v->id);
         $this->hoja(self::AGENTE_DE_JEFE_EQUIPO, 'local', $v->id, 'guardar', ['motivoTareas' => 'Vigilancia del mercado']);
         $h = $this->ultimo('app_hojas_horas_extra');

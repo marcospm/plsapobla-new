@@ -8,7 +8,7 @@
     $hora = fn ($f) => (new DateTimeImmutable((string) $f))->setTimezone($F::tz())->format('d/m/Y H:i');
 @endphp
 <div class="container">
-    <x-cabecera titulo="Notificaciones enviadas" ayuda="Los avisos de la campana que la app ha mandado a los agentes en los últimos {{ \App\Http\Controllers\NotificacionEnviadaController::DIAS }} días. Si borras uno, ya no le sale al agente (ni en la campana ni en Notificaciones). Lo que ya se envió por Telegram no se puede retirar." :volver="route('dashboard')" />
+    <x-cabecera titulo="Notificaciones enviadas" ayuda="Los avisos de la campana que la app ha mandado a los agentes en los últimos {{ \App\Http\Controllers\NotificacionEnviadaController::DIAS }} días. Si borras uno, ya no le sale al agente (ni en la campana ni en Notificaciones)." :volver="route('dashboard')" />
 
     <form method="GET" action="{{ route('notificaciones-enviadas.index') }}" class="card mb-4"><div class="card-body d-flex gap-2" style="flex-wrap:wrap;align-items:flex-end">
         <div class="form-group" style="margin:0;min-width:220px">

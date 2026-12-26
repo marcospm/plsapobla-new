@@ -11,7 +11,7 @@
 
 @section('content')
 <div class="container">
-    <x-cabecera titulo="Ajustar días a mano" ayuda="Día, Tarde, Día y tarde o Libre sustituyen el día sin cupos, descansos ni antelación: solo cambian el cuadrante y quedan en auditoría. AP, vacaciones, compensación, baja y permiso se registran como si los pidieras en nombre del agente desde su apartado.">
+    <x-cabecera titulo="Ajustar días a mano" ayuda="Día, Tarde, Día y tarde o Libre sustituyen el día sin cupos, descansos ni antelación: solo cambian el cuadrante y quedan en auditoría. AP, vacaciones, compensación, baja y permiso se registran como si los pidieras en nombre del agente desde su apartado." :volver="route('cuadrante', ['mes' => substr($fecha, 0, 7)])">
         <x-slot:mas>AP, vacaciones, compensación, baja y permiso siguen las mismas reglas que en su apartado (antelación, días que le quedan, dotación mínima, otras ausencias…): si no se cumple alguna, no se pone y te dice por qué. Si se cumplen, quedan aprobadas, salen en su lista, gastan días y se avisa al agente; para quitarlas, cancélalas desde la lista. El AP y la baja piden motivo (mínimo 5 caracteres); el permiso, su tipo (el documento no hace falta). Si pones otra cosa en un día que tenía un AP, vacaciones, compensación o baja aprobada, esa solicitud deja de cubrir ese día. Si el día ya tenía un ajuste, «Quitar ajuste» lo devuelve a como estaba antes del primero; si entonces tenía una ausencia que ya se ha anulado, vuelve su turno de trabajo. Si el día tiene varios turnos, elige de cuál es el AP o la compensación; en las vacaciones puedes elegir también de qué año son los días; en el AP lo pone la app: primero los que le quedan del año anterior. Al poner Día o Tarde puedes cambiar el horario de la jornada (por ejemplo, una tarde de 14:00 a 18:00): la jornada y los descansos se comprueban con esas horas, así que deja más margen para turnos extra. Para varios días o varios agentes a la vez, usa «Ajustar varios días o agentes» al final.</x-slot:mas>
     </x-cabecera>
     <form method="GET" class="card mb-4"><div class="card-body d-flex gap-2 flex-wrap items-end">
@@ -189,10 +189,7 @@
         </div>
     </details>
 
-    <p class="mt-4">
-        <a href="{{ route('cuadrante', ['mes' => substr($fecha, 0, 7)]) }}" class="btn btn-secondary">Volver al cuadrante</a>
-        @if (auth()->user()->isAdmin())<a href="{{ route('cuadrantes.admin') }}" class="btn btn-secondary">Gestión de cuadrantes</a>@endif
-    </p>
+    @if (auth()->user()->isAdmin())<p class="mt-4"><a href="{{ route('cuadrantes.admin') }}" class="btn btn-secondary">Gestión de cuadrantes</a></p>@endif
 </div>
 @endsection
 

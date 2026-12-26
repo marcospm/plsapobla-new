@@ -47,7 +47,7 @@
     <p>Explica la sugerencia con claridad: qué pasa, dónde y, si la tienes, qué solución propones.</p>
     <p>Tiene que tener entre <strong>10 y 2.000 caracteres</strong>.</p>
     <p>Toca <strong>Enviar</strong>. Saldrá el mensaje <strong>«Sugerencia enviada. Gracias.»</strong>.</p>
-    <p>Quien recibe el buzón tiene un aviso en la campana de la app (y, si lo tiene configurado, por Telegram y por correo).</p>
+    <p>Quien recibe el buzón tiene un aviso en la app.</p>
 </x-guia-paso>
 
 <h2 class="guia-part">Segunda parte: seguirla</h2>

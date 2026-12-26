@@ -176,7 +176,7 @@ class AusenciaDesdeCuadrante
                     if ((int) $s->solicitante_id !== (int) $actor->id) {
                         $this->avisos->campana($pid, 'warning', self::textoQuitada($modo, $f).' '.self::MOTIVO_CAMBIO, '/'.$tipo['ruta']."/{$s->id}", $modo === 'compensacion' ? null : $tipo['ruta']);
                     }
-                    $this->servicio($modo)->telegramCancelada($actor, (int) $s->id, $tipo['ruta']);
+                    $this->servicio($modo)->avisarCancelada($actor, (int) $s->id, $tipo['ruta']);
                 }
             }
         }

@@ -126,7 +126,7 @@ class NotificacionesMovilTest extends E2ETestCase
         $mandos = 'Lo tuyo y lo que piden los agentes';
         $agente = $this->puedeVer(self::OTRO, '/notificaciones')->assertSeeInOrder(['Avisos en el móvil', 'Qué avisos quiero recibir', 'Avisos recibidos'])
             ->assertSee('name="app[ap]"', false)->assertDontSee($mandos);
-        foreach (['informes-fds', 'sugerencias', 'configuraciones', 'policias'] as $clave) {
+        foreach (['sugerencias', 'configuraciones', 'policias'] as $clave) {
             $agente->assertDontSee("name=\"app[{$clave}]\"", false);
         }
         // El administrador recibe el buzón si no se ha elegido a nadie.
@@ -134,10 +134,8 @@ class NotificacionesMovilTest extends E2ETestCase
 
         // Lo que no ve no se guarda como desmarcado: si un día le toca, le llega.
         $this->marcar(self::OTRO, ['ap']);
-        $this->guardarReglas(['informeFinDeSemana' => ['destinatariosTelegramIds' => [self::OTRO]], 'sugerencias' => ['destinatariosIds' => [self::OTRO]]]);
-        foreach (['informes-fds', 'sugerencias'] as $clave) {
-            $this->puedeVer(self::OTRO, '/notificaciones')->assertSeeInOrder(["name=\"app[{$clave}]\"", 'checked', "name=\"movil[{$clave}]\"", 'checked'], false);
-        }
+        $this->guardarReglas(['sugerencias' => ['destinatariosIds' => [self::OTRO]]]);
+        $this->puedeVer(self::OTRO, '/notificaciones')->assertSeeInOrder(['name="app[sugerencias]"', 'checked', 'name="movil[sugerencias]"', 'checked'], false);
     }
 
     public function test_02_llega_solo_lo_marcado_cifrado_y_con_el_enlace_al_aviso(): void

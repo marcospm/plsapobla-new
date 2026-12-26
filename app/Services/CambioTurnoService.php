@@ -13,7 +13,6 @@ use App\Support\DestinatariosAvisos;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
 use App\Support\Jornada;
-use App\Support\PlantillasTelegram;
 use App\Support\Reglas;
 use App\Support\Responsable;
 use Illuminate\Support\Collection;
@@ -38,20 +37,7 @@ class CambioTurnoService
         'cancelada' => ['Cancelado', 'badge-secondary'],
     ];
 
-    public function __construct(private Reglas $reglas, private Ausencias $ausencias, private Avisos $avisos, private PlantillasTelegram $textos) {}
-
-    /**
-     * Día y turno que cede y recibe cada uno, para las plantillas de Telegram.
-     *
-     * @return array{cedes: string, recibes: string}
-     */
-    private function cedesRecibes(object $s, string $papel): array
-    {
-        $sol = $this->diaLabel($s->fecha_solicitante, $s->turno_solicitante);
-        $dest = $this->diaLabel($s->fecha_destinatario, $s->turno_destinatario);
-
-        return $papel === 'solicitante' ? ['cedes' => $sol, 'recibes' => $dest] : ['cedes' => $dest, 'recibes' => $sol];
-    }
+    public function __construct(private Reglas $reglas, private Ausencias $ausencias, private Avisos $avisos) {}
 
     public function find(int $id): ?object
     {
@@ -587,14 +573,10 @@ class CambioTurnoService
 
             return $id;
         });
-        $s = $this->find($id);
 
         $this->avisos->campana((int) $dest->id, 'info', 'Nº '.self::num($sol).' te solicita un cambio de turno ('.Fechas::corta($fSol).' ↔ '.Fechas::corta($fDest).').', "/cambios/{$id}", 'cambios');
-        $this->avisos->telegram($sol, $this->textos->render('cambio.solicitado.solicitante', ['companero' => self::num($dest)] + $this->cedesRecibes($s, 'solicitante')), 'cambios');
-        $this->avisos->telegram($dest, $this->textos->render('cambio.solicitado.companero', ['solicitante' => self::num($sol), 'motivo' => $s->motivo]
-            + $this->cedesRecibes($s, 'destinatario')), 'cambios', TelegramBotService::tecladoInicial('D', $id, (int) $dest->id));
 
-        return $s;
+        return $this->find($id);
     }
 
     /** Hacer cambios de turno a mano entre dos agentes (quedan aprobados al confirmarlos): el admin y los responsables del cuadrante. */
@@ -668,7 +650,6 @@ class CambioTurnoService
         $quien = self::num($gestor);
         $this->avisos->campana((int) $sol->id, 'info', "Nº {$quien} ha hecho un cambio de turno entre tú y Nº ".self::num($dest).' ('.Fechas::corta($fSol).' ↔ '.Fechas::corta($fDest).'). Ya está aplicado en el cuadrante.', "/cambios/{$id}", 'cambios');
         $this->avisos->campana((int) $dest->id, 'info', "Nº {$quien} ha hecho un cambio de turno entre tú y Nº ".self::num($sol).' ('.Fechas::corta($fDest).' ↔ '.Fechas::corta($fSol).'). Ya está aplicado en el cuadrante.', "/cambios/{$id}", 'cambios');
-        $this->avisarAplicado($s, $sol, $dest, 'aprobado');
 
         return $s;
     }
@@ -851,28 +832,15 @@ class CambioTurnoService
         }
         $this->avisos->campana((int) $s->solicitante_id, 'info', 'Nº '.self::num($dest).' ha aceptado tu cambio de turno. '
             .($this->puedeAprobar($s, $sol) ? 'Como responsable del cuadrante, ya puedes aprobarlo.' : 'Pendiente de aprobación.'), "/cambios/{$id}", 'cambios');
-        $this->avisos->telegram($sol, $this->textos->render('cambio.aceptado.solicitante', ['companero' => self::num($dest)] + $this->cedesRecibes($s, 'solicitante')), 'cambios');
-        $texto = $this->textos->render('cambio.pendiente.responsable', [
-            'solicitante' => self::num($sol), 'cede_solicitante' => $this->diaLabel($s->fecha_solicitante, $s->turno_solicitante),
-            'companero' => self::num($dest), 'cede_companero' => $this->diaLabel($s->fecha_destinatario, $s->turno_destinatario), 'motivo' => $s->motivo,
-        ]);
         // Quién recibe el aviso lo elige el administrador en la pantalla de Cambios de turno (por defecto, todos).
         foreach (DestinatariosAvisos::filtrar('cambios', 'app', $aprobadores) as $p) {
             $this->avisos->campana((int) $p->id, 'info', 'Cambio de turno pendiente de tu aprobación: Nº '.self::num($sol).' ↔ Nº '.self::num($dest)
                 .' ('.Fechas::corta($s->fecha_solicitante).' ↔ '.Fechas::corta($s->fecha_destinatario).').', "/cambios/{$id}", 'cambios');
         }
-        foreach (DestinatariosAvisos::filtrar('cambios', 'telegram', $aprobadores) as $p) {
-            $this->avisos->telegram($p, $texto, 'cambios', TelegramBotService::tecladoInicial('S', $id, (int) $p->id));
-        }
         // A los supervisores, solo para que lo sepan: sin botones. Al abrirlo ven en qué estado está.
-        $informativo = $this->textos->render('cambio.pendiente.supervisor', [
-            'solicitante' => self::num($sol), 'cede_solicitante' => $this->diaLabel($s->fecha_solicitante, $s->turno_solicitante),
-            'companero' => self::num($dest), 'cede_companero' => $this->diaLabel($s->fecha_destinatario, $s->turno_destinatario), 'motivo' => $s->motivo,
-        ]);
         foreach ($this->supervisoresInformados($s) as $p) {
             $this->avisos->campana((int) $p->id, 'info', 'Cambio de turno pendiente de aprobación: Nº '.self::num($sol).' ↔ Nº '.self::num($dest)
                 .' ('.Fechas::corta($s->fecha_solicitante).' ↔ '.Fechas::corta($s->fecha_destinatario).').', "/cambios/{$id}", 'cambios');
-            $this->avisos->telegram($p, $informativo, 'cambios');
         }
 
         return $s;
@@ -898,7 +866,6 @@ class CambioTurnoService
 
         $s = $this->find($id);
         $this->avisos->campana((int) $sol->id, 'success', 'Nº '.self::num($dest).' ha aceptado tu cambio de turno y ya está aplicado en el cuadrante.', "/cambios/{$id}", 'cambios');
-        $this->avisarAplicado($s, $sol, $dest, 'aceptado');
 
         return $s;
     }
@@ -930,15 +897,6 @@ class CambioTurnoService
             throw new ErrorNegocio('El cuadrante ha cambiado desde que se pidió el cambio: los turnos ya no coinciden. Hay que pedirlo de nuevo.');
         }
         Jornada::assertTrasCambio($sol, $dest, $fSol, $s->turno_solicitante, $fDest, $s->turno_destinatario);
-    }
-
-    /** Telegram a los dos agentes: el intercambio ya está en el cuadrante. */
-    /** $como: «aceptado» (sin responsable) o «aprobado». */
-    private function avisarAplicado(object $s, Policia $sol, Policia $dest, string $como): void
-    {
-        foreach ([[$sol, 'solicitante', $dest], [$dest, 'destinatario', $sol]] as [$p, $papel, $otro]) {
-            $this->avisos->telegram($p, $this->textos->render('cambio.aplicado', ['como' => $como, 'otro' => self::num($otro)] + $this->cedesRecibes($s, $papel)), 'cambios');
-        }
     }
 
     /** Aprobación (administrador o responsable del cuadrante): valida todo otra vez y aplica. */
@@ -988,7 +946,6 @@ class CambioTurnoService
         $s = $this->find($id);
         $this->avisos->campana((int) $sol->id, 'success', 'Tu cambio de turno con Nº '.self::num($dest).' ha sido aprobado y aplicado.', "/cambios/{$id}", 'cambios');
         $this->avisos->campana((int) $dest->id, 'success', 'El cambio de turno con Nº '.self::num($sol).' ha sido aprobado y aplicado.', "/cambios/{$id}", 'cambios');
-        $this->avisarAplicado($s, $sol, $dest, 'aprobado');
 
         return $s;
     }
@@ -1013,8 +970,6 @@ class CambioTurnoService
         $s = $this->find($id);
         foreach (array_diff([(int) $s->solicitante_id, (int) $s->destinatario_id], [(int) $u->id]) as $tid) {
             $this->avisos->campana($tid, 'warning', "El cambio de turno #{$id} ha sido rechazado.", "/cambios/{$id}", 'cambios');
-            $this->avisos->telegram(Policia::find($tid), $this->textos->render('cambio.rechazado', [
-                'quien' => self::num($u), 'intercambio' => mb_substr($this->detalle($s)[0], 2), 'motivo' => trim($motivo)]), 'cambios');
         }
 
         return $s;
@@ -1064,12 +1019,6 @@ class CambioTurnoService
         $oficial = $s->aprobacion_supervisor_solicitante_por_id ? (int) $s->aprobacion_supervisor_solicitante_por_id : null;
         if ($oficial && ! in_array($oficial, [(int) $u->id, (int) $sol->id, (int) $dest->id], true)) {
             $this->avisos->campana($oficial, 'warning', $aviso, "/cambios/{$id}", 'cambios');
-        }
-        if ((int) $dest->id !== (int) $u->id) {
-            $this->avisos->telegram($dest, $this->textos->render($aplicado ? 'cambio.deshecho' : 'cambio.cancelado', ['quien' => $quien] + $this->cedesRecibes($s, 'destinatario')), 'cambios');
-        }
-        if ($aplicado && (int) $sol->id !== (int) $u->id) {
-            $this->avisos->telegram($sol, $this->textos->render('cambio.deshecho', ['quien' => $quien] + $this->cedesRecibes($s, 'solicitante')), 'cambios');
         }
 
         return $s;
@@ -1320,23 +1269,5 @@ class CambioTurnoService
         }
 
         return ! DB::table('app_policia_tutor')->where('policia_id', $p->id)->where('fecha_inicio', '<=', $fecha)->where('fecha_fin', '>=', $fecha)->exists();
-    }
-
-    private function diaLabel(string $f, ?string $t): string
-    {
-        return Fechas::conDia($f).' · '.($t === 'libre' ? 'Libre' : CuadranteMensual::labelTurno($t));
-    }
-
-    /** Líneas de detalle para Telegram. */
-    private function detalle(object $s, ?string $papel = null): array
-    {
-        $sol = $this->diaLabel($s->fecha_solicitante, $s->turno_solicitante);
-        $dest = $this->diaLabel($s->fecha_destinatario, $s->turno_destinatario);
-
-        return match ($papel) {
-            'solicitante' => ["📤 Cedes: {$sol}", "📥 Recibes: {$dest}"],
-            'destinatario' => ["📤 Cedes: {$dest}", "📥 Recibes: {$sol}"],
-            default => ["🔁 {$sol} ↔ {$dest}"],
-        };
     }
 }

@@ -21,7 +21,7 @@
             <h1>Turnos extra</h1>
             <p class="text-muted">@if ($pestanas)En «Mis turnos extra», lo tuyo como agente: apuntarte, ordenar y tus turnos. En «Gestión», publicar, repartir y las hojas.@elseif ($esGestor)Publica lo que falta por cubrir, reparte cuando termina el plazo y procesa las hojas.@else Apúntate a los turnos abiertos, ordénalos por preferencia y, al terminar el plazo, se reparten.@endif</p>
         </div>
-        <a href="{{ route('dashboard') }}" class="btn btn-volver">← Volver</a>
+        <a href="{{ route('dashboard') }}" class="btn btn-volver" data-volver>← Volver</a>
     </div>
 
     @if ($pestanas)

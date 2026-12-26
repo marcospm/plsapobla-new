@@ -3,10 +3,7 @@
 namespace Tests\E2E;
 
 use App\Services\CambioTurnoService;
-use App\Support\PlantillasTelegram;
-use Illuminate\Http\Client\Request as PeticionHttp;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
 
 /**
  * El supervisor solo lee: ve los cambios de turno de cualquier grupo y su estado, recibe un aviso informativo sin botones
@@ -14,8 +11,6 @@ use Illuminate\Support\Facades\Http;
  */
 class SupervisorSoloLecturaTest extends E2ETestCase
 {
-    private const CLAVE = 'clave-de-prueba-del-webhook-123';
-
     private const ADMIN = 1;
 
     /** Supervisor del grupo 1; los dos agentes del cambio dependen de otro o de nadie. */
@@ -35,19 +30,9 @@ class SupervisorSoloLecturaTest extends E2ETestCase
         $this->guardarReglas([
             'cuadrante' => ['ajustadoresIds' => [self::SUPERVISOR_GESTOR], 'minPoliciasTurno' => 4],
             'cambiosTurno' => ['requiereAprobacionResponsable' => true],
-            'telegram' => ['enabled' => true, 'redirectAll' => false, 'botToken' => '123456:'.str_repeat('A', 35), 'webhookSecret' => self::CLAVE],
         ]);
-        foreach ([self::ADMIN, self::SUPERVISOR, self::SUPERVISOR_GESTOR] as $id) {
-            DB::table('policias')->where('id', $id)->update(['telegram_chat_id' => (string) (9000 + $id)]);
-        }
         $this->ok(self::ADMIN, '/cuadrantes/generar', ['grupo' => 1, 'desde' => $this->dia(-5), 'hasta' => $this->dia(150), 'fase' => 0]);
         $this->ok(self::ADMIN, '/cuadrantes/generar', ['grupo' => 2, 'desde' => $this->dia(-5), 'hasta' => $this->dia(150), 'fase' => 3]);
-    }
-
-    protected function setUp(): void
-    {
-        parent::setUp();
-        config(['services.telegram.bot_token' => null, 'services.telegram.webhook_secret' => null]);
     }
 
     /** Pide un cambio entre los dos agentes y el compañero lo acepta: queda pendiente de aprobación. */
@@ -87,27 +72,15 @@ class SupervisorSoloLecturaTest extends E2ETestCase
         return DB::table('app_notificaciones')->where('user_id', $quien)->where('hash', "/cambios/{$id}")->pluck('message')->all();
     }
 
-    /** @return list<array<string, mixed>> mensajes de Telegram enviados a ese agente */
-    private function telegram(int $quien): array
-    {
-        return collect(Http::recorded())->map(fn ($r) => $r[0])
-            ->filter(fn (PeticionHttp $r) => str_contains($r->url(), 'sendMessage') && (string) $r->data()['chat_id'] === (string) (9000 + $quien))
-            ->map(fn (PeticionHttp $r) => $r->data())->values()->all();
-    }
-
     public function test_01_recibe_un_aviso_informativo_y_lo_lee_sin_poder_hacer_nada(): void
     {
         $id = $this->cambioPendiente(20);
 
-        // Un solo aviso, informativo; en Telegram, sin botones. A quien aprueba le llega el suyo, con botones.
+        // Un solo aviso, informativo. A quien aprueba le llega el suyo.
         $avisos = $this->campana(self::SUPERVISOR, $id);
         $this->assertCount(1, $avisos);
         $this->assertStringContainsString('Cambio de turno pendiente de aprobación', $avisos[0]);
-        $mensajes = $this->telegram(self::SUPERVISOR);
-        $this->assertCount(1, $mensajes);
-        $this->assertArrayNotHasKey('reply_markup', $mensajes[0]);
-        $this->assertStringContainsString('Falta que lo apruebe el administrador', $mensajes[0]['text']);
-        $this->assertArrayHasKey('reply_markup', $this->telegram(self::ADMIN)[0]);
+        $this->assertStringContainsString('pendiente de tu aprobación', $this->campana(self::ADMIN, $id)[0]);
 
         // En Inicio le sale en el mismo recuadro que a quien aprueba, con el mismo resumen y el número en el botón, pero solo para leer.
         $s = DB::table('app_solicitudes_cambio')->find($id);
@@ -133,19 +106,11 @@ class SupervisorSoloLecturaTest extends E2ETestCase
             ->assertDontSee('Aprobar y aplicar')->assertDontSee('Acción requerida')
             ->assertDontSee("/cambios/{$id}/aprobar", false)->assertDontSee("/cambios/{$id}/rechazar", false)->assertDontSee("/cambios/{$id}/cancelar", false);
 
-        // Ni por la web, ni por la bandeja, ni con un botón de Telegram antiguo.
+        // Ni por su ficha ni por la bandeja.
         foreach (['aprobar', 'rechazar', 'cancelar'] as $accion) {
             $this->rechazado(self::SUPERVISOR, "/cambios/{$id}/{$accion}", ['motivo' => 'No me toca']);
         }
         $this->rechazado(self::SUPERVISOR, "/pendientes/cambios/{$id}/aprobar");
-        foreach (['cy', 'cr'] as $boton) {
-            foreach (['R', 'S', 'A'] as $papel) {
-                $this->postJson('/telegram/webhook', ['update_id' => 1, 'callback_query' => [
-                    'id' => 'cq1', 'from' => ['id' => 9000 + self::SUPERVISOR], 'data' => "{$boton}|{$papel}|{$id}|".self::SUPERVISOR,
-                    'message' => ['message_id' => 77, 'chat' => ['id' => 9000 + self::SUPERVISOR], 'text' => 'Cambio'],
-                ]], ['X-Telegram-Bot-Api-Secret-Token' => self::CLAVE])->assertOk();
-            }
-        }
         $this->assertSame('pendiente_aprobaciones', $this->estadoCambio($id));
 
         // Un agente ajeno no lo ve; quien gestiona lo aprueba y el supervisor ve el nuevo estado.
@@ -163,7 +128,6 @@ class SupervisorSoloLecturaTest extends E2ETestCase
         $avisos = $this->campana(self::SUPERVISOR_GESTOR, $id);
         $this->assertCount(1, $avisos);
         $this->assertStringNotContainsString('Cambio de turno pendiente de aprobación:', $avisos[0]);
-        $this->assertCount(1, $this->telegram(self::SUPERVISOR_GESTOR));
         $this->ok(self::SUPERVISOR_GESTOR, "/cambios/{$id}/aprobar");
         $this->assertSame('aprobada', $this->estadoCambio($id));
     }
@@ -212,24 +176,5 @@ class SupervisorSoloLecturaTest extends E2ETestCase
         [$f, $t] = $this->diaTrabajo(7, $this->dia(12));
         $this->ok(7, '/ap', ['fecha' => $f, 'turno' => $t, 'motivo' => 'Asunto propio']);
         $this->assertSame('pendiente_aprobacion', $this->ultimo('app_solicitudes_ap')->estado);
-    }
-
-    public function test_05_la_migracion_enciende_el_telegram_informativo_solo_si_ya_lo_estaba_el_de_aprobar(): void
-    {
-        $migracion = require database_path('migrations/2026_12_23_084358_encender_aviso_telegram_cambios_a_supervisores.php');
-        $activados = fn (): array => json_decode((string) DB::table('cuadrante_app_state')->where('id', 1)->value('payload'), true)['meta']['rules']['telegram']['activados'];
-        $this->assertArrayHasKey('cambio.pendiente.supervisor', PlantillasTelegram::CATALOGO);
-
-        $this->mensajesTelegram(['cambio.pendiente.responsable']);
-        $migracion->up();
-        $migracion->up();
-        $this->assertSame(['cambio.pendiente.responsable', 'cambio.pendiente.supervisor'], $activados());
-        $migracion->down();
-        $this->assertSame(['cambio.pendiente.responsable'], $activados());
-
-        $this->mensajesTelegram(['cambio.solicitado.companero']);
-        $migracion->up();
-        $this->assertSame(['cambio.solicitado.companero'], $activados());
-        $this->mensajesTelegram();
     }
 }

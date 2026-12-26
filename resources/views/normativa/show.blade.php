@@ -10,7 +10,7 @@
             <h1>{{ $meta['corto'] }}</h1>
             <p class="texto-peq" style="margin:0">{{ $meta['boletin'] }}@if ($meta['url'] !== '') · <a href="{{ $meta['url'] }}" target="_blank" rel="noopener">Ver en el BOIB</a>@endif @if ($conEstatal) · con la normativa estatal y autonómica @endif</p>
         </div>
-        <div class="d-flex gap-2"><a href="{{ route('normativa.index') }}" class="btn btn-volver">← Normativa</a></div>
+        <div class="d-flex gap-2"><a href="{{ route('normativa.index') }}" class="btn btn-volver" data-volver>← Volver</a></div>
     </div>
 
     <div class="card mb-3 normativa-buscador">

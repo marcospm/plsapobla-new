@@ -6,9 +6,7 @@ use App\Models\Policia;
 use App\Services\RepartoExtraService;
 use App\Services\TurnoExtraService;
 use App\Support\Prioridad;
-use Illuminate\Http\Client\Request as PeticionHttp;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
 
 /**
  * Turnos extra publicados con antelación: el responsable publica varios a la vez con el mismo plazo (un solo aviso),
@@ -27,22 +25,13 @@ class RepartoTurnosExtraTest extends E2ETestCase
     {
         $this->ok(1, '/cuadrantes/generar', ['grupo' => 1, 'desde' => $this->dia(-5), 'hasta' => $this->dia(120), 'fase' => 0]);
         $this->ok(1, '/cuadrantes/generar', ['grupo' => 2, 'desde' => $this->dia(-5), 'hasta' => $this->dia(120), 'fase' => 3]);
-        DB::table('policias')->where('id', 3)->update(['telegram_chat_id' => '3003']);
         // Con 4 policías por turno como mínimo, a todos los turnos les falta alguien: hay turnos por cubrir.
-        $this->guardarReglas(['cuadrante' => ['minPoliciasTurno' => 4],
-            'telegram' => ['enabled' => true, 'redirectAll' => false, 'botToken' => '123456:'.str_repeat('A', 35), 'chatGrupo' => '-100999']]);
+        $this->guardarReglas(['cuadrante' => ['minPoliciasTurno' => 4]]);
     }
 
     private function te(): TurnoExtraService
     {
         return app(TurnoExtraService::class);
-    }
-
-    /** @return list<string> textos enviados por Telegram */
-    private function textosTelegram(): array
-    {
-        return collect(Http::recorded())->map(fn ($r) => $r[0])->filter(fn (PeticionHttp $r) => str_ends_with($r->url(), '/sendMessage'))
-            ->map(fn (PeticionHttp $r) => (string) ($r->data()['text'] ?? ''))->values()->all();
     }
 
     public function test_01_se_publican_varios_a_la_vez_con_el_mismo_plazo_y_un_solo_aviso(): void
@@ -73,14 +62,11 @@ class RepartoTurnosExtraTest extends E2ETestCase
         }
         $this->assertSame(1, DB::table('app_vacantes')->distinct()->count('inscripcion_hasta'), 'Todos llevan el mismo plazo');
 
-        // Un único aviso por agente (no uno por turno), en la app y por Telegram.
+        // Un único aviso por agente (no uno por turno).
         $nuevos = DB::table('app_notificaciones')->whereNotIn('id', $idsAntes)->get();
         $this->assertSame(1, $nuevos->where('user_id', 3)->count(), 'Al agente le llega un solo aviso');
         $this->assertStringContainsString('Se han publicado '.$porCubrir->count().' turnos extra', $nuevos->firstWhere('user_id', 3)->message);
         $this->assertFalse($nuevos->contains(fn ($n) => str_contains($n->message, 'Nuevo turno extra')), 'No sale el aviso de cada turno');
-        $tg = collect($this->textosTelegram());
-        $this->assertTrue($tg->contains(fn ($t) => str_contains($t, 'Se han publicado')), 'También por Telegram');
-        $this->assertFalse($tg->contains(fn ($t) => str_contains($t, 'Nuevo turno extra')));
     }
 
     public function test_01b_el_agente_ve_en_su_inicio_los_turnos_extra_abiertos_para_el(): void

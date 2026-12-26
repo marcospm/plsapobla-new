@@ -18,7 +18,7 @@
         <div class="d-flex gap-2" style="flex-wrap:wrap">
             <a href="{{ route('vacaciones.planificacion', ['anio' => $anio - 1]) }}" class="btn btn-secondary">← {{ $anio - 1 }}</a>
             <a href="{{ route('vacaciones.planificacion', ['anio' => $anio + 1]) }}" class="btn btn-secondary">{{ $anio + 1 }} →</a>
-            <a href="{{ route('vacaciones.index') }}" class="btn btn-volver">← Volver</a>
+            <a href="{{ route('vacaciones.index') }}" class="btn btn-volver" data-volver>← Volver</a>
         </div>
     </div>
 
@@ -40,7 +40,7 @@
             <input type="hidden" name="avisar_enviado" value="1">
             <label class="opcion-caja periodos-avisar">
                 <input type="checkbox" name="avisar" value="1" @checked(old('avisar_enviado') ? old('avisar') : true)>
-                <span><strong>Avisar al agente de que están aprobadas</strong><br><small class="text-muted">Le llega un solo aviso (campana y Telegram) con todos los tramos. Desmárcalo si prefieres decírselo en persona.</small></span>
+                <span><strong>Avisar al agente de que están aprobadas</strong><br><small class="text-muted">Le llega un solo aviso con todos los tramos. Desmárcalo si prefieres decírselo en persona.</small></span>
             </label>
             <div class="form-actions"><button class="btn btn-primary" type="submit">Introducir vacaciones</button></div>
         </form>

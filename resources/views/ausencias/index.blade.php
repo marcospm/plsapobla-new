@@ -23,7 +23,7 @@
             @if ($cfg['ruta'] === 'vacaciones' && \App\Services\VacacionesService::puedePlanificar(auth()->user()))
                 <a href="{{ route('vacaciones.planificacion') }}" class="btn btn-gestion" title="Solo administración y responsables del cuadrante">Planificar vacaciones de todos</a>
             @endif
-            <a href="{{ route('dashboard') }}" class="btn btn-volver">← Volver</a>
+            <a href="{{ route('dashboard') }}" class="btn btn-volver" data-volver>← Volver</a>
         </div>
     </div>
 

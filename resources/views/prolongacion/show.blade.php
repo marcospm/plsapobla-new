@@ -53,7 +53,7 @@
 
         <div class="actions d-flex gap-2" style="margin-top:1rem;flex-wrap:wrap;align-items:flex-start">
             @if ($propia)@include('prolongacion._editar-cancelar')@endif
-            <a href="{{ route('prolongacion.index') }}" class="btn btn-volver">← Volver</a>
+            <a href="{{ route('prolongacion.index') }}" class="btn btn-volver" data-volver>← Volver</a>
         </div>
     </div></div>
 </div>

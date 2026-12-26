@@ -102,7 +102,7 @@
 
         <div class="actions d-flex gap-2 flex-wrap items-start mt-4">
             @include('ausencias._editar-cancelar', ['parte' => 'agente'])
-            <a href="{{ route($ruta.'.index') }}" class="btn btn-volver">← Volver</a>
+            <a href="{{ route($ruta.'.index') }}" class="btn btn-volver" data-volver>← Volver</a>
         </div>
     </div></div>
 </div>

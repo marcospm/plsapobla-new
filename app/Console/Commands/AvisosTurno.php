@@ -9,7 +9,7 @@ use Illuminate\Console\Command;
 use Throwable;
 
 #[Signature('avisos:turno')]
-#[Description('Envía por Telegram los avisos automáticos del turno (órdenes e instrucciones antes de empezar, parte diario antes de acabar). Se lanza cada minuto.')]
+#[Description('Envía los avisos automáticos que tocan ahora: órdenes e instrucciones antes del turno, parte diario antes de acabar e informe semanal los domingos a las 19:30.')]
 class AvisosTurno extends Command
 {
     public function handle(AvisosTurnoService $servicio): int

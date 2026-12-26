@@ -6,7 +6,6 @@ use App\Models\Policia;
 use App\Support\Ausencias;
 use App\Support\ComoUsuario;
 use App\Support\CuadranteMensual;
-use App\Support\DestinatariosAvisos;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
 use Illuminate\Support\Facades\DB;
@@ -62,7 +61,6 @@ class BajaService extends AusenciaService
             $user,
             $id,
             "Nueva solicitud de baja de Nº {$num}: ".$this->rango($s).'.',
-            $this->avisos->texto('baja.pendiente', $this->datosTelegram($s)),
             'bajas',
         );
 
@@ -242,14 +240,6 @@ class BajaService extends AusenciaService
                     '/turnos-extra', 'turnos-extra');
             }
         }
-        if (! $propia) {
-            $texto = match ($modo) {
-                'registrada' => $this->avisos->texto('baja.registrada', $this->datosTelegram($s)),
-                'modificada' => $this->avisos->texto('baja.modificada', $this->datosTelegram($s)),
-                default => $this->avisos->texto('baja.aprobada', $this->datosTelegram($s)),
-            };
-            $this->avisos->telegram($sol, $texto, 'bajas');
-        }
 
         return $s;
     }
@@ -374,7 +364,6 @@ class BajaService extends AusenciaService
         $s = $this->find($id);
         $this->avisos->campana((int) $s->solicitante_id, 'warning',
             'Tu solicitud de baja del '.Fechas::corta($s->fecha_inicio).' al '.Fechas::corta($s->fecha_fin).' ha sido rechazada. Motivo: '.trim((string) $s->motivo_rechazo), "/bajas/{$id}", 'bajas');
-        $this->avisos->telegram(Policia::find($s->solicitante_id), $this->avisos->texto('baja.rechazada', $this->datosTelegram($s)), 'bajas');
 
         return $s;
     }
@@ -398,13 +387,11 @@ class BajaService extends AusenciaService
         }
 
         $s = $this->find($id);
-        $sol = Policia::find($s->solicitante_id);
         if ($porSolicitante) {
-            $this->avisos->telegramVarios(DestinatariosAvisos::filtrar('bajas', 'telegram', $this->avisos->aprobadores((int) $s->solicitante_id)), $this->avisos->texto('baja.cancelada_agente', $this->datosTelegram($s)), 'bajas');
+            $this->avisarCancelada($user, $id, 'bajas');
         } else {
             $this->avisos->campana((int) $s->solicitante_id, 'warning',
                 'Tu solicitud de baja del '.Fechas::corta($s->fecha_inicio).' al '.Fechas::corta($s->fecha_fin).' ha sido cancelada: '.$s->motivo_cancelacion, "/bajas/{$id}", 'bajas');
-            $this->avisos->telegram($sol, $this->avisos->texto('baja.cancelada', $this->datosTelegram($s)), 'bajas');
         }
 
         return $s;

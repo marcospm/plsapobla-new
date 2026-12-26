@@ -6,7 +6,6 @@ use App\Models\Policia;
 use App\Support\Ausencias;
 use App\Support\Avisos;
 use App\Support\ComoUsuario;
-use App\Support\CuadranteMensual;
 use App\Support\DestinatariosAvisos;
 use App\Support\ErrorCupo;
 use App\Support\ErrorNegocio;
@@ -268,55 +267,26 @@ abstract class AusenciaService
         });
     }
 
-    /**
-     * Datos de la solicitud para los textos de Telegram: agente, fecha(s), turno y motivos.
-     *
-     * @return array<string, string|null>
-     */
-    protected function datosTelegram(object $s): array
-    {
-        $sol = Policia::find($s->solicitante_id);
-        $fechas = isset($s->fecha_inicio) && $s->fecha_inicio
-            ? Fechas::corta($s->fecha_inicio).' – '.Fechas::corta($s->fecha_fin)
-            : (isset($s->fecha) && $s->fecha ? Fechas::conDia(substr($s->fecha, 0, 10)) : '');
-
-        return [
-            'agente' => (string) ($sol?->numero_interno ?: $sol?->username), 'fecha' => $fechas, 'fechas' => $fechas,
-            'turno' => isset($s->turno) && $s->turno ? CuadranteMensual::labelTurno($s->turno) : '',
-            'motivo' => $s->motivo ?? null, 'motivo_rechazo' => $s->motivo_rechazo ?? null, 'motivo_cancelacion' => $s->motivo_cancelacion ?? null,
-        ];
-    }
-
-    /**
-     * Telegram de «cancelada», el mismo que al cancelarla desde su apartado, para una que se cancela al cambiar el día
-     * desde el cuadrante: al agente o, si es suya, a quien la aprueba. La compensación no avisa por Telegram.
-     */
-    public function telegramCancelada(Policia $actor, int $id, string $clave): void
+    /** Si el agente cancela lo suyo, avisa a quien lo aprueba. De una que le cancelan ya se avisa al agente. */
+    public function avisarCancelada(Policia $actor, int $id, string $clave): void
     {
         $s = $this->find($id);
-        if (! $s || static::KIND === 'compensacion') {
+        if (! $s || (int) $s->solicitante_id !== (int) $actor->id) {
             return;
         }
-        if ((int) $s->solicitante_id === (int) $actor->id) {
-            $this->avisos->telegramVarios(DestinatariosAvisos::filtrar($clave, 'telegram', $this->avisos->aprobadores((int) $s->solicitante_id)),
-                $this->avisos->texto(static::KIND.'.cancelada_agente', $this->datosTelegram($s)), $clave);
-        } else {
-            $this->avisos->telegram(Policia::find($s->solicitante_id), $this->avisos->texto(static::KIND.'.cancelada', $this->datosTelegram($s)), $clave);
+        $que = ['ap' => 'su AP', 'baja' => 'su baja', 'compensacion' => 'su día de compensación', 'vacaciones' => 'sus vacaciones', 'permiso' => 'su permiso'][static::KIND];
+        [$ini, $fin] = isset($s->fecha_inicio) ? [$s->fecha_inicio, $s->fecha_fin] : [$s->fecha, $s->fecha];
+        $cuando = substr((string) $ini, 0, 10) === substr((string) $fin, 0, 10) ? 'del '.Fechas::corta($ini) : 'del '.Fechas::corta($ini).' al '.Fechas::corta($fin);
+        $motivo = rtrim(trim((string) ($s->motivo_cancelacion ?? '')), '.');
+        foreach (DestinatariosAvisos::filtrar($clave, 'app', $this->avisos->aprobadores((int) $actor->id)) as $p) {
+            $this->avisos->campana((int) $p->id, 'warning', "Nº {$actor->etiqueta()} ha cancelado {$que} {$cuando}.".($motivo !== '' ? " Motivo: {$motivo}." : ''), "/{$clave}/{$id}", $clave);
         }
-    }
-
-    protected function lineaMotivo(object $s): ?string
-    {
-        $m = trim((string) ($s->motivo ?? ''));
-
-        return $m !== '' ? "📝 Motivo: {$m}" : null;
     }
 
     /**
      * Avisa a quien tiene que aprobar (administradores y responsables del cuadrante).
-     * Campana siempre. Los botones de Telegram solo si el webhook ya los atiende ($prefijoBoton).
      */
-    protected function avisarPendiente(Policia $sol, int $id, string $campana, string $telegram, string $clave, ?string $prefijoBoton = null): void
+    protected function avisarPendiente(Policia $sol, int $id, string $campana, string $clave): void
     {
         // Quien gestiona el cuadrante y no depende de nadie: queda aprobada al enviarla. Si alguna regla
         // lo impide en ese momento (dotación, cuota…), sigue pendiente y se avisa a los demás mandos.
@@ -331,13 +301,6 @@ abstract class AusenciaService
         $aprobadores = $this->avisos->aprobadores((int) $sol->id);
         foreach (DestinatariosAvisos::filtrar($clave, 'app', $aprobadores) as $p) {
             $this->avisos->campana((int) $p->id, 'info', $campana, "/{$clave}/{$id}", $clave);
-        }
-        foreach (DestinatariosAvisos::filtrar($clave, 'telegram', $aprobadores) as $p) {
-            $teclado = $prefijoBoton ? ['inline_keyboard' => [[
-                ['text' => '✅ Aprobar', 'callback_data' => "{$prefijoBoton}y|{$id}|{$p->id}"],
-                ['text' => '❌ Rechazar', 'callback_data' => "{$prefijoBoton}n|{$id}|{$p->id}"],
-            ]]] : null;
-            $this->avisos->telegram($p, $telegram, $clave, $teclado);
         }
         $this->avisos->responsable($sol, $campana, "/{$clave}/{$id}", $clave);
     }

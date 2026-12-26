@@ -7,6 +7,7 @@ use App\Services\BajaService;
 use App\Services\CalendarioExternoService;
 use App\Services\CuadranteAdminService;
 use App\Services\CuadranteEnCalendarioService;
+use App\Services\PendientesService;
 use App\Services\TurnoExtraService;
 use App\Support\AppState;
 use App\Support\CuadranteMensual;
@@ -63,6 +64,7 @@ class CuadranteController extends Controller
             $google = CalendarioExternoService::activo();
 
             return view('cuadrante.mio', $datos + [
+                'pendientes' => app(PendientesService::class)->resumen($user),
                 'complementoGoogle' => $google,
                 'calendariosGoogle' => $google ? CalendarioExternoService::delAgente((int) $user->id) : [],
                 'enlaceCalendario' => $google ? CuadranteEnCalendarioService::enlaceDe((int) $user->id) : null,

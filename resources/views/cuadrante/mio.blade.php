@@ -32,6 +32,14 @@
         </div>
     </div>
 
+    {{-- Lo que espera su respuesta: al entrar se llega aquí, no a Inicio. --}}
+    @if ($pendientes)
+        <div class="alert alert-warning nota-aviso no-print" role="status" id="mi-pendientes">
+            <div class="nota-aviso-texto"><strong>{{ $pendientes }}</strong></div>
+            <div class="nota-aviso-acciones"><a class="btn btn-sm btn-primary" href="{{ route('pendientes.index') }}">Ver pendientes</a></div>
+        </div>
+    @endif
+
     {{-- Recordatorios de notas que ya tocan: salen hasta que el agente los da por vistos. --}}
     @foreach ($recordatorios as $r)
         @php($fr = \Illuminate\Support\Carbon::parse($r['fecha'])->locale('es'))

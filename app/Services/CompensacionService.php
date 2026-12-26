@@ -89,7 +89,6 @@ class CompensacionService extends AusenciaService
             $user,
             $id,
             "Nº {$num} pide un día de compensación el ".Fechas::corta($s->fecha).' ('.CuadranteMensual::labelTurno($s->turno).').',
-            $this->avisos->texto('compensacion.pendiente', $this->datosTelegram($s)),
             'compensacion',
         );
 
@@ -189,6 +188,7 @@ class CompensacionService extends AusenciaService
         }
         $this->avisos->campana((int) $s->solicitante_id, 'warning',
             'Tu día de compensación del '.Fechas::corta($s->fecha).' ha quedado cancelado.', "/compensacion/{$id}", null);
+        $this->avisarCancelada($user, $id, 'compensacion');
 
         return $s;
     }

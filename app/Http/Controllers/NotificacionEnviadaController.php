@@ -11,7 +11,7 @@ use Illuminate\View\View;
 
 /**
  * Notificaciones enviadas (solo admin; la ruta lleva rol:admin): todos los avisos de la campana que la app ha
- * mandado a los agentes, con quién los ha leído, y borrarlos para que ya no le salgan. Telegram no se puede retirar.
+ * mandado a los agentes, con quién los ha leído, y borrarlos para que ya no le salgan.
  */
 class NotificacionEnviadaController extends Controller
 {

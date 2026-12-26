@@ -24,8 +24,6 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->redirectGuestsTo('/login');
         $middleware->redirectUsersTo('/inicio');
-        // Lo llama Telegram (sin sesión ni token de formulario); se protege con su propia clave.
-        $middleware->preventRequestForgery(except: ['telegram/webhook']);
         // Wasmer sirve la app detrás de un proxy HTTPS.
         $middleware->trustProxies(at: '*');
         $middleware->alias(['rol' => Rol::class, 'pin.config' => PinConfiguracion::class, 'modulo' => ModuloActivo::class]);

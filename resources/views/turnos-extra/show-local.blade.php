@@ -30,7 +30,7 @@
         @if ($semana === null && ! $empezado && ! auth()->user()->esCuentaAdmin())
             <a href="{{ route('turnos-extra.show', [$ref, 'semana' => 1]) }}#mi-semana" class="btn btn-secondary">Ver mi semana en el cuadrante</a>
         @endif
-        <a href="{{ route('turnos-extra.index') }}" class="btn btn-volver">← Volver</a>
+        <a href="{{ route('turnos-extra.index') }}" class="btn btn-volver" data-volver>← Volver</a>
     </div>
     @if ($semana !== null)
         @include('turnos-extra._mi-semana')

@@ -16,7 +16,7 @@
             <h1>{{ $p ? 'Editar apunte' : 'Nuevo apunte' }}</h1>
             <p class="text-muted">{{ $p ? 'Cualquier agente puede corregir este apunte.' : 'Elige el tipo de geometría y pulsa en el mapa para situarlo.' }}</p>
         </div>
-        <a href="{{ route('mapa.index', $p ? ['punto' => $p['id']] : []) }}" class="btn btn-secondary">Volver al mapa</a>
+        <a href="{{ route('mapa.index', $p ? ['punto' => $p['id']] : []) }}" class="btn btn-volver" data-volver>← Volver</a>
     </div>
     <div class="mapa-layout">
         <div>

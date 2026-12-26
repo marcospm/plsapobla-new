@@ -5,6 +5,7 @@
 @props(['nombre', 'titulo' => null])
 @php
     $trazos = [
+        'atras' => '<path d="M19 12H5"/><path d="m12 19-7-7 7-7"/>',
         'campana' => '<path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
         'usuario' => '<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/>',
         'calendario' => '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',

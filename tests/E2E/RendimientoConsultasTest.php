@@ -109,12 +109,13 @@ class RendimientoConsultasTest extends E2ETestCase
             return count($this->consultas(fn () => $this->get("/turnos-extra/local-{$id}")->assertOk()));
         };
 
-        $apuntar([3]);
+        // Con más apuntados que plazas hay una consulta fija más (quién tiene ya turno de este reparto): se compara desde dos.
+        $apuntar([3, 4]);
         $abrir();
-        $conUno = $abrir();
+        $conDos = $abrir();
         $apuntar([3, 4, 5, 6, 7]);
-        $this->assertLessThanOrEqual($conUno, $abrir(), 'Con cinco apuntados, las mismas consultas que con uno');
-        $this->assertLessThan(30, $conUno);
+        $this->assertLessThanOrEqual($conDos, $abrir(), 'Con cinco apuntados, las mismas consultas que con dos');
+        $this->assertLessThanOrEqual(30, $conDos);
 
         // Quien no asigna solo ve quién está apuntado: ya se comprobó al apuntarse y no se vuelve a leer ningún cuadrante,
         // aunque a uno de ellos le haya cambiado después.

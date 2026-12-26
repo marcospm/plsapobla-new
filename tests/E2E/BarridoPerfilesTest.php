@@ -33,7 +33,7 @@ class BarridoPerfilesTest extends E2ETestCase
         '/configuracion-web', '/turnos-extra/reparto', '/vacaciones/planificacion', '/hojas-servicio/planificar', '/prolongacion/asignar', '/turnos-especificos/asignar', '/reportes/permisos-ausencias-cambios'];
 
     /** Acciones que no se barren: cambian quién ha iniciado sesión o son entradas externas. */
-    private const SIN_BARRER = ['login', 'login/verificar', 'logout', 'policias/{id}/impersonar', 'impersonacion/salir', 'telegram/webhook',
+    private const SIN_BARRER = ['login', 'login/verificar', 'logout', 'policias/{id}/impersonar', 'impersonacion/salir',
         'contrasena/olvidada', 'contrasena/restablecer'];
 
     /** @var array<string, int> */

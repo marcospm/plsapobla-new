@@ -48,6 +48,7 @@
 <x-guia-paso numero="5" titulo="Toca «Rellenar hoja de horas extra»" img="x05-hoja.png" movil alt="Horas de especialidad aprobadas con el botón Rellenar hoja de horas extra">
     <p>Son horas extra, así que llevan la <strong>misma hoja</strong> que los turnos extra. Cuando te las aprueban recibes un aviso, y arriba en <strong>Inicio</strong> y en <strong>Turnos/horas especiales</strong> te sale un recuadro con el botón <strong>Rellenar hoja</strong>.</p>
     <p>También la puedes abrir desde las horas aprobadas, con <strong>Rellenar hoja de horas extra</strong>, o en <strong>Mis hojas de horas extra</strong>.</p>
+    <p>Si son para más adelante, la puedes rellenar y enviar desde las 00:00 de ese día; el recuadro sale cuando acaban.</p>
     <p>La fecha, las horas y el motivo ya salen puestos. Revísalos, completa lo que falte y toca <strong>Enviar</strong>.</p>
 </x-guia-paso>
 
@@ -62,7 +63,7 @@
 <div class="guia-caja guia-info">
     <p class="guia-caja-titulo">Si eres administrador o responsable del cuadrante</p>
     <ul class="mb-0">
-        <li>En <strong>Turnos/horas especiales</strong> tienes el botón <strong>Asignar</strong>: elige el <strong>Agente</strong> (cualquiera con especialidad) y registra las horas en su nombre. Quedan aprobadas al guardarlas, le llega un aviso y le sale la hoja de horas extra por rellenar (cuando acaben).</li>
+        <li>En <strong>Turnos/horas especiales</strong> tienes el botón <strong>Asignar</strong>: elige el <strong>Agente</strong> (cualquiera con especialidad) y registra las horas en su nombre. Quedan aprobadas al guardarlas, le llega un aviso y le sale la hoja de horas extra por rellenar (la puede enviar desde ese mismo día).</li>
         <li>Si son para más adelante, la app no deja asignarlas si se pisan con otro servicio del agente, si no le dejan el descanso o si se pasa de la jornada máxima. Tampoco le dejará coger después un turno extra que no encaje con ellas.</li>
         <li>Tus propias horas quedan pendientes y las puedes <strong>aprobar tú mismo</strong>.</li>
     </ul>

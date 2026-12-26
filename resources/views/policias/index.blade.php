@@ -33,7 +33,7 @@
             <a href="{{ route('policias.grupos') }}" target="_blank" rel="noopener" class="btn btn-secondary">Imprimir / PDF grupos</a>
             <a href="{{ route('policias.create') }}" class="btn btn-primary">Nuevo policía</a>
             @endif
-            <a href="{{ route('dashboard') }}" class="btn btn-volver">← Volver</a>
+            <a href="{{ route('dashboard') }}" class="btn btn-volver" data-volver>← Volver</a>
         </div>
     </div>
 
@@ -55,7 +55,7 @@
             <div class="policia-filtros" id="policia-filtros">
                 <div class="policia-filtro-field policia-filtro-search">
                     <label class="form-label" for="pol-q">Buscar</label>
-                    <input class="form-control" type="search" id="pol-q" placeholder="Nº, usuario, nombre, Telegram…" autocomplete="off">
+                    <input class="form-control" type="search" id="pol-q" placeholder="Nº, usuario, nombre, email…" autocomplete="off">
                 </div>
                 <div class="policia-filtro-field">
                     <label class="form-label" for="pol-grupo">Grupo</label>
@@ -78,10 +78,6 @@
                     <label class="form-label" for="pol-activo">Activo</label>
                     <select class="form-control" id="pol-activo"><option value="">Todos</option><option value="si">Sí</option><option value="no">No</option></select>
                 </div>
-                <div class="policia-filtro-field">
-                    <label class="form-label" for="pol-tg">Telegram</label>
-                    <select class="form-control" id="pol-tg"><option value="">Todos</option><option value="si">Con chat ID</option><option value="no">Sin chat ID</option></select>
-                </div>
                 <div class="policia-filtro-field policia-filtro-reset">
                     <label class="form-label">&nbsp;</label>
                     <button type="button" class="btn btn-secondary" id="pol-reset">Limpiar</button>
@@ -92,7 +88,7 @@
                 <table class="table table-policia table-stack-mobile">
                     <thead>
                         <tr>
-                            <th>Nº interno</th><th>Usuario</th><th>Nombre</th><th>Grupo</th><th>Categoría</th><th>Rol</th><th>Depende de</th><th>Telegram</th><th>Activo</th><th title="Última vez que entró en la aplicación">Último acceso</th>
+                            <th>Nº interno</th><th>Usuario</th><th>Nombre</th><th>Grupo</th><th>Categoría</th><th>Rol</th><th>Depende de</th><th>Activo</th><th title="Última vez que entró en la aplicación">Último acceso</th>
                             <th title="Asuntos propios restantes en el año">AP</th><th title="Días de compensación restantes en el año">Comp.</th><th title="Vacaciones restantes en el año">Vac.</th><th></th>
                         </tr>
                     </thead>
@@ -105,12 +101,11 @@
                             $arma = in_array((int) $p->id, $resp['armamento'], true);
                             $tutor = in_array('ROLE_POLICIA_TUTOR', $roles, true);
                             $jefe = in_array('ROLE_JEFE_POLICIA', $roles, true);
-                            $tg = trim((string) $p->telegram_chat_id);
                             $activo = (bool) $p->activo;
-                            $busca = mb_strtolower(implode(' ', [$p->numero_interno, $p->username, $p->nombre, $tg, $p->email, $p->numero_autonomica]));
+                            $busca = mb_strtolower(implode(' ', [$p->numero_interno, $p->username, $p->nombre, $p->email, $p->numero_autonomica]));
                         @endphp
                         <tr data-policia-row data-q="{{ $busca }}" data-grupo="{{ $p->grupo }}" data-cat="{{ $p->categoria }}" data-rol="{{ $rol }}"
-                            data-vest="{{ $vest ? 1 : 0 }}" data-arma="{{ $arma ? 1 : 0 }}" data-tutor="{{ $tutor ? 1 : 0 }}" data-jefe="{{ $jefe ? 1 : 0 }}" data-activo="{{ $activo ? 'si' : 'no' }}" data-tg="{{ $tg !== '' ? 'si' : 'no' }}">
+                            data-vest="{{ $vest ? 1 : 0 }}" data-arma="{{ $arma ? 1 : 0 }}" data-tutor="{{ $tutor ? 1 : 0 }}" data-jefe="{{ $jefe ? 1 : 0 }}" data-activo="{{ $activo ? 'si' : 'no' }}">
                             <td data-label="Nº interno">{{ $p->numero_interno }}</td>
                             <td data-label="Usuario">{{ $p->username }}</td>
                             <td data-label="Nombre">{{ $p->nombre ?: '—' }}@if ($p->en_practicas) <span class="badge badge-warning">Prácticas</span>@endif @if ($cuotaPropia($p)) <span class="badge badge-warning">Cuota propia</span>@endif
@@ -120,7 +115,6 @@
                             <td data-label="Rol">@if ($rol === 'admin')<span class="badge badge-admin">Admin</span>@elseif ($rol === 'supervisor')<span class="badge badge-info">Supervisor</span>@else<span class="badge badge-secondary">Usuario</span>@endif
                                 @if ($jefe) <span class="badge badge-info">Jefe de policía</span>@endif @if ($vest) <span class="badge badge-warning">Vestuario</span>@endif @if ($arma) <span class="badge badge-warning">Armamento</span>@endif @if ($tutor) <span class="badge badge-success">Tutor</span>@endif</td>
                             <td data-label="Depende de">{{ $p->depende_de_id ? ($nums[$p->depende_de_id] ?? '—') : '—' }}</td>
-                            <td data-label="Telegram">@if ($tg !== ''){{ $tg }}@else<span class="text-muted">—</span>@endif</td>
                             <td data-label="Activo">@if ($activo)<span class="badge badge-success">Sí</span>@else<span class="badge badge-danger">No</span>@endif</td>
                             <td data-label="Último acceso" style="white-space:nowrap">@if ($p->ultimo_login){{ (new DateTimeImmutable((string) $p->ultimo_login))->setTimezone(\App\Support\Fechas::tz())->format('d/m/Y H:i') }}@else<span class="text-muted">Nunca</span>@endif</td>
                             <td data-label="AP restantes">{!! $cupoCelda($cupos[$p->id] ?? [], 'ap') !!}</td>
@@ -139,7 +133,7 @@
                             </td>
                         </tr>
                     @endforeach
-                    <tr id="pol-vacio" hidden><td colspan="14" class="text-muted" style="text-align:center;padding:1.25rem">Nadie coincide con los filtros.</td></tr>
+                    <tr id="pol-vacio" hidden><td colspan="13" class="text-muted" style="text-align:center;padding:1.25rem">Nadie coincide con los filtros.</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -157,7 +151,7 @@
 (function () {
     var POR_PAGINA = 10, pagina = 1;
     var filas = [].slice.call(document.querySelectorAll('tr[data-policia-row]')), total = filas.length;
-    var f = { q: document.getElementById('pol-q'), grupo: document.getElementById('pol-grupo'), cat: document.getElementById('pol-cat'), rol: document.getElementById('pol-rol'), activo: document.getElementById('pol-activo'), tg: document.getElementById('pol-tg') };
+    var f = { q: document.getElementById('pol-q'), grupo: document.getElementById('pol-grupo'), cat: document.getElementById('pol-cat'), rol: document.getElementById('pol-rol'), activo: document.getElementById('pol-activo') };
     var meta = document.getElementById('pol-meta'), pager = document.getElementById('pol-pager'), vacio = document.getElementById('pol-vacio');
     var NOTA = ' AP, compensación y vacaciones: restantes/total de cada año (de los años sin cupo en la app, los gastados).';
     try { var g = JSON.parse(sessionStorage.getItem('pol-filtros') || '{}'); Object.keys(f).forEach(function (k) { if (g[k] != null) f[k].value = g[k]; }); pagina = g.pagina || 1; } catch (e) {}
@@ -168,7 +162,6 @@
         if (f.cat.value && d.cat !== f.cat.value) return false;
         if (rol === 'vestuario' ? d.vest !== '1' : rol === 'armamento' ? d.arma !== '1' : rol === 'tutor' ? d.tutor !== '1' : rol === 'jefe' ? d.jefe !== '1' : rol && d.rol !== rol) return false;
         if (f.activo.value && d.activo !== f.activo.value) return false;
-        if (f.tg.value && d.tg !== f.tg.value) return false;
         return true;
     }
     function pintar() {
@@ -188,7 +181,7 @@
     }
     pager.addEventListener('click', function (e) { var b = e.target.closest('[data-p]'); if (b) { pagina += +b.dataset.p; pintar(); } });
     var t; f.q.addEventListener('input', function () { clearTimeout(t); t = setTimeout(function () { pagina = 1; pintar(); }, 120); });
-    ['grupo', 'cat', 'rol', 'activo', 'tg'].forEach(function (k) { f[k].addEventListener('change', function () { pagina = 1; pintar(); }); });
+    ['grupo', 'cat', 'rol', 'activo'].forEach(function (k) { f[k].addEventListener('change', function () { pagina = 1; pintar(); }); });
     document.getElementById('pol-reset').onclick = function () { Object.keys(f).forEach(function (k) { f[k].value = ''; }); pagina = 1; pintar(); f.q.focus(); };
     pintar();
 })();

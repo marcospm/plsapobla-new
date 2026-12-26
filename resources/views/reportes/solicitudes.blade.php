@@ -13,7 +13,7 @@
         </div>
         <div class="d-flex gap-2 flex-wrap">
             <a href="{{ route('reportes.solicitudes', $filtros + ['formato' => 'csv']) }}" class="btn btn-secondary">Descargar CSV</a>
-            <a href="{{ route('reportes.index') }}" class="btn btn-secondary">Volver a Reportes</a>
+            <a href="{{ route('reportes.index') }}" class="btn btn-volver" data-volver>← Volver</a>
         </div>
     </div>
 

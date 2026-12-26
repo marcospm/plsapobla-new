@@ -12,7 +12,6 @@ use App\Services\VacacionesService;
 use App\Support\AnioCupo;
 use App\Support\AppState;
 use App\Support\Ausencias;
-use App\Support\Avisos;
 use App\Support\ErrorNegocio;
 use App\Support\Reglas;
 use Illuminate\Http\Request;
@@ -145,26 +144,6 @@ class PoliciaAdminController extends Controller
             'tutor' => $p ? DB::table('app_policia_tutor')->where('policia_id', $p->id)->orderBy('fecha_inicio')->get() : collect(),
             'tieneAcceso' => $p && $p->getAuthPassword(),
         ]);
-    }
-
-    /** Mensaje de prueba al chat de un agente (respeta el interruptor y el modo prueba de Telegram). */
-    public function probarTelegram(Request $request, int $id, Avisos $avisos)
-    {
-        $p = Policia::find($id) ?? abort(404);
-        $tg = app(Reglas::class)->telegram();
-        if (! $tg['enabled']) {
-            throw new ErrorNegocio('Telegram está desactivado en Configuraciones: no se ha enviado nada.');
-        }
-        if (! Reglas::chatId($p->telegram_chat_id)) {
-            throw new ErrorNegocio('Este policía no tiene un chat de Telegram válido guardado. Escríbelo y guarda la ficha antes de probar.');
-        }
-        $ok = $avisos->telegram($p, '🧪 Prueba de avisos de la app del cuadrante. Si lo ves, tu Telegram está bien vinculado.', 'prueba', null, true);
-
-        if (! $ok) {
-            throw new ErrorNegocio('Telegram no aceptó el mensaje. Comprueba que el agente ha escrito antes al bot y que el chat ID es correcto.');
-        }
-
-        return back()->with('status', 'Mensaje de prueba enviado'.($tg['redirectAll'] ? ' (modo prueba: al chat de pruebas).' : '.'));
     }
 
     /** Correo de prueba al email de la ficha (para comprobar que el envío de correo funciona). */

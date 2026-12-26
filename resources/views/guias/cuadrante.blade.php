@@ -23,7 +23,7 @@
 
 <x-guia-paso numero="1" titulo="Toca «Mi cuadrante»" img="q01-inicio.png" alt="Inicio con los botones azules Mi cuadrante, Ver cuadrante completo, Cambios de turno y Turnos extra">
     <p>Arriba en la pantalla de <strong>Inicio</strong>, en azul porque son los que más se usan, están <strong>Mi cuadrante</strong> (solo tus turnos), <strong>Ver cuadrante completo</strong> (toda la plantilla), <strong>Cambios de turno</strong> y <strong>Turnos extra</strong>.</p>
-    <p>Al entrar en la app también se abre directamente tu cuadrante.</p>
+    <p>Al entrar en la app también se abre directamente tu cuadrante. Si tienes algo por responder (un cambio de turno, una solicitud por aprobar…), arriba te sale un aviso con lo que es y el botón <strong>Ver pendientes</strong>.</p>
 </x-guia-paso>
 
 <x-guia-paso numero="2" titulo="Cambia de mes" img="q02-mio.png" movil alt="Mi cuadrante en forma de calendario">
@@ -62,7 +62,8 @@
     <p>También al revés: en <strong>Más ▾</strong> → <strong>Mis calendarios</strong>, en <strong>Ver mi cuadrante en Google Calendar o en el iPhone</strong>, toca <strong>Crear mi enlace</strong>. Se pone una sola vez.</p>
     <p><strong>Google Calendar:</strong> toca <strong>Copiar enlace</strong> y, en el ordenador, en calendar.google.com, ve a <strong>Otros calendarios</strong> → <strong>+</strong> → <strong>Desde URL</strong>, pégalo y toca <strong>Añadir calendario</strong>. Después sale también en la app del móvil.</p>
     <p><strong>iPhone:</strong> desde el propio iPhone, abre <strong>Ponerlo en el iPhone</strong>, toca <strong>Añadir al iPhone</strong> y acepta la suscripción.</p>
-    <p>Salen tus turnos con sus horas, tus turnos extra y tus ausencias (AP, vacaciones, permisos, bajas…). Los libres y tus notas no salen.</p>
+    <p>Salen tus turnos con las horas en el título (por ejemplo, «Turno de tarde 18:00–06:00»), tus turnos extra y tus ausencias (AP, vacaciones, permisos, bajas…). Los libres y tus notas no salen.</p>
+    <p>Los turnos que acaban al día siguiente se dibujan solo hasta las 00:00, para que no ocupen dos días: la hora de verdad es la del título.</p>
     <p>Se actualiza solo, pero <strong>no al momento</strong>: Google y el iPhone deciden cuándo, y pueden tardar varias horas. Para un cambio de última hora, mira <strong>Mi cuadrante</strong>.</p>
     <p>No le des el enlace a nadie: no pide PIN. Con <strong>Borrar enlace</strong> deja de funcionar.</p>
 </x-guia-paso>

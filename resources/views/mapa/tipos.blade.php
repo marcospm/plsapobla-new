@@ -10,7 +10,7 @@
             <h1>Tipos del mapa</h1>
             <p class="text-muted">Cualquier agente puede crear, editar o desactivar tipos. Los cambios son para todo el plantel.</p>
         </div>
-        <a href="{{ route('mapa.index') }}" class="btn btn-secondary">Volver al mapa</a>
+        <a href="{{ route('mapa.index') }}" class="btn btn-volver" data-volver>← Volver</a>
     </div>
     <div class="card mb-4"><div class="card-body">
         <h2 style="margin:0 0 .5rem;font-size:1.1rem">Nuevo tipo</h2>

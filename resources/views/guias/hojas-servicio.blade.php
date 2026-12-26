@@ -54,6 +54,6 @@
 
 <div class="guia-caja guia-info">
     <p class="guia-caja-titulo">Instrucciones previstas</p>
-    <p class="mb-0">Si los responsables han previsto órdenes o instrucciones para tu turno, ya salen en la hoja. También te pueden llegar por Telegram unos minutos antes de empezar.</p>
+    <p class="mb-0">Si los responsables han previsto órdenes o instrucciones para tu turno, ya salen en la hoja, y unos minutos antes de empezar te llega un aviso con ellas. Antes de acabar el turno te llega otro para que te acuerdes de rellenar el parte.</p>
 </div>
 @endsection

@@ -5,7 +5,7 @@
         <a href="…" class="btn btn-primary">Nuevo cambio</a>
     </x-cabecera>
 --}}
-@props(['titulo', 'ayuda' => null, 'volver' => null, 'volverTexto' => 'Volver'])
+@props(['titulo', 'ayuda' => null, 'volver' => null])
 <div {{ $attributes->merge(['class' => 'cabecera-pagina']) }}>
     <div class="cabecera-texto">
         <h1>{{ $titulo }}</h1>
@@ -18,7 +18,7 @@
     @if (trim((string) $slot) !== '' || $volver)
         <div class="cabecera-acciones">
             {{ $slot }}
-            @if ($volver)<a href="{{ $volver }}" class="btn btn-volver">← {{ $volverTexto }}</a>@endif
+            @if ($volver)<a href="{{ $volver }}" class="btn btn-volver" data-volver>← Volver</a>@endif
         </div>
     @endif
 </div>

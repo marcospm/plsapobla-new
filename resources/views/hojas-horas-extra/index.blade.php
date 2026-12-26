@@ -7,12 +7,12 @@
     <div class="d-flex justify-content-between mb-4 page-actions">
         <div>
             <h1>Mis hojas de horas extra</h1>
-            <p class="text-muted">Una hoja por cada turno extra que tienes asignado y por cada turno especial aprobado. Se rellena cuando el turno ha terminado. Al enviarla queda en PDF para quien crea los turnos extra.</p>
+            <p class="text-muted">Una hoja por cada turno extra que tienes asignado y por cada turno especial aprobado. La puedes rellenar y enviar desde el día del turno. Al enviarla queda en PDF para quien crea los turnos extra.</p>
         </div>
         <div class="d-flex gap-2" style="flex-wrap:wrap">
             <a href="{{ route('turnos-extra.index') }}" class="btn btn-secondary">Turnos extra</a>
             @if ($gestor)<a href="{{ route('hojas.pendientes') }}" class="btn btn-gestion" title="Solo quien procesa las hojas">Hojas enviadas{{ $pendientes ? " ({$pendientes})" : '' }}</a>@endif
-            <a href="{{ route('dashboard') }}" class="btn btn-volver">← Volver</a>
+            <a href="{{ route('dashboard') }}" class="btn btn-volver" data-volver>← Volver</a>
         </div>
     </div>
     <div class="card"><div class="card-body">
@@ -27,7 +27,7 @@
                     <td data-label="Lugar">{{ $a['municipio'] ?: '—' }}</td>
                     <td data-label="Estado">@include('hojas-horas-extra._estado', ['estado' => $h->estado ?? null])</td>
                     <td data-label="" class="d-flex gap-2" style="flex-wrap:wrap">
-                        @if (! \App\Services\HojaHorasExtraService::terminado($a))<span class="text-muted">Cuando acabe el turno</span>@else<a class="btn btn-sm {{ $h ? 'btn-secondary' : 'btn-primary' }}" href="{{ route('hojas.form', [$a['origen'], $a['referencia_id']]) }}">{{ $h ? 'Editar' : 'Rellenar' }}</a>@endif
+                        @if (! \App\Services\HojaHorasExtraService::rellenable($a))<span class="text-muted">Desde el día del turno</span>@else<a class="btn btn-sm {{ $h ? 'btn-secondary' : 'btn-primary' }}" href="{{ route('hojas.form', [$a['origen'], $a['referencia_id']]) }}">{{ $h ? 'Editar' : 'Rellenar' }}</a>@endif
                         @if ($h && $h->estado !== 'borrador')<a class="btn btn-sm btn-secondary" href="{{ route('hojas.show', $h->id) }}">Ver / PDF</a>@endif
                     </td>
                 </tr>

@@ -27,6 +27,7 @@
     @auth
         <nav class="navbar">
             <div class="navbar-top">
+                @unless (request()->routeIs('dashboard'))<a href="{{ route('dashboard') }}" class="nav-volver" data-volver-barra title="Volver a la pantalla anterior" aria-label="Volver a la pantalla anterior"><x-icono nombre="atras" /></a>@endunless
                 <a href="{{ route('dashboard') }}" class="navbar-brand @if (auth()->user()->isAdmin() || auth()->user()->isSupervisor() || auth()->user()->esJefePolicia() || auth()->user()->esResponsableCuadrante()) navbar-brand-con-roles @endif">
                     <img src="{{ \App\Support\Recurso::url('images/logo-policia-sa-pobla-sm.png') }}" alt="Escudo Policía Local de Sa Pobla" class="app-logo app-logo-sm" width="36" height="36">
                     <span class="navbar-brand-text">Policía Local · Sa Pobla</span>
@@ -156,6 +157,9 @@
 </script>
 @endauth
 @include('partials.interfaz-js')
+@auth
+    @include('partials.volver-js')
+@endauth
 @stack('scripts')
 <script>
 // Aviso al salir con cambios sin guardar en formularios largos (hojas de servicio, etc.).

@@ -69,9 +69,6 @@
                 <p class="form-help">Si empatan las horas extra, la antigüedad y el número de agente, tiene prioridad quien no está en prácticas.</p></div>
             <div class="form-group"><label class="form-label" for="f-comp">Días de compensación / año</label><input class="form-control" type="number" min="0" max="366" step="1" id="f-comp" name="dias_compensacion" value="{{ $v('dias_compensacion', 0) ?? 0 }}">
                 <p class="form-help">Saldo anual que puede pedir el agente. Lo fija el administrador; la app no lo calcula.</p></div>
-            <div class="form-group"><label class="form-label" for="f-tg">Telegram chat ID</label><input class="form-control" id="f-tg" name="telegram_chat_id" inputmode="numeric" value="{{ $v('telegram_chat_id') }}" placeholder="ej. 401628454 o -5404252759">
-                <p class="form-help">ID del chat personal, grupo o @canal. El agente tiene que haber escrito hola a <a href="https://t.me/{{ app(\App\Support\Reglas::class)->telegram()['botUsername'] }}" target="_blank" rel="noopener">{{ '@'.app(\App\Support\Reglas::class)->telegram()['botUsername'] }}</a>.</p>
-                @if ($p)<button type="submit" form="form-tg-probar" class="btn btn-secondary">Probar Telegram</button>@endif</div>
             <div class="form-group"><label><input type="hidden" name="activo" value="0"><input type="checkbox" name="activo" value="1" @checked((bool) $v('activo', true))> Activo</label></div>
 
             @if ($p && \App\Services\PoliciaAdminService::tieneCuotaPropia($p))
@@ -124,7 +121,6 @@
     </div></div>
 
     @if ($p)
-        <form method="POST" action="{{ route('policias.probarTelegram', $p->id) }}" id="form-tg-probar">@csrf</form>
         <form method="POST" action="{{ route('policias.probarEmail', $p->id) }}" id="form-email-probar">@csrf</form>
         <form method="POST" action="{{ route('policias.quitarCuotaPropia', $p->id) }}" id="form-quitar-cuota"
               data-confirmar="¿Retirar la cuota propia de Nº {{ $p->numero_interno ?: $p->username }}? Pasa a tener los días de AP y vacaciones de la plantilla, como los demás (también en la asignación de este año). Lo que ya ha pedido no cambia.">@csrf</form>

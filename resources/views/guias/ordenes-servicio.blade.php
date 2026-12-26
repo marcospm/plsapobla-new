@@ -25,7 +25,7 @@
     <p class="guia-caja-titulo">Bueno es saberlo</p>
     <ul class="mb-0">
         <li>Las órdenes las suben el administrador, los responsables del cuadrante y las personas autorizadas en Configuraciones.</li>
-        <li>Cuando se sube una nueva, recibes un aviso en la campana (y por Telegram, si lo tienes configurado).</li>
+        <li>Cuando se sube una nueva, recibes un aviso en la campana y, si lo tienes activado, en el móvil.</li>
         <li>Las órdenes también se pueden elegir en la hoja de servicio, en <strong>Órdenes de servicio ejecutadas</strong>.</li>
     </ul>
 </div>

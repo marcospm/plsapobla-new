@@ -16,7 +16,7 @@
         </div>
         <div class="d-flex gap-2" style="flex-wrap:wrap;align-items:center">
             <button type="submit" form="form-fds" class="btn btn-primary">Guardar</button>
-            <a href="{{ route('informes-fds.index') }}" class="btn btn-volver">← Volver</a>
+            <a href="{{ route('informes-fds.index') }}" class="btn btn-volver" data-volver>← Volver</a>
         </div>
     </div>
 
@@ -96,7 +96,7 @@
                             @if ($destinatarios->isEmpty())
                                 Nadie configurado para recibirlo (Configuraciones → Informe semanal).
                             @else
-                                Avisa a {{ $destinatarios->map(fn ($p) => 'Nº '.($p->numero_interno ?: $p->username))->implode(', ') }} en la app{{ $telegram ? ' y por Telegram' : '' }}.
+                                Avisa a {{ $destinatarios->map(fn ($p) => 'Nº '.($p->numero_interno ?: $p->username))->implode(', ') }}.
                             @endif
                             @if ($i->notificado_en)<br>Ya notificado el {{ (new DateTimeImmutable($i->notificado_en))->setTimezone(\App\Support\Fechas::tz())->format('d/m/Y H:i') }}{{ $notificadoPor ? ' por Nº '.($notificadoPor->numero_interno ?: $notificadoPor->username) : '' }}.@endif
                         </p>
@@ -110,26 +110,9 @@
                 <button type="button" class="btn btn-primary" id="fds-pdf">Descargar PDF</button>
                 <a class="btn btn-secondary" href="{{ route('informes-fds.word', $i->id) }}">Word</a>
                 <button type="button" class="btn btn-secondary" id="fds-copiar">Copiar texto</button>
-                @if ($telegram)<button type="button" class="btn btn-secondary" onclick="document.getElementById('fds-tg').hidden = !document.getElementById('fds-tg').hidden">Enviar por Telegram</button>@endif
             </div>
-            <p class="text-muted" style="font-size:.85rem">La vista previa se actualiza mientras escribes. PDF, Word y Telegram usan lo <strong>guardado</strong>.</p>
+            <p class="text-muted" style="font-size:.85rem">La vista previa se actualiza mientras escribes. PDF y Word usan lo <strong>guardado</strong>.</p>
             <p id="fds-status" class="fds-status" aria-live="polite"></p>
-            @if ($telegram)
-                <form method="POST" action="{{ route('informes-fds.telegram', $i->id) }}" enctype="multipart/form-data" id="fds-tg" class="card mb-3" hidden>
-                    @csrf
-                    <div class="card-body">
-                        <p style="margin-top:0">Confirma a quién enviar el PDF del informe.</p>
-                        <label class="d-flex gap-2" style="align-items:center"><input type="checkbox" name="grupo" value="1" checked> Grupo de la plantilla</label>
-                        <details class="mt-2" @if ($destTg) open @endif><summary>Agentes concretos{{ $destTg ? " (marcados los destinatarios de Configuraciones)" : "" }}</summary>
-                            <div class="fds-agentes-chips mt-2">
-                                @foreach ($plantel as $p)<label class="d-flex gap-1" style="align-items:center;margin-right:.6rem"><input type="checkbox" name="policias[]" value="{{ $p->id }}" @checked(in_array((int) $p->id, $destTg, true))> {{ $p->numero_interno ?: $p->username }}</label>@endforeach
-                            </div>
-                        </details>
-                        <input type="file" name="pdf" id="fds-tg-pdf" hidden>
-                        <button type="submit" class="btn btn-primary mt-2" id="fds-tg-enviar">Enviar PDF</button>
-                    </div>
-                </form>
-            @endif
             <div class="fds-preview-wrap"><div class="fds-preview-page" id="fds-preview">
                 <div class="fds-preview-logos"><img src="{{ \App\Support\Recurso::url('images/logo-policia-sa-pobla.png') }}" alt="Escudo Policía Local"></div>
                 <p class="fds-preview-titulo">{{ $doc['titulo'] }}</p>
@@ -208,18 +191,6 @@
     document.getElementById('fds-copiar').addEventListener('click', function () {
         var t = document.getElementById('fds-texto-plano').textContent;
         (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { aviso('Texto copiado (versión guardada).'); }, function () { aviso('No se pudo copiar automáticamente.', false); });
-    });
-    var tg = document.getElementById('fds-tg');
-    if (tg) tg.addEventListener('submit', function (e) {
-        var inp = document.getElementById('fds-tg-pdf');
-        if (inp.files.length) return;
-        e.preventDefault();
-        if (sucio) { aviso('Guarda antes de enviar por Telegram.', false); return; }
-        var b = document.getElementById('fds-tg-enviar'); b.disabled = true; b.textContent = 'Generando PDF…';
-        pdf(function (w) { return w.outputPdf('blob'); }).then(function (blob) {
-            var dt = new DataTransfer(); dt.items.add(new File([blob], archivo, { type: 'application/pdf' })); inp.files = dt.files;
-            b.textContent = 'Enviando…'; tg.submit();
-        }).catch(function (err) { b.disabled = false; b.textContent = 'Enviar PDF'; aviso(err.message || 'No se pudo generar el PDF.', false); });
     });
 })();
 </script>

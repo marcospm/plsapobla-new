@@ -17,7 +17,7 @@
             <h1>Planificar órdenes e instrucciones</h1>
             <p class="text-muted plan-intro">Marca los turnos y asígnales órdenes de servicio e instrucciones. Salen en la hoja de servicio de cada turno.</p>
         </div>
-        <a href="{{ route('hojas-servicio.index') }}" class="btn btn-volver">← Volver</a>
+        <a href="{{ route('hojas-servicio.index') }}" class="btn btn-volver" data-volver>← Volver</a>
     </div>
 
     <div class="card mb-3"><div class="card-body plan-rango">

@@ -39,6 +39,11 @@
 
 <x-guia-paso numero="5" titulo="Descárgalo o notifícalo">
     <p><strong>Descargar PDF</strong> o <strong>Word</strong> lo descargan. <strong>Copiar texto</strong> copia el texto para pegarlo donde quieras.</p>
-    <p><strong>Notificar</strong> avisa a las personas que lo reciben (se eligen en <strong>Configuraciones → Informe semanal</strong>), en la app y, si está activado, por Telegram. Lo puede notificar quien lo ha hecho o un mando.</p>
+    <p><strong>Notificar</strong> avisa a las personas que lo reciben (se eligen en <strong>Configuraciones → Informe semanal</strong>). Les llega en la app y, si lo tienen activado, en el móvil. Lo puede notificar quien lo ha hecho o un mando.</p>
 </x-guia-paso>
+
+<div class="guia-caja guia-info">
+    <p class="guia-caja-titulo">El domingo te lo recordamos</p>
+    <p class="mb-0">Si trabajas el domingo de tarde, a las <strong>19:30</strong> te llega un aviso para que hagas el informe. Si ya está notificado, no se envía.</p>
+</div>
 @endsection

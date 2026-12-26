@@ -14,7 +14,7 @@
         <div class="d-flex gap-2" style="flex-wrap:wrap">
             <button type="button" class="btn btn-primary" onclick="window.print()">Imprimir / PDF</button>
             <a href="{{ route('reportes.balance', array_filter(['anio' => $anio, 'mes' => $mes, 'cat' => $cat !== 'all' ? $cat : null, 'q' => $q]) + ['formato' => 'csv']) }}" class="btn btn-secondary">Descargar CSV</a>
-            <a href="{{ route('reportes.index') }}" class="btn btn-secondary">Volver a Reportes</a>
+            <a href="{{ route('reportes.index') }}" class="btn btn-volver" data-volver>← Volver</a>
         </div>
     </div>
     <div class="card mb-4 no-print"><div class="card-body">

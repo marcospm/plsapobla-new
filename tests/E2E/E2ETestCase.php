@@ -7,7 +7,6 @@ use App\Support\AppState;
 use App\Support\CuadranteMensual;
 use App\Support\Fechas;
 use App\Support\Jornada;
-use App\Support\PlantillasTelegram;
 use App\Support\Reglas;
 use DateTimeImmutable;
 use Illuminate\Support\Facades\Artisan;
@@ -57,24 +56,9 @@ abstract class E2ETestCase extends TestCase
             Artisan::call('db:seed', ['--class' => 'DesarrolloSeeder', '--force' => true]);
             DB::table('policias')->whereIn('id', [5, 6, 7])->update(['depende_de_id' => 2]);
             $this->guardarReglas(['dashboard' => ['modulos' => array_fill_keys(array_keys(AppState::MODULOS), true)]]);
-            // Los mensajes de Telegram nacen apagados; las pruebas recorren los flujos con todos encendidos.
-            $this->mensajesTelegram();
             $this->preparar();
             self::$preparadas = [static::class => true];
         }
-    }
-
-    /**
-     * Mensajes de Telegram encendidos en Configuraciones: todos ($claves null) o solo los indicados.
-     *
-     * @param  list<string>|null  $claves
-     */
-    protected function mensajesTelegram(?array $claves = null): void
-    {
-        $pl = json_decode((string) DB::table('cuadrante_app_state')->where('id', 1)->value('payload'), true) ?: [];
-        $pl['meta']['rules']['telegram']['activados'] = $claves ?? array_keys(PlantillasTelegram::CATALOGO);
-        DB::table('cuadrante_app_state')->where('id', 1)->update(['payload' => json_encode($pl)]);
-        $this->app->forgetScopedInstances();
     }
 
     /** Deja $anio (y los anteriores) sin cupo de vacaciones y con los AP pendientes de cada ficha, como 2026 en la app. */
@@ -129,7 +113,7 @@ abstract class E2ETestCase extends TestCase
             ->update(['inscripcion_hasta' => gmdate('Y-m-d H:i:s', time() - 3 * 3600)]);
     }
 
-    /** Pasa un turno extra asignado al pasado (la hoja de horas solo se rellena con el turno terminado). Devuelve la fecha que tenía. */
+    /** Pasa un turno extra asignado al pasado (la hoja de horas se rellena desde el día del turno). Devuelve la fecha que tenía. */
     protected function darPorHecho(string $origen, int $id): string
     {
         if ($origen === 'local') {

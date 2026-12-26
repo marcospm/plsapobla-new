@@ -9,7 +9,7 @@
             <h1>Normativa</h1>
             <p class="text-muted">Busca en nuestras ordenanzas para saber al momento si algo está recogido y en qué artículo.</p>
         </div>
-        <div class="d-flex gap-2"><a href="{{ route('dashboard') }}" class="btn btn-volver">← Volver</a></div>
+        <div class="d-flex gap-2"><a href="{{ route('dashboard') }}" class="btn btn-volver" data-volver>← Volver</a></div>
     </div>
 
     <div class="normativa-lista">

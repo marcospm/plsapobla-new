@@ -35,15 +35,6 @@ return [
         ],
     ],
 
-    // Bot de avisos. El token va solo en variables de entorno, nunca en el código.
-    'telegram' => [
-        'bot_token' => env('TELEGRAM_BOT_TOKEN'),
-        'bot_username' => env('TELEGRAM_BOT_USERNAME', 'plsapobla_bot'),
-        'chat_id' => env('TELEGRAM_CHAT_ID'),
-        // Clave que Telegram manda en cada llamada al webhook (X-Telegram-Bot-Api-Secret-Token). Vacía = webhook cerrado.
-        'webhook_secret' => env('TELEGRAM_WEBHOOK_SECRET'),
-    ],
-
     // Copia diaria de la base en el Google Drive del administrador (php artisan copia:base). Todo secreto: solo en el servidor.
     'google_drive' => [
         'client_id' => env('GOOGLE_DRIVE_CLIENT_ID'),

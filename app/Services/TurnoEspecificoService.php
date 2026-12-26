@@ -195,17 +195,9 @@ class TurnoEspecificoService
         }
         $num = $u->numero_interno ?: $u->id;
         $duracion = ProlongacionService::duracionYHoras((object) $horas);
-        $txt = $this->avisos->texto('especifico.pendiente', ['agente' => $num, 'especialidad' => $e->nombre, 'fecha' => Fechas::conDia($f),
-            'duracion' => $duracion, 'motivo' => trim((string) $motivo)]);
         $aprobadores = $this->avisos->aprobadores((int) $u->id);
         foreach (DestinatariosAvisos::filtrar('turnos-especificos', 'app', $aprobadores) as $p) {
             $this->avisos->campana((int) $p->id, 'info', "Nuevo turno específico ({$e->nombre}) de Nº {$num}: {$duracion}".' el '.Fechas::corta($f).'.', "/turnos-especificos/{$id}", 'turnos-especificos');
-        }
-        foreach (DestinatariosAvisos::filtrar('turnos-especificos', 'telegram', $aprobadores) as $p) {
-            $this->avisos->telegram($p, $txt, 'turnos-especificos', ['inline_keyboard' => [
-                [['text' => '✅ Aprobar', 'callback_data' => "ty|1|{$id}|{$p->id}"]],
-                [['text' => '❌ Rechazar', 'callback_data' => "tn|{$id}|{$p->id}"]],
-            ]]);
         }
 
         return $this->find($id);
@@ -235,9 +227,7 @@ class TurnoEspecificoService
             ]), $horas];
         });
         $duracion = ProlongacionService::duracionYHoras((object) $horas);
-        $this->avisos->campana($pid, 'info', 'Se te han asignado '.$duracion." de {$e->nombre} el ".Fechas::corta($f).'. Cuando estén hechas, rellena y envía su hoja de horas extra.', "/turnos-especificos/{$id}", 'turnos-especificos');
-        $this->avisos->telegram($p, $this->avisos->texto('especifico.asignado', ['especialidad' => $e->nombre, 'fecha' => Fechas::conDia($f),
-            'duracion' => $duracion]), 'turnos-especificos');
+        $this->avisos->campana($pid, 'info', 'Se te han asignado '.$duracion." de {$e->nombre} el ".Fechas::corta($f).'. Desde ese día puedes rellenar y enviar su hoja de horas extra.', "/turnos-especificos/{$id}", 'turnos-especificos');
 
         return $this->find($id);
     }
@@ -256,10 +246,6 @@ class TurnoEspecificoService
         $s = $this->find($id);
         $esp = $this->nombreEsp((int) $s->especialidad_id);
         $this->avisos->campana((int) $s->solicitante_id, 'success', "Tu turno específico ({$esp}) del ".Fechas::corta($s->fecha).' ha sido aprobado. Rellena y envía su hoja de horas extra.', "/turnos-especificos/{$id}", 'turnos-especificos');
-        if ((int) $u->id !== (int) $s->solicitante_id) {
-            $this->avisos->telegram(Policia::find($s->solicitante_id), $this->avisos->texto('especifico.aprobado', ['especialidad' => $esp, 'fecha' => Fechas::conDia($s->fecha),
-                'duracion' => ProlongacionService::duracion((int) $s->minutos)]), 'turnos-especificos');
-        }
 
         return $s;
     }
@@ -280,7 +266,6 @@ class TurnoEspecificoService
         $s = $this->find($id);
         $esp = $this->nombreEsp((int) $s->especialidad_id);
         $this->avisos->campana((int) $s->solicitante_id, 'warning', "Tu turno específico ({$esp}) del ".Fechas::corta($s->fecha).' ha sido rechazado. Motivo: '.trim($motivo), "/turnos-especificos/{$id}", 'turnos-especificos');
-        $this->avisos->telegram(Policia::find($s->solicitante_id), $this->avisos->texto('especifico.rechazado', ['especialidad' => $esp, 'fecha' => Fechas::conDia($s->fecha), 'motivo_rechazo' => trim($motivo)]), 'turnos-especificos');
 
         return $s;
     }
@@ -304,7 +289,6 @@ class TurnoEspecificoService
             }
         } else {
             $this->avisos->campana((int) $s->solicitante_id, 'warning', "Tu turno específico ({$esp}) del ".Fechas::corta($s->fecha).' ha sido cancelado.', "/turnos-especificos/{$id}", 'turnos-especificos');
-            $this->avisos->telegram(Policia::find($s->solicitante_id), $this->avisos->texto('especifico.cancelado', ['especialidad' => $esp, 'fecha' => Fechas::conDia($s->fecha), 'motivo_cancelacion' => trim($motivo)]), 'turnos-especificos');
         }
 
         return $s;

@@ -224,7 +224,7 @@
                 if (mia !== turnoPeticion) return; // llegó tarde: ya hay otra fecha elegida
 
                 ponerAnios(anio, ini.value, i.anios);
-                ponerSaldos(i.saldos);
+                if (window.ponerSaldos) ponerSaldos(i.saldos);
                 pintarConflictos(i.conflictos);
                 // Un periodo sin ningún día con turno no se puede pedir.
                 enviar.disabled = !!(i.periodo && !i.periodo.ok);

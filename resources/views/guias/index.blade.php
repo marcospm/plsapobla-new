@@ -27,7 +27,7 @@
     @else
         <div class="guias-buscar">
             <label class="form-label" for="guias-buscar">Buscar guía</label>
-            <input class="form-control" type="search" id="guias-buscar" placeholder="Vacaciones, turno extra, Telegram…" autocomplete="off">
+            <input class="form-control" type="search" id="guias-buscar" placeholder="Vacaciones, turno extra, cuadrante…" autocomplete="off">
         </div>
 
         <nav aria-label="Apartados de las guías">

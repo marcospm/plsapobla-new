@@ -188,10 +188,6 @@ class PoliciaAdminService
                 $p = Policia::find($p->depende_de_id);
             }
         }
-        $chat = trim((string) ($d['telegram_chat_id'] ?? ''));
-        if ($chat !== '' && ! Reglas::chatId($chat)) {
-            throw new ErrorNegocio('El chat de Telegram no es válido (número, -número o @canal).');
-        }
         $email = mb_strtolower(trim((string) ($d['email'] ?? '')));
         if ($email !== '' && ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
             throw new ErrorNegocio('El email no es válido.');
@@ -207,7 +203,7 @@ class PoliciaAdminService
             'grupo' => $categoria === 'Subinspector' ? null : self::entero($d['grupo'] ?? '', 1, 99, 'Grupo'),
             'fecha_antiguedad' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($d['fecha_antiguedad'] ?? '')) ? $d['fecha_antiguedad'] : null,
             'en_practicas' => (bool) ($d['en_practicas'] ?? false), 'dias_compensacion' => self::entero($d['dias_compensacion'] ?? '', 0, 366, 'Días de compensación') ?? 0,
-            'activo' => $activo, 'email' => $email ?: null, 'telegram_chat_id' => $chat ?: null,
+            'activo' => $activo, 'email' => $email ?: null,
             'dias_ap_defecto' => self::entero($d['dias_ap_defecto'] ?? '', 0, 366, 'Días de AP / año'),
             'dias_por_bloque' => self::entero($d['dias_por_bloque'] ?? '', 1, 30, 'Días por bloque'),
             'bloques_anuales_defecto' => self::entero($d['bloques_anuales_defecto'] ?? '', 1, 50, 'Bloques anuales'),

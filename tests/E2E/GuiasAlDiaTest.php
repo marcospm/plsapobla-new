@@ -24,7 +24,7 @@ class GuiasAlDiaTest extends E2ETestCase
      */
     public const PANTALLAS = [
         'pasos-basicos' => [
-            '/perfil' => ['Email', 'Guardar email', 'Chat ID', 'Guardar chat ID', 'Probar Telegram', 'Fecha de antigüedad', 'Guardar antigüedad', 'una vez guardada solo la puede cambiar el administrador o un responsable del cuadrante', 'Cambiar contraseña'],
+            '/perfil' => ['Email', 'Guardar email', 'Fecha de antigüedad', 'Guardar antigüedad', 'una vez guardada solo la puede cambiar el administrador o un responsable del cuadrante', 'Cambiar contraseña'],
         ],
         'cuadrante' => [
             '/inicio' => ['Mi cuadrante', 'Ver cuadrante completo', 'Cambios de turno'],
@@ -66,7 +66,7 @@ class GuiasAlDiaTest extends E2ETestCase
             '/inicio' => ['Turnos extra', 'por rellenar y enviar', 'Rellenar hoja'],
             '/turnos-extra' => ['Turnos extra', 'Apuntados (1): tú', 'De momento eres el único apuntado', 'Tu orden de preferencia', 'Sin ordenar', 'turnos sin ordenar', 'Ordenar mis turnos', '▲ Subir', '▼ Bajar', 'Sí, guardar este orden', 'Quitarme', '¿Con cuántos te conformas?', 'te lo volveremos a preguntar', 'Todos los que me toquen', 'Te falta contestar', 'Hasta que no contestes no puedes guardar el orden', 'Se guarda solo', 'Ver detalles', 'Turnos que no puedes hacer', 'No puedes:'],
             '/turnos-extra/local-{ultimo}' => ['Ver mi semana en el cuadrante'],
-            '/hojas-horas-extra' => ['Mis hojas de horas extra'],
+            '/hojas-horas-extra' => ['Mis hojas de horas extra', 'desde el día del turno'],
         ],
         'prioridad' => [
             '/inicio' => ['Refuerzos y horas', 'Cómputo actual horas extra'],
@@ -115,7 +115,7 @@ class GuiasAlDiaTest extends E2ETestCase
         ],
         'notificaciones' => [
             '/inicio' => ['Mi cuenta', 'Mis notificaciones'],
-            '/notificaciones' => ['Mis notificaciones', 'Avisos recibidos', 'Borrar leídas', 'Sin leer', 'Qué avisos quiero recibir', 'Recibir avisos en la aplicación', 'Telegram', 'Guardar preferencias',
+            '/notificaciones' => ['Mis notificaciones', 'Avisos recibidos', 'Borrar leídas', 'Sin leer', 'Qué avisos quiero recibir', 'Recibir avisos en la aplicación', 'App', 'Guardar preferencias',
                 'Avisos en el móvil', 'Activar en este móvil', 'Móvil', 'Desmarcar todos los del móvil', 'Probar en 1 minuto', 'Dispositivos activados', 'Quitar'],
             '/perfil' => ['Avisos en el móvil', 'Activar en este móvil'],
         ],

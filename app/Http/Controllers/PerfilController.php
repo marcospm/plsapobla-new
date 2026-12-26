@@ -7,8 +7,6 @@ use App\Support\ComoUsuario;
 use App\Support\Reglas;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
-use Throwable;
 
 class PerfilController extends Controller
 {
@@ -28,22 +26,9 @@ class PerfilController extends Controller
         return view('perfil', [
             'user' => $user,
             'roles' => $roles ? implode(' · ', $roles) : 'Usuario',
-            'botTelegram' => app(Reglas::class)->telegram()['botUsername'],
             'movil' => app(PushMovilService::class)->paraPantalla((int) $user->id),
             'movilMarcados' => count(array_filter(app(Reglas::class)->prefsAvisos((int) $user->id)['movilByKey'])),
         ]);
-    }
-
-    public function telegram(Request $request)
-    {
-        $data = $request->validate(['telegram_chat_id' => ['nullable', 'string', 'max:64', 'regex:/^(-?\d+|@[A-Za-z0-9_]{4,})$/']], [
-            'telegram_chat_id.regex' => 'El chat ID debe ser un número (p. ej. 401628454) o el @ de un canal.',
-        ]);
-        $chat = trim((string) ($data['telegram_chat_id'] ?? '')) ?: null;
-
-        $this->actualizarPolicia($request, ['telegram_chat_id' => $chat]);
-
-        return back()->with('status', $chat ? 'Chat ID de Telegram guardado.' : 'Chat ID de Telegram borrado.');
     }
 
     /** El propio agente guarda su email (sirve para recuperar la contraseña). */
@@ -61,42 +46,6 @@ class PerfilController extends Controller
         $this->actualizarPolicia($request, ['email' => $email]);
 
         return back()->with('status', $email ? 'Email guardado.' : 'Email borrado.');
-    }
-
-    public function probarTelegram(Request $request)
-    {
-        $user = $request->user();
-        $token = app(Reglas::class)->telegram()['botToken'];
-        if (! $token) {
-            return back()->withErrors(['telegram' => 'El bot de Telegram no está configurado en esta versión (falta el token del bot en Configuraciones → Telegram).']);
-        }
-        if (! $user->telegram_chat_id) {
-            return back()->withErrors(['telegram' => 'Guarda primero tu chat ID.']);
-        }
-        $tg = app(Reglas::class)->telegram();
-        if (! $tg['enabled']) {
-            return back()->withErrors(['telegram' => 'Los avisos de Telegram están desactivados en Configuraciones: no se envía nada.']);
-        }
-        if ($tg['redirectAll']) {
-            return back()->withErrors(['telegram' => 'Telegram está en modo prueba (todo se redirige a un chat): no se envía a tu chat.']);
-        }
-
-        try {
-            $res = Http::timeout(10)->post("https://api.telegram.org/bot{$token}/sendMessage", [
-                'chat_id' => $user->telegram_chat_id,
-                'text' => "✅ Prueba de avisos del Cuadrante · Policía Local de Sa Pobla.\nSi lees esto, tu chat ID es correcto.",
-            ]);
-        } catch (Throwable $e) {
-            report($e);
-
-            return back()->withErrors(['telegram' => 'No se pudo contactar con Telegram.']);
-        }
-
-        if (! $res->successful()) {
-            return back()->withErrors(['telegram' => 'Telegram rechazó el envío: '.($res->json('description') ?: 'error desconocido').'. ¿Le has escrito antes al bot?']);
-        }
-
-        return back()->with('status', 'Mensaje de prueba enviado a tu Telegram.');
     }
 
     /** Aviso para quien ya tiene la antigüedad guardada y quiere cambiarla. */

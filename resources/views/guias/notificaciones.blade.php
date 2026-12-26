@@ -9,17 +9,14 @@
     <ul class="mb-0">
         <li>Ver los <strong>avisos</strong> que te envía la app (aprobaciones, turnos extra, órdenes…).</li>
         <li>Marcarlos como leídos y borrar los viejos.</li>
-        <li>Elegir <strong>qué avisos quieres recibir</strong>, en la app, en el móvil y por Telegram.</li>
+        <li>Elegir <strong>qué avisos quieres recibir</strong>, en la app y en el móvil.</li>
         <li>Recibir los avisos <strong>en el móvil</strong>, como los de cualquier app.</li>
         <li>Entender los <strong>mensajes generales</strong> de la administración.</li>
     </ul>
 </div>
 <div class="guia-caja guia-nota">
     <p class="guia-caja-titulo">Cómo se usa esta guía</p>
-    <ol class="mb-0">
-        <li>En cada foto, lo que tienes que tocar está <span class="guia-rojo">marcado en rojo</span>.</li>
-        <li>Para recibir avisos por Telegram, primero lo tienes que configurar: lo explica la guía <a href="{{ route('guias.show', 'pasos-basicos') }}">Pasos básicos</a>.</li>
-    </ol>
+    <p class="mb-0">En cada foto, lo que tienes que tocar está <span class="guia-rojo">marcado en rojo</span>.</p>
 </div>
 
 <h2 class="guia-part">Ver los avisos</h2>
@@ -43,23 +40,17 @@
 
 <h2 class="guia-part">Elegir qué avisos quieres recibir</h2>
 
-<x-guia-paso numero="4" titulo="«Qué avisos quiero recibir»" img="n04-preferencias.png" movil alt="Tabla de preferencias de avisos con las columnas App, Móvil y Telegram">
-    <p>Arriba en <strong>Mis notificaciones</strong>, toca <strong>Qué avisos quiero recibir</strong> para desplegarlo. Solo salen los temas que te afectan a ti, con tres columnas:</p>
+<x-guia-paso numero="4" titulo="«Qué avisos quiero recibir»" img="n04-preferencias.png" movil alt="Tabla de preferencias de avisos con las columnas App y Móvil">
+    <p>Arriba en <strong>Mis notificaciones</strong>, toca <strong>Qué avisos quiero recibir</strong> para desplegarlo. Solo salen los temas que te afectan a ti, con dos columnas:</p>
     <ul>
         <li><strong>App</strong>: la campana.</li>
         <li><strong>Móvil</strong>: solo llegan si has activado tu móvil (parte siguiente). Con <strong>Desmarcar todos los del móvil</strong> los quitas de golpe y marcas solo los que quieras.</li>
-        <li><strong>Telegram</strong>: solo llegan si lo tienes configurado.</li>
     </ul>
     <p>De entrada está <strong>todo marcado</strong>: desmarca lo que no quieras.</p>
     <p>Si gestionas el cuadrante, en los temas en los que pone <strong>Lo tuyo y lo que piden los agentes</strong> la casilla vale para las dos cosas.</p>
     <p>Si desmarcas <strong>Recibir avisos en la aplicación</strong>, no recibirás ninguno en la campana.</p>
     <p>Toca <strong>Guardar preferencias</strong>.</p>
 </x-guia-paso>
-
-<div class="guia-caja guia-alerta">
-    <p class="guia-caja-titulo">Las convocatorias de turnos extra llegan siempre</p>
-    <p class="mb-0">Las convocatorias de turnos extra llegan por Telegram a toda la plantilla aunque desmarques este tipo.</p>
-</div>
 
 <h2 class="guia-part">Recibir los avisos en el móvil</h2>
 

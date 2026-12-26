@@ -48,6 +48,6 @@
         </table>
     </div></div>
 
-    <p class="mt-4"><a href="{{ route('permisos.index') }}" class="btn btn-volver">← Volver a Permisos</a></p>
+    <p class="mt-4"><a href="{{ route('permisos.index') }}" class="btn btn-volver" data-volver>← Volver</a></p>
 </div>
 @endsection

@@ -201,15 +201,21 @@ class HojaHorasExtraService
         }
     }
 
-    /** La hoja solo se rellena con el turno ya terminado: antes todavía puede cambiar. */
+    /** ¿Ha acabado el turno? Entonces cuenta como hecho y, si falta la hoja, se le recuerda. */
     public static function terminado(array $a): bool
     {
         return self::fin($a) <= now();
     }
 
+    /** La hoja se puede rellenar y enviar desde las 00:00 del día en que empieza el turno. */
+    public static function rellenable(array $a): bool
+    {
+        return $a['fecha'] <= now(Fechas::tz())->format('Y-m-d');
+    }
+
     public static function motivoTodaviaNo(array $a): string
     {
-        return 'Podrás rellenar la hoja cuando acabe el turno: el '.self::fin($a)->format('d/m/Y \a \l\a\s H:i').'.';
+        return 'Podrás rellenar la hoja desde el día del turno: el '.date('d/m/Y', strtotime($a['fecha'])).'.';
     }
 
     public function hojaDe(string $origen, int $ref, int $pid): ?object
@@ -282,7 +288,7 @@ class HojaHorasExtraService
     public function guardar(Policia $u, string $origen, int $ref, array $raw, bool $enviar): object
     {
         $a = $this->asignacion($origen, $ref, (int) $u->id) ?? throw new ErrorNegocio('Solo el agente asignado puede rellenar esta hoja (o la asignación ya no existe).');
-        if (! self::terminado($a)) {
+        if (! self::rellenable($a)) {
             throw new ErrorNegocio(self::motivoTodaviaNo($a));
         }
         $datos = self::normalizar($raw);

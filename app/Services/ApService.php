@@ -6,7 +6,6 @@ use App\Models\Policia;
 use App\Support\AnioCupo;
 use App\Support\Ausencias;
 use App\Support\CuadranteMensual;
-use App\Support\DestinatariosAvisos;
 use App\Support\ErrorCupo;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
@@ -142,7 +141,6 @@ class ApService extends AusenciaService
             $user,
             $id,
             "Nº {$num} solicita un AP el ".Fechas::corta($s->fecha).' ('.CuadranteMensual::labelTurno($s->turno).')'.(($de = self::deOtroAnio($s)) ? ", con un día {$de}" : '').'.',
-            $this->avisos->texto('ap.pendiente', ['agente' => $num, 'fecha' => Fechas::conDia($s->fecha), 'turno' => CuadranteMensual::labelTurno($s->turno), 'motivo' => $s->motivo]),
             'ap',
         );
 
@@ -231,9 +229,6 @@ class ApService extends AusenciaService
         $cuando = Fechas::corta($fecha).' ('.CuadranteMensual::labelTurno($s->turno).')';
         $this->avisos->campana((int) $s->solicitante_id, 'success',
             $this->textoAprobada("Tu AP del {$cuando} ha sido aprobada.", "Se te ha registrado un AP el {$cuando}"), "/ap/{$id}", 'ap');
-        if ((int) $user->id !== (int) $s->solicitante_id) {
-            $this->avisos->telegram($sol, $this->avisos->texto('ap.aprobada', $this->datosTelegram($s)), 'ap');
-        }
 
         return $s;
     }
@@ -264,7 +259,6 @@ class ApService extends AusenciaService
 
         $this->avisos->campana((int) $s->solicitante_id, 'warning',
             'Tu solicitud de AP del '.Fechas::corta($fecha).' ha sido rechazada. Motivo: '.trim((string) $s->motivo_rechazo), "/ap/{$id}", 'ap');
-        $this->avisos->telegram(Policia::find($s->solicitante_id), $this->avisos->texto('ap.rechazada', $this->datosTelegram($s)), 'ap');
 
         return $s;
     }
@@ -281,13 +275,11 @@ class ApService extends AusenciaService
         if ($estabaAprobada) {
             app(TurnoExtraService::class)->retirarCoberturas($user, 'ap', (int) $s->solicitante_id, [[$fecha, (string) CuadranteMensual::normalizar($s->turno)]]);
         }
-        $sol = Policia::find($s->solicitante_id);
         if ($porSolicitante) {
-            $this->avisos->telegramVarios(DestinatariosAvisos::filtrar('ap', 'telegram', $this->avisos->aprobadores((int) $s->solicitante_id)), $this->avisos->texto('ap.cancelada_agente', $this->datosTelegram($s)), 'ap');
+            $this->avisarCancelada($user, $id, 'ap');
         } else {
             $this->avisos->campana((int) $s->solicitante_id, 'warning',
                 'Tu AP del '.Fechas::corta($fecha).' ha sido cancelada: '.$s->motivo_cancelacion, "/ap/{$id}", 'ap');
-            $this->avisos->telegram($sol, $this->avisos->texto('ap.cancelada', $this->datosTelegram($s)), 'ap');
         }
 
         return $s;

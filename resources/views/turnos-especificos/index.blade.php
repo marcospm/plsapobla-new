@@ -14,7 +14,7 @@
             <a href="{{ route('hojas.index') }}" class="btn btn-secondary">Mis hojas de horas extra</a>
             @if ($puedeAsignar)<a href="{{ route('turnos-especificos.asignarForm') }}" class="btn btn-gestion" title="Solo administración y responsables">Asignar</a>@endif
             @if ($puedeAdminEsp)<a href="{{ route('especialidades.index') }}" class="btn btn-gestion" title="Solo administración y responsables">Especialidades</a>@endif
-            <a href="{{ route('dashboard') }}" class="btn btn-volver">← Volver</a>
+            <a href="{{ route('dashboard') }}" class="btn btn-volver" data-volver>← Volver</a>
         </div>
     </div>
     @include('partials.hojas-por-rellenar')

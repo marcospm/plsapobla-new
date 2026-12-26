@@ -217,7 +217,7 @@ class Reglas
     }
 
     /**
-     * Avisos automáticos de Telegram de cada turno: minutos antes de empezar (órdenes e instrucciones
+     * Avisos automáticos de cada turno: minutos antes de empezar (órdenes e instrucciones
      * previstas) y minutos antes de acabar (recordatorio del parte diario).
      *
      * @return array{minutosAntesInicio: int, minutosAntesFin: int}
@@ -227,8 +227,8 @@ class Reglas
         $r = (array) ($this->state()->rules()['avisosTurno'] ?? []);
 
         return [
-            'minutosAntesInicio' => self::intEnRango($r['minutosAntesInicio'] ?? null, 0, 720) ?? 10,
-            'minutosAntesFin' => self::intEnRango($r['minutosAntesFin'] ?? null, 0, 720) ?? 60,
+            'minutosAntesInicio' => self::intEnRango($r['minutosAntesInicio'] ?? null, 0, 60) ?? 10,
+            'minutosAntesFin' => self::intEnRango($r['minutosAntesFin'] ?? null, 0, 60) ?? 60,
         ];
     }
 
@@ -356,25 +356,7 @@ class Reglas
         return ['inicio' => $f($sa['inicio'] ?? null), 'fin' => $f($sa['fin'] ?? null)];
     }
 
-    public function telegram(): array
-    {
-        $tg = (array) ($this->state()->rules()['telegram'] ?? []);
-        // Datos del bot: los de Configuraciones; si están vacíos, los de las variables de entorno.
-        $dato = fn (string $clave, string $env) => trim((string) ($tg[$clave] ?? '')) !== '' ? trim((string) $tg[$clave]) : trim((string) config("services.telegram.{$env}"));
-
-        return [
-            'enabled' => is_bool($tg['enabled'] ?? null) ? $tg['enabled'] : true,
-            'redirectAll' => ($tg['redirectAll'] ?? false) === true,
-            'redirectChatId' => self::chatId($tg['redirectChatId'] ?? null),
-            'notifyGrupoProlongacion' => ($tg['notifyGrupoProlongacion'] ?? false) === true,
-            'botToken' => $dato('botToken', 'bot_token'),
-            'botUsername' => ltrim($dato('botUsername', 'bot_username'), '@') ?: 'plsapobla_bot',
-            'chatGrupo' => self::chatId($dato('chatGrupo', 'chat_id')),
-            'webhookSecret' => $dato('webhookSecret', 'webhook_secret'),
-        ];
-    }
-
-    /** Preferencias de avisos del agente (meta.notifPrefsByUser): campana, Telegram y móvil. */
+    /** Preferencias de avisos del agente (meta.notifPrefsByUser): campana y móvil. */
     public function prefsAvisos(int $policiaId): array
     {
         $p = (array) ($this->state()->meta()['notifPrefsByUser'][(string) $policiaId] ?? []);
@@ -382,28 +364,14 @@ class Reglas
         return [
             'appEnabled' => ($p['appEnabled'] ?? true) !== false,
             'appByKey' => (array) ($p['appByKey'] ?? []),
-            'telegramByKey' => (array) ($p['telegramByKey'] ?? []),
             // Al móvil, todos los tipos mientras no los desmarque (y solo si ha activado algún dispositivo).
             'movilByKey' => (array) ($p['movilByKey'] ?? []) + array_fill_keys(array_keys(NotificacionController::CLAVES), true),
         ];
     }
 
-    /** Copia de seguridad de chat IDs guardada en meta (la usa la app original). */
-    public function chatIdRespaldo(int $policiaId): ?string
-    {
-        return self::chatId($this->state()->meta()['policiasTelegramChatIds'][(string) $policiaId] ?? null);
-    }
-
     public function nextId(string $coleccion): int
     {
         return (int) ($this->state()->payload()['nextIds'][$coleccion] ?? 1);
-    }
-
-    public static function chatId(mixed $v): ?string
-    {
-        $s = trim((string) $v);
-
-        return preg_match('/^(-?\d+|@[A-Za-z0-9_]{4,})$/', $s) ? $s : null;
     }
 
     private static function posInt(mixed $v, int $def): int

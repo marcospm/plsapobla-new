@@ -4,13 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\Policia;
 use App\Services\InformeFdsService as S;
-use App\Support\AppState;
-use App\Support\Avisos;
-use App\Support\ErrorNegocio;
-use App\Support\Reglas;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 
 class InformeFdsController extends Controller
 {
@@ -57,13 +52,12 @@ class InformeFdsController extends Controller
     public function edit(Request $request, int $id)
     {
         $i = $this->svc->find($id) ?? abort(404);
-        $tg = app(Reglas::class)->telegram();
 
         return view('informes-fds.edit', ['i' => $i, 'doc' => S::documento($i), 'turnos' => S::normalizar($i->turnos), 'rango' => S::rango(substr($i->fecha_viernes, 0, 10)),
             'plantel' => $this->plantel(), 'L' => S::I18N[$i->idioma === 'es' ? 'es' : 'ca'], 'puedeEliminar' => $this->svc->puedeEliminar($i, $request->user()),
             'puedeNotificar' => $this->svc->puedeNotificar($i, $request->user()), 'destinatarios' => $this->svc->destinatarios(),
             'notificadoPor' => $i->notificado_por_id ? Policia::find($i->notificado_por_id) : null,
-            'telegram' => $tg['enabled'] && $tg['botToken'] !== '', 'destTg' => array_map('intval', (array) (app(AppState::class)->rules()['informeFinDeSemana']['destinatariosTelegramIds'] ?? [])), 'nums' => Policia::pluck('numero_interno', 'id')]);
+            'nums' => Policia::pluck('numero_interno', 'id')]);
     }
 
     public function update(Request $request, int $id)
@@ -92,47 +86,12 @@ class InformeFdsController extends Controller
             ->header('Content-Type', 'application/msword; charset=utf-8')->header('Content-Disposition', 'attachment; filename="'.$doc['archivo'].'.doc"');
     }
 
-    /** Envía el PDF (generado en el navegador) por Telegram al grupo y/o a agentes. */
-    public function telegram(Request $request, int $id, Avisos $avisos)
-    {
-        $i = $this->svc->find($id) ?? abort(404);
-        $request->validate(['pdf' => ['required', 'file', 'mimes:pdf', 'max:10240'], 'policias' => ['array'], 'policias.*' => ['integer']]);
-        $tg = app(Reglas::class)->telegram();
-        if (! $tg['enabled'] || $tg['botToken'] === '') {
-            throw new ErrorNegocio('Telegram está desactivado en Configuraciones: no se ha enviado nada.');
-        }
-        $grupo = $request->boolean('grupo');
-        $ids = array_map('intval', (array) $request->input('policias', []));
-        if (! $grupo && ! $ids) {
-            throw new ErrorNegocio('Selecciona al menos un destinatario.');
-        }
-        $doc = S::documento($i);
-        $ruta = $request->file('pdf')->getRealPath();
-        $pie = $doc['titulo']."\n".$doc['f1'].' – '.$doc['f2'];
-        $ok = 0;
-        $fallos = [];
-        if ($grupo) {
-            $chat = $tg['chatGrupo'];
-            $chat && $avisos->enviarDocumento($chat, $ruta, $doc['archivo'].'.pdf', $pie) ? $ok++ : $fallos[] = 'grupo';
-        }
-        foreach (Policia::whereIn('id', $ids)->get() as $p) {
-            $chat = Reglas::chatId($p->telegram_chat_id) ?? app(Reglas::class)->chatIdRespaldo((int) $p->id);
-            $chat && $avisos->enviarDocumento($chat, $ruta, $doc['archivo'].'.pdf', $pie) ? $ok++ : $fallos[] = 'núm. '.($p->numero_interno ?: $p->id);
-        }
-        Log::info('Informe FDS enviado por Telegram', ['informe' => $id, 'ok' => $ok, 'fallos' => $fallos, 'usuario' => $request->user()->id]);
-        if (! $ok) {
-            throw new ErrorNegocio('No se pudo enviar a ningún destinatario ('.implode(', ', $fallos).'). Revisa que tengan Telegram vinculado.');
-        }
-
-        return back()->with('status', "PDF enviado a {$ok} destinatario(s).".($fallos ? ' Sin enviar: '.implode(', ', $fallos).'.' : ''));
-    }
-
-    /** Avisa a los destinatarios del informe semanal (app y, de apoyo, Telegram). */
+    /** Avisa a los destinatarios del informe semanal. */
     public function notificar(Request $request, int $id)
     {
         $n = $this->svc->notificar($request->user(), $id);
 
-        return redirect()->route('informes-fds.edit', $id)->with('status', "Informe notificado a {$n} persona(s) en la app".(app(Avisos::class)->telegramActivo() ? ' y por Telegram.' : '.'));
+        return redirect()->route('informes-fds.edit', $id)->with('status', "Informe notificado a {$n} persona(s).");
     }
 
     public function destroy(Request $request, int $id)

@@ -22,7 +22,7 @@
             <a href="{{ route('hojas-servicio.edit', $h->id) }}" class="btn btn-primary hoja-accion-modo{{ $editar ? ' is-active-mode' : '' }}">Editar</a>
             <button type="button" class="btn btn-secondary" onclick="window.print()">Imprimir / PDF</button>
             @if ($editar)<button type="submit" form="form-hoja" class="btn btn-primary hoja-accion-guardar">Guardar</button>@endif
-            <a href="{{ route('hojas-servicio.index') }}" class="btn btn-volver">← Volver</a>
+            <a href="{{ route('hojas-servicio.index') }}" class="btn btn-volver" data-volver>← Volver</a>
         </div>
     </div>
 

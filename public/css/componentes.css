@@ -650,3 +650,14 @@ td .marcar-leida { display: inline-flex; margin: 0 0 0 0.4rem; }
 .inicio-aviso small { display: block; }
 .inicio-avisos-pie { display: flex; gap: 0.5rem; flex-wrap: wrap; justify-content: flex-end; padding: 0.6rem 0; border-top: 1px solid #bfdbfe; }
 .marcar-leida-todas { margin-top: 0.5rem; padding-top: 0.5rem; border-top: 1px solid #fde68a; }
+
+/* Flecha de volver a la pantalla anterior, en la barra de arriba. */
+.nav-volver { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 2.5rem; height: 2.5rem; margin-left: -0.5rem; border-radius: 999px; }
+.nav-volver:hover, .nav-volver:focus-visible { background: rgba(255, 255, 255, 0.15); }
+.nav-volver .icono { width: 1.4rem; height: 1.4rem; }
+.nav-volver + .navbar-brand { margin-right: auto; }
+@media (max-width: 480px) {
+  /* Sin sitio para todo: el escudo lleva a Inicio, que ya tiene su botón. */
+  .nav-volver { margin-left: -0.25rem; width: 2.25rem; }
+  .nav-volver + .navbar-brand-con-roles { display: none; }
+}

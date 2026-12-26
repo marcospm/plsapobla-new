@@ -40,7 +40,7 @@
             @if ($puedeCancelar && $pendiente && $propia)
                 <form method="POST" action="{{ route('material.accion', [$tipo, $s->id, 'cancelar']) }}">@csrf<button class="btn btn-outline-danger" type="submit" data-confirmar="¿Retirar esta petición? Quedará cancelada y se avisará al responsable." data-confirmar-boton="Retirar" data-confirmar-peligro>Retirar solicitud</button></form>
             @endif
-            <a href="{{ route('material.index', $tipo) }}" class="btn btn-volver">← Volver</a>
+            <a href="{{ route('material.index', $tipo) }}" class="btn btn-volver" data-volver>← Volver</a>
         </div>
     </div></div>
 </div>

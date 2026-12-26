@@ -27,7 +27,7 @@
                 <form method="POST" action="{{ route('hojas.procesar', $h->id) }}">@csrf<button class="btn btn-gestion" type="submit" title="Solo quien procesa las hojas">Marcar procesada</button></form>
             @endif
             @if ($corregible)<a class="btn btn-secondary" href="{{ route('hojas.form', [$h->origen, $h->referencia_id]) }}">Corregir</a>@endif
-            <a class="btn btn-volver" href="{{ $gestor && (int) $h->policia_id !== (int) auth()->id() ? route('hojas.pendientes') : route('hojas.index') }}">← Volver</a>
+            <a class="btn btn-volver" href="{{ $gestor && (int) $h->policia_id !== (int) auth()->id() ? route('hojas.pendientes') : route('hojas.index') }}" data-volver>← Volver</a>
         </div>
     </div>
     <div style="overflow-x:auto"><div class="hx" id="hx-hoja">

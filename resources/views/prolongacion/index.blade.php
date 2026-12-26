@@ -12,7 +12,7 @@
         <div class="d-flex gap-2" style="flex-wrap:wrap">
             <a href="{{ route('prolongacion.create') }}" class="btn btn-primary">Reportar</a>
             @if ($puedeAsignar)<a href="{{ route('prolongacion.asignarForm') }}" class="btn btn-gestion" title="Solo administración y responsables">Asignar</a>@endif
-            <a href="{{ route('dashboard') }}" class="btn btn-volver">← Volver</a>
+            <a href="{{ route('dashboard') }}" class="btn btn-volver" data-volver>← Volver</a>
         </div>
     </div>
     @if ($paraLeer->isNotEmpty())

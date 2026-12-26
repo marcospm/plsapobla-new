@@ -10,7 +10,6 @@ use App\Support\ComoUsuario;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
 use App\Support\Jornada;
-use App\Support\PlantillasTelegram;
 use App\Support\Prioridad;
 use DateTimeImmutable;
 use Illuminate\Support\Collection;
@@ -27,7 +26,7 @@ class TurnoMunicipalService
 
     public const I = 'turnos_municipales_inscripciones';
 
-    public function __construct(private TurnoExtraService $local, private Avisos $avisos, private PlantillasTelegram $textos) {}
+    public function __construct(private TurnoExtraService $local, private Avisos $avisos) {}
 
     public function puedeCrear(?Policia $u): bool
     {
@@ -59,11 +58,14 @@ class TurnoMunicipalService
         if (! $t->activo) {
             return 'cerrado';
         }
-        if ($t->cubierto_en || ($t->plazas !== null && $insc->where('estado', 'asignado')->count() >= (int) $t->plazas)) {
-            return 'cubierto';
-        }
 
-        return 'abierto';
+        return self::cubierto($t, $insc) ? 'cubierto' : 'abierto';
+    }
+
+    /** ¿Tiene ya todas las plazas, o se ha dado por cubierto a mano? */
+    public static function cubierto(object $t, Collection $insc): bool
+    {
+        return $t->cubierto_en !== null || ($t->plazas !== null && $insc->where('estado', 'asignado')->count() >= (int) $t->plazas);
     }
 
     /** Bloque horario con el que se valida la jornada. */
@@ -165,14 +167,6 @@ class TurnoMunicipalService
         return $id;
     }
 
-    private function fechas(object $t): string
-    {
-        $i = substr($t->fecha_inicio, 0, 10);
-        $f = substr($t->fecha_fin, 0, 10);
-
-        return $i === $f ? Fechas::conDia($i) : Fechas::conDia($i).' – '.Fechas::corta($f);
-    }
-
     private function anunciar(object $t, ?int $plazasLibres, ?int $excluir, bool $reabierto = false): void
     {
         $urg = (bool) $t->urgente;
@@ -186,28 +180,6 @@ class TurnoMunicipalService
         foreach ($plantel as $p) {
             $this->avisos->campana((int) $p->id, $urg ? 'warning' : 'info', "{$base} Tu turno ese día: ".TurnoExtraService::resumenDia((int) $p->id, $f).'. '.($urg ? 'Se necesita cobertura lo antes posible. Apúntate si puedes.' : 'Apúntate si puedes cubrirlo.'), "/turnos-extra/mun-{$t->id}", 'turnos-extra');
         }
-        // Telegram es un apoyo: si está apagado no se prepara nada, y un fallo aquí no afecta al turno ya creado.
-        if (! $this->avisos->telegramActivo()) {
-            return;
-        }
-        $this->avisos->sinFallar('turno extra en otro municipio', function () use ($urg, $reabierto, $t, $plz, $plantel, $f) {
-            $comun = [
-                'aviso' => $urg ? 'URGENTE · Nuevo turno extra' : ($reabierto ? 'Plaza libre' : 'Nuevo turno extra'), 'municipio' => $t->municipio,
-                'urgente' => $urg ? '⚠️ Cobertura urgente: se necesita respuesta lo antes posible.' : '',
-                'fechas' => $this->fechas($t), 'horario' => "{$t->hora_inicio} – {$t->hora_fin}", 'plazas' => ucfirst($plz), 'detalle' => $t->detalle,
-                'limite' => $t->inscripcion_hasta ? (new DateTimeImmutable($t->inscripcion_hasta))->setTimezone(Fechas::tz())->format('d/m/Y H:i') : '',
-            ];
-            $this->avisos->grupo($this->textos->render('extra_mun.nuevo.grupo', $comun));
-            // A todos: quien puede apuntarse recibe los botones; quien no, la razón (la misma que ve en la web).
-            $this->avisos->telegramMasivo($plantel->map(function ($p) use ($comun, $t, $f) {
-                $vars = $comun + ['tu_turno' => TurnoExtraService::resumenDia((int) $p->id, $f)];
-                if ($motivo = $this->motivoNoPuedeApuntarse($t, $p)) {
-                    return [$p, $this->textos->render('extra_mun.nuevo.no_puede', $vars + ['razon' => rtrim(preg_replace('/^No puedes apuntarte a este turno extra:\s*/u', '', $motivo), '.')]), null];
-                }
-
-                return [$p, $this->textos->render('extra_mun.nuevo.puede', $vars), TelegramBotService::tecladoExtra('M', (int) $t->id, (int) $p->id)];
-            })->all(), 'turnos-extra', true);
-        });
     }
 
     public function actualizar(Policia $u, int $id, array $d): void
@@ -246,19 +218,15 @@ class TurnoMunicipalService
 
             return [$cambio ? $t : null, $asig];
         });
-        $t = $this->find($id);
         $this->avisos->campanaPlantel('info', "Turno extra actualizado ({$municipio}): ".Fechas::corta($ini).($fin !== $ini ? '–'.Fechas::corta($fin) : '')." · {$hi}–{$hf}.", "/turnos-extra/mun-{$id}", 'turnos-extra', (int) $u->id);
-        $this->avisos->grupo($this->textos->render('extra_mun.actualizado.grupo', ['municipio' => $municipio, 'fechas' => $this->fechas($t), 'horario' => "{$hi} – {$hf}",
-            'plazas' => $plazas === null ? 'Sin límite de plazas' : "{$plazas} plaza".($plazas > 1 ? 's' : ''), 'detalle' => $detalle]));
         if ($antes) {
             foreach ($asignados as $i) {
                 $this->avisos->campana((int) $i->policia_id, 'info', "Han actualizado tu turno extra asignado en {$municipio}: ".Fechas::corta($ini)." {$hi}–{$hf}.", "/turnos-extra/mun-{$id}", 'turnos-extra');
-                $this->avisos->telegram(Policia::find($i->policia_id), $this->textos->render('extra_mun.modificado.asignado', ['municipio' => $municipio, 'fecha' => Fechas::conDia($ini), 'horario' => "{$hi} – {$hf}"]), 'turnos-extra');
             }
         }
     }
 
-    /** Cerrar la convocatoria (no admite más inscripciones). */
+    /** Cerrar la convocatoria (no admite más inscripciones). Si no estaba cubierta, se avisa a los apuntados. */
     public function cerrar(Policia $u, int $id): void
     {
         if (! $this->puedeCrear($u)) {
@@ -277,7 +245,13 @@ class TurnoMunicipalService
 
             return $t;
         });
-        $this->avisos->grupo($this->textos->render('extra_mun.cerrado.grupo', ['municipio' => $t->municipio, 'fechas' => $this->fechas($t), 'horario' => "{$t->hora_inicio} – {$t->hora_fin}", 'detalle' => $t->detalle]));
+        $insc = $this->inscripciones($id);
+        if (self::cubierto($t, $insc)) {
+            return; // a quien no le ha tocado se lo dice AvisosTurnosExtraService
+        }
+        foreach ($insc->where('estado', 'inscrito') as $i) {
+            $this->avisos->campana((int) $i->policia_id, 'warning', "Se ha cerrado el turno extra en {$t->municipio} del ".Fechas::corta($t->fecha_inicio).' al que te habías apuntado.', "/turnos-extra/mun-{$id}", 'turnos-extra');
+        }
     }
 
     private function snapshot(object $t, ?array $stats = null): array
@@ -376,7 +350,7 @@ class TurnoMunicipalService
         if (! $this->puedeAsignar($u)) {
             throw new ErrorNegocio('No tienes permiso para asignar turnos extra.');
         }
-        [$t, $p, $cubierto, $insc] = ComoUsuario::autorizado($u, function () use ($u, $inscripcionId) {
+        [$t, $p] = ComoUsuario::autorizado($u, function () use ($u, $inscripcionId) {
             Bloqueo::tomar(TurnoExtraService::COLA);
             $ins = DB::table(self::I)->where('id', $inscripcionId)->first() ?? throw new ErrorNegocio('Inscripción no encontrada.');
             $t = $this->find((int) $ins->turno_municipal_id, true) ?? throw new ErrorNegocio('Turno no encontrado.');
@@ -403,17 +377,13 @@ class TurnoMunicipalService
             DB::table(self::I)->where('id', $inscripcionId)->where('estado', 'inscrito')->update(['estado' => 'asignado', 'asignado_por_id' => $u->id, 'asignado_en' => now()])
                 || throw new ErrorNegocio('La inscripción ha cambiado mientras tanto. Recarga la página.');
             $insc = $this->inscripciones((int) $t->id);
-            $cubierto = $t->plazas !== null && $insc->where('estado', 'asignado')->count() >= (int) $t->plazas;
-            if ($cubierto) {
+            if ($t->plazas !== null && $insc->where('estado', 'asignado')->count() >= (int) $t->plazas) {
                 DB::table(self::T)->where('id', $t->id)->update(['prioridad_snapshot' => json_encode($this->snapshot($t, $stats))]);
             }
 
-            return [$t, $p, $cubierto, $insc];
+            return [$t, $p];
         });
         $this->avisarAsignado($t, $p, false);
-        if ($cubierto) {
-            $this->avisarCubierto($t, $insc);
-        }
     }
 
     /**
@@ -513,13 +483,6 @@ class TurnoMunicipalService
     private function avisarAsignado(object $t, Policia $p, bool $urgencia): void
     {
         $this->avisos->campana((int) $p->id, 'success', ($urgencia ? 'Te han asignado por urgencia el turno extra en ' : 'Te han asignado el turno extra en otro municipio de ')."{$t->municipio} (".Fechas::corta($t->fecha_inicio).').', "/turnos-extra/mun-{$t->id}", 'turnos-extra');
-        $this->avisos->telegram($p, $this->textos->render('extra_mun.asignado', ['municipio' => $t->municipio, 'fecha' => Fechas::conDia($t->fecha_inicio), 'horario' => "{$t->hora_inicio} – {$t->hora_fin}"]), 'turnos-extra');
-    }
-
-    private function avisarCubierto(object $t, Collection $insc): void
-    {
-        $nums = $insc->where('estado', 'asignado')->map(fn ($i) => Policia::whereKey($i->policia_id)->value('numero_interno') ?: "#{$i->policia_id}")->implode(', ');
-        $this->avisos->grupo($this->textos->render('extra_mun.cubierto.grupo', ['municipio' => $t->municipio, 'fechas' => $this->fechas($t), 'horario' => "{$t->hora_inicio} – {$t->hora_fin}", 'asignados' => $nums]));
     }
 
     /** Convocatoria sin número de plazas: se da por cubierta a mano. */
@@ -528,7 +491,7 @@ class TurnoMunicipalService
         if (! $this->puedeAsignar($u)) {
             throw new ErrorNegocio('No tienes permiso para cubrir turnos extra.');
         }
-        [$t, $insc] = ComoUsuario::autorizado($u, function () use ($id) {
+        ComoUsuario::autorizado($u, function () use ($id) {
             $t = $this->find($id, true) ?? throw new ErrorNegocio('Turno no encontrado.');
             if (! $t->activo) {
                 throw new ErrorNegocio('Esta convocatoria está cerrada.');
@@ -540,10 +503,7 @@ class TurnoMunicipalService
                 throw new ErrorNegocio('Este turno extra ya está cubierto.');
             }
             DB::table(self::T)->where('id', $id)->update(['cubierto_en' => now(), 'prioridad_snapshot' => json_encode($this->snapshot($t))]);
-
-            return [$t, $this->inscripciones($id)];
         });
-        $this->avisarCubierto($t, $insc);
     }
 
     /** Cierra ya el periodo para apuntarse (como si el plazo terminara ahora). Lo puede quien puede editar el turno. */
@@ -588,7 +548,6 @@ class TurnoMunicipalService
         });
         if (! $propio && ($p = Policia::find($ins->policia_id))) {
             $this->avisos->campana((int) $p->id, 'warning', "Te han desasignado del turno extra en otro municipio de {$t->municipio} (".Fechas::corta($t->fecha_inicio).').', "/turnos-extra/mun-{$t->id}", 'turnos-extra');
-            $this->avisos->telegram($p, $this->textos->render('extra_mun.desasignado', ['municipio' => $t->municipio, 'fecha' => Fechas::conDia($t->fecha_inicio), 'horario' => "{$t->hora_inicio} – {$t->hora_fin}"]), 'turnos-extra');
         }
         // No se vuelve a avisar a la plantilla: la plaza queda libre y el responsable decide si reanunciarla.
     }
@@ -633,6 +592,5 @@ class TurnoMunicipalService
         ComoUsuario::autorizado($u, fn () => DB::table(self::I)->where('id', $inscripcionId)->where('estado', 'inscrito')->update(['estado' => 'rechazado']));
         $t = $this->find((int) $ins->turno_municipal_id);
         $this->avisos->campana((int) $ins->policia_id, 'warning', "Tu inscripción al turno extra en otro municipio de {$t->municipio} ha sido rechazada.", "/turnos-extra/mun-{$t->id}", 'turnos-extra');
-        $this->avisos->telegram(Policia::find($ins->policia_id), $this->textos->render('extra_mun.rechazada', ['municipio' => $t->municipio, 'fechas' => $this->fechas($t), 'horario' => "{$t->hora_inicio} – {$t->hora_fin}"]), 'turnos-extra');
     }
 }

@@ -24,7 +24,7 @@ class VerLogsTest extends E2ETestCase
             '#0 /app/app/Http/Controllers/AusenciaController.php(91): Illuminate\\Database\\Query\\Builder->get()',
             '#1 {main}',
             '"} ',
-            '[2026-12-21 09:20:00] production.WARNING: No se pudo contactar con Telegram {"error":"Telegram caído"} ',
+            '[2026-12-21 09:20:00] production.WARNING: No se pudo contactar con el correo {"error":"Correo caído"} ',
             '[2026-12-21 09:30:00] production.ERROR: Fallo raro {"ref":"ABCD1234","exception":"[object] (RuntimeException(code: 0): Fallo raro at /app/app/Services/X.php:10)',
             '[stacktrace]',
             '#0 {main}',
@@ -52,14 +52,14 @@ class VerLogsTest extends E2ETestCase
         $html = $this->puedeVer(1, '/logs')->assertSee('Referencia UI8DXFA6')->assertSee('Referencia ABCD1234')
             ->assertSee('GET https://app.test/vacaciones?texto=82')->assertSee('Connection.php:856')->assertSee('AusenciaController.php(91)')
             ->assertSee('QueryException (1)')->assertSee('RuntimeException (1)')
-            ->assertDontSee('No se pudo contactar con Telegram')->assertDontSee('Ajustes del cuadrante pasados')->getContent();
+            ->assertDontSee('No se pudo contactar con el correo')->assertDontSee('Ajustes del cuadrante pasados')->getContent();
         $this->assertLessThan(strpos($html, 'UI8DXFA6'), strpos($html, 'ABCD1234'), 'El más reciente va primero');
 
         // Por tipo de excepción.
         $this->puedeVer(1, '/logs?tipo='.urlencode('Illuminate\Database\QueryException'))->assertSee('Referencia UI8DXFA6')->assertDontSee('Referencia ABCD1234');
         // Por texto (la referencia que da el agente) y con los avisos.
         $this->puedeVer(1, '/logs?texto=abcd1234')->assertSee('Referencia ABCD1234')->assertDontSee('Referencia UI8DXFA6');
-        $this->puedeVer(1, '/logs?nivel=avisos')->assertSee('No se pudo contactar con Telegram')->assertDontSee('Ajustes del cuadrante pasados');
+        $this->puedeVer(1, '/logs?nivel=avisos')->assertSee('No se pudo contactar con el correo')->assertDontSee('Ajustes del cuadrante pasados');
         $this->puedeVer(1, '/logs?nivel=todos')->assertSee('Ajustes del cuadrante pasados');
 
         $this->como(1)->get('/logs/descargar')->assertOk()->assertDownload();

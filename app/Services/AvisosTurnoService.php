@@ -2,35 +2,41 @@
 
 namespace App\Services;
 
-use App\Http\Controllers\OrdenServicioController;
 use App\Models\Policia;
+use App\Support\AppState;
 use App\Support\Avisos;
 use App\Support\CuadranteMensual;
 use App\Support\Fechas;
 use App\Support\Reglas;
 use DateTimeImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
- * Avisos automáticos de Telegram de cada turno (día 06:00–18:00, noche 18:00–06:00):
+ * Avisos automáticos (campana y móvil) a quien trabaja cada turno (día 06:00–18:00, noche 18:00–06:00):
  *  - «instrucciones»: X minutos antes de empezar, las órdenes e instrucciones previstas para ese turno
  *    (Hojas de servicio → Planificar). Solo si hay alguna.
  *  - «parte»: X minutos antes de acabar, el recordatorio de rellenar el parte diario de servicio.
- * Lo llama cada minuto la tarea programada (php artisan avisos:turno). Cada aviso sale una sola vez
- * (tabla app_avisos_turno). Si la tarea se retrasa, se envía igual hasta MARGEN minutos después
- * del inicio o del fin. Telegram es un apoyo: un fallo no afecta a nada más.
+ *  - «informe»: el domingo a las 19:30, a quien está de turno, el recordatorio de hacer el informe semanal.
+ * Los dos primeros solo salen con el módulo «Hojas de servicio» activado en Configuraciones; el tercero, con «Informe semanal».
+ * Los lanza la tarea programada (php artisan avisos:turno). Cada aviso sale una sola vez (tabla app_avisos_turno).
+ * Si la tarea se retrasa, se envía igual hasta MARGEN minutos después del inicio o del fin.
  */
 class AvisosTurnoService
 {
     public const TABLA = 'app_avisos_turno';
 
     /** Minutos de margen tras el inicio o el fin en los que el aviso aún se envía si la tarea se retrasó. */
-    public const MARGEN = 5;
+    public const MARGEN = 15;
 
-    public const DURACION_HORAS = 12;
+    /** Entre qué horas del domingo se envía el recordatorio del informe semanal (la segunda, por si la tarea se retrasa). */
+    public const INFORME_DESDE = '19:30';
 
-    public function __construct(private Reglas $reglas, private Avisos $avisos, private HojaServicioService $hojas) {}
+    public const INFORME_HASTA = '22:00';
+
+    public function __construct(private Reglas $reglas, private Avisos $avisos, private HojaServicioService $hojas, private AppState $state) {}
 
     /**
      * Envía los avisos que tocan ahora.
@@ -40,72 +46,122 @@ class AvisosTurnoService
     public function enviarPendientes(?DateTimeImmutable $ahora = null): array
     {
         $ahora ??= new DateTimeImmutable('now', Fechas::tz());
-        if (! $this->avisos->telegramActivo()) {
-            return [];
-        }
-        $min = $this->reglas->avisosTurno();
         $hecho = [];
-        foreach ([-1, 0, 1] as $d) {
-            $f = $ahora->modify("{$d} day")->format('Y-m-d');
-            foreach (['dia', 'noche'] as $turno) {
-                $inicio = Fechas::inicioTurno($f, $turno);
-                $fin = $inicio->modify('+'.self::DURACION_HORAS.' hours');
-                foreach (['instrucciones' => [$inicio, $min['minutosAntesInicio']], 'parte' => [$fin, $min['minutosAntesFin']]] as $tipo => [$momento, $antes]) {
-                    if ($ahora < $momento->modify("-{$antes} minutes") || $ahora >= $momento->modify('+'.self::MARGEN.' minutes')) {
-                        continue;
-                    }
-                    $n = $this->enviar($tipo, $f, $turno, $inicio, $fin);
-                    if ($n !== null) {
-                        $hecho[] = ['tipo' => $tipo, 'fecha' => $f, 'turno' => $turno, 'destinatarios' => $n];
-                    }
-                }
+        foreach ([...$this->delTurno($ahora), ...$this->delInforme($ahora)] as [$tipo, $f, $turno]) {
+            $n = $this->enviar($tipo, $f, $turno);
+            if ($n !== null) {
+                $hecho[] = ['tipo' => $tipo, 'fecha' => $f, 'turno' => $turno, 'destinatarios' => $n];
             }
         }
 
         return $hecho;
     }
 
-    /** Envía un aviso si no se había enviado ya. Devuelve a cuántos llegó, o null si no tocaba. */
-    private function enviar(string $tipo, string $f, string $turno, DateTimeImmutable $inicio, DateTimeImmutable $fin): ?int
+    /**
+     * Avisos de antes de empezar y de antes de acabar que tocan a esta hora.
+     *
+     * @return list<array{0: string, 1: string, 2: string}> tipo, fecha y turno
+     */
+    private function delTurno(DateTimeImmutable $ahora): array
+    {
+        if (! $this->state->moduloVisible('hojasServicio')) {
+            return [];
+        }
+        $min = $this->reglas->avisosTurno();
+        $tocan = [];
+        foreach ([-1, 0, 1] as $d) {
+            $f = $ahora->modify("{$d} day")->format('Y-m-d');
+            foreach (['dia', 'noche'] as $turno) {
+                foreach (['instrucciones' => [Fechas::inicioTurno($f, $turno), $min['minutosAntesInicio']], 'parte' => [self::fin($f, $turno), $min['minutosAntesFin']]] as $tipo => [$momento, $antes]) {
+                    if ($ahora >= $momento->modify("-{$antes} minutes") && $ahora < $momento->modify('+'.self::MARGEN.' minutes')) {
+                        $tocan[] = [$tipo, $f, $turno];
+                    }
+                }
+            }
+        }
+
+        return $tocan;
+    }
+
+    /**
+     * El recordatorio del informe semanal, si es domingo a su hora y todavía no se ha notificado el de este fin de semana.
+     *
+     * @return list<array{0: string, 1: string, 2: string}> tipo, fecha y turno
+     */
+    private function delInforme(DateTimeImmutable $ahora): array
+    {
+        $hora = $ahora->format('H:i');
+        if ($ahora->format('w') !== '0' || $hora < self::INFORME_DESDE || $hora >= self::INFORME_HASTA || ! $this->state->moduloVisible('informeFinDeSemana')) {
+            return [];
+        }
+        $domingo = $ahora->format('Y-m-d');
+        $hecho = DB::table(InformeFdsService::TABLA)->where('fecha_viernes', InformeFdsService::rango($domingo)['viernes'])->whereNotNull('notificado_en')->exists();
+
+        return $hecho ? [] : [['informe', $domingo, 'noche']];
+    }
+
+    /** Un turno acaba cuando empieza el siguiente. */
+    private static function fin(string $f, string $turno): DateTimeImmutable
+    {
+        return $turno === 'dia' ? Fechas::inicioTurno($f, 'noche') : Fechas::inicioTurno((new DateTimeImmutable($f))->modify('+1 day')->format('Y-m-d'), 'dia');
+    }
+
+    /** Envía un aviso si no se había enviado ya. Devuelve a cuántos agentes, o null si no tocaba. */
+    private function enviar(string $tipo, string $f, string $turno): ?int
     {
         if (DB::table(self::TABLA)->where('fecha', $f)->where('turno', $turno)->where('tipo', $tipo)->exists()) {
             return null;
         }
-        $valores = ['fecha' => Fechas::conDia($f), 'turno' => CuadranteMensual::labelTurno($turno), 'inicio' => $inicio->format('H:i'), 'fin' => $fin->format('H:i')];
-        $teclado = null;
-        if ($tipo === 'instrucciones') {
-            $previstas = $this->hojas->previstas($f, $turno);
-            if ($previstas->isEmpty()) {
-                return null; // sin órdenes ni instrucciones para ese turno: no se envía nada
-            }
-            $valores['lista'] = $previstas->map(fn ($v) => $v->orden_id
-                ? '📄 Orden de servicio: '.(trim((string) $v->orden_titulo) ?: 'sin título')
-                : '📌 '.trim((string) $v->instruccion))->implode("\n");
-            $botones = $previstas->filter(fn ($v) => $v->orden_id && $v->orden_titulo !== null)->take(5)
-                ->map(fn ($v) => [['text' => '📄 '.mb_substr(trim((string) $v->orden_titulo) ?: 'Orden de servicio', 0, 40), 'url' => OrdenServicioController::urlPublica((object) ['id' => $v->orden_id])]])->values()->all();
-            $teclado = $botones ? ['inline_keyboard' => $botones] : null;
-        } else {
-            $hojaId = DB::table(HojaServicioService::TABLA)->where('fecha', $f)->where('turno', $turno)->value('id');
-            $teclado = ['inline_keyboard' => [[['text' => '📝 Abrir el parte del turno', 'url' => $hojaId ? route('hojas-servicio.show', $hojaId) : route('hojas-servicio.index')]]]];
-        }
-        $texto = $this->avisos->texto("turno.{$tipo}", $valores);
-        if (trim($texto) === '') {
-            return null; // mensaje desactivado en Configuraciones: no se marca, por si se vuelve a encender a tiempo
-        }
-        $ids = $this->hojas->deTurno($f, $turno)->pluck('id')->all();
-        $agentes = Policia::query()->whereIn('id', $ids ?: [0])->where(fn ($q) => $q->whereNull('activo')->orWhere('activo', true))->get();
+        $aviso = $this->mensaje($tipo, $f, $turno);
+        $agentes = $aviso ? $this->agentes($f, $turno) : collect();
         if ($agentes->isEmpty()) {
-            return null; // nadie trabaja ese turno
+            return null; // no hay nada que decir o nadie trabaja ese turno
         }
         // Se marca antes de enviar: si dos tareas coinciden, solo una lo envía.
         try {
-            $id = DB::table(self::TABLA)->insertGetId(['fecha' => $f, 'turno' => $turno, 'tipo' => $tipo, 'enviado_en' => now()]);
+            DB::table(self::TABLA)->insert(['fecha' => $f, 'turno' => $turno, 'tipo' => $tipo, 'enviado_en' => now(), 'destinatarios' => $agentes->count()]);
         } catch (UniqueConstraintViolationException) {
             return null;
         }
-        $n = $this->avisos->telegramMasivo($agentes->map(fn (Policia $p) => [$p, $texto, $teclado])->all(), 'hojas-servicio');
-        DB::table(self::TABLA)->where('id', $id)->update(['destinatarios' => $n]);
+        [$texto, $hash, $clave] = $aviso;
+        foreach ($agentes as $p) {
+            $this->avisos->campana((int) $p->id, 'info', $texto, $hash, $clave);
+        }
 
-        return $n;
+        return $agentes->count();
+    }
+
+    /**
+     * Texto, pantalla a la que lleva y tipo de aviso; null si no hay nada que avisar.
+     *
+     * @return array{0: string, 1: string, 2: string}|null
+     */
+    private function mensaje(string $tipo, string $f, string $turno): ?array
+    {
+        if ($tipo === 'informe') {
+            return ['Hoy toca hacer el informe semanal del fin de semana. Cuando esté terminado, pulsa «Notificar».', '/informes-fin-de-semana', 'informes-fds'];
+        }
+        $hojaId = DB::table(HojaServicioService::TABLA)->where('fecha', $f)->where('turno', $turno)->value('id');
+        $hash = $hojaId ? "/hojas-servicio/{$hojaId}" : '/hojas-servicio';
+        $cual = CuadranteMensual::labelTurno($turno).' del '.Fechas::conDia($f);
+        if ($tipo === 'parte') {
+            return ["Tu turno de {$cual} está a punto de acabar: recuerda rellenar el parte diario de servicio.", $hash, 'hojas-servicio'];
+        }
+        $previstas = $this->hojas->previstas($f, $turno);
+        if ($previstas->isEmpty()) {
+            return null;
+        }
+        $lista = $previstas->map(fn ($v) => $v->orden_id
+            ? 'orden de servicio «'.(trim((string) $v->orden_titulo) ?: 'sin título').'»'
+            : Str::squish((string) $v->instruccion))->implode('; ');
+
+        return ["Para tu turno de {$cual}: ".Str::limit($lista, 400, '…'), $hash, 'hojas-servicio'];
+    }
+
+    /** @return Collection<int, Policia> los activos que trabajan ese turno */
+    private function agentes(string $f, string $turno): Collection
+    {
+        return Policia::query()->whereIn('id', $this->hojas->deTurno($f, $turno)->pluck('id')->all() ?: [0])
+            ->where(fn ($q) => $q->whereNull('activo')->orWhere('activo', true))->get();
     }
 }

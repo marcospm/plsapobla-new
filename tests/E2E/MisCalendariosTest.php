@@ -208,13 +208,13 @@ class MisCalendariosTest extends E2ETestCase
         [$f, $turno] = $this->diaTrabajo(6, $this->dia(10));
         $libre = $this->diaLibre(6, $this->dia(10));
         $delDia = fn (string $fecha) => array_values(array_filter($this->calendarioDe($url), fn ($e) => $e['fecha'] === $fecha));
-        $esperado = $turno === 'dia' ? ['06:00', '18:00', 'Turno de día'] : ['18:00', '06:00', 'Turno de tarde'];
-        $this->assertSame([$esperado], array_map(fn ($e) => [$e['hora'], $e['fin'], $e['titulo']], $delDia($f)), 'Con la hora de aquí, también en verano');
+        $esperado = $turno === 'dia' ? ['06:00', '18:00', 'Turno de día 06:00–18:00'] : ['18:00', '00:00', 'Turno de tarde 18:00–06:00'];
+        $this->assertSame([$esperado], array_map(fn ($e) => [$e['hora'], $e['fin'], $e['titulo']], $delDia($f)), 'Con la hora de aquí, también en verano; el que acaba al día siguiente, solo hasta las 00:00');
         $this->assertSame([], $delDia($libre), 'Los libres no salen');
 
         // Un cambio en el cuadrante sale la próxima vez que lo leen, sin tocar el enlace ni contar el motivo.
         $this->ok(1, '/cuadrantes/ajuste', ['policia_id' => 6, 'fecha' => $libre, 'modo' => 'dia', 'motivo' => 'Motivo privado']);
-        $this->assertSame(['Turno de día'], array_column($delDia($libre), 'titulo'));
+        $this->assertSame(['Turno de día 06:00–18:00'], array_column($delDia($libre), 'titulo'));
         $this->assertStringNotContainsString('Motivo privado', (string) $this->get($url)->getContent());
 
         // Una ausencia sale de todo el día, sin horas.
@@ -224,8 +224,8 @@ class MisCalendariosTest extends E2ETestCase
         // Un turno extra de noche en otro municipio, guardado con el día en que acaba, es uno solo.
         $id = DB::table('turnos_municipales')->insertGetId(['municipio' => 'Muro', 'plazas' => 1, 'fecha_inicio' => $this->dia(20), 'fecha_fin' => $this->dia(21), 'hora_inicio' => '22:00', 'hora_fin' => '04:00', 'activo' => true]);
         DB::table('turnos_municipales_inscripciones')->insert(['turno_municipal_id' => $id, 'policia_id' => 6, 'estado' => 'asignado']);
-        $muro = array_values(array_filter($this->calendarioDe($url), fn ($e) => $e['titulo'] === 'Turno extra en Muro'));
-        $this->assertSame([[$this->dia(20), '22:00', '04:00']], array_map(fn ($e) => [$e['fecha'], $e['hora'], $e['fin']], $muro));
+        $muro = array_values(array_filter($this->calendarioDe($url), fn ($e) => $e['titulo'] === 'Turno extra en Muro 22:00–04:00'));
+        $this->assertSame([[$this->dia(20), '22:00', '00:00']], array_map(fn ($e) => [$e['fecha'], $e['hora'], $e['fin']], $muro));
     }
 
     public function test_el_enlace_del_cuadrante_deja_de_valer(): void

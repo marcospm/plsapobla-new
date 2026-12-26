@@ -27,20 +27,18 @@
             @csrf
             <label class="d-flex gap-2" style="align-items:center;margin-bottom:0.75rem"><input type="checkbox" name="app_enabled" value="1" @checked($prefs['appEnabled'])> Recibir avisos en la aplicación</label>
             <table class="table" style="width:100%">
-                <thead><tr><th>Tipo</th><th style="text-align:center;width:4rem">App</th><th style="text-align:center;width:4rem">Móvil</th><th style="text-align:center;width:5rem">Telegram</th></tr></thead>
+                <thead><tr><th>Tipo</th><th style="text-align:center;width:4rem">App</th><th style="text-align:center;width:4rem">Móvil</th></tr></thead>
                 <tbody>
                 @foreach ($tipos as $k => $t)
                     @php $l = $t['nombre']; @endphp
                     <tr><td>{{ $l }}@if ($t['ademas'])<br><small class="text-muted">{{ $t['ademas'] }}</small>@endif</td>
                         <td style="text-align:center"><input type="checkbox" name="app[{{ $k }}]" value="1" aria-label="{{ $l }} en la app" @checked(($prefs['appByKey'][$k] ?? true) !== false)></td>
-                        <td style="text-align:center"><input type="checkbox" name="movil[{{ $k }}]" value="1" class="js-pref-movil" aria-label="{{ $l }} en el móvil" @checked($prefs['movilByKey'][$k] === true)></td>
-                        <td style="text-align:center"><input type="checkbox" name="tg[{{ $k }}]" value="1" aria-label="{{ $l }} por Telegram" @checked(($prefs['telegramByKey'][$k] ?? true) !== false)></td></tr>
+                        <td style="text-align:center"><input type="checkbox" name="movil[{{ $k }}]" value="1" class="js-pref-movil" aria-label="{{ $l }} en el móvil" @checked($prefs['movilByKey'][$k] === true)></td></tr>
                 @endforeach
                 </tbody>
             </table>
             <p><button type="button" class="btn btn-secondary btn-sm" onclick="document.querySelectorAll('.js-pref-movil').forEach(function (c) { c.checked = false; })">Desmarcar todos los del móvil</button></p>
             <p class="form-help">Los del móvil solo llegan a los dispositivos activados en <a href="#movil">Avisos en el móvil</a>.</p>
-            <p class="form-help">Las convocatorias de turnos extra llegan por Telegram a toda la plantilla aunque desactives ese tipo.</p>
             <button class="btn btn-primary" type="submit">Guardar preferencias</button>
         </form>
     </details>

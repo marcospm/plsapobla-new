@@ -104,23 +104,23 @@ class RevisionManualTest extends E2ETestCase
         $inicio = $this->como(3)->get('/inicio')->assertOk();
         $inicio->assertSee('Mi cuenta')->assertSee('href="'.route('perfil').'"', false)->assertSee('href="'.route('notificaciones').'"', false);
 
-        // Sin tocar nada, todas las casillas (app y Telegram) vienen marcadas.
+        // Sin tocar nada, todas las casillas (app y móvil) vienen marcadas.
         $html = $this->puedeVer(3, '/notificaciones')->getContent();
         foreach (array_keys(NotificacionController::tiposDe(Policia::find(3))) as $clave) {
             $this->assertMatchesRegularExpression('/name="app\['.preg_quote($clave, '/').'\]"[^>]*checked/', $html, "app.{$clave}");
-            $this->assertMatchesRegularExpression('/name="tg\['.preg_quote($clave, '/').'\]"[^>]*checked/', $html, "tg.{$clave}");
+            $this->assertMatchesRegularExpression('/name="movil\['.preg_quote($clave, '/').'\]"[^>]*checked/', $html, "movil.{$clave}");
         }
 
         // Si quita los AP, ya no le llegan a la campana; el resto sí.
         $todas = array_fill_keys(array_keys(NotificacionController::tiposDe(Policia::find(3))), 1);
-        $this->ok(3, '/notificaciones/preferencias', ['app_enabled' => 1, 'app' => array_diff_key($todas, ['ap' => 1]), 'tg' => $todas]);
+        $this->ok(3, '/notificaciones/preferencias', ['app_enabled' => 1, 'app' => array_diff_key($todas, ['ap' => 1]), 'movil' => $todas]);
         $antes = DB::table('app_notificaciones')->where('user_id', 3)->count();
         app(Avisos::class)->campana(3, 'info', 'Aviso de AP', '/ap', 'ap');
         app(Avisos::class)->campana(3, 'info', 'Aviso de bajas', '/bajas', 'bajas');
         $this->assertSame($antes + 1, DB::table('app_notificaciones')->where('user_id', 3)->count());
         $this->assertTrue(DB::table('app_notificaciones')->where('user_id', 3)->where('message', 'Aviso de bajas')->exists());
 
-        $this->ok(3, '/notificaciones/preferencias', ['app_enabled' => 1, 'app' => $todas, 'tg' => $todas]);
+        $this->ok(3, '/notificaciones/preferencias', ['app_enabled' => 1, 'app' => $todas, 'movil' => $todas]);
     }
 
     public function test_mensaje_general_del_admin_sale_hasta_marcarlo_como_leido(): void

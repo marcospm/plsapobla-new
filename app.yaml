@@ -50,15 +50,36 @@ jobs:
         command: bash
         cli_args: ["-lc", "cd /app && php artisan turnos-extra:avisos --no-interaction"]
 
-  # Avisos de Telegram del turno (php artisan avisos:turno cada minuto): quitados de momento porque no se usa
-  # Telegram y cada ejecución ocupa el servidor. Para volver a activarlos, añadir aquí el job con trigger "* * * * *".
+  # Avisos del turno (órdenes e instrucciones antes de empezar, parte diario antes de acabar): cada 10 minutos solo alrededor
+  # de los cambios de turno, las 6:00 y las 18:00 de aquí, en invierno y en verano (Wasmer va en UTC). Repetirlo no duplica.
+  - name: avisos-turno
+    trigger: "*/10 3-5,15-17 * * *"
+    timeout: 5m
+    retries: 1
+    max_schedule_drift: 5m
+    action:
+      execute:
+        command: bash
+        cli_args: ["-lc", "cd /app && php artisan avisos:turno --no-interaction"]
+
+  # Recordatorio del informe semanal, los domingos a las 19:30 de aquí (17:30 UTC en verano y 18:30 en invierno; el comando
+  # mira la hora y no lo repite). Solo se envía si «Informe semanal» está activado en Configuraciones.
+  - name: aviso-informe-semanal
+    trigger: "30 17,18 * * 0"
+    timeout: 5m
+    retries: 2
+    max_schedule_drift: 30m
+    action:
+      execute:
+        command: bash
+        cli_args: ["-lc", "cd /app && php artisan avisos:turno --no-interaction"]
 
 # Volumen persistente para los PDF de órdenes de servicio.
 volumes:
   - name: data
     mount: /data
 
-# Variables no secretas. Los secretos (APP_KEY, TELEGRAM_BOT_TOKEN, CONFIGURACIONES_PIN…) van en el
+# Variables no secretas. Los secretos (APP_KEY, CONFIGURACIONES_PIN…) van en el
 # panel de Wasmer.
 env:
   DB_CONNECTION: mysql

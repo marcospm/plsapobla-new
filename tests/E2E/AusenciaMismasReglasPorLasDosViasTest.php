@@ -5,7 +5,6 @@ namespace Tests\E2E;
 use App\Services\ApService;
 use App\Support\CuadranteMensual;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
 
 /**
  * Poner una ausencia desde el cuadrante («Ajustar este día») o desde su apartado del menú tiene que dar lo mismo: la misma
@@ -27,9 +26,9 @@ class AusenciaMismasReglasPorLasDosViasTest extends E2ETestCase
     {
         $this->ok(1, '/cuadrantes/generar', ['grupo' => 1, 'desde' => $this->dia(-10), 'hasta' => $this->dia(60), 'fase' => 0]);
         $this->ok(1, '/cuadrantes/generar', ['grupo' => 2, 'desde' => $this->dia(-10), 'hasta' => $this->dia(60), 'fase' => 3]);
-        $this->guardarReglas(['cuadrante' => ['ajustadoresIds' => [self::RESPONSABLE]], 'telegram' => ['enabled' => true, 'botToken' => 'prueba']]);
+        $this->guardarReglas(['cuadrante' => ['ajustadoresIds' => [self::RESPONSABLE]]]);
         foreach (range(1, 7) as $id) {
-            DB::table('policias')->where('id', $id)->update(['telegram_chat_id' => (string) (1000 + $id), 'dias_compensacion' => 5]);
+            DB::table('policias')->where('id', $id)->update(['dias_compensacion' => 5]);
         }
     }
 
@@ -79,7 +78,6 @@ class AusenciaMismasReglasPorLasDosViasTest extends E2ETestCase
         try {
             $antes();
             $avisos = DB::table('app_notificaciones')->pluck('id');
-            $enviados = count(Http::recorded());
             $this->como(self::RESPONSABLE)->post($url, $datos);
             $sinHoras = fn ($s) => array_filter((array) $s, fn ($k) => ! str_ends_with($k, '_en'), ARRAY_FILTER_USE_KEY);
 
@@ -88,7 +86,6 @@ class AusenciaMismasReglasPorLasDosViasTest extends E2ETestCase
                 'solicitudes' => array_map(fn ($m) => DB::table("app_solicitudes_{$m}")->orderBy('id')->get()->map($sinHoras)->all(), array_keys(self::RUTAS)),
                 'dia' => $this->tiposDia(self::AGENTE, $fecha),
                 'campana' => DB::table('app_notificaciones')->whereNotIn('id', $avisos)->get()->map(fn ($n) => "{$n->user_id} {$n->message} {$n->hash}")->sort()->values()->all(),
-                'telegram' => Http::recorded()->slice($enviados)->map(fn ($p) => $p[0]['chat_id'].' '.$p[0]['text'])->sort()->values()->all(),
             ];
         } finally {
             DB::rollBack();
@@ -175,17 +172,17 @@ class AusenciaMismasReglasPorLasDosViasTest extends E2ETestCase
                 $s = $this->ultimo("app_solicitudes_{$modo}");
                 DB::table('app_vacantes')->insert(['id' => 900, 'fecha' => $f, 'turno' => $turno, 'motivo' => "Cobertura por {$nombre} · Nº {$num} · id ".self::AGENTE,
                     'solicitud_baja_id' => $modo === 'baja' ? $s->id : null, 'creado_por_id' => 1, 'creado_en' => now()]);
-                $enviados = count(Http::recorded());
+                $avisos = DB::table('app_notificaciones')->pluck('id');
                 $via === 'apartado'
                     ? $this->ok(self::RESPONSABLE, '/'.self::RUTAS[$modo]."/{$s->id}/cancelar", ['motivo' => 'El día se ha cambiado desde el cuadrante general.'])
                     : $this->ok(self::RESPONSABLE, '/cuadrantes/ajuste', $this->ajuste((string) CuadranteMensual::normalizar($turno), $f));
                 $quedan[$via] = DB::table('app_vacantes')->count();
-                $avisados[$via] = Http::recorded()->slice($enviados)->map(fn ($p) => $p[0]['chat_id'].' '.$p[0]['text'])->values()->all();
+                $avisados[$via] = DB::table('app_notificaciones')->whereNotIn('id', $avisos)->pluck('user_id')->sort()->values()->all();
                 DB::rollBack();
             }
             $this->assertSame($quedan['apartado'], $quedan['cuadrante'], "Turnos extra de cobertura ({$modo})");
             $this->assertSame($modo === 'permiso' ? 1 : 0, $quedan['cuadrante'], "Turnos extra de cobertura ({$modo})");
-            $this->assertSame($avisados['apartado'], $avisados['cuadrante'], "Telegram ({$modo})");
+            $this->assertSame($avisados['apartado'], $avisados['cuadrante'], "A quién se avisa ({$modo})");
         }
     }
 

@@ -6,10 +6,10 @@ use App\Models\Policia;
 use Illuminate\Support\Collection;
 
 /**
- * Quién recibe los avisos «pendiente de tu aprobación» de cada apartado, en la app y por Telegram.
+ * Quién recibe los avisos «pendiente de tu aprobación» de cada apartado.
  * El administrador lo elige en la pantalla de cada apartado entre los administradores y los responsables del cuadrante.
- * Se guarda en meta.rules.destinatariosAvisos[apartado][app|telegram] = [ids]; sin guardar = todos.
- * No cambia quién puede aprobar: solo a quién se avisa. Con nadie marcado en un canal, por ese canal no se avisa.
+ * Se guarda en meta.rules.destinatariosAvisos[apartado][app] = [ids]; sin guardar = todos.
+ * No cambia quién puede aprobar: solo a quién se avisa. Con nadie marcado, no se avisa.
  * Si hay marcados pero ninguno puede aprobar esa solicitud concreta (p. ej. el único marcado es quien la pide),
  * se avisa a todos los que pueden aprobarla, para que nunca se quede sin aviso.
  */
@@ -27,7 +27,7 @@ class DestinatariosAvisos
         'turnos-especificos' => ['Turnos específicos', 'turnos-especificos.index'],
     ];
 
-    public const CANALES = ['app' => 'En la app', 'telegram' => 'Por Telegram'];
+    public const CANALES = ['app' => 'Recibe el aviso'];
 
     /** Ids marcados para ese apartado y canal, o null si no se ha elegido (= todos). */
     public static function elegidos(string $apartado, string $canal): ?array

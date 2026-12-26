@@ -8,7 +8,6 @@
     <p class="guia-caja-titulo">Qué conseguirás con esta guía</p>
     <ul class="mb-0">
         <li>Entrar en la app nueva: <strong>policialocalsapobla.es</strong></li>
-        <li>Recibir los avisos de la app en tu <strong>Telegram</strong> <span class="guia-rojo">(totalmente opcional: de momento no es necesario)</span>.</li>
         <li>Poner tu <strong>email</strong>, para poder recuperar la contraseña si la olvidas.</li>
         <li>Poner tu <strong>fecha de antigüedad</strong>.</li>
         <li>Tener la app (y, si quieres, la vista directa del cuadrante) como un icono en el móvil.</li>
@@ -32,7 +31,6 @@
 <ul>
     <li>Tienes <strong>internet</strong> en el móvil (datos móviles o wifi).</li>
     <li>Sabes qué <strong>email</strong> quieres poner (uno que mires a menudo).</li>
-    <li>Si quieres configurar Telegram (opcional): tienes <strong>Telegram</strong> instalado y actualizado y has entrado con tu <strong>número de teléfono</strong>.</li>
 </ul>
 <div class="guia-caja guia-info">
     <p class="guia-caja-titulo">Tus datos para entrar en la app</p>
@@ -43,9 +41,8 @@
 <ul class="guia-indice">
     <li><a href="#part-1">Parte 1 · Entrar en la app y poner el email y la antigüedad</a></li>
     <li><a href="#part-2">Parte 2 · Poner la app en la pantalla del móvil</a></li>
-    <li><a href="#part-3">Parte 3 · Configurar Telegram</a> <span class="guia-rojo">(TOTALMENTE OPCIONAL · de momento no es necesario)</span></li>
 </ul>
-<p>La configuración <strong>solo hay que hacerla una vez</strong>: 5 pasos para entrar y poner los datos (parte 1) y 8 más si quieres configurar Telegram (parte 3).</p>
+<p>La configuración <strong>solo hay que hacerla una vez</strong>: 5 pasos para entrar y poner los datos (parte 1) y poner el icono en el móvil (parte 2).</p>
 
 <h2 class="guia-part" id="part-1">Parte 1 · Entrar en la app y poner el email y la antigüedad</h2>
 <p>Primero entrarás en la app nueva y pondrás tu <strong>email</strong> y tu <strong>fecha de antigüedad</strong>.</p>
@@ -94,6 +91,10 @@
     <p>Cada apartado tiene <strong>su propio botón de guardar</strong>: <strong>Guardar email</strong> (paso 4) y <strong>Guardar antigüedad</strong> (paso 5). Toca los dos.</p>
     <p>Mientras te falte el email o la antigüedad, arriba en la app y en <strong>Mi perfil</strong> te saldrá un aviso que te lo recuerda.</p>
 </div>
+<div class="guia-caja guia-info" id="volver-atras">
+    <p class="guia-caja-titulo">Para volver atrás</p>
+    <p>En la barra azul, arriba a la izquierda, hay una <strong>flecha</strong> en todas las pantallas menos en Inicio: te lleva a la pantalla en la que estabas. El botón <strong>← Volver</strong> hace lo mismo.</p>
+</div>
 <div class="guia-caja guia-nota">
     <p class="guia-caja-titulo">Recomendado: cambia la contraseña</p>
     <p>Si todavía usas la contraseña inicial (número + sapobla), te recomendamos que la cambies por una tuya.</p>
@@ -106,7 +107,7 @@
 </div>
 <div class="guia-caja guia-ok">
     <p class="guia-caja-titulo">✔ Ya puedes usar la app</p>
-    <p>Con esto ya lo tienes todo para usar la app. La parte 3 (Telegram) es <span class="guia-rojo">totalmente opcional y de momento no es necesaria</span>, aunque se recomienda.</p>
+    <p>Con esto ya lo tienes todo para usar la app.</p>
 </div>
 
 <x-guia-paso numero="?" etiqueta="SI OLVIDAS LA CONTRASEÑA" titulo="Toca «¿Has olvidado tu contraseña?»" img="b06-olvidada.jpg" alt="Enlace ¿Has olvidado tu contraseña?">
@@ -185,72 +186,8 @@
     </div>
 </x-guia-paso>
 
-<h2 class="guia-part" id="part-3">Parte 3 · Configurar Telegram (TOTALMENTE OPCIONAL)</h2>
-<div class="guia-caja guia-alerta">
-    <p class="guia-caja-titulo">⚠ ESTA PARTE ES TOTALMENTE OPCIONAL</p>
-    <p><strong>De momento NO es necesario hacerla.</strong> La app funciona y se puede usar perfectamente sin configurar Telegram.</p>
-    <p>Aun así, se recomienda: si lo configuras, aprovecharás mejor la app, porque los avisos te llegarán directamente al móvil, sin tener que entrar en la app para ver si hay novedades.</p>
-    <p>Si quieres configurarlo, son 8 pasos cortos y solo hay que hacerlo una vez.</p>
-</div>
-<p>Ahora conseguiremos un número que identifica tu Telegram (el «ID») y saludaremos al bot de la Policía. La app lo necesita para poder enviarte avisos.</p>
-
-<x-guia-paso numero="6" titulo="Abre Telegram y busca «myidbot»" img="b-tg-06.jpg" alt="Barra de búsqueda de Telegram" movil>
-    <p>Abre la aplicación <strong>Telegram</strong>.</p>
-    <p>Arriba del todo está la <strong>barra de búsqueda</strong> (marcada en rojo). Tócala.</p>
-    <p>Escribe: <strong>myidbot</strong></p>
-</x-guia-paso>
-<x-guia-paso numero="7" titulo="Toca «IDBot»" img="b-tg-07.jpg" alt="Resultado IDBot" movil>
-    <p>Saldrá una lista.</p>
-    <p>Toca <strong>IDBot</strong>: es el que tiene el <strong>icono azul con una huella dactilar</strong>.</p>
-    <div class="guia-caja guia-alerta">
-        <p class="guia-caja-titulo">⚠ ATENCIÓN</p>
-        <p>Hay otros nombres parecidos (MyIdBot, @myidbot…). Elige <strong>IDBot</strong>, el del icono azul.</p>
-    </div>
-</x-guia-paso>
-<x-guia-paso numero="8" titulo="Toca el botón «Start»" img="b-tg-08.jpg" alt="Botón Start" movil>
-    <p>Abajo en la pantalla hay un botón azul que dice <strong>Start</strong>.</p>
-    <p>Tócalo.</p>
-</x-guia-paso>
-<x-guia-paso numero="9" titulo="Escribe /getid y apunta el número" img="b-tg-09.jpg" alt="Respuesta del bot con el ID" movil>
-    <p>En el cuadro de mensaje escribe: <strong>/getid</strong> (con la barra / delante y todo junto).</p>
-    <p>Envía el mensaje.</p>
-    <p>El bot responderá: «Your own ID is:» y un número largo. Ese es <strong>tu ID</strong>.</p>
-    <div class="guia-caja guia-nota">
-        <p class="guia-caja-titulo">IMPORTANTE</p>
-        <p>Apúntate ese número o cópialo: lo necesitarás en el <strong>paso 12</strong>.</p>
-    </div>
-</x-guia-paso>
-<x-guia-paso numero="10" titulo="Busca «plsapobla»" img="b-tg-10.jpg" alt="Resultado plsapobla">
-    <p>Igual que en el paso 6, toca la barra de búsqueda de Telegram.</p>
-    <p>Ahora escribe: <strong>plsapobla</strong></p>
-    <p>Toca <strong>plsapobla</strong> (el del escudo de la Policía).</p>
-</x-guia-paso>
-<x-guia-paso numero="11" titulo="Envía un mensaje a plsapobla" img="b-tg-11.jpg" alt="Mensaje hola a plsapobla" movil>
-    <p>Dentro del chat de plsapobla, escribe cualquier mensaje, por ejemplo: <strong>hola</strong></p>
-    <p>Envía el mensaje.</p>
-    <div class="guia-caja guia-alerta">
-        <p class="guia-caja-titulo">⚠ ATENCIÓN</p>
-        <p>Este paso es <strong>imprescindible</strong>: si no envías ningún mensaje a plsapobla, la app no podrá enviarte avisos, aunque guardes bien el ID.</p>
-    </div>
-</x-guia-paso>
-<x-guia-paso numero="12" titulo="Vuelve a la app y guarda tu ID de Telegram" img="b-tg-12.jpg" alt="Apartado Telegram de Mi perfil">
-    <p>Vuelve a la app, a <strong>Mi perfil</strong> (como en el paso 3).</p>
-    <p>Busca el apartado <strong>Telegram</strong>.</p>
-    <p>En el recuadro <strong>Chat ID</strong> escribe el número que apuntaste en el paso 9.</p>
-    <p>Toca el botón <strong>Guardar chat ID</strong>.</p>
-</x-guia-paso>
-<x-guia-paso numero="13" titulo="Haz la prueba: toca «Probar Telegram»" img="b-tg-13.jpg" alt="Botón Probar Telegram">
-    <p>En el mismo apartado <strong>Telegram</strong>, toca el botón <strong>Probar Telegram</strong>.</p>
-    <div class="guia-caja guia-ok">
-        <p class="guia-caja-titulo">✔ LO HAS HECHO BIEN SI…</p>
-        <p>…en Telegram, en el chat de plsapobla, te llega un mensaje de prueba como este.</p>
-        <figure class="guia-captura guia-captura-movil"><img src="{{ \App\Support\Recurso::url('images/guias/b-tg-13b.jpg') }}" alt="Mensaje de prueba en Telegram" loading="lazy"></figure>
-    </div>
-    <p>Si no te llega, comprueba que has hecho el paso 11 (enviar «hola» a plsapobla) y que el número del paso 12 es correcto.</p>
-</x-guia-paso>
-
 <div class="guia-caja guia-ok">
     <p class="guia-caja-titulo">¡Enhorabuena! Ya lo tienes todo configurado.</p>
-    <p>No tendrás que volver a hacerlo. A partir de ahora, la app te enviará los avisos por Telegram.</p>
+    <p>No tendrás que volver a hacerlo. Si quieres que los avisos te lleguen al móvil, lo explica la guía @if (\App\Http\Controllers\GuiaController::visible('notificaciones'))<a href="{{ route('guias.show', 'notificaciones') }}">Las notificaciones</a>@else<strong>Las notificaciones</strong>@endif.</p>
 </div>
 @endsection

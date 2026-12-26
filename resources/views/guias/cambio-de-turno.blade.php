@@ -75,7 +75,7 @@
 <x-guia-paso numero="6" titulo="Ya está enviada" img="c06-enviada.png" alt="Solicitud enviada, pendiente del compañero">
     <p>Saldrá el mensaje <strong>«Solicitud de cambio enviada a tu compañero»</strong> y el estado <strong>Pendiente del compañero</strong>.</p>
     <p>Abajo verás los pasos: lo que ya está hecho sale en verde y lo que falta, en gris.</p>
-    <p>Al compañero le llega un aviso en la app (y en Telegram, si lo tiene configurado).</p>
+    <p>Al compañero le llega un aviso en la app.</p>
 </x-guia-paso>
 
 <h2 class="guia-part">Parte 2 · El compañero lo acepta</h2>

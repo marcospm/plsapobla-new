@@ -5,15 +5,11 @@ namespace App\Http\Controllers;
 use App\Models\Policia;
 use App\Services\CuadranteAdminService;
 use App\Support\AppState;
-use App\Support\Avisos;
 use App\Support\ComoUsuario;
 use App\Support\ErrorNegocio;
-use App\Support\PlantillasTelegram;
 use App\Support\Reglas;
-use App\Support\TelegramWebhookRegistro;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 /**
  * Configuraciones (reglas.js): meta.rules en cuadrante_app_state. Solo admin (ruta con rol:admin y,
@@ -40,8 +36,8 @@ class ConfiguracionController extends Controller
         'jornada.minHorasDescanso' => ['Descanso mínimo entre jornadas (horas)', 0, 24, 11],
         'turnosExtra.minMinutosRango' => ['Duración mínima de un turno extra por horas (minutos)', 0, 720, 30],
         'turnosExtra.diasAvisoSinAsignar' => ['Aviso de turnos extra sin asignar: días antes', 0, 60, 10],
-        'avisosTurno.minutosAntesInicio' => ['Aviso de órdenes e instrucciones: minutos antes de empezar el turno', 0, 720, 10],
-        'avisosTurno.minutosAntesFin' => ['Recordatorio del parte diario: minutos antes de acabar el turno', 0, 720, 60],
+        'avisosTurno.minutosAntesInicio' => ['Aviso de órdenes e instrucciones: minutos antes de empezar el turno', 0, 60, 10],
+        'avisosTurno.minutosAntesFin' => ['Recordatorio del parte diario: minutos antes de acabar el turno', 0, 60, 60],
         'sesion.minutosInactividad' => ['Cierre de sesión por inactividad (minutos)', 1, 480, 5],
     ];
 
@@ -53,7 +49,7 @@ class ConfiguracionController extends Controller
         'cuadrante.ajustadoresIds' => 'Responsables del cuadrante (además del admin)',
         'ordenesServicio.gestoresIds' => 'Gestionan órdenes de servicio',
         'sugerencias.destinatariosIds' => 'Reciben las sugerencias del buzón',
-        'informeFinDeSemana.destinatariosTelegramIds' => 'Reciben el aviso del informe semanal (app y Telegram)',
+        'informeFinDeSemana.destinatariosIds' => 'Reciben el aviso del informe semanal',
         'vestuario.destinatariosIds' => 'Reciben las peticiones de vestuario',
         'armamento.destinatariosIds' => 'Reciben las peticiones de armamento',
     ];
@@ -141,18 +137,13 @@ class ConfiguracionController extends Controller
         session(['restablecer_suma' => $suma[0] + $suma[1]]);
 
         return view('configuraciones.index', [
-            'r' => $r, 'leer' => fn ($ruta, $def = null) => self::leer($r, $ruta, $def), 'agentes' => $agentes, 'todos' => $todos, 'tg' => $reglas->telegram(),
+            'r' => $r, 'leer' => fn ($ruta, $def = null) => self::leer($r, $ruta, $def), 'agentes' => $agentes, 'todos' => $todos,
             'dias' => array_values(array_filter((array) ($r['diasEspeciales'] ?? []), 'is_array')),
             'excepciones' => $reglas->excepcionesJornada(),
             'modGrupos' => $grupos, 'visible' => fn ($id) => $state->moduloVisible($id),
-            'tokenConfigurado' => $reglas->telegram()['botToken'] !== '', 'grupoChat' => (string) $reglas->telegram()['chatGrupo'],
-            'tgGuardado' => (array) ($r['telegram'] ?? []), 'webhookListo' => $reglas->telegram()['webhookSecret'] !== '',
-            'plantillas' => collect(PlantillasTelegram::CATALOGO)->map(fn ($d, $k) => $d + ['actual' => app(PlantillasTelegram::class)->texto($k), 'activo' => app(PlantillasTelegram::class)->activo($k),
-                'cambiado' => trim((string) ($r['telegram']['plantillas'][$k] ?? '')) !== ''])->groupBy('grupo', true),
             'apDistinto' => $agentes->filter(fn ($p) => $p->dias_ap_defecto !== null),
             'vacDistinto' => $agentes->filter(fn ($p) => $p->dias_por_bloque !== null || $p->bloques_anuales_defecto !== null),
             'reglas' => $reglas, 'suma' => $suma, 'articulos' => ['vestuario' => self::articulos($r, 'vestuario'), 'armamento' => self::articulos($r, 'armamento')],
-            'conTelegram' => $agentes->filter(fn ($p) => Reglas::chatId($p->telegram_chat_id)),
             'responsables' => collect(['vestuario' => 'ROLE_RESPONSABLE_VESTUARIO', 'armamento' => 'ROLE_RESPONSABLE_ARMAMENTO'])->map(function ($rol, $tipo) use ($r, $todos) {
                 // Como idsResponsableMaterial: la lista de Configuraciones o, si está vacía, quien tenga el rol.
                 $ids = array_map('intval', (array) ($r[$tipo]['destinatariosIds'] ?? []));
@@ -218,72 +209,6 @@ class ConfiguracionController extends Controller
                 $arts[] = ['value' => $value, 'label' => $label, 'requiereDetalle' => ! empty($a['requiereDetalle']), 'activo' => ! empty($a['activo']), 'orden' => count($arts) + 1];
             }
             $nuevos["{$tipo}.articulos"] = $arts;
-        }
-        // Telegram
-        $redir = trim((string) ($in['tg_redirect_chat'] ?? ''));
-        if ($redir !== '' && ! Reglas::chatId($redir)) {
-            throw new ErrorNegocio('El chat de pruebas de Telegram no es válido.');
-        }
-        if (! empty($in['tg_redirect_all']) && $redir === '') {
-            throw new ErrorNegocio('Para el modo prueba de Telegram indica el chat al que se redirigen los avisos.');
-        }
-        $nuevos['telegram.enabled'] = ! empty($in['tg_enabled']);
-        $nuevos['telegram.redirectAll'] = ! empty($in['tg_redirect_all']);
-        $nuevos['telegram.redirectChatId'] = $redir;
-        $rp = (int) ($in['tg_redirect_policia'] ?? 0);
-        $nuevos['telegram.redirectPoliciaId'] = $redir !== '' && $rp && in_array($rp, $validos, true) ? $rp : null;
-        $nuevos['telegram.notifyGrupoProlongacion'] = ! empty($in['tg_grupo_prolongacion']);
-        // Datos del bot. El token y la clave no se muestran: vacío = se deja el que hay.
-        $token = trim((string) ($in['tg_bot_token'] ?? ''));
-        if ($token !== '' && ! preg_match('/^\d{5,}:[A-Za-z0-9_-]{30,}$/', $token)) {
-            throw new ErrorNegocio('El token del bot no tiene el formato de Telegram (número:letras, el que da @BotFather).');
-        }
-        if ($token !== '') {
-            $nuevos['telegram.botToken'] = $token;
-        } elseif (! empty($in['tg_bot_token_borrar'])) {
-            $nuevos['telegram.botToken'] = '';
-        }
-        $usuarioBot = ltrim(trim((string) ($in['tg_bot_username'] ?? '')), '@');
-        if ($usuarioBot !== '' && ! preg_match('/^[A-Za-z0-9_]{5,64}$/', $usuarioBot)) {
-            throw new ErrorNegocio('El usuario del bot no es válido (p. ej. plsapobla_bot).');
-        }
-        $nuevos['telegram.botUsername'] = $usuarioBot;
-        $grupo = trim((string) ($in['tg_chat_grupo'] ?? ''));
-        if ($grupo !== '' && ! Reglas::chatId($grupo)) {
-            throw new ErrorNegocio('El chat del grupo de Telegram no es válido.');
-        }
-        $nuevos['telegram.chatGrupo'] = $grupo;
-        $secreto = trim((string) ($in['tg_webhook_secret'] ?? ''));
-        if ($secreto !== '' && ! preg_match('/^[A-Za-z0-9_-]{16,256}$/', $secreto)) {
-            throw new ErrorNegocio('La clave del webhook debe tener de 16 a 256 caracteres: letras, números, _ o -.');
-        }
-        if ($secreto !== '') {
-            $nuevos['telegram.webhookSecret'] = $secreto;
-        } elseif (trim((string) ($state->rules()['telegram']['webhookSecret'] ?? '')) === '' && trim((string) config('services.telegram.webhook_secret')) === '') {
-            // Sin clave todavía: se crea una al guardar, para poder registrar el webhook con un clic.
-            $nuevos['telegram.webhookSecret'] = Str::random(48);
-        }
-        // Textos de los mensajes de Telegram (vacío o igual al original = el original).
-        if (isset($in['tpl']) && is_array($in['tpl'])) {
-            $plantillas = [];
-            foreach (PlantillasTelegram::CATALOGO as $clave => $def) {
-                $texto = trim(str_replace("\r\n", "\n", (string) ($in['tpl'][$clave] ?? '')));
-                if ($texto === '' || $texto === $def['texto']) {
-                    continue;
-                }
-                if (mb_strlen($texto) > 3500) {
-                    throw new ErrorNegocio("Texto de Telegram «{$def['titulo']}»: no puede pasar de 3500 caracteres.");
-                }
-                if ($malos = PlantillasTelegram::marcadoresDesconocidos($clave, $texto)) {
-                    throw new ErrorNegocio("Texto de Telegram «{$def['titulo']}»: no existe ".implode(', ', array_map(fn ($m) => "{{$m}}", $malos))
-                        .'. Puedes usar: '.implode(' ', array_map(fn ($m) => "{{$m}}", array_keys($def['marcadores']))).'.');
-                }
-                $plantillas[$clave] = $texto;
-            }
-            $nuevos['telegram.plantillas'] = $plantillas;
-            // Interruptor de cada mensaje: se guardan los encendidos (todos nacen apagados).
-            $encendidos = array_keys(array_filter((array) ($in['tpl_on'] ?? [])));
-            $nuevos['telegram.activados'] = array_values(array_intersect(array_keys(PlantillasTelegram::CATALOGO), $encendidos));
         }
         $nuevos['cambiosTurno.requiereAprobacionResponsable'] = ! empty($in['ct_requiere_responsable']);
         $nuevos['login.segundoPaso'] = ! empty($in['login_segundo_paso']);
@@ -351,11 +276,11 @@ class ConfiguracionController extends Controller
             $rules['vacaciones']['diasVacacionesDefecto'] = ($rules['vacaciones']['maxBloquesAnualesDefecto'] ?? 5) * ($rules['vacaciones']['diasPorBloque'] ?? 2);
             $pl['meta']['rules'] = $rules;
         });
-        // Quién recibe vestuario/armamento también lleva el rol (lo usa el bot y la app anterior).
+        // Quién recibe vestuario/armamento también lleva el rol (lo usaba la app anterior).
         $this->sincronizarRol($u, 'ROLE_RESPONSABLE_VESTUARIO', $nuevos['vestuario.destinatariosIds']);
         $this->sincronizarRol($u, 'ROLE_RESPONSABLE_ARMAMENTO', $nuevos['armamento.destinatariosIds']);
         DB::table('app_auditoria')->insert(['accion' => 'configuraciones', 'actor_id' => $u->id, 'actor_label' => $u->nombre ?: $u->username,
-            'resumen' => 'Configuraciones actualizadas', 'detalle' => 'Telegram '.($nuevos['telegram.enabled'] ? 'activado' : 'desactivado').($nuevos['telegram.redirectAll'] ? ' (modo prueba)' : '').'.', 'canal' => 'app']);
+            'resumen' => 'Configuraciones actualizadas', 'detalle' => null, 'canal' => 'app']);
     }
 
     /**
@@ -446,31 +371,5 @@ class ConfiguracionController extends Controller
         return $volver->with('status', "Cuadrante restablecido: {$n['cuadrantes']} cuadrantes rehechos desde el ciclo."
             .($borrado !== '' ? " Borrado: {$borrado}." : ' No había cambios que borrar.')
             .($conservado !== '' ? " Sin tocar: {$conservado}." : ''));
-    }
-
-    /** Registra (o da de baja) el webhook para que funcionen los botones de Telegram. */
-    public function webhookTelegram(Request $request, TelegramWebhookRegistro $registro)
-    {
-        [$ok, $mensaje] = $request->input('accion') === 'quitar' ? $registro->quitar() : ($request->input('accion') === 'ver' ? $registro->estado() : $registro->registrar());
-
-        return $ok ? redirect()->route('configuraciones')->with('status', $mensaje) : redirect()->route('configuraciones')->withErrors(['tg' => $mensaje]);
-    }
-
-    public function probarTelegram(Request $request, Avisos $avisos)
-    {
-        if ($request->filled('chat')) {
-            $chat = Reglas::chatId($request->input('chat'));
-            if (! $chat) {
-                throw new ErrorNegocio('Ese chat ID no es válido.');
-            }
-            $ok = app(Reglas::class)->telegram()['enabled'] && $avisos->enviar($chat, "🧪 Prueba del chat de pruebas de la app del cuadrante.\nEnviada por Nº ".$request->user()->etiqueta().'.');
-
-            return $ok ? redirect()->route('configuraciones')->with('status', "Mensaje de prueba enviado al chat {$chat}.")
-                : redirect()->route('configuraciones')->withErrors(['tg' => 'No se envió: Telegram está desactivado, falta el token o el chat no ha escrito antes al bot.']);
-        }
-        $ok = $avisos->grupo("🧪 Prueba de avisos de la app del cuadrante.\nEnviada por Nº ".$request->user()->etiqueta().'.');
-
-        return $ok ? redirect()->route('configuraciones')->with('status', 'Mensaje de prueba enviado al grupo de Telegram.')
-            : redirect()->route('configuraciones')->withErrors(['tg' => 'No se envió: revisa que Telegram esté activado (y sin modo prueba sin chat) y que el token del bot y el chat del grupo estén puestos en Telegram → Bot.']);
     }
 }

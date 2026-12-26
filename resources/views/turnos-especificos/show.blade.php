@@ -23,7 +23,7 @@
         @endif
         @if ($conHoja)
             <p id="hoja-horas"><strong>Hoja de horas extra:</strong> @include('hojas-horas-extra._estado', ['estado' => $hoja->estado ?? null])
-                @if (! \App\Services\HojaHorasExtraService::terminado($conHoja))<span class="text-muted">{{ \App\Services\HojaHorasExtraService::motivoTodaviaNo($conHoja) }}</span>@endif</p>
+                @if (! \App\Services\HojaHorasExtraService::rellenable($conHoja))<span class="text-muted">{{ \App\Services\HojaHorasExtraService::motivoTodaviaNo($conHoja) }}</span>@endif</p>
         @endif
         @if ($s->motivo_rechazo)<p><strong>Motivo rechazo:</strong> {{ $s->motivo_rechazo }}</p>@endif
         @if ($s->motivo_cancelacion)<p><strong>Motivo cancelación:</strong> {{ $s->motivo_cancelacion }}</p>@endif
@@ -51,11 +51,11 @@
         <div class="actions d-flex gap-2" style="margin-top:1rem;flex-wrap:wrap;align-items:flex-start">
             @if ($hoja && $hoja->estado !== 'borrador')
                 <a href="{{ route('hojas.show', $hoja->id) }}" class="btn btn-secondary">Ver hoja de horas extra</a>
-            @elseif ($conHoja && \App\Services\HojaHorasExtraService::terminado($conHoja))
+            @elseif ($conHoja && \App\Services\HojaHorasExtraService::rellenable($conHoja))
                 <a href="{{ route('hojas.form', ['especifico', $s->id]) }}" class="btn btn-primary">Rellenar hoja de horas extra</a>
             @endif
             @if ($propia)@include('turnos-especificos._editar-cancelar')@endif
-            <a href="{{ route('turnos-especificos.index') }}" class="btn btn-volver">← Volver</a>
+            <a href="{{ route('turnos-especificos.index') }}" class="btn btn-volver" data-volver>← Volver</a>
         </div>
     </div></div>
 </div>

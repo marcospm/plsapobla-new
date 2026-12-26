@@ -220,16 +220,15 @@ class InformeFdsService
      */
     public function destinatarios(): Collection
     {
-        $ids = array_map('intval', (array) (app(AppState::class)->rules()['informeFinDeSemana']['destinatariosTelegramIds'] ?? []));
+        $ids = array_map('intval', (array) (app(AppState::class)->rules()['informeFinDeSemana']['destinatariosIds'] ?? []));
 
         return Policia::query()->whereIn('id', $ids)->get()->filter(fn ($p) => ! $p->eliminado && (bool) $p->activo)->values();
     }
 
     /**
-     * Avisa a los destinatarios de Configuraciones de que el informe está hecho: en la app siempre
-     * (lo principal) y por Telegram si está activado (apoyo: un fallo ahí no afecta a nada).
+     * Avisa a los destinatarios de Configuraciones de que el informe está hecho.
      *
-     * @return int a cuántos se ha avisado en la app
+     * @return int a cuántos se ha avisado
      */
     public function notificar(Policia $u, int $id): int
     {
@@ -248,13 +247,6 @@ class InformeFdsService
         $avisos = app(Avisos::class);
         foreach ($dest as $p) {
             $avisos->campana((int) $p->id, 'info', "Nº {$u->etiqueta()} ha terminado el informe semanal ({$periodo}).", "/informes-fin-de-semana/{$id}", 'informes-fds');
-        }
-        if ($avisos->telegramActivo()) {
-            $avisos->sinFallar('informe semanal', function () use ($avisos, $dest, $u, $doc, $periodo, $i, $id) {
-                $texto = $avisos->texto('informe.notificado', ['quien' => $u->etiqueta(), 'titulo' => $doc['titulo'], 'periodo' => $periodo, 'nombre' => $i->nombre]);
-                $teclado = ['inline_keyboard' => [[['text' => '📄 Abrir el informe', 'url' => route('informes-fds.edit', $id)]]]];
-                $avisos->telegramMasivo($dest->map(fn ($p) => [$p, $texto, $teclado])->all(), 'informes-fds');
-            });
         }
 
         return $dest->count();

@@ -9,7 +9,7 @@
             <h1>{{ $cfg['corto'] }}: tus días por año</h1>
             <p class="text-muted">Los gastados son los aprobados y los que tienes pendientes de aprobar.</p>
         </div>
-        <a href="{{ route($cfg['ruta'].'.index') }}" class="btn btn-volver">← Volver</a>
+        <a href="{{ route($cfg['ruta'].'.index') }}" class="btn btn-volver" data-volver>← Volver</a>
     </div>
 
     <div class="card"><div class="card-body">

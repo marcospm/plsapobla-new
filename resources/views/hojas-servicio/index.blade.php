@@ -12,7 +12,7 @@
         </div>
         <div class="d-flex gap-2" style="flex-wrap:wrap">
             @if ($puedePlanificar)<a href="{{ route('hojas-servicio.planificar') }}" class="btn btn-gestion" title="Solo administración y responsables">Planificar órdenes e instrucciones</a>@endif
-            <a href="{{ route('dashboard') }}" class="btn btn-volver">← Volver</a>
+            <a href="{{ route('dashboard') }}" class="btn btn-volver" data-volver>← Volver</a>
         </div>
     </div>
 

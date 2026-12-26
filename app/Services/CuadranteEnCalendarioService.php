@@ -70,7 +70,7 @@ class CuadranteEnCalendarioService
         foreach ($this->eventos((int) $agente->id) as $e) {
             $clave = $e['fecha'].'-'.Str::slug($e['titulo']);
             $veces[$clave] = ($veces[$clave] ?? 0) + 1;
-            $evento = $cal->add('VEVENT', ['SUMMARY' => $e['titulo'], 'UID' => "{$agente->id}-{$clave}-{$veces[$clave]}@policialocalsapobla", 'DTSTAMP' => new DateTimeImmutable('now', $utc)]);
+            $evento = $cal->add('VEVENT', ['SUMMARY' => trim("{$e['titulo']} {$e['horas']}"), 'UID' => "{$agente->id}-{$clave}-{$veces[$clave]}@policialocalsapobla", 'DTSTAMP' => new DateTimeImmutable('now', $utc)]);
             if ($e['hasta'] !== null) {
                 $evento->add('DTSTART', str_replace('-', '', $e['fecha']), ['VALUE' => 'DATE']);
                 $evento->add('DTEND', (new DateTimeImmutable($e['hasta']))->modify('+1 day')->format('Ymd'), ['VALUE' => 'DATE']);
@@ -86,9 +86,9 @@ class CuadranteEnCalendarioService
 
     /**
      * Lo que sale en «Mi cuadrante» (los libres no), más sus turnos extra en otros municipios. Los turnos van con sus
-     * horas; las ausencias, de todo el día («hasta» es su último día) y juntas si son seguidas.
+     * horas, también escritas en el título; el que acaba al día siguiente se corta a las 00:00 para que no ocupe dos días. Las ausencias, de todo el día («hasta» es su último día) y juntas si son seguidas.
      *
-     * @return list<array{fecha: string, titulo: string, hasta: ?string, inicio: ?DateTimeImmutable, fin: ?DateTimeImmutable}>
+     * @return list<array{fecha: string, titulo: string, horas: ?string, hasta: ?string, inicio: ?DateTimeImmutable, fin: ?DateTimeImmutable}>
      */
     public function eventos(int $policiaId): array
     {
@@ -139,24 +139,25 @@ class CuadranteEnCalendarioService
         };
     }
 
-    /** @return array{fecha: string, titulo: string, hasta: ?string, inicio: ?DateTimeImmutable, fin: ?DateTimeImmutable} con las horas del texto; sin ellas, todo el día */
+    /** @return array{fecha: string, titulo: string, horas: ?string, hasta: ?string, inicio: ?DateTimeImmutable, fin: ?DateTimeImmutable} con las horas del texto; sin ellas, todo el día */
     private static function turno(string $fecha, string $titulo, string $texto): array
     {
         if (! preg_match_all('/\d{2}:\d{2}/', $texto, $m) || count($m[0]) < 2) {
             return self::deTodoElDia($fecha, $titulo);
         }
         [$inicio, $fin] = Jornada::intervalo($fecha, "extra@{$m[0][0]}-{$m[0][1]}");
+        $medianoche = $inicio->setTime(0, 0)->modify('+1 day');
 
-        return ['fecha' => $fecha, 'titulo' => $titulo, 'hasta' => null, 'inicio' => $inicio, 'fin' => $fin];
+        return ['fecha' => $fecha, 'titulo' => $titulo, 'horas' => "{$m[0][0]}–{$m[0][1]}", 'hasta' => null, 'inicio' => $inicio, 'fin' => min($fin, $medianoche)];
     }
 
-    /** @return array{fecha: string, titulo: string, hasta: string, inicio: null, fin: null} */
+    /** @return array{fecha: string, titulo: string, horas: null, hasta: string, inicio: null, fin: null} */
     private static function deTodoElDia(string $fecha, string $titulo): array
     {
-        return ['fecha' => $fecha, 'titulo' => $titulo, 'hasta' => $fecha, 'inicio' => null, 'fin' => null];
+        return ['fecha' => $fecha, 'titulo' => $titulo, 'horas' => null, 'hasta' => $fecha, 'inicio' => null, 'fin' => null];
     }
 
-    /** @return list<array{fecha: string, titulo: string, hasta: ?string, inicio: ?DateTimeImmutable, fin: ?DateTimeImmutable}> */
+    /** @return list<array{fecha: string, titulo: string, horas: ?string, hasta: ?string, inicio: ?DateTimeImmutable, fin: ?DateTimeImmutable}> */
     private function enOtrosMunicipios(int $policiaId, string $desde, string $hasta): array
     {
         $out = [];

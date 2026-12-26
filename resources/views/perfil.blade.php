@@ -7,9 +7,9 @@
     <div class="d-flex justify-content-between mb-4 page-actions" style="flex-wrap:wrap;gap:0.75rem">
         <div>
             <h1>Mi perfil</h1>
-            <p class="text-muted">Puedes actualizar tu email, tu chat de Telegram y tu contraseña, y poner tu fecha de antigüedad (una sola vez).</p>
+            <p class="text-muted">Puedes actualizar tu email y tu contraseña, y poner tu fecha de antigüedad (una sola vez).</p>
         </div>
-        <a href="{{ route('dashboard') }}" class="btn btn-volver">← Volver</a>
+        <a href="{{ route('dashboard') }}" class="btn btn-volver" data-volver>← Volver</a>
     </div>
 
     @php $faltan = $user->datosPerfilPendientes(); @endphp
@@ -54,26 +54,6 @@
                        placeholder="nombre@ejemplo.com" value="{{ old('email', $user->email) }}">
             </div>
             <button type="submit" class="btn btn-primary">Guardar email</button>
-        </form>
-    </div></div>
-
-    <div class="card mb-4"><div class="card-body">
-        <h2 style="margin:0 0 1rem;font-size:1.1rem">Telegram</h2>
-        <p class="text-muted">Puedes guardar tu chat ID y comprobar que el bot te llega.</p>
-        <form method="POST" action="{{ route('perfil.telegram') }}">
-            @csrf
-            <div class="form-group" style="max-width:22rem">
-                <label class="form-label" for="perfil-telegram">Chat ID</label>
-                <input class="form-control" id="perfil-telegram" name="telegram_chat_id"
-                       placeholder="ej. 401628454 o @canal" value="{{ old('telegram_chat_id', $user->telegram_chat_id) }}">
-            </div>
-            <p class="form-help">Número del chat, o @ de un canal. Antes escríbele hola a
-                <a href="https://t.me/{{ $botTelegram }}" target="_blank" rel="noopener">{{ '@'.$botTelegram }}</a>.
-                El ID de @IDBot no sirve hasta haberle escrito a este bot.</p>
-            <div class="d-flex gap-2" style="flex-wrap:wrap">
-                <button type="submit" class="btn btn-primary">Guardar chat ID</button>
-                <button type="submit" class="btn btn-secondary" formaction="{{ route('perfil.telegram.probar') }}" @disabled(!$user->telegram_chat_id)>Probar Telegram</button>
-            </div>
         </form>
     </div></div>
 

@@ -19,7 +19,7 @@ class AppServiceProvider extends ServiceProvider
         // Junta los avisos al móvil de toda la petición para enviarlos a la vez al terminar.
         $this->app->scoped(PushMovilService::class);
 
-        // Límites de intentos (login, PIN, contraseña, Telegram…). En Wasmer cada petición puede
+        // Límites de intentos (login, PIN, contraseña…). En Wasmer cada petición puede
         // caer en una instancia nueva, así que una caché en memoria o en disco no los cuenta:
         // se guardan en la tabla `cache` de la base (la crea la migración).
         // CacheServiceProvider es diferido y registra su RateLimiter al pedirlo por primera vez, lo

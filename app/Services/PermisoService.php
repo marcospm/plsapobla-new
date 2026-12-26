@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Models\Policia;
-use App\Support\DestinatariosAvisos;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
 use Illuminate\Http\UploadedFile;
@@ -49,8 +48,7 @@ class PermisoService extends AusenciaService
             return $id;
         });
         $s = $this->find($id);
-        $this->avisarPendiente($user, $id, "Nueva solicitud de permiso de Nº {$user->etiqueta()} ({$this->nombreTipo($s)}): ".$this->rango($s).'.',
-            $this->avisos->texto('permiso.pendiente', $this->datosTelegram($s)), 'permisos');
+        $this->avisarPendiente($user, $id, "Nueva solicitud de permiso de Nº {$user->etiqueta()} ({$this->nombreTipo($s)}): ".$this->rango($s).'.', 'permisos');
 
         return $this->find($id);
     }
@@ -141,13 +139,8 @@ class PermisoService extends AusenciaService
         $s = $this->find($id);
         $f = 'del '.Fechas::corta($s->fecha_inicio).' al '.Fechas::corta($s->fecha_fin);
         $tipo = $this->nombreTipo($s);
-        $propia = (int) $user->id === (int) $s->solicitante_id;
         $this->avisos->campana((int) $s->solicitante_id, 'success',
             $this->textoAprobada("Tu permiso ({$tipo}) {$f} ha sido aprobado.", "Se te ha registrado un permiso ({$tipo}) {$f}"), "/permisos/{$id}", 'permisos');
-        if (! $propia) {
-            $this->avisos->telegram(Policia::find($s->solicitante_id),
-                $this->avisos->texto($this->registradaPor ? 'permiso.registrada' : 'permiso.aprobada', $this->datosTelegram($s)), 'permisos');
-        }
 
         return $s;
     }
@@ -162,7 +155,6 @@ class PermisoService extends AusenciaService
         $s = $this->find($id);
         $this->avisos->campana((int) $s->solicitante_id, 'warning',
             "Tu permiso ({$this->nombreTipo($s)}) del ".Fechas::corta($s->fecha_inicio).' al '.Fechas::corta($s->fecha_fin).' ha sido rechazado. Motivo: '.trim((string) $s->motivo_rechazo), "/permisos/{$id}", 'permisos');
-        $this->avisos->telegram(Policia::find($s->solicitante_id), $this->avisos->texto('permiso.rechazada', $this->datosTelegram($s)), 'permisos');
 
         return $s;
     }
@@ -174,12 +166,10 @@ class PermisoService extends AusenciaService
         $this->resolver($user, $id, 'cancelar', $motivo);
         $s = $this->find($id);
         if ($porSolicitante) {
-            $this->avisos->telegramVarios(DestinatariosAvisos::filtrar('permisos', 'telegram', $this->avisos->aprobadores((int) $s->solicitante_id)),
-                $this->avisos->texto('permiso.cancelada_agente', $this->datosTelegram($s)), 'permisos');
+            $this->avisarCancelada($user, $id, 'permisos');
         } else {
             $this->avisos->campana((int) $s->solicitante_id, 'warning',
                 "Tu permiso ({$this->nombreTipo($s)}) del ".Fechas::corta($s->fecha_inicio).' al '.Fechas::corta($s->fecha_fin).' ha sido cancelado: '.$s->motivo_cancelacion, "/permisos/{$id}", 'permisos');
-            $this->avisos->telegram(Policia::find($s->solicitante_id), $this->avisos->texto('permiso.cancelada', $this->datosTelegram($s)), 'permisos');
         }
 
         return $s;
@@ -249,12 +239,6 @@ class PermisoService extends AusenciaService
         }
         $ruta = $id.'/'.$archivo;
         DB::table(self::TABLA)->where('id', $id)->update(['documento_ruta' => $ruta, 'documento_nombre' => mb_substr($original, 0, 250)]);
-    }
-
-    /** @return array<string, string|null> */
-    protected function datosTelegram(object $s): array
-    {
-        return parent::datosTelegram($s) + ['tipo' => $this->nombreTipo($s)];
     }
 
     private function rango(object $s): string

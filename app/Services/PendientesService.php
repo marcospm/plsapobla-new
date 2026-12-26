@@ -22,7 +22,7 @@ class PendientesService
     /**
      * Pendientes que el usuario puede abrir: los de un módulo apagado no se enseñan, salvo al admin.
      *
-     * @return list<array{tipo: string, titulo: string, detalle: string, url: string, id?: int, acciones?: list<string>, diaEspecial?: string, resumen?: list<string>}>
+     * @return list<array{tipo: string, titulo: string, detalle: string, url: string, id?: int, acciones?: list<string>, diaEspecial?: string, resumen?: list<string>, cuantas?: int}>
      */
     public function visibles(Policia $u): array
     {
@@ -37,6 +37,25 @@ class PendientesService
 
             return ! isset(AppState::MODULOS[$modulo]) || $state->moduloVisible($modulo);
         }));
+    }
+
+    /** Cómo se dice cada tipo en el aviso de «Mi cuadrante»: [uno, varios]. */
+    private const NOMBRES = ['cambios' => ['cambio de turno', 'cambios de turno'], 'ap' => ['AP', 'AP'], 'compensacion' => ['día de compensación', 'días de compensación'], 'bajas' => ['baja', 'bajas'],
+        'vacaciones' => ['solicitud de vacaciones', 'solicitudes de vacaciones'], 'permisos' => ['permiso', 'permisos'], 'prolongacion' => ['prolongación', 'prolongaciones'],
+        'turnos-especificos' => ['turno especial', 'turnos especiales'], 'vestuario' => ['petición de vestuario', 'peticiones de vestuario'], 'armamento' => ['petición de armamento', 'peticiones de armamento'],
+        'sugerencias' => ['sugerencia', 'sugerencias'], 'hojasHorasExtra' => ['hoja de horas extra', 'hojas de horas extra']];
+
+    /** «Tienes 3 cosas pendientes: 2 cambios de turno y 1 AP.», o null si no tiene nada que responder. */
+    public function resumen(Policia $u): ?string
+    {
+        $porTipo = collect($this->visibles($u))->groupBy('tipo')->map(fn (Collection $items) => $items->sum(fn (array $p) => $p['cuantas'] ?? 1));
+        if ($porTipo->isEmpty()) {
+            return null;
+        }
+        $total = $porTipo->sum();
+        $partes = $porTipo->map(fn (int $n, string $tipo) => $n.' '.self::NOMBRES[$tipo][$n === 1 ? 0 : 1])->values();
+
+        return 'Tienes '.($total === 1 ? '1 cosa pendiente' : "{$total} cosas pendientes").': '.$partes->join(', ', ' y ').'.';
     }
 
     /**
@@ -257,7 +276,7 @@ class PendientesService
         }
         $hojas = app(HojaHorasExtraService::class);
         if ($hojas->puedeGestionar($u) && ($n = DB::table(HojaHorasExtraService::TABLA)->where('estado', 'enviada')->count())) {
-            $out[] = ['tipo' => 'hojasHorasExtra', 'titulo' => "{$n} hoja(s) de horas extra por procesar", 'detalle' => '', 'url' => route('hojas.pendientes')];
+            $out[] = ['tipo' => 'hojasHorasExtra', 'titulo' => "{$n} hoja(s) de horas extra por procesar", 'detalle' => '', 'url' => route('hojas.pendientes'), 'cuantas' => $n];
         }
 
         return $out;

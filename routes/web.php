@@ -38,15 +38,11 @@ use App\Http\Controllers\PrioridadController;
 use App\Http\Controllers\ProlongacionController;
 use App\Http\Controllers\ReporteController;
 use App\Http\Controllers\SugerenciaController;
-use App\Http\Controllers\TelegramWebhookController;
 use App\Http\Controllers\TipoPermisoController;
 use App\Http\Controllers\TurnoEspecificoController;
 use App\Http\Controllers\TurnoExtraController;
 use App\Http\Controllers\VacacionesController;
 use App\Http\Controllers\WebController;
-use App\Http\Middleware\AgenteActivo;
-use App\Http\Middleware\Inactividad;
-use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Support\Facades\Route;
 
 // «/» lleva al login (o al inicio de la intranet si ya hay sesión). La web pública sigue en /web.
@@ -62,10 +58,6 @@ Route::post('/c/{token}/pin', [CuadranteController::class, 'compartidoPin'])->wh
 
 // «Mi cuadrante» para Google Calendar y el iPhone: lo leen ellos, sin sesión, con el enlace privado del agente.
 Route::get('/calendario/{token}', [CalendarioExternoController::class, 'propio'])->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:120,1')->name('cuadrante.calendario');
-
-// Botones del bot de Telegram (lo llama Telegram, con su clave; sin sesión ni CSRF).
-Route::post('/telegram/webhook', TelegramWebhookController::class)->name('telegram.webhook')->middleware('throttle:120,1')
-    ->withoutMiddleware([PreventRequestForgery::class, AgenteActivo::class, Inactividad::class]);
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'show'])->name('login');
@@ -109,9 +101,7 @@ Route::middleware('auth')->group(function () {
     });
 
     Route::get('/perfil', [PerfilController::class, 'show'])->name('perfil');
-    Route::post('/perfil/telegram', [PerfilController::class, 'telegram'])->name('perfil.telegram');
     Route::post('/perfil/email', [PerfilController::class, 'email'])->name('perfil.email')->middleware('throttle:10,1');
-    Route::post('/perfil/telegram/probar', [PerfilController::class, 'probarTelegram'])->name('perfil.telegram.probar')->middleware('throttle:5,1');
     Route::post('/perfil/antiguedad', [PerfilController::class, 'antiguedad'])->name('perfil.antiguedad');
     Route::post('/perfil/colores-cuadrante', [ColoresCuadranteController::class, 'guardar'])->name('perfil.colores-cuadrante');
     Route::post('/perfil/password', [PerfilController::class, 'password'])->name('perfil.password')->middleware('throttle:5,1');
@@ -131,7 +121,6 @@ Route::middleware('auth')->group(function () {
         Route::get('/ordenes-servicio', [OrdenServicioController::class, 'index'])->name('ordenes.index');
         Route::get('/ordenes-servicio/{id}/pdf', [OrdenServicioController::class, 'pdf'])->whereNumber('id')->name('ordenes.pdf');
         Route::post('/ordenes-servicio', [OrdenServicioController::class, 'store'])->middleware('throttle:10,1')->name('ordenes.store');
-        Route::post('/ordenes-servicio/{id}/telegram', [OrdenServicioController::class, 'telegram'])->whereNumber('id')->middleware('throttle:10,1')->name('ordenes.telegram');
         Route::post('/ordenes-servicio/{id}/eliminar', [OrdenServicioController::class, 'destroy'])->whereNumber('id')->name('ordenes.destroy');
     });
 
@@ -211,7 +200,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/{id}/aprobar', 'planificacionAprobar')->whereNumber('id')->name('planificacion.aprobar');
         Route::post('/{id}/rechazar', 'planificacionRechazar')->whereNumber('id')->name('planificacion.rechazar');
     });
-    // Quién recibe los avisos para aprobar de cada apartado (app y Telegram): solo el administrador.
+    // Quién recibe los avisos para aprobar de cada apartado: solo el administrador.
     Route::post('/destinatarios-avisos/{apartado}', [DestinatariosAvisosController::class, 'guardar'])->middleware('rol:admin')
         ->where('apartado', '[a-z-]+')->name('destinatarios-avisos.guardar');
     // Borrar del todo unas vacaciones no aprobadas: admin y responsables del cuadrante (lo comprueba el servicio).
@@ -352,7 +341,6 @@ Route::middleware('auth')->group(function () {
         Route::post('/{id}', 'update')->whereNumber('id')->name('update');
         Route::post('/{id}/importar', 'importar')->whereNumber('id')->name('importar');
         Route::get('/{id}/word', 'word')->whereNumber('id')->name('word');
-        Route::post('/{id}/telegram', 'telegram')->whereNumber('id')->name('telegram');
         Route::post('/{id}/notificar', 'notificar')->whereNumber('id')->name('notificar');
         Route::post('/{id}/eliminar', 'destroy')->whereNumber('id')->name('destroy');
     });
@@ -396,7 +384,6 @@ Route::middleware('auth')->group(function () {
         Route::post('/{id}/quitar-cuota-propia', 'quitarCuotaPropia')->whereNumber('id')->name('quitarCuotaPropia');
         Route::post('/{id}/acceso', 'acceso')->whereNumber('id')->middleware('throttle:10,1')->name('acceso');
         Route::post('/{id}/impersonar', 'impersonar')->whereNumber('id')->name('impersonar');
-        Route::post('/{id}/probar-telegram', 'probarTelegram')->whereNumber('id')->middleware('throttle:5,1')->name('probarTelegram');
         Route::post('/{id}/probar-email', 'probarEmail')->whereNumber('id')->middleware('throttle:5,1')->name('probarEmail');
         Route::post('/{id}/tutor', 'tutorCrear')->whereNumber('id')->name('tutorCrear');
         Route::post('/{id}/tutor/{periodo}/quitar', 'tutorQuitar')->whereNumber(['id', 'periodo'])->name('tutorQuitar');
@@ -434,9 +421,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/configuracion-web', [WebController::class, 'edit'])->middleware('pin.config')->name('web.edit');
         Route::post('/configuracion-web', [WebController::class, 'update'])->middleware('pin.config')->name('web.update');
         Route::post('/configuraciones', [ConfiguracionController::class, 'guardar'])->middleware('pin.config')->name('configuraciones.guardar');
-        Route::post('/configuraciones/probar-telegram', [ConfiguracionController::class, 'probarTelegram'])->middleware(['throttle:5,1', 'pin.config'])->name('configuraciones.probarTelegram');
         Route::post('/configuraciones/restablecer', [ConfiguracionController::class, 'restablecer'])->middleware(['throttle:5,1', 'pin.config'])->name('configuraciones.restablecer');
-        Route::post('/configuraciones/webhook-telegram', [ConfiguracionController::class, 'webhookTelegram'])->middleware(['throttle:10,1', 'pin.config'])->name('configuraciones.webhookTelegram');
     });
 
     Route::get('/modulo/{modulo}', [DashboardController::class, 'pendiente'])->name('modulo.pendiente');

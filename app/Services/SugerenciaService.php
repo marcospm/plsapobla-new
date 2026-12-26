@@ -2,26 +2,21 @@
 
 namespace App\Services;
 
-use App\Mail\NuevaSugerencia;
 use App\Models\Policia;
 use App\Support\AppState;
 use App\Support\Ausencias;
 use App\Support\Avisos;
 use App\Support\ComoUsuario;
 use App\Support\ErrorNegocio;
-use App\Support\PlantillasTelegram;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Mail;
-use Throwable;
 
 /** Buzón de sugerencias (sugerenciasService.js). Anónimas por defecto: quien las recibe no ve al autor. */
 class SugerenciaService
 {
     public const TABLA = 'app_sugerencias';
 
-    public function __construct(private AppState $state, private Ausencias $ausencias, private Avisos $avisos, private PlantillasTelegram $textos) {}
+    public function __construct(private AppState $state, private Ausencias $ausencias, private Avisos $avisos) {}
 
     public static function json(mixed $v): array
     {
@@ -104,30 +99,11 @@ class SugerenciaService
             return $id;
         });
         $de = $anonima ? 'Anónimo' : 'Nº '.$u->etiqueta();
-        $preview = mb_strlen($mensaje) > 600 ? mb_substr($mensaje, 0, 600).'…' : $mensaje;
         foreach ($dest as $p) {
             $this->avisos->campana((int) $p->id, 'info', $anonima ? 'Nueva sugerencia de servicio anónima.' : "Nueva sugerencia de servicio de {$de}.", "/sugerencias/{$id}", 'sugerencias');
-            $this->avisos->telegram($p, $this->textos->render('sugerencia.nueva', ['de' => $de, 'mensaje' => $preview]), 'sugerencias');
-            $this->enviarCorreo($p, $de, $mensaje, $id);
         }
 
         return $id;
-    }
-
-    /** Correo a quien recibe el buzón. Si no tiene email o falla el envío, la sugerencia sigue guardada y queda en el log. */
-    private function enviarCorreo(Policia $p, string $de, string $mensaje, int $id): void
-    {
-        $email = trim((string) $p->email);
-        if ($email === '' || ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            Log::info('Sugerencia sin aviso por correo: el destinatario no tiene email', ['policia' => $p->id, 'sugerencia' => $id]);
-
-            return;
-        }
-        try {
-            Mail::to($email)->send(new NuevaSugerencia($p, $de, $mensaje, route('sugerencias.show', $id)));
-        } catch (Throwable $e) {
-            Log::warning('No se pudo enviar el correo de la sugerencia', ['policia' => $p->id, 'sugerencia' => $id, 'error' => $e->getMessage()]);
-        }
     }
 
     private function propia(int $id, Policia $u): object

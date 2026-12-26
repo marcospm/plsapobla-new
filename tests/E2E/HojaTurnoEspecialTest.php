@@ -74,16 +74,14 @@ class HojaTurnoEspecialTest extends E2ETestCase
         $this->puedeVer(self::AGENTE, '/inicio')->assertDontSee('Hoja de horas extra por rellenar');
     }
 
-    public function test_lo_asignado_para_otro_dia_espera_a_que_pase(): void
+    public function test_lo_asignado_para_otro_dia_espera_a_ese_dia(): void
     {
         $f = $this->dia(3);
         $this->ok(1, '/turnos-especificos/asignar', ['policia_id' => self::AGENTE, 'fecha' => $f, 'especialidad_id' => $this->ultimo('app_especialidades')->id, 'hora_inicio' => '10:00', 'hora_fin' => '12:00', 'motivo' => '']);
         $url = '/hojas-horas-extra/especifico/'.$this->ultimo('app_solicitudes_turno_especifico')->id;
         $this->noPuedeVer(self::AGENTE, $url);
-        $this->puedeVer(self::AGENTE, '/hojas-horas-extra')->assertSee('Cuando acabe el turno');
-        $this->travelTo(new \DateTimeImmutable("{$f} 11:30", Fechas::tz()));
-        $this->noPuedeVer(self::AGENTE, $url);
-        $this->travelTo(new \DateTimeImmutable("{$f} 12:30", Fechas::tz()));
+        $this->puedeVer(self::AGENTE, '/hojas-horas-extra')->assertSee('Desde el día del turno');
+        $this->travelTo(new \DateTimeImmutable("{$f} 00:01", Fechas::tz()));
         $this->puedeVer(self::AGENTE, $url);
         $this->travelBack();
     }
