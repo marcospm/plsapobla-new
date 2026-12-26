@@ -46,6 +46,7 @@
         @endphp
 
         @if ($estado['agentes'])
+            @include('turnos-extra._sin-contestar', ['faltan' => collect($estado['agentes'])->where('sinContestar', true)->map(fn ($a) => $a['policia']->numero_interno)->sort(SORT_NATURAL)->values()->all()])
             <h2 class="turnos-extra-h2">Agentes, por orden</h2>
             @if ($sig)
                 <p class="te-proponer"><a class="btn btn-volver" id="te-proponer" href="{{ route('turnos-extra.propuesta', ['anio' => $anio]) }}">Proponer reparto</a> <span class="text-muted">Te propone un agente para cada turno que hay por cubrir. Es solo una propuesta: no asigna nada ni avisa a nadie, y puedes cambiar lo que quieras antes de confirmar.</span></p>

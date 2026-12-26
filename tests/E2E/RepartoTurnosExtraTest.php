@@ -140,7 +140,7 @@ class RepartoTurnosExtraTest extends E2ETestCase
             ->assertSee('▲ Subir')->assertSee('▼ Bajar')->assertSee('Sí, guardar este orden')->assertSee('Tienes 2 turnos sin ordenar');
 
         // «Subir» guarda al momento y resalta el turno movido.
-        $this->ok($a, '/turnos-extra/mi-orden', ['orden' => [$t1['rep'] => '2', $t2['rep'] => '1'], 'movido' => $t2['rep']]);
+        $this->ok($a, '/turnos-extra/mi-orden', ['orden' => [$t1['rep'] => '2', $t2['rep'] => '1'], 'movido' => $t2['rep'], 'quiere' => 'todos']);
         $this->como($a)->withSession(['movido' => (int) $t2['rep']])->get('/turnos-extra')->assertOk()->assertSee('te-orden-movido', false);
 
         // A prefiere el segundo; el orden se guarda como 1, 2.

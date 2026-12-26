@@ -150,7 +150,7 @@ class TurnoExtraController extends Controller
         $resumenAgente = $agente ? self::resumenAgente($items, $agente, $porCubrir) : null;
 
         $puedeRepartir = $this->local->puedeAsignar($u);
-        $gestionAbiertos = $puedeRepartir || $this->local->puedeEnlaceDotacion($u) ? $this->gestionAbiertos() : ['enPlazo' => [], 'terminados' => [], 'municipios' => [], 'municipiosTerminados' => []];
+        $gestionAbiertos = $puedeRepartir || $this->local->puedeEnlaceDotacion($u) ? $this->gestionAbiertos() : ['enPlazo' => [], 'terminados' => [], 'sinContestar' => [], 'municipios' => [], 'municipiosTerminados' => []];
 
         $visibles = $items->slice(($pagina - 1) * 10, 10)->map(fn ($it) => $it + ['bloqueo' => $this->bloqueo($it, $u)])->values();
 
@@ -206,7 +206,9 @@ class TurnoExtraController extends Controller
      * siguen en plazo (paso 2 de la gestión) y los que ya se pueden repartir (paso 3). «valor» es lo que se marca para
      * cambiarles el plazo; los de un rango de horas no lo llevan y se cambian desde su ficha.
      *
-     * @return array{enPlazo: list<array<string, mixed>>, terminados: list<array<string, mixed>>, municipios: list<array<string, mixed>>, municipiosTerminados: list<array<string, mixed>>}
+     * «sinContestar» son los números de los apuntados a más de un turno que no han dicho con cuántos se conforman.
+     *
+     * @return array{enPlazo: list<array<string, mixed>>, terminados: list<array<string, mixed>>, sinContestar: list<string>, municipios: list<array<string, mixed>>, municipiosTerminados: list<array<string, mixed>>}
      */
     private function gestionAbiertos(): array
     {
@@ -215,15 +217,18 @@ class TurnoExtraController extends Controller
             ->filter(fn ($i) => ($i['estado'] ?? 'inscrito') === 'inscrito')->pluck('policiaId')->map(fn ($i) => (int) $i)->filter()->unique()->values());
         $nums = self::nums($apuntados->flatten());
         $cobertura = $this->reparto->cobertura($grupos);
+        $faltan = $this->reparto->faltanPorContestar($grupos);
         $filas = $grupos->map(fn ($g, $k) => [
             'cobertura' => $cobertura[$k],
             'ref' => "local-{$g['rep']}", 'fecha' => $g['fecha'], 'turno' => $g['turno'], 'mes' => substr($g['fecha'], 0, 7), 'limite' => $g['limite'],
             'valor' => in_array($g['turno'], ['dia', 'noche'], true) ? "tur|{$g['fecha']}|{$g['turno']}" : null,
             'inicio' => Fechas::inicioTurno($g['fecha'], $g['turno'])->format('Y-m-d\TH:i'), 'libres' => $g['sinLimite'] ? null : $g['pendientes']->count(),
             'apuntados' => $apuntados[$k]->map(fn ($i) => $nums[$i] ?? null)->filter()->values()->all(), 'terminado' => RepartoExtraService::plazoTerminado($g),
+            'sinContestar' => $apuntados[$k]->intersect($faltan)->map(fn ($i) => $nums[$i] ?? null)->filter()->values()->all(),
         ]);
 
-        return ['enPlazo' => $filas->where('terminado', false)->values()->all(), 'terminados' => $filas->where('terminado', true)->values()->all()] + $this->municipiosAbiertos();
+        return ['enPlazo' => $filas->where('terminado', false)->values()->all(), 'terminados' => $filas->where('terminado', true)->values()->all(),
+            'sinContestar' => $filas->pluck('sinContestar')->flatten()->unique()->sort(SORT_NATURAL)->values()->all()] + $this->municipiosAbiertos();
     }
 
     /**
@@ -486,6 +491,7 @@ class TurnoExtraController extends Controller
 
         return view('turnos-extra.reparto', [
             'anios' => $anios, 'anio' => $anio, 'estado' => $estado, 'pierde' => $estado ? $this->reparto->pierdeSiSeLeDa($estado) : [],
+            'sinNinguno' => $estado ? $this->reparto->dejaSinNinguno($estado) : [],
             'municipios' => $this->municipiosPorRepartir(),
         ]);
     }
@@ -707,6 +713,7 @@ class TurnoExtraController extends Controller
                 'semana' => self::semana($request, $g['fecha'], $g['fecha']),
                 'plazoTerminado' => $plazoTerminado, 'repartoSiguiente' => $reparto['siguiente'] ?? null, 'anioReparto' => (int) substr($g['fecha'], 0, 4),
                 'pierde' => $reparto ? $this->reparto->pierdeSiSeLeDa($reparto, $g['fecha'].'|'.$g['turno']) : [],
+                'sinNinguno' => $reparto ? $this->reparto->dejaSinNinguno($reparto)[$g['fecha'].'|'.$g['turno']] ?? null : null,
                 'g' => $g, 'item' => $item, 'candidatos' => $candidatos, 'stats' => $stats,
                 'miValidacion' => $puedeApuntarse ? $this->local->validar($g['fecha'], $g['turno'], $u) : null, 'empezado' => $empezado,
                 'plazoAbierto' => $plazoAbierto, 'puedeCerrarPlazo' => $this->local->puedeEliminar($u), 'otrosAsignados' => $otros,

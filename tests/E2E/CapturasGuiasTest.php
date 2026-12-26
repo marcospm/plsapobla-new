@@ -450,6 +450,10 @@ class CapturasGuiasTest extends E2ETestCase
             }
         }
         $turnos = DB::table('app_vacantes')->whereIn('id', $turnos->pluck('id'))->orderBy('fecha')->get();
+        // Todos han dicho con cuántos se conforman menos uno.
+        foreach ([2 => 2, 3 => 1, 6 => 0, 7 => 2] as $pid => $maximo) {
+            DB::table(RepartoExtraService::MAXIMOS)->updateOrInsert(['policia_id' => $pid], ['maximo' => $maximo, 'actualizado_en' => now()]);
+        }
         $this->volcar('gestion-extra-abiertos', $url, $resp);
         $this->foto('t06-abiertos', '#card-plazo .tg-turno:nth-of-type(1) .js-plazo-uno, #card-plazo .tg-turno:nth-of-type(1) .js-plazo-cerrar-uno', '#card-plazo', null, $ancho, 3, $vista('card-plazo'));
         $this->foto('t07-cambiar-plazo', '#te-plazo-boton', '#te-plazo', null, $ancho, 3, $vista('card-plazo').'document.querySelector("#card-plazo .js-plazo-uno").click();document.querySelector("#te-plazo [data-dias=\'10\']").click();');
@@ -465,10 +469,6 @@ class CapturasGuiasTest extends E2ETestCase
         }
         foreach ($turnos as $v) {
             $this->terminarPlazo("local-{$v->id}");
-        }
-        // Todos han dicho con cuántos se conforman menos uno.
-        foreach ([2 => 2, 3 => 1, 6 => 0, 7 => 2] as $pid => $maximo) {
-            DB::table(RepartoExtraService::MAXIMOS)->updateOrInsert(['policia_id' => $pid], ['maximo' => $maximo, 'actualizado_en' => now()]);
         }
         $reparto = '/turnos-extra/reparto?anio='.(int) substr($mes, 0, 7);
         $this->volcar('gestion-extra-reparto', $reparto, $resp);

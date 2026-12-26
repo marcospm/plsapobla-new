@@ -19,7 +19,7 @@ class PropuestaRepartoService
 
     /**
      * @param  array<string, int>  $cambios  plaza («fecha|turno|n») => agente elegido a mano (0 = dejar sin asignar)
-     * @return array{nombre: string, anio: int, enPlazo: int, plazas: array<string, array<string, mixed>>, agentes: list<array<string, mixed>>, orden: list<string>, enBlanco: array<string, int>, errores: int, huella: string}
+     * @return array{nombre: string, anio: int, enPlazo: int, plazas: array<string, array<string, mixed>>, agentes: list<array<string, mixed>>, orden: list<string>, enBlanco: array<string, int>, sinNinguno: array<string, ?string>, errores: int, huella: string}
      */
     public function calcular(int $anio, array $cambios = []): array
     {
@@ -126,8 +126,44 @@ class PropuestaRepartoService
             ->sortBy(fn ($a) => Antiguedad::numero($a['policia']))->values()->all();
 
         return ['nombre' => $estado['nombre'], 'anio' => $estado['anio'], 'enPlazo' => $estado['enPlazo']->count(), 'plazas' => $plazas,
-            'agentes' => $resumen, 'orden' => $orden, 'enBlanco' => $enBlanco, 'errores' => collect($plazas)->whereNotNull('error')->count(),
+            'agentes' => $resumen, 'orden' => $orden, 'enBlanco' => $enBlanco, 'sinNinguno' => $this->sinNinguno($estado, $plazas), 'errores' => collect($plazas)->whereNotNull('error')->count(),
             'huella' => md5((string) json_encode([$orden, array_map(fn ($p) => [$p['agente'], $p['cambiada'], $p['error']], $plazas)]))];
+    }
+
+    /**
+     * Agentes que con la propuesta se quedan sin ningún turno de este reparto cuando podrían tener uno, y el cambio que lo
+     * evita: un turno suyo que va para alguien con más de uno (null si hay que mover varios). Solo informa.
+     *
+     * @param  array<string, mixed>  $estado  RepartoExtraService::estado()
+     * @param  array<string, array<string, mixed>>  $plazas  las de la propuesta, ya con su agente
+     * @return array<string, ?string> número del agente => cambio
+     */
+    private function sinNinguno(array $estado, array $plazas): array
+    {
+        ['puede' => $puede, 'plazas' => $libres] = $this->reparto->sinTurnoTodavia($estado);
+        $van = collect($plazas)->whereNull('error')->pluck('agente')->filter()->countBy()->all();
+        foreach ($plazas as $x) {
+            if ($x['cambiada'] && $x['agente'] === null && $libres[$x['clave']] !== PHP_INT_MAX) {
+                $libres[$x['clave']]--;
+            }
+        }
+        // Con turno: los de la propuesta y los que aún pueden tener uno de los que siguen en plazo.
+        $enPlazo = $estado['enPlazo']->map(fn ($g) => RepartoExtraService::clave($g['fecha'], $g['turno']))->all();
+        $con = array_filter($puede, fn ($claves, $pid) => isset($van[$pid]) || array_intersect($claves, $enPlazo), ARRAY_FILTER_USE_BOTH);
+        $caben = RepartoExtraService::cuantosConTurno($con, $libres);
+        $out = [];
+        foreach (array_diff_key($puede, $con) as $pid => $claves) {
+            if (RepartoExtraService::cuantosConTurno($con + [$pid => $claves], $libres) <= $caben) {
+                continue;
+            }
+            $x = collect($plazas)->first(fn ($x) => $x['agente'] && ! $x['cambiada'] && in_array($x['clave'], $claves, true)
+                && ($van[$x['agente']] > 1 || ! isset($puede[$x['agente']])));
+            $policia = collect($estado['agentes'])->first(fn ($a) => (int) $a['policia']->id === $pid)['policia'];
+            $out['Nº '.self::num($policia)] = $x ? 'Puedes darle el '.RepartoExtraService::turnoCorto($x['g']).', que ahora va para Nº '.self::num($x['apuntados'][$x['agente']]['policia']).', que tiene más de uno.' : null;
+        }
+        ksort($out, SORT_NATURAL);
+
+        return $out;
     }
 
     /**

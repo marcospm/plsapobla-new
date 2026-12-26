@@ -242,7 +242,7 @@
                                 @if ($guardadoNumero)<p class="te-guardado" role="status">✓ {{ $guardado }}</p>@endif
                                 <p class="form-help">
                                     @if (! $c['contestado'])
-                                        <strong>Te falta contestar.</strong> Elige un número o «Todos los que me toquen».
+                                        <strong>Te falta contestar.</strong> Elige un número o «Todos los que me toquen». Hasta que no contestes no puedes guardar el orden.
                                     @elseif ($c['quiere'] !== null && $c['asignados'] >= $c['quiere'])
                                         <strong>Ya tienes los que querías ({{ $c['asignados'] }}): no te tocarán más.</strong> Si quieres más, sube el número.
                                     @else
@@ -299,6 +299,8 @@
     form.addEventListener('click', function (e) {
         var boton = e.target.closest('.js-subir, .js-bajar');
         if (!boton || boton.disabled) return;
+        // Sin decir con cuántos se conforma no se guarda el orden: el navegador lleva a la pregunta.
+        if (!form.reportValidity()) return;
         var item = boton.closest('.js-orden-item');
         var lista = item.parentElement;
         if (boton.classList.contains('js-subir') && item.previousElementSibling) {

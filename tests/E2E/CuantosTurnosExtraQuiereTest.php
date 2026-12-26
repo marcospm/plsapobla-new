@@ -95,9 +95,14 @@ class CuantosTurnosExtraQuiereTest extends E2ETestCase
 
         // «Sí, guardar este orden» los numera tal como salen, y el aviso se va.
         $vacios = [$this->rep(0) => '', $this->rep(1) => '', $this->rep(2) => ''];
-        $this->ok(self::CONFORME, '/turnos-extra/mi-orden', ['orden' => $vacios, 'tal_cual' => 1]);
+        // Antes tiene que decir con cuántos se conforma: sin eso no se guarda el orden.
+        $this->assertStringContainsString('Antes de guardar el orden, di con cuántos turnos te conformas', $this->rechazado(self::CONFORME, '/turnos-extra/mi-orden', ['orden' => $vacios, 'tal_cual' => 1]));
+        $this->assertSame(0, DB::table(RepartoExtraService::PREFERENCIAS)->where('policia_id', self::CONFORME)->whereNotNull('orden')->count());
+        $this->ok(self::CONFORME, '/turnos-extra/mi-orden', ['orden' => $vacios, 'tal_cual' => 1, 'quiere' => 'todos']);
         $this->assertSame([1, 2, 3], DB::table(RepartoExtraService::PREFERENCIAS)->where('policia_id', self::CONFORME)->orderBy('fecha')->pluck('orden')->map(fn ($o) => (int) $o)->all());
         $this->puedeVer(self::CONFORME, '/turnos-extra')->assertDontSee('Ordenar mis turnos')->assertDontSee('Sí, guardar este orden');
+        // Quien ordenó sus turnos antes de que fuera obligatorio contestar sigue viendo el aviso.
+        DB::table(RepartoExtraService::MAXIMOS)->where('policia_id', self::CONFORME)->delete();
         $this->puedeVer(self::CONFORME, '/inicio')->assertDontSee('sin ordenar por preferencia')->assertSee('urnos extra apuntados: falta decir con cuántos te conformas');
         $this->puedeVer(self::CONFORME, '/turnos-extra')->assertSee('Te falta decir con cuántos turnos te conformas')->assertSee('Contestar ↓');
 
@@ -111,7 +116,18 @@ class CuantosTurnosExtraQuiereTest extends E2ETestCase
         $quiere = fn ($n) => ['quiere' => $n];
         $this->puedeVer(self::CONFORME, '/turnos-extra')->assertSee('Estás apuntado a 4 turnos. ¿Con cuántos te conformas?')->assertSee('Todos los que me toquen')
             ->assertSee('Elige una respuesta')->assertSee('Te falta contestar.');
-        $this->ok(self::CONFORME, '/turnos-extra/mi-orden', $quiere(''));
+        // Quien gestiona ve arriba quién falta y, en cada turno, la marca en su número. A quien solo tiene uno no se le pregunta.
+        $this->ok(self::TODOS, '/turnos-extra/apuntarme', ['turnos' => [$this->rep(0)]]);
+        $abiertos = fn () => (string) str($this->puedeVer(1, '/turnos-extra')->getContent())->after('id="card-plazo"')->before('</section>');
+        $num = DB::table('policias')->where('id', self::CONFORME)->value('numero_interno');
+        $html = $abiertos();
+        $this->assertStringContainsString('1 agente no ha dicho cuántos turnos quiere', $html);
+        $this->assertStringContainsString("<strong>Nº {$num}.</strong>", $html);
+        $this->assertSame(4, substr_count($html, '1 sin contestar</span>'));
+        $this->assertSame(4, substr_count($html, "Nº {$num} <span class=\"badge badge-warning\">No ha dicho cuántos quiere</span>"));
+        $this->puedeVer(self::CONFORME, '/turnos-extra')->assertDontSee('no ha dicho cuántos turnos quiere');
+        $this->ok(self::TODOS, '/turnos-extra/local-'.$this->rep(0).'/desapuntarse', ['volver' => 'mis']);
+        $this->rechazado(self::CONFORME, '/turnos-extra/mi-orden', $quiere(''));
         $this->assertNull($this->maximo(self::CONFORME), 'Sin contestar no se guarda nada');
         foreach (['0', '-1', 'dos', '100'] as $malo) {
             $this->rechazado(self::CONFORME, '/turnos-extra/mi-orden', $quiere($malo));
@@ -126,6 +142,8 @@ class CuantosTurnosExtraQuiereTest extends E2ETestCase
         $this->puedeVer(self::CONFORME, '/turnos-extra')->assertSee('<option value="2" selected>2 turnos</option>', false);
 
         $this->ok(self::CONFORME, '/turnos-extra/mi-orden', $quiere('todos'));
+        $this->assertStringNotContainsString('sin contestar', $abiertos());
+        $this->assertStringNotContainsString('ha dicho cuántos', $abiertos());
         $this->assertSame(0, $this->maximo(self::CONFORME), 'Todos los que le toquen, elegido por él');
         $this->puedeVer(self::CONFORME, '/turnos-extra')->assertSee('<option value="todos" selected>', false)->assertDontSee('Te falta contestar.')->assertDontSee('Elige una respuesta');
         $this->puedeVer(self::CONFORME, '/inicio')->assertDontSee('falta decir con cuántos');
@@ -144,7 +162,8 @@ class CuantosTurnosExtraQuiereTest extends E2ETestCase
             $this->terminarPlazo('local-'.$this->rep($i));
         }
         $url = '/turnos-extra/reparto?anio='.(int) self::$mes;
-        $this->puedeVer(1, $url)->assertSee('sin turnos de 1 que quiere')->assertSee('No ha dicho cuántos quiere')->assertDontSee('Ya tienen los turnos que querían (');
+        $this->puedeVer(1, $url)->assertSee('sin turnos de 1 que quiere')->assertSee('No ha dicho cuántos quiere')->assertSee('1 agente no ha dicho cuántos turnos quiere')
+            ->assertSee('<strong>Nº '.DB::table('policias')->where('id', self::TODOS)->value('numero_interno').'.</strong>', false)->assertDontSee('Ya tienen los turnos que querían (');
 
         $this->ok(self::CONFORME, '/turnos-extra/mi-orden', ['orden' => array_combine(array_map($this->rep(...), [0, 1, 2, 3]), ['1', '2', '3', '4'])]);
         // Con uno se conforma: darle cualquiera que no sea su primero le quita los que prefiere. A quien los quiere todos, no.
@@ -155,8 +174,9 @@ class CuantosTurnosExtraQuiereTest extends E2ETestCase
         $this->assertStringContainsString(' ni 1 más, que prefiere.', $avisos[self::CONFORME.'|'.self::$fechas[3].'|dia']['texto']);
         // Al que todavía no le toca, el aviso le sale en «Asignar fuera de orden» (la guía de gestión cita estos textos).
         $this->ok(self::TODOS, '/turnos-extra/mi-orden', ['orden' => array_combine(array_map($this->rep(...), [0, 1, 2, 3]), ['1', '2', '3', '4']), 'quiere' => '1']);
-        $this->puedeVer(1, $url)->assertSee('Ojo: si le das este (su 2.ª opción), ya no podrá tener')->assertSee('ojo: perdería el '.Fechas::corta(self::$fechas[0]).' (su 1.ª opción), que prefiere');
+        $this->puedeVer(1, $url)->assertSee('Ojo si le das este turno')->assertSee('Con este ya tendría los que quiere: se quedaría sin el ')->assertSee('ojo: perdería el '.Fechas::corta(self::$fechas[0]).' (su 1.ª opción), que prefiere');
         $this->ok(self::TODOS, '/turnos-extra/mi-orden', ['quiere' => 'todos']);
+        $this->puedeVer(1, $url)->assertDontSee('ha dicho cuántos');
 
         // Un turno a cada uno; a partir de ahí, solo le toca a quien no ha puesto límite.
         $dados = [];
@@ -171,7 +191,7 @@ class CuantosTurnosExtraQuiereTest extends E2ETestCase
         $this->assertEqualsCanonicalizing([self::CONFORME, self::TODOS], $dados);
         $this->assertTrue($this->agente(self::CONFORME)['completo']);
         $this->assertSame(self::TODOS, (int) $this->estado()['siguiente']['policia']->id, 'Solo le toca al otro');
-        $this->puedeVer(1, $url)->assertSee('Ya tienen los turnos que querían (1)')->assertSee('1 asignado de 1 que quiere')->assertSee('ya tiene los turnos que quería');
+        $this->puedeVer(1, $url)->assertSee('Ya tienen los turnos que querían (1)')->assertSee('1 asignado de 1 que quiere')->assertSee('En este reparto ya tiene: ')->assertSee('1 asignado en este reparto')->assertSee('ya tiene los turnos que quería');
         $this->puedeVer(self::CONFORME, '/turnos-extra')->assertSee('Ya tienes los que querías (1)');
 
         // Si quiere uno más, le vuelve a contar; y si se vuelve a conformar, sale otra vez.
@@ -185,7 +205,7 @@ class CuantosTurnosExtraQuiereTest extends E2ETestCase
         $asignado = $suyo->value('asignado_en');
         $suyo->update(['asignado_en' => now()->subDay()]);
         $this->assertFalse($this->agente(self::CONFORME)['completo']);
-        $this->puedeVer(1, $url)->assertSee('sin turnos de 1 que quiere (y 1 de antes)')->assertDontSee('Ya tienen los turnos que querían (');
+        $this->puedeVer(1, $url)->assertSee('sin turnos de 1 que quiere')->assertDontSee('de antes)')->assertDontSee('Ya tienen los turnos que querían (');
         $this->puedeVer(self::CONFORME, '/turnos-extra')->assertSee('No cuenta el turno que ya tenías asignado')->assertDontSee('Ya tienes los que querías');
         $suyo->update(['asignado_en' => $asignado]);
     }
@@ -284,7 +304,7 @@ class CuantosTurnosExtraQuiereTest extends E2ETestCase
         // Apuntado al primero, el segundo sigue disponible; y prefiere el segundo.
         $this->ok(self::CONFORME, '/turnos-extra/apuntarme', ['turnos' => [$reps[0]]]);
         $this->ok(self::CONFORME, '/turnos-extra/apuntarme', ['turnos' => [$reps[1]]]);
-        $this->ok(self::CONFORME, '/turnos-extra/mi-orden', ['orden' => [$reps[0] => '2', $reps[1] => '1']]);
+        $this->ok(self::CONFORME, '/turnos-extra/mi-orden', ['orden' => [$reps[0] => '2', $reps[1] => '1'], 'quiere' => 'todos']);
         foreach ($reps as $rep) {
             $this->terminarPlazo("local-{$rep}");
         }
@@ -299,10 +319,10 @@ class CuantosTurnosExtraQuiereTest extends E2ETestCase
 
         // El menos preferido lleva un aviso, en el reparto y en su ficha; el preferido, no.
         $aviso = 'si le das este (su 2.ª opción), ya no podrá tener el '.Fechas::conDia($f2).' · '.CuadranteMensual::labelTurno('dia').' (su 1.ª opción), que prefiere.';
-        $this->puedeVer(1, '/turnos-extra/reparto?anio='.(int) $mes)->assertSee('Ojo: '.$aviso)->assertSee('¿Asignar igualmente el ')->assertSee('id="te-asignar-siguiente"', false);
+        $this->puedeVer(1, '/turnos-extra/reparto?anio='.(int) $mes)->assertSee('S'.substr($aviso, 1).' ¿Asignar igualmente el ')->assertSee('Su preferencia')->assertSee('No puede hacer los dos: se quedaría sin el ')->assertSee('id="te-asignar-siguiente"', false);
         $this->assertSame([self::CONFORME."|{$f1}|noche"], array_keys(app(RepartoExtraService::class)->pierdeSiSeLeDa($estado())));
-        $this->puedeVer(1, "/turnos-extra/local-{$reps[0]}")->assertSee('Ojo: '.$aviso)->assertSee('¿Asignar igualmente a Nº');
-        $this->puedeVer(1, "/turnos-extra/local-{$reps[1]}")->assertDontSee('Ojo: si le das este');
+        $this->puedeVer(1, "/turnos-extra/local-{$reps[0]}")->assertSee('S'.substr($aviso, 1).' ¿Asignar igualmente a Nº')->assertSee('Ojo si le das este turno');
+        $this->puedeVer(1, "/turnos-extra/local-{$reps[1]}")->assertDontSee('Ojo si le das este');
 
         // También si el preferido sigue en plazo; no, si no ha dicho cuál prefiere.
         $plazo = DB::table('app_vacantes')->where('id', $reps[1])->value('inscripcion_hasta');

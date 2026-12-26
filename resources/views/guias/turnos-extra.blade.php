@@ -100,6 +100,7 @@
     <p>Toca <strong>▲ Subir</strong> para subir un turno y <strong>▼ Bajar</strong> para bajarlo.</p>
     <p><strong>El número 1 (el de arriba) es el que más te interesa.</strong></p>
     <p>Cada vez que tocas un botón, el orden <strong>se guarda solo</strong>: el turno que has movido queda resaltado y pone <strong>✓ Orden guardado</strong>.</p>
+    <p>Si todavía no has dicho con cuántos te conformas, la app te lleva a esa pregunta: <strong>hasta que no contestes no puedes guardar el orden</strong> (paso 7).</p>
     <p>En gris salen los botones que no hacen nada: <strong>Subir</strong> en el primero y <strong>Bajar</strong> en el último.</p>
     <p>Si el orden que sale ya te va bien, toca <strong>Sí, guardar este orden</strong>.</p>
 </x-guia-paso>
@@ -107,7 +108,7 @@
 <x-guia-paso numero="7" titulo="Di con cuántos turnos te conformas" img="e09-cuantos.png" movil alt="Pregunta Con cuántos te conformas, con 2 turnos elegidos">
     <p>Debajo de tu lista está la pregunta <strong>¿Con cuántos te conformas?</strong> Es un solo número para todos los turnos de la lista.</p>
     <p>Por ejemplo: te apuntas a 7 turnos para tener más posibilidades, pero con <strong>2</strong> ya te basta. Elige <strong>2 turnos</strong> y, cuando los tengas, <strong>no te tocarán más</strong>.</p>
-    <p><strong>Lo tienes que contestar tú:</strong> mientras no lo hagas sale en amarillo, con un aviso arriba y otro en <strong>Inicio</strong>. Si los quieres todos, elige <strong>Todos los que me toquen</strong>. Si no contestas, se cuenta que los quieres todos. <strong>Se guarda solo</strong> y lo puedes cambiar mientras sigas apuntado a algún turno que esté por repartir.</p>
+    <p><strong>Es obligatorio contestar:</strong> mientras no lo hagas no puedes guardar el orden y la pregunta sale en amarillo, con un aviso arriba y otro en <strong>Inicio</strong>. Si los quieres todos, elige <strong>Todos los que me toquen</strong>. Si no contestas, se cuenta que los quieres todos. <strong>Se guarda solo</strong> y lo puedes cambiar mientras sigas apuntado a algún turno que esté por repartir.</p>
     <p>Vale para los turnos <strong>que están por repartir</strong>: los que ya tenías asignados antes de contestar no cuentan (sus horas sí, para la prioridad). Es un máximo, no una garantía: te pueden tocar menos.</p>
     <p><strong>Si te apuntas a más turnos, te lo volvemos a preguntar</strong>, porque tu lista ha cambiado. Por ejemplo: dijiste 2 cuando tenías 3 turnos y ahora tienes 6.</p>
     <p><strong>Si unos turnos se reparten antes que otros</strong>, los que te toquen restan de tu número: si dijiste 2 y ya te ha tocado 1, solo te puede tocar 1 más.</p>

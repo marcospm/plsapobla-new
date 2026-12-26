@@ -19,6 +19,7 @@
 <section data-te-vista="abiertos" id="card-plazo" @if ($vista !== 'abiertos') hidden @endif>
     @include('turnos-extra._vista-cabecera', ['titulo' => '2. Turnos abiertos', 'texto' => 'Los agentes se están apuntando. Cuando termine el plazo, pasan solos a «Repartir».'])
     @include('turnos-extra._cercanos')
+    @include('turnos-extra._sin-contestar', ['faltan' => $gestionAbiertos['sinContestar']])
 
     @if ($enPlazo->isEmpty() && ! $gestionAbiertos['municipios'])
         <div class="tg-caja">No hay ningún turno abierto.</div>

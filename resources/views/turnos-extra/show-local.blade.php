@@ -140,8 +140,9 @@
                         @if (! $c->ok)
                             <span class="badge badge-secondary">No: {{ $c->motivo }}</span>
                         @elseif ($puedeAsignar && $item['estado'] === 'abierto')
-                            @if ($ojo)<small class="te-pierde">Ojo: {{ lcfirst($ojo) }}</small>@endif
-                            @if ($esAqui && (int) $repartoSiguiente['policia']->id === (int) $c->policia->id)
+                            @php $leToca = $esAqui && (int) $repartoSiguiente['policia']->id === (int) $c->policia->id; @endphp
+                            @include('turnos-extra._ojo', ['avisos' => ['Su preferencia' => $pierde[$c->policia->id.'|'.$g['fecha'].'|'.$g['turno']]['detalle'] ?? null, 'Otro agente sin turno' => $leToca ? $sinNinguno : null]])
+                            @if ($leToca)
                                 <form method="POST" action="{{ route('turnos-extra.accion', [$ref, 'asignar']) }}">@csrf {!! $oculto !!}
                                     <input type="hidden" name="policia_id" value="{{ $c->policia->id }}">
                                     <button class="btn btn-sm btn-primary con-escudo" type="submit" @if ($ojo) data-confirmar="{{ $ojo }} ¿Asignar igualmente a Nº {{ $c->policia->numero_interno }}?" data-confirmar-boton="Asignar igualmente" @endif>Asignar</button>

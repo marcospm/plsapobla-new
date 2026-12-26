@@ -24,6 +24,16 @@
         <p class="alert alert-warning">{{ $p['enPlazo'] === 1 ? 'Queda 1 turno' : "Quedan {$p['enPlazo']} turnos" }} todavía en plazo para apuntarse. No {{ $p['enPlazo'] === 1 ? 'entra' : 'entran' }} en la propuesta: es más justo esperar y repartirlos todos juntos.</p>
     @endif
 
+    @if ($p['sinNinguno'])
+        <x-aviso tipo="aviso" titulo="{{ count($p['sinNinguno']) === 1 ? '1 agente se queda sin turno y se puede evitar' : count($p['sinNinguno']).' agentes se quedan sin turno y se puede evitar' }}" class="te-sin-ninguno">
+            <ul>
+                @foreach ($p['sinNinguno'] as $quien => $cambio)
+                    <li><strong>{{ $quien }}.</strong> {{ $cambio ?? 'Para que tenga uno hay que cambiar más de un turno.' }}</li>
+                @endforeach
+            </ul>
+        </x-aviso>
+    @endif
+
     <form method="POST" action="{{ route('turnos-extra.confirmarPropuesta', ['anio' => $p['anio']]) }}" id="te-propuesta" autocomplete="off">
         @csrf
         <input type="hidden" name="anio" value="{{ $p['anio'] }}">

@@ -107,6 +107,10 @@
     <p>No se cuenta a quien ya no puede hacerlo ni a quien ya tiene los turnos que quería. Es una orientación: la señal cambia sola si se apunta o se quita alguien, y no asigna nada. En los turnos de otros municipios se mira cada turno por separado.</p>
 </div>
 <div class="guia-caja guia-nota">
+    <p class="guia-caja-titulo">Quién no ha dicho cuántos turnos quiere</p>
+    <p>Si un agente está apuntado a más de un turno y no ha contestado con cuántos se conforma, arriba sale un aviso con su número para que se lo puedas recordar. En cada turno, al lado de los apuntados, pone cuántos están <strong>sin contestar</strong>; al tocar el número de apuntados ves quién es: <strong>No ha dicho cuántos quiere</strong>. El mismo aviso sale arriba en <strong>Repartir</strong>. La app no le avisa desde aquí. Cuando contesta, desaparece solo; mientras no lo haga, se cuenta que los quiere todos.</p>
+</div>
+<div class="guia-caja guia-nota">
     <p class="guia-caja-titulo">El aviso «Ojo: se acercan y siguen sin asignar»</p>
     <p>Sale cuando a un turno abierto le faltan pocos días y todavía no está asignado. Puedes esperar a que acabe el plazo o tocar <strong>Cerrar ya</strong> para repartirlo antes. Los días se cambian al final de esta pantalla, en <strong>Avisar de los turnos sin asignar desde estos días antes</strong>: el cambio vale para todos los que gestionan, y con un 0 no se avisa.</p>
 </div>
@@ -149,7 +153,7 @@
         <li><strong>Todos juntos:</strong> se reparten a la vez todos los turnos que tienen el plazo acabado, aunque sean de meses distintos. Solo si hay turnos de dos años (diciembre y enero) salen en dos repartos, porque las horas empiezan de cero cada 1 de enero.</li>
         <li><strong>Por prioridad:</strong> va siempre primero quien tiene <strong>menos horas</strong> ese año (turnos extra, otros municipios, prolongaciones y horas especiales). Si empatan, quien tiene más antigüedad; después, el número de agente más bajo; y después, quien no está en prácticas.</li>
         <li><strong>De uno en uno:</strong> cada turno que asignas suma sus horas y la lista se vuelve a ordenar. A un mismo agente le pueden tocar dos seguidos si sigue teniendo menos horas. De los turnos de repartos anteriores solo cuentan las horas.</li>
-        <li><strong>Hasta los que quiere cada uno:</strong> cada agente dice con cuántos se conforma, de todos los que tiene por repartir. En su línea sale, por ejemplo, <strong>1 asignado de 2 que quiere</strong>. Solo cuentan los asignados desde que eligió el número: los anteriores salen como <strong>(y 1 de antes)</strong> y suman horas, pero no restan. Si se apunta a más turnos, tiene que volver a contestar. Si pone <strong>No ha dicho cuántos quiere</strong>, cuenta como que los quiere todos: pregúntale si tienes dudas. Cuando tiene los que quería, deja de tocarle y pasa a <strong>Ya tienen los turnos que querían</strong>.</li>
+        <li><strong>Hasta los que quiere cada uno:</strong> cada agente dice con cuántos se conforma, de todos los que tiene por repartir. En su línea sale, por ejemplo, <strong>1 asignado de 2 que quiere</strong>. Solo cuentan los asignados desde que eligió el número: los anteriores no salen aquí ni restan, pero sí suman horas. Dentro de su línea, <strong>En este reparto ya tiene</strong> te dice cuáles son. Si se apunta a más turnos, tiene que volver a contestar. Si pone <strong>No ha dicho cuántos quiere</strong>, cuenta como que los quiere todos: pregúntale si tienes dudas. Cuando tiene los que quería, deja de tocarle y pasa a <strong>Ya tienen los turnos que querían</strong>.</li>
     </ol>
     <p class="mb-0">No tienes que calcular nada: quien sale arriba del todo con <strong>Le toca ahora</strong> es a quien le toca.</p>
 </div>
@@ -165,8 +169,12 @@
     <p>Si queda alguno abierto, la app te lo dice arriba, en amarillo. Puedes repartir los que ya están a punto, pero lo que des ya cuenta para el número que ha dicho cada agente: si llega a su número, no le tocarán los que se repartan después, aunque los prefiera. Es más justo hacerlos todos juntos.</p>
 </div>
 <div class="guia-caja guia-nota">
-    <p class="guia-caja-titulo">Si debajo de un turno pone «Ojo: si le das este…»</p>
-    <p>Dándole ese turno, el agente se quedaría sin otro que <strong>prefiere</strong>: porque no puede hacer los dos (por ejemplo, la Tarde de un día y el Día del siguiente) o porque con ese ya tendría los que quería. Te dice qué opción es cada uno para el agente (por ejemplo, este es su 3.ª y el que perdería, su 1.ª). También avisa si el que prefiere sigue en plazo. Es solo un aviso: si lo tienes claro, toca <strong>Asignar igualmente</strong>.</p>
+    <p class="guia-caja-titulo">Si debajo de un turno pone «Ojo si le das este turno»</p>
+    <p>Es un recuadro amarillo con todo lo que conviene mirar antes de dar ese turno. Puede tener un motivo o los dos:</p>
+    <p><strong>Su preferencia:</strong> dándole ese turno, el agente se quedaría sin otro que <strong>prefiere</strong>: porque no puede hacer los dos (por ejemplo, la Tarde de un día y el Día del siguiente) o porque con ese ya tendría los que quería. Te dice cuál perdería y qué opción es para él. También avisa si el que prefiere sigue en plazo. Es solo un aviso: si lo tienes claro, toca <strong>Asignar igualmente</strong>.</p>
+    <p><strong>Otro agente sin turno:</strong> dándole ese turno a quien le toca, otro apuntado se quedaría sin ningún turno de este reparto, y dándole otro o dejándolo pasar no. Por ejemplo: el primero puede hacer el 10 y el 11, y el otro solo se apuntó al 10. Si al primero le puedes dar otro turno sin dejar a nadie sin nada, te dice cuál.</p>
+    <p>Es solo información: no cambia a quién le toca ni te pide nada más al asignar. Si quieres dárselo al otro agente aunque no le toque, usa <strong>Asignar fuera de orden</strong> en su línea. El aviso se vuelve a calcular con cada turno que asignas, y no sale si no hay forma de que todos tengan alguno.</p>
+    <p>Los mismos avisos salen en la ficha del turno.</p>
 </div>
 <x-guia-si-no>
     <x-slot:si>
@@ -187,6 +195,7 @@
     <figure class="guia-captura"><img src="{{ \App\Support\Recurso::url('images/guias/t17-propuesta.png') }}" alt="Propuesta de reparto con el agente de cada turno y un cambio con su motivo" loading="lazy"></figure>
     <ul class="mb-0">
         <li><strong>Para cambiar un turno</strong>, elige a otro agente en su lista o <strong>Dejar sin asignar</strong>. Tu cambio se queda fijo y el resto se recalcula. Si eliges a otro agente, escribe el <strong>motivo</strong>.</li>
+        <li>Si pone que un agente <strong>se queda sin turno y se puede evitar</strong>, te dice qué turno le puedes dar y quién lo tiene ahora. La propuesta no lo cambia sola: decides tú.</li>
         <li><strong>Deshacer mis cambios</strong> vuelve a la propuesta original.</li>
         <li><strong>Volver al reparto normal</strong> sale sin asignar ni guardar nada.</li>
         <li><strong>Confirmar reparto</strong> asigna todos los turnos y avisa a cada agente. Aquí no hay «Deshacer»: para corregir uno, toca <strong>Desasignar</strong> en su ficha (paso 13).</li>

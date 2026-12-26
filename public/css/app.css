@@ -3356,6 +3356,18 @@ tr.extra-prioridad-primero > td {
 .te-horas > div { padding: 0.6rem 0.8rem; border: 1px solid #e5e7eb; border-radius: 10px; background: #fff; }
 .te-horas small { display: block; color: #4b5563; }
 .te-pierde { display: block; color: #92400e; font-weight: 600; }
+/* Avisos de un turno del reparto: a lo ancho, debajo del turno y de su botón. */
+.te-ojo { flex: 0 0 100%; margin: 0.15rem 0 0.4rem; padding: 0.6rem 0.85rem; border: 1px solid #fcd34d; border-left: 4px solid #d97706; border-radius: 8px; background: #fffbeb; color: #78350f; font-size: 0.92rem; line-height: 1.45; }
+.te-ojo-titulo { display: flex; gap: 0.4rem; align-items: center; }
+.te-ojo dl { margin: 0.35rem 0 0; }
+.te-ojo dl > div { display: grid; grid-template-columns: 11rem 1fr; gap: 0.1rem 0.85rem; padding: 0.35rem 0; }
+.te-ojo dl > div + div { border-top: 1px solid #fde68a; }
+.te-ojo dl > div:last-child { padding-bottom: 0; }
+.te-ojo dt { font-weight: 700; }
+.te-ojo dd { margin: 0; color: #451a03; }
+/* En la tabla de la ficha no cabe en dos columnas. */
+td .te-ojo { min-width: 15rem; font-size: 0.88rem; text-align: left; }
+td .te-ojo dl > div { grid-template-columns: 1fr; }
 .te-preferencia { margin-top: 0.25rem; }
 .te-preferencia small { display: block; color: #4b5563; margin-top: 0.15rem; }
 .te-semana-titulo { font-size: 1.05rem; margin: 0 0 0.5rem; }
@@ -3377,6 +3389,7 @@ tr.extra-prioridad-primero > td {
     .tg-agente-dato, .tg-agente-prefiere { grid-column: 2; }
     .tg-agente-prefiere:empty { display: none; }
     .tg-agente-cuerpo { padding-left: 0.9rem; }
+    .te-ojo dl > div { grid-template-columns: 1fr; }
 }
 
 .te-fila-no td {

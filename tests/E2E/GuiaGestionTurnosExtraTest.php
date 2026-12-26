@@ -100,6 +100,10 @@ class GuiaGestionTurnosExtraTest extends E2ETestCase
             return app(TurnoExtraService::class)->estaInscrito(app(TurnoExtraService::class)->grupo((int) $turnos[0]->id), $pid);
         });
         $this->assertGreaterThanOrEqual(2, count($apuntados));
+        // El que esté apuntado a dos sin decir cuántos quiere sale en el aviso y en cada turno.
+        DB::table('app_vacantes')->where('id', $turnos[1]->id)->update(['inscripciones' => json_encode([['policiaId' => reset($apuntados), 'estado' => 'inscrito', 'inscritoEn' => date(DATE_ATOM)]])]);
+        $this->sigueEnLaApp('/turnos-extra', ['1 agente no ha dicho cuántos turnos quiere', 'sin contestar', 'No ha dicho cuántos quiere']);
+        DB::table('app_vacantes')->where('id', $turnos[1]->id)->update(['inscripciones' => $turnos[1]->inscripciones]);
         foreach ($turnos as $v) {
             $this->terminarPlazo("local-{$v->id}");
         }

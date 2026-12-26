@@ -8,8 +8,8 @@
         @include('turnos-extra._cobertura', ['c' => $t['cobertura']])
         <small>{{ $t['libres'] === null ? 'Plazas sin límite' : ($t['libres'] === 1 ? '1 plaza libre' : $t['libres'].' plazas libres') }} · {{ $t['limite'] ? ($cerrado ? 'El plazo terminó el ' : 'Se pueden apuntar hasta el ').$plazoTexto($t['limite']) : 'Sin plazo' }}</small>
         <details>
-            <summary>{{ count($t['apuntados']) === 1 ? '1 apuntado' : count($t['apuntados']).' apuntados' }}</summary>
-            <small>{{ $t['apuntados'] ? collect($t['apuntados'])->map(fn ($n) => "Nº {$n}")->implode(', ') : 'Nadie todavía.' }}</small>
+            <summary>{{ count($t['apuntados']) === 1 ? '1 apuntado' : count($t['apuntados']).' apuntados' }}@if ($t['sinContestar']) <span class="badge badge-warning">{{ count($t['sinContestar']) }} sin contestar</span>@endif</summary>
+            <small>@forelse ($t['apuntados'] as $n)Nº {{ $n }}@if (in_array($n, $t['sinContestar'], true)) <span class="badge badge-warning">No ha dicho cuántos quiere</span>@endif{{ $loop->last ? '' : ', ' }}@empty Nadie todavía.@endforelse</small>
         </details>
     </div>
     <div class="tg-botones">
