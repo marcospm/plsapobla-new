@@ -63,9 +63,9 @@ jobs:
         cli_args: ["-lc", "cd /app && php artisan avisos:turno --no-interaction"]
 
   # Recordatorio del informe semanal, los domingos a las 19:30 de aquí (17:30 UTC en verano y 18:30 en invierno; el comando
-  # mira la hora y no lo repite). Solo se envía si «Informe semanal» está activado en Configuraciones.
+  # mira la hora y no lo repite). Wasmer no admite el domingo como 0: SUN. Solo se envía si «Informe semanal» está activado en Configuraciones.
   - name: aviso-informe-semanal
-    trigger: "30 17,18 * * 0"
+    trigger: "30 17,18 * * SUN"
     timeout: 5m
     retries: 2
     max_schedule_drift: 30m
