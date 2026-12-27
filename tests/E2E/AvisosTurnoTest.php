@@ -21,14 +21,14 @@ class AvisosTurnoTest extends E2ETestCase
 {
     protected function preparar(): void
     {
-        $this->ok(1, '/cuadrantes/generar', ['grupo' => 1, 'desde' => $this->dia(-5), 'hasta' => $this->dia(60), 'fase' => 0]);
-        $this->ok(1, '/cuadrantes/generar', ['grupo' => 2, 'desde' => $this->dia(-5), 'hasta' => $this->dia(60), 'fase' => 3]);
+        $this->ok(1, '/cuadrantes/generar', ['grupo' => 1, 'desde' => $this->dia(-5), 'hasta' => $this->dia(95), 'fase' => 0]);
+        $this->ok(1, '/cuadrantes/generar', ['grupo' => 2, 'desde' => $this->dia(-5), 'hasta' => $this->dia(95), 'fase' => 3]);
     }
 
     protected function setUp(): void
     {
         parent::setUp();
-        $this->guardarReglas(['avisosTurno' => ['minutosAntesInicio' => null, 'minutosAntesFin' => null]]);
+        $this->guardarReglas(['avisosTurno' => ['minutosAntesInicio' => null, 'minutosAntesFin' => null], 'informeFinDeSemana' => ['recordatorio' => ['enviar' => true, 'dia' => 0, 'hora' => '19:30']]]);
         $this->modulo('hojasServicio', true);
         $this->modulo('informeFinDeSemana', true);
         DB::table('app_notificaciones')->delete();
@@ -166,7 +166,7 @@ class AvisosTurnoTest extends E2ETestCase
 
     public function test_05_el_domingo_a_las_19_30_se_recuerda_el_informe_semanal_a_quien_trabaja(): void
     {
-        $domingos = array_values(array_filter(array_map(fn (int $i) => $this->dia($i), range(1, 50)), fn (string $f) => Fechas::diaSemana($f) === 0 && $this->deTurno($f, 'noche') !== []));
+        $domingos = array_values(array_filter(array_map(fn (int $i) => $this->dia($i), range(1, 85)), fn (string $f) => Fechas::diaSemana($f) === 0 && $this->deTurno($f, 'noche') !== []));
         $this->assertGreaterThanOrEqual(3, count($domingos));
         [$f, $otro, $tercero] = $domingos;
         $agentes = $this->deTurno($f, 'noche');
@@ -192,5 +192,58 @@ class AvisosTurnoTest extends E2ETestCase
 
         // Demasiado tarde ya no.
         $this->assertSame([], $this->enviar("{$tercero} 22:00", 'informe'));
+    }
+
+    public function test_06_el_recordatorio_del_informe_se_puede_quitar_o_cambiar_de_dia_y_hora(): void
+    {
+        $responsable = 3;
+        $this->guardarReglas(['cuadrante' => ['ajustadoresIds' => [$responsable]]]);
+        $url = '/informes-fin-de-semana/recordatorio';
+        $elegir = fn (array $r) => ['recordatorio' => $r];
+        $reglas = function (): array {
+            $this->app->forgetScopedInstances();
+
+            return app(Reglas::class)->recordatorioInforme();
+        };
+
+        // Lo ve y lo cambia el administrador o un responsable del cuadrante; un agente, no.
+        $this->puedeVer(4, '/informes-fin-de-semana')->assertDontSee('Recordatorio del informe semanal');
+        $this->rechazado(4, $url, $elegir(['enviar' => '1', 'dia' => '3', 'hora' => '10:00']));
+        foreach ([['dia' => '7', 'hora' => '10:00'], ['dia' => '3', 'hora' => '10:15'], ['dia' => '3'], []] as $mal) {
+            $this->rechazado($responsable, $url, $elegir($mal));
+        }
+        $this->assertSame(['enviar' => true, 'dia' => 0, 'hora' => '19:30'], $reglas());
+        $this->puedeVer($responsable, '/informes-fin-de-semana')->assertSee('Recordatorio del informe semanal');
+        $this->ok($responsable, $url, $elegir(['enviar' => '1', 'dia' => '3', 'hora' => '10:00']));
+        $this->assertSame(['enviar' => true, 'dia' => 3, 'hora' => '10:00'], $reglas());
+
+        // El miércoles a las 10:00, a quien está de día, por el fin de semana que acaba de pasar.
+        $miercoles = array_values(array_filter(array_map(fn (int $i) => $this->dia($i), range(1, 85)), fn (string $f) => Fechas::diaSemana($f) === 3 && $this->deTurno($f, 'dia') !== []));
+        [$f, $otro] = $miercoles;
+        $this->assertSame([], $this->enviar("{$f} 09:59", 'informe'));
+        $viernes = date('Y-m-d', strtotime("{$f} -5 days"));
+        $this->ok($this->deTurno($f, 'dia')[0], '/informes-fin-de-semana', ['fecha_ref' => $viernes, 'idioma' => 'es']);
+        DB::table(InformeFdsService::TABLA)->where('fecha_viernes', $viernes)->update(['notificado_en' => now()]);
+        $this->assertSame([], $this->enviar("{$f} 10:00", 'informe'));
+        DB::table(InformeFdsService::TABLA)->where('fecha_viernes', $viernes)->update(['notificado_en' => null]);
+        $this->assertSame([['tipo' => 'informe', 'fecha' => $f, 'turno' => 'dia', 'destinatarios' => count($this->deTurno($f, 'dia'))]], $this->enviar("{$f} 10:00", 'informe'));
+
+        // De madrugada es aún la noche de la víspera, y el margen puede pasar de medianoche.
+        $noche = array_values(array_filter(array_map(fn (int $i) => $this->dia($i), range(1, 85)), fn (string $f) => $this->deTurno($f, 'noche') !== []))[0];
+        $siguiente = date('Y-m-d', strtotime("{$noche} +1 day"));
+        $this->guardarReglas(['informeFinDeSemana' => ['recordatorio' => ['enviar' => true, 'dia' => Fechas::diaSemana($siguiente), 'hora' => '02:00']]]);
+        $this->assertSame([$noche], array_column($this->enviar("{$siguiente} 02:00", 'informe'), 'fecha'));
+        DB::table(AvisosTurnoService::TABLA)->where('tipo', 'informe')->delete();
+        $this->guardarReglas(['informeFinDeSemana' => ['recordatorio' => ['enviar' => true, 'dia' => Fechas::diaSemana($noche), 'hora' => '23:30']]]);
+        $this->assertSame([$noche], array_column($this->enviar("{$siguiente} 00:10", 'informe'), 'fecha'));
+
+        // Desactivado desde Configuraciones, con el mismo formulario: no se envía y conserva el día y la hora.
+        $this->guardarReglas(['informeFinDeSemana' => ['recordatorio' => ['enviar' => true, 'dia' => 3, 'hora' => '10:00']]]);
+        $datos = $this->formulario($this->como(1)->get('/configuraciones')->assertOk()->getContent(), '/configuraciones');
+        $this->assertSame(['enviar' => '1', 'dia' => '3', 'hora' => '10:00'], $datos['recordatorio']);
+        unset($datos['recordatorio']['enviar']);
+        $this->como(1)->post('/configuraciones', $datos)->assertSessionHasNoErrors();
+        $this->assertSame(['enviar' => false, 'dia' => 3, 'hora' => '10:00'], $reglas());
+        $this->assertSame([], $this->enviar("{$otro} 10:00", 'informe'));
     }
 }

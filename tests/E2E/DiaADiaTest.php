@@ -557,8 +557,8 @@ class DiaADiaTest extends E2ETestCase
         $this->rechazado(self::AGENTE_G2, "/hojas-horas-extra/local/{$v->id}", ['accion' => 'enviar', 'd' => ['motivoTareas' => 'x']]);
         $this->puedeVer(self::AGENTE_DE_JEFE_EQUIPO, '/hojas-horas-extra')->assertSee(Fechas::corta($f));
 
-        // Antes del día del turno no se puede rellenar; después sí: borrador, envío, revisión y procesado.
-        $this->assertStringContainsString('desde el día del turno', $this->rechazado(self::AGENTE_DE_JEFE_EQUIPO, "/hojas-horas-extra/local/{$v->id}", ['accion' => 'enviar', 'd' => ['motivoTareas' => 'x']]));
+        // Antes de que empiece el turno no se puede rellenar; después sí: borrador, envío, revisión y procesado.
+        $this->assertStringContainsString('cuando empiece el turno', $this->rechazado(self::AGENTE_DE_JEFE_EQUIPO, "/hojas-horas-extra/local/{$v->id}", ['accion' => 'enviar', 'd' => ['motivoTareas' => 'x']]));
         $this->darPorHecho('local', $v->id);
         $this->hoja(self::AGENTE_DE_JEFE_EQUIPO, 'local', $v->id, 'guardar', ['motivoTareas' => 'Vigilancia del mercado']);
         $h = $this->ultimo('app_hojas_horas_extra');
@@ -578,9 +578,10 @@ class DiaADiaTest extends E2ETestCase
         $this->ok(self::ADMIN, "/hojas-horas-extra/{$h->id}/procesar");
         $this->assertSame('procesada', $this->estado('app_hojas_horas_extra', $h->id));
 
-        // Corregir una hoja procesada la devuelve a revisión.
-        $this->hoja(self::AGENTE_DE_JEFE_EQUIPO, 'local', $v->id, 'enviar', ['totalHores' => '13']);
-        $this->assertSame('enviada', $this->estado('app_hojas_horas_extra', $h->id));
+        // Procesada, el agente ya no la toca: la corrige el admin o un responsable del cuadrante, y sigue procesada.
+        $this->assertStringContainsString('ya está procesada', $this->rechazado(self::AGENTE_DE_JEFE_EQUIPO, "/hojas-horas-extra/local/{$v->id}", ['accion' => 'enviar', 'd' => ['totalHores' => '13']]));
+        $this->ok(self::JEFE, "/hojas-horas-extra/{$h->id}/editar", ['d' => ['totalHores' => '13']]);
+        $this->assertSame('13', json_decode(DB::table('app_hojas_horas_extra')->where('id', $h->id)->value('datos'), true)['totalHores']);
         $this->assertSame(1, DB::table('app_hojas_horas_extra')->where('policia_id', self::AGENTE_DE_JEFE_EQUIPO)->count(), 'Una sola hoja por asignación');
         $this->rechazado(self::JEFE_EQUIPO, "/hojas-horas-extra/{$h->id}/procesar");
         $this->ok(self::JEFE, "/hojas-horas-extra/{$h->id}/procesar");

@@ -11,7 +11,7 @@ class HojaHorasExtraController extends Controller
 {
     public function __construct(private HojaHorasExtraService $svc) {}
 
-    /** Mis hojas: una por cada turno extra asignado y turno especial aprobado. */
+    /** Mis hojas: una por cada turno extra asignado, turno especial aprobado y prolongación aprobada. */
     public function index(Request $request)
     {
         $u = $request->user();
@@ -31,7 +31,7 @@ class HojaHorasExtraController extends Controller
         $estado = $request->query('estado') === 'procesada' ? 'procesada' : 'enviada';
         $lista = DB::table(HojaHorasExtraService::TABLA)->where('estado', $estado)->orderByDesc('fecha')->paginate(20)->withQueryString();
 
-        return view('hojas-horas-extra.pendientes', ['lista' => $lista, 'estado' => $estado, 'nums' => Policia::pluck('numero_interno', 'id')]);
+        return view('hojas-horas-extra.pendientes', ['lista' => $lista, 'estado' => $estado, 'nums' => Policia::pluck('numero_interno', 'id'), 'corrige' => $request->user()->gestionaCuadrante()]);
     }
 
     public function form(Request $request, string $origen, int $ref)
@@ -45,8 +45,14 @@ class HojaHorasExtraController extends Controller
             return redirect()->route('hojas.index')->withErrors(['hoja' => HojaHorasExtraService::motivoTodaviaNo($a)]);
         }
         $h = $this->svc->hojaDe($origen, $ref, (int) $u->id);
+        if ($h && $this->svc->puedeCorregirProcesada($h, $u)) {
+            return redirect()->route('hojas.editar', $h->id);
+        }
+        if ($h?->estado === 'procesada') {
+            return redirect()->route('hojas.show', $h->id)->withErrors(['hoja' => 'Esta hoja ya está procesada: solo la puede corregir el administrador o un responsable del cuadrante.']);
+        }
 
-        return view('hojas-horas-extra.form', ['a' => $a, 'h' => $h, 'd' => $h ? HojaHorasExtraService::datos($h) : $this->svc->inicial($a, $u)]);
+        return view('hojas-horas-extra.form', ['procesada' => false, 'a' => $a, 'h' => $h, 'd' => $h ? HojaHorasExtraService::datos($h) : $this->svc->inicial($a, $u)]);
     }
 
     public function guardar(Request $request, string $origen, int $ref)
@@ -65,7 +71,35 @@ class HojaHorasExtraController extends Controller
 
         $a = (int) $h->policia_id === (int) $request->user()->id ? $this->svc->asignacion($h->origen, (int) $h->referencia_id, (int) $h->policia_id) : null;
 
-        return view('hojas-horas-extra.show', ['h' => $h, 'corregible' => $a && HojaHorasExtraService::rellenable($a), 'd' => HojaHorasExtraService::datos($h), 'gestor' => $this->svc->puedeGestionar($request->user()), 'agente' => Policia::find($h->policia_id)]);
+        return view('hojas-horas-extra.show', ['h' => $h, 'corregible' => $a && $h->estado !== 'procesada' && HojaHorasExtraService::rellenable($a),
+            'cancelable' => $this->svc->puedeCancelarEnvio($h, $request->user()), 'corrigeProcesada' => $this->svc->puedeCorregirProcesada($h, $request->user()),
+            'd' => HojaHorasExtraService::datos($h), 'gestor' => $this->svc->puedeGestionar($request->user()), 'agente' => Policia::find($h->policia_id)]);
+    }
+
+    /** El agente cancela el envío de una hoja que aún no se ha procesado. */
+    public function cancelar(Request $request, int $id)
+    {
+        $this->svc->cancelarEnvio($request->user(), $id);
+
+        return redirect()->route('hojas.index')->with('status', 'Envío cancelado. La hoja vuelve a estar en borrador: la puedes cambiar y enviar otra vez.');
+    }
+
+    /** Una hoja procesada la corrige el administrador o un responsable del cuadrante. */
+    public function editar(Request $request, int $id)
+    {
+        $h = $this->svc->find($id) ?? abort(404);
+        if (! $this->svc->puedeCorregirProcesada($h, $request->user())) {
+            return redirect()->route('hojas.index')->withErrors(['permiso' => 'Solo el administrador o un responsable del cuadrante puede corregir una hoja procesada.']);
+        }
+
+        return view('hojas-horas-extra.form', ['procesada' => true, 'a' => (array) $h, 'h' => $h, 'd' => HojaHorasExtraService::datos($h), 'agente' => Policia::find($h->policia_id)]);
+    }
+
+    public function corregir(Request $request, int $id)
+    {
+        $this->svc->corregirProcesada($request->user(), $id, $request->input('d', []));
+
+        return redirect()->route('hojas.show', $id)->with('status', 'Hoja corregida. Sigue procesada.');
     }
 
     public function procesar(Request $request, int $id)

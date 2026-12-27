@@ -11,10 +11,12 @@
         </div>
         <div class="d-flex gap-2" style="flex-wrap:wrap">
             <a href="{{ route('prolongacion.create') }}" class="btn btn-primary">Reportar</a>
+            <a href="{{ route('hojas.index') }}" class="btn btn-secondary">Mis hojas de horas extra</a>
             @if ($puedeAsignar)<a href="{{ route('prolongacion.asignarForm') }}" class="btn btn-gestion" title="Solo administración y responsables">Asignar</a>@endif
             <a href="{{ route('dashboard') }}" class="btn btn-volver" data-volver>← Volver</a>
         </div>
     </div>
+    @include('partials.hojas-por-rellenar')
     @if ($paraLeer->isNotEmpty())
         <div class="inicio-pendientes" id="solicitudes-para-leer">
             <h2 class="tarjeta-titulo">Pendientes de aprobación de tus agentes ({{ $paraLeer->count() }})</h2>

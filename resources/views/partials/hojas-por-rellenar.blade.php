@@ -1,4 +1,4 @@
-{{-- Lo que al agente le falta después de hacer un turno extra o de que le aprueben uno especial: su hoja, con el botón al lado. --}}
+{{-- Lo que al agente le falta después de hacer un turno extra o de que le aprueben uno especial o una prolongación: su hoja, con el botón al lado. --}}
 @php $hojasFaltan = app(\App\Services\HojaHorasExtraService::class)->porRellenar(auth()->user()); @endphp
 @if ($hojasFaltan->isNotEmpty())
     <x-aviso tipo="accion" class="mb-4" id="hojas-por-rellenar"

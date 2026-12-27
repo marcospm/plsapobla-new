@@ -261,6 +261,11 @@ class CapturasGuiasTest extends E2ETestCase
         $p = $this->ultimo('app_solicitudes_prolongacion');
         $this->volcar('prolongacion-ver', "/prolongacion/{$p->id}", $a);
         $this->foto('p04-pendiente', '.estado', $main);
+        $this->ok(1, "/prolongacion/{$p->id}/aprobar");
+        $this->volcar('prolongacion-aprobada', "/prolongacion/{$p->id}", $a);
+        $this->foto('p05-hoja', 'a[href*="/hojas-horas-extra/prolongacion/"]', $main);
+        // Su hoja, ya enviada: el recuadro de las que faltan es de otras capturas.
+        $this->ok($a, "/hojas-horas-extra/prolongacion/{$p->id}", ['accion' => 'enviar', 'd' => ['motivoTareas' => 'Detenido']]);
 
         // Turno específico con una especialidad.
         $this->ok(1, '/especialidades', ['codigo' => 'VIOGEN', 'nombre' => 'VioGén', 'descripcion' => 'Seguimiento de víctimas']);

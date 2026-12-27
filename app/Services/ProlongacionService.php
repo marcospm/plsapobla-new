@@ -317,7 +317,7 @@ class ProlongacionService
             'aprobada_en' => now(), 'aprobada_por_id' => $u->id, 'aplicada_en' => now(),
         ]));
         $duracion = self::duracionYHoras((object) $horas);
-        $this->avisos->campana($pid, 'info', 'Se te ha asignado una prolongación de jornada de '.$duracion.' el '.Fechas::corta($f).'.', "/prolongacion/{$id}", 'prolongacion');
+        $this->avisos->campana($pid, 'info', 'Se te ha asignado una prolongación de jornada de '.$duracion.' el '.Fechas::corta($f).'. Rellena y envía su hoja de horas extra.', "/prolongacion/{$id}", 'prolongacion');
 
         return $this->find($id);
     }
@@ -345,7 +345,7 @@ class ProlongacionService
             'estado' => 'aprobada', 'aprobada_en' => now(), 'aprobada_por_id' => $u->id, 'aplicada_en' => now(), 'cuenta_para_prioridad' => $cuentaHorasExtra,
         ]);
         $s = $this->find($id);
-        $this->avisos->campana((int) $s->solicitante_id, 'success', 'Tu prolongación de jornada del '.Fechas::corta($s->fecha).' ('.self::duracion((int) $s->minutos).') ha sido aprobada.', "/prolongacion/{$id}", 'prolongacion');
+        $this->avisos->campana((int) $s->solicitante_id, 'success', 'Tu prolongación de jornada del '.Fechas::corta($s->fecha).' ('.self::duracion((int) $s->minutos).') ha sido aprobada. Rellena y envía su hoja de horas extra.', "/prolongacion/{$id}", 'prolongacion');
 
         return $s;
     }

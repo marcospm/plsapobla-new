@@ -162,6 +162,9 @@ class PermisosTest extends E2ETestCase
     public function test_un_tipo_en_uso_se_renombra_pero_no_se_elimina(): void
     {
         $this->noPuedeVer(4, '/permisos/tipos');
+        // El administrador los tiene también en Inicio, junto a las especialidades.
+        $this->puedeVer(1, '/inicio')->assertSee('Tipos de permiso')->assertSee('href="'.route('permisos.tipos').'"', false);
+        $this->puedeVer(4, '/inicio')->assertDontSee(route('permisos.tipos'), false);
         $this->rechazado(4, '/permisos/tipos', ['nombre' => 'Inventado']);
 
         $this->ok(1, '/permisos/tipos', ['nombre' => 'Donación de sangre']);

@@ -50,7 +50,8 @@ jobs:
         command: bash
         cli_args: ["-lc", "cd /app && php artisan turnos-extra:avisos --no-interaction"]
 
-  # Avisos del turno (órdenes e instrucciones antes de empezar, parte diario antes de acabar): cada 10 minutos solo alrededor
+  # Avisos del turno (órdenes e instrucciones antes de empezar, parte diario antes de acabar) y de las hojas de horas extra
+  # pendientes de enviar de los turnos ya terminados: cada 10 minutos solo alrededor
   # de los cambios de turno, las 6:00 y las 18:00 de aquí, en invierno y en verano (Wasmer va en UTC). Repetirlo no duplica.
   - name: avisos-turno
     trigger: "*/10 3-5,15-17 * * *"
@@ -62,12 +63,12 @@ jobs:
         command: bash
         cli_args: ["-lc", "cd /app && php artisan avisos:turno --no-interaction"]
 
-  # Recordatorio del informe semanal, los domingos a las 19:30 de aquí (17:30 UTC en verano y 18:30 en invierno; el comando
-  # mira la hora y no lo repite). Wasmer no admite el domingo como 0: SUN. Solo se envía si «Informe semanal» está activado en Configuraciones.
+  # Cada media hora: el recordatorio del informe semanal (el día y la hora se eligen en Configuraciones, a en punto o a y media;
+  # el comando mira la hora de aquí) y las hojas de horas extra pendientes de los turnos que acaban a otras horas. Repetirlo no duplica.
   - name: aviso-informe-semanal
-    trigger: "30 17,18 * * SUN"
+    trigger: "0,30 * * * *"
     timeout: 5m
-    retries: 2
+    retries: 1
     max_schedule_drift: 30m
     action:
       execute:

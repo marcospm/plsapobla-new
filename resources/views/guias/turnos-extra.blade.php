@@ -161,17 +161,18 @@
     <p>Cada <strong>1 de enero</strong> todos vuelven a empezar de cero.</p>
 </x-guia-paso>
 
-<x-guia-paso numero="10" titulo="El día del turno, rellena la hoja" img="e10-hoja.png" movil alt="Recuadro de Inicio con el botón Rellenar hoja">
-    <p>La puedes rellenar y enviar desde las 00:00 del día en que empieza el turno, en <strong>Mis hojas de horas extra</strong>.</p>
-    <p>Si cuando acaba el turno no la has enviado, arriba en <strong>Inicio</strong> y en <strong>Turnos extra</strong> te sale un recuadro con el botón <strong>Rellenar hoja</strong>. Se queda ahí hasta que la envías.</p>
+<x-guia-paso numero="10" titulo="Cuando empiece el turno, rellena la hoja" img="e10-hoja.png" movil alt="Recuadro de Inicio con el botón Rellenar hoja">
+    <p>La puedes rellenar y enviar desde la <strong>hora en que empieza el turno</strong>, en <strong>Mis hojas de horas extra</strong>.</p>
+    <p>Si cuando acaba el turno no la has enviado, arriba en <strong>Inicio</strong> y en <strong>Turnos extra</strong> te sale un recuadro con el botón <strong>Rellenar hoja</strong>. Se queda ahí hasta que la envías. También te sale en el aviso de <strong>Mi cuadrante</strong> y recibes una notificación en la campana y, si los tienes activados, en el móvil.</p>
     <p>La fecha y las horas ya salen puestas. Revísalas, completa lo que falte y toca <strong>Enviar</strong>.</p>
+    <p>Una vez enviada, en <strong>Mis hojas de horas extra</strong> la puedes cambiar con <strong>Editar</strong> o retirar con <strong>Cancelar envío</strong> (vuelve a borrador). Cuando ya está <strong>Procesada</strong>, solo la corrige el administrador o un responsable del cuadrante.</p>
 </x-guia-paso>
 
 <div class="guia-caja guia-ok">
     <p class="guia-caja-titulo">¿Y después?</p>
     <ul class="mb-0">
         <li>Recibirás un <strong>aviso</strong> con los turnos que te han asignado. Saldrán en <strong>Tus próximos turnos extra</strong> y en tu cuadrante.</li>
-        <li>Desde el mismo día del turno, rellena y envía la hoja (paso 10). Si la envías antes de acabar y luego cambian las horas, ábrela en <strong>Mis hojas de horas extra</strong> y corrígela.</li>
+        <li>Desde que empieza el turno, rellena y envía la hoja (paso 10). Si la envías antes de acabar y luego cambian las horas, ábrela en <strong>Mis hojas de horas extra</strong> y corrígela.</li>
     </ul>
 </div>
 

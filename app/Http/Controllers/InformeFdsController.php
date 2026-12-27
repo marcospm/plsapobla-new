@@ -4,6 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\Policia;
 use App\Services\InformeFdsService as S;
+use App\Support\AppState;
+use App\Support\ErrorNegocio;
+use App\Support\Reglas;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -31,6 +34,23 @@ class InformeFdsController extends Controller
         }
 
         return view('informes-fds.index', ['lista' => $q->paginate(10)->withQueryString(), 'f' => $request->only('desde', 'hasta', 'texto'), 'nums' => Policia::pluck('numero_interno', 'id')]);
+    }
+
+    /** El administrador o un responsable del cuadrante elige si se recuerda el informe, qué día y a qué hora. */
+    public function recordatorio(Request $request, AppState $state)
+    {
+        $u = $request->user();
+        if (! $u->gestionaCuadrante()) {
+            throw new ErrorNegocio('Solo el administrador o un responsable del cuadrante puede cambiar el recordatorio.');
+        }
+        $elegido = Reglas::validarRecordatorioInforme((array) $request->input('recordatorio', []));
+        $state->actualizar($u, function (array &$pl) use ($elegido) {
+            $pl['meta']['rules']['informeFinDeSemana']['recordatorio'] = $elegido;
+        });
+        DB::table('app_auditoria')->insert(['accion' => 'configuraciones', 'actor_id' => $u->id, 'actor_label' => $u->nombre ?: $u->username,
+            'resumen' => 'Recordatorio del informe semanal actualizado', 'detalle' => json_encode($elegido), 'canal' => 'app']);
+
+        return redirect()->to(route('informes-fds.index').'#recordatorio-informe')->with('status', 'Recordatorio guardado.')->with('recordatorio_guardado', true);
     }
 
     public function create()

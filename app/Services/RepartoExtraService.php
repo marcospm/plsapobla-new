@@ -352,6 +352,25 @@ class RepartoExtraService
     }
 
     /**
+     * Solo su lista de preferencia (la misma de misTurnos), sin comprobar a qué turnos se puede apuntar.
+     *
+     * @return list<array{g: array, orden: ?int}>
+     */
+    public function miLista(Policia $u): array
+    {
+        $pid = (int) $u->id;
+        $abiertas = $this->abiertas();
+        if ($abiertas->isEmpty()) {
+            return [];
+        }
+        $agentes = $this->te->agentesApuntados($abiertas);
+        $mios = $abiertas->filter(fn (array $g) => ! $g['asignadas']->contains(fn ($v) => (int) $v->policia_asignado_id === $pid)
+            && $this->te->inscritos($g, $agentes)->contains(fn ($i) => (int) $i->policia->id === $pid))->values();
+
+        return $this->enSuOrden($pid, $mios, $this->ordenes([$pid], $abiertas))->values()->all();
+    }
+
+    /**
      * Se apunta a varios turnos de una vez. Los nuevos van al final de su lista, sin ordenar.
      *
      * @param  list<int>  $ids  plaza representativa de cada turno

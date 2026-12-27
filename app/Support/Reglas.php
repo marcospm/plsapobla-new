@@ -232,6 +232,48 @@ class Reglas
         ];
     }
 
+    /**
+     * Recordatorio de hacer el informe semanal: si se envía, qué día (0 = domingo) y a qué hora. Por defecto, el domingo a las 19:30.
+     *
+     * @return array{enviar: bool, dia: int, hora: string}
+     */
+    public function recordatorioInforme(): array
+    {
+        $r = (array) ($this->state()->rules()['informeFinDeSemana']['recordatorio'] ?? []);
+
+        return [
+            'enviar' => ($r['enviar'] ?? true) !== false,
+            'dia' => self::intEnRango($r['dia'] ?? null, 0, 6) ?? 0,
+            'hora' => in_array($r['hora'] ?? null, self::horasRecordatorio(), true) ? $r['hora'] : '19:30',
+        ];
+    }
+
+    /**
+     * Horas que se pueden elegir: cada media hora, que es cuando se lanza la tarea en producción (app.yaml).
+     *
+     * @return list<string>
+     */
+    public static function horasRecordatorio(): array
+    {
+        return array_map(fn (int $i) => sprintf('%02d:%02d', intdiv($i, 2), $i % 2 * 30), range(0, 47));
+    }
+
+    /**
+     * Comprueba lo elegido en el formulario del recordatorio.
+     *
+     * @param  array<string, mixed>  $in
+     * @return array{enviar: bool, dia: int, hora: string}
+     */
+    public static function validarRecordatorioInforme(array $in): array
+    {
+        $dia = self::intEnRango($in['dia'] ?? null, 0, 6);
+        if ($dia === null || ! in_array($in['hora'] ?? null, self::horasRecordatorio(), true)) {
+            throw new ErrorNegocio('Recordatorio del informe semanal: elige un día de la semana y una hora de la lista.');
+        }
+
+        return ['enviar' => ! empty($in['enviar']), 'dia' => $dia, 'hora' => $in['hora']];
+    }
+
     /** Minutos sin uso tras los que se cierra la sesión. */
     public function minutosInactividad(): int
     {

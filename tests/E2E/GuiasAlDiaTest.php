@@ -24,7 +24,8 @@ class GuiasAlDiaTest extends E2ETestCase
      */
     public const PANTALLAS = [
         'pasos-basicos' => [
-            '/perfil' => ['Email', 'Guardar email', 'Fecha de antigüedad', 'Guardar antigüedad', 'una vez guardada solo la puede cambiar el administrador o un responsable del cuadrante', 'Cambiar contraseña'],
+            '/perfil' => ['Email', 'Guardar email', 'Fecha de antigüedad', 'Guardar antigüedad', 'una vez guardada solo la puede cambiar el administrador o un responsable del cuadrante', 'Cambiar contraseña',
+                'Avisos en el móvil', 'Activar en este móvil', 'Probar en 1 minuto'],
         ],
         'cuadrante' => [
             '/inicio' => ['Mi cuadrante', 'Ver cuadrante completo', 'Cambios de turno'],
@@ -66,7 +67,7 @@ class GuiasAlDiaTest extends E2ETestCase
             '/inicio' => ['Turnos extra', 'por rellenar y enviar', 'Rellenar hoja'],
             '/turnos-extra' => ['Turnos extra', 'Apuntados (1): tú', 'De momento eres el único apuntado', 'Tu orden de preferencia', 'Sin ordenar', 'turnos sin ordenar', 'Ordenar mis turnos', '▲ Subir', '▼ Bajar', 'Sí, guardar este orden', 'Quitarme', '¿Con cuántos te conformas?', 'te lo volveremos a preguntar', 'Todos los que me toquen', 'Te falta contestar', 'Hasta que no contestes no puedes guardar el orden', 'Se guarda solo', 'Ver detalles', 'Turnos que no puedes hacer', 'No puedes:'],
             '/turnos-extra/local-{ultimo}' => ['Ver mi semana en el cuadrante'],
-            '/hojas-horas-extra' => ['Mis hojas de horas extra', 'desde el día del turno'],
+            '/hojas-horas-extra' => ['Mis hojas de horas extra', 'desde que empieza el turno', 'Editar', 'Cancelar envío'],
         ],
         'prioridad' => [
             '/inicio' => ['Refuerzos y horas', 'Cómputo actual horas extra'],
@@ -74,7 +75,9 @@ class GuiasAlDiaTest extends E2ETestCase
         ],
         'prolongacion' => [
             '/inicio' => ['Refuerzos y horas', 'Prolongación'],
-            '/prolongacion' => ['Reportar'],
+            '/prolongacion' => ['Reportar', 'Mis hojas de horas extra', 'Rellenar hoja'],
+            '/prolongacion/{prolongacion}' => ['Rellenar hoja de horas extra'],
+            '/hojas-horas-extra/prolongacion/{prolongacion}' => ['Hoja de horas extra', 'Prolongación de jornada', 'Enviar'],
             '/prolongacion/nueva' => ['Comunicar prolongación', 'Fecha del turno prolongado', 'Turno', 'Hora de inicio', 'Hora de fin', 'Motivo', 'Guardar'],
         ],
         'turnos-especificos' => [
@@ -127,6 +130,9 @@ class GuiasAlDiaTest extends E2ETestCase
      * @var array<string, array<string, list<string>>>
      */
     public const PANTALLAS_GESTOR = [
+        'informe-semanal' => [
+            '/informes-fin-de-semana' => ['Recordatorio del informe semanal', 'Día de la semana', 'Hora', 'Guardar recordatorio'],
+        ],
         'cambio-de-turno' => [
             '/cambios' => ['Nuevo cambio', 'Cambio manual entre dos agentes'],
             '/cambios/manual' => ['Primer agente', 'Segundo agente', 'Revisar el cambio'],
@@ -211,6 +217,9 @@ class GuiasAlDiaTest extends E2ETestCase
         if ($guia === 'turnos-extra') {
             // Uno ya hecho, para que salga la hoja.
             DB::table('app_vacantes')->insert(['fecha' => $this->dia(-3), 'turno' => 'dia', 'policia_asignado_id' => self::AGENTE, 'creado_por_id' => 1, 'creado_en' => now()]);
+            // Y otro con la hoja ya enviada.
+            $enviada = DB::table('app_vacantes')->insertGetId(['fecha' => $this->dia(-4), 'turno' => 'dia', 'policia_asignado_id' => self::AGENTE, 'creado_por_id' => 1, 'creado_en' => now()]);
+            $this->ok(self::AGENTE, "/hojas-horas-extra/local/{$enviada}", ['accion' => 'enviar', 'd' => ['motivoTareas' => 'Refuerzo']]);
             // Apuntado a dos turnos del mismo mes y sin ordenar, para que salga la segunda parte de la guía.
             $desde = date('Y-m-01', strtotime(date('Y-m-01').' +1 month'));
             foreach ([1, 2] as $_) {
@@ -223,9 +232,9 @@ class GuiasAlDiaTest extends E2ETestCase
             [$f, $t] = $this->diaTrabajo(self::AGENTE, $desde);
             $this->ok(1, '/turnos-extra', ['modalidad' => 'turno12', 'fecha' => $f, 'turno' => $t === 'dia' ? 'noche' : 'dia', 'plazas' => 1, 'motivo' => 'Refuerzo', 'inscripcion_hasta' => $f.'T05:00']);
         }
-        if ($guia === 'notificaciones') {
+        if (in_array($guia, ['notificaciones', 'pasos-basicos'], true)) {
             // Con un móvil activado, para que salga la prueba.
-            DB::table(PushMovilService::MOVILES)->insert(['policia_id' => self::AGENTE, 'huella' => str_repeat('a', 64), 'endpoint' => 'https://fcm.googleapis.com/a', 'p256dh' => 'a', 'auth' => 'a', 'nombre' => 'Chrome en Android', 'creado_en' => now()]);
+            DB::table(PushMovilService::MOVILES)->updateOrInsert(['huella' => str_repeat('a', 64)], ['policia_id' => self::AGENTE, 'endpoint' => 'https://fcm.googleapis.com/a', 'p256dh' => 'a', 'auth' => 'a', 'nombre' => 'Chrome en Android', 'creado_en' => now()]);
         }
         $especifico = 0;
         if ($guia === 'turnos-especificos') {
@@ -233,8 +242,15 @@ class GuiasAlDiaTest extends E2ETestCase
             $this->ok(1, '/turnos-especificos/asignar', ['policia_id' => self::AGENTE, 'fecha' => $this->dia(-2), 'especialidad_id' => $this->ultimo('app_especialidades')->id, ...$this->horasLibres(self::AGENTE, $this->dia(-2), 120), 'motivo' => '']);
             $especifico = $this->ultimo('app_solicitudes_turno_especifico')->id;
         }
+        $prolongacion = 0;
+        if ($guia === 'prolongacion') {
+            // Una ya aprobada, para que salga la hoja de horas extra.
+            [$f, $t] = $this->diaTrabajo(self::AGENTE, $this->dia(-8));
+            $this->ok(1, '/prolongacion/asignar', ['policia_id' => self::AGENTE, 'fecha' => $f, 'turno' => $t, ...$this->trasTurno($t, 90), 'motivo' => 'Detenido al final del turno']);
+            $prolongacion = $this->ultimo('app_solicitudes_prolongacion')->id;
+        }
         foreach (self::PANTALLAS[$guia] as $url => $textos) {
-            $url = str_replace('{especifico}', (string) $especifico, $url);
+            $url = str_replace(['{especifico}', '{prolongacion}'], [(string) $especifico, (string) $prolongacion], $url);
             if (str_contains($url, '{ultimo}')) {
                 $url = str_replace('{ultimo}', (string) $this->ultimo('app_vacantes')->id, $url);
             }

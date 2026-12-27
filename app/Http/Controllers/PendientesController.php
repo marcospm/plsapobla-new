@@ -18,7 +18,7 @@ use App\Support\Deshacer;
 use Illuminate\Http\Request;
 
 /**
- * Bandeja de pendientes: todo lo que espera respuesta del usuario en una lista, con aprobar y
+ * Bandeja de pendientes: todo lo que espera respuesta del usuario o le toca hacer en una lista, con aprobar y
  * rechazar sin abrir cada solicitud. Los permisos los comprueba cada servicio, igual que en su pantalla.
  */
 class PendientesController extends Controller
@@ -28,11 +28,12 @@ class PendientesController extends Controller
         'cambios' => 'Cambios de turno', 'ap' => 'Asuntos propios', 'vacaciones' => 'Vacaciones', 'compensacion' => 'Días de compensación',
         'bajas' => 'Bajas', 'permisos' => 'Permisos', 'prolongacion' => 'Prolongaciones', 'turnos-especificos' => 'Turnos específicos',
         'vestuario' => 'Vestuario', 'armamento' => 'Armamento', 'hojasHorasExtra' => 'Hojas de horas extra', 'sugerencias' => 'Sugerencias',
+        'hojasPorEnviar' => 'Tus hojas de horas extra', 'turnosPorOrdenar' => 'Tus turnos extra', 'cuantosTurnos' => 'Con cuántos turnos extra te conformas',
     ];
 
     public function index(Request $request, PendientesService $pendientes)
     {
-        $porTipo = collect($pendientes->visibles($request->user()))->groupBy('tipo');
+        $porTipo = collect([...$pendientes->visibles($request->user()), ...$pendientes->porHacer($request->user())])->groupBy('tipo');
         $grupos = collect(self::GRUPOS)->filter(fn ($t, $tipo) => $porTipo->has($tipo))
             ->map(fn ($titulo, $tipo) => ['titulo' => $titulo, 'items' => $porTipo[$tipo]->all()]);
 

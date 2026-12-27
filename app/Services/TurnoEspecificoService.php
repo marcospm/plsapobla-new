@@ -227,7 +227,7 @@ class TurnoEspecificoService
             ]), $horas];
         });
         $duracion = ProlongacionService::duracionYHoras((object) $horas);
-        $this->avisos->campana($pid, 'info', 'Se te han asignado '.$duracion." de {$e->nombre} el ".Fechas::corta($f).'. Desde ese día puedes rellenar y enviar su hoja de horas extra.', "/turnos-especificos/{$id}", 'turnos-especificos');
+        $this->avisos->campana($pid, 'info', 'Se te han asignado '.$duracion." de {$e->nombre} el ".Fechas::corta($f).'. Cuando empiecen, puedes rellenar y enviar su hoja de horas extra.', "/turnos-especificos/{$id}", 'turnos-especificos');
 
         return $this->find($id);
     }

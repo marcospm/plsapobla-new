@@ -39,16 +39,47 @@ class PendientesService
         }));
     }
 
+    /**
+     * Lo que le toca hacer a él, sin que nadie le haya pedido una respuesta: enviar sus hojas de horas extra y, de los turnos
+     * extra a los que se ha apuntado, ordenarlos y decir con cuántos se conforma. En Inicio ya tiene su propio recuadro.
+     *
+     * @return list<array{tipo: string, titulo: string, detalle: string, url: string, cuantas?: int}>
+     */
+    public function porHacer(Policia $u): array
+    {
+        return rescue(function () use ($u): array {
+            $out = app(HojaHorasExtraService::class)->porRellenar($u)->map(fn (array $a) => ['tipo' => 'hojasPorEnviar', 'titulo' => 'Hoja de horas extra por enviar',
+                'detalle' => Fechas::corta($a['fecha']).' · '.HojaHorasExtraService::textoTurno($a).($a['origen'] === 'municipal' ? ' · '.$a['municipio'] : ''),
+                'url' => route('hojas.form', [$a['origen'], $a['referencia_id']])])->all();
+            if ($u->esCuentaAdmin() || ! app(AppState::class)->moduloVisible('turnosExtra')) {
+                return $out;
+            }
+            $reparto = app(RepartoExtraService::class);
+            $lista = $reparto->miLista($u);
+            $orden = route('turnos-extra.index').'#mi-orden';
+            if ($n = RepartoExtraService::sinOrdenar($lista)) {
+                $out[] = ['tipo' => 'turnosPorOrdenar', 'titulo' => 'Turnos extra por ordenar', 'detalle' => $n === 1 ? '1 turno sin ordenar' : "{$n} turnos sin ordenar", 'url' => $orden, 'cuantas' => $n];
+            }
+            if (RepartoExtraService::sinContestar($reparto->cuantosQuiere($u, $lista))) {
+                $out[] = ['tipo' => 'cuantosTurnos', 'titulo' => 'Decir con cuántos turnos extra te conformas', 'detalle' => 'Elige un número o «Todos los que me toquen»', 'url' => $orden];
+            }
+
+            return $out;
+        }, [], true);
+    }
+
     /** Cómo se dice cada tipo en el aviso de «Mi cuadrante»: [uno, varios]. */
     private const NOMBRES = ['cambios' => ['cambio de turno', 'cambios de turno'], 'ap' => ['AP', 'AP'], 'compensacion' => ['día de compensación', 'días de compensación'], 'bajas' => ['baja', 'bajas'],
         'vacaciones' => ['solicitud de vacaciones', 'solicitudes de vacaciones'], 'permisos' => ['permiso', 'permisos'], 'prolongacion' => ['prolongación', 'prolongaciones'],
         'turnos-especificos' => ['turno especial', 'turnos especiales'], 'vestuario' => ['petición de vestuario', 'peticiones de vestuario'], 'armamento' => ['petición de armamento', 'peticiones de armamento'],
-        'sugerencias' => ['sugerencia', 'sugerencias'], 'hojasHorasExtra' => ['hoja de horas extra', 'hojas de horas extra']];
+        'sugerencias' => ['sugerencia', 'sugerencias'], 'hojasHorasExtra' => ['hoja de horas extra por procesar', 'hojas de horas extra por procesar'],
+        'hojasPorEnviar' => ['hoja de horas extra por enviar', 'hojas de horas extra por enviar'], 'turnosPorOrdenar' => ['turno extra por ordenar', 'turnos extra por ordenar'],
+        'cuantosTurnos' => ['respuesta sobre con cuántos turnos extra te conformas', 'respuestas sobre con cuántos turnos extra te conformas']];
 
-    /** «Tienes 3 cosas pendientes: 2 cambios de turno y 1 AP.», o null si no tiene nada que responder. */
+    /** «Tienes 3 cosas pendientes: 2 cambios de turno y 1 AP.», o null si no tiene nada que responder ni que hacer. */
     public function resumen(Policia $u): ?string
     {
-        $porTipo = collect($this->visibles($u))->groupBy('tipo')->map(fn (Collection $items) => $items->sum(fn (array $p) => $p['cuantas'] ?? 1));
+        $porTipo = collect([...$this->visibles($u), ...$this->porHacer($u)])->groupBy('tipo')->map(fn (Collection $items) => $items->sum(fn (array $p) => $p['cuantas'] ?? 1));
         if ($porTipo->isEmpty()) {
             return null;
         }

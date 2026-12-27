@@ -113,7 +113,7 @@ abstract class E2ETestCase extends TestCase
             ->update(['inscripcion_hasta' => gmdate('Y-m-d H:i:s', time() - 3 * 3600)]);
     }
 
-    /** Pasa un turno extra asignado al pasado (la hoja de horas se rellena desde el día del turno). Devuelve la fecha que tenía. */
+    /** Pasa un turno extra asignado al pasado (la hoja de horas se rellena desde que empieza). Devuelve la fecha que tenía. */
     protected function darPorHecho(string $origen, int $id): string
     {
         if ($origen === 'local') {

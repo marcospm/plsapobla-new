@@ -210,6 +210,9 @@ class ConfiguracionController extends Controller
             }
             $nuevos["{$tipo}.articulos"] = $arts;
         }
+        if (is_array($in['recordatorio'] ?? null)) {
+            $nuevos['informeFinDeSemana.recordatorio'] = Reglas::validarRecordatorioInforme($in['recordatorio']);
+        }
         $nuevos['cambiosTurno.requiereAprobacionResponsable'] = ! empty($in['ct_requiere_responsable']);
         $nuevos['login.segundoPaso'] = ! empty($in['login_segundo_paso']);
         $nuevos['complementos.calendarioGoogle'] = ! empty($in['complemento_calendarios']);

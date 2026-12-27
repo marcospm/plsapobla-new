@@ -6,13 +6,17 @@
 
 @section('content')
 <div class="container">
-    <h1>Hoja de horas extra</h1>
+    <h1>Hoja de horas extra{{ $procesada ? ' · Nº '.($agente?->numero_interno ?: '—') : '' }}</h1>
     <p class="text-muted">{{ $a['municipio'] }} · {{ \App\Support\Fechas::conDia($a['fecha']) }} · {{ $H::textoTurno($a) }}
         @if ($h) · @include('hojas-horas-extra._estado', ['estado' => $h->estado])@endif</p>
     <div class="card"><div class="card-body">
-        <form method="POST" action="{{ route('hojas.guardar', [$a['origen'], $a['referencia_id']]) }}">
+        <form method="POST" action="{{ $procesada ? route('hojas.corregir', $h->id) : route('hojas.guardar', [$a['origen'], $a['referencia_id']]) }}">
             @csrf
-            <p class="form-help">Ningún campo es obligatorio. Puedes guardarla a medias y enviarla cuando quieras (también volver a enviarla corregida). La parte del sotinspector queda en blanco.</p>
+            @if ($procesada)
+                <p class="form-help">Esta hoja ya está procesada. Lo que corrijas queda guardado en Auditoría y la hoja sigue procesada.</p>
+            @else
+                <p class="form-help">Ningún campo es obligatorio. Puedes guardarla a medias y enviarla cuando quieras. Mientras no esté procesada la puedes corregir y volver a enviar. La parte del sotinspector queda en blanco.</p>
+            @endif
             <div class="d-flex gap-2" style="flex-wrap:wrap">
                 <div class="form-group" style="max-width:7rem"><label class="form-label">Año</label><input class="form-control" name="d[any]" maxlength="4" value="{{ $v('any') }}"></div>
                 <div class="form-group" style="max-width:5rem"><label class="form-label">Mes</label><input class="form-control" name="d[mes]" maxlength="2" value="{{ $v('mes') }}"></div>
@@ -48,9 +52,14 @@
                 <div class="form-group"><label class="form-label">Fecha de firma</label><input class="form-control" type="date" name="d[dataSignatura]" value="{{ $v('dataSignatura') }}"></div>
             </div>
             <div class="form-actions">
+                @if ($procesada)
+                    <button class="btn btn-primary" type="submit">Guardar corrección</button>
+                    <a href="{{ route('hojas.show', $h->id) }}" class="btn btn-volver" data-volver>← Volver</a>
+                @else
                 <button class="btn btn-primary" type="submit" name="accion" value="enviar" data-confirmar="{{ $h && $h->estado !== 'borrador' ? '¿Enviar de nuevo la hoja corregida?' : '¿Enviar la hoja? Quedará disponible para quien gestiona los turnos extra.' }}" data-confirmar-boton="Enviar">{{ $h && $h->estado !== 'borrador' ? 'Guardar y reenviar' : 'Enviar' }}</button>
                 @if (! $h || $h->estado === 'borrador')<button class="btn btn-secondary" type="submit" name="accion" value="borrador">Guardar borrador</button>@endif
                 <a href="{{ route('hojas.index') }}" class="btn btn-volver" data-volver>← Volver</a>
+                @endif
             </div>
         </form>
     </div></div>

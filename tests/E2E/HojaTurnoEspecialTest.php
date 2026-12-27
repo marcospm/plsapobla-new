@@ -74,23 +74,25 @@ class HojaTurnoEspecialTest extends E2ETestCase
         $this->puedeVer(self::AGENTE, '/inicio')->assertDontSee('Hoja de horas extra por rellenar');
     }
 
-    public function test_lo_asignado_para_otro_dia_espera_a_ese_dia(): void
+    public function test_lo_asignado_para_otro_dia_espera_a_la_hora_en_que_empieza(): void
     {
         $f = $this->dia(3);
         $this->ok(1, '/turnos-especificos/asignar', ['policia_id' => self::AGENTE, 'fecha' => $f, 'especialidad_id' => $this->ultimo('app_especialidades')->id, 'hora_inicio' => '10:00', 'hora_fin' => '12:00', 'motivo' => '']);
         $url = '/hojas-horas-extra/especifico/'.$this->ultimo('app_solicitudes_turno_especifico')->id;
         $this->noPuedeVer(self::AGENTE, $url);
-        $this->puedeVer(self::AGENTE, '/hojas-horas-extra')->assertSee('Desde el día del turno');
-        $this->travelTo(new \DateTimeImmutable("{$f} 00:01", Fechas::tz()));
+        $this->puedeVer(self::AGENTE, '/hojas-horas-extra')->assertSee('Desde que empiece el turno');
+        $this->travelTo(new \DateTimeImmutable("{$f} 09:59", Fechas::tz()));
+        $this->noPuedeVer(self::AGENTE, $url);
+        $this->travelTo(new \DateTimeImmutable("{$f} 10:00", Fechas::tz()));
         $this->puedeVer(self::AGENTE, $url);
         $this->travelBack();
     }
 
     public function test_al_restablecer_las_hojas_van_con_su_tipo_de_turno(): void
     {
-        foreach ([['turnos_especificos', 'especifico'], ['turnos_extra', 'local']] as [$conservar, $queda]) {
+        foreach ([['turnos_especificos', 'especifico'], ['turnos_extra', 'local'], ['prolongaciones', 'prolongacion']] as [$conservar, $queda]) {
             DB::table('app_hojas_horas_extra')->delete();
-            foreach (['local', 'especifico'] as $i => $origen) {
+            foreach (['local', 'especifico', 'prolongacion'] as $i => $origen) {
                 DB::table('app_hojas_horas_extra')->insert(['origen' => $origen, 'referencia_id' => 900 + $i, 'policia_id' => self::AGENTE, 'fecha' => $this->dia(-1), 'estado' => 'enviada', 'creado_en' => now()]);
             }
             app(CuadranteAdminService::class)->restablecerParaPruebas(Policia::find(1), [$conservar]);

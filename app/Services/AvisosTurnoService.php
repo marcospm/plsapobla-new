@@ -19,7 +19,8 @@ use Illuminate\Support\Str;
  *  - «instrucciones»: X minutos antes de empezar, las órdenes e instrucciones previstas para ese turno
  *    (Hojas de servicio → Planificar). Solo si hay alguna.
  *  - «parte»: X minutos antes de acabar, el recordatorio de rellenar el parte diario de servicio.
- *  - «informe»: el domingo a las 19:30, a quien está de turno, el recordatorio de hacer el informe semanal.
+ *  - «informe»: el día y a la hora elegidos (por defecto, el domingo a las 19:30), a quien está de turno, el recordatorio de
+ *    hacer el informe semanal. Se puede desactivar.
  * Los dos primeros solo salen con el módulo «Hojas de servicio» activado en Configuraciones; el tercero, con «Informe semanal».
  * Los lanza la tarea programada (php artisan avisos:turno). Cada aviso sale una sola vez (tabla app_avisos_turno).
  * Si la tarea se retrasa, se envía igual hasta MARGEN minutos después del inicio o del fin.
@@ -31,10 +32,8 @@ class AvisosTurnoService
     /** Minutos de margen tras el inicio o el fin en los que el aviso aún se envía si la tarea se retrasó. */
     public const MARGEN = 15;
 
-    /** Entre qué horas del domingo se envía el recordatorio del informe semanal (la segunda, por si la tarea se retrasa). */
-    public const INFORME_DESDE = '19:30';
-
-    public const INFORME_HASTA = '22:00';
+    /** Minutos en los que aún se envía el recordatorio del informe semanal si la tarea se retrasa. */
+    public const MARGEN_INFORME = 150;
 
     public function __construct(private Reglas $reglas, private Avisos $avisos, private HojaServicioService $hojas, private AppState $state) {}
 
@@ -84,20 +83,36 @@ class AvisosTurnoService
     }
 
     /**
-     * El recordatorio del informe semanal, si es domingo a su hora y todavía no se ha notificado el de este fin de semana.
+     * El recordatorio del informe semanal, si es su día y su hora y todavía no se ha notificado el de ese fin de semana (de lunes
+     * a jueves, el que acaba de pasar). Va a quien trabaja a esa hora.
      *
      * @return list<array{0: string, 1: string, 2: string}> tipo, fecha y turno
      */
     private function delInforme(DateTimeImmutable $ahora): array
     {
-        $hora = $ahora->format('H:i');
-        if ($ahora->format('w') !== '0' || $hora < self::INFORME_DESDE || $hora >= self::INFORME_HASTA || ! $this->state->moduloVisible('informeFinDeSemana')) {
+        $cuando = $this->reglas->recordatorioInforme();
+        if (! $cuando['enviar'] || ! $this->state->moduloVisible('informeFinDeSemana')) {
             return [];
         }
-        $domingo = $ahora->format('Y-m-d');
-        $hecho = DB::table(InformeFdsService::TABLA)->where('fecha_viernes', InformeFdsService::rango($domingo)['viernes'])->whereNotNull('notificado_en')->exists();
+        // También el de ayer: a las 23:30, el margen pasa de medianoche.
+        foreach ([0, -1] as $d) {
+            $momento = new DateTimeImmutable($ahora->modify("{$d} day")->format('Y-m-d').' '.$cuando['hora'], Fechas::tz());
+            if ((int) $momento->format('w') !== $cuando['dia'] || $ahora < $momento || $ahora >= $momento->modify('+'.self::MARGEN_INFORME.' minutes')) {
+                continue;
+            }
+            $dia = $cuando['dia'];
+            $delFinDeSemana = $dia >= 1 && $dia <= 4 ? $momento->modify("-{$dia} days") : $momento;
+            $viernes = InformeFdsService::rango($delFinDeSemana->format('Y-m-d'))['viernes'];
+            if (DB::table(InformeFdsService::TABLA)->where('fecha_viernes', $viernes)->whereNotNull('notificado_en')->exists()) {
+                return [];
+            }
+            $h = (int) $momento->format('G');
 
-        return $hecho ? [] : [['informe', $domingo, 'noche']];
+            // Antes de las 6:00 aún es la noche del día anterior.
+            return [['informe', ($h < 6 ? $momento->modify('-1 day') : $momento)->format('Y-m-d'), $h >= 6 && $h < 18 ? 'dia' : 'noche']];
+        }
+
+        return [];
     }
 
     /** Un turno acaba cuando empieza el siguiente. */

@@ -7,7 +7,7 @@
 <script>
 (function () {
     var CLAVE = 'recorrido-{{ auth()->id() }}', ENVIADO = CLAVE + '-enviado', INICIO = @json(route('dashboard', [], false));
-    var FORMULARIO = /\/(nueva|nuevo|editar|asignar|manual|pin)$|^\/hojas-horas-extra\/(local|municipal|especifico)\//;
+    var FORMULARIO = /\/(nueva|nuevo|editar|asignar|manual|pin)$|^\/hojas-horas-extra\/(local|municipal|especifico|prolongacion)\//;
     var barra = document.querySelector('[data-volver-barra]');
 
     // «Mi cuadrante» y la plantilla tienen la misma dirección: solo cambia «mine».

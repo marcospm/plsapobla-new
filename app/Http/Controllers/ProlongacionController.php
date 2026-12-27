@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Policia;
+use App\Services\HojaHorasExtraService;
 use App\Services\PendientesService;
 use App\Services\ProlongacionService;
 use App\Support\Ausencias;
@@ -112,12 +113,15 @@ class ProlongacionController extends Controller
         return redirect()->route('prolongacion.show', $s->id)->with('status', 'Prolongación asignada.');
     }
 
-    public function show(Request $request, int $id)
+    public function show(Request $request, int $id, HojaHorasExtraService $hojas)
     {
         $u = $request->user();
         $s = $this->pro->find($id) ?? abort(404);
+        // Aprobada, el agente rellena su hoja de horas extra (la misma que en los turnos extra).
+        $conHoja = (int) $s->solicitante_id === (int) $u->id ? $hojas->asignacion('prolongacion', $id, (int) $u->id) : null;
 
         return view('prolongacion.show', [
+            'conHoja' => $conHoja, 'hoja' => $conHoja ? $hojas->hojaDe('prolongacion', $id, (int) $u->id) : null,
             's' => $s, 'agente' => Policia::find($s->solicitante_id), 'creador' => Policia::find($s->creado_por_id),
             'puedeAprobar' => $this->pro->puedeAprobar($s, $u), 'puedeCancelar' => $this->pro->puedeCancelar($s, $u),
             'puedeEditar' => $this->pro->puedeEditar($s, $u), 'soloLee' => $u->soloLeeLasDe((int) $s->solicitante_id),

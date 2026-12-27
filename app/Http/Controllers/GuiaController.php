@@ -37,7 +37,7 @@ class GuiaController extends Controller
      */
     public const GUIAS = [
         'pasos-basicos' => ['titulo' => 'Pasos básicos', 'grupo' => 'primeros', 'modulos' => [],
-            'descripcion' => 'Entrar en la app, poner el email y la antigüedad, volver atrás y tenerla como icono en el móvil.'],
+            'descripcion' => 'Entrar en la app, poner el email y la antigüedad, volver atrás, tenerla como icono en el móvil y activar los avisos en el teléfono.'],
         'cuadrante' => ['titulo' => 'Cómo consultar el cuadrante', 'grupo' => 'cuadrante', 'modulos' => ['miCuadrante', 'cuadrante'],
             'descripcion' => 'Ver tus turnos de cada mes, quién trabaja cada día, qué significa cada letra y descargarlo en PDF.'],
         'cambio-de-turno' => ['titulo' => 'Cómo pedir un cambio de turno', 'grupo' => 'cuadrante', 'modulos' => ['cambios'],

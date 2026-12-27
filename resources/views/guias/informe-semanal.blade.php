@@ -43,7 +43,12 @@
 </x-guia-paso>
 
 <div class="guia-caja guia-info">
-    <p class="guia-caja-titulo">El domingo te lo recordamos</p>
-    <p class="mb-0">Si trabajas el domingo de tarde, a las <strong>19:30</strong> te llega un aviso para que hagas el informe. Si ya está notificado, no se envía.</p>
+    <p class="guia-caja-titulo">Te lo recordamos</p>
+    <p class="mb-0">Si estás trabajando cuando toca el recordatorio (normalmente, el domingo a las <strong>19:30</strong>), te llega un aviso para que hagas el informe. Si ya está notificado, no se envía.</p>
+</div>
+
+<div class="guia-caja guia-info">
+    <p class="guia-caja-titulo">Si eres administrador o responsable del cuadrante</p>
+    <p class="mb-0">En <strong>Informe semanal</strong>, abre <strong>Recordatorio del informe semanal</strong>: puedes quitar el aviso o elegir el <strong>día</strong> y la <strong>hora</strong>, y tocar <strong>Guardar recordatorio</strong>.</p>
 </div>
 @endsection

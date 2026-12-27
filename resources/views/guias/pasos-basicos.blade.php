@@ -1,7 +1,7 @@
 @extends('guias._guia')
 
 @section('guia-titulo', 'Guía fácil, paso a paso')
-@section('guia-subtitulo', 'Entrar en la app de la Policía Local de Sa Pobla y configurar tu perfil')
+@section('guia-subtitulo', 'Entrar en la app de la Policía Local de Sa Pobla, configurar tu perfil y activar los avisos')
 
 @section('guia')
 <div class="guia-caja guia-info">
@@ -11,6 +11,7 @@
         <li>Poner tu <strong>email</strong>, para poder recuperar la contraseña si la olvidas.</li>
         <li>Poner tu <strong>fecha de antigüedad</strong>.</li>
         <li>Tener la app (y, si quieres, la vista directa del cuadrante) como un icono en el móvil.</li>
+        <li>Recibir los <strong>avisos en el teléfono</strong>, como los de cualquier app.</li>
     </ul>
 </div>
 <div class="guia-caja guia-nota">
@@ -41,8 +42,9 @@
 <ul class="guia-indice">
     <li><a href="#part-1">Parte 1 · Entrar en la app y poner el email y la antigüedad</a></li>
     <li><a href="#part-2">Parte 2 · Poner la app en la pantalla del móvil</a></li>
+    <li><a href="#part-3">Parte 3 · Activar las notificaciones en el teléfono</a></li>
 </ul>
-<p>La configuración <strong>solo hay que hacerla una vez</strong>: 5 pasos para entrar y poner los datos (parte 1) y poner el icono en el móvil (parte 2).</p>
+<p>La configuración <strong>solo hay que hacerla una vez</strong>: 5 pasos para entrar y poner los datos (parte 1) poner el icono en el móvil (parte 2) y activar las notificaciones (parte 3).</p>
 
 <h2 class="guia-part" id="part-1">Parte 1 · Entrar en la app y poner el email y la antigüedad</h2>
 <p>Primero entrarás en la app nueva y pondrás tu <strong>email</strong> y tu <strong>fecha de antigüedad</strong>.</p>
@@ -186,8 +188,40 @@
     </div>
 </x-guia-paso>
 
+<h2 class="guia-part" id="part-3">Parte 3 · Activar las notificaciones en el teléfono</h2>
+<p>Así te saltan los avisos en el teléfono (te aprueban unas vacaciones, sale un turno extra, te falta enviar una hoja…), <strong>aunque tengas la app cerrada</strong>. Si no lo activas, solo los verás en la campana al entrar en la app.</p>
+<div class="guia-caja guia-nota">
+    <p class="guia-caja-titulo">Si tienes iPhone</p>
+    <p>Haz antes la <a href="#part-2">parte 2</a> con la <strong>app completa</strong> y ábrela <strong>desde ese icono</strong>: desde el navegador no se pueden activar. Hace falta iOS 16.4 o posterior.</p>
+    <p class="mb-0">Si ya tenías el icono y no te sale el botón del paso 2, bórralo y vuelve a ponerlo.</p>
+</div>
+
+<x-guia-paso numero="1" titulo="Entra en «Mi perfil»">
+    <p>Abre la app y, en la barra azul de arriba, toca el botón con el <strong>icono de persona y tu número</strong>.</p>
+    <figure class="guia-captura"><img src="{{ \App\Support\Recurso::url('images/guias/b03-barra.jpg') }}" alt="Barra de arriba con el botón del perfil" loading="lazy"></figure>
+</x-guia-paso>
+<x-guia-paso numero="2" titulo="Toca «Activar en este móvil»" img="n07-activar-movil.png" movil alt="Apartado Avisos en el móvil con el botón Activar en este móvil">
+    <p>Busca el apartado <strong>Avisos en el móvil</strong>.</p>
+    <p>Toca <strong>Activar en este móvil</strong>.</p>
+</x-guia-paso>
+<x-guia-paso numero="3" titulo="Toca «Permitir»">
+    <p>El teléfono te pregunta si dejas que la app te envíe notificaciones. Toca <strong>Permitir</strong>.</p>
+    <p>Si en su lugar te dice que <strong>tienes bloqueados los avisos</strong>, permítelos en los ajustes del teléfono o del navegador y vuelve a abrir la página.</p>
+</x-guia-paso>
+<x-guia-paso numero="4" titulo="Haz la prueba" img="n08-probar-movil.png" movil alt="Botón Probar en 1 minuto">
+    <p>Toca <strong>Probar en 1 minuto</strong> y <strong>bloquea el teléfono</strong>.</p>
+    <div class="guia-caja guia-ok">
+        <p class="guia-caja-titulo">✔ LO HAS HECHO BIEN SI…</p>
+        <p>…en menos de un minuto te llega un <strong>aviso de prueba</strong>.</p>
+    </div>
+</x-guia-paso>
+<div class="guia-caja guia-alerta">
+    <p class="guia-caja-titulo">Hazlo solo en tu teléfono</p>
+    <p class="mb-0">El texto de los avisos se puede ver con el teléfono bloqueado y te siguen llegando aunque cierres la sesión. No lo actives en un teléfono compartido.</p>
+</div>
+
 <div class="guia-caja guia-ok">
     <p class="guia-caja-titulo">¡Enhorabuena! Ya lo tienes todo configurado.</p>
-    <p>No tendrás que volver a hacerlo. Si quieres que los avisos te lleguen al móvil, lo explica la guía @if (\App\Http\Controllers\GuiaController::visible('notificaciones'))<a href="{{ route('guias.show', 'notificaciones') }}">Las notificaciones</a>@else<strong>Las notificaciones</strong>@endif.</p>
+    <p>No tendrás que volver a hacerlo. Para elegir qué avisos quieres recibir y cuáles no, mira la guía @if (\App\Http\Controllers\GuiaController::visible('notificaciones'))<a href="{{ route('guias.show', 'notificaciones') }}">Las notificaciones</a>@else<strong>Las notificaciones</strong>@endif.</p>
 </div>
 @endsection

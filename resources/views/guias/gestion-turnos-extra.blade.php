@@ -272,7 +272,8 @@
 </x-guia-paso>
 
 <x-guia-paso numero="16" titulo="Repasar las hojas de horas">
-    <p>Cuando acaba el turno, el agente rellena y envía su hoja (antes la app no le deja, por si hay cambios). También llegan aquí las hojas de los <strong>turnos especiales</strong> aprobados. En <strong>Hojas de horas por revisar</strong> las puedes ver, imprimir o descargar en PDF. Cuando la hayas tramitado, toca <strong>Procesada</strong>.</p>
+    <p>Desde que empieza el turno, el agente rellena y envía su hoja (antes la app no le deja, por si hay cambios). También llegan aquí las hojas de los <strong>turnos especiales</strong> y de las <strong>prolongaciones</strong> aprobados. En <strong>Hojas de horas por revisar</strong> las puedes ver, imprimir o descargar en PDF. Cuando la hayas tramitado, toca <strong>Procesada</strong>.</p>
+    <p>Hasta entonces, el agente la puede corregir o cancelar el envío. Una vez procesada, él ya no la puede tocar: el administrador o un responsable del cuadrante la corrige en <strong>Procesadas</strong>, con <strong>Corregir</strong>.</p>
     <p>En <strong>Cómputo actual horas extra</strong> ves el orden de todos los agentes con las horas que llevan este año. En <strong>Cuadrar con las ausencias</strong> está el recuento de policías que faltan y por qué.</p>
 </x-guia-paso>
 

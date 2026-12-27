@@ -2,11 +2,12 @@
 
 @section('title', 'Pendientes · Policía Local de Sa Pobla')
 
-@php $etiqueta = ['aprobar' => 'Aprobar', 'aceptar' => 'Aceptar', 'rechazar' => 'Rechazar']; @endphp
+@php $etiqueta = ['aprobar' => 'Aprobar', 'aceptar' => 'Aceptar', 'rechazar' => 'Rechazar'];
+    $boton = ['hojasPorEnviar' => 'Rellenar hoja', 'turnosPorOrdenar' => 'Ordenar mis turnos', 'cuantosTurnos' => 'Contestar', 'hojasHorasExtra' => 'Ver hojas']; @endphp
 
 @section('content')
 <div class="container">
-    <x-cabecera titulo="Pendientes" ayuda="Todo lo que espera tu respuesta. Aprueba o rechaza aquí mismo, o abre la solicitud para ver el detalle." :volver="route('dashboard')" />
+    <x-cabecera titulo="Pendientes" ayuda="Todo lo que espera tu respuesta o te falta por hacer. Aprueba o rechaza aquí mismo, o toca «Ver detalle» para verlo entero." :volver="route('dashboard')" />
 
     @if ($total === 0)
         <x-aviso tipo="ok">No tienes nada pendiente.</x-aviso>
@@ -28,6 +29,7 @@
                             @if (!empty($p['diaEspecial']))<span class="badge-dia-especial" title="Marcado en Configuraciones → Festivos y eventos">★ {{ $p['diaEspecial'] }}</span>@endif
                         </a>
                         <div class="d-flex gap-2 flex-wrap items-center">
+                            <a href="{{ $p['url'] }}" class="btn btn-sm btn-secondary" aria-label="{{ $boton[$tipo] ?? 'Ver detalle' }}: {{ $p['titulo'] }} {{ $p['detalle'] }}">{{ $boton[$tipo] ?? 'Ver detalle' }}</a>
                             @foreach ($p['acciones'] ?? [] as $accion)
                                 @if ($accion === 'rechazar')
                                     <details class="accion-motivo">
@@ -44,9 +46,6 @@
                                     </form>
                                 @endif
                             @endforeach
-                            @empty($p['acciones'])
-                                <a href="{{ $p['url'] }}" class="btn btn-sm btn-secondary">Abrir</a>
-                            @endempty
                         </div>
                     </div>
                 </div>

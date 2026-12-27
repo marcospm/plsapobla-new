@@ -7,7 +7,7 @@
     <div class="d-flex justify-content-between mb-4 page-actions">
         <div>
             <h1>Mis hojas de horas extra</h1>
-            <p class="text-muted">Una hoja por cada turno extra que tienes asignado y por cada turno especial aprobado. La puedes rellenar y enviar desde el día del turno. Al enviarla queda en PDF para quien crea los turnos extra.</p>
+            <p class="text-muted">Una hoja por cada turno extra que tienes asignado y por cada turno especial o prolongación aprobados. La puedes rellenar y enviar desde que empieza el turno (la de una prolongación o de horas que has reportado, desde que te las aprueban). Al enviarla queda en PDF para quien crea los turnos extra. Mientras no esté procesada, la puedes editar o cancelar el envío; después, solo la corrige el administrador o un responsable del cuadrante.</p>
         </div>
         <div class="d-flex gap-2" style="flex-wrap:wrap">
             <a href="{{ route('turnos-extra.index') }}" class="btn btn-secondary">Turnos extra</a>
@@ -27,12 +27,13 @@
                     <td data-label="Lugar">{{ $a['municipio'] ?: '—' }}</td>
                     <td data-label="Estado">@include('hojas-horas-extra._estado', ['estado' => $h->estado ?? null])</td>
                     <td data-label="" class="d-flex gap-2" style="flex-wrap:wrap">
-                        @if (! \App\Services\HojaHorasExtraService::rellenable($a))<span class="text-muted">Desde el día del turno</span>@else<a class="btn btn-sm {{ $h ? 'btn-secondary' : 'btn-primary' }}" href="{{ route('hojas.form', [$a['origen'], $a['referencia_id']]) }}">{{ $h ? 'Editar' : 'Rellenar' }}</a>@endif
+                        @if (! \App\Services\HojaHorasExtraService::rellenable($a))<span class="text-muted">Desde que empiece el turno</span>@elseif (($h->estado ?? null) !== 'procesada')<a class="btn btn-sm {{ $h ? 'btn-secondary' : 'btn-primary' }}" href="{{ route('hojas.form', [$a['origen'], $a['referencia_id']]) }}">{{ $h ? 'Editar' : 'Rellenar' }}</a>@endif
+                        @if (($h->estado ?? null) === 'enviada')@include('hojas-horas-extra._cancelar-envio', ['clase' => 'btn-sm'])@endif
                         @if ($h && $h->estado !== 'borrador')<a class="btn btn-sm btn-secondary" href="{{ route('hojas.show', $h->id) }}">Ver / PDF</a>@endif
                     </td>
                 </tr>
             @empty
-                <tr><td colspan="5">No tienes turnos extra asignados ni turnos especiales aprobados.</td></tr>
+                <tr><td colspan="5">No tienes turnos extra asignados ni turnos especiales o prolongaciones aprobados.</td></tr>
             @endforelse
             </tbody>
         </table>

@@ -5,30 +5,30 @@ namespace Tests\E2E;
 use App\Support\Fechas;
 use Illuminate\Support\Facades\DB;
 
-/** La hoja de horas extra se rellena y se envía desde las 00:00 del día en que empieza el turno; el recordatorio sale cuando ha terminado. */
-class HojaDesdeElDiaDelTurnoTest extends E2ETestCase
+/** La hoja de horas extra se rellena y se envía desde la hora en que empieza el turno; el recordatorio sale cuando ha terminado. */
+class HojaDesdeQueEmpiezaElTurnoTest extends E2ETestCase
 {
     private const AGENTE = 3;
 
-    /** Un minuto antes de las 00:00 de $dia no se puede de ninguna forma; a esa hora, sí. El recordatorio espera a $fin. */
-    private function soloDesde(string $origen, int $ref, string $dia, string $fin): void
+    /** Un minuto antes de $empieza no se puede de ninguna forma; a esa hora, sí. El recordatorio espera a $fin. */
+    private function soloDesde(string $origen, int $ref, string $empieza, string $fin): void
     {
         $url = "/hojas-horas-extra/{$origen}/{$ref}";
-        $inicio = now(Fechas::tz())->parse("{$dia} 00:00", Fechas::tz());
+        $inicio = now(Fechas::tz())->parse($empieza, Fechas::tz());
         $acaba = now(Fechas::tz())->parse($fin, Fechas::tz());
 
         $this->travelTo($inicio->copy()->subMinute());
-        $this->puedeVer(self::AGENTE, '/hojas-horas-extra')->assertSee('Desde el día del turno')->assertDontSee($url, false);
+        $this->puedeVer(self::AGENTE, '/hojas-horas-extra')->assertSee('Desde que empiece el turno')->assertDontSee($url, false);
         $this->noPuedeVer(self::AGENTE, $url);
         foreach (['borrador', 'enviar'] as $accion) {
             $error = $this->rechazado(self::AGENTE, $url, ['accion' => $accion, 'd' => ['motivoTareas' => 'x']]);
-            $this->assertStringContainsString('desde el día del turno: el '.$inicio->format('d/m/Y'), $error);
+            $this->assertStringContainsString('cuando empiece el turno: el '.$inicio->format('d/m/Y \a \l\a\s H:i'), $error);
         }
         $this->assertSame(0, DB::table('app_hojas_horas_extra')->where('origen', $origen)->where('referencia_id', $ref)->count());
 
-        // Ese día ya se puede abrir, pero no se le recuerda hasta que acaba.
+        // A esa hora ya se puede abrir, pero no se le recuerda hasta que acaba.
         $this->travelTo($inicio);
-        $this->puedeVer(self::AGENTE, '/hojas-horas-extra')->assertDontSee('Desde el día del turno')->assertSee($url, false);
+        $this->puedeVer(self::AGENTE, '/hojas-horas-extra')->assertDontSee('Desde que empiece el turno')->assertSee($url, false);
         $this->puedeVer(self::AGENTE, $url);
         $this->travelTo($acaba->copy()->subMinute());
         $this->puedeVer(self::AGENTE, '/inicio')->assertDontSee('Hoja de horas extra por rellenar');
@@ -73,9 +73,9 @@ class HojaDesdeElDiaDelTurnoTest extends E2ETestCase
     {
         $f = $this->dia(5);
         $manana = $this->dia(6);
-        foreach (['dia' => "{$f} 18:00", 'noche' => "{$manana} 06:00", 'extra@08:00-14:00' => "{$f} 14:00", 'extra@20:00-02:00' => "{$manana} 02:00"] as $turno => $fin) {
+        foreach (['dia' => ['06:00', "{$f} 18:00"], 'noche' => ['18:00', "{$manana} 06:00"], 'extra@08:00-14:00' => ['08:00', "{$f} 14:00"], 'extra@20:00-02:00' => ['20:00', "{$manana} 02:00"]] as $turno => [$ini, $fin]) {
             $this->quitar();
-            $this->soloDesde('local', $this->local($f, $turno), $f, $fin);
+            $this->soloDesde('local', $this->local($f, $turno), "{$f} {$ini}", $fin);
         }
     }
 
@@ -84,7 +84,7 @@ class HojaDesdeElDiaDelTurnoTest extends E2ETestCase
         [$f, $manana, $pasado] = [$this->dia(5), $this->dia(6), $this->dia(7)];
         foreach ([[$f, $f, '10:00', '14:00', "{$f} 14:00"], [$f, $f, '20:00', '02:00', "{$manana} 02:00"], [$f, $pasado, '10:00', '14:00', "{$pasado} 14:00"]] as [$desde, $hasta, $ini, $hf, $fin]) {
             $this->quitar();
-            $this->soloDesde('municipal', $this->municipal($desde, $hasta, $ini, $hf), $desde, $fin);
+            $this->soloDesde('municipal', $this->municipal($desde, $hasta, $ini, $hf), "{$desde} {$ini}", $fin);
         }
     }
 }

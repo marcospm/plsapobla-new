@@ -27,9 +27,14 @@
                 <form method="POST" action="{{ route('hojas.procesar', $h->id) }}">@csrf<button class="btn btn-gestion" type="submit" title="Solo quien procesa las hojas">Marcar procesada</button></form>
             @endif
             @if ($corregible)<a class="btn btn-secondary" href="{{ route('hojas.form', [$h->origen, $h->referencia_id]) }}">Corregir</a>@endif
+            @if ($cancelable)@include('hojas-horas-extra._cancelar-envio', ['clase' => ''])@endif
+            @if ($corrigeProcesada)<a class="btn btn-gestion" href="{{ route('hojas.editar', $h->id) }}" title="Solo administración y responsables">Corregir</a>@endif
             <a class="btn btn-volver" href="{{ $gestor && (int) $h->policia_id !== (int) auth()->id() ? route('hojas.pendientes') : route('hojas.index') }}" data-volver>← Volver</a>
         </div>
     </div>
+    @if ($h->estado === 'procesada' && ! $corrigeProcesada && (int) $h->policia_id === (int) auth()->id())
+        <p class="text-muted">Ya está procesada. Si hay que corregir algo, pídeselo al administrador o a un responsable del cuadrante.</p>
+    @endif
     <div style="overflow-x:auto"><div class="hx" id="hx-hoja">
         <div style="text-align:center;font-weight:700;font-size:11px">Ajuntament de Sa Pobla</div>
         <div style="text-align:center;font-weight:700;font-size:12px;border:1px solid #111;padding:4px;margin:6px 0 8px">RELACIÓ D'HORES EXTRES TREBALLADORS DEL COS DE LA POLICIA LOCAL</div>

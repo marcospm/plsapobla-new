@@ -408,7 +408,8 @@
                     <div class="card cfg-card" data-cfg-card>
                         <div class="card-body">
                             <h3 class="cfg-card-titulo">Recordatorio del informe semanal</h3>
-                            <p class="form-help" style="margin-bottom:0">Los domingos a las 19:30 se avisa a los agentes que están en el turno de tarde de que hay que hacer el informe semanal, salvo que ya esté notificado. Se envía solo si «Informe semanal» está activado en General → Inicio{{ $visible('informeFinDeSemana') ? '' : ' (ahora está desactivado: no se envía)' }}.</p>
+                            <p class="form-help">Se envía solo si «Informe semanal» está activado en General → Inicio{{ $visible('informeFinDeSemana') ? '' : ' (ahora está desactivado: no se envía)' }}. Los responsables del cuadrante también lo pueden cambiar, en la pantalla «Informe semanal».</p>
+                            @include('informes-fds._recordatorio')
                         </div>
                     </div>
 

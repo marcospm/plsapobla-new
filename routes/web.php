@@ -43,6 +43,7 @@ use App\Http\Controllers\TurnoEspecificoController;
 use App\Http\Controllers\TurnoExtraController;
 use App\Http\Controllers\VacacionesController;
 use App\Http\Controllers\WebController;
+use App\Services\HojaHorasExtraService;
 use Illuminate\Support\Facades\Route;
 
 // «/» lleva al login (o al inicio de la intranet si ya hay sesión). La web pública sigue en /web.
@@ -311,10 +312,13 @@ Route::middleware('auth')->group(function () {
     Route::prefix('hojas-horas-extra')->name('hojas.')->controller(HojaHorasExtraController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::get('/enviadas', 'pendientes')->name('pendientes');
-        Route::get('/{origen}/{ref}', 'form')->where('origen', 'local|municipal|especifico')->whereNumber('ref')->name('form');
-        Route::post('/{origen}/{ref}', 'guardar')->where('origen', 'local|municipal|especifico')->whereNumber('ref')->name('guardar');
+        Route::get('/{origen}/{ref}', 'form')->whereIn('origen', array_keys(HojaHorasExtraService::ORIGENES))->whereNumber('ref')->name('form');
+        Route::post('/{origen}/{ref}', 'guardar')->whereIn('origen', array_keys(HojaHorasExtraService::ORIGENES))->whereNumber('ref')->name('guardar');
         Route::get('/{id}', 'show')->whereNumber('id')->name('show');
         Route::post('/{id}/procesar', 'procesar')->whereNumber('id')->name('procesar');
+        Route::post('/{id}/cancelar', 'cancelar')->whereNumber('id')->name('cancelar');
+        Route::get('/{id}/editar', 'editar')->whereNumber('id')->name('editar');
+        Route::post('/{id}/editar', 'corregir')->whereNumber('id')->name('corregir');
     });
 
     // Hojas de servicio (una por día y turno; cualquier agente las completa)
@@ -337,6 +341,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/', 'index')->name('index');
         Route::get('/nuevo', 'create')->name('create');
         Route::post('/', 'store')->name('store');
+        Route::post('/recordatorio', 'recordatorio')->name('recordatorio');
         Route::get('/{id}', 'edit')->whereNumber('id')->name('edit');
         Route::post('/{id}', 'update')->whereNumber('id')->name('update');
         Route::post('/{id}/importar', 'importar')->whereNumber('id')->name('importar');
