@@ -89,7 +89,7 @@ class CuantosTurnosExtraQuiereTest extends E2ETestCase
 
         $this->ok(self::CONFORME, '/turnos-extra/apuntarme', ['turnos' => [$this->rep(1), $this->rep(2)]]);
         $this->puedeVer(self::CONFORME, '/turnos-extra')->assertSee('Hay 1 turno extra al que te puedes apuntar.')
-            ->assertSee('Tienes 3 turnos sin ordenar.')->assertSee('Ordenar mis turnos');
+            ->assertSee('Tienes 3 turnos sin ordenar.')->assertSee('Ordenar mis turnos')->assertDontSee('Dejarlo el último');
         $this->puedeVer(self::CONFORME, '/inicio')->assertSee('urnos extra apuntados sin ordenar por preferencia');
         $this->assertSame(4, $this->numeroPestana(), 'Tres sin ordenar y la pregunta sin contestar');
 
@@ -108,7 +108,14 @@ class CuantosTurnosExtraQuiereTest extends E2ETestCase
 
         // Se apunta a otro: solo falta ordenar ese.
         $this->ok(self::CONFORME, '/turnos-extra/apuntarme', ['turnos' => [$this->rep(3)]]);
-        $this->puedeVer(self::CONFORME, '/turnos-extra')->assertSee('Tienes 1 turno sin ordenar.');
+        $this->puedeVer(self::CONFORME, '/turnos-extra')->assertSee('Tienes 1 turno sin ordenar.')->assertSee('Dejarlo el último');
+
+        // «Dejarlo el último» (lo cita la guía) le pone el último número, sin mover los demás.
+        $orden = [$this->rep(0) => '1', $this->rep(1) => '2', $this->rep(2) => '3', $this->rep(3) => ''];
+        $this->ok(self::CONFORME, '/turnos-extra/mi-orden', ['orden' => $orden, 'tal_cual' => 1, 'quiere' => 'todos']);
+        $this->assertSame([1, 2, 3, 4], DB::table(RepartoExtraService::PREFERENCIAS)->where('policia_id', self::CONFORME)->orderBy('fecha')->pluck('orden')->map(fn ($o) => (int) $o)->all());
+        $this->puedeVer(self::CONFORME, '/turnos-extra')->assertDontSee('Dejarlo el último')->assertDontSee('Sin ordenar');
+        DB::table(RepartoExtraService::MAXIMOS)->where('policia_id', self::CONFORME)->delete();
     }
 
     public function test_02_el_agente_dice_con_cuantos_se_conforma_y_lo_puede_cambiar(): void

@@ -429,6 +429,11 @@ class CapturasGuiasTest extends E2ETestCase
         $this->ok(self::AGENTE, '/turnos-extra/mi-orden', ['quiere' => '2']);
         $this->volcar('extra-cuantos', '/turnos-extra');
         $this->foto('e09-cuantos', '.te-cuantos select', '.te-cuantos', antes: $estilo('.te-cuantos'));
+        // Los tres ordenados y uno nuevo: el botón para dejarlo el último.
+        $this->ok(self::AGENTE, '/turnos-extra/mi-orden', ['orden' => array_fill_keys(array_slice($ids, 0, 3), ''), 'tal_cual' => 1]);
+        $this->ok(self::AGENTE, '/turnos-extra/apuntarme', ['turnos' => [$ids[3]]]);
+        $this->volcar('extra-ultimo', '/turnos-extra');
+        $this->foto('e06b-ultimo', '.js-ultimo', '.te-orden-lista', antes: $estilo('.te-orden-lista').'document.querySelectorAll(".js-orden-item:nth-child(-n+2)").forEach(function(li){li.remove()});');
         $this->assertTrue(true);
     }
 

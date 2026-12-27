@@ -103,6 +103,8 @@
     <p>Si todavía no has dicho con cuántos te conformas, la app te lleva a esa pregunta: <strong>hasta que no contestes no puedes guardar el orden</strong> (paso 7).</p>
     <p>En gris salen los botones que no hacen nada: <strong>Subir</strong> en el primero y <strong>Bajar</strong> en el último.</p>
     <p>Si el orden que sale ya te va bien, toca <strong>Sí, guardar este orden</strong>.</p>
+    <p>Si solo te queda <strong>un turno sin ordenar</strong> y lo quieres al final, toca <strong>Dejarlo el último</strong> en ese turno: se le pone el último número.</p>
+    <figure class="guia-captura guia-captura-movil"><img src="{{ \App\Support\Recurso::url('images/guias/e06b-ultimo.png') }}" alt="Turno sin ordenar con el botón Dejarlo el último" loading="lazy"></figure>
 </x-guia-paso>
 
 <x-guia-paso numero="7" titulo="Di con cuántos turnos te conformas" img="e09-cuantos.png" movil alt="Pregunta Con cuántos te conformas, con 2 turnos elegidos">

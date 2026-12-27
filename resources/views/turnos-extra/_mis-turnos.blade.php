@@ -216,8 +216,12 @@
                                             @if ($x['orden'] === null && $lista->count() > 1)<span class="badge badge-secondary">Sin ordenar</span>@endif
                                             @if ($x['plazoTerminado'])<span class="badge badge-info">Pendiente de reparto</span>@elseif ($hasta($g['limite']))Apúntate hasta el {{ $hasta($g['limite']) }}@endif
                                         </div>
+                                        {{-- Solo queda este por ordenar: se deja al final de un toque, sin «Subir» ni «Bajar». --}}
+                                        @if ($x['orden'] === null && $nSinOrden === 1)
+                                            <button class="btn btn-primary js-ultimo" type="submit" name="tal_cual" value="1" style="margin:.4rem 0" aria-label="Dejar el último el {{ $nombreTurno($g) }}">Dejarlo el último</button>
+                                        @endif
                                         <div class="te-orden-enlaces">
-                                            <a href="{{ route('turnos-extra.show', 'local-'.$g['rep']) }}">Ver detalles</a>
+                                            <ahref="{{ route('turnos-extra.show', 'local-'.$g['rep']) }}">Ver detalles</a>
                                             <button class="te-enlace-boton" type="submit" formaction="{{ route('turnos-extra.accion', ['local-'.$g['rep'], 'desapuntarse']) }}" formnovalidate data-confirmar="¿Quitarte del turno del {{ $nombreTurno($g) }}?" data-confirmar-peligro>Quitarme</button>
                                         </div>
                                     </div>
@@ -297,7 +301,15 @@
         form.submit();
     });
     form.addEventListener('click', function (e) {
-        var boton = e.target.closest('.js-subir, .js-bajar');
+        // Dejar al final el único sin ordenar: si antes tiene que decir con cuántos se conforma, al contestar se guarda también su puesto.
+        var ultimo = e.target.closest('.js-ultimo');
+        if (ultimo) {
+            var suyo = ultimo.closest('.js-orden-item');
+            suyo.querySelector('.js-pos').value = form.querySelectorAll('.js-orden-item').length;
+            form.querySelector('.js-movido').value = suyo.getAttribute('data-rep');
+            return;
+        }
+        var boton =e.target.closest('.js-subir, .js-bajar');
         if (!boton || boton.disabled) return;
         // Sin decir con cuántos se conforma no se guarda el orden: el navegador lleva a la pregunta.
         if (!form.reportValidity()) return;
