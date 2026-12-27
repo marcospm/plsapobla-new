@@ -4,6 +4,7 @@ use App\Http\Controllers\ApController;
 use App\Http\Controllers\AuditoriaController;
 use App\Http\Controllers\Auth\ContrasenaOlvidadaController;
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\AvisoAemetController;
 use App\Http\Controllers\BajaController;
 use App\Http\Controllers\CalendarioExternoController;
 use App\Http\Controllers\CambioController;
@@ -18,6 +19,7 @@ use App\Http\Controllers\DestinatariosAvisosController;
 use App\Http\Controllers\DiagnosticoBaseController;
 use App\Http\Controllers\DiasCompensacionController;
 use App\Http\Controllers\EspecialidadController;
+use App\Http\Controllers\FarmaciaGuardiaController;
 use App\Http\Controllers\GuiaController;
 use App\Http\Controllers\HojaHorasExtraController;
 use App\Http\Controllers\HojaServicioController;
@@ -80,6 +82,14 @@ Route::middleware('auth')->group(function () {
         Route::get('/normativa', 'index')->name('index');
         Route::get('/normativa/{norma}', 'show')->where('norma', '[a-z0-9-]+')->name('show');
     });
+    // «Otros»: farmacias de guardia (se leen de la web del Colegio de Farmacéuticos) y enlaces útiles.
+    Route::middleware('modulo:otros')->group(function () {
+        Route::view('/otros', 'otros')->name('otros');
+        Route::get('/farmacias-guardia', [FarmaciaGuardiaController::class, 'index'])->middleware('throttle:60,1')->name('farmacias-guardia');
+    });
+    // Avisos de AEMET de Inicio.
+    Route::get('/avisos-aemet', [AvisoAemetController::class, 'ver'])->name('avisos-aemet');
+    Route::post('/avisos-aemet/{id}/leido', [AvisoAemetController::class, 'leido'])->whereNumber('id')->name('avisos-aemet.leido');
     // Notas personales de «Mi cuadrante» (solo las ve quien las escribe).
     Route::middleware('modulo:miCuadrante')->controller(NotaDiaController::class)->name('notas-dia.')->group(function () {
         Route::post('/cuadrante/notas', 'store')->name('store');

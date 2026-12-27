@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Policia;
 use App\Services\CuadranteAdminService;
 use App\Services\DiasCompensacionService;
+use App\Services\FarmaciasGuardiaService;
 use App\Support\AppState;
 use App\Support\ComoUsuario;
 use App\Support\ErrorNegocio;
@@ -256,6 +257,20 @@ class ConfiguracionController extends Controller
         ksort($dias);
         $nuevos['diasEspeciales'] = array_values($dias);
         $nuevos['excepcionesJornada'] = self::excepcionesJornada((array) ($in['exc'] ?? []));
+        foreach (['inicio', 'notificar'] as $k) {
+            if (isset($in['aemet'][$k])) {
+                if (! is_string($in['aemet'][$k]) || ! isset(Reglas::AVISOS_AEMET[$in['aemet'][$k]])) {
+                    throw new ErrorNegocio('Avisos de AEMET: elige una opción de la lista.');
+                }
+                $nuevos["aemet.{$k}"] = $in['aemet'][$k];
+            }
+        }
+        if (array_key_exists('farmacias_municipio', $in)) {
+            if (! is_string($in['farmacias_municipio']) || ! FarmaciasGuardiaService::municipioValido($in['farmacias_municipio'])) {
+                throw new ErrorNegocio('Farmacias de guardia: elige un municipio de la lista.');
+            }
+            $nuevos['farmacias.municipio'] = $in['farmacias_municipio'];
+        }
         // Motivos de rechazo ya escritos: uno por línea (si no viene el campo, se conserva lo guardado).
         if (array_key_exists('motivos_rechazo', $in)) {
             $motivos = array_map(fn ($m) => mb_substr(trim($m), 0, 200), preg_split('/\R/u', (string) $in['motivos_rechazo']) ?: []);

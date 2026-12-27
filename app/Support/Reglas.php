@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Http\Controllers\NotificacionController;
+use App\Services\FarmaciasGuardiaService;
 use DateTimeImmutable;
 use DateTimeInterface;
 use Illuminate\Support\Str;
@@ -357,6 +358,30 @@ class Reglas
         'Ya hay demasiadas ausencias ese día.',
         'Necesidades del servicio.',
     ];
+
+    /** Qué avisos de AEMET salen en Inicio y cuáles se notifican. */
+    public const AVISOS_AEMET = ['todos' => 'Todos', 'graves' => 'Solo naranja y rojo', 'no' => 'Ninguno'];
+
+    /**
+     * Por defecto, en Inicio salen todos y solo se notifican (campana y móvil) los de nivel naranja y rojo.
+     *
+     * @return array{inicio: string, notificar: string}
+     */
+    public function avisosAemet(): array
+    {
+        $r = (array) ($this->state()->rules()['aemet'] ?? []);
+        $valor = fn (string $k, string $defecto): string => is_string($r[$k] ?? null) && isset(self::AVISOS_AEMET[$r[$k]]) ? $r[$k] : $defecto;
+
+        return ['inicio' => $valor('inicio', 'todos'), 'notificar' => $valor('notificar', 'graves')];
+    }
+
+    /** Municipio que sale al entrar en «Farmacias de guardia». */
+    public function municipioFarmacias(): string
+    {
+        $m = (string) ($this->state()->rules()['farmacias']['municipio'] ?? '');
+
+        return FarmaciasGuardiaService::municipioValido($m) ? $m : FarmaciasGuardiaService::MUNICIPIO;
+    }
 
     /**
      * Motivos de rechazo ya escritos que se ofrecen al rechazar (se pueden editar antes de enviar).

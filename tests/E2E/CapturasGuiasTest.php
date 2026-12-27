@@ -10,9 +10,13 @@ use App\Services\PushMovilService;
 use App\Services\RepartoExtraService;
 use App\Services\TurnoExtraService;
 use App\Support\Avisos;
+use App\Support\Fechas;
 use App\Support\Reglas;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 
 /**
  * Herramienta para rehacer las capturas de las guías (no es una prueba: se salta salvo con CAPTURAS_GUIAS=1).
@@ -132,6 +136,7 @@ class CapturasGuiasTest extends E2ETestCase
         $this->foto('i01-inicio', 'a[href$="/informes-fin-de-semana"]', 'section[aria-label="Documentación e informes"]');
         $this->foto('u01-inicio', 'a[href$="/normativa"]', 'section[aria-label="Documentación e informes"]');
         $this->foto('m01-inicio', 'a[href$="/vestuario"], a[href$="/armamento"]', 'section[aria-label="Material y buzón"]');
+        $this->foto('f01-inicio', 'a[href$="/otros"]', 'section[aria-label="Ayuda"]');
         $this->foto('n01-inicio', 'a[href$="/notificaciones"]', 'section[aria-label="Mi cuenta"]');
         $this->volcar('cuadrante', '/cuadrante');
         $this->foto('q03-mensual', '.selector-mes, form[action$="/cuadrante"] select', $main, null, 520);
@@ -304,6 +309,15 @@ class CapturasGuiasTest extends E2ETestCase
         $this->volcar('ordenes', '/ordenes-servicio');
         $this->foto('o02-lista', 'a[href*="/pdf"]', $main);
 
+        // Otros: farmacias de guardia
+        $this->volcar('otros', '/otros');
+        $this->foto('f02-otros', 'a[href$="/farmacias-guardia"]', $main);
+        Http::swap(new Factory);
+        Http::fake(['www.cofib.es/*' => fn ($r) => Http::response(FarmaciasGuardiaTest::pagina(Fechas::hoy(), 'FARMACIA DE EJEMPLO', 'FARMACIA DE NOCHE'))]);
+        Cache::flush();
+        $this->volcar('farmacias', '/farmacias-guardia');
+        $this->foto('f03-hoy', '#de-guardia-ahora', $main, null, 400, 1, '', 2400);
+
         // Normativa
         $this->volcar('normativa', '/normativa');
         $this->foto('u02-lista', 'a[href$="/normativa/bon-govern"]', $main);
@@ -337,6 +351,10 @@ class CapturasGuiasTest extends E2ETestCase
         app(Avisos::class)->campana($a, 'info', 'Vacaciones aprobadas: del 18/02/2027 al 24/02/2027.', '/vacaciones', 'vacaciones');
         app(Avisos::class)->campana($a, 'info', 'Hay un turno extra nuevo disponible.', '/turnos-extra', 'turnosExtra');
         $this->ok(1, '/mensajes-generales', ['titulo' => 'Reunió del dilluns', 'texto' => 'A les 9 a la sala de reunions.']);
+        DB::table('app_avisos_aemet')->insert(['clave' => 'guia', 'nivel' => 'naranja', 'fenomeno' => 'Vientos', 'descripcion' => 'Viento del norte con rachas de 90 km/h.', 'desde' => gmdate('Y-m-d H:i:s', strtotime('tomorrow 08:00')), 'hasta' => gmdate('Y-m-d H:i:s', strtotime('tomorrow 16:59'))]);
+        $this->volcar('inicio-aemet', '/inicio');
+        $this->foto('f04-aemet', '.aviso-aemet', '.aviso-aemet', null, 400);
+        DB::table('app_avisos_aemet')->delete();
         $this->volcar('inicio-con-avisos', '/inicio');
         $this->foto('n02-campana', 'a[href$="/notificaciones"].nav-link', 'nav.navbar', null, 520, -4);
         $this->ultimoHtml = str_replace('id="inicio-notificaciones"', 'id="inicio-notificaciones" open', $this->ultimoHtml);

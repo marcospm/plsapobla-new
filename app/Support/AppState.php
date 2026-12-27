@@ -38,6 +38,7 @@ class AppState
         'armamento' => ['Armamento', 'Material y buzón', null],
         'sugerencias' => ['Buzón de sugerencias', 'Material y buzón', null],
         'guias' => ['Guías de uso', 'Ayuda', null],
+        'otros' => ['Otros', 'Ayuda', null],
         'historialCambios' => ['Historial de cambios de turno', 'Consultas e informes', 'mando'],
         'auditoria' => ['Auditoría', 'Consultas e informes', 'admin'],
         'policias' => ['Policías', 'Personal y cuadrante', 'admin'],

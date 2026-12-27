@@ -27,6 +27,7 @@ class GuiaController extends Controller
         'documentacion' => 'Documentación e informes',
         'material' => 'Material y buzón',
         'cuenta' => 'Mi cuenta',
+        'ayuda' => 'Ayuda',
     ];
 
     /**
@@ -74,6 +75,10 @@ class GuiaController extends Controller
             'descripcion' => 'Enviar una sugerencia de servicio con tu nombre o anónima, ver si la han leído y editarla o retirarla.'],
         'notificaciones' => ['titulo' => 'Las notificaciones', 'grupo' => 'cuenta', 'modulos' => ['notificaciones'],
             'descripcion' => 'Los avisos de la campana, los mensajes generales y qué avisos quieres recibir en la app y en el móvil.'],
+        'avisos-aemet' => ['titulo' => 'Avisos de AEMET en Inicio', 'grupo' => 'ayuda', 'modulos' => ['otros'],
+            'descripcion' => 'Qué hacer cuando sale un aviso de mal tiempo para sa Pobla: ver los detalles y marcarlo como leído.'],
+        'otros' => ['titulo' => 'Farmacias de guardia y otras consultas', 'grupo' => 'ayuda', 'modulos' => ['otros'],
+            'descripcion' => 'Saber qué farmacia está de guardia hoy u otro día y llamarla, y abrir RIACIB, el Catastro y los avisos de AEMET.'],
     ];
 
     public function index(): View

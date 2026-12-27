@@ -23,12 +23,12 @@ class NotificacionController extends Controller
         'cuadrante' => 'Cuadrante', 'cambios' => 'Cambios de turno', 'ap' => 'AP', 'bajas' => 'Bajas', 'compensacion' => 'Días de compensación', 'vacaciones' => 'Vacaciones', 'permisos' => 'Permisos',
         'prolongacion' => 'Prolongación', 'turnos-especificos' => 'Turnos/horas especiales', 'turnos-extra' => 'Turnos extra',
         'hojas-servicio' => 'Hojas de servicio', 'informes-fds' => 'Informe semanal', 'ordenes-servicio' => 'Órdenes de servicio', 'vestuario' => 'Vestuario',
-        'armamento' => 'Armamento', 'sugerencias' => 'Buzón de sugerencias',
+        'armamento' => 'Armamento', 'sugerencias' => 'Buzón de sugerencias', 'avisos-aemet' => 'Avisos de AEMET',
     ];
 
     /** Módulo del inicio de los tipos que solo avisan con él activado (los demás también llegan al cambiar un día en el cuadrante). */
     private const MODULOS = ['prolongacion' => 'prolongacion', 'turnos-especificos' => 'turnosEspecificos', 'turnos-extra' => 'turnosExtra', 'hojas-servicio' => 'hojasServicio',
-        'informes-fds' => 'informeFinDeSemana', 'ordenes-servicio' => 'ordenesServicio', 'vestuario' => 'vestuario', 'armamento' => 'armamento', 'sugerencias' => 'sugerencias'];
+        'informes-fds' => 'informeFinDeSemana', 'ordenes-servicio' => 'ordenesServicio', 'vestuario' => 'vestuario', 'armamento' => 'armamento', 'sugerencias' => 'sugerencias', 'avisos-aemet' => 'otros'];
 
     /** Segundos que tarda en salir la prueba al móvil (menos de un minuto: muchos servidores cortan ahí la petición). */
     public const ESPERA_PRUEBA = 50;
@@ -38,7 +38,7 @@ class NotificacionController extends Controller
         'cambios' => 'Cambios de turno', 'ap' => 'AP', 'compensacion' => 'Días de compensación', 'bajas' => 'Bajas', 'vacaciones' => 'Vacaciones', 'permisos' => 'Permisos',
         'turnos-extra' => 'Turnos extra', 'hojas-horas-extra' => 'Turnos extra', 'prolongacion' => 'Prolongación', 'turnos-especificos' => 'Turnos específicos',
         'cuadrante' => 'Cuadrante', 'cuadrantes' => 'Cuadrante', 'ordenes-servicio' => 'Órdenes de servicio', 'vestuario' => 'Material', 'armamento' => 'Material',
-        'sugerencias' => 'Sugerencias', 'informes-fin-de-semana' => 'Informes', 'hojas-servicio' => 'Hojas de servicio',
+        'sugerencias' => 'Sugerencias', 'informes-fin-de-semana' => 'Informes', 'hojas-servicio' => 'Hojas de servicio', 'avisos-aemet' => 'Avisos de AEMET',
     ];
 
     /**
@@ -126,7 +126,7 @@ class NotificacionController extends Controller
         if (preg_match('#^/turnos-extra/(\d+)$#', $h, $m)) {
             $h = "/turnos-extra/local-{$m[1]}";
         }
-        $validas = '#^/(ap|bajas|compensacion|vacaciones|cambios|prolongacion|turnos-especificos|turnos-extra|hojas-horas-extra|cuadrante|perfil|prioridad|notificaciones|sugerencias|ordenes-servicio|vestuario|armamento|policias|configuraciones|inicio|informes-fin-de-semana|hojas-servicio)(/[\w-]+)*$#';
+        $validas = '#^/(ap|bajas|compensacion|vacaciones|cambios|prolongacion|turnos-especificos|turnos-extra|hojas-horas-extra|cuadrante|perfil|prioridad|notificaciones|sugerencias|ordenes-servicio|vestuario|armamento|policias|configuraciones|inicio|informes-fin-de-semana|hojas-servicio|avisos-aemet)(/[\w-]+)*$#';
         if (preg_match($validas, $h)) {
             return url($h).$ancla;
         }

@@ -6,6 +6,8 @@
 <div class="container inicio">
     <h1 class="inicio-saludo">Hola, {{ $numero }}</h1>
 
+    @include('partials.inicio-aemet')
+
     @include('partials.inicio-notificaciones')
 
     @include('partials.hojas-por-rellenar')

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\AvisosAemetService;
 use App\Services\PanelAgenteService;
 use App\Services\PanelInicioService;
 use App\Services\PendientesService;
@@ -45,6 +46,7 @@ class DashboardController extends Controller
         'historialCambios' => ['cambios.historial', []],
         'guias' => ['guias.index', []],
         'normativa' => ['normativa.index', []],
+        'otros' => ['otros', []],
         'mensajesGenerales' => ['mensajes-generales.index', []],
         'notificacionesEnviadas' => ['notificaciones-enviadas.index', []],
         'logs' => ['logs.index', []],
@@ -121,7 +123,7 @@ class DashboardController extends Controller
             $seccion('Documentación e informes', array_map($boton, ['hojasServicio', 'ordenesServicio', 'informeFinDeSemana', 'normativa', ...($admin ? [] : ['reportes'])])),
             $seccion('Material y buzón', array_map($boton, ['vestuario', 'armamento', 'sugerencias'])),
             $seccion('Mi cuenta', array_map($boton, ['perfil', 'notificaciones'])),
-            $seccion('Ayuda', [$boton('guias')]),
+            $seccion('Ayuda', array_map($boton, ['guias', 'otros'])),
         ]);
 
         // El supervisor y los responsables del cuadrante (lista de Configuraciones) ven el historial de cambios; estos últimos, también la lista de policías y Configuraciones.
@@ -151,6 +153,7 @@ class DashboardController extends Controller
             'adminSecciones' => $adminSecciones,
             'notificaciones' => rescue(fn () => NotificacionController::nuevas((int) $user->id, self::NOTIFICACIONES_EN_INICIO), collect(), true),
             'notificacionesSinLeer' => NotificacionController::sinLeer((int) $user->id),
+            'avisosAemet' => rescue(fn () => app(AvisosAemetService::class)->paraInicio($user), [], true),
             'pendientes' => $pendientes,
             'paraLeer' => $paraLeer,
             'deMisAgentes' => $deMisAgentes,

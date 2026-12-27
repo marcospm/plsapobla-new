@@ -96,6 +96,15 @@ class GuiasAlDiaTest extends E2ETestCase
             '/inicio' => ['Documentación e informes', 'Órdenes de servicio'],
             '/ordenes-servicio' => ['Desde', 'Hasta', 'Buscar'],
         ],
+        'avisos-aemet' => [
+            '/inicio' => ['Aviso AEMET', 'Ver más detalles', 'Marcar como leído'],
+            '/notificaciones' => ['Avisos de AEMET'],
+        ],
+        'otros' => [
+            '/inicio' => ['Ayuda', 'Otros'],
+            '/otros' => ['Farmacias de guardia', 'RIACIB', 'Catastro', 'Avisos de AEMET'],
+            '/farmacias-guardia' => ['Farmacias de guardia', 'Día', 'Municipio', 'Ver', 'Día anterior', 'Día siguiente'],
+        ],
         'normativa' => [
             '/inicio' => ['Documentación e informes', 'Normativa'],
             '/normativa' => ['Ordenanza General de Circulación', 'Bon Govern', 'VMP (patinetes)', 'publicidad dinámica'],
@@ -220,6 +229,9 @@ class GuiasAlDiaTest extends E2ETestCase
     public function test_los_botones_que_cita_la_guia_siguen_en_la_app(string $guia): void
     {
         $this->assertArrayHasKey($guia, self::PANTALLAS, "La guía «{$guia}» no dice qué pantallas explica: añádelas a GuiasAlDiaTest::PANTALLAS");
+        if ($guia === 'avisos-aemet') {
+            DB::table('app_avisos_aemet')->insert(['clave' => 'guia', 'nivel' => 'naranja', 'fenomeno' => 'Vientos', 'descripcion' => 'Rachas de 90 km/h.', 'desde' => gmdate('Y-m-d H:i:s'), 'hasta' => gmdate('Y-m-d H:i:s', time() + 7200)]);
+        }
         if ($guia === 'turnos-extra') {
             // Uno ya hecho, para que salga la hoja.
             DB::table('app_vacantes')->insert(['fecha' => $this->dia(-3), 'turno' => 'dia', 'policia_asignado_id' => self::AGENTE, 'creado_por_id' => 1, 'creado_en' => now()]);

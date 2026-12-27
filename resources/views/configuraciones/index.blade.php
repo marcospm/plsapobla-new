@@ -121,6 +121,19 @@
 
                     <div class="card cfg-card" data-cfg-card>
                         <div class="card-body">
+                            <h3 class="cfg-card-titulo">Farmacias de guardia</h3>
+                            <div class="form-group">
+                                <label class="form-label" for="cfg-farmacias-municipio">Municipio que sale al entrar</label>
+                                <select class="form-control" id="cfg-farmacias-municipio" name="farmacias_municipio">
+                                    @foreach (\App\Services\FarmaciasGuardiaService::MUNICIPIOS as $m)<option value="{{ $m }}" @selected($m === $reglas->municipioFarmacias())>{{ $m }}</option>@endforeach
+                                </select>
+                                <p class="form-help">Por defecto: {{ \App\Services\FarmaciasGuardiaService::MUNICIPIO }}. En la pantalla cada uno puede mirar otro. Está en Inicio → Ayuda → Otros, si ese botón está encendido arriba, en «Menú del inicio».</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card cfg-card" data-cfg-card>
+                        <div class="card-body">
                             <h3 class="cfg-card-titulo">Festivos y eventos</h3>
                             <p class="form-help">En un festivo o en un evento de alta asistencia no se puede disfrutar un día de compensación en el turno de tarde (18:00–06:00). El turno de día sí, si queda la dotación mínima. Un evento sin marcar como de alta asistencia no limita las compensaciones.</p>
                             <div id="dias-especiales">
@@ -407,6 +420,23 @@
                                 {!! $campo('avisosTurno.minutosAntesInicio', 'at-inicio', 'Órdenes e instrucciones: minutos antes de empezar', 'Por defecto: 10 min (máximo 60). Solo se envía si hay órdenes o instrucciones previstas para ese turno (Hojas de servicio → Planificar).') !!}
                                 {!! $campo('avisosTurno.minutosAntesFin', 'at-fin', 'Parte diario: minutos antes de acabar', 'Por defecto: 60 min (máximo 60). Recuerda rellenar el parte diario de servicio.') !!}
                             </div>
+                        </div>
+                    </div>
+
+                    <div class="card cfg-card" data-cfg-card>
+                        <div class="card-body">
+                            <h3 class="cfg-card-titulo">Avisos de AEMET</h3>
+                            <p class="form-help">Cada hora se mira si AEMET tiene avisos de mal tiempo para la zona de sa Pobla (Norte y nordeste de Mallorca). Los que son solo de la costa no salen. Solo funciona con el botón «Otros» encendido en General → Menú del inicio{{ $visible('otros') ? '' : ' (ahora está apagado: ni salen ni se notifican)' }}.</p>
+                            @php $aemet = $reglas->avisosAemet(); @endphp
+                            @foreach (['inicio' => ['Avisos que salen en Inicio', 'Por defecto: todos. Salen hasta que caducan o cada uno los marca como leídos.'], 'notificar' => ['Avisos que se notifican (campana y móvil)', 'Por defecto: solo naranja y rojo. Cada agente los puede quitar en «Mis notificaciones».']] as $k => [$label, $ayudaAemet])
+                                <div class="form-group">
+                                    <label class="form-label" for="cfg-aemet-{{ $k }}">{{ $label }}</label>
+                                    <select class="form-control" id="cfg-aemet-{{ $k }}" name="aemet[{{ $k }}]">
+                                        @foreach (\App\Support\Reglas::AVISOS_AEMET as $v => $texto)<option value="{{ $v }}" @selected($v === $aemet[$k])>{{ $texto }}</option>@endforeach
+                                    </select>
+                                    <p class="form-help">{{ $ayudaAemet }}</p>
+                                </div>
+                            @endforeach
                         </div>
                     </div>
 
