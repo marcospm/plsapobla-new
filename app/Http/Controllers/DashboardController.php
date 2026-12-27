@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Services\AvisosAemetService;
 use App\Services\PanelAgenteService;
 use App\Services\PanelInicioService;
 use App\Services\PendientesService;
@@ -153,7 +152,6 @@ class DashboardController extends Controller
             'adminSecciones' => $adminSecciones,
             'notificaciones' => rescue(fn () => NotificacionController::nuevas((int) $user->id, self::NOTIFICACIONES_EN_INICIO), collect(), true),
             'notificacionesSinLeer' => NotificacionController::sinLeer((int) $user->id),
-            'avisosAemet' => rescue(fn () => app(AvisosAemetService::class)->paraInicio($user), [], true),
             'pendientes' => $pendientes,
             'paraLeer' => $paraLeer,
             'deMisAgentes' => $deMisAgentes,

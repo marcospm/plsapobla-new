@@ -4,21 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Services\AvisosAemetService;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 
-/** Avisos de AEMET de Inicio: ver los detalles en su web y marcarlos como leídos. */
+/** A donde lleva la notificación de un aviso de AEMET: los de la zona de sa Pobla en su web. */
 class AvisoAemetController extends Controller
 {
-    /** A donde lleva la notificación: los avisos de la zona en la web de AEMET. */
-    public function ver(): RedirectResponse
+    public function __invoke(): RedirectResponse
     {
         return redirect()->away(AvisosAemetService::WEB);
-    }
-
-    public function leido(Request $request, AvisosAemetService $svc, int $id): RedirectResponse
-    {
-        $svc->marcarLeido($request->user(), $id);
-
-        return redirect()->route('dashboard')->with('status', 'Aviso de AEMET marcado como leído.');
     }
 }

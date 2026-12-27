@@ -351,10 +351,11 @@ class CapturasGuiasTest extends E2ETestCase
         app(Avisos::class)->campana($a, 'info', 'Vacaciones aprobadas: del 18/02/2027 al 24/02/2027.', '/vacaciones', 'vacaciones');
         app(Avisos::class)->campana($a, 'info', 'Hay un turno extra nuevo disponible.', '/turnos-extra', 'turnosExtra');
         $this->ok(1, '/mensajes-generales', ['titulo' => 'Reunió del dilluns', 'texto' => 'A les 9 a la sala de reunions.']);
-        DB::table('app_avisos_aemet')->insert(['clave' => 'guia', 'nivel' => 'naranja', 'fenomeno' => 'Vientos', 'descripcion' => 'Viento del norte con rachas de 90 km/h.', 'desde' => gmdate('Y-m-d H:i:s', strtotime('tomorrow 08:00')), 'hasta' => gmdate('Y-m-d H:i:s', strtotime('tomorrow 16:59'))]);
+        app(Avisos::class)->campana($a, 'info', 'Aviso AEMET naranja por vientos, el '.Fechas::conDia($this->dia(1)).' de 09:00 a 17:59. Viento del norte con rachas de 90 km/h.', '/avisos-aemet/1', 'avisos-aemet');
         $this->volcar('inicio-aemet', '/inicio');
-        $this->foto('f04-aemet', '.aviso-aemet', '.aviso-aemet', null, 400);
-        DB::table('app_avisos_aemet')->delete();
+        $this->ultimoHtml = str_replace('id="inicio-notificaciones"', 'id="inicio-notificaciones" open', $this->ultimoHtml);
+        $this->foto('f04-aemet', '#inicio-notificaciones summary + a', '#inicio-notificaciones');
+        DB::table('app_notificaciones')->where('hash', '/avisos-aemet/1')->delete();
         $this->volcar('inicio-con-avisos', '/inicio');
         $this->foto('n02-campana', 'a[href$="/notificaciones"].nav-link', 'nav.navbar', null, 520, -4);
         $this->ultimoHtml = str_replace('id="inicio-notificaciones"', 'id="inicio-notificaciones" open', $this->ultimoHtml);

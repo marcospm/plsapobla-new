@@ -4,6 +4,7 @@ namespace Tests\E2E;
 
 use App\Http\Controllers\GuiaController;
 use App\Services\PushMovilService;
+use App\Support\Avisos;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -97,7 +98,7 @@ class GuiasAlDiaTest extends E2ETestCase
             '/ordenes-servicio' => ['Desde', 'Hasta', 'Buscar'],
         ],
         'avisos-aemet' => [
-            '/inicio' => ['Aviso AEMET', 'Ver más detalles', 'Marcar como leído'],
+            '/inicio' => ['Ver mis notificaciones', 'Aviso AEMET', 'Marcar como leída'],
             '/notificaciones' => ['Avisos de AEMET'],
         ],
         'otros' => [
@@ -230,7 +231,7 @@ class GuiasAlDiaTest extends E2ETestCase
     {
         $this->assertArrayHasKey($guia, self::PANTALLAS, "La guía «{$guia}» no dice qué pantallas explica: añádelas a GuiasAlDiaTest::PANTALLAS");
         if ($guia === 'avisos-aemet') {
-            DB::table('app_avisos_aemet')->insert(['clave' => 'guia', 'nivel' => 'naranja', 'fenomeno' => 'Vientos', 'descripcion' => 'Rachas de 90 km/h.', 'desde' => gmdate('Y-m-d H:i:s'), 'hasta' => gmdate('Y-m-d H:i:s', time() + 7200)]);
+            app(Avisos::class)->campana(self::AGENTE, 'info', 'Aviso AEMET naranja por vientos.', '/avisos-aemet/1', 'avisos-aemet');
         }
         if ($guia === 'turnos-extra') {
             // Uno ya hecho, para que salga la hoja.

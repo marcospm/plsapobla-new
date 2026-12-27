@@ -87,9 +87,8 @@ Route::middleware('auth')->group(function () {
         Route::view('/otros', 'otros')->name('otros');
         Route::get('/farmacias-guardia', [FarmaciaGuardiaController::class, 'index'])->middleware('throttle:60,1')->name('farmacias-guardia');
     });
-    // Avisos de AEMET de Inicio.
-    Route::get('/avisos-aemet', [AvisoAemetController::class, 'ver'])->name('avisos-aemet');
-    Route::post('/avisos-aemet/{id}/leido', [AvisoAemetController::class, 'leido'])->whereNumber('id')->name('avisos-aemet.leido');
+    // A donde lleva la notificación de un aviso de AEMET: su web.
+    Route::get('/avisos-aemet/{id?}', AvisoAemetController::class)->whereNumber('id')->name('avisos-aemet');
     // Notas personales de «Mi cuadrante» (solo las ve quien las escribe).
     Route::middleware('modulo:miCuadrante')->controller(NotaDiaController::class)->name('notas-dia.')->group(function () {
         Route::post('/cuadrante/notas', 'store')->name('store');

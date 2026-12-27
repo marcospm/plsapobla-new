@@ -359,20 +359,15 @@ class Reglas
         'Necesidades del servicio.',
     ];
 
-    /** Qué avisos de AEMET salen en Inicio y cuáles se notifican. */
-    public const AVISOS_AEMET = ['todos' => 'Todos', 'graves' => 'Solo naranja y rojo', 'no' => 'Ninguno'];
+    /** Qué avisos de AEMET se notifican. */
+    public const NIVELES_AEMET = ['todos' => 'Todos', 'graves' => 'Solo naranja y rojo', 'no' => 'Ninguno'];
 
-    /**
-     * Por defecto, en Inicio salen todos y solo se notifican (campana y móvil) los de nivel naranja y rojo.
-     *
-     * @return array{inicio: string, notificar: string}
-     */
-    public function avisosAemet(): array
+    /** Clave de NIVELES_AEMET; por defecto, todos. */
+    public function nivelesAemet(): string
     {
-        $r = (array) ($this->state()->rules()['aemet'] ?? []);
-        $valor = fn (string $k, string $defecto): string => is_string($r[$k] ?? null) && isset(self::AVISOS_AEMET[$r[$k]]) ? $r[$k] : $defecto;
+        $v = $this->state()->rules()['aemet']['niveles'] ?? null;
 
-        return ['inicio' => $valor('inicio', 'todos'), 'notificar' => $valor('notificar', 'graves')];
+        return is_string($v) && isset(self::NIVELES_AEMET[$v]) ? $v : 'todos';
     }
 
     /** Municipio que sale al entrar en «Farmacias de guardia». */

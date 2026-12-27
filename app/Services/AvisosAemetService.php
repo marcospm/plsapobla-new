@@ -2,10 +2,8 @@
 
 namespace App\Services;
 
-use App\Models\Policia;
 use App\Support\AppState;
 use App\Support\Avisos;
-use App\Support\ComoUsuario;
 use App\Support\Fechas;
 use App\Support\Reglas;
 use DateTimeImmutable;
@@ -18,8 +16,8 @@ use Throwable;
 
 /**
  * Avisos de fenómenos adversos de AEMET que afectan a sa Pobla. Los lee de su canal público (RSS con un fichero CAP por
- * aviso) la tarea «avisos:aemet». Salen en Inicio hasta que caducan, AEMET los retira o cada uno los marca como leídos.
- * Con el botón «Otros» apagado no se consultan, no salen en Inicio y no se notifican.
+ * aviso) la tarea «avisos:aemet» y los envía como una notificación más (campana, Inicio y móvil). Al caducar o si AEMET los
+ * retira, quedan como leídas. Con el botón «Otros» apagado no se consultan ni se notifican.
  * AEMET avisa por zonas: sa Pobla es de «Norte y nordeste de Mallorca». Los de su costa (código acabado en «C») no cuentan.
  *
  * @phpstan-type AvisoAemet array{clave: string, nivel: string, fenomeno: string, descripcion: string, desde: string, hasta: string}
@@ -28,8 +26,6 @@ class AvisosAemetService
 {
     public const TABLA = 'app_avisos_aemet';
 
-    public const LEIDOS = 'app_avisos_aemet_leidos';
-
     public const ZONA = '645402';
 
     /** Los avisos de la zona en la web de AEMET. */
@@ -37,7 +33,7 @@ class AvisosAemetService
 
     public const CANAL = 'https://www.aemet.es/documentos_d/eltiempo/prediccion/avisos/rss/CAP_AFAZ'.self::ZONA.'_RSS.xml';
 
-    /** Pantalla a la que lleva la notificación. */
+    /** Pantalla a la que lleva la notificación, con el número del aviso detrás. */
     public const HASH = '/avisos-aemet';
 
     private const FICHEROS = 'https://www.aemet.es/documentos_d/eltiempo/prediccion/avisos/cap/';
@@ -52,81 +48,65 @@ class AvisosAemetService
     }
 
     /**
-     * Pone al día los avisos y notifica los nuevos. Devuelve cuántos hay y cuántos son nuevos, o null si no se ha podido
-     * consultar: entonces no se toca nada y se vuelve a intentar en la siguiente revisión.
+     * Notifica los avisos nuevos y retira los que ya no están en vigor. Devuelve cuántos hay y cuántos son nuevos, o null si
+     * no se ha podido consultar: se vuelve a intentar en la siguiente revisión.
      *
      * @return array{vigentes: int, nuevos: int}|null
      */
     public function revisar(): ?array
     {
         if (! $this->activo()) {
-            // Los que hubiera no deben reaparecer al encenderlo sin volver a mirar si siguen en vigor.
-            DB::table(self::TABLA)->where('vigente', true)->update(['vigente' => false]);
+            $this->retirar(DB::table(self::TABLA)->where('vigente', true)->pluck('id')->all());
 
             return ['vigentes' => 0, 'nuevos' => 0];
         }
+        $this->retirar(DB::table(self::TABLA)->where('vigente', true)->where('hasta', '<=', gmdate('Y-m-d H:i:s'))->pluck('id')->all());
         $avisos = $this->consultar();
         if ($avisos === null) {
             return null;
         }
-        $nuevos = DB::transaction(function () use ($avisos): array {
-            $claves = array_column($avisos, 'clave');
-            DB::table(self::TABLA)->where('vigente', true)->whereNotIn('clave', $claves)->update(['vigente' => false]);
-            $nuevos = [];
-            foreach ($avisos as $a) {
-                if (DB::table(self::TABLA)->insertOrIgnore($a + ['vigente' => true])) {
-                    $nuevos[] = $a;
-                } else {
-                    DB::table(self::TABLA)->where('clave', $a['clave'])->update(['descripcion' => $a['descripcion'], 'desde' => $a['desde'], 'hasta' => $a['hasta'], 'vigente' => true]);
+        $this->retirar(DB::table(self::TABLA)->where('vigente', true)->whereNotIn('clave', array_column($avisos, 'clave'))->pluck('id')->all());
+        DB::table(self::TABLA)->where('hasta', '<', gmdate('Y-m-d H:i:s', time() - 30 * 86400))->delete();
+        $nuevos = 0;
+        foreach ($avisos as $a) {
+            // Si dos tareas coinciden, solo una lo guarda y lo notifica.
+            $esNuevo = DB::table(self::TABLA)->insertOrIgnore($a + ['vigente' => true]) > 0;
+            $id = (int) DB::table(self::TABLA)->where('clave', $a['clave'])->value('id');
+            if ($esNuevo) {
+                $nuevos++;
+                if (self::entra($this->reglas->nivelesAemet(), $a['nivel'])) {
+                    $this->avisos->campanaPlantel('info', self::mensaje($a), self::HASH.'/'.$id, 'avisos-aemet');
                 }
+            } else {
+                // Han cambiado las horas o el texto: se corrige la notificación de quien aún no la ha leído, sin repetirla.
+                DB::table(self::TABLA)->where('id', $id)->update(['descripcion' => $a['descripcion'], 'desde' => $a['desde'], 'hasta' => $a['hasta'], 'vigente' => true]);
+                DB::table('app_notificaciones')->where('hash', self::HASH.'/'.$id)->where('read', false)->update(['message' => self::mensaje($a)]);
             }
-            $viejos = DB::table(self::TABLA)->where('hasta', '<', gmdate('Y-m-d H:i:s', time() - 30 * 86400))->pluck('id')->all();
-            if ($viejos) {
-                DB::table(self::LEIDOS)->whereIn('aviso_id', $viejos)->delete();
-                DB::table(self::TABLA)->whereIn('id', $viejos)->delete();
-            }
-
-            return $nuevos;
-        });
-        $notificar = array_values(array_filter($nuevos, fn (array $a) => self::entra($this->reglas->avisosAemet()['notificar'], $a['nivel'])));
-        if ($notificar) {
-            $texto = implode(' ', array_map(fn (array $a) => 'Aviso AEMET '.$a['nivel'].' por '.mb_strtolower($a['fenomeno']).', '.self::cuando($a['desde'], $a['hasta']).': '.$a['descripcion'], $notificar));
-            $this->avisos->campanaPlantel('info', Str::limit($texto, 450, '…'), self::HASH, 'avisos-aemet');
         }
 
-        return ['vigentes' => count($avisos), 'nuevos' => count($nuevos)];
+        return ['vigentes' => count($avisos), 'nuevos' => $nuevos];
     }
 
     /**
-     * Los que le salen en Inicio, primero los más graves.
+     * Ya no están en vigor: sus notificaciones dejan de salir como pendientes de leer.
      *
-     * @return list<array{id: int, nivel: string, fenomeno: string, descripcion: string, cuando: string}>
+     * @param  list<int>  $ids
      */
-    public function paraInicio(Policia $u): array
+    private function retirar(array $ids): void
     {
-        $cuales = $this->reglas->avisosAemet()['inicio'];
-        if ($cuales === 'no' || ! $this->activo()) {
-            return [];
+        if (! $ids) {
+            return;
         }
-
-        return DB::table(self::TABLA.' as a')->where('a.vigente', true)->where('a.hasta', '>', gmdate('Y-m-d H:i:s'))
-            ->whereNotExists(fn ($q) => $q->selectRaw('1')->from(self::LEIDOS.' as l')->whereColumn('l.aviso_id', 'a.id')->where('l.policia_id', $u->id))
-            ->orderBy('a.desde')->get()
-            ->filter(fn ($a) => self::entra($cuales, $a->nivel))
-            ->sortByDesc(fn ($a) => array_search($a->nivel, self::NIVELES, true))
-            ->map(fn ($a) => ['id' => (int) $a->id, 'nivel' => $a->nivel, 'fenomeno' => $a->fenomeno, 'descripcion' => $a->descripcion, 'cuando' => self::cuando($a->desde, $a->hasta)])
-            ->values()->all();
+        DB::transaction(function () use ($ids): void {
+            DB::table(self::TABLA)->whereIn('id', $ids)->update(['vigente' => false]);
+            DB::table('app_notificaciones')->whereIn('hash', array_map(fn ($id) => self::HASH.'/'.$id, $ids))->where('read', false)->update(['read' => true, 'read_at' => now()]);
+        });
     }
 
-    /** Deja de salirle en Inicio. Con el último, también queda leída su notificación de la campana. */
-    public function marcarLeido(Policia $u, int $id): void
+    /** @param  AvisoAemet  $a */
+    private static function mensaje(array $a): string
     {
-        ComoUsuario::run($u, function () use ($u, $id): void {
-            DB::table(self::LEIDOS)->insertOrIgnore(['aviso_id' => $id, 'policia_id' => $u->id]);
-            if ($this->paraInicio($u) === []) {
-                DB::table('app_notificaciones')->where('user_id', $u->id)->where('hash', self::HASH)->where('read', false)->update(['read' => true, 'read_at' => now()]);
-            }
-        });
+        return Str::limit('Aviso AEMET '.$a['nivel'].' por '.mb_strtolower($a['fenomeno']).', '.self::cuando($a['desde'], $a['hasta']).'. '.$a['descripcion'], 450, '…');
     }
 
     /** «todos», «graves» (naranja y rojo) o «no». */

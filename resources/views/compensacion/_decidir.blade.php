@@ -7,7 +7,7 @@
 @endphp
 @if ($sinTurno)<p class="mb-2" style="color:#b91c1c"><strong>Ojo:</strong> el agente ya no tiene asignado el turno de esta hoja. Compruébalo antes de darle días.</p>@endif
 <p class="mb-2">En la hoja ha marcado: <strong>{{ $pide ?? 'ni cobro ni días libres' }}</strong>@if ($opcion) · {{ $opcion[0] }}: <strong>{{ $opcion[2] }}</strong>@endif.
-    @if ($propuesta === null)<br>La hoja no dice cuántos días le tocan: decídelo tú, en días, en horas o las dos cosas.@endif</p>
+    @if ($propuesta === null)<br>La hoja no dice cuántos días le tocan: decídelo tú, en días, en horas o las dos cosas.@else<br><strong>Los días que salen escritos son solo una sugerencia</strong> según lo que marca la hoja: puedes cambiarlos. No se suma nada hasta que lo guardes.@endif</p>
 <form method="POST" action="{{ route('compensacion.dias.hoja', $h->id) }}" class="d-flex gap-2" style="flex-wrap:wrap;align-items:flex-end">@csrf
     <div><label class="form-label" for="dias-hoja-{{ $h->id }}">Días</label>
         <input class="form-control" style="max-width:8rem" type="number" id="dias-hoja-{{ $h->id }}" name="dias" min="0" max="{{ \App\Services\DiasCompensacionService::MAX_DIAS }}" step="1" value="{{ $propuesta }}"></div>

@@ -257,13 +257,11 @@ class ConfiguracionController extends Controller
         ksort($dias);
         $nuevos['diasEspeciales'] = array_values($dias);
         $nuevos['excepcionesJornada'] = self::excepcionesJornada((array) ($in['exc'] ?? []));
-        foreach (['inicio', 'notificar'] as $k) {
-            if (isset($in['aemet'][$k])) {
-                if (! is_string($in['aemet'][$k]) || ! isset(Reglas::AVISOS_AEMET[$in['aemet'][$k]])) {
-                    throw new ErrorNegocio('Avisos de AEMET: elige una opción de la lista.');
-                }
-                $nuevos["aemet.{$k}"] = $in['aemet'][$k];
+        if (isset($in['aemet_niveles'])) {
+            if (! is_string($in['aemet_niveles']) || ! isset(Reglas::NIVELES_AEMET[$in['aemet_niveles']])) {
+                throw new ErrorNegocio('Avisos de AEMET: elige una opción de la lista.');
             }
+            $nuevos['aemet.niveles'] = $in['aemet_niveles'];
         }
         if (array_key_exists('farmacias_municipio', $in)) {
             if (! is_string($in['farmacias_municipio']) || ! FarmaciasGuardiaService::municipioValido($in['farmacias_municipio'])) {

@@ -9,7 +9,7 @@ use Illuminate\Console\Command;
 use Throwable;
 
 #[Signature('avisos:aemet')]
-#[Description('Mira si AEMET tiene avisos que afecten a sa Pobla: los pone en Inicio y notifica los nuevos. La lanza el job «avisos-aemet» de app.yaml.')]
+#[Description('Mira si AEMET tiene avisos que afecten a sa Pobla: notifica los nuevos y retira los que ya no están en vigor. La lanza el job «avisos-aemet» de app.yaml.')]
 class AvisosAemet extends Command
 {
     public function handle(AvisosAemetService $servicio): int

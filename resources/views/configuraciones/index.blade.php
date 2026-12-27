@@ -426,17 +426,14 @@
                     <div class="card cfg-card" data-cfg-card>
                         <div class="card-body">
                             <h3 class="cfg-card-titulo">Avisos de AEMET</h3>
-                            <p class="form-help">Cada hora se mira si AEMET tiene avisos de mal tiempo para la zona de sa Pobla (Norte y nordeste de Mallorca). Los que son solo de la costa no salen. Solo funciona con el botón «Otros» encendido en General → Menú del inicio{{ $visible('otros') ? '' : ' (ahora está apagado: ni salen ni se notifican)' }}.</p>
-                            @php $aemet = $reglas->avisosAemet(); @endphp
-                            @foreach (['inicio' => ['Avisos que salen en Inicio', 'Por defecto: todos. Salen hasta que caducan o cada uno los marca como leídos.'], 'notificar' => ['Avisos que se notifican (campana y móvil)', 'Por defecto: solo naranja y rojo. Cada agente los puede quitar en «Mis notificaciones».']] as $k => [$label, $ayudaAemet])
-                                <div class="form-group">
-                                    <label class="form-label" for="cfg-aemet-{{ $k }}">{{ $label }}</label>
-                                    <select class="form-control" id="cfg-aemet-{{ $k }}" name="aemet[{{ $k }}]">
-                                        @foreach (\App\Support\Reglas::AVISOS_AEMET as $v => $texto)<option value="{{ $v }}" @selected($v === $aemet[$k])>{{ $texto }}</option>@endforeach
-                                    </select>
-                                    <p class="form-help">{{ $ayudaAemet }}</p>
-                                </div>
-                            @endforeach
+                            <p class="form-help">Cada hora se mira si AEMET tiene avisos de mal tiempo para la zona de sa Pobla (Norte y nordeste de Mallorca). Los que son solo de la costa no salen. Solo funciona con el botón «Otros» encendido en General → Menú del inicio{{ $visible('otros') ? '' : ' (ahora está apagado: no se notifican)' }}.</p>
+                            <div class="form-group">
+                                <label class="form-label" for="cfg-aemet-niveles">Avisos que se notifican</label>
+                                <select class="form-control" id="cfg-aemet-niveles" name="aemet_niveles">
+                                    @foreach (\App\Support\Reglas::NIVELES_AEMET as $v => $texto)<option value="{{ $v }}" @selected($v === $reglas->nivelesAemet())>{{ $texto }}</option>@endforeach
+                                </select>
+                                <p class="form-help">Por defecto: todos. Llegan como cualquier notificación, en la app y en el móvil. Cada agente los puede quitar en «Mis notificaciones».</p>
+                            </div>
                         </div>
                     </div>
 
