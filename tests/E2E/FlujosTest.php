@@ -636,23 +636,18 @@ class FlujosTest extends E2ETestCase
 
     public function test_16b_configuraciones_web_y_mas_acciones(): void
     {
-        config(['services.configuraciones_pin' => '4321']);
-        $this->como(1)->get('/configuraciones')->assertOk()->assertSee('PIN');
-        $r = $this->como(1)->post('/configuraciones/pin', ['config_pin' => '0000']);
-        $this->assertNotEmpty(self::errores(), 'Un PIN incorrecto debía rechazarse');
-        $this->como(1)->withSession(['config_pin_hasta' => time() + 600]);
         $antes = json_decode(DB::table('cuadrante_app_state')->where('id', 1)->value('payload'), true)['meta']['rules'];
-        $html = $this->como(1)->withSession(['config_pin_hasta' => time() + 600])->get('/configuraciones')->assertOk()->getContent();
+        $html = $this->como(1)->get('/configuraciones')->assertOk()->getContent();
         $datos = $this->formulario($html, '/configuraciones');
-        $this->como(1)->withSession(['config_pin_hasta' => time() + 600])->post('/configuraciones', $datos);
+        $this->como(1)->post('/configuraciones', $datos);
         $this->assertSame([], self::errores(), 'Guardar Configuraciones sin cambios dio error');
         $despues = json_decode(DB::table('cuadrante_app_state')->where('id', 1)->value('payload'), true)['meta']['rules'];
         $cambiados = array_diff(array_keys(array_diff_assoc(array_map('json_encode', $antes['dashboard']['modulos']), array_map('json_encode', $despues['dashboard']['modulos'] ?? []))), ['configuraciones']);
         $this->assertSame([], $cambiados, 'Guardar sin cambios alteró los módulos: '.json_encode($cambiados));
 
-        $html = $this->como(1)->withSession(['config_pin_hasta' => time() + 600])->get('/configuracion-web')->assertOk()->getContent();
+        $html = $this->como(1)->get('/configuracion-web')->assertOk()->getContent();
         $datos = $this->formulario($html, '/configuracion-web');
-        $this->como(1)->withSession(['config_pin_hasta' => time() + 600])->post('/configuracion-web', $datos);
+        $this->como(1)->post('/configuracion-web', $datos);
         $this->assertSame([], self::errores(), 'Guardar la configuración web sin cambios dio error');
         $this->get('/web')->assertOk()->assertSee(route('web.privacidad'));
         auth()->logout();

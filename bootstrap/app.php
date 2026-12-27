@@ -3,7 +3,6 @@
 use App\Http\Middleware\AgenteActivo;
 use App\Http\Middleware\Inactividad;
 use App\Http\Middleware\ModuloActivo;
-use App\Http\Middleware\PinConfiguracion;
 use App\Http\Middleware\Rol;
 use App\Support\ErrorNegocio;
 use App\Support\RegistroErrores;
@@ -26,7 +25,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectUsersTo('/inicio');
         // Wasmer sirve la app detrás de un proxy HTTPS.
         $middleware->trustProxies(at: '*');
-        $middleware->alias(['rol' => Rol::class, 'pin.config' => PinConfiguracion::class, 'modulo' => ModuloActivo::class]);
+        $middleware->alias(['rol' => Rol::class, 'modulo' => ModuloActivo::class]);
         $middleware->appendToGroup('web', AgenteActivo::class);
         $middleware->appendToGroup('web', Inactividad::class);
     })

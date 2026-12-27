@@ -13,8 +13,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Configuraciones (reglas.js): meta.rules en cuadrante_app_state. Solo admin (ruta con rol:admin y,
- * además, la base de datos solo deja cambiar meta.rules a un administrador).
+ * Configuraciones (reglas.js): meta.rules en cuadrante_app_state. La abren el administrador y los
+ * responsables del cuadrante; restablecer el cuadrante, solo el administrador.
  */
 class ConfiguracionController extends Controller
 {

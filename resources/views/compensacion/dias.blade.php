@@ -10,7 +10,7 @@
 
     <div class="alert alert-info" id="horas-por-dia">
         <p class="mb-0">Ahora mismo <strong>{{ $horasPorDia }} {{ $horasPorDia === 1 ? 'hora' : 'horas' }}</strong> de compensación son <strong>un día libre</strong>. Puedes guardar horas sueltas: cuando un agente junta {{ $horasPorDia }}, se le convierten en un día.
-            {{ auth()->user()->isAdmin() ? 'Se puede cambiar' : 'El administrador lo puede cambiar' }} en @if (auth()->user()->isAdmin())<a href="{{ route('configuraciones') }}#cfg-ausencias">Configuraciones → Permisos y ausencias → Días de compensación</a>@else<strong>Configuraciones → Permisos y ausencias → Días de compensación</strong>@endif.</p>
+            Se puede cambiar en <a href="{{ route('configuraciones') }}#cfg-ausencias">Configuraciones → Permisos y ausencias → Días de compensación</a>.</p>
     </div>
 
     <div class="card card-gestion mb-4" id="hojas-por-decidir"><div class="card-body">

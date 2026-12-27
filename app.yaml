@@ -80,7 +80,7 @@ volumes:
   - name: data
     mount: /data
 
-# Variables no secretas. Los secretos (APP_KEY, CONFIGURACIONES_PIN…) van en el
+# Variables no secretas. Los secretos (APP_KEY…) van en el
 # panel de Wasmer.
 env:
   DB_CONNECTION: mysql

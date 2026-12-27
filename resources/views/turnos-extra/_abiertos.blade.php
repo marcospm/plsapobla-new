@@ -96,7 +96,7 @@
     @endif
 
     @if (auth()->user()->gestionaCuadrante())
-        {{-- El mismo ajuste que en Configuraciones → Turnos extra, donde solo entra el administrador. --}}
+        {{-- El mismo ajuste que en Configuraciones → Turnos extra. --}}
         <form method="POST" action="{{ route('turnos-extra.diasAviso') }}" class="tg-caja" id="te-dias-aviso">
             @csrf
             <label class="form-label" for="te-dias-aviso-campo">Avisar de los turnos sin asignar desde estos días antes</label>

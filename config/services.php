@@ -42,7 +42,4 @@ return [
         'refresh_token' => env('GOOGLE_DRIVE_REFRESH_TOKEN'),
     ],
 
-    // PIN extra para entrar en Configuraciones y Configuración web (vacío = sin PIN).
-    'configuraciones_pin' => env('CONFIGURACIONES_PIN', ''),
-
 ];

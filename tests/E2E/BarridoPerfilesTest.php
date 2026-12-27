@@ -212,9 +212,18 @@ class BarridoPerfilesTest extends E2ETestCase
         // El responsable del cuadrante ajusta días y consulta la lista de policías, pero no entra en la zona del administrador.
         $this->puedeVer(14, '/policias')->assertDontSee('Nuevo policía');
         $this->puedeVer(14, '/cuadrantes/ajuste?policia=7&fecha='.$this->dia(10))->assertSee('Sus días alrededor');
-        foreach (['/cuadrantes', '/policias/3', '/policias/nuevo', '/policias/grupos', '/configuraciones', '/auditoria'] as $url) {
+        foreach (['/cuadrantes', '/policias/3', '/policias/nuevo', '/policias/grupos', '/configuracion-web', '/auditoria'] as $url) {
             $this->noPuedeVer(14, $url);
         }
+        // Configuraciones sí: las abre y las guarda como el administrador, menos restablecer el cuadrante y la web pública.
+        $this->puedeVer(14, '/inicio')->assertSee('href="'.route('configuraciones').'"', false);
+        $html = $this->puedeVer(14, '/configuraciones')->assertDontSee('Restablecer el cuadrante')->assertDontSee('Configuración web')->getContent();
+        $this->ok(14, '/configuraciones', $this->formulario($html, '/configuraciones'));
+        $this->puedeVer(14, '/configuraciones');
+        $cambios = DB::table('app_cuadrante_dias')->count();
+        $this->rechazado(14, '/configuraciones/restablecer', ['suma' => '1']);
+        $this->assertSame($cambios, DB::table('app_cuadrante_dias')->count());
+        $this->puedeVer(1, '/configuraciones')->assertSee('Restablecer el cuadrante')->assertSee('Configuración web');
     }
 
     public function test_03_cada_perfil_ve_su_inicio_y_su_cuadrante(): void

@@ -24,7 +24,7 @@
         <h1>Historial de {{ $tipo }}</h1>
         <p class="text-muted">Visible para responsable de {{ $tipo }}, responsables del cuadrante y administradores.</p>
     @endif
-    @unless ($hayResponsables)<p class="alert alert-warning">Todavía no hay responsable de {{ $tipo }}. El administrador lo indica en Configuraciones.</p>@endunless
+    @unless ($hayResponsables)<p class="alert alert-warning">Todavía no hay responsable de {{ $tipo }}. El administrador o un responsable del cuadrante lo indica en Configuraciones.</p>@endunless
 
     <form method="GET" class="card mb-3"><div class="card-body"><div class="balance-toolbar">
         <input type="hidden" name="vista" value="{{ $vista }}">

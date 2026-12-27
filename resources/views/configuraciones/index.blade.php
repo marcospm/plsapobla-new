@@ -22,8 +22,12 @@
         'responsables' => ['Responsables', 'Quién gestiona y quién recibe'],
         'material' => ['Vestuario y armamento', 'Artículos y responsables'],
         'avisos' => ['Avisos', 'Avisos del turno y para aprobar'],
-        'pruebas' => ['Pruebas', 'Restablecer el cuadrante'],
     ];
+    // Restablecer el cuadrante borra datos de todos: solo el administrador.
+    $esAdmin = auth()->user()->isAdmin();
+    if ($esAdmin) {
+        $pestanas['pruebas'] = ['Pruebas', 'Restablecer el cuadrante'];
+    }
 @endphp
 
 @section('content')
@@ -31,7 +35,7 @@
     <div class="cfg-header">
         <div>
             <h1>Configuraciones</h1>
-            <p class="text-muted">Todas las reglas de la app en un sitio. Cada cifra muestra su valor por defecto debajo. Los cambios no se aplican hasta pulsar <strong>Guardar</strong>. El contenido de la web pública está en <a href="{{ route('web.edit') }}">Configuración web</a>.</p>
+            <p class="text-muted">Todas las reglas de la app en un sitio. Cada cifra muestra su valor por defecto debajo. Los cambios no se aplican hasta pulsar <strong>Guardar</strong>.@if ($esAdmin) El contenido de la web pública está en <a href="{{ route('web.edit') }}">Configuración web</a>.@endif</p>
         </div>
         <a href="{{ route('dashboard') }}" class="btn btn-volver" data-volver>← Volver</a>
     </div>
@@ -317,7 +321,7 @@
                     <div class="card cfg-card" data-cfg-card>
                         <div class="card-body">
                             <h3 class="cfg-card-titulo">Responsables del cuadrante</h3>
-                            <p class="form-help" id="ayuda-responsables-cuadrante">Gestionan el día a día casi como el administrador: cambian a mano un día del cuadrante (queda en auditoría), piden AP, compensación, vacaciones y bajas en nombre de cualquier agente (quedan aprobadas), aprueban, editan, cancelan y deshacen las solicitudes de todos (también las suyas), hacen cambios de turno manuales, planifican las vacaciones, publican turnos extra y ven el historial de cambios. No pueden generar ni borrar cuadrantes, ni tocar Configuraciones ni la plantilla.</p>
+                            <p class="form-help" id="ayuda-responsables-cuadrante">Gestionan el día a día casi como el administrador: cambian a mano un día del cuadrante (queda en auditoría), piden AP, compensación, vacaciones y bajas en nombre de cualquier agente (quedan aprobadas), aprueban, editan, cancelan y deshacen las solicitudes de todos (también las suyas), hacen cambios de turno manuales, planifican las vacaciones, publican turnos extra, ven el historial de cambios y cambian estas Configuraciones. No pueden generar, borrar ni restablecer cuadrantes, ni tocar la plantilla.</p>
                             @include('configuraciones._personas', ['ruta' => 'cuadrante.ajustadoresIds', 'label' => 'Responsables del cuadrante (además del administrador)', 'lista' => $agentes, 'extra' => null])
                         </div>
                     </div>
@@ -427,7 +431,8 @@
                     </div>
                 </section>
 
-                {{-- ============ PRUEBAS ============ --}}
+                {{-- ============ PRUEBAS (solo administrador) ============ --}}
+                @if ($esAdmin)
                 <section class="cfg-panel" id="cfg-pruebas" data-cfg-panel="pruebas" role="tabpanel">
                     <h2 class="cfg-panel-titulo">Pruebas</h2>
 
@@ -469,6 +474,7 @@
                         </div>
                     </div>
                 </section>
+                @endif
             </div>
         </div>
 
@@ -480,7 +486,7 @@
             </div>
         </div>
     </form>
-    <form method="POST" action="{{ route('configuraciones.restablecer') }}" id="form-restablecer">@csrf</form>
+    @if ($esAdmin)<form method="POST" action="{{ route('configuraciones.restablecer') }}" id="form-restablecer">@csrf</form>@endif
 </div>
 @endsection
 
@@ -551,21 +557,24 @@
 
     // Restablecer para pruebas: el botón enseña la suma; escribirla no cuenta como «cambios sin guardar».
     var rConf = document.getElementById('restablecer-confirmar'), rBtn = document.getElementById('btn-restablecer');
-    rBtn.addEventListener('click', function () {
-        rConf.hidden = false; rBtn.setAttribute('aria-expanded', 'true');
-        document.getElementById('restablecer-suma').focus();
-    });
-    document.getElementById('btn-restablecer-cancelar').addEventListener('click', function () {
-        rConf.hidden = true; rBtn.setAttribute('aria-expanded', 'false'); document.getElementById('restablecer-suma').value = '';
-    });
-    var rConservar = document.getElementById('restablecer-conservar');
-    ['input', 'change'].forEach(function (ev) {
-        rConf.addEventListener(ev, function (e) { e.stopPropagation(); });
-        rConservar.addEventListener(ev, function (e) { e.stopPropagation(); });
-    });
-    document.getElementById('restablecer-suma').addEventListener('keydown', function (e) {
-        if (e.key === 'Enter') { e.preventDefault(); document.getElementById('form-restablecer').requestSubmit(); }
-    });
+    // Solo la tiene el administrador.
+    if (rBtn) {
+        rBtn.addEventListener('click', function () {
+            rConf.hidden = false; rBtn.setAttribute('aria-expanded', 'true');
+            document.getElementById('restablecer-suma').focus();
+        });
+        document.getElementById('btn-restablecer-cancelar').addEventListener('click', function () {
+            rConf.hidden = true; rBtn.setAttribute('aria-expanded', 'false'); document.getElementById('restablecer-suma').value = '';
+        });
+        var rConservar = document.getElementById('restablecer-conservar');
+        ['input', 'change'].forEach(function (ev) {
+            rConf.addEventListener(ev, function (e) { e.stopPropagation(); });
+            rConservar.addEventListener(ev, function (e) { e.stopPropagation(); });
+        });
+        document.getElementById('restablecer-suma').addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') { e.preventDefault(); document.getElementById('form-restablecer').requestSubmit(); }
+        });
+    }
 
     // Total de vacaciones
     var b = document.getElementById('vac-bloques'), d = document.getElementById('vac-dias'), t = document.getElementById('vac-total');

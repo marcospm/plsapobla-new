@@ -38,7 +38,7 @@
             <h2 style="font-size:1.1rem;margin:1rem 0 .5rem">Articles</h2>
             <p class="form-help">Marca lo que necesitas e indica cantidad{{ $opcional ? '. La '.mb_strtolower($tallaLabel).' es opcional.' : ' y '.mb_strtolower($tallaLabel).'.' }}</p>
             @if (empty($catalogo))
-                <p class="form-help">No hay artículos configurados. El administrador debe crearlos en Configuraciones → {{ ucfirst($tipo) }}.</p>
+                <p class="form-help">No hay artículos configurados. El administrador o un responsable del cuadrante debe crearlos en Configuraciones → {{ ucfirst($tipo) }}.</p>
             @else
                 <div class="table-responsive">
                     <table class="table vestuario-articulos-table table-stack-mobile">

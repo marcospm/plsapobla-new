@@ -89,7 +89,7 @@ class SugerenciaService
         $mensaje = self::mensaje($mensaje);
         $dest = $this->destinatarios()->reject(fn ($p) => (int) $p->id === (int) $u->id)->values();
         if ($dest->isEmpty()) {
-            throw new ErrorNegocio('No hay destinatarios configurados. El administrador debe indicar en Configuraciones quién recibe las sugerencias.');
+            throw new ErrorNegocio('No hay destinatarios configurados. El administrador o un responsable del cuadrante debe indicar en Configuraciones quién recibe las sugerencias.');
         }
         $id = ComoUsuario::run($u, function () use ($u, $mensaje, $anonima, $dest) {
             $id = $this->ausencias->siguienteId(self::TABLA, 'sugerencias');

@@ -124,10 +124,10 @@ class DashboardController extends Controller
             $seccion('Ayuda', [$boton('guias')]),
         ]);
 
-        // El supervisor y los responsables del cuadrante (lista de Configuraciones) ven el historial de cambios; estos últimos, también la lista de policías.
+        // El supervisor y los responsables del cuadrante (lista de Configuraciones) ven el historial de cambios; estos últimos, también la lista de policías y Configuraciones.
         $gestionaCuadrante = ! $admin && $user->gestionaCuadrante();
         $supervisorSecciones = (($supervisor || $gestionaCuadrante) && ! $admin)
-            ? $conBotones([$seccion('Equipo', [$gestionaCuadrante ? $boton('policias', 'btn-oficial') : null, $boton('historialCambios', 'btn-oficial')])])
+            ? $conBotones([$seccion('Equipo', [$gestionaCuadrante ? $boton('policias', 'btn-oficial') : null, $boton('historialCambios', 'btn-oficial'), $gestionaCuadrante ? $boton('configuraciones', 'btn-oficial') : null])])
             : [];
 
         $adminSecciones = $admin ? $conBotones([
