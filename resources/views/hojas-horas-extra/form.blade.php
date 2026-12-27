@@ -41,7 +41,7 @@
             <fieldset class="form-group"><legend class="form-label">Tipo de compensación</legend>
                 @foreach ($H::TIPOS_COMP as $k => [$label])<label class="d-flex gap-2" style="align-items:center"><input type="radio" name="d[tipusCompensacio]" value="{{ $k }}" @checked($v('tipusCompensacio') === $k)> {{ $label }}</label>@endforeach
             </fieldset>
-            @foreach (collect($H::OPCIONES)->groupBy(fn ($o) => $o[0], true) as $grupo => $ops)
+            @foreach (collect($H::opciones((string) ($d['opcio'] ?? '')))->groupBy(fn ($o) => $o[0], true) as $grupo => $ops)
                 <fieldset class="form-group"><legend class="form-label">{{ $grupo }}</legend>
                     @foreach ($ops as $k => $o)<label class="d-flex gap-2" style="align-items:center"><input type="radio" name="d[opcio]" value="{{ $k }}" @checked($v('opcio') === $k)> {{ $o[2] }}</label>@endforeach
                 </fieldset>

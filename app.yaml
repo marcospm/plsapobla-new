@@ -75,12 +75,13 @@ jobs:
         command: bash
         cli_args: ["-lc", "cd /app && php artisan avisos:turno --no-interaction"]
 
-  # Cada hora: mira en la web de AEMET si hay avisos de mal tiempo que afecten a sa Pobla, para notificar los nuevos y
-  # retirar los caducados. Si AEMET no responde no cambia nada y se vuelve a mirar a la hora siguiente. Repetirlo no duplica.
+  # Cada 12 horas (a las 6:10 y las 18:10 en invierno, una hora más en verano): mira en la web de AEMET si hay
+  # avisos de mal tiempo que afecten a sa Pobla, para notificar los nuevos y retirar los caducados.
+  # Si AEMET no responde no cambia nada: se reintenta y, si no, se mira a las 12 horas. Repetirlo no duplica.
   - name: avisos-aemet
-    trigger: "10 * * * *"
+    trigger: "10 5,17 * * *"
     timeout: 5m
-    retries: 1
+    retries: 3
     max_schedule_drift: 30m
     action:
       execute:

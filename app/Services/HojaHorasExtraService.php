@@ -49,17 +49,39 @@ class HojaHorasExtraService
 
     /** valor => [grupo, grupo PDF, etiqueta, etiqueta PDF] */
     public const OPCIONES = [
-        'fest_4_25_1' => ['Festivos, sábados y domingos', 'FESTIUS, DISSABTES I DIUMENGES', 'Hasta 4 horas: 25% y un día de compensación', 'FINS A 4 HORES: 25% I UN DIA DE COMPENSACIÓ'],
-        'fest_8_50_1' => ['Festivos, sábados y domingos', 'FESTIUS, DISSABTES I DIUMENGES', 'Hasta 8 horas: 50% y un día de compensación', 'FINS A 8 HORES: 50% I UN DIA DE COMPENSACIÓ'],
+        'fest_6_25_1' => ['Festivos, sábados y domingos', 'FESTIUS, DISSABTES I DIUMENGES', 'Hasta 6 horas: 25% y un día de compensación', 'FINS A 6 HORES: 25% I UN DIA DE COMPENSACIÓ'],
+        'fest_12_50_1' => ['Festivos, sábados y domingos', 'FESTIUS, DISSABTES I DIUMENGES', 'Hasta 12 horas: 50% y un día de compensación', 'FINS A 12 HORES: 50% I UN DIA DE COMPENSACIÓ'],
         'fest_25_2' => ['Festivos, sábados y domingos', 'FESTIUS, DISSABTES I DIUMENGES', '25% y dos días de compensación', '25% I DOS DIES DE COMPENSACIÓ'],
-        'lab_4_25_1' => ['Laborables', 'LABORALS', 'Hasta 4 horas: 25% y un día de compensación', 'FINS A 4 HORES: 25% I UN DIA DE COMPENSACIÓ'],
-        'lab_8_50_1' => ['Laborables', 'LABORALS', 'Hasta 8 horas: 50% y un día de compensación', 'FINS A 8 HORES: 50% I UN DIA DE COMPENSACIÓ'],
+        'lab_6_25_1' => ['Laborables', 'LABORALS', 'Hasta 6 horas: 25% y un día de compensación', 'FINS A 6 HORES: 25% I UN DIA DE COMPENSACIÓ'],
+        'lab_12_50_1' => ['Laborables', 'LABORALS', 'Hasta 12 horas: 50% y un día de compensación', 'FINS A 12 HORES: 50% I UN DIA DE COMPENSACIÓ'],
         'lab_2' => ['Laborables', 'LABORALS', 'Dos días de compensación', 'DOS DIES DE COMPENSACIÓ'],
         'pro_3' => ['Prolongación de jornada', 'PROLONGACIÓ DE JORNADA', 'Hasta 3 horas', 'FINS A 3 HORES'],
         'pro_mas3' => ['Prolongación de jornada', 'PROLONGACIÓ DE JORNADA', 'Más de 3 horas', 'MÉS DE 3 HORES'],
     ];
 
+    /** Opciones de cuando las jornadas eran de 8 horas (hasta 4 y hasta 8) => la que las sustituye. */
+    public const OPCIONES_DE_ANTES = ['fest_4_25_1' => 'fest_6_25_1', 'fest_8_50_1' => 'fest_12_50_1', 'lab_4_25_1' => 'lab_6_25_1', 'lab_8_50_1' => 'lab_12_50_1'];
+
     public function __construct(private TurnoExtraService $te, private Reglas $reglas, private Ausencias $ausencias, private AppState $state, private Avisos $avisos) {}
+
+    /**
+     * Las opciones de la hoja. Si se rellenó con las de antes, salen con el texto que tenía al firmarla.
+     *
+     * @return array<string, array{string, string, string, string}>
+     */
+    public static function opciones(string $marcada = ''): array
+    {
+        if (! isset(self::OPCIONES_DE_ANTES[$marcada])) {
+            return self::OPCIONES;
+        }
+        $out = [];
+        foreach (self::OPCIONES as $k => $o) {
+            $antes = array_search($k, self::OPCIONES_DE_ANTES, true);
+            $out[$antes ?: $k] = $antes ? str_replace(['Hasta 6 ', 'Hasta 12 ', 'FINS A 6 ', 'FINS A 12 '], ['Hasta 4 ', 'Hasta 8 ', 'FINS A 4 ', 'FINS A 8 '], $o) : $o;
+        }
+
+        return $out;
+    }
 
     public function puedeGestionar(Policia $u): bool
     {
@@ -341,7 +363,7 @@ class HojaHorasExtraService
             'dias' => $dias, 'motivoTareas' => $c('motivoTareas', 2000), 'totalHores' => $c('totalHores', 20),
             'tipusHores' => isset(self::TIPOS_HORAS[$r['tipusHores'] ?? '']) ? $r['tipusHores'] : '',
             'tipusCompensacio' => isset(self::TIPOS_COMP[$r['tipusCompensacio'] ?? '']) ? $r['tipusCompensacio'] : '',
-            'opcio' => isset(self::OPCIONES[$r['opcio'] ?? '']) ? $r['opcio'] : '',
+            'opcio' => isset(self::opciones((string) ($r['opcio'] ?? ''))[$r['opcio'] ?? '']) ? $r['opcio'] : '',
             'signatura' => $c('signatura', 160), 'dataSignatura' => preg_match('/^\d{4}-\d{2}-\d{2}$/', $firma) ? $firma : '',
         ];
     }

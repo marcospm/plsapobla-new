@@ -20,7 +20,7 @@
             <div @if (! $loop->last) style="border-bottom:1px solid var(--border-color, #e2e8f0);padding-bottom:1rem;margin-bottom:1rem" @endif>
                 <p class="mb-2"><strong>Nº {{ $nums[$h->policia_id]?->etiqueta() ?? $h->policia_id }}</strong> · {{ $F::conDia($h->fecha) }} · {{ $h->municipio }} · {{ \App\Services\HojaHorasExtraService::textoTurno($h) }}{{ ($d['totalHores'] ?? '') !== '' ? " · {$d['totalHores']} h" : '' }}
                     · <a href="{{ route('hojas.show', $h->id) }}">Ver la hoja</a></p>
-                @include('compensacion._decidir', ['sinTurno' => $hoja->sinTurno])
+                @include('compensacion._decidir', ['sinTurno' => $hoja->sinTurno, 'porExtras' => $porExtras[(int) $h->policia_id]])
             </div>
         @empty
             <p class="text-muted mb-0">No hay ninguna. Aquí salen las hojas de horas extra ya procesadas en las que el agente no ha pedido solo cobrar.</p>
@@ -40,8 +40,9 @@
                 <div class="form-group" style="max-width:7rem"><label class="form-label" for="dc-dias">Días</label><input class="form-control" type="number" id="dc-dias" name="dias" min="0" max="{{ $D::MAX_DIAS }}" step="1" value="{{ old('dias') }}"></div>
                 <div class="form-group" style="max-width:7rem"><label class="form-label" for="dc-horas">Horas</label><input class="form-control" type="number" id="dc-horas" name="horas" min="0" max="{{ $D::MAX_HORAS }}" step="0.5" value="{{ old('horas') }}"></div>
                 <div class="form-group"><label class="form-label" for="dc-origen">Por</label>
-                    <select class="form-control" id="dc-origen" name="origen">@foreach ($D::ORIGENES as $k => $label)<option value="{{ $k }}" @selected(old('origen') === $k)>{{ $label }}</option>@endforeach</select></div>
+                    <select class="form-control" id="dc-origen" name="origen">@foreach ($tipos as $k => $label)<option value="{{ $k }}" @selected(old('origen', 'formacion') === $k)>{{ $label }}</option>@endforeach</select></div>
             </div>
+            <p class="form-help">Los de la lista «Por» se cambian en <a href="{{ route('compensacion.tipos') }}">Tipos de compensación</a>. Cuánto suma cada uno está en el <a href="{{ route('reportes.compensacion') }}">reporte de compensación por tipo</a>.</p>
             <div class="form-group"><label class="form-label" for="dc-motivo">Motivo (lo verá el agente)</label><input class="form-control" type="text" id="dc-motivo" name="motivo" maxlength="500" value="{{ old('motivo') }}" placeholder="Ej.: curso de primeros auxilios del 12 de marzo" required></div>
             <button class="btn btn-gestion" type="submit">Guardar</button>
         </form>
@@ -55,9 +56,9 @@
             @foreach ($agentes as $a)
                 @php $total = max(0, (int) $a->dias_compensacion); $u = (int) ($usados[$a->id] ?? 0); $min = max(0, (int) $a->minutos_compensacion); @endphp
                 <tr>
-                    <td data-label="Agente">{{ $a->etiqueta() }}</td><td data-label="Concedidos">{{ $D::texto($total, $min) }}</td><td data-label="Pedidos o disfrutados">{{ $u }}</td>
+                    <td data-label="Agente"><a href="{{ route('compensacion.dias', ['policia' => $a->id]) }}">{{ $a->etiqueta() }}</a></td><td data-label="Concedidos">{{ $D::texto($total, $min) }}</td><td data-label="Pedidos o disfrutados">{{ $u }}</td>
                     <td data-label="Le quedan"><strong>{{ $D::texto(max(0, $total - $u), $min) }}</strong></td>
-                    <td data-label=""><a class="btn btn-sm btn-secondary" href="{{ route('compensacion.dias', ['policia' => $a->id]) }}">Historial</a></td>
+                    <td data-label=""><a class="btn btn-sm btn-secondary" href="{{ route('compensacion.dias', ['policia' => $a->id]) }}">Ver su compensación</a></td>
                 </tr>
             @endforeach
             </tbody>

@@ -62,7 +62,7 @@ class GuiasAlDiaTest extends E2ETestCase
         'compensacion' => [
             '/inicio' => ['Permisos y cambios', 'Días de compensación'],
             '/compensacion' => ['Saldo', 'No caducan', 'Pedir compensación', 'Ver de qué son mis días'],
-            '/compensacion/dias' => ['Días concedidos', 'Días pedidos o disfrutados'],
+            '/compensacion/dias' => ['Acumulado por concepto', 'Días concedidos', 'Días pedidos o disfrutados'],
             '/compensacion/nueva' => ['Tus próximos días con turno', 'Turno', 'Motivo (opcional)', 'Enviar'],
         ],
         'turnos-extra' => [
@@ -172,9 +172,12 @@ class GuiasAlDiaTest extends E2ETestCase
             '/turnos-extra?agente=6' => ['generados por sus ausencias', 'ausencias suyas por publicar', 'Todos los turnos convocados'],
         ],
         'compensacion' => [
-            '/compensacion' => ['Gestionar días'],
+            '/compensacion' => ['Gestionar días', 'Compensación de cada agente', 'Ver el desglose de su compensación'],
             '/configuraciones' => ['Permisos y ausencias', 'Días de compensación', 'Horas que son un día libre'],
-            '/compensacion/dias' => ['Pendientes de horas extra', 'Añadir o quitar días u horas', 'un día libre', 'Días de cada agente', 'Historial'],
+            '/compensacion/dias' => ['Pendientes de horas extra', 'Añadir o quitar días u horas', 'un día libre', 'Días de cada agente', 'Ver su compensación', 'Por', 'Tipos de compensación'],
+            '/compensacion/tipos' => ['Tipos de compensación', 'Añadir tipo', 'Guardar nombre'],
+            '/reportes' => ['Compensación por tipo'],
+            '/reportes/compensacion' => ['Agente', 'Desde', 'Hasta', 'Descargar CSV'],
         ],
         'turnos-especificos' => [
             '/turnos-especificos' => ['Asignar'],

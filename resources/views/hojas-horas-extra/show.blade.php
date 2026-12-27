@@ -67,7 +67,7 @@
         <table style="margin-top:-1px"><tr>
             <td style="width:42%"><div style="font-weight:700;margin-bottom:4px">TIPUS DE COMPENSACIÓ</div>@foreach ($H::TIPOS_COMP as $k => [, $pdf]){{ $pdf }} {!! $c(($d['tipusCompensacio'] ?? '') === $k) !!}&nbsp;&nbsp;&nbsp;@endforeach</td>
             <td><div style="font-weight:700;margin-bottom:4px">MARCAR LA OPCIÓ:</div>
-                @foreach (collect($H::OPCIONES)->groupBy(fn ($o) => $o[1], true) as $g => $ops)
+                @foreach (collect($H::opciones((string) ($d['opcio'] ?? '')))->groupBy(fn ($o) => $o[1], true) as $g => $ops)
                     <div style="margin:0 0 4px"><div style="font-weight:700;font-size:9px">{{ $g }}:</div>
                     @foreach ($ops as $k => $o)<div style="font-size:9px;line-height:1.35">{!! $c(($d['opcio'] ?? '') === $k) !!} {{ $o[3] }}</div>@endforeach</div>
                 @endforeach

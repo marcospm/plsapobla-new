@@ -21,18 +21,13 @@ class DiasCompensacionService
 {
     public const TABLA = 'app_compensacion_movimientos';
 
-    /** Los que se pueden elegir al añadir días a mano. */
-    public const ORIGENES = ['formacion' => 'Formación', 'horas_extra' => 'Horas extra', 'otro' => 'Otro motivo'];
-
     public const MAX_DIAS = 60;
 
     public const MAX_HORAS = 200;
 
-    /** Días que da cada opción de la hoja. Las de prolongación no lo dicen: los pone quien la gestiona. */
-    public const DIAS_OPCION = ['fest_4_25_1' => 1, 'fest_8_50_1' => 1, 'fest_25_2' => 2, 'lab_4_25_1' => 1, 'lab_8_50_1' => 1, 'lab_2' => 2];
-
     /** Horas que admite cada opción de la hoja: [más de, hasta]. Las que no están no ponen límite. */
-    private const HORAS_OPCION = ['fest_4_25_1' => [0, 4], 'fest_8_50_1' => [0, 8], 'lab_4_25_1' => [0, 4], 'lab_8_50_1' => [0, 8], 'pro_3' => [0, 3], 'pro_mas3' => [3, INF]];
+    private const HORAS_OPCION = ['fest_6_25_1' => [0, 6], 'fest_12_50_1' => [0, 12], 'lab_6_25_1' => [0, 6], 'lab_12_50_1' => [0, 12],
+        'fest_4_25_1' => [0, 4], 'fest_8_50_1' => [0, 8], 'lab_4_25_1' => [0, 4], 'lab_8_50_1' => [0, 8], 'pro_3' => [0, 3], 'pro_mas3' => [3, INF]];
 
     /** Tipo de horas al que corresponde cada grupo de opciones. */
     private const TIPO_OPCION = ['fest' => 'festives', 'lab' => 'laborals', 'pro' => 'prolongacio'];
@@ -45,23 +40,8 @@ class DiasCompensacionService
         return $u->gestionaCuadrante() && $this->state->moduloVisible('compensacion');
     }
 
-    public static function origen(string $origen): string
-    {
-        return self::ORIGENES[$origen] ?? 'Saldo inicial';
-    }
-
     /**
-     * Días que corresponden según la hoja, o null si la hoja no lo dice.
-     *
-     * @param  array<string, mixed>  $datos
-     */
-    public static function propuesta(array $datos): ?int
-    {
-        return self::DIAS_OPCION[$datos['opcio'] ?? ''] ?? null;
-    }
-
-    /**
-     * Lo que no cuadra entre lo que el agente ha marcado en la hoja: la sugerencia sale solo de la opción, así que hay que mirarlo.
+     * Lo que no cuadra entre lo que el agente ha marcado en la hoja, para que lo mire quien decide.
      *
      * @param  array<string, mixed>  $datos
      * @return list<string>
@@ -69,11 +49,12 @@ class DiasCompensacionService
     public static function dudas(array $datos): array
     {
         $opcion = (string) ($datos['opcio'] ?? '');
-        if (! isset(HojaHorasExtraService::OPCIONES[$opcion])) {
+        $marcada = HojaHorasExtraService::opciones($opcion)[$opcion] ?? null;
+        if (! $marcada) {
             return [];
         }
         $dudas = [];
-        $texto = HojaHorasExtraService::OPCIONES[$opcion][0].' · '.HojaHorasExtraService::OPCIONES[$opcion][2];
+        $texto = $marcada[0].' · '.$marcada[2];
         $horas = str_replace(',', '.', trim((string) ($datos['totalHores'] ?? '')));
         [$masDe, $hasta] = self::HORAS_OPCION[$opcion] ?? [0, INF];
         if (is_numeric($horas) && ((float) $horas > $hasta || (float) $horas <= $masDe)) {
@@ -81,7 +62,7 @@ class DiasCompensacionService
         }
         $tipo = (string) ($datos['tipusHores'] ?? '');
         if (isset(HojaHorasExtraService::TIPOS_HORAS[$tipo]) && $tipo !== self::TIPO_OPCION[strtok($opcion, '_')]) {
-            $dudas[] = 'El tipo de horas es «'.HojaHorasExtraService::TIPOS_HORAS[$tipo][0].'», pero la opción marcada es de «'.HojaHorasExtraService::OPCIONES[$opcion][0].'».';
+            $dudas[] = 'El tipo de horas es «'.HojaHorasExtraService::TIPOS_HORAS[$tipo][0].'», pero la opción marcada es de «'.$marcada[0].'».';
         }
         if ($opcion === 'lab_2' && ($datos['tipusCompensacio'] ?? '') === 'cobrament') {
             $dudas[] = 'Pide cobro, pero la opción marcada solo da días libres.';
@@ -91,13 +72,14 @@ class DiasCompensacionService
     }
 
     /**
-     * Al procesar una hoja quedan días por decidir, salvo que el agente solo pida cobrar.
+     * Al procesar una hoja queda por decidir su compensación, salvo que el agente solo pida cobrar: las opciones de festivos y
+     * laborables llevan días aunque se cobre una parte.
      *
      * @param  array<string, mixed>  $datos
      */
     public static function estadoAlProcesar(array $datos): string
     {
-        return ($datos['tipusCompensacio'] ?? '') === 'cobrament' && self::propuesta($datos) === null ? 'no' : 'pendiente';
+        return ($datos['tipusCompensacio'] ?? '') === 'cobrament' && ! in_array(strtok((string) ($datos['opcio'] ?? ''), '_'), ['fest', 'lab'], true) ? 'no' : 'pendiente';
     }
 
     /** Hojas procesadas a las que falta decidir los días. */
@@ -115,6 +97,20 @@ class DiasCompensacionService
     public function deHoja(int $hojaId): ?object
     {
         return DB::table(self::TABLA)->where('hoja_id', $hojaId)->whereNull('anulado_en')->orderByDesc('id')->first();
+    }
+
+    /**
+     * Lo que se le ha dado a cada agente solo por horas extra, en minutos: sin formación ni otros motivos, sin lo anulado y sin
+     * restar los días que ya ha disfrutado, que salen de la cuenta común.
+     *
+     * @param  list<int>  $pids
+     * @return array<int, int> agente => minutos
+     */
+    public function porHorasExtra(array $pids): array
+    {
+        return DB::table(self::TABLA)->whereIn('policia_id', $pids)->where('origen', TipoCompensacionService::HORAS_EXTRA)->whereNull('anulado_en')->groupBy('policia_id')
+            ->selectRaw('policia_id, sum(dias) as dias, sum(minutos) as minutos')->get()
+            ->mapWithKeys(fn (object $m) => [(int) $m->policia_id => (int) $m->dias * $this->minutosDia() + (int) $m->minutos])->all() + array_fill_keys($pids, 0);
     }
 
     /** Cuántos minutos son un día libre (Configuraciones). */
@@ -142,7 +138,7 @@ class DiasCompensacionService
     {
         $this->assertGestionar($u);
         $motivo = trim($motivo);
-        if (! isset(self::ORIGENES[$origen])) {
+        if (! isset(TipoCompensacionService::nombres()[$origen])) {
             throw new ErrorNegocio('Elige de qué son los días o las horas.');
         }
         if (($dias === 0 && $minutos === 0) || abs($dias) > self::MAX_DIAS) {
@@ -171,7 +167,7 @@ class DiasCompensacionService
             if ($h->compensacion === 'gestionada') {
                 throw new ErrorNegocio('La compensación de esta hoja ya está gestionada. Para cambiarla, anúlala antes.');
             }
-            $this->apuntar($u, (int) $h->policia_id, $dias, $minutos, 'horas_extra', trim($motivo), $hojaId);
+            $this->apuntar($u, (int) $h->policia_id, $dias, $minutos, TipoCompensacionService::HORAS_EXTRA, trim($motivo), $hojaId);
             DB::table(HojaHorasExtraService::TABLA)->where('id', $hojaId)->update(['compensacion' => 'gestionada']);
 
             return $h;

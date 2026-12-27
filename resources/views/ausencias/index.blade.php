@@ -31,6 +31,19 @@
         </div>
     </div>
 
+    @if ($agentesCompensacion)
+        <div class="card card-gestion mb-4" id="desglose-agente"><div class="card-body">
+            <h2 class="tarjeta-titulo">Compensación de cada agente</h2>
+            <form method="GET" action="{{ route('compensacion.dias') }}" class="d-flex gap-2 flex-wrap items-end">
+                <div class="form-group" style="flex:0 1 18rem;margin:0"><label class="form-label" for="desglose-policia">Agente</label>
+                    <select class="form-control" id="desglose-policia" name="policia" required><option value="">Elige…</option>
+                        @foreach ($agentesCompensacion as $a)<option value="{{ $a->id }}">{{ $a->etiqueta() }}</option>@endforeach</select></div>
+                <button class="btn btn-gestion" type="submit">Ver el desglose de su compensación</button>
+            </form>
+            <p class="form-help mb-0">Todo lo que lleva acumulado, por qué concepto, y los días que ya ha pedido o disfrutado.</p>
+        </div></div>
+    @endif
+
     @if (($pendientes ?? collect())->count())
         <div class="card card-gestion mb-4"><div class="card-body">
             <h2 style="margin:0 0 0.75rem;font-size:1.05rem;color:var(--gestion-oscuro)"><span class="etiqueta-gestion">Gestión</span> Pendientes de tu aprobación</h2>

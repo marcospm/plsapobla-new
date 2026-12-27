@@ -41,6 +41,7 @@ use App\Http\Controllers\PrioridadController;
 use App\Http\Controllers\ProlongacionController;
 use App\Http\Controllers\ReporteController;
 use App\Http\Controllers\SugerenciaController;
+use App\Http\Controllers\TipoCompensacionController;
 use App\Http\Controllers\TipoPermisoController;
 use App\Http\Controllers\TurnoEspecificoController;
 use App\Http\Controllers\TurnoExtraController;
@@ -196,6 +197,13 @@ Route::middleware('auth')->group(function () {
         Route::post('/', 'store')->name('compensacion.dias.store');
         Route::post('/hoja/{hoja}', 'hoja')->whereNumber('hoja')->name('compensacion.dias.hoja');
         Route::post('/{movimiento}/anular', 'anular')->whereNumber('movimiento')->name('compensacion.dias.anular');
+    });
+    // De qué puede ser la compensación (admin y responsables del cuadrante, lo comprueban el controlador y el servicio).
+    Route::prefix('compensacion/tipos')->middleware('modulo:compensacion')->name('compensacion.tipos')->controller(TipoCompensacionController::class)->group(function () {
+        Route::get('/', 'index');
+        Route::post('/', 'guardar')->name('.store');
+        Route::post('/{id}', 'guardar')->whereNumber('id')->name('.update');
+        Route::post('/{id}/eliminar', 'eliminar')->whereNumber('id')->name('.destroy');
     });
     // Permisos: el documento de cada uno y los tipos (admin y responsables del cuadrante, lo comprueba el controlador).
     Route::prefix('permisos')->middleware('modulo:permisos')->name('permisos.')->group(function () {
@@ -372,6 +380,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/', 'index')->name('index');
         Route::get('/balance-servicios', 'balance')->name('balance');
         Route::get('/permisos-ausencias-cambios', 'solicitudes')->name('solicitudes');
+        Route::get('/compensacion', 'compensacion')->name('compensacion');
         Route::get('/fin-de-semana', fn () => redirect()->route('informes-fds.index'));
         Route::get('/{tipo}', 'ver')->where('tipo', 'turnos-extra|prolongacion|turnos-especificos|policia-tutor')->name('ver');
     });

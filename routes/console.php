@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Schedule;
 Schedule::command('avisos:turno')->everyMinute()->withoutOverlapping();
 
 // Avisos de AEMET para sa Pobla. En Wasmer los lanza «avisos-aemet» de app.yaml.
-Schedule::command('avisos:aemet')->hourlyAt(10)->withoutOverlapping();
+Schedule::command('avisos:aemet')->cron('10 5,17 * * *')->withoutOverlapping();
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());

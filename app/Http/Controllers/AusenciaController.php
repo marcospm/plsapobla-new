@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Policia;
 use App\Services\AusenciaService;
+use App\Services\DiasCompensacionService;
 use App\Services\PendientesService;
 use App\Services\TipoPermisoService;
 use App\Support\Ausencias;
@@ -115,6 +116,8 @@ abstract class AusenciaController extends Controller
         return view('ausencias.index', [
             'lista' => $lista, 'pendientes' => $pendientes, 'paraLeer' => $paraLeer, 'conAgentes' => ! $this->veTodas($user) && $user->idsACargo() !== [], 'q' => $q, 'cfg' => $cfg, 'resumen' => $this->resumen($user),
             'tiposFiltro' => ! empty($cfg['permiso']) ? TipoPermisoService::nombres() : null,
+            // Compensación: quien la gestiona abre desde aquí la cuenta de cualquier agente.
+            'agentesCompensacion' => $cfg['ruta'] === 'compensacion' && app(DiasCompensacionService::class)->puedeGestionar($user) ? $this->plantilla() : null,
         ]);
     }
 

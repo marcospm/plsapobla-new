@@ -237,6 +237,7 @@
                                 {!! $campo('compensacion.minAgentesEnTurno', 'comp-min-ag', 'Dotación mínima en el turno', 'Por defecto: 1. Para pedir y para aprobar el día tienen que quedar al menos estos agentes en el turno. 0 no exige un mínimo.') !!}
                                 {!! $campo('compensacion.horasPorDia', 'comp-horas-dia', 'Horas que son un día libre', 'Por defecto: 12, lo que dura un turno. Cuando un agente junta estas horas de compensación, se le convierten en un día. Si lo cambias, los días que ya tiene no varían.') !!}
                             </div>
+                            <p class="form-help mb-0">De qué puede ser la compensación (formación, horas extra…) se cambia en <a href="{{ route('compensacion.tipos') }}">Tipos de compensación</a>.</p>
                         </div>
                     </div>
 
@@ -426,7 +427,7 @@
                     <div class="card cfg-card" data-cfg-card>
                         <div class="card-body">
                             <h3 class="cfg-card-titulo">Avisos de AEMET</h3>
-                            <p class="form-help">Cada hora se mira si AEMET tiene avisos de mal tiempo para la zona de sa Pobla (Norte y nordeste de Mallorca). Los que son solo de la costa no salen. Solo funciona con el botón «Otros» encendido en General → Menú del inicio{{ $visible('otros') ? '' : ' (ahora está apagado: no se notifican)' }}.</p>
+                            <p class="form-help">Dos veces al día, cada 12 horas, se mira si AEMET tiene avisos de mal tiempo para la zona de sa Pobla (Norte y nordeste de Mallorca). Los que son solo de la costa no salen. Solo funciona con el botón «Otros» encendido en General → Menú del inicio{{ $visible('otros') ? '' : ' (ahora está apagado: no se notifican)' }}.</p>
                             <div class="form-group">
                                 <label class="form-label" for="cfg-aemet-niveles">Avisos que se notifican</label>
                                 <select class="form-control" id="cfg-aemet-niveles" name="aemet_niveles">

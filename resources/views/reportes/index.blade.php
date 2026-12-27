@@ -21,6 +21,9 @@
             <a href="{{ route('reportes.solicitudes') }}" class="card" style="text-decoration:none;color:inherit"><div class="card-body">
                 <h2 style="margin:0 0 .5rem;font-size:1.15rem">{{ \App\Services\ReporteSolicitudesService::TITULO }}</h2><p class="text-muted" style="margin:0">{{ \App\Services\ReporteSolicitudesService::DESCRIPCION }}</p>
             </div></a>
+            <a href="{{ route('reportes.compensacion') }}" class="card" style="text-decoration:none;color:inherit"><div class="card-body">
+                <h2 style="margin:0 0 .5rem;font-size:1.15rem">{{ \App\Services\ReporteCompensacionService::TITULO }}</h2><p class="text-muted" style="margin:0">{{ \App\Services\ReporteCompensacionService::DESCRIPCION }}</p>
+            </div></a>
         @endif
         <a href="{{ route('reportes.balance') }}" class="card" style="text-decoration:none;color:inherit"><div class="card-body">
             <h2 style="margin:0 0 .5rem;font-size:1.15rem">Balance de servicios</h2><p class="text-muted" style="margin:0">Cobertura acumulada por agente, con impresión/PDF.</p>

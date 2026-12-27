@@ -16,7 +16,7 @@
 <div class="guia-caja guia-info">
     <p class="guia-caja-titulo">Bueno es saberlo</p>
     <ul class="mb-0">
-        <li>Se mira cada hora. Cuando el aviso caduca o AEMET lo retira, deja de salir como pendiente de leer.</li>
+        <li>Se mira <strong>dos veces al día</strong>, cada 12 horas, así que un aviso puede tardar en llegarte. Cuando caduca o AEMET lo retira, deja de salir como pendiente de leer en la siguiente revisión.</li>
         <li>Si sube o baja de nivel, te llega otro.</li>
         <li>AEMET avisa por zonas, no por pueblos: la de sa Pobla es <strong>Norte y nordeste de Mallorca</strong>. Los avisos que son solo de la costa no llegan.</li>
         <li>Si no los quieres, quita los <strong>Avisos de AEMET</strong> en <strong>Mis notificaciones</strong>.</li>

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Policia;
+use App\Services\ReporteCompensacionService;
 use App\Services\ReporteService;
 use App\Services\ReporteSolicitudesService;
 use App\Services\TipoPermisoService;
@@ -100,6 +101,30 @@ class ReporteController extends Controller
         return view('reportes.solicitudes', ['lineas' => $lineas, 'resumen' => $resumen, 'sel' => $sel, 'tipos' => $tipos, 'agente' => $agente,
             'estado' => $estado, 'desde' => $desde, 'hasta' => $hasta, 'filtros' => $filtros, 'nums' => $nums, 'agentes' => $agentes,
             'tiposPermiso' => $tiposPermiso, 'permisoElegidos' => $permisoElegidos]);
+    }
+
+    /** Compensación dada a cada agente, por tipo (formación, horas extra…). */
+    public function compensacion(Request $request, ReporteCompensacionService $svc)
+    {
+        abort_unless(ReporteCompensacionService::puedeVer($request->user()), 403);
+        $tipos = ReporteCompensacionService::tipos();
+        $todos = array_map('strval', array_keys($tipos));
+        $elegidos = array_values(array_intersect($todos, (array) $request->query('tipos', $todos))) ?: $todos;
+        $filtroTipos = count($elegidos) < count($todos) ? $elegidos : null;
+        $agente = (int) $request->query('agente') ?: null;
+        $desde = self::fecha($request->query('desde'));
+        $hasta = self::fecha($request->query('hasta'));
+        $lineas = $svc->lineas($filtroTipos, $agente, $desde, $hasta);
+        $todosAgentes = Policia::query()->get();
+        $etiquetas = $todosAgentes->mapWithKeys(fn (Policia $p) => [(int) $p->id => $p->etiqueta()])->all();
+        if ($request->query('formato') === 'csv') {
+            return Csv::descargar('reporte-compensacion-por-tipo-'.date('Y-m-d'), ['Fecha', 'Agente', 'Tipo', 'Días', 'Horas', 'Motivo', 'Lo puso'],
+                array_map(fn (array $l) => [$l['fecha'], $etiquetas[$l['agente']] ?? $l['agente'], $l['tipoLabel'], $l['dias'], $l['minutos'] / 60.0, $l['motivo'], $l['autor']], $lineas));
+        }
+
+        return view('reportes.compensacion', ['svc' => $svc, 'tipos' => $tipos, 'elegidos' => $elegidos, 'agente' => $agente, 'desde' => $desde, 'hasta' => $hasta,
+            'filtros' => array_filter(['tipos' => $filtroTipos, 'agente' => $agente, 'desde' => $desde, 'hasta' => $hasta]), 'lineas' => $lineas, 'resumen' => $svc->resumen($lineas), 'etiquetas' => $etiquetas,
+            'agentes' => $todosAgentes->reject(fn (Policia $p) => $p->eliminado || $p->esCuentaAdmin())->sortBy(fn (Policia $p) => [(int) $p->numero_interno, (string) $p->numero_interno])->values()]);
     }
 
     public function balance(Request $request)

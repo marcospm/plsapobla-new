@@ -4,6 +4,7 @@ namespace Tests\E2E;
 
 use App\Models\Policia;
 use App\Services\CompensacionService;
+use App\Services\DiasCompensacionService;
 use App\Services\PanelInicioService;
 use Illuminate\Support\Facades\DB;
 
@@ -75,7 +76,7 @@ class DiasCompensacionTest extends E2ETestCase
         $this->assertSame(0, $this->quedan(self::OTRO));
     }
 
-    public function test_al_procesar_una_hoja_se_piden_los_dias_que_marca(): void
+    public function test_al_procesar_una_hoja_se_decide_su_compensacion_sin_dias_ya_puestos(): void
     {
         $h = $this->hoja(['tipusCompensacio' => 'diesLliures', 'opcio' => 'lab_2']);
         $this->rechazado(1, "/compensacion/dias/hoja/{$h}", ['dias' => 2]);
@@ -86,7 +87,8 @@ class DiasCompensacionTest extends E2ETestCase
         $this->como(1)->post("/hojas-horas-extra/{$h}/procesar")->assertRedirect("/hojas-horas-extra/{$h}#compensacion-hoja");
         session()->flush();
         $this->assertSame('pendiente', $this->estado($h));
-        $this->puedeVer(1, "/hojas-horas-extra/{$h}")->assertSee('Días de compensación de esta hoja')->assertSee('Dos días de compensación')->assertSee('value="2"', false);
+        $this->puedeVer(1, "/hojas-horas-extra/{$h}")->assertSee('Días de compensación de esta hoja')->assertSee('Dos días de compensación')->assertDontSee('value="2"', false)
+            ->assertSee('Total que se le ha dado por horas extra: <strong>0 días</strong>', false)->assertSee('<strong>12 horas son un día.</strong>', false)->assertSee('/compensacion/dias?policia='.self::AGENTE, false);
         $this->puedeVer(self::AGENTE, "/hojas-horas-extra/{$h}")->assertDontSee('Guardar días');
         $this->puedeVer(1, '/pendientes')->assertSee('con días de compensación por decidir');
         $this->puedeVer(1, '/compensacion/dias')->assertSee('Pendientes de horas extra (1)')->assertSee("/compensacion/dias/hoja/{$h}", false);
@@ -102,7 +104,7 @@ class DiasCompensacionTest extends E2ETestCase
         $this->puedeVer(self::AGENTE, "/hojas-horas-extra/{$h}")->assertSee('Compensación por esta hoja');
 
         // Corregir la hoja no vuelve a pedir los días; para cambiarlos se anulan y se ponen otra vez.
-        $this->ok(1, "/hojas-horas-extra/{$h}/editar", ['d' => ['opcio' => 'lab_4_25_1']]);
+        $this->ok(1, "/hojas-horas-extra/{$h}/editar", ['d' => ['opcio' => 'lab_6_25_1']]);
         $this->assertSame('gestionada', $this->estado($h));
         $m = (int) DB::table('app_compensacion_movimientos')->where('hoja_id', $h)->value('id');
         $this->ok(1, "/compensacion/dias/{$m}/anular");
@@ -116,16 +118,16 @@ class DiasCompensacionTest extends E2ETestCase
 
     public function test_solo_cobrar_no_pide_dias_y_lo_que_la_hoja_no_dice_lo_pone_quien_gestiona(): void
     {
-        $noCuadra = $this->hoja(['tipusCompensacio' => 'diesLliures', 'opcio' => 'lab_4_25_1', 'tipusHores' => 'laborals', 'totalHores' => '12'], -9);
+        $noCuadra = $this->hoja(['tipusCompensacio' => 'diesLliures', 'opcio' => 'lab_6_25_1', 'tipusHores' => 'laborals', 'totalHores' => '12'], -9);
         $this->ok(1, "/hojas-horas-extra/{$noCuadra}/procesar");
-        $this->puedeVer(1, "/hojas-horas-extra/{$noCuadra}")->assertSee('en la hoja hay algo que no cuadra')->assertSee('Pone 12 horas')->assertSee('value="1"', false);
+        $this->puedeVer(1, "/hojas-horas-extra/{$noCuadra}")->assertSee('en la hoja hay algo que no cuadra')->assertSee('Pone 12 horas');
         $this->ok(1, "/compensacion/dias/hoja/{$noCuadra}", ['dias' => 0]);
         $cobro = $this->hoja(['tipusCompensacio' => 'cobrament'], -4);
         $this->ok(1, "/hojas-horas-extra/{$cobro}/procesar");
         $this->assertSame('no', $this->estado($cobro));
 
         // Cobrar una parte y un día: hay que decidirlo. Quien solo procesa hojas no lo decide.
-        $parte = $this->hoja(['tipusCompensacio' => 'cobrament', 'opcio' => 'fest_8_50_1'], -4);
+        $parte = $this->hoja(['tipusCompensacio' => 'cobrament', 'opcio' => 'fest_12_50_1'], -4);
         $this->ok(self::CREADOR, "/hojas-horas-extra/{$parte}/procesar");
         $this->assertSame('pendiente', $this->estado($parte));
         $this->puedeVer(self::CREADOR, "/hojas-horas-extra/{$parte}")->assertDontSee('Guardar días');
@@ -133,7 +135,95 @@ class DiasCompensacionTest extends E2ETestCase
 
         $sinDecir = $this->hoja(['tipusCompensacio' => 'diesLliures', 'opcio' => 'pro_3'], -4);
         $this->ok(1, "/hojas-horas-extra/{$sinDecir}/procesar");
-        $this->puedeVer(1, "/hojas-horas-extra/{$sinDecir}")->assertSee('La hoja no dice cuántos días le tocan');
+        $this->puedeVer(1, "/hojas-horas-extra/{$sinDecir}")->assertSee('Decide tú cuántos días');
+    }
+
+    public function test_los_tipos_se_gestionan_y_salen_en_el_reporte(): void
+    {
+        $tipo = fn (string $nombre): ?object => DB::table('app_tipos_compensacion')->where('nombre', $nombre)->first();
+        $this->noPuedeVer(self::OTRO, '/compensacion/tipos');
+        $this->noPuedeVer(self::OTRO, '/reportes/compensacion');
+        $this->rechazado(self::OTRO, '/compensacion/tipos', ['nombre' => 'Inventado']);
+        $this->puedeVer(1, '/inicio')->assertSee('href="'.route('compensacion.tipos').'"', false);
+        $this->ok(1, '/compensacion/tipos', ['nombre' => 'Asistencia  a juicio']);
+        $this->rechazado(1, '/compensacion/tipos', ['nombre' => 'asistencia a JUICIO']);
+        $this->rechazado(1, '/compensacion/tipos', ['nombre' => 'Saldo inicial']);
+        $juicio = $tipo('Asistencia a juicio');
+        $this->puedeVer(1, '/compensacion/dias')->assertSee('value="'.$juicio->codigo.'"', false);
+
+        // Horas extra es fijo: con él se cuenta lo acumulado.
+        $extra = $tipo('Horas extra');
+        $this->rechazado(1, "/compensacion/tipos/{$extra->id}", ['nombre' => 'Otra cosa']);
+        $this->rechazado(1, "/compensacion/tipos/{$extra->id}/eliminar");
+
+        // El 2: los demás ya tienen apuntes de otras pruebas.
+        $dar = ['policia_id' => 2, 'operacion' => 'sumar', 'dias' => 1, 'horas' => '6', 'origen' => $juicio->codigo, 'motivo' => 'Juicio en Inca'];
+        $this->rechazado(1, '/compensacion/dias', ['origen' => 'inicial'] + $dar);
+        $this->rechazado(1, '/compensacion/dias', ['origen' => 'no_existe'] + $dar);
+        $this->ok(1, '/compensacion/dias', $dar);
+        $this->ok(1, '/compensacion/dias', ['dias' => '', 'horas' => '8'] + $dar);
+        $this->ok(1, '/compensacion/dias', ['dias' => 3, 'horas' => '', 'origen' => 'formacion', 'motivo' => 'Curso anulado'] + $dar);
+        $this->ok(1, '/compensacion/dias/'.DB::table('app_compensacion_movimientos')->max('id').'/anular');
+        $this->assertStringContainsString('No se puede eliminar', $this->rechazado(1, "/compensacion/tipos/{$juicio->id}/eliminar"));
+        $this->ok(1, "/compensacion/tipos/{$juicio->id}", ['nombre' => 'Juicios']);
+        $this->puedeVer(1, '/compensacion/dias?policia=2')->assertSee('Juicios')->assertDontSee('Asistencia a juicio');
+
+        // 1 día y 6 h más 8 h son 2 días y 2 h; lo anulado no sale.
+        $this->puedeVer(1, '/reportes/compensacion?agente=2')->assertSee('<b>2 días y 2 h</b>', false)->assertSee('Juicio en Inca')->assertDontSee('Curso anulado');
+        $this->puedeVer(1, '/reportes/compensacion?agente=2&tipos[]=formacion')->assertSee('No hay compensación con estos filtros');
+        $this->puedeVer(1, '/reportes/compensacion?agente=2&hasta='.$this->dia(-10))->assertSee('No hay compensación con estos filtros');
+        $this->assertStringContainsString(';Juicios;1;6;"Juicio en Inca";', $this->como(1)->get('/reportes/compensacion?agente=2&formato=csv')->streamedContent());
+        session()->flush();
+
+        $this->ok(1, '/compensacion/tipos', ['nombre' => 'Sobra']);
+        $this->ok(1, '/compensacion/tipos/'.$tipo('Sobra')->id.'/eliminar');
+        $this->assertNull($tipo('Sobra'));
+    }
+
+    public function test_se_ve_lo_acumulado_solo_por_horas_extra(): void
+    {
+        $dar = ['policia_id' => self::AGENTE, 'operacion' => 'sumar', 'dias' => 5, 'origen' => 'formacion', 'motivo' => 'Curso'];
+        $this->ok(1, '/compensacion/dias', $dar);
+        $this->ok(1, '/compensacion/dias', ['dias' => 1, 'horas' => '8', 'origen' => 'horas_extra'] + $dar);
+        $h = $this->hoja(['tipusCompensacio' => 'diesLliures', 'opcio' => 'lab_12_50_1', 'totalHores' => '4'], -8);
+        $this->ok(1, "/hojas-horas-extra/{$h}/procesar");
+        foreach (["/hojas-horas-extra/{$h}", '/compensacion/dias'] as $url) {
+            $this->puedeVer(1, $url)->assertSee('Total que se le ha dado por horas extra: <strong>1 día y 8 h</strong>', false)->assertSee('data-comp-lleva="1200" data-comp-dia="720"', false);
+        }
+        // En su compensación sale cada concepto por separado; él también lo ve.
+        foreach ([1, self::AGENTE] as $quien) {
+            $this->puedeVer($quien, '/compensacion/dias?policia='.self::AGENTE)->assertSeeInOrder(['Acumulado por concepto', 'Formación', 'Horas extra', '1 día y 8 h', 'Días concedidos']);
+        }
+        $this->puedeVer(1, '/compensacion/dias')->assertSee('Ver su compensación');
+        // Desde Días de compensación, solo el administrador y los responsables del cuadrante abren la de otro.
+        $this->guardarReglas(['cuadrante' => ['ajustadoresIds' => [self::CREADOR]]]);
+        foreach ([1, self::CREADOR] as $gestor) {
+            $this->puedeVer($gestor, '/compensacion')->assertSee('Compensación de cada agente')->assertSee('<option value="'.self::AGENTE.'">', false);
+        }
+        $this->guardarReglas(['cuadrante' => ['ajustadoresIds' => [0]]]);
+        foreach ([2, self::AGENTE, self::CREADOR] as $sinGestion) {
+            $this->puedeVer($sinGestion, '/compensacion')->assertDontSee('Compensación de cada agente');
+        }
+        // Con 4 horas más junta otro día; lo anulado deja de contar.
+        $this->ok(1, "/compensacion/dias/hoja/{$h}", ['dias' => '', 'horas' => '4']);
+        $this->assertSame(2 * 720, app(DiasCompensacionService::class)->porHorasExtra([self::AGENTE])[self::AGENTE]);
+        $this->ok(1, '/compensacion/dias/'.DB::table('app_compensacion_movimientos')->where('hoja_id', $h)->value('id').'/anular');
+        $this->assertSame([self::AGENTE => 1200, self::OTRO => 0], app(DiasCompensacionService::class)->porHorasExtra([self::AGENTE, self::OTRO]));
+        // Sin horas sueltas para las pruebas que siguen.
+        $this->ok(1, '/compensacion/dias/'.DB::table('app_compensacion_movimientos')->where('policia_id', self::AGENTE)->where('minutos', 480)->value('id').'/anular');
+    }
+
+    public function test_una_hoja_procesada_con_las_opciones_de_antes_conserva_su_texto(): void
+    {
+        $h = $this->hoja(['tipusCompensacio' => 'diesLliures', 'opcio' => 'lab_8_50_1'], -8);
+        $origen = DB::table('app_hojas_horas_extra')->where('id', $h)->value('referencia_id');
+        // Sin procesar, el agente la corrige ya con las de ahora.
+        $this->puedeVer(self::AGENTE, "/hojas-horas-extra/local/{$origen}")->assertSee('Hasta 12 horas')->assertDontSee('Hasta 8 horas');
+        $this->ok(1, "/hojas-horas-extra/{$h}/procesar");
+        $this->puedeVer(1, "/hojas-horas-extra/{$h}")->assertSee('FINS A 8 HORES')->assertDontSee('FINS A 12 HORES');
+        $url = "/hojas-horas-extra/{$h}/editar";
+        $this->ok(1, $url, $this->formulario($this->puedeVer(1, $url)->assertSee('Hasta 8 horas')->getContent(), $url));
+        $this->assertSame('lab_8_50_1', json_decode(DB::table('app_hojas_horas_extra')->where('id', $h)->value('datos'), true)['opcio']);
     }
 
     private function cuenta(int $pid): array

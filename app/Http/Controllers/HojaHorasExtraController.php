@@ -53,7 +53,11 @@ class HojaHorasExtraController extends Controller
             return redirect()->route('hojas.show', $h->id)->withErrors(['hoja' => 'Esta hoja ya está procesada: solo la puede corregir el administrador o un responsable del cuadrante.']);
         }
 
-        return view('hojas-horas-extra.form', ['procesada' => false, 'a' => $a, 'h' => $h, 'd' => $h ? HojaHorasExtraService::datos($h) : $this->svc->inicial($a, $u)]);
+        $d = $h ? HojaHorasExtraService::datos($h) : $this->svc->inicial($a, $u);
+        // Sin procesar, se corrige ya con las opciones de ahora.
+        $d['opcio'] = HojaHorasExtraService::OPCIONES_DE_ANTES[$d['opcio'] ?? ''] ?? $d['opcio'] ?? '';
+
+        return view('hojas-horas-extra.form', ['procesada' => false, 'a' => $a, 'h' => $h, 'd' => $d]);
     }
 
     public function guardar(Request $request, string $origen, int $ref)
@@ -74,7 +78,7 @@ class HojaHorasExtraController extends Controller
 
         $dias = app(DiasCompensacionService::class);
 
-        return view('hojas-horas-extra.show', ['h' => $h, 'gestionaDias' => $dias->puedeGestionar($request->user()), 'sinTurno' => ! $this->svc->asignacion($h->origen, (int) $h->referencia_id, (int) $h->policia_id), 'apunte' => $h->compensacion === 'gestionada' ? $dias->deHoja($id) : null, 'corregible' => $a && $h->estado !== 'procesada' && HojaHorasExtraService::rellenable($a),
+        return view('hojas-horas-extra.show', ['h' => $h, 'gestionaDias' => $dias->puedeGestionar($request->user()), 'minutosDia' => $dias->minutosDia(), 'porExtras' => $dias->porHorasExtra([(int) $h->policia_id])[(int) $h->policia_id], 'sinTurno' => ! $this->svc->asignacion($h->origen, (int) $h->referencia_id, (int) $h->policia_id), 'apunte' => $h->compensacion === 'gestionada' ? $dias->deHoja($id) : null, 'corregible' => $a && $h->estado !== 'procesada' && HojaHorasExtraService::rellenable($a),
             'cancelable' => $this->svc->puedeCancelarEnvio($h, $request->user()), 'corrigeProcesada' => $this->svc->puedeCorregirProcesada($h, $request->user()),
             'd' => HojaHorasExtraService::datos($h), 'gestor' => $this->svc->puedeGestionar($request->user()), 'agente' => Policia::find($h->policia_id)]);
     }
