@@ -31,6 +31,12 @@ class DiasCompensacionService
     /** Días que da cada opción de la hoja. Las de prolongación no lo dicen: los pone quien la gestiona. */
     public const DIAS_OPCION = ['fest_4_25_1' => 1, 'fest_8_50_1' => 1, 'fest_25_2' => 2, 'lab_4_25_1' => 1, 'lab_8_50_1' => 1, 'lab_2' => 2];
 
+    /** Horas que admite cada opción de la hoja: [más de, hasta]. Las que no están no ponen límite. */
+    private const HORAS_OPCION = ['fest_4_25_1' => [0, 4], 'fest_8_50_1' => [0, 8], 'lab_4_25_1' => [0, 4], 'lab_8_50_1' => [0, 8], 'pro_3' => [0, 3], 'pro_mas3' => [3, INF]];
+
+    /** Tipo de horas al que corresponde cada grupo de opciones. */
+    private const TIPO_OPCION = ['fest' => 'festives', 'lab' => 'laborals', 'pro' => 'prolongacio'];
+
     public function __construct(private AppState $state, private Avisos $avisos, private Reglas $reglas) {}
 
     /** El administrador y los responsables del cuadrante, si la compensación está activada en Configuraciones. */
@@ -52,6 +58,36 @@ class DiasCompensacionService
     public static function propuesta(array $datos): ?int
     {
         return self::DIAS_OPCION[$datos['opcio'] ?? ''] ?? null;
+    }
+
+    /**
+     * Lo que no cuadra entre lo que el agente ha marcado en la hoja: la sugerencia sale solo de la opción, así que hay que mirarlo.
+     *
+     * @param  array<string, mixed>  $datos
+     * @return list<string>
+     */
+    public static function dudas(array $datos): array
+    {
+        $opcion = (string) ($datos['opcio'] ?? '');
+        if (! isset(HojaHorasExtraService::OPCIONES[$opcion])) {
+            return [];
+        }
+        $dudas = [];
+        $texto = HojaHorasExtraService::OPCIONES[$opcion][0].' · '.HojaHorasExtraService::OPCIONES[$opcion][2];
+        $horas = str_replace(',', '.', trim((string) ($datos['totalHores'] ?? '')));
+        [$masDe, $hasta] = self::HORAS_OPCION[$opcion] ?? [0, INF];
+        if (is_numeric($horas) && ((float) $horas > $hasta || (float) $horas <= $masDe)) {
+            $dudas[] = 'Pone '.str_replace('.', ',', $horas).' horas, pero la opción marcada es «'.$texto.'».';
+        }
+        $tipo = (string) ($datos['tipusHores'] ?? '');
+        if (isset(HojaHorasExtraService::TIPOS_HORAS[$tipo]) && $tipo !== self::TIPO_OPCION[strtok($opcion, '_')]) {
+            $dudas[] = 'El tipo de horas es «'.HojaHorasExtraService::TIPOS_HORAS[$tipo][0].'», pero la opción marcada es de «'.HojaHorasExtraService::OPCIONES[$opcion][0].'».';
+        }
+        if ($opcion === 'lab_2' && ($datos['tipusCompensacio'] ?? '') === 'cobrament') {
+            $dudas[] = 'Pide cobro, pero la opción marcada solo da días libres.';
+        }
+
+        return $dudas;
     }
 
     /**

@@ -116,6 +116,10 @@ class DiasCompensacionTest extends E2ETestCase
 
     public function test_solo_cobrar_no_pide_dias_y_lo_que_la_hoja_no_dice_lo_pone_quien_gestiona(): void
     {
+        $noCuadra = $this->hoja(['tipusCompensacio' => 'diesLliures', 'opcio' => 'lab_4_25_1', 'tipusHores' => 'laborals', 'totalHores' => '12'], -9);
+        $this->ok(1, "/hojas-horas-extra/{$noCuadra}/procesar");
+        $this->puedeVer(1, "/hojas-horas-extra/{$noCuadra}")->assertSee('en la hoja hay algo que no cuadra')->assertSee('Pone 12 horas')->assertSee('value="1"', false);
+        $this->ok(1, "/compensacion/dias/hoja/{$noCuadra}", ['dias' => 0]);
         $cobro = $this->hoja(['tipusCompensacio' => 'cobrament'], -4);
         $this->ok(1, "/hojas-horas-extra/{$cobro}/procesar");
         $this->assertSame('no', $this->estado($cobro));
