@@ -740,6 +740,14 @@ class FlujosTest extends E2ETestCase
         $this->assertNotNull($cookie, 'Con el PIN bueno, el dispositivo lo recuerda');
         $this->withCookie('vista_pin', $cookie->getValue())->get('/vista')->assertOk()->assertViewIs('cuadrante.mensual');
 
+        // Vale 12 horas desde que se pone; una cookie de antes de que caducara (solo la huella) ya no vale.
+        $this->travel(11)->hours();
+        $this->withCookie('vista_pin', $cookie->getValue())->get('/vista')->assertViewIs('cuadrante.mensual');
+        $this->travel(61)->minutes();
+        $this->withCookie('vista_pin', $cookie->getValue())->get('/vista')->assertViewIs('vista-pin')->assertSee('no se volverá a pedir en 12 horas');
+        $this->travelBack();
+        $this->withCookie('vista_pin', explode('|', $cookie->getValue())[1])->get('/vista')->assertViewIs('vista-pin');
+
         // Si se cambia el PIN, se vuelve a pedir.
         config(['cuadrante.pin_vista' => '9999']);
         $this->withCookie('vista_pin', $cookie->getValue())->get('/vista')->assertViewIs('vista-pin');

@@ -416,6 +416,8 @@ class CuadranteAdminService
                     $n[$concepto] = DB::table($tabla)->delete();
                 }
             }
+            // Los días de compensación concedidos se quedan, aunque ya no exista la hoja de la que venían.
+            DB::table(DiasCompensacionService::TABLA)->whereNotNull('hoja_id')->whereNotIn('hoja_id', DB::table(HojaHorasExtraService::TABLA)->select('id'))->update(['hoja_id' => null]);
             DB::afterCommit(function () use ($archivosOrdenes, $borrarDocumentosPermisos) {
                 foreach ($archivosOrdenes as $ruta) {
                     Storage::disk('uploads')->delete(OrdenServicioController::CARPETA.'/'.$ruta);
@@ -558,7 +560,7 @@ class CuadranteAdminService
         return match ($modo) {
             'ap' => ['etiqueta' => 'AP', 'restantes' => app(ApService::class)->llevaCupo($anio) ? app(ApService::class)->diasRestantes($p, $anio) : null, 'usados' => app(ApService::class)->diasUsados((int) $p->id, $anio), 'ya' => $ya],
             'vacaciones' => ['etiqueta' => 'vacaciones', 'restantes' => $conCupo ? app(VacacionesService::class)->diasRestantes($p, $anio) : null, 'usados' => app(VacacionesService::class)->diasUsados((int) $p->id, $anio), 'ya' => $ya],
-            'compensacion' => ['etiqueta' => 'compensación', 'restantes' => app(CompensacionService::class)->saldo($p, $anio)['restantes'], 'ya' => $ya],
+            'compensacion' => ['etiqueta' => 'compensación', 'restantes' => ($s = app(CompensacionService::class)->saldo($p))['restantes'], 'minutos' => $s['minutos'], 'ya' => $ya],
             default => null,
         };
     }
@@ -597,6 +599,9 @@ class CuadranteAdminService
         return [$inicio, $fin] === $normal ? null : [$inicio, $fin];
     }
 
+    /** @var list<int> plazas de turnos extra que han quedado libres con los ajustes de esta petición */
+    public array $plazasLibres = [];
+
     /**
      * Pone a mano lo que lleva un día. AP, vacaciones, compensación y baja no se ponen a mano: se registran como si se
      * pidieran en nombre del agente desde su apartado (mismas reglas, aprobadas, en su lista) y se devuelven las
@@ -622,6 +627,8 @@ class CuadranteAdminService
 
             return $creadas;
         }
+        // El turno extra que tuviera asignado y ya no esté en el día queda libre (y no vuelve al quitar el ajuste).
+        array_push($this->plazasLibres, ...app(TurnoExtraService::class)->liberarPorAjuste($u, $p, $f, array_column($nuevas, 1)));
         $antes = null;
         ComoUsuario::run($u, function () use ($pid, $f, $nuevas, $horario, &$antes) {
             $cuad = DB::table('app_cuadrantes')->where('policia_id', $pid)->where('fecha_inicio', '<=', $f)->where('fecha_fin', '>=', $f)->orderBy('id')->value('id')
@@ -677,8 +684,9 @@ class CuadranteAdminService
     {
         $this->assertAjustar($u);
         $f = self::fecha($f, 'Fecha no válida.');
-        if (! isset($this->state->meta()['ajustesManuales']["{$pid}|{$f}"])) {
-            throw new ErrorNegocio('Ese día no tiene un ajuste manual.');
+        $aj = $this->state->meta()['ajustesManuales']["{$pid}|{$f}"] ?? throw new ErrorNegocio('Ese día no tiene un ajuste manual.');
+        if ($p = Policia::find($pid)) {
+            array_push($this->plazasLibres, ...app(TurnoExtraService::class)->liberarPorAjuste($u, $p, $f, array_column((array) $aj['antes'], 'turno')));
         }
         app(AusenciaDesdeCuadrante::class)->liberarDia($u, $pid, $f);
         $this->restaurarDia($u, $pid, $f);

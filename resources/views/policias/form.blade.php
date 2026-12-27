@@ -67,8 +67,8 @@
             <div class="form-group"><label class="form-label" for="f-ant">Fecha antigüedad</label><input class="form-control" type="date" id="f-ant" name="fecha_antiguedad" value="{{ substr((string) $v('fecha_antiguedad'), 0, 10) }}"></div>
             <div class="form-group"><label><input type="hidden" name="en_practicas" value="0"><input type="checkbox" name="en_practicas" value="1" @checked((bool) $v('en_practicas', false))> En prácticas</label>
                 <p class="form-help">Si empatan las horas extra, la antigüedad y el número de agente, tiene prioridad quien no está en prácticas.</p></div>
-            <div class="form-group"><label class="form-label" for="f-comp">Días de compensación / año</label><input class="form-control" type="number" min="0" max="366" step="1" id="f-comp" name="dias_compensacion" value="{{ $v('dias_compensacion', 0) ?? 0 }}">
-                <p class="form-help">Saldo anual que puede pedir el agente. Lo fija el administrador; la app no lo calcula.</p></div>
+            @if ($p)<div class="form-group"><span class="form-label">Días de compensación</span>
+                <p class="form-help">Se añaden y se quitan en <a href="{{ route('compensacion.dias', ['policia' => $p->id]) }}">Días de compensación → Gestionar días</a>, donde se ve de qué es cada uno.</p></div>@endif
             <div class="form-group"><label><input type="hidden" name="activo" value="0"><input type="checkbox" name="activo" value="1" @checked((bool) $v('activo', true))> Activo</label></div>
 
             @if ($p && \App\Services\PoliciaAdminService::tieneCuotaPropia($p))

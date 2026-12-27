@@ -3,7 +3,7 @@
 {{-- PIN de las consultas sin sesión: la de toda la plantilla (/vista) y el link compartido de un agente. --}}
 @php
     $titulo ??= 'Cuadrante mensual';
-    $explicacion ??= 'Escribe el PIN de la vista del cuadrante. En este dispositivo no se volverá a pedir.';
+    $explicacion ??= 'Escribe el PIN de la vista del cuadrante. En este dispositivo no se volverá a pedir en '.\App\Http\Controllers\CuadranteController::HORAS_PIN_VISTA.' horas.';
     $accion ??= route('vista.pin');
 @endphp
 

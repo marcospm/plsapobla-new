@@ -60,7 +60,8 @@ class GuiasAlDiaTest extends E2ETestCase
         ],
         'compensacion' => [
             '/inicio' => ['Permisos y cambios', 'Días de compensación'],
-            '/compensacion' => ['Saldo', 'Pedir compensación'],
+            '/compensacion' => ['Saldo', 'No caducan', 'Pedir compensación', 'Ver de qué son mis días'],
+            '/compensacion/dias' => ['Días concedidos', 'Días pedidos o disfrutados'],
             '/compensacion/nueva' => ['Tus próximos días con turno', 'Turno', 'Motivo (opcional)', 'Enviar'],
         ],
         'turnos-extra' => [
@@ -159,6 +160,11 @@ class GuiasAlDiaTest extends E2ETestCase
             '/turnos-extra' => ['Gestión', 'Publicar turnos', 'Seleccionar todos los de', 'Continuar', '3 días', '1 semana', '10 días', 'O escribe los días', 'antes del turno', 'desde hoy', 'Apuntarse hasta', 'Turnos abiertos', 'Cambiar plazo', 'Cerrar ya', 'Avisar de los turnos sin asignar desde estos días antes',
                 'Apuntar agente', 'Ver ficha', 'Consultar turnos', 'Inscripción', 'En plazo', 'Plazo cerrado', 'Publicar un turno a mano', 'Cuadrar con las ausencias', 'policías faltan en turnos bajo mínimo', 'Ver por agente', 'Desglose'],
             '/turnos-extra?agente=6' => ['generados por sus ausencias', 'ausencias suyas por publicar', 'Todos los turnos convocados'],
+        ],
+        'compensacion' => [
+            '/compensacion' => ['Gestionar días'],
+            '/configuraciones' => ['Permisos y ausencias', 'Días de compensación', 'Horas que son un día libre'],
+            '/compensacion/dias' => ['Pendientes de horas extra', 'Añadir o quitar días u horas', 'un día libre', 'Días de cada agente', 'Historial'],
         ],
         'turnos-especificos' => [
             '/turnos-especificos' => ['Asignar'],

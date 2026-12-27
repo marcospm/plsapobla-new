@@ -4,7 +4,7 @@
     ancho; al tocarla se abre a tamaño completo.
 --}}
 @props(['numero', 'titulo', 'img' => null, 'alt' => '', 'movil' => false, 'ancha' => false, 'etiqueta' => 'PASO'])
-<section class="guia-paso" id="paso-{{ \Illuminate\Support\Str::slug((string) $numero) }}">
+<section class="guia-paso">
     <div class="guia-paso-cabecera">
         <span class="guia-paso-num" aria-hidden="true">{{ $numero }}</span>
         <div>

@@ -49,7 +49,7 @@ class CambioTurnoService
         return (string) ($p?->numero_interno ?: $p?->username ?: $p?->id ?? '—');
     }
 
-    /** AP, compensación o vacaciones (activas o ya en el cuadrante) impiden cambiar ese día. */
+    /** AP, compensación, vacaciones, baja o permiso (activos o ya en el cuadrante) impiden cambiar ese día, también si dentro del tramo libraba. */
     public function bloqueo(int $pid, string $f): ?array
     {
         $tipos = DB::table('app_cuadrante_dias as d')->join('app_cuadrantes as c', 'c.id', '=', 'd.cuadrante_id')
@@ -66,6 +66,12 @@ class CambioTurnoService
         $vac = $activa('app_solicitudes_vacaciones')->where('fecha_inicio', '<=', $f)->where('fecha_fin', '>=', $f)->first(['estado']);
         if ($vac || in_array('vacaciones', $tipos, true)) {
             return ['tipo' => 'vacaciones', 'label' => 'vacaciones', 'pendiente' => $vac?->estado === 'pendiente_aprobacion'];
+        }
+        foreach (['baja', 'permiso'] as $tipo) {
+            $s = $activa("app_solicitudes_{$tipo}")->where('fecha_inicio', '<=', $f)->where('fecha_fin', '>=', $f)->first(['estado']);
+            if ($s || in_array($tipo, $tipos, true)) {
+                return ['tipo' => $tipo, 'label' => $tipo, 'pendiente' => $s?->estado === 'pendiente_aprobacion'];
+            }
         }
 
         return null;
@@ -319,9 +325,11 @@ class CambioTurnoService
                 $marcar($bloqueado, $s->solicitante_id, $s->fecha);
             }
         }
-        foreach (DB::table('app_solicitudes_vacaciones')->whereIn('estado', Ausencias::ACTIVOS)
-            ->where('fecha_inicio', '<=', $hasta)->where('fecha_fin', '>=', $desde)->get(['solicitante_id', 'fecha_inicio', 'fecha_fin']) as $s) {
-            $marcarRango($bloqueado, $s->solicitante_id, $s->fecha_inicio, $s->fecha_fin);
+        foreach (['app_solicitudes_vacaciones', 'app_solicitudes_baja', 'app_solicitudes_permiso'] as $tabla) {
+            foreach (DB::table($tabla)->whereIn('estado', Ausencias::ACTIVOS)
+                ->where('fecha_inicio', '<=', $hasta)->where('fecha_fin', '>=', $desde)->get(['solicitante_id', 'fecha_inicio', 'fecha_fin']) as $s) {
+                $marcarRango($bloqueado, $s->solicitante_id, $s->fecha_inicio, $s->fecha_fin);
+            }
         }
         foreach (DB::table(self::TABLA)->where('estado', 'aprobada')
             ->where(fn ($q) => $q->whereBetween('fecha_solicitante', [$anioIni, $anioFin])->orWhereBetween('fecha_destinatario', [$anioIni, $anioFin]))
@@ -662,7 +670,7 @@ class CambioTurnoService
     private function validarPropuesta(Policia $sol, Policia $dest, string $fSol, string $tSol, string $fDest, string $tDest, bool $manual): void
     {
         $this->assertTurnoPorTurno($tSol, $tDest);
-        // Primero las ausencias: dan el mensaje más claro (AP, compensación o vacaciones).
+        // Primero las ausencias: dan el mensaje más claro (AP, compensación, vacaciones, baja o permiso).
         $this->assertSinAusencias($sol, $dest, $fSol, $fDest);
         // Antes que el cuadrante: un turno extra no sale entre las opciones, y así el mensaje es claro.
         $this->assertExtrasEmparejados($sol, $fSol, $tSol, $dest, $fDest, $tDest);
@@ -998,6 +1006,7 @@ class CambioTurnoService
             }
             $aplicado = $s->aplicada_en || $s->estado === 'aprobada';
             if ($aplicado) {
+                $this->assertSePuedeDeshacer($s, $sol, $dest);
                 $this->deshacer($s, $sol, $dest);
             }
             DB::table(self::TABLA)->where('id', $id)->update([
@@ -1081,6 +1090,19 @@ class CambioTurnoService
         }
         if ($destExtra) {
             $this->moverVacante($fDest, $s->turno_destinatario, (int) $dest->id, (int) $sol->id);
+        }
+    }
+
+    /** Deshacerlo borraría del cuadrante un AP, compensación o vacaciones aprobados después, que seguirían gastando sus días. */
+    private function assertSePuedeDeshacer(object $s, object $sol, object $dest): void
+    {
+        foreach ([$sol, $dest] as $p) {
+            foreach (array_unique([substr($s->fecha_solicitante, 0, 10), substr($s->fecha_destinatario, 0, 10)]) as $f) {
+                $b = $this->bloqueo((int) $p->id, $f);
+                if ($b && ! $b['pendiente'] && in_array($b['tipo'], ['ap', 'compensacion', 'vacaciones'], true)) {
+                    throw new ErrorNegocio('Nº '.self::num($p)." tiene {$b['label']} el ".Fechas::corta($f).', un día de este cambio. Hay que cancelarlo antes de deshacer el cambio.');
+                }
+            }
         }
     }
 

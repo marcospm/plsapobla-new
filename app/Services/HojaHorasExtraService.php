@@ -417,7 +417,9 @@ class HojaHorasExtraService
             if ($h->estado !== 'procesada') {
                 throw new ErrorNegocio('Esta hoja no está procesada: la corrige el agente.');
             }
-            DB::table(self::TABLA)->where('id', $id)->update(['datos' => json_encode(self::normalizar($raw), JSON_UNESCAPED_UNICODE), 'actualizado_en' => now()]);
+            $datos = self::normalizar($raw);
+            DB::table(self::TABLA)->where('id', $id)->update(['datos' => json_encode($datos, JSON_UNESCAPED_UNICODE), 'actualizado_en' => now(),
+                'compensacion' => $h->compensacion === 'gestionada' ? 'gestionada' : DiasCompensacionService::estadoAlProcesar($datos)]);
             $num = Policia::whereKey($h->policia_id)->value('numero_interno') ?: $h->policia_id;
             DB::table('app_auditoria')->insert(['accion' => 'hoja_extra_corregir', 'actor_id' => $u->id, 'actor_label' => $u->nombre ?: $u->username, 'objetivo_id' => $h->policia_id,
                 'objetivo_label' => (string) $num, 'resumen' => "Hoja de horas extra corregida · {$num} · ".Fechas::corta($h->fecha),
@@ -484,7 +486,7 @@ class HojaHorasExtraService
             throw new ErrorNegocio('Solo se puede procesar una hoja ya enviada.');
         }
         ComoUsuario::autorizado($u, fn () => DB::table(self::TABLA)->where('id', $id)->where('estado', 'enviada')
-            ->update(['estado' => 'procesada', 'procesada_en' => now(), 'procesada_por_id' => $u->id, 'actualizado_en' => now()]))
+            ->update(['estado' => 'procesada', 'compensacion' => DiasCompensacionService::estadoAlProcesar(self::datos($h)), 'procesada_en' => now(), 'procesada_por_id' => $u->id, 'actualizado_en' => now()]))
             || throw new ErrorNegocio('La hoja cambió en otra sesión. Vuelve a abrirla.');
 
         return $this->find($id);

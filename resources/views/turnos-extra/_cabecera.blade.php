@@ -1,4 +1,4 @@
-<h1>Turno extra · {{ $item['municipio'] }}</h1>
+<x-cabecera :titulo="'Turno extra · '.$item['municipio']" :volver="route('turnos-extra.index')" />
 <div class="card mb-4"><div class="card-body">
     <p><strong>Fecha:</strong> {{ \App\Support\Fechas::conDia($item['fecha']) }}@if ($item['fechaFin'] !== $item['fecha']) – {{ \App\Support\Fechas::conDia($item['fechaFin']) }}@endif · {{ $item['horario'] }}</p>
     <p><strong>Motivo:</strong> {{ $item['motivo'] }}</p>

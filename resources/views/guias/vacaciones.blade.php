@@ -23,6 +23,8 @@
     <p class="guia-caja-titulo">Bueno es saberlo</p>
     <ul class="mb-0">
         <li>De la cuota anual <strong>solo se descuentan los días en que tenías servicio</strong>. Los días libres del tramo no cuentan.</li>
+        <li>Si ese día tienes asignado un <strong>turno extra</strong>, no puedes pedir vacaciones: pide antes al administrador o a un responsable del cuadrante que te lo quite.</li>
+        <li>Si eres <strong>policía tutor</strong>, los días de vacaciones aprobados dejan de ser de policía tutor. Si se cancelan, vuelven.</li>
         <li>No las tiene que aceptar ningún compañero: las aprueba <strong>el administrador o un responsable del cuadrante</strong>.</li>
         <li>Si varios agentes piden el mismo periodo, la pantalla te dice tu <strong>prioridad por antigüedad</strong>.</li>
         <li>La app comprueba las normas de Configuraciones (cuota anual, máximo de agentes por grupo, que el grupo no se quede sin nadie…) y te avisa si algo no cuadra.</li>

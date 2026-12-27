@@ -6,7 +6,7 @@
 
 @section('content')
 <div class="container">
-    <h1>Sugerencia</h1>
+    <x-cabecera titulo="Sugerencia" :volver="route('sugerencias.index')" />
     <div class="card"><div class="card-body">
         <p class="text-muted">De: {{ $svc->autorVisible($s, auth()->user()) ? 'Nº '.($nums[$s->autor_id] ?? '?') : 'Anónimo' }}{{ \App\Services\SugerenciaService::anonima($s) && $mia ? ' (enviada como anónima)' : '' }}
             · {{ (new DateTimeImmutable($s->creado_en))->setTimezone(\App\Support\Fechas::tz())->format('d/m/Y H:i') }}@if ($s->editado_en ?? null) · editada @endif</p>
@@ -22,7 +22,6 @@
                 <form method="POST" action="{{ route('sugerencias.destroy', $s->id) }}">@csrf<button class="btn btn-danger" type="submit" data-confirmar="¿Retirar esta sugerencia del buzón?" data-confirmar-peligro>Eliminar</button></form>
             </div>
         @endif
-        <p style="margin-top:1rem"><a href="{{ route('sugerencias.index') }}" class="btn btn-volver" data-volver>← Volver</a></p>
     </div></div>
 </div>
 @endsection

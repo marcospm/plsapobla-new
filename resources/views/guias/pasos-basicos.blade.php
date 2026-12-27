@@ -137,7 +137,7 @@
 </div>
 <div class="guia-caja guia-nota" id="pin-vista">
     <p class="guia-caja-titulo">La vista directa pide un PIN</p>
-    <p>La primera vez que abras <strong>policialocalsapobla.es/vista</strong> te pedirá un <strong>PIN</strong>. Escríbelo y toca <strong>Ver cuadrante</strong>. En el mismo móvil <strong>no te lo volverá a pedir</strong> (solo si el PIN cambia).</p>
+    <p>Al abrir <strong>policialocalsapobla.es/vista</strong> te pedirá un <strong>PIN</strong>. Escríbelo y toca <strong>Ver cuadrante</strong>. En el mismo móvil <strong>no te lo volverá a pedir en 12 horas</strong>.</p>
     <p>El PIN se lo tienes que pedir a <strong>David Uribe</strong> o <strong>Marcos Pacheco</strong>. Si ya has iniciado sesión en la app, no hace falta ponerlo.</p>
 </div>
 

@@ -35,6 +35,19 @@
     @if ($h->estado === 'procesada' && ! $corrigeProcesada && (int) $h->policia_id === (int) auth()->id())
         <p class="text-muted">Ya está procesada. Si hay que corregir algo, pídeselo al administrador o a un responsable del cuadrante.</p>
     @endif
+    @if ($h->estado === 'procesada' && $gestionaDias && $h->compensacion === 'pendiente')
+        <div class="card card-gestion mb-4" id="compensacion-hoja"><div class="card-body">
+            <h2 class="tarjeta-titulo">Días de compensación de esta hoja</h2>
+            @include('compensacion._decidir')
+        </div></div>
+    @elseif ($apunte && ($gestionaDias || (int) $h->policia_id === (int) auth()->id()))
+        <div class="card mb-4" id="compensacion-hoja"><div class="card-body d-flex gap-2" style="flex-wrap:wrap;align-items:center;justify-content:space-between">
+            <p class="mb-0">Compensación por esta hoja: <strong>{{ $apunte->dias || $apunte->minutos ? \App\Services\DiasCompensacionService::texto((int) $apunte->dias, (int) $apunte->minutos) : 'ninguna' }}</strong>{{ $apunte->motivo ? " · {$apunte->motivo}" : '' }}</p>
+            @if ($gestionaDias)
+                <form method="POST" action="{{ route('compensacion.dias.anular', $apunte->id) }}" data-confirmar="¿Anular lo decidido? La hoja vuelve a quedar pendiente y podrás poner otros días." data-confirmar-boton="Anular">@csrf<button class="btn btn-sm btn-secondary" type="submit">Cambiar los días</button></form>
+            @endif
+        </div></div>
+    @endif
     <div style="overflow-x:auto"><div class="hx" id="hx-hoja">
         <div style="text-align:center;font-weight:700;font-size:11px">Ajuntament de Sa Pobla</div>
         <div style="text-align:center;font-weight:700;font-size:12px;border:1px solid #111;padding:4px;margin:6px 0 8px">RELACIÓ D'HORES EXTRES TREBALLADORS DEL COS DE LA POLICIA LOCAL</div>

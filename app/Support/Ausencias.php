@@ -188,7 +188,40 @@ class Ausencias
             }
         }
 
+        if ($tipo !== 'baja' && ($extra = $this->extraAsignado($pid, $inicio, $fin))) {
+            $out[] = self::textoExtra($extra);
+        }
+
         return $out;
+    }
+
+    /**
+     * Primer turno extra asignado (de Sa Pobla o de otro municipio) que tiene el agente entre esas fechas: «el 12/03 (Día)».
+     * Con él no se puede estar ausente: primero se le quita el extra. La baja no se mira: esa lo libera sola.
+     */
+    public function extraAsignado(int $pid, string $inicio, string $fin): ?string
+    {
+        $v = DB::table('app_vacantes')->where('policia_asignado_id', $pid)->whereBetween('fecha', [$inicio, $fin])->orderBy('fecha')->first(['fecha', 'turno']);
+        if ($v) {
+            return 'el '.Fechas::corta($v->fecha).' ('.CuadranteMensual::labelTurno($v->turno).')';
+        }
+        $m = DB::table('turnos_municipales_inscripciones as i')->join('turnos_municipales as t', 't.id', '=', 'i.turno_municipal_id')
+            ->where('i.policia_id', $pid)->where('i.estado', 'asignado')->where('t.activo', true)
+            ->where('t.fecha_inicio', '<=', $fin)->where('t.fecha_fin', '>=', $inicio)->orderBy('t.fecha_inicio')->first(['t.fecha_inicio', 't.municipio']);
+
+        return $m ? 'el '.Fechas::corta($m->fecha_inicio)." en {$m->municipio}" : null;
+    }
+
+    private static function textoExtra(string $extra): string
+    {
+        return "Ya tienes un turno extra asignado {$extra}. Antes, el administrador o un responsable del cuadrante lo tiene que quitar.";
+    }
+
+    public function assertSinExtra(int $pid, string $inicio, string $fin): void
+    {
+        if ($extra = $this->extraAsignado($pid, $inicio, $fin)) {
+            throw new ErrorNegocio(self::textoExtra($extra));
+        }
     }
 
     public function assertSinConflictos(string $tipo, int $pid, string $inicio, ?string $fin = null, array $excluir = []): void

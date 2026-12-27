@@ -143,18 +143,15 @@ class PanelInicioService
     }
 
     /**
-     * Lo que pide actuar a este usuario, con su número y a dónde ir. Solo lo que tiene algo pendiente.
+     * Los turnos que piden actuar a este usuario, con su número y a dónde ir. Solo turnos: lo demás (hojas de horas extra,
+     * vacaciones, copias de la base…) está en Pendientes (PendientesService).
      *
-     * @param  array<string, int>  $pendientesPorTipo  pendientes de su bandeja por tipo
      * @return list<array{num: int, texto: string, url: string, urgente: bool, cuadre?: bool, detalle?: list<string>, aviso?: list<string>}>
      */
-    public function alertas(Policia $u, array $pendientesPorTipo = []): array
+    public function alertas(Policia $u): array
     {
         $alertas = [];
-        // rescue: justo después de desplegar, la tabla puede no existir todavía.
-        if ($u->isAdmin() && ($copia = rescue(fn () => app(CopiaBaseService::class)->aviso()))) {
-            $alertas[] = $copia + ['url' => route('copias-base'), 'urgente' => true];
-        }
+
         $puedeRepartir = $this->turnosExtra->puedeAsignar($u);
         $reparto = app(RepartoExtraService::class);
         $repartir = $puedeRepartir ? (int) collect($reparto->anios())->sum('repartibles') : 0;
@@ -189,13 +186,6 @@ class PanelInicioService
         } elseif ($puedeRepartir) {
             $alertas[] = ['num' => $repartir, 'aviso' => $aviso, 'texto' => $repartir === 1 ? 'turno listo para repartir' : 'turnos listos para repartir', 'url' => route('turnos-extra.reparto'), 'urgente' => false];
         }
-        if ($this->turnosExtra->puedeGestionar($u)) {
-            $hojas = DB::table('app_hojas_horas_extra')->where('estado', 'enviada')->count();
-            $alertas[] = ['num' => $hojas, 'texto' => $hojas === 1 ? 'hoja de horas extra por procesar' : 'hojas de horas extra por procesar', 'url' => route('hojas.pendientes'), 'urgente' => false];
-        }
-        $vacaciones = $pendientesPorTipo['vacaciones'] ?? 0;
-        $alertas[] = ['num' => $vacaciones, 'texto' => $vacaciones === 1 ? 'solicitud de vacaciones por resolver' : 'solicitudes de vacaciones por resolver',
-            'url' => route('vacaciones.planificacion'), 'urgente' => false];
 
         return array_values(array_filter($alertas, fn ($a) => $a['num'] > 0));
     }

@@ -4,7 +4,7 @@
 
 @section('content')
 <div class="container">
-    <h1>Petición de {{ $tipo }} · Nº {{ $agente?->numero_interno }}</h1>
+    <x-cabecera :titulo="'Petición de '.$tipo.' · Nº '.$agente?->numero_interno" :volver="route('material.index', $tipo)" />
     <div class="card"><div class="card-body">
         <p><strong>Fecha:</strong> {{ \App\Support\Fechas::conDia($s->fecha) }} · @include('partials.estado', ['estado' => $s->estado])</p>
         <ul>@foreach (\App\Services\MaterialService::lineas($s) as $l)<li>{{ $l['cantidad'] }} × {{ $l['label'] }}{{ ! empty($l['talla']) ? ' ('.$l['talla'].')' : '' }}{{ ! empty($l['detalle']) ? ' – '.$l['detalle'] : '' }}</li>@endforeach</ul>
@@ -40,7 +40,6 @@
             @if ($puedeCancelar && $pendiente && $propia)
                 <form method="POST" action="{{ route('material.accion', [$tipo, $s->id, 'cancelar']) }}">@csrf<button class="btn btn-outline-danger" type="submit" data-confirmar="¿Retirar esta petición? Quedará cancelada y se avisará al responsable." data-confirmar-boton="Retirar" data-confirmar-peligro>Retirar solicitud</button></form>
             @endif
-            <a href="{{ route('material.index', $tipo) }}" class="btn btn-volver" data-volver>← Volver</a>
         </div>
     </div></div>
 </div>

@@ -4,7 +4,7 @@
 
 @section('content')
 <div class="container">
-    <h1>Turno específico · Nº {{ $agente?->numero_interno ?: '—' }}</h1>
+    <x-cabecera :titulo="'Turno específico · Nº '.($agente?->numero_interno ?: '—')" :volver="route('turnos-especificos.index')" />
     <div class="card"><div class="card-body">
         <p><strong>Especialidad:</strong> {{ $esp }}</p>
         <p><strong>Fecha:</strong> {{ \App\Support\Fechas::conDia($s->fecha) }}</p>
@@ -55,7 +55,6 @@
                 <a href="{{ route('hojas.form', ['especifico', $s->id]) }}" class="btn btn-primary">Rellenar hoja de horas extra</a>
             @endif
             @if ($propia)@include('turnos-especificos._editar-cancelar')@endif
-            <a href="{{ route('turnos-especificos.index') }}" class="btn btn-volver" data-volver>← Volver</a>
         </div>
     </div></div>
 </div>

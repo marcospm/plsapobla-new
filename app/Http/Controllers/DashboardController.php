@@ -67,7 +67,7 @@ class DashboardController extends Controller
         $porTipo = collect($pendientes)->countBy('tipo')->all();
         // Quien gestiona el cuadrante: dotación de los próximos días y alertas que piden actuar.
         $verPanel = $panel->puedeVer($user);
-        $alertas = $verPanel ? $panel->alertas($user, $porTipo) : [];
+        $alertas = $verPanel ? $panel->alertas($user) : [];
         // Solo para leer, igual que lo ve quien lo aprueba y también en el número de cada botón: el supervisor, los cambios de
         // turno de todos; cada responsable, lo que piden sus agentes. Va después de las alertas, que son de lo que pide actuar.
         $paraLeer = rescue(fn () => app(PendientesService::class)->cambiosParaLeer($user), [], true);

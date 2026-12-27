@@ -17,7 +17,7 @@ class PendientesService
     /** Tipo de pendiente => módulo del menú del inicio que lo contiene. */
     public const MODULO_DE_TIPO = ['ap' => 'ap', 'bajas' => 'bajas', 'compensacion' => 'compensacion', 'vacaciones' => 'vacaciones', 'permisos' => 'permisos', 'cambios' => 'cambios',
         'prolongacion' => 'prolongacion', 'turnos-especificos' => 'turnosEspecificos', 'vestuario' => 'vestuario', 'armamento' => 'armamento',
-        'sugerencias' => 'sugerencias', 'hojasHorasExtra' => 'hojasHorasExtra'];
+        'sugerencias' => 'sugerencias', 'hojasHorasExtra' => 'hojasHorasExtra', 'diasCompensacion' => 'compensacion'];
 
     /**
      * Pendientes que el usuario puede abrir: los de un módulo apagado no se enseñan, salvo al admin.
@@ -73,6 +73,8 @@ class PendientesService
         'vacaciones' => ['solicitud de vacaciones', 'solicitudes de vacaciones'], 'permisos' => ['permiso', 'permisos'], 'prolongacion' => ['prolongación', 'prolongaciones'],
         'turnos-especificos' => ['turno especial', 'turnos especiales'], 'vestuario' => ['petición de vestuario', 'peticiones de vestuario'], 'armamento' => ['petición de armamento', 'peticiones de armamento'],
         'sugerencias' => ['sugerencia', 'sugerencias'], 'hojasHorasExtra' => ['hoja de horas extra por procesar', 'hojas de horas extra por procesar'],
+        'diasCompensacion' => ['hoja con días de compensación por decidir', 'hojas con días de compensación por decidir'],
+        'copiaBase' => ['aviso de la copia de la base de datos', 'avisos de la copia de la base de datos'],
         'hojasPorEnviar' => ['hoja de horas extra por enviar', 'hojas de horas extra por enviar'], 'turnosPorOrdenar' => ['turno extra por ordenar', 'turnos extra por ordenar'],
         'cuantosTurnos' => ['respuesta sobre con cuántos turnos extra te conformas', 'respuestas sobre con cuántos turnos extra te conformas']];
 
@@ -308,6 +310,15 @@ class PendientesService
         $hojas = app(HojaHorasExtraService::class);
         if ($hojas->puedeGestionar($u) && ($n = DB::table(HojaHorasExtraService::TABLA)->where('estado', 'enviada')->count())) {
             $out[] = ['tipo' => 'hojasHorasExtra', 'titulo' => "{$n} hoja(s) de horas extra por procesar", 'detalle' => '', 'url' => route('hojas.pendientes'), 'cuantas' => $n];
+        }
+        $dias = app(DiasCompensacionService::class);
+        if ($dias->puedeGestionar($u) && ($n = $dias->cuantasPendientes())) {
+            $out[] = ['tipo' => 'diasCompensacion', 'titulo' => "{$n} hoja(s) de horas extra con días de compensación por decidir", 'detalle' => '', 'url' => route('compensacion.dias'), 'cuantas' => $n];
+        }
+        // rescue: justo después de desplegar, la tabla puede no existir todavía.
+        if ($u->isAdmin() && ($copia = rescue(fn () => app(CopiaBaseService::class)->aviso()))) {
+            // La primera, para que se vea también en Inicio, que solo enseña unas pocas.
+            array_unshift($out, ['tipo' => 'copiaBase', 'titulo' => ucfirst(str_starts_with($copia['texto'], 'aviso') ? $copia['texto'] : "{$copia['num']} {$copia['texto']}"), 'detalle' => '', 'url' => route('copias-base')]);
         }
 
         return $out;

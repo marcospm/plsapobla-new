@@ -12,7 +12,7 @@
 
 @section('content')
 <div class="container">
-    <h1>{{ $cfg['corto'] }} · {{ $agente?->numero_interno ?: '—' }}</h1>
+    <x-cabecera :titulo="$cfg['corto'].' · '.($agente?->numero_interno ?: '—')" :volver="route($ruta.'.index')" />
     @if ($puedeAprobar)
         <x-aviso tipo="accion" titulo="Acción requerida" class="aviso-arriba">Esta solicitud está pendiente: puedes aprobarla o rechazarla.</x-aviso>
     @endif
@@ -102,7 +102,6 @@
 
         <div class="actions d-flex gap-2 flex-wrap items-start mt-4">
             @include('ausencias._editar-cancelar', ['parte' => 'agente'])
-            <a href="{{ route($ruta.'.index') }}" class="btn btn-volver" data-volver>← Volver</a>
         </div>
     </div></div>
 </div>

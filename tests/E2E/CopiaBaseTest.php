@@ -171,6 +171,7 @@ class CopiaBaseTest extends E2ETestCase
 
         DB::table(CopiaBaseService::TABLA)->update(['hecha_en' => gmdate('Y-m-d H:i:s', time() - 3 * 86400 - 60)]);
         $this->puedeVer(1, '/inicio')->assertSee('días sin copia de la base de datos');
+        $this->puedeVer(1, '/pendientes')->assertSee('días sin copia de la base de datos')->assertSee('Ver copias');
         $this->puedeVer(2, '/inicio')->assertDontSee('sin copia de la base');
     }
 

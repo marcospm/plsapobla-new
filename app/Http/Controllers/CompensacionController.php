@@ -5,7 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Policia;
 use App\Services\AusenciaService;
 use App\Services\CompensacionService;
-use App\Support\Fechas;
+use App\Services\DiasCompensacionService;
 
 class CompensacionController extends AusenciaController
 {
@@ -34,16 +34,9 @@ class CompensacionController extends AusenciaController
 
     protected function resumen(Policia $user): ?string
     {
-        $anio = (int) substr(Fechas::hoy(), 0, 4);
-        $s = $this->comp->saldo($user, $anio);
+        $s = $this->comp->saldo($user);
 
-        $txt = "Saldo {$anio}: <strong>{$s['restantes']}</strong> de {$s['total']}";
-        if (substr(Fechas::hoy(), 5, 2) === '12') {
-            $n = $this->comp->saldo($user, $anio + 1);
-            $txt .= ' · saldo '.($anio + 1).": <strong>{$n['restantes']}</strong> de {$n['total']}";
-        }
-
-        return $txt.'.';
+        return 'Saldo: te quedan <strong>'.DiasCompensacionService::texto($s['restantes'], $s['minutos']).'</strong>. No caducan.';
     }
 
     /** Con policia_id de otro agente, en su nombre (lo comprueba el servicio: admin o responsable del cuadrante). */

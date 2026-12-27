@@ -91,8 +91,11 @@ class CuadranteController extends Controller
         ]);
     }
 
-    /** Cookie que recuerda el PIN de /vista en el dispositivo (un año). */
+    /** Cookie que recuerda el PIN de /vista en el dispositivo: «hasta cuándo|huella». */
     private const COOKIE_PIN_VISTA = 'vista_pin';
+
+    /** Horas que se recuerda el PIN de /vista desde que se pone. */
+    public const HORAS_PIN_VISTA = 12;
 
     /** Huella del PIN actual: si se cambia PIN_VISTA, los dispositivos lo vuelven a pedir. */
     private static function huellaPinVista(): string
@@ -107,7 +110,10 @@ class CuadranteController extends Controller
             return true;
         }
 
-        return self::pinRecordado($request, self::COOKIE_PIN_VISTA, self::huellaPinVista());
+        // La hora va en la cookie (cifrada): las guardadas antes de que caducara no la llevan y ya no valen.
+        [$hasta, $huella] = array_pad(explode('|', (string) $request->cookie(self::COOKIE_PIN_VISTA, ''), 2), 2, '');
+
+        return (int) $hasta > now()->timestamp && hash_equals(self::huellaPinVista(), $huella);
     }
 
     /** El dispositivo ya puso el PIN: su cookie guarda la huella vigente (si el PIN cambia, deja de valer). */
@@ -189,7 +195,7 @@ class CuadranteController extends Controller
         return hash_hmac('sha256', $enlace->token.'|'.$enlace->pin_hash, (string) config('app.key'));
     }
 
-    /** Comprueba el PIN del link y lo recuerda en este dispositivo, como el de /vista. */
+    /** Comprueba el PIN del link y lo recuerda en este dispositivo (un año). */
     public function compartidoPin(Request $request, string $token): RedirectResponse
     {
         [$enlace] = $this->enlaceVigente($token);
@@ -227,7 +233,7 @@ class CuadranteController extends Controller
         ])->header('Cache-Control', 'no-store, no-cache, must-revalidate')->header('X-Robots-Tag', 'noindex');
     }
 
-    /** Comprueba el PIN de /vista y lo recuerda en este dispositivo. */
+    /** Comprueba el PIN de /vista y lo recuerda en este dispositivo durante HORAS_PIN_VISTA. */
     public function vistaPin(Request $request): RedirectResponse
     {
         $pin = trim((string) $request->input('pin', ''));
@@ -241,7 +247,8 @@ class CuadranteController extends Controller
             return redirect($destino)->withErrors(['pin' => 'PIN incorrecto.']);
         }
 
-        return redirect($destino)->withCookie(cookie(self::COOKIE_PIN_VISTA, self::huellaPinVista(), 60 * 24 * 365));
+        return redirect($destino)->withCookie(cookie(self::COOKIE_PIN_VISTA,
+            now()->addHours(self::HORAS_PIN_VISTA)->timestamp.'|'.self::huellaPinVista(), 60 * self::HORAS_PIN_VISTA));
     }
 
     /**

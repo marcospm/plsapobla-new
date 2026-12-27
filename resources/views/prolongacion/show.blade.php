@@ -4,7 +4,7 @@
 
 @section('content')
 <div class="container">
-    <h1>Prolongación · Nº {{ $agente?->numero_interno ?: '—' }}</h1>
+    <x-cabecera :titulo="'Prolongación · Nº '.($agente?->numero_interno ?: '—')" :volver="route('prolongacion.index')" />
     @if ($soloLee && $s->estado === 'pendiente_aprobacion')
         <x-aviso tipo="info" titulo="Pendiente de aprobación" class="aviso-arriba">Es de un agente a tu cargo. Falta que la apruebe el administrador o un responsable del cuadrante.</x-aviso>
     @endif
@@ -62,7 +62,6 @@
                 <a href="{{ route('hojas.form', ['prolongacion', $s->id]) }}" class="btn btn-primary">Rellenar hoja de horas extra</a>
             @endif
             @if ($propia)@include('prolongacion._editar-cancelar')@endif
-            <a href="{{ route('prolongacion.index') }}" class="btn btn-volver" data-volver>← Volver</a>
         </div>
     </div></div>
 </div>

@@ -36,7 +36,7 @@
         <li>Se cambia <strong>turno por turno</strong>: un día libre no se intercambia.</li>
         <li>Hay que pedirlo con <strong>antelación</strong> (la pantalla te dice cuánta: ahora mismo, 72 horas).</li>
         <li>Los <strong>turnos extra</strong> no se pueden cambiar.</li>
-        <li>La app comprueba sola las reglas (descanso, antelación…): si algo no cuadra, te lo dice y no deja enviarlo.</li>
+        <li>La app comprueba sola las reglas (descanso, antelación…): si algo no cuadra, te lo dice y no deja enviarlo. Tampoco deja si uno de los dos está de vacaciones, de baja o de permiso alguno de los dos días.</li>
     </ul>
 </div>
 

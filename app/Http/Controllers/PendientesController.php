@@ -27,7 +27,7 @@ class PendientesController extends Controller
     public const GRUPOS = [
         'cambios' => 'Cambios de turno', 'ap' => 'Asuntos propios', 'vacaciones' => 'Vacaciones', 'compensacion' => 'Días de compensación',
         'bajas' => 'Bajas', 'permisos' => 'Permisos', 'prolongacion' => 'Prolongaciones', 'turnos-especificos' => 'Turnos específicos',
-        'vestuario' => 'Vestuario', 'armamento' => 'Armamento', 'hojasHorasExtra' => 'Hojas de horas extra', 'sugerencias' => 'Sugerencias',
+        'vestuario' => 'Vestuario', 'armamento' => 'Armamento', 'hojasHorasExtra' => 'Hojas de horas extra', 'diasCompensacion' => 'Días por horas extra', 'sugerencias' => 'Sugerencias', 'copiaBase' => 'Copia de la base de datos',
         'hojasPorEnviar' => 'Tus hojas de horas extra', 'turnosPorOrdenar' => 'Tus turnos extra', 'cuantosTurnos' => 'Con cuántos turnos extra te conformas',
     ];
 

@@ -16,6 +16,7 @@ use App\Http\Controllers\CuadranteController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DestinatariosAvisosController;
 use App\Http\Controllers\DiagnosticoBaseController;
+use App\Http\Controllers\DiasCompensacionController;
 use App\Http\Controllers\EspecialidadController;
 use App\Http\Controllers\GuiaController;
 use App\Http\Controllers\HojaHorasExtraController;
@@ -180,6 +181,13 @@ Route::middleware('auth')->group(function () {
             Route::post('/{id}/editar', 'update')->whereNumber('id')->name('update');
         });
     }
+    // Cuenta de días de compensación: cada agente, la suya; administración y responsables del cuadrante la gestionan (lo comprueba el servicio).
+    Route::prefix('compensacion/dias')->middleware('modulo:compensacion')->controller(DiasCompensacionController::class)->group(function () {
+        Route::get('/', 'index')->name('compensacion.dias');
+        Route::post('/', 'store')->name('compensacion.dias.store');
+        Route::post('/hoja/{hoja}', 'hoja')->whereNumber('hoja')->name('compensacion.dias.hoja');
+        Route::post('/{movimiento}/anular', 'anular')->whereNumber('movimiento')->name('compensacion.dias.anular');
+    });
     // Permisos: el documento de cada uno y los tipos (admin y responsables del cuadrante, lo comprueba el controlador).
     Route::prefix('permisos')->middleware('modulo:permisos')->name('permisos.')->group(function () {
         Route::get('/{id}/documento', [PermisoController::class, 'documento'])->whereNumber('id')->name('documento');
@@ -406,6 +414,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/', 'ajuste')->name('ajuste');
         Route::post('/', 'aplicarAjuste')->name('aplicarAjuste');
         Route::post('/quitar', 'quitarAjuste')->name('quitarAjuste');
+        Route::post('/abrir-plaza/{vacante}', 'abrirPlaza')->whereNumber('vacante')->name('abrirPlaza');
         Route::post('/varios', 'aplicarVarios')->name('aplicarVarios');
         Route::get('/historial', 'historial')->name('historial');
         Route::post('/tutor/{periodo}/quitar', 'quitarTutor')->whereNumber('periodo')->name('quitarTutor');

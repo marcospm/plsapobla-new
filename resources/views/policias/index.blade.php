@@ -7,7 +7,7 @@
         $h = '';
         foreach ($lista as $c) {
             $n = $c[$campo];
-            if (! ($campo === 'ap' ? $c['apConCupo'] : $c['conCupo']) && $campo !== 'compensacion') {
+            if (! ($campo === 'ap' ? $c['apConCupo'] : $c['conCupo'])) {
                 $h .= '<div style="white-space:nowrap" title="Aprobados y pendientes. La app no lleva el cupo de '.$c['anio'].', así que no sabe cuántos le quedan"><span class="text-muted">'.$c['anio'].' </span>'.\App\Support\AnioCupo::gastados($n['usados']).'</div>';
 
                 continue;
@@ -83,13 +83,13 @@
                     <button type="button" class="btn btn-secondary" id="pol-reset">Limpiar</button>
                 </div>
             </div>
-            <p class="text-muted policia-filtro-meta" id="pol-meta">{{ $lista->count() }} policía{{ $lista->count() === 1 ? '' : 's' }}. AP, compensación y vacaciones: restantes/total de cada año (de los años sin cupo en la app, los gastados).</p>
+            <p class="text-muted policia-filtro-meta" id="pol-meta">{{ $lista->count() }} policía{{ $lista->count() === 1 ? '' : 's' }}. Restantes/total: AP y vacaciones, de cada año (de los años sin cupo en la app, los gastados); la compensación no caduca.</p>
             <div class="policia-gestion-table-wrap">
                 <table class="table table-policia table-stack-mobile">
                     <thead>
                         <tr>
                             <th>Nº interno</th><th>Usuario</th><th>Nombre</th><th>Grupo</th><th>Categoría</th><th>Rol</th><th>Depende de</th><th>Activo</th><th title="Última vez que entró en la aplicación">Último acceso</th>
-                            <th title="Asuntos propios restantes en el año">AP</th><th title="Días de compensación restantes en el año">Comp.</th><th title="Vacaciones restantes en el año">Vac.</th><th></th>
+                            <th title="Asuntos propios restantes en el año">AP</th><th title="Días de compensación que le quedan (no caducan)">Comp.</th><th title="Vacaciones restantes en el año">Vac.</th><th></th>
                         </tr>
                     </thead>
                     <tbody id="policia-tbody">
@@ -118,7 +118,7 @@
                             <td data-label="Activo">@if ($activo)<span class="badge badge-success">Sí</span>@else<span class="badge badge-danger">No</span>@endif</td>
                             <td data-label="Último acceso" style="white-space:nowrap">@if ($p->ultimo_login){{ (new DateTimeImmutable((string) $p->ultimo_login))->setTimezone(\App\Support\Fechas::tz())->format('d/m/Y H:i') }}@else<span class="text-muted">Nunca</span>@endif</td>
                             <td data-label="AP restantes">{!! $cupoCelda($cupos[$p->id] ?? [], 'ap') !!}</td>
-                            <td data-label="Compensación restante">{!! $cupoCelda($cupos[$p->id] ?? [], 'compensacion') !!}</td>
+                            <td data-label="Compensación restante">@php $sc = $saldosComp[$p->id]; @endphp<span title="{{ $sc['usados'] }} usados de {{ $sc['total'] }}">{{ $sc['restantes'] }}<span class="text-muted">/{{ $sc['total'] }}</span>@if ($sc['minutos']) <span class="text-muted" title="Horas sueltas">+{{ \App\Services\DiasCompensacionService::texto(0, $sc['minutos']) }}</span>@endif</span></td>
                             <td data-label="Vacaciones restantes">{!! $cupoCelda($cupos[$p->id] ?? [], 'vacaciones') !!}</td>
                             <td data-label="" class="actions">
                                 @if (! $edita && $arrastrado)
@@ -153,7 +153,7 @@
     var filas = [].slice.call(document.querySelectorAll('tr[data-policia-row]')), total = filas.length;
     var f = { q: document.getElementById('pol-q'), grupo: document.getElementById('pol-grupo'), cat: document.getElementById('pol-cat'), rol: document.getElementById('pol-rol'), activo: document.getElementById('pol-activo') };
     var meta = document.getElementById('pol-meta'), pager = document.getElementById('pol-pager'), vacio = document.getElementById('pol-vacio');
-    var NOTA = ' AP, compensación y vacaciones: restantes/total de cada año (de los años sin cupo en la app, los gastados).';
+    var NOTA = ' Restantes/total: AP y vacaciones, de cada año (de los años sin cupo en la app, los gastados); la compensación no caduca.';
     try { var g = JSON.parse(sessionStorage.getItem('pol-filtros') || '{}'); Object.keys(f).forEach(function (k) { if (g[k] != null) f[k].value = g[k]; }); pagina = g.pagina || 1; } catch (e) {}
     function pasa(tr) {
         var d = tr.dataset, q = f.q.value.trim().toLowerCase(), gr = f.grupo.value, rol = f.rol.value;

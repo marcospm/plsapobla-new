@@ -662,6 +662,7 @@ class VacacionesService extends AusenciaService
             throw new ErrorNegocio('No puedes solicitar vacaciones para fechas pasadas.');
         }
         $this->ausencias->assertFueraSantAntoni($p['inicio'], $p['fin'], 'vacaciones');
+        $this->ausencias->assertSinExtra((int) $user->id, $p['inicio'], $p['fin']);
         $this->assertCuotaDias($user, $p['anio'], $servicios);
         $this->assertCuposGrupo($user, $p['inicio'], $p['fin']);
         $this->assertSinSolapes((int) $user->id, $p['inicio'], $p['fin']);
@@ -702,7 +703,8 @@ class VacacionesService extends AusenciaService
 
         $s = $this->find($id);
         $this->avisos->campana((int) $s->solicitante_id, 'success',
-            $this->textoAprobada('Tus vacaciones '.$this->textoPeriodo($s).' han sido aprobadas.', 'Se te han registrado vacaciones '.$this->textoPeriodo($s), 'las'), "/vacaciones/{$id}", 'vacaciones');
+            $this->textoAprobada('Tus vacaciones '.$this->textoPeriodo($s).' han sido aprobadas.', 'Se te han registrado vacaciones '.$this->textoPeriodo($s), 'las')
+            .($s->tutor_quitado ? ' Esos días dejas de estar de policía tutor.' : ''), "/vacaciones/{$id}", 'vacaciones');
 
         return $s;
     }
@@ -783,6 +785,7 @@ class VacacionesService extends AusenciaService
             $this->assertCuposGrupo($sol, $p['inicio'], $p['fin']);
             $this->assertSinSolapes((int) $sol->id, $p['inicio'], $p['fin']);
             $this->assertCuotaDias($sol, $p['anio'], $servicios);
+            $this->ausencias->assertSinConflictos('vacaciones', (int) $sol->id, $p['inicio'], $p['fin']);
 
             return ['anio' => $p['anio'], 'mes' => $p['mes'], 'decena' => null, 'fecha_inicio' => $p['inicio'], 'fecha_fin' => $p['fin'], 'dias_bloque' => $servicios];
         });

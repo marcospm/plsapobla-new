@@ -27,7 +27,9 @@
 </x-guia-paso>
 
 <x-guia-paso numero="2" titulo="Mira el saldo y toca «Pedir compensación»" img="d02-lista.png" movil alt="Pantalla Días de compensación con el saldo">
-    <p>Arriba sale el <strong>saldo</strong>: cuántos días te quedan este año (en diciembre, también el del año siguiente).</p>
+    <p>Arriba sale el <strong>saldo</strong>: cuántos días te quedan. <strong>No caducan</strong>: los que no gastes este año los tienes el siguiente.</p>
+    <p>También puedes tener <strong>horas sueltas</strong> (por ejemplo, «1 día y 3 h»). Se van guardando y, cuando juntas las de un día, se convierten solas en un <strong>día libre</strong>. En <strong>Ver de qué son mis días</strong> pone cuántas horas hacen falta. Solo se piden días enteros.</p>
+    <p>En <strong>Ver de qué son mis días</strong> ves cada día que te han dado (formación, horas extra…) y los que ya has pedido. Cuando te añaden días, te llega un aviso.</p>
     <p>Toca <strong>Pedir compensación</strong>.</p>
 </x-guia-paso>
 
@@ -36,7 +38,7 @@
     <p>Comprueba el <strong>Turno</strong>: se rellena solo. Si ese día tienes dos, elige cuál quieres compensar.</p>
     <p>La <strong>tarde</strong> (18:00–06:00) no se puede compensar en viernes, sábado, festivo ni en un evento de alta asistencia. En un evento normal, sí. El turno de día se puede compensar siempre que queden suficientes agentes.</p>
     <p>El <strong>Motivo</strong> es opcional. Toca <strong>Enviar</strong>.</p>
-    <p>Si ya no te quedan días, la app te dice <strong>«No te quedan días de compensación»</strong>.</p>
+    <p>Si ya no te quedan días, la app te dice <strong>«No te quedan días de compensación»</strong>. Tampoco lo puedes pedir para un día en que tienes asignado un <strong>turno extra</strong>: antes te lo tienen que quitar.</p>
 </x-guia-paso>
 
 <x-guia-paso numero="4" titulo="Queda «Pendiente de aprobación»" img="d04-pendiente.png" movil alt="Compensación pendiente de aprobación">
@@ -56,9 +58,13 @@
 <div class="guia-caja guia-info">
     <p class="guia-caja-titulo">Si eres administrador o responsable del cuadrante</p>
     <ul class="mb-0">
+        <li>Si ese día tiene asignado un <strong>turno extra</strong>, no se le puede poner compensación hasta que se lo quites.</li>
         <li>En el formulario puedes elegir otro <strong>agente</strong> y pedirlo <strong>en su nombre</strong>: se comprueban las mismas reglas que si lo pidiera él, queda <strong>aprobado y aplicado</strong> al guardarlo y le llega un aviso.</li>
-        <li>Si pones una compensación directamente en el <strong>cuadrante general</strong> (cambiando el día a mano), es lo mismo que pedirla en su nombre, con las mismas reglas (días que le quedan, mínimo de agentes, otras ausencias…). Si falla alguna, no se pone y te dice por qué; si no, sale en esta lista <strong>aprobada</strong>, gasta un día de compensación y le llega un aviso. Si ese día tiene más de un turno, elige cuál en <strong>Turno</strong>. Si la cancelas desde la lista, el día del cuadrante vuelve a como estaba. Si en el cuadrante pones otra cosa encima (por ejemplo, <strong>Libre</strong>), la compensación queda cancelada, el turno extra que la cubría se retira si todavía no está asignado y le llega un aviso.</li>
-        <li>Si ya no le quedan días, la app no la pone y te avisa: primero tienes que aumentarle los <strong>Días de compensación / año</strong> en su ficha (<strong>Policías</strong>).</li>
+        <li>Si pones una compensación directamente en el <strong>cuadrante general</strong> (cambiando el día a mano), es lo mismo que pedirla en su nombre, con las mismas reglas (días que le quedan, mínimo de agentes, otras ausencias…). Al elegir <strong>Compensación</strong> ves cuántos días y horas le quedan; si no le llega para un día, toca <strong>añádele días u horas</strong> y, al guardar, vuelves a ese día del cuadrante. Si falla alguna regla, no se pone y te dice por qué; si no, sale en esta lista <strong>aprobada</strong>, gasta un día de compensación y le llega un aviso. Si ese día tiene más de un turno, elige cuál en <strong>Turno</strong>. Si la cancelas desde la lista, el día del cuadrante vuelve a como estaba. Si en el cuadrante pones otra cosa encima (por ejemplo, <strong>Libre</strong>), la compensación queda cancelada, el turno extra que la cubría se retira si todavía no está asignado y le llega un aviso.</li>
+        <li>Si ya no le quedan días, la app no la pone y te avisa: primero añádele días en <strong>Gestionar días</strong>.</li>
+        <li>En <strong>Gestionar días</strong> llevas la cuenta de todos. En <strong>Añadir o quitar días u horas</strong> pones los de una formación u otro motivo (las horas, de media en media); en <strong>Días de cada agente</strong> ves lo que le queda a cada uno y, en <strong>Historial</strong>, de qué es cada día. Si te equivocas, toca <strong>Anular</strong>.</li>
+        <li>Arriba de esa pantalla pone cuántas horas son <strong>un día libre</strong>. Lo cambia el administrador en <strong>Configuraciones</strong> → <strong>Permisos y ausencias</strong> → <strong>Días de compensación</strong> → <strong>Horas que son un día libre</strong>. Los días que ya tiene cada agente no varían.</li>
+        <li>En <strong>Pendientes de horas extra</strong> salen las hojas ya procesadas en las que el agente no ha pedido solo cobrar. Los días ya salen puestos según lo que marcó en la hoja; si la hoja no lo dice (por ejemplo, en una prolongación), los pones tú, en días, en horas o las dos cosas. Con <strong>Guardar días</strong> se suman a su cuenta y le llega un aviso. Pon <strong>0</strong> si no le corresponde ninguno.</li>
         <li>Tus propias solicitudes quedan pendientes y las puedes <strong>aprobar tú mismo</strong> cuando quieras.</li>
     </ul>
 </div>

@@ -20,6 +20,10 @@
             @if (! empty($cfg['permiso']) && \App\Services\TipoPermisoService::puedeGestionar(auth()->user()))
                 <a href="{{ route('permisos.tipos') }}" class="btn btn-gestion" title="Solo administración y responsables del cuadrante">Tipos de permiso</a>
             @endif
+            @if ($cfg['ruta'] === 'compensacion')
+                @php $dc = app(\App\Services\DiasCompensacionService::class); $dcGestor = $dc->puedeGestionar(auth()->user()); $dcFaltan = $dcGestor ? $dc->cuantasPendientes() : 0; @endphp
+                <a href="{{ route('compensacion.dias') }}" class="btn {{ $dcGestor ? 'btn-gestion' : 'btn-secondary' }}">{{ $dcGestor ? 'Gestionar días'.($dcFaltan ? " ({$dcFaltan})" : '') : 'Ver de qué son mis días' }}</a>
+            @endif
             @if ($cfg['ruta'] === 'vacaciones' && \App\Services\VacacionesService::puedePlanificar(auth()->user()))
                 <a href="{{ route('vacaciones.planificacion') }}" class="btn btn-gestion" title="Solo administración y responsables del cuadrante">Planificar vacaciones de todos</a>
             @endif

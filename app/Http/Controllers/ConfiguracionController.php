@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Policia;
 use App\Services\CuadranteAdminService;
+use App\Services\DiasCompensacionService;
 use App\Support\AppState;
 use App\Support\ComoUsuario;
 use App\Support\ErrorNegocio;
@@ -24,6 +25,7 @@ class ConfiguracionController extends Controller
         'ap.maxHorasAntelacion' => ['Antelación máxima AP (horas, Art. 22)', 1, 8760, 720],
         'ap.minAgentesEnTurno' => ['Mín. agentes en turno tras conceder AP (Art. 20)', 0, 50, 3],
         'compensacion.minAgentesEnTurno' => ['Mín. agentes en turno tras conceder compensación', 0, 50, 1],
+        'compensacion.horasPorDia' => ['Horas de compensación que son un día libre', 1, 24, 12],
         'vacaciones.maxBloquesAnualesDefecto' => ['Bloques anuales de vacaciones', 1, 50, 5],
         'vacaciones.diasPorBloque' => ['Días por bloque', 1, 30, 2],
         'vacaciones.maxPersonasPorGrupo' => ['Máx. del mismo grupo de vacaciones el mismo día', 1, 50, 2],
@@ -153,6 +155,12 @@ class ConfiguracionController extends Controller
         ]);
     }
 
+    /** AAAA-MM-DD que existe en el calendario (31 de febrero, no). */
+    private static function esFecha(string $v): bool
+    {
+        return preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $v, $m) === 1 && checkdate((int) $m[2], (int) $m[3], (int) $m[1]);
+    }
+
     public function guardar(Request $request, AppState $state)
     {
         $this->aplicar($request->user(), $request->all(), $state);
@@ -219,10 +227,13 @@ class ConfiguracionController extends Controller
         // Sant Antoni
         foreach (['inicio', 'fin'] as $k) {
             $v = (string) ($in["sa_{$k}"] ?? '');
-            if ($v !== '' && ! preg_match('/^\d{4}-\d{2}-\d{2}$/', $v)) {
+            if ($v !== '' && ! self::esFecha($v)) {
                 throw new ErrorNegocio('Fechas de Sant Antoni no válidas.');
             }
             $nuevos["santAntoni.{$k}"] = $v ?: null;
+        }
+        if (! $nuevos['santAntoni.inicio'] !== ! $nuevos['santAntoni.fin']) {
+            throw new ErrorNegocio('Sant Antoni: pon las dos fechas, la de inicio y la de fin (o deja las dos vacías).');
         }
         if ($nuevos['santAntoni.inicio'] && $nuevos['santAntoni.fin'] && $nuevos['santAntoni.fin'] < $nuevos['santAntoni.inicio']) {
             throw new ErrorNegocio('Sant Antoni: la fecha de fin es anterior a la de inicio.');
@@ -234,7 +245,7 @@ class ConfiguracionController extends Controller
             if ($f === '' && trim((string) ($d['etiqueta'] ?? '')) === '') {
                 continue;
             }
-            if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $f)) {
+            if (! self::esFecha($f)) {
                 throw new ErrorNegocio('Festivos y eventos: hay un día sin fecha válida. Pon la fecha o quítalo.');
             }
             $tipo = ($d['tipo'] ?? '') === 'evento' ? 'evento' : 'festivo';
@@ -279,6 +290,8 @@ class ConfiguracionController extends Controller
             $rules['vacaciones']['diasVacacionesDefecto'] = ($rules['vacaciones']['maxBloquesAnualesDefecto'] ?? 5) * ($rules['vacaciones']['diasPorBloque'] ?? 2);
             $pl['meta']['rules'] = $rules;
         });
+        // Con menos horas por día, a alguien le pueden llegar ya las que tenía sueltas para un día.
+        app(DiasCompensacionService::class)->juntarHorasSueltas($u);
         // Quién recibe vestuario/armamento también lleva el rol (lo usaba la app anterior).
         $this->sincronizarRol($u, 'ROLE_RESPONSABLE_VESTUARIO', $nuevos['vestuario.destinatariosIds']);
         $this->sincronizarRol($u, 'ROLE_RESPONSABLE_ARMAMENTO', $nuevos['armamento.destinatariosIds']);

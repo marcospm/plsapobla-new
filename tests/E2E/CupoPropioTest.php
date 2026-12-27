@@ -40,7 +40,7 @@ class CupoPropioTest extends E2ETestCase
         $ap = $this->rechazado(1, '/cuadrantes/ajuste', ['policia_id' => self::AGENTE, 'fecha' => $fAp, 'modo' => 'ap', 'motivo' => 'Asunto familiar']);
         $this->assertStringContainsString("auméntale el cupo de AP de {$anioAp}", $ap);
         $comp = $this->rechazado(1, '/compensacion', ['policia_id' => self::AGENTE, 'fecha' => $f, 'turno' => $this->diaTrabajo(self::AGENTE, $this->dia(30))[1], 'motivo' => '']);
-        $this->assertStringContainsString('auméntale los días de compensación por año', $comp);
+        $this->assertStringContainsString('primero añádele días en Días de compensación', $comp);
 
         // El propio agente sigue viendo el mensaje de siempre, sin la pista para quien edita.
         $propio = $this->rechazado(self::AGENTE, '/vacaciones', ['fecha_inicio' => $f, 'fecha_fin' => $f]);

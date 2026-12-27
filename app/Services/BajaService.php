@@ -273,14 +273,12 @@ class BajaService extends AusenciaService
                 $this->reponerTurnoOriginal($orig, $fecha, trim((string) $d->turno));
             }
 
-            // Art. 23 y 25 miran la dotación del turno de día o de noche. Un turno extra no cuenta en ella:
+            // Si ese turno era un extra que tenía asignado (de día, de tarde o por horas), la plaza vuelve a quedar libre para otro.
+            app(TurnoExtraService::class)->liberarPorBaja($user, $sol, $fecha, trim((string) $d->turno));
+
+            // Art. 23 y 25 miran la dotación del turno de día o de noche. Un extra por horas no cuenta en ella:
             // no se convoca otro extra para cubrirlo (sin horario, rompería la lista de turnos extra).
             if (! in_array($turno, ['dia', 'noche'], true)) {
-                // Si ese día tenía asignado un turno extra, la plaza vuelve a quedar libre para otro.
-                if ($turno === 'extra') {
-                    app(TurnoExtraService::class)->liberarPorBaja($user, $sol, $fecha, trim((string) $d->turno));
-                }
-
                 continue;
             }
 
@@ -304,6 +302,10 @@ class BajaService extends AusenciaService
                 $porCubrir[$clave] = Fechas::corta($fecha).' '.CuadranteMensual::labelTurno($turno);
             }
         }
+
+        // Los turnos extra de otros municipios no salen en el cuadrante: se miran por las fechas de la baja.
+        $s = $this->find($bajaId);
+        app(TurnoMunicipalService::class)->liberarPorBaja($user, $sol, substr((string) $s->fecha_inicio, 0, 10), substr((string) $s->fecha_fin, 0, 10));
 
         return array_values($porCubrir);
     }

@@ -301,7 +301,7 @@ class Reglas
     {
         $r = (array) ($this->state()->rules()['compensacion'] ?? []);
 
-        return ['minAgentesEnTurno' => self::nonNegInt($r['minAgentesEnTurno'] ?? null, 1)];
+        return ['minAgentesEnTurno' => self::nonNegInt($r['minAgentesEnTurno'] ?? null, 1), 'horasPorDia' => max(1, self::nonNegInt($r['horasPorDia'] ?? null, 12))];
     }
 
     /** Festivo oficial o evento (de alta asistencia o no) marcado en Configuraciones. */

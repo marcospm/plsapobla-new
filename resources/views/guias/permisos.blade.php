@@ -21,7 +21,7 @@
 </div>
 <div class="guia-caja guia-info">
     <p class="guia-caja-titulo">Los permisos no gastan días</p>
-    <p class="mb-0">Un permiso no descuenta días de AP, de vacaciones ni de compensación. No hace falta antelación y se puede pedir para días ya pasados.</p>
+    <p class="mb-0">Un permiso no descuenta días de AP, de vacaciones ni de compensación. No hace falta antelación y se puede pedir para días ya pasados. Si ese día tienes asignado un turno extra, antes te lo tiene que quitar el administrador o un responsable del cuadrante.</p>
 </div>
 
 <h2 class="guia-part">Pedir el permiso</h2>

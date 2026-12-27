@@ -184,6 +184,7 @@ class PanelAgenteService
             return [];
         }
         $inscripciones = DB::table(TurnoMunicipalService::I)->whereIn('turno_municipal_id', $turnos->pluck('id'))->get()->groupBy('turno_municipal_id');
+        $agenda = TurnoMunicipalService::agendaPara([(int) $u->id], $turnos);
         $plazos = [];
         foreach ($turnos as $t) {
             $insc = $inscripciones[$t->id] ?? collect();
@@ -191,7 +192,7 @@ class PanelAgenteService
             if ($yaEsta || TurnoMunicipalService::estado($t, $insc) !== 'abierto' || ! TurnoExtraService::plazoAbierto($t->inscripcion_hasta)) {
                 continue;
             }
-            if ($this->municipales->motivoNoPuedeApuntarse($t, $u) === null) {
+            if ($this->municipales->motivoNoPuedeApuntarse($t, $u, $agenda) === null) {
                 $plazos[] = $t->inscripcion_hasta;
             }
         }

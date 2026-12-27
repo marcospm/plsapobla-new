@@ -3,7 +3,7 @@
 @section('title', 'Pendientes · Policía Local de Sa Pobla')
 
 @php $etiqueta = ['aprobar' => 'Aprobar', 'aceptar' => 'Aceptar', 'rechazar' => 'Rechazar'];
-    $boton = ['hojasPorEnviar' => 'Rellenar hoja', 'turnosPorOrdenar' => 'Ordenar mis turnos', 'cuantosTurnos' => 'Contestar', 'hojasHorasExtra' => 'Ver hojas']; @endphp
+    $boton = ['hojasPorEnviar' => 'Rellenar hoja', 'turnosPorOrdenar' => 'Ordenar mis turnos', 'cuantosTurnos' => 'Contestar', 'hojasHorasExtra' => 'Ver hojas', 'diasCompensacion' => 'Decidir días', 'copiaBase' => 'Ver copias']; @endphp
 
 @section('content')
 <div class="container">

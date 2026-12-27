@@ -80,7 +80,7 @@
             <a href="#card-publicar-extra" class="btn btn-volver">Publicar un turno a mano</a>
             <a href="{{ route('hojas.pendientes') }}" class="btn btn-volver">Hojas de horas por revisar{{ $hojasPendientes ? " ({$hojasPendientes})" : '' }}</a>
         @endif
-        <a href="{{ route('prioridad.index') }}" class="btn btn-volver">Cómputo actual horas extra</a>
+        @if ($verComputo)<a href="{{ route('prioridad.index') }}" class="btn btn-volver">Cómputo actual horas extra</a>@endif
     </div>
 
     @if ($puedeRevisar)

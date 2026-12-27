@@ -31,6 +31,7 @@
                         <a class="btn btn-sm btn-secondary" href="{{ route('hojas.show', $h->id) }}">Ver</a>
                         <a class="btn btn-sm btn-secondary" href="{{ route('hojas.show', [$h->id, 'imprimir' => 1]) }}" target="_blank" rel="noopener">Imprimir</a>
                         <a class="btn btn-sm btn-secondary" href="{{ route('hojas.show', [$h->id, 'pdf' => 1]) }}">PDF</a>
+                        @if ($gestionaDias && $h->compensacion === 'pendiente')<a class="btn btn-sm btn-gestion" href="{{ route('hojas.show', $h->id) }}#compensacion-hoja" title="Falta decidir sus días de compensación">Decidir días</a>@endif
                         @if ($corrige && $h->estado === 'procesada')<a class="btn btn-sm btn-gestion" href="{{ route('hojas.editar', $h->id) }}" title="Solo administración y responsables">Corregir</a>@endif
                         @if ($h->estado === 'enviada')
                             <form method="POST" action="{{ route('hojas.procesar', $h->id) }}" data-confirmar="¿Marcar como procesada la hoja de {{ $nums[$h->policia_id] ?? '' }} del {{ \App\Support\Fechas::corta($h->fecha) }}?" data-confirmar-boton="Procesada">@csrf<button class="btn btn-sm btn-primary" type="submit">Procesada</button></form>

@@ -171,7 +171,7 @@ class CapturasGuiasTest extends E2ETestCase
         $this->volcar('vacaciones-ver', "/vacaciones/{$v->id}");
         $this->foto('v04-pendiente', '.estado', $main);
         $this->volcar('vacaciones-aprobar', "/vacaciones/{$v->id}", 1);
-        $this->foto('v05-aprobar', 'form[action$="/aprobar"] button', $main);
+        $this->foto('v05-aprobar', 'form[action$="/aprobar"] button', $main, alto: 1900);
         $this->ok(1, "/vacaciones/{$v->id}/aprobar");
         $this->volcar('vacaciones-aprobada', "/vacaciones/{$v->id}");
         $this->foto('v06-aprobada', '.estado', $main);
@@ -214,7 +214,7 @@ class CapturasGuiasTest extends E2ETestCase
         $this->volcar('ap-ver', "/ap/{$ap}");
         $this->foto('a04-pendiente', '.estado', $main);
         $this->volcar('ap-aprobar', "/ap/{$ap}", 1);
-        $this->foto('a05-aprobar', 'form[action$="/aprobar"] button', $main);
+        $this->foto('a05-aprobar', 'form[action$="/aprobar"] button', $main, alto: 1900);
         $this->ok(1, "/ap/{$ap}/aprobar");
         $this->volcar('ap-aprobada', "/ap/{$ap}");
         $this->foto('a06-aprobada', '.estado', $main);
@@ -237,7 +237,7 @@ class CapturasGuiasTest extends E2ETestCase
         $this->foto('c11-aprobar', 'form[action$="/aprobar"] button', '.acciones-gestion');
         $this->ok(1, "/cambios/{$cambio}/aprobar");
         $this->volcar('cambio-aprobado', "/cambios/{$cambio}");
-        $this->foto('c12-aprobada', '.estado', $main);
+        $this->foto('c12-aprobada', '.estado', $main, alto: 2350);
 
         // Compensación
         [$fc, $tc] = $this->diaCompensable($a, $this->dia(30));
@@ -263,7 +263,7 @@ class CapturasGuiasTest extends E2ETestCase
         $this->foto('p04-pendiente', '.estado', $main);
         $this->ok(1, "/prolongacion/{$p->id}/aprobar");
         $this->volcar('prolongacion-aprobada', "/prolongacion/{$p->id}", $a);
-        $this->foto('p05-hoja', 'a[href*="/hojas-horas-extra/prolongacion/"]', $main);
+        $this->foto('p05-hoja', 'a[href*="/hojas-horas-extra/prolongacion/"]', $main, alto: 1900);
         // Su hoja, ya enviada: el recuadro de las que faltan es de otras capturas.
         $this->ok($a, "/hojas-horas-extra/prolongacion/{$p->id}", ['accion' => 'enviar', 'd' => ['motivoTareas' => 'Detenido']]);
 

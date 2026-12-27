@@ -6,9 +6,8 @@
 
 @section('content')
 <div class="container">
-    <h1>Hoja de horas extra{{ $procesada ? ' · Nº '.($agente?->numero_interno ?: '—') : '' }}</h1>
-    <p class="text-muted">{{ $a['municipio'] }} · {{ \App\Support\Fechas::conDia($a['fecha']) }} · {{ $H::textoTurno($a) }}
-        @if ($h) · @include('hojas-horas-extra._estado', ['estado' => $h->estado])@endif</p>
+    <x-cabecera :titulo="'Hoja de horas extra'.($procesada ? ' · Nº '.($agente?->numero_interno ?: '—') : '')" :volver="$procesada ? route('hojas.show', $h->id) : route('hojas.index')"><x-slot:extra><p class="text-muted mb-0">{{ $a['municipio'] }} · {{ \App\Support\Fechas::conDia($a['fecha']) }} · {{ $H::textoTurno($a) }}
+        @if ($h) · @include('hojas-horas-extra._estado', ['estado' => $h->estado])@endif</p></x-slot:extra></x-cabecera>
     <div class="card"><div class="card-body">
         <form method="POST" action="{{ $procesada ? route('hojas.corregir', $h->id) : route('hojas.guardar', [$a['origen'], $a['referencia_id']]) }}">
             @csrf
@@ -54,11 +53,9 @@
             <div class="form-actions">
                 @if ($procesada)
                     <button class="btn btn-primary" type="submit">Guardar corrección</button>
-                    <a href="{{ route('hojas.show', $h->id) }}" class="btn btn-volver" data-volver>← Volver</a>
                 @else
                 <button class="btn btn-primary" type="submit" name="accion" value="enviar" data-confirmar="{{ $h && $h->estado !== 'borrador' ? '¿Enviar de nuevo la hoja corregida?' : '¿Enviar la hoja? Quedará disponible para quien gestiona los turnos extra.' }}" data-confirmar-boton="Enviar">{{ $h && $h->estado !== 'borrador' ? 'Guardar y reenviar' : 'Enviar' }}</button>
                 @if (! $h || $h->estado === 'borrador')<button class="btn btn-secondary" type="submit" name="accion" value="borrador">Guardar borrador</button>@endif
-                <a href="{{ route('hojas.index') }}" class="btn btn-volver" data-volver>← Volver</a>
                 @endif
             </div>
         </form>

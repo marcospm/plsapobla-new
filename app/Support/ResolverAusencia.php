@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\Policia;
 use App\Services\ApService;
 use App\Services\CuadranteAdminService;
+use App\Services\PoliciaTutorService;
 use App\Services\VacacionesService;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -76,6 +77,10 @@ class ResolverAusencia
 
         if ($accion === 'aprobar') {
             $this->comprobarSolapes($kind, $id, $pid, $ini, $fin);
+            // Se le pudo asignar un turno extra después de pedirla. La baja lo libera sola (BajaService).
+            if ($kind !== 'baja' && ($extra = app(Ausencias::class)->extraAsignado($pid, $ini, $fin))) {
+                throw new ErrorNegocio('Nº '.($solicitante?->etiqueta() ?? $pid)." tiene un turno extra asignado {$extra}. Desasígnalo antes en la ficha del turno.");
+            }
             $this->comprobarCupo($kind, $id, $sol, $solicitante, $ini, $fin);
 
             $n = $this->dias($pid, $ini, $fin, $turno)->where('tipo', 'trabajo')
@@ -84,6 +89,9 @@ class ResolverAusencia
                 throw new ErrorNegocio('El turno ya no está asignado en el cuadrante.');
             }
             DB::table($tabla)->where('id', $id)->update(['estado' => 'aprobada', 'aprobada_en' => now(), 'aprobada_por_id' => $actor->id, 'aplicada_en' => now()]);
+            if ($kind === 'vacaciones') {
+                app(PoliciaTutorService::class)->quitarPorVacaciones($id);
+            }
         } elseif ($accion === 'rechazar') {
             DB::table($tabla)->where('id', $id)->update(['estado' => 'rechazada', 'rechazada_en' => now(), 'rechazada_por_id' => $actor->id, 'motivo_rechazo' => $motivo]);
         } else {
@@ -95,6 +103,9 @@ class ResolverAusencia
                     ->update(['tipo' => DB::raw("coalesce(tipo_anterior, 'trabajo')"), 'tipo_anterior' => null, 'actualizado_en' => now()]);
             }
             DB::table($tabla)->where('id', $id)->update(['estado' => 'cancelada', 'motivo_cancelacion' => $motivo ?: null, 'cancelada_en' => now(), 'cancelada_por_id' => $actor->id]);
+            if ($kind === 'vacaciones' && $sol->estado === 'aprobada') {
+                app(PoliciaTutorService::class)->reponerTrasVacaciones($id);
+            }
         }
     }
 
@@ -129,14 +140,15 @@ class ResolverAusencia
         $anio = (int) substr($ini, 0, 4);
         $pid = (int) $sol->solicitante_id;
         $rules = $this->state->rules();
-        $delAnio = fn (string $tabla) => DB::table($tabla)->where('solicitante_id', $pid)->where('id', '!=', $id)
-            ->whereIn('estado', self::ACTIVAS)->whereBetween('fecha', ["{$anio}-01-01", "{$anio}-12-31"])->count();
+
         $cuota = fn (string $col) => DB::table('app_cuotas')->where('policia_id', $pid)->where('anio', $anio)->value($col);
         $entero = fn ($v) => is_numeric($v) ? (int) $v : null;
 
         if ($kind === 'compensacion') {
-            if ($delAnio(self::TABLAS['compensacion']) + 1 > (int) ($p?->dias_compensacion ?? 0)) {
-                throw new ErrorNegocio("No quedan días de compensación en {$anio}.");
+            // No caducan: cuentan los de todos los años.
+            $otras = DB::table(self::TABLAS['compensacion'])->where('solicitante_id', $pid)->where('id', '!=', $id)->whereIn('estado', self::ACTIVAS)->count();
+            if ($otras + 1 > (int) ($p?->dias_compensacion ?? 0)) {
+                throw new ErrorNegocio('No le quedan días de compensación.');
             }
         } elseif ($kind === 'ap') {
             // El AP gasta días del año que indica la solicitud (puede ser el anterior al de su fecha).

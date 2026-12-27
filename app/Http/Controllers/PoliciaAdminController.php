@@ -70,21 +70,22 @@ class PoliciaAdminController extends Controller
         $vac = app(VacacionesService::class);
         $comp = app(CompensacionService::class);
         $cupos = [];
+        $saldosComp = [];
         foreach ($lista as $p) {
+            $saldosComp[$p->id] = $comp->saldo($p);
             $ys = array_keys($anios[(int) $p->id] ?? [(int) date('Y') => true]);
             sort($ys);
             foreach ($ys as $y) {
                 $apT = $ap->totalDias($p, $y);
                 $apR = $ap->diasRestantes($p, $y);
                 $vT = $vac->maxDiasAnuales($p, $y);
-                $cS = $comp->saldo($p, $y);
                 $cupos[$p->id][] = ['anio' => $y, 'conCupo' => AnioCupo::conCupo($y), 'apConCupo' => $ap->llevaCupo($y), 'ap' => ['total' => $apT, 'usados' => $ap->diasUsados((int) $p->id, $y), 'restantes' => $apR],
-                    'compensacion' => $cS, 'vacaciones' => ['total' => $vT, 'usados' => $vac->diasUsados((int) $p->id, $y), 'restantes' => max(0, $vT - $vac->diasUsados((int) $p->id, $y))]];
+                    'vacaciones' => ['total' => $vT, 'usados' => $vac->diasUsados((int) $p->id, $y), 'restantes' => max(0, $vT - $vac->diasUsados((int) $p->id, $y))]];
             }
         }
 
         return view('policias.index', ['lista' => $lista, 'grupos' => $lista->pluck('grupo')->filter(fn ($g) => $g !== null && $g !== '')->unique()->sort()->values(),
-            'nums' => $lista->pluck('numero_interno', 'id'), 'resp' => $resp, 'cupos' => $cupos, 'yo' => (int) auth()->id(), 'edita' => (bool) auth()->user()?->isAdmin(), 'arrastrado' => $arrastrado,
+            'nums' => $lista->pluck('numero_interno', 'id'), 'resp' => $resp, 'cupos' => $cupos, 'saldosComp' => $saldosComp, 'yo' => (int) auth()->id(), 'edita' => (bool) auth()->user()?->isAdmin(), 'arrastrado' => $arrastrado,
             'cuotaPropia' => fn ($p) => PoliciaAdminService::tieneCuotaPropia($p), 'datosQueFaltan' => self::datosQueFaltan($lista)]);
     }
 
@@ -274,10 +275,7 @@ class PoliciaAdminController extends Controller
     public function tutorCrear(Request $request, int $id, PoliciaTutorService $tutor)
     {
         $r = $tutor->crear($request->user(), $id, (string) $request->input('fecha_inicio'), (string) $request->input('fecha_fin'), (string) $request->input('hora_inicio'), (string) $request->input('hora_fin'), $request->boolean('publicar_extras'));
-        $msg = 'Periodo de policía tutor guardado.';
-        if ($r['solapes']) {
-            $msg .= " Tapa {$r['solapes']} turno(s) de trabajo".($r['extras'] ? "; se han publicado {$r['extras']} turno(s) extra para cubrirlos." : ' (no se han publicado turnos extra).');
-        }
+        $msg = 'Periodo de policía tutor guardado.'.PoliciaTutorService::resumenCrear($r);
 
         return redirect()->route('policias.edit', $id)->with('status', $msg);
     }

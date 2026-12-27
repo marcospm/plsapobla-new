@@ -74,14 +74,31 @@ class TurnoMunicipalService
         return preg_match('/^\d{2}:\d{2}$/', (string) $t->hora_inicio) && preg_match('/^\d{2}:\d{2}$/', (string) $t->hora_fin) ? "extra@{$t->hora_inicio}-{$t->hora_fin}" : null;
     }
 
-    /** Por qué el agente no puede apuntarse por su jornada (16 h seguidas, descanso, solapes) o una ausencia, o null si puede. */
-    public function motivoNoPuedeApuntarse(object $t, Policia $p): ?string
+    /**
+     * Cuadrante y ausencias de unos agentes en los días de estos turnos, para comprobarlos todos con una sola lectura.
+     *
+     * @param  list<int>  $pids
+     * @param  Collection<int, object>  $turnos
+     */
+    public static function agendaPara(array $pids, Collection $turnos): ?AgendaAgentes
+    {
+        $fechas = $turnos->flatMap(fn ($t) => [substr($t->fecha_inicio, 0, 10), substr($t->fecha_fin, 0, 10)])->unique()->values()->all();
+
+        return $fechas ? new AgendaAgentes($pids, $fechas) : null;
+    }
+
+    /**
+     * Por qué el agente no puede apuntarse por su jornada (16 h seguidas, descanso, solapes) o una ausencia, o null si puede.
+     *
+     * @param  AgendaAgentes|null  $datos  agendaPara(), al comprobar varios turnos seguidos
+     */
+    public function motivoNoPuedeApuntarse(object $t, Policia $p, ?AgendaAgentes $datos = null): ?string
     {
         if (self::esCuentaAdmin($p)) {
             return 'No puedes apuntarte a este turno extra: la cuenta «admin» es solo de gestión.';
         }
         try {
-            $this->assertJornada($t, $p);
+            $this->assertJornada($t, $p, $datos);
         } catch (ErrorNegocio $e) {
             return 'No puedes apuntarte a este turno extra: '.rtrim(preg_replace('/^Nº [^:]+:\s*/u', '', $e->getMessage()), '.').'.';
         }
@@ -390,13 +407,15 @@ class TurnoMunicipalService
      * Candidatos (inscritos) con elegibilidad y orden de prioridad.
      *
      * @param  bool  $comprobar  false: solo se enseña quién está apuntado (ya se comprobó al apuntarse); true si se va a asignar
+     * @param  Collection<int, Policia>|null  $agentes  los apuntados por id, si ya se han leído
+     * @param  AgendaAgentes|null  $datos  agendaPara() de esos agentes, al mirar varios turnos seguidos
      */
-    public function candidatos(object $t, Collection $insc, ?array $stats = null, bool $comprobar = true): Collection
+    public function candidatos(object $t, Collection $insc, ?array $stats = null, bool $comprobar = true, ?Collection $agentes = null, ?AgendaAgentes $datos = null): Collection
     {
         $stats ??= Prioridad::stats((int) substr($t->fecha_inicio, 0, 4));
         $inscritos = $insc->where('estado', 'inscrito');
-        $agentes = $inscritos->isEmpty() ? collect() : Policia::query()->whereIn('id', $inscritos->pluck('policia_id'))->get()->keyBy('id');
-        $datos = new AgendaAgentes($agentes->keys()->all(), [substr($t->fecha_inicio, 0, 10), substr($t->fecha_fin, 0, 10)]);
+        $agentes ??= $inscritos->isEmpty() ? collect() : Policia::query()->whereIn('id', $inscritos->pluck('policia_id'))->get()->keyBy('id');
+        $datos ??= new AgendaAgentes($agentes->keys()->all(), [substr($t->fecha_inicio, 0, 10), substr($t->fecha_fin, 0, 10)]);
         $lista = $inscritos->map(function ($i) use ($t, $stats, $comprobar, $agentes, $datos) {
             $p = $agentes[$i->policia_id] ?? null;
             if (! $p || $p->eliminado || ! $p->activo || self::esCuentaAdmin($p)) {
@@ -423,12 +442,14 @@ class TurnoMunicipalService
     /**
      * La misma señal que RepartoExtraService::cobertura(), sin mirar los demás turnos: aquí no se eligen preferencias.
      *
+     * @param  Collection<int, Policia>|null  $agentes  ver candidatos()
+     * @param  AgendaAgentes|null  $datos  ver candidatos()
      * @return array{nivel: string, faltan: int, noPueden: int}
      */
-    public function cobertura(object $t, Collection $insc): array
+    public function cobertura(object $t, Collection $insc, ?Collection $agentes = null, ?AgendaAgentes $datos = null): array
     {
         $apuntados = $insc->where('estado', 'inscrito')->count();
-        $pueden = $apuntados ? $this->candidatos($t, $insc, [])->where('ok', true)->count() : 0;
+        $pueden = $apuntados ? $this->candidatos($t, $insc, [], true, $agentes, $datos)->where('ok', true)->count() : 0;
         $asignados = $insc->where('estado', 'asignado')->count();
         $necesita = $t->plazas === null ? ($asignados ? 0 : 1) : max(0, (int) $t->plazas - $asignados);
         $faltan = max(0, $necesita - $pueden);
@@ -442,7 +463,7 @@ class TurnoMunicipalService
         if (! $this->puedeAsignar($u)) {
             throw new ErrorNegocio('No tienes permiso para asignar turnos extra.');
         }
-        [$t, $p] = ComoUsuario::autorizado($u, function () use ($u, $id, $pid, $forzar) {
+        [$t, $p, $saltado] = ComoUsuario::autorizado($u, function () use ($u, $id, $pid, $forzar) {
             Bloqueo::tomar(TurnoExtraService::COLA);
             $t = $this->find($id, true) ?? throw new ErrorNegocio('Turno no encontrado.');
             if (! $t->activo) {
@@ -457,15 +478,18 @@ class TurnoMunicipalService
             if ($ya && $ya->estado === 'asignado') {
                 throw new ErrorNegocio('Ese agente ya está asignado a este turno.');
             }
+            TurnoExtraService::assertSinAusencia($p, substr($t->fecha_inicio, 0, 10), substr($t->fecha_fin, 0, 10));
             if (! $forzar && $t->cubierto_en) {
                 throw new ErrorNegocio('Este turno extra ya está cubierto. Marca «Asignar igualmente» para añadirlo por urgencia.');
             }
             if (! $forzar && $t->plazas !== null && $insc->where('estado', 'asignado')->count() >= (int) $t->plazas) {
                 throw new ErrorNegocio("Ya hay {$t->plazas} policía(s) asignado(s). Marca «Asignar igualmente» para añadir una plaza más por urgencia.");
             }
+            $saltado = null;
             try {
                 $this->assertJornada($t, $p);
             } catch (ErrorNegocio $e) {
+                $saltado = rtrim((string) preg_replace('/^Nº [^:]+:\s*/u', '', $e->getMessage()), '.');
                 if (! $forzar) {
                     throw new ErrorNegocio($e->getMessage().' Marca «Asignar igualmente» para hacerlo por urgencia.');
                 }
@@ -475,8 +499,18 @@ class TurnoMunicipalService
             $ya ? DB::table(self::I)->where('id', $ya->id)->update($datos)
                 : DB::table(self::I)->insert($datos + ['turno_municipal_id' => $id, 'policia_id' => $pid, 'inscrito_en' => now()]);
 
-            return [$t, $p];
+            return [$t, $p, $saltado];
         });
+        if ($saltado !== null) {
+            try {
+                DB::table('app_auditoria')->insert(['accion' => 'turno_extra_igualmente', 'actor_id' => $u->id, 'actor_label' => $u->nombre ?: $u->username,
+                    'objetivo_id' => $p->id, 'objetivo_label' => (string) ($p->numero_interno ?: $p->username),
+                    'resumen' => 'Turno extra asignado igualmente · Nº '.($p->numero_interno ?: $p->username)." · {$t->municipio} ".Fechas::corta($t->fecha_inicio),
+                    'detalle' => "Asignado por urgencia aunque la app avisaba: {$saltado}.", 'canal' => 'app']);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
         $this->avisarAsignado($t, $p, true);
     }
 
@@ -550,6 +584,32 @@ class TurnoMunicipalService
             $this->avisos->campana((int) $p->id, 'warning', "Te han desasignado del turno extra en otro municipio de {$t->municipio} (".Fechas::corta($t->fecha_inicio).').', "/turnos-extra/mun-{$t->id}", 'turnos-extra');
         }
         // No se vuelve a avisar a la plantilla: la plaza queda libre y el responsable decide si reanunciarla.
+    }
+
+    /**
+     * Baja aprobada: los turnos de otro municipio que tenía asignados en esas fechas y aún no han empezado quedan libres.
+     * Se avisa al agente y a quien creó o asignó el turno, que tiene que avisar al otro municipio. Si la baja se
+     * cancela, no vuelven.
+     */
+    public function liberarPorBaja(Policia $autor, Policia $agente, string $ini, string $fin): void
+    {
+        $asignados = DB::table(self::I.' as i')->join(self::T.' as t', 't.id', '=', 'i.turno_municipal_id')
+            ->where('i.policia_id', $agente->id)->where('i.estado', 'asignado')
+            ->where('t.fecha_inicio', '<=', $fin)->where('t.fecha_fin', '>=', $ini)->where('t.fecha_inicio', '>=', Fechas::hoy())
+            ->get(['i.id', 'i.asignado_por_id', 't.id as turno_id', 't.municipio', 't.fecha_inicio', 't.creado_por_id']);
+        foreach ($asignados as $a) {
+            ComoUsuario::autorizado($autor, function () use ($a) {
+                DB::table(self::I)->where('id', $a->id)->update(['estado' => 'cancelado', 'asignado_por_id' => null, 'asignado_en' => null]);
+                DB::table(self::T)->where('id', $a->turno_id)->update(['prioridad_snapshot' => null, 'cubierto_en' => null]);
+            });
+            $dia = Fechas::corta($a->fecha_inicio);
+            $this->avisos->campana((int) $agente->id, 'info', "Por tu baja, se te ha quitado el turno extra en {$a->municipio} del {$dia}. La plaza queda libre para otro compañero.", '/turnos-extra', 'turnos-extra');
+            foreach (array_unique(array_filter([(int) $a->creado_por_id, (int) $a->asignado_por_id])) as $resp) {
+                if ($resp !== (int) $agente->id) {
+                    $this->avisos->campana($resp, 'warning', "Plaza libre en el turno extra en {$a->municipio} del {$dia}: Nº {$agente->etiqueta()} está de baja. Avisa a {$a->municipio} y, si hace falta, asígnala a otro.", "/turnos-extra/mun-{$a->turno_id}", 'turnos-extra');
+                }
+            }
+        }
     }
 
     /** Plazas libres que quedan (null = sin límite). */

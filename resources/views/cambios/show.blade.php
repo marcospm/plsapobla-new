@@ -48,7 +48,7 @@
 
 @section('content')
 <div class="container">
-    <h1>Cambio de turno #{{ $s->id }}</h1>
+    <x-cabecera :titulo="'Cambio de turno #'.$s->id" :volver="route('cambios.index')" />
     @if ($puedeAceptar || $puedeAprobar)
         <x-aviso tipo="accion" titulo="Acción requerida" class="aviso-arriba">{{ $puedeAceptar ? 'Tu compañero te propone este intercambio.' : (in_array((int) auth()->id(), [(int) $s->solicitante_id, (int) $s->destinatario_id], true)
             ? 'Ya está aceptado como agente. Como responsable del cuadrante, falta tu aprobación como mando.' : 'El compañero ya ha aceptado; falta tu aprobación.') }}</x-aviso>
@@ -88,7 +88,6 @@
             @if ($interesado)
                 @include('cambios._rechazar-cancelar')
             @endif
-            <a href="{{ route('cambios.index') }}" class="btn btn-volver" data-volver>← Volver</a>
         </div>
         @if ($interesado && $s->estado === 'aprobada' && ! $puedeCancelar)
             <p class="text-muted mt-3 mb-0" id="aviso-deshacer">Este cambio ya está aprobado y aplicado. Si os arrepentís, pedid al administrador o a un responsable del cuadrante que lo deshaga.</p>

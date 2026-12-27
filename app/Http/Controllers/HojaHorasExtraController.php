@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Policia;
+use App\Services\DiasCompensacionService;
 use App\Services\HojaHorasExtraService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -31,7 +32,7 @@ class HojaHorasExtraController extends Controller
         $estado = $request->query('estado') === 'procesada' ? 'procesada' : 'enviada';
         $lista = DB::table(HojaHorasExtraService::TABLA)->where('estado', $estado)->orderByDesc('fecha')->paginate(20)->withQueryString();
 
-        return view('hojas-horas-extra.pendientes', ['lista' => $lista, 'estado' => $estado, 'nums' => Policia::pluck('numero_interno', 'id'), 'corrige' => $request->user()->gestionaCuadrante()]);
+        return view('hojas-horas-extra.pendientes', ['gestionaDias' => app(DiasCompensacionService::class)->puedeGestionar($request->user()), 'lista' => $lista, 'estado' => $estado, 'nums' => Policia::pluck('numero_interno', 'id'), 'corrige' => $request->user()->gestionaCuadrante()]);
     }
 
     public function form(Request $request, string $origen, int $ref)
@@ -71,7 +72,9 @@ class HojaHorasExtraController extends Controller
 
         $a = (int) $h->policia_id === (int) $request->user()->id ? $this->svc->asignacion($h->origen, (int) $h->referencia_id, (int) $h->policia_id) : null;
 
-        return view('hojas-horas-extra.show', ['h' => $h, 'corregible' => $a && $h->estado !== 'procesada' && HojaHorasExtraService::rellenable($a),
+        $dias = app(DiasCompensacionService::class);
+
+        return view('hojas-horas-extra.show', ['h' => $h, 'gestionaDias' => $dias->puedeGestionar($request->user()), 'sinTurno' => ! $this->svc->asignacion($h->origen, (int) $h->referencia_id, (int) $h->policia_id), 'apunte' => $h->compensacion === 'gestionada' ? $dias->deHoja($id) : null, 'corregible' => $a && $h->estado !== 'procesada' && HojaHorasExtraService::rellenable($a),
             'cancelable' => $this->svc->puedeCancelarEnvio($h, $request->user()), 'corrigeProcesada' => $this->svc->puedeCorregirProcesada($h, $request->user()),
             'd' => HojaHorasExtraService::datos($h), 'gestor' => $this->svc->puedeGestionar($request->user()), 'agente' => Policia::find($h->policia_id)]);
     }
@@ -104,7 +107,10 @@ class HojaHorasExtraController extends Controller
 
     public function procesar(Request $request, int $id)
     {
-        $this->svc->procesar($request->user(), $id);
+        $h = $this->svc->procesar($request->user(), $id);
+        if ($h->compensacion === 'pendiente' && app(DiasCompensacionService::class)->puedeGestionar($request->user())) {
+            return redirect()->to(route('hojas.show', $id).'#compensacion-hoja')->with('status', 'Hoja procesada. Falta decidir sus días de compensación.');
+        }
 
         return redirect()->route('hojas.pendientes')->with('status', 'Hoja marcada como procesada.');
     }

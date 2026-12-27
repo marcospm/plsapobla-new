@@ -23,7 +23,13 @@ class AuditoriaController extends Controller
         'error_app' => 'Error de la aplicación', 'generar_cuadrante' => 'Generar cuadrante', 'reparto_completo' => 'Reparto completo de turnos extra',
         'vaciar_logs' => 'Vaciar el registro de errores',
         'turno_extra_fuera_orden' => 'Turno extra asignado fuera de orden',
-        'ajuste_compensacion' => 'Ajuste manual · Compensación',
+        'turno_extra_igualmente' => 'Turno extra asignado sin cumplir la jornada',
+        'ajuste_compensacion' => 'Ajuste manual · Compensación', 'ajuste_permiso' => 'Ajuste manual · Permiso',
+        'generar_cuadrante_todo' => 'Generar cuadrante · Todo el plantel', 'generar_cuadrante_grupo' => 'Generar cuadrante · Grupo',
+        'restablecer_pruebas' => 'Empezar de cero', 'borrar_notificaciones' => 'Borrar notificaciones enviadas', 'extra_apuntar_otro' => 'Apuntar a otro a un turno extra',
+        'cambiar_anio_ap' => 'Cambiar el año de un AP', 'cambiar_anio_vacaciones' => 'Cambiar el año de unas vacaciones', 'ap_pendientes' => 'AP pendientes del año anterior',
+        'cambiar_antiguedad' => 'Cambiar la antigüedad', 'hoja_extra_corregir' => 'Corregir una hoja de horas extra procesada',
+        'compensacion_dias' => 'Añadir o quitar días de compensación', 'compensacion_anular' => 'Anular días de compensación',
     ];
 
     public static function etiqueta(?string $a): string

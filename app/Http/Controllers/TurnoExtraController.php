@@ -7,6 +7,7 @@ use App\Services\PropuestaRepartoService;
 use App\Services\RepartoExtraService;
 use App\Services\TurnoExtraService;
 use App\Services\TurnoMunicipalService;
+use App\Support\AgendaAgentes;
 use App\Support\AppState;
 use App\Support\CuadranteMensual;
 use App\Support\CuadranteRepository;
@@ -75,21 +76,24 @@ class TurnoExtraController extends Controller
     /**
      * Por qué el usuario no podría apuntarse a un turno abierto que aún no ha empezado (jornada, ausencias,
      * cuadrante), para avisar antes de pulsar «Apuntarme». Null si puede o si no viene al caso.
+     *
+     * @param  Collection<int, object>  $municipales  los de otros municipios, por id
+     * @param  AgendaAgentes|null  $agenda  la del usuario en los días de todos los turnos
      */
-    private function bloqueo(array $it, Policia $u): ?string
+    private function bloqueo(array $it, Policia $u, Collection $municipales, ?AgendaAgentes $agenda): ?string
     {
         if ($u->esCuentaAdmin() || $it['estado'] !== 'abierto' || $it['yoInscrito'] || $it['yoAsignado'] || $it['fechaFin'] < Fechas::hoy() || ! TurnoExtraService::plazoAbierto($it['limite'])) {
             return null;
         }
         [$origen, $id] = self::ref($it['ref']);
         if ($origen === 'local') {
-            $val = $this->local->validar($it['fecha'], $it['turno'], $u);
+            $val = $this->local->validar($it['fecha'], $it['turno'], $u, $agenda);
 
             return $val['ok'] ? null : $val['self'];
         }
-        $t = $this->mun->find($id);
+        $t = $municipales[$id] ?? null;
 
-        return $t ? $this->mun->motivoNoPuedeApuntarse($t, $u) : null;
+        return $t ? $this->mun->motivoNoPuedeApuntarse($t, $u, $agenda) : null;
     }
 
     /** Lista única como turnosExtra.js: todos los turnos, del más reciente al más antiguo, con filtros. */
@@ -110,10 +114,11 @@ class TurnoExtraController extends Controller
         $items = [];
         $vac = DB::table(TurnoExtraService::TABLA)->when($q['desde'], fn ($w) => $w->where('fecha', '>=', $q['desde']))->when($q['hasta'], fn ($w) => $w->where('fecha', '<=', $q['hasta']))
             ->orderBy('fecha')->orderBy('id')->get();
-        foreach ($vac->groupBy(fn ($v) => substr($v->fecha, 0, 10).'|'.$v->turno) as $filas) {
-            $g = $this->local->grupoDe(substr($filas->first()->fecha, 0, 10), (string) $filas->first()->turno);
+        $grupos = $vac->groupBy(fn ($v) => substr($v->fecha, 0, 10).'|'.$v->turno)->map(fn ($filas) => $this->local->armar($filas->values()));
+        $apuntados = $this->local->agentesApuntados($grupos);
+        foreach ($grupos as $g) {
             $generadas = $agente ? $g['vacantes']->filter(fn ($v) => TurnoExtraService::generadaPor($v, $agente)) : collect();
-            $items[] = $this->itemLocal($g, $yo) + ['generadas' => $generadas->count(),
+            $items[] = $this->itemLocal($g, $yo, $this->local->inscritos($g, $apuntados)) + ['generadas' => $generadas->count(),
                 'generadasCubiertas' => $generadas->whereNotNull('policia_asignado_id')->count()];
         }
         $turnos = DB::table(TurnoMunicipalService::T)->when($q['desde'], fn ($w) => $w->where('fecha_fin', '>=', $q['desde']))->when($q['hasta'], fn ($w) => $w->where('fecha_inicio', '<=', $q['hasta']))->get();
@@ -122,6 +127,8 @@ class TurnoExtraController extends Controller
             $items[] = $this->itemMun($t, $insc[$t->id] ?? collect(), $yo);
         }
         $todos = count($items);
+        $municipales = $turnos->keyBy('id');
+        $agenda = $items ? new AgendaAgentes([$yo], array_merge(array_column($items, 'fecha'), array_column($items, 'fechaFin'))) : null;
         $vigentes = collect($items)->filter(fn ($it) => $it['fechaFin'] >= Fechas::hoy())->sortBy(fn ($it) => $it['fecha'].' '.$it['horario'])->values();
         $nums = self::nums(collect($items)->flatMap(fn ($it) => array_merge($it['asignados'], $it['inscritos'])));
         $items = collect($items)->filter(function ($it) use ($q, $nums) {
@@ -152,7 +159,7 @@ class TurnoExtraController extends Controller
         $puedeRepartir = $this->local->puedeAsignar($u);
         $gestionAbiertos = $puedeRepartir || $this->local->puedeEnlaceDotacion($u) ? $this->gestionAbiertos() : ['enPlazo' => [], 'terminados' => [], 'sinContestar' => [], 'municipios' => [], 'municipiosTerminados' => []];
 
-        $visibles = $items->slice(($pagina - 1) * 10, 10)->map(fn ($it) => $it + ['bloqueo' => $this->bloqueo($it, $u)])->values();
+        $visibles = $items->slice(($pagina - 1) * 10, 10)->map(fn ($it) => $it + ['bloqueo' => $this->bloqueo($it, $u, $municipales, $agenda)])->values();
 
         return view('turnos-extra.index', [
             'items' => $visibles, 'total' => $items->count(), 'todos' => $todos, 'pagina' => $pagina, 'paginas' => $paginas,
@@ -166,12 +173,14 @@ class TurnoExtraController extends Controller
             'puedeRevisar' => $this->local->puedeEnlaceDotacion($u),
             'porCubrir' => $porCubrir, 'filtroAgente' => $filtroAgente, 'resumenAgente' => $resumenAgente,
             'puedeRepartir' => $puedeRepartir,
+            // Con ese apartado desactivado solo lo abre el administrador (ModuloActivo).
+            'verComputo' => $u->isAdmin() || app(AppState::class)->moduloVisible('prioridadExtra'),
             'porRepartir' => $puedeRepartir ? count($gestionAbiertos['terminados']) : 0, 'gestionAbiertos' => $gestionAbiertos,
             'municipiosPorRepartir' => $puedeRepartir ? $gestionAbiertos['municipiosTerminados'] : [], 'plazoTexto' => self::plazoTexto(...),
             'mis' => $u->esCuentaAdmin() ? null : $this->misTurnos($u),
             'misProximos' => $vigentes->where('yoAsignado', true)->values(),
             'abiertosOtros' => $vigentes->filter(fn ($it) => $it['origen'] !== 'local' && $it['estado'] === 'abierto' && ! $it['yoAsignado'] && TurnoExtraService::plazoAbierto($it['limite']))
-                ->map(fn ($it) => $it + ['bloqueo' => $this->bloqueo($it, $u)])->values(),
+                ->map(fn ($it) => $it + ['bloqueo' => $this->bloqueo($it, $u, $municipales, $agenda)])->values(),
             'conFiltros' => $q !== ['estado' => 'all', 'plazo' => 'all', 'desde' => '', 'hasta' => '', 'agente' => 'all', 'texto' => ''] || $request->has('page'),
             'textoWhatsapp' => $this->local->puedeEnlaceDotacion($u) || $this->local->puedeGestionar($u) || $this->local->puedeAsignar($u)
                 ? self::textoWhatsapp($items, $nums, $q) : '',
@@ -240,10 +249,12 @@ class TurnoExtraController extends Controller
     {
         $turnos = DB::table(TurnoMunicipalService::T)->where('activo', true)->where('fecha_inicio', '>=', Fechas::hoy())->orderBy('fecha_inicio')->orderBy('hora_inicio')->get();
         $insc = $turnos->isEmpty() ? collect() : DB::table(TurnoMunicipalService::I)->whereIn('turno_municipal_id', $turnos->pluck('id'))->get()->groupBy('turno_municipal_id');
+        $agentes = $insc->isEmpty() ? collect() : Policia::query()->whereIn('id', $insc->flatten()->where('estado', 'inscrito')->pluck('policia_id')->unique()->values())->get()->keyBy('id');
+        $agenda = TurnoMunicipalService::agendaPara($agentes->keys()->all(), $turnos);
         $ahora = (new \DateTimeImmutable('now', Fechas::tz()))->format('Y-m-d H:i');
         [$enPlazo, $terminados] = $turnos->filter(fn ($t) => substr($t->fecha_inicio, 0, 10)." {$t->hora_inicio}" > $ahora)
             ->map(fn ($t) => [$t, $this->itemMun($t, $insc[$t->id] ?? collect(), 0)])->where('1.estado', 'abierto')
-            ->map(fn ($x) => $x[1] + ['cobertura' => $this->mun->cobertura($x[0], $insc[$x[0]->id] ?? collect())])
+            ->map(fn ($x) => $x[1] + ['cobertura' => $this->mun->cobertura($x[0], $insc[$x[0]->id] ?? collect(), $agentes, $agenda)])
             ->partition(fn ($it) => TurnoExtraService::plazoAbierto($it['limite']));
 
         return ['municipios' => $enPlazo->values()->all(), 'municipiosTerminados' => $terminados->values()->all()];

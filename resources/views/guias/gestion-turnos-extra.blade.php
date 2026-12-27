@@ -235,10 +235,11 @@
 <x-guia-si-no>
     <x-slot:si>
         <li>Asignar por urgencia con el plazo todavía abierto o con el turno ya cubierto (se añade una plaza).</li>
-        <li>Marcar <strong>Asignar igualmente</strong> cuando la app avisa de que el agente no cumple la jornada o el descanso. Es decisión y responsabilidad tuya: piénsalo antes.</li>
+        <li>Marcar <strong>Asignar igualmente</strong> cuando la app avisa de que el agente no cumple la jornada o el descanso. Es decisión y responsabilidad tuya: piénsalo antes. Queda guardado en Auditoría, con lo que avisaba la app. No sirve para quien ese día está de vacaciones, AP, compensación, baja o permiso.</li>
     </x-slot:si>
     <x-slot:no>
         <li>Asignar por urgencia a quien no tiene cuadrante ese día o ya hace ese mismo turno.</li>
+        <li>Asignar a quien está ausente ese día: primero cancela la ausencia y después asígnalo.</li>
         <li>Poner menos plazas que agentes asignados: primero tienes que desasignar a alguno.</li>
         <li>Cambiar la fecha o el horario si un agente asignado no puede hacer el nuevo: primero lo tienes que desasignar.</li>
         <li>Recuperar un turno eliminado: habría que volver a publicarlo, y los apuntados tendrían que volver a apuntarse.</li>
@@ -248,7 +249,9 @@
     <p class="guia-caja-titulo">Si una ausencia cambia después de publicar</p>
     <ul class="mb-0">
         <li><strong>Se anula la ausencia</strong> (por ejemplo, el agente ya no hace vacaciones): repasa el turno. La convocatoria no siempre se borra sola; si ya no hace falta, elimínala.</li>
-        <li><strong>El agente asignado coge la baja:</strong> cuando la baja se aprueba, la plaza vuelve a quedar libre. No se avisa a la plantilla: tienes que decidir tú si la vuelves a abrir (paso 12) o la asignas por urgencia.</li>
+        <li><strong>El agente asignado coge la baja:</strong> cuando la baja se aprueba, la plaza vuelve a quedar libre. No se avisa a la plantilla: tienes que decidir tú si la vuelves a abrir (paso 12) o la asignas por urgencia. Si el turno era de otro municipio, te llega un aviso para que lo comuniques allí.</li>
+        <li><strong>Cambias a mano en el cuadrante el día de un agente con un turno extra:</strong> se le quita el extra y la plaza queda libre. La misma pantalla te pide un <strong>plazo para apuntarse</strong>: ponlo, toca <strong>Abrir y avisar a la plantilla</strong> y el turno queda abierto.</li>
+        <li><strong>Un agente con un turno extra asignado quiere pedir vacaciones, AP, compensación o un permiso ese día:</strong> la app no le deja hasta que le quites el turno extra (<strong>Desasignar</strong>, en la ficha del turno).</li>
     </ul>
 </div>
 
@@ -274,6 +277,7 @@
 <x-guia-paso numero="16" titulo="Repasar las hojas de horas">
     <p>Desde que empieza el turno, el agente rellena y envía su hoja (antes la app no le deja, por si hay cambios). También llegan aquí las hojas de los <strong>turnos especiales</strong> y de las <strong>prolongaciones</strong> aprobados. En <strong>Hojas de horas por revisar</strong> las puedes ver, imprimir o descargar en PDF. Cuando la hayas tramitado, toca <strong>Procesada</strong>.</p>
     <p>Hasta entonces, el agente la puede corregir o cancelar el envío. Una vez procesada, él ya no la puede tocar: el administrador o un responsable del cuadrante la corrige en <strong>Procesadas</strong>, con <strong>Corregir</strong>.</p>
+    <p>Si el agente no ha pedido solo cobrar, al procesarla la app te pide los <strong>días de compensación</strong> que le corresponden. Salen ya puestos si la hoja los dice; también puedes poner <strong>horas</strong>. Toca <strong>Guardar días</strong>. Si lo dejas para luego, la hoja te espera en <strong>Días de compensación</strong> → <strong>Gestionar días</strong> y en <strong>Pendientes</strong>.</p>
     <p>En <strong>Cómputo actual horas extra</strong> ves el orden de todos los agentes con las horas que llevan este año. En <strong>Cuadrar con las ausencias</strong> está el recuento de policías que faltan y por qué.</p>
 </x-guia-paso>
 

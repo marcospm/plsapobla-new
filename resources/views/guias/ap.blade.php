@@ -23,6 +23,7 @@
     <p class="guia-caja-titulo">Bueno es saberlo</p>
     <ul class="mb-0">
         <li>Un AP <strong>no lo tiene que aceptar ningún compañero</strong>: solo lo tiene que aprobar el administrador o un responsable del cuadrante.</li>
+        <li>Si ese día tienes asignado un <strong>turno extra</strong>, no puedes pedir un AP: pide antes al administrador o a un responsable del cuadrante que te lo quite.</li>
         <li>Se pide con <strong>antelación</strong>: la pantalla te dice entre qué fechas lo puedes pedir (ahora mismo, entre 24 horas y 30 días antes del turno). Si es <strong>urgente</strong> y no llegas a la antelación mínima, ponte en contacto con el administrador o un responsable del cuadrante: ellos lo pueden registrar sin antelación mínima.</li>
         <li>En la pantalla de AP verás <strong>cuántos días te quedan</strong>. Con el botón <strong>Días por año</strong> verás los gastados y los que te quedan de cada año, para saber si todavía tienes del año pasado.</li>
     </ul>

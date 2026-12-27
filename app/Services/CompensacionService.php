@@ -19,27 +19,31 @@ class CompensacionService extends AusenciaService
 
     public const COLECCION = 'solicitudesCompensacion';
 
-    /** Saldo anual que el administrador deja en la ficha. Pendientes y aprobadas consumen. */
-    public function saldo(Policia $p, int $anio): array
+    /**
+     * Días concedidos (DiasCompensacionService), gastados y los que quedan. No caducan: cuentan los de todos los años.
+     * Pendientes y aprobadas consumen.
+     *
+     * Las horas sueltas (minutos) aún no llegan a un día: solo se piden días enteros.
+     *
+     * @return array{total: int, usados: int, restantes: int, minutos: int}
+     */
+    public function saldo(Policia $p): array
     {
         $total = max(0, (int) $p->dias_compensacion);
         $usados = DB::table(self::TABLA)
             ->where('solicitante_id', $p->id)
             ->whereIn('estado', Ausencias::ACTIVOS)
-            ->whereBetween('fecha', ["{$anio}-01-01", "{$anio}-12-31"])
             ->count();
 
-        return ['total' => $total, 'usados' => $usados, 'restantes' => max(0, $total - $usados)];
+        return ['total' => $total, 'usados' => $usados, 'restantes' => max(0, $total - $usados), 'minutos' => max(0, (int) $p->minutos_compensacion)];
     }
 
     private function assertSaldo(Policia $p, string $fecha, ?int $excluirId = null): void
     {
-        $anio = (int) substr($fecha, 0, 4);
-        $saldo = $this->saldo($p, $anio);
-        $propia = $excluirId && DB::table(self::TABLA)->where('id', $excluirId)->where('solicitante_id', $p->id)
-            ->whereIn('estado', Ausencias::ACTIVOS)->whereBetween('fecha', ["{$anio}-01-01", "{$anio}-12-31"])->exists() ? 1 : 0;
-        if ($saldo['restantes'] + $propia < 1) {
-            throw new ErrorCupo("No te quedan días de compensación en {$anio} (saldo {$saldo['total']}).", 'compensación', $anio);
+        $saldo = $this->saldo($p);
+        $propia = $excluirId && DB::table(self::TABLA)->where('id', $excluirId)->where('solicitante_id', $p->id)->whereIn('estado', Ausencias::ACTIVOS)->exists() ? 1 : 0;
+        if ($saldo['total'] - $saldo['usados'] + $propia < 1) {
+            throw new ErrorCupo("No te quedan días de compensación ({$saldo['usados']} de {$saldo['total']} ya pedidos o disfrutados).", 'compensación', (int) substr($fecha, 0, 4));
         }
     }
 

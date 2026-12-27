@@ -202,7 +202,7 @@ class PoliciaAdminService
             'roles' => Policia::rolesParaBd($roles), 'depende_de_id' => $depende,
             'grupo' => $categoria === 'Subinspector' ? null : self::entero($d['grupo'] ?? '', 1, 99, 'Grupo'),
             'fecha_antiguedad' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($d['fecha_antiguedad'] ?? '')) ? $d['fecha_antiguedad'] : null,
-            'en_practicas' => (bool) ($d['en_practicas'] ?? false), 'dias_compensacion' => self::entero($d['dias_compensacion'] ?? '', 0, 366, 'Días de compensación') ?? 0,
+            'en_practicas' => (bool) ($d['en_practicas'] ?? false),
             'activo' => $activo, 'email' => $email ?: null,
             'dias_ap_defecto' => self::entero($d['dias_ap_defecto'] ?? '', 0, 366, 'Días de AP / año'),
             'dias_por_bloque' => self::entero($d['dias_por_bloque'] ?? '', 1, 30, 'Días por bloque'),
@@ -229,7 +229,7 @@ class PoliciaAdminService
                 $this->ponerApArrastrados($u, $previo, $apArrastrados);
             } else {
                 $id = $this->ausencias->siguienteId('policias', 'policias');
-                DB::table('policias')->insert($fila + ['id' => $id, 'eliminado' => false]);
+                DB::table('policias')->insert($fila + ['id' => $id, 'eliminado' => false, 'dias_compensacion' => 0, 'minutos_compensacion' => 0]);
             }
             if ($quitarTutor) {
                 DB::table('app_policia_tutor')->where('policia_id', $id)->delete();

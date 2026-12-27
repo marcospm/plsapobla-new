@@ -14,6 +14,18 @@
     <x-cabecera titulo="Ajustar días a mano" ayuda="Día, Tarde, Día y tarde o Libre sustituyen el día sin cupos, descansos ni antelación: solo cambian el cuadrante y quedan en auditoría. AP, vacaciones, compensación, baja y permiso se registran como si los pidieras en nombre del agente desde su apartado." :volver="route('cuadrante', ['mes' => substr($fecha, 0, 7)])">
         <x-slot:mas>AP, vacaciones, compensación, baja y permiso siguen las mismas reglas que en su apartado (antelación, días que le quedan, dotación mínima, otras ausencias…): si no se cumple alguna, no se pone y te dice por qué. Si se cumplen, quedan aprobadas, salen en su lista, gastan días y se avisa al agente; para quitarlas, cancélalas desde la lista. El AP y la baja piden motivo (mínimo 5 caracteres); el permiso, su tipo (el documento no hace falta). Si pones otra cosa en un día que tenía un AP, vacaciones, compensación o baja aprobada, esa solicitud deja de cubrir ese día. Si el día ya tenía un ajuste, «Quitar ajuste» lo devuelve a como estaba antes del primero; si entonces tenía una ausencia que ya se ha anulado, vuelve su turno de trabajo. Si el día tiene varios turnos, elige de cuál es el AP o la compensación; en las vacaciones puedes elegir también de qué año son los días; en el AP lo pone la app: primero los que le quedan del año anterior. Al poner Día o Tarde puedes cambiar el horario de la jornada (por ejemplo, una tarde de 14:00 a 18:00): la jornada y los descansos se comprueban con esas horas, así que deja más margen para turnos extra. Para varios días o varios agentes a la vez, usa «Ajustar varios días o agentes» al final.</x-slot:mas>
     </x-cabecera>
+    @foreach ($plazasLibres as $libre)
+        <div class="alert alert-warning mb-4" id="plaza-libre-{{ $libre['id'] }}">
+            <p><strong>Ha quedado libre el turno extra {{ $CM::labelTurno($libre['turno']) }} del {{ $F::conDia($libre['fecha']) }}.</strong> Pon hasta cuándo se pueden apuntar y queda abierto: se avisa a la plantilla. Si no hace falta cubrirlo, no hagas nada.</p>
+            <form method="POST" action="{{ route('cuadrantes.abrirPlaza', $libre['id']) }}" class="d-flex gap-2 flex-wrap items-end">@csrf
+                <input type="hidden" name="policia_id" value="{{ $p?->id }}"><input type="hidden" name="fecha" value="{{ $fecha }}">
+                @foreach ($plazasLibres as $otra) @if ($otra['id'] !== $libre['id'])<input type="hidden" name="quedan[]" value="{{ $otra['id'] }}">@endif @endforeach
+                <div><label class="form-label" for="pl-plazo-{{ $libre['id'] }}">Plazo para apuntarse</label><input class="form-control" type="datetime-local" id="pl-plazo-{{ $libre['id'] }}" name="inscripcion_hasta" value="{{ $libre['plazo'] }}" required></div>
+                <button class="btn btn-primary" type="submit">Abrir y avisar a la plantilla</button>
+                <a class="btn btn-secondary" href="{{ route('turnos-extra.show', 'local-'.$libre['id']) }}">Ver el turno extra</a>
+            </form>
+        </div>
+    @endforeach
     <form method="GET" class="card mb-4"><div class="card-body d-flex gap-2 flex-wrap items-end">
         <div class="form-group"><label class="form-label" for="aj-agente">Agente</label><select class="form-control" id="aj-agente" name="policia" required><option value="">— Elige —</option>@foreach ($agentes as $a)<option value="{{ $a->id }}" @selected($p && $p->id === $a->id)>Nº {{ $a->numero_interno }} {{ $a->nombre }}</option>@endforeach</select></div>
         <div class="form-group"><label class="form-label" for="aj-fecha">Fecha</label><input class="form-control" type="date" id="aj-fecha" name="fecha" value="{{ $fecha }}" required></div>
@@ -60,7 +72,7 @@
                     <button class="btn btn-sm btn-secondary" type="submit" data-confirmar="¿Quitar el policía tutor de este día? Su turno vuelve a contar." data-confirmar-peligro>Quitar policía tutor este día</button>
                 </form>
             @endif
-            <p class="text-muted">Restantes {{ substr($fecha, 0, 4) }}: AP {{ $cupos['ap']['restantes'] ?? \App\Support\AnioCupo::gastados($cupos['ap']['usados']).' ('.\App\Support\AnioCupo::SIN_CUPO.')' }} · vacaciones {{ $cupos['vacaciones']['restantes'] ?? \App\Support\AnioCupo::gastados($cupos['vacaciones']['usados']).' ('.\App\Support\AnioCupo::SIN_CUPO.')' }} · compensación {{ $cupos['compensacion']['restantes'] ?? '—' }}</p>
+            <p class="text-muted">Restantes {{ substr($fecha, 0, 4) }}: AP {{ $cupos['ap']['restantes'] ?? \App\Support\AnioCupo::gastados($cupos['ap']['usados']).' ('.\App\Support\AnioCupo::SIN_CUPO.')' }} · vacaciones {{ $cupos['vacaciones']['restantes'] ?? \App\Support\AnioCupo::gastados($cupos['vacaciones']['usados']).' ('.\App\Support\AnioCupo::SIN_CUPO.')' }} · compensación (no caduca) {{ isset($cupos['compensacion']) ? \App\Services\DiasCompensacionService::texto($cupos['compensacion']['restantes'], $cupos['compensacion']['minutos']) : '—' }}</p>
             <form method="POST" action="{{ route('cuadrantes.aplicarAjuste') }}" id="form-ajuste">
                 @csrf
                 <input type="hidden" name="policia_id" value="{{ $p->id }}"><input type="hidden" name="fecha" value="{{ $fecha }}">
@@ -122,6 +134,18 @@
                         @endif
                     </div>
                 @endforeach
+                @isset($cupos['compensacion'])
+                    @php $sc = $cupos['compensacion']; @endphp
+                    <div id="aj-compensacion" class="mb-3" @if ($modoInicial !== 'compensacion') hidden @endif>
+                        @if ($sc['ya'])
+                            <p class="m-0">Este día ya lo tiene como compensación.</p>
+                        @elseif ($sc['restantes'] > 0)
+                            <p class="m-0">Le quedan <strong>{{ \App\Services\DiasCompensacionService::texto($sc['restantes'], $sc['minutos']) }}</strong> de compensación. Al aplicarlo gasta <strong>un día</strong>.</p>
+                        @else
+                            <p class="m-0"><strong class="texto-error">No le llega para un día de compensación:</strong> tiene {{ \App\Services\DiasCompensacionService::texto(0, $sc['minutos']) }}. Primero <a href="{{ route('compensacion.dias', ['para' => $p->id, 'fecha' => $fecha]) }}#anadir-dias">añádele días u horas</a> y vuelves aquí.</p>
+                        @endif
+                    </div>
+                @endisset
                 <div id="aj-tutor" @if (old('modo') !== 'tutor') hidden @endif>
                     <div class="d-flex gap-2 flex-wrap">
                         <div class="form-group"><label class="form-label" for="aj-hi">Hora inicio</label><input class="form-control" type="time" id="aj-hi" name="hora_inicio" value="{{ old('hora_inicio', '08:00') }}"></div>
@@ -184,7 +208,7 @@
                     <div class="form-group flex-1"><label class="form-label" for="av-motivo">Motivo</label><input class="form-control" id="av-motivo" name="motivo" maxlength="300" value="{{ old('policias') ? old('motivo') : '' }}"></div>
                 </div>
                 <button class="btn btn-primary mt-2" type="submit">Aplicar a todos</button>
-                <p class="form-help mt-2">Con Día o Tarde puedes poner otro horario de jornada (por ejemplo, 14:00–18:00); vacío, el horario normal. Como mucho 62 días seguidos. Si un día no se puede (por ejemplo, sin cuadrante), se salta y se avisa al terminar. Vacaciones, baja y permiso se registran como una sola solicitud del tramo para cada agente; AP y compensación, una por cada día de trabajo (los días libres se saltan; los que tienen varios turnos se ponen de uno en uno, eligiendo el turno)). En vacaciones, los días son del año de la fecha si no eliges otro; los AP gastan primero los que quedan del año anterior. Todas con las reglas de su apartado.</p>
+                <p class="form-help mt-2">Con Día o Tarde puedes poner otro horario de jornada (por ejemplo, 14:00–18:00); vacío, el horario normal. Como mucho 62 días seguidos. Si un día no se puede (por ejemplo, sin cuadrante), se salta y se avisa al terminar. Vacaciones, baja y permiso se registran como una sola solicitud del tramo para cada agente; AP y compensación, una por cada día de trabajo (los días libres se saltan; los que tienen varios turnos se ponen de uno en uno, eligiendo el turno). Cada compensación gasta un día de la cuenta del agente: si no le quedan, ese día se salta y se avisa. En vacaciones, los días son del año de la fecha si no eliges otro; los AP gastan primero los que quedan del año anterior. Todas con las reglas de su apartado.</p>
             </form>
         </div>
     </details>
@@ -211,6 +235,8 @@
             permiso.hidden = !marcado || marcado.value !== 'permiso';
             document.getElementById('aj-tipo-permiso').required = !permiso.hidden;
         }
+        var comp = document.getElementById('aj-compensacion');
+        if (comp) comp.hidden = !marcado || marcado.value !== 'compensacion';
         var turno = document.getElementById('aj-turno');
         if (turno) {
             turno.hidden = !marcado || (marcado.value !== 'ap' && marcado.value !== 'compensacion');

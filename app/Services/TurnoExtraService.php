@@ -765,6 +765,7 @@ class TurnoExtraService
                 $cuad = $val['cuadrante'];
                 $plaza = $g['pendientes']->first();
             } else {
+                self::assertSinAusencia($p, $g['fecha'], $g['fecha']);
                 $val = $this->validar($g['fecha'], $g['turno'], $p);
                 if (! $val['ok'] && ! $forzar) {
                     throw new ErrorNegocio($val['error'].' Marca «Asignar igualmente» para hacerlo por urgencia.');
@@ -827,7 +828,7 @@ class TurnoExtraService
                 $this->guardarSnapshot($g, $stats, $candidatos);
             }
 
-            return ['g' => $g, 'cubierto' => $cubierto, 'fueraDeOrden' => $fueraDeOrden];
+            return ['g' => $g, 'cubierto' => $cubierto, 'fueraDeOrden' => $fueraDeOrden, 'saltado' => $val['ok'] ? null : $val['motivo']];
         });
 
         $g = $res['g'];
@@ -839,7 +840,23 @@ class TurnoExtraService
                 'Asignado a Nº '.self::num($p).' el '.$label.' del '.Fechas::corta($g['fecha'])
                 .($tocaba ? '. Por el reparto le tocaba a Nº '.self::num($tocaba) : '').'. Motivo: '.$res['fueraDeOrden']['motivo']);
         }
+        if ($res['saltado'] !== null) {
+            $this->auditar($u, 'turno_extra_igualmente', (int) $p->id, self::num($p),
+                'Turno extra asignado igualmente · Nº '.self::num($p)." · {$label} ".Fechas::corta($g['fecha']),
+                'Asignado por urgencia aunque la app avisaba: '.$res['saltado'].'.');
+        }
         $this->avisos->campana($pid, 'success', ($manual ? 'Te han asignado por urgencia un turno extra: ' : 'Te han asignado un turno extra: ')."{$label} el ".Fechas::corta($g['fecha']).'.', "/turnos-extra/local-{$vacanteId}", 'turnos-extra');
+    }
+
+    /** Ni por urgencia se asigna a quien está ausente: primero se cancela la ausencia y después se asigna. */
+    public static function assertSinAusencia(Policia $p, string $ini, string $fin): void
+    {
+        $agenda = new AgendaAgentes([(int) $p->id], [$ini, $fin]);
+        for ($f = $ini, $i = 0; $f <= $fin && $i < 31; $i++, $f = date('Y-m-d', strtotime("{$f} +1 day"))) {
+            if ($ausencia = $agenda->ausencia((int) $p->id, $f)) {
+                throw new ErrorNegocio('Nº '.self::num($p)." está de {$ausencia} el ".Fechas::corta($f).'. Primero hay que cancelar esa ausencia; después ya se le puede asignar.');
+            }
+        }
     }
 
     private function inscritosActivosDe(Collection $vacantes): array
@@ -992,10 +1009,36 @@ class TurnoExtraService
      */
     public function liberarPorBaja(Policia $autor, Policia $agente, string $fecha, string $turno): bool
     {
+        return $this->liberar($autor, $agente, $fecha, $turno, 'Por tu baja', 'está de baja') !== null;
+    }
+
+    /**
+     * Día cambiado a mano en el cuadrante: se le quitan los turnos extra que tenía asignados ese día, salvo los que
+     * siguen estando en el día ($quedan). Los avisos piden a los responsables un plazo nuevo para que se apunten.
+     *
+     * @param  list<?string>  $quedan  turnos con los que se queda el día
+     * @return list<int> una plaza de cada turno que ha quedado libre
+     */
+    public function liberarPorAjuste(Policia $autor, Policia $agente, string $fecha, array $quedan): array
+    {
+        $libres = [];
+        $quedan = array_map(fn ($t) => trim((string) $t), $quedan);
+        foreach (DB::table(self::TABLA)->where('fecha', $fecha)->where('policia_asignado_id', $agente->id)->pluck('turno')->unique() as $turno) {
+            if (! in_array(trim((string) $turno), $quedan, true) && ($id = $this->liberar($autor, $agente, $fecha, (string) $turno, 'Por un cambio en tu cuadrante', 'ya no lo hace por un cambio en su cuadrante', true)) !== null) {
+                $libres[] = $id;
+            }
+        }
+
+        return $libres;
+    }
+
+    /** Quita el extra al agente, deja la plaza libre y avisa. Devuelve una plaza del turno, o null si no lo tenía. */
+    private function liberar(Policia $autor, Policia $agente, string $fecha, string $turno, string $porque, string $motivo, bool $avisarAutor = false): ?int
+    {
         $pid = (int) $agente->id;
         $v = DB::table(self::TABLA)->where('fecha', $fecha)->where('turno', $turno)->where('policia_asignado_id', $pid)->orderBy('id')->first();
         if (! $v) {
-            return false;
+            return null;
         }
         $g = ComoUsuario::autorizado($autor, function () use ($v, $pid, $fecha, $turno) {
             $cuads = DB::table('app_cuadrantes')->where('policia_id', $pid)->select('id');
@@ -1031,15 +1074,15 @@ class TurnoExtraService
         $label = CuadranteMensual::labelTurno($turno);
         $dia = Fechas::corta($fecha);
         $num = $agente->numero_interno ?: $agente->username;
-        $this->avisos->campana($pid, 'info', "Por tu baja, se te ha quitado el turno extra {$label} del {$dia}. La plaza queda libre para otro compañero.", '/turnos-extra', 'turnos-extra');
+        $this->avisos->campana($pid, 'info', "{$porque}, se te ha quitado el turno extra {$label} del {$dia}. La plaza queda libre para otro compañero.", '/turnos-extra', 'turnos-extra');
         $ref = $g ? (int) $g['vacantes']->first()->id : (int) $v->id;
-        foreach (array_unique(array_filter([(int) $v->creado_por_id, (int) $v->asignado_por_id])) as $resp) {
+        foreach (array_unique(array_filter([(int) $v->creado_por_id, (int) $v->asignado_por_id, $avisarAutor ? (int) $autor->id : 0])) as $resp) {
             if ($resp !== $pid) {
-                $this->avisos->campana($resp, 'warning', "Plaza libre en el turno extra {$label} del {$dia}: Nº {$num} está de baja. Si hace falta, avisa de nuevo a la plantilla.", "/turnos-extra/local-{$ref}", 'turnos-extra');
+                $this->avisos->campana($resp, 'warning', "Plaza libre en el turno extra {$label} del {$dia}: Nº {$num} {$motivo}. Si hace falta cubrirla, pon un plazo para que la plantilla se apunte.", "/turnos-extra/local-{$ref}", 'turnos-extra');
             }
         }
 
-        return true;
+        return $ref;
     }
 
     /** ¿Tiene plazas libres y aún no ha empezado? Entonces se puede volver a avisar a la plantilla. */
@@ -1465,11 +1508,12 @@ class TurnoExtraService
      * Ej.: «Cubrir baja (Nº 12) · Cubrir AP (Nº 34)». Si nadie falta, la dotación mínima.
      *
      * @param  list<array{policiaId:int, tipo:string}>  $ausentes
+     * @param  Collection<int, ?string>|null  $nums  número de cada agente por id, si ya se han leído
      */
-    public static function motivoCobertura(array $ausentes, int $disponibles, int $minimo): string
+    public static function motivoCobertura(array $ausentes, int $disponibles, int $minimo, ?Collection $nums = null): string
     {
         $nombres = ['baja' => 'baja', 'ap' => 'AP', 'vacaciones' => 'vacaciones', 'compensacion' => 'compensación', 'permiso' => 'permiso', 'tutor' => 'policía tutor'];
-        $nums = Policia::query()->whereIn('id', array_column($ausentes, 'policiaId'))->pluck('numero_interno', 'id');
+        $nums ??= Policia::query()->whereIn('id', array_column($ausentes, 'policiaId'))->pluck('numero_interno', 'id');
         $porTipo = [];
         foreach ($ausentes as $a) {
             $porTipo[$a['tipo']][] = 'Nº '.($nums[$a['policiaId']] ?? $a['policiaId']);
@@ -1496,12 +1540,13 @@ class TurnoExtraService
         $ahora = new DateTimeImmutable('now', Fechas::tz());
         $hoy = Fechas::hoy();
         $out = [];
+        $nums = Policia::query()->pluck('numero_interno', 'id');
         foreach ($vistas ?? $this->vistasConCuadrante($meses) as $vista) {
             foreach ($vista['columnas'] as $col) {
                 foreach ($col['dotacion']['partes'] ?? [] as $p) {
                     if ($col['fecha'] >= $hoy && Fechas::inicioTurno($col['fecha'], $p['turno']) > $ahora) {
                         $out[] = ['fecha' => $col['fecha'], 'turno' => $p['turno'], 'disponibles' => (int) $p['disponibles'], 'minimo' => (int) $p['minimo'],
-                            'motivo' => self::motivoCobertura($p['ausentes'] ?? [], (int) $p['disponibles'], (int) $p['minimo']),
+                            'motivo' => self::motivoCobertura($p['ausentes'] ?? [], (int) $p['disponibles'], (int) $p['minimo'], $nums),
                             'tutores' => array_column(array_filter($p['ausentes'] ?? [], fn (array $a) => $a['tipo'] === 'tutor'), 'policiaId')];
                     }
                 }

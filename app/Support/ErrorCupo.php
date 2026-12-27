@@ -20,7 +20,7 @@ class ErrorCupo extends ErrorNegocio
     public function pista(): string
     {
         return $this->que === 'compensación'
-            ? 'Para ponérselo, primero auméntale los días de compensación por año en su ficha (Policías).'
+            ? 'Para ponérselo, primero añádele días en Días de compensación → Gestionar días.'
             : "Para ponérselos, primero auméntale el cupo de {$this->que} de {$this->anio} en su ficha (Policías).";
     }
 }

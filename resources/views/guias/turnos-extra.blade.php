@@ -165,7 +165,7 @@
     <p>La puedes rellenar y enviar desde la <strong>hora en que empieza el turno</strong>, en <strong>Mis hojas de horas extra</strong>.</p>
     <p>Si cuando acaba el turno no la has enviado, arriba en <strong>Inicio</strong> y en <strong>Turnos extra</strong> te sale un recuadro con el botón <strong>Rellenar hoja</strong>. Se queda ahí hasta que la envías. También te sale en el aviso de <strong>Mi cuadrante</strong> y recibes una notificación en la campana y, si los tienes activados, en el móvil.</p>
     <p>La fecha y las horas ya salen puestas. Revísalas, completa lo que falte y toca <strong>Enviar</strong>.</p>
-    <p>Una vez enviada, en <strong>Mis hojas de horas extra</strong> la puedes cambiar con <strong>Editar</strong> o retirar con <strong>Cancelar envío</strong> (vuelve a borrador). Cuando ya está <strong>Procesada</strong>, solo la corrige el administrador o un responsable del cuadrante.</p>
+    <p>Una vez enviada, en <strong>Mis hojas de horas extra</strong> la puedes cambiar con <strong>Editar</strong> o retirar con <strong>Cancelar envío</strong> (vuelve a borrador). Cuando ya está <strong>Procesada</strong>, solo la corrige el administrador o un responsable del cuadrante. Si te corresponden días u horas libres, se suman a tus <strong>Días de compensación</strong> y te llega un aviso.</p>
 </x-guia-paso>
 
 <div class="guia-caja guia-ok">

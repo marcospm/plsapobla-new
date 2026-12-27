@@ -5,8 +5,7 @@
 @section('content')
 <div class="container" style="max-width:28rem">
     <div class="config-pin-gate">
-        <h1>Configuraciones</h1>
-        <p class="text-muted">Aunque seas administrador, hace falta el PIN para entrar.</p>
+        <x-cabecera titulo="Configuraciones" ayuda="Aunque seas administrador, hace falta el PIN para entrar." :volver="route('dashboard')" />
         <div class="card"><div class="card-body">
             <form method="POST" action="{{ route('configuraciones.pin') }}" autocomplete="off">
                 @csrf
@@ -15,7 +14,6 @@
                     <input class="form-control" type="password" id="config-pin" name="config_pin" inputmode="numeric" autocomplete="off" maxlength="12" required autofocus></div>
                 <div class="form-actions">
                     <button class="btn btn-admin">Entrar</button>
-                    <a href="{{ route('dashboard') }}" class="btn btn-volver" data-volver>← Volver</a>
                 </div>
             </form>
         </div></div>
