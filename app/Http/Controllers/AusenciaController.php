@@ -140,7 +140,7 @@ abstract class AusenciaController extends Controller
     public function turnos(Request $request, Ausencias $ausencias)
     {
         $fecha = (string) $request->query('fecha', '');
-        if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha)) {
+        if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha) || ! Fechas::anioPosible($fecha)) {
             return response()->json(['turnos' => [], 'dia' => '', 'conflictos' => []]);
         }
         $uid = (int) $request->user()->id;
@@ -148,7 +148,7 @@ abstract class AusenciaController extends Controller
             $uid = (int) $request->query('policia_id');
         }
         $hasta = (string) $request->query('hasta', '');
-        $hasta = preg_match('/^\d{4}-\d{2}-\d{2}$/', $hasta) && $hasta >= $fecha ? $hasta : null;
+        $hasta = preg_match('/^\d{4}-\d{2}-\d{2}$/', $hasta) && $hasta >= $fecha && Fechas::anioPosible($hasta) ? $hasta : null;
 
         return response()->json([
             'dia' => Fechas::conDia($fecha),

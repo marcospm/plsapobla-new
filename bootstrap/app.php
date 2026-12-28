@@ -66,6 +66,16 @@ return Application::configure(basePath: dirname(__DIR__))
             return redirect()->route('login')->withErrors(['username' => 'La sesión ha caducado. Vuelve a iniciar sesión.']);
         });
 
+        // Una lista donde se espera un texto («?texto[]=x»): solo pasa si se manipula la dirección o el formulario.
+        $exceptions->render(function (Throwable $e, Request $request) {
+            $deEntrada = str_contains($e->getMessage(), 'Array to string conversion') || str_contains($e->getMessage(), 'array given');
+            if (! $deEntrada || $request->expectsJson() || ! array_filter($request->isMethod('GET') ? $request->query() : $request->all(), 'is_array')) {
+                return null;
+            }
+
+            return ($request->isMethod('GET') ? redirect($request->url()) : back())->withErrors(['error' => 'Los datos enviados no son válidos.']);
+        });
+
         $exceptions->render(function (HttpException $e, Request $request) {
             if ($e->getStatusCode() === 403 && ! $request->expectsJson() && $request->user()) {
                 return redirect()->route('dashboard')->withErrors(['permiso' => $e->getMessage() ?: 'No tienes permiso para esta acción.']);

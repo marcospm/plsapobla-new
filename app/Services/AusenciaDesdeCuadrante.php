@@ -128,7 +128,7 @@ class AusenciaDesdeCuadrante
     {
         $svc = $this->servicio($modo);
 
-        return DB::transaction(function () use ($svc, $alta, $autor) {
+        return ComoUsuario::transaccion(function () use ($svc, $alta, $autor) {
             $s = $alta($svc);
             if ($s->estado === 'pendiente_aprobacion') {
                 $s = $svc->aprobar($autor, (int) $s->id);
@@ -255,7 +255,7 @@ class AusenciaDesdeCuadrante
                         'baja' => ['fecha_inicio' => $ini, 'fecha_fin' => $fin, 'motivo' => $motivo],
                         default => self::tramo('vacaciones', $pid, [], $ini, $fin),
                     };
-                    DB::transaction(function () use ($tipo, $fila, $pid, $cuando, $actor) {
+                    ComoUsuario::transaccion(function () use ($tipo, $fila, $pid, $cuando, $actor) {
                         DB::table($tipo['tabla'])->insert($fila + [
                             'id' => $this->ausencias->siguienteId($tipo['tabla'], $tipo['coleccion']), 'solicitante_id' => $pid, 'estado' => 'aprobada',
                             'creado_en' => $cuando, 'aprobada_en' => $cuando, 'aprobada_por_id' => $actor, 'aplicada_en' => $cuando,

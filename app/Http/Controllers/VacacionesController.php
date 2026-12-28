@@ -115,6 +115,9 @@ class VacacionesController extends AusenciaController
             return response()->json(['turnos' => [], 'dia' => '', 'conflictos' => [], 'periodo' => null]);
         }
         $fin = preg_match('/^\d{4}-\d{2}-\d{2}$/', $fin) && $fin >= $ini ? $fin : $ini;
+        if (! Fechas::anioPosible($ini) || ! Fechas::anioPosible($fin)) {
+            return response()->json(['turnos' => [], 'dia' => '', 'conflictos' => [], 'periodo' => ['ok' => false, 'lineas' => [], 'servicios' => 0, 'mensaje' => Fechas::REVISA_ANIO]]);
+        }
 
         $anios = $this->aniosPara($request, $pid, $ini);
         $periodo = $this->vac->describirPeriodo($pid, $ini, $fin);

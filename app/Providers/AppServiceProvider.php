@@ -5,6 +5,8 @@ namespace App\Providers;
 use App\Services\PushMovilService;
 use App\Support\AppState;
 use Illuminate\Cache\RateLimiter;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -38,6 +40,18 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        // La comisaría entera sale a internet por la misma conexión: al entrar se cuentan los intentos de cada usuario y, aparte,
+        // un tope más alto por conexión. Al resolverse, para no pedir la caché en todas las peticiones.
+        $this->callAfterResolving(RateLimiter::class, function (RateLimiter $limites) {
+            $limites->for('login', function (Request $request) {
+                $usuario = $request->input('username');
+                $usuario = is_string($usuario) ? mb_strtolower(trim(explode('@', $usuario)[0])) : '';
+
+                return [Limit::perMinute(10)->by('usuario|'.$request->ip().'|'.$usuario), Limit::perMinute(60)->by('conexion|'.$request->ip())];
+            });
+            $limites->for('login-verificar', fn (Request $request) => [
+                Limit::perMinute(10)->by('sesion|'.$request->session()->getId()), Limit::perMinute(60)->by('conexion|'.$request->ip()),
+            ]);
+        });
     }
 }

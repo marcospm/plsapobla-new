@@ -109,12 +109,15 @@
     @endif
 
     @if (count($paraLeer))
-        {{-- El supervisor ve los cambios por aprobar igual que quien los aprueba, sin aprobarlos; los puede marcar como leídos. --}}
-        <div class="inicio-pendientes" id="inicio-para-leer">
-            <div class="inicio-pendientes-cabecera">
-                <h2>Cambios de turno pendientes de aprobación ({{ count($paraLeer) }})</h2>
-                <a href="{{ route('cambios.index') }}" class="btn btn-sm btn-primary">Ver cambios de turno</a>
-            </div>
+        {{-- El supervisor ve los cambios por aprobar igual que quien los aprueba, sin aprobarlos: plegados, que son solo para informarle. --}}
+        <details class="inicio-pendientes inicio-para-leer" id="inicio-para-leer">
+            <summary>
+                <span class="inicio-para-leer-titulo">
+                    <h2>Cambios de turno de otros agentes por aprobar ({{ count($paraLeer) }})</h2>
+                    <small>Solo para tu información: no tienes que hacer nada</small>
+                </span>
+                <span class="btn btn-sm btn-volver"><span class="si-plegado">Ver detalles</span><span class="si-abierto">Ocultar detalles</span></span>
+            </summary>
             @foreach (array_slice($paraLeer, 0, 3) as $p)
                 @include('partials.inicio-pendiente')
                 @include('partials.marcar-leida', ['tipo' => $p['tipo'], 'id' => $p['id']])
@@ -123,7 +126,8 @@
             @if (count($paraLeer) > 1)
                 <form method="POST" action="{{ route('leidas.todas', 'cambios') }}" class="marcar-leida marcar-leida-todas">@csrf<button type="submit" class="btn btn-sm btn-volver">Marcar todas como leídas</button></form>
             @endif
-        </div>
+            <p class="inicio-pendientes-mas"><a href="{{ route('cambios.index') }}" class="btn btn-sm btn-primary">Ver cambios de turno</a></p>
+        </details>
     @endif
 
     @if (count($deMisAgentes))

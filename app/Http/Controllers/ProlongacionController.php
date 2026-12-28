@@ -93,7 +93,7 @@ class ProlongacionController extends Controller
     {
         $pid = $request->query('policia') ? (int) $request->query('policia') : (int) $request->user()->id;
         $f = (string) $request->query('fecha', '');
-        $t = preg_match('/^\d{4}-\d{2}-\d{2}$/', $f) ? Jornada::agenda($pid, $f) : [];
+        $t = preg_match('/^\d{4}-\d{2}-\d{2}$/', $f) && Fechas::anioPosible($f) ? Jornada::agenda($pid, $f) : [];
 
         return response()->json(['dia' => Fechas::conDia($f), 'turnos' => array_map(fn ($x) => [
             'value' => CuadranteMensual::normalizar($x), 'label' => CuadranteMensual::labelTurno($x),

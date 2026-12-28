@@ -90,6 +90,7 @@ class SupervisorSoloLecturaTest extends E2ETestCase
         $s = DB::table('app_solicitudes_cambio')->find($id);
         $lados = view('cambios._lados', ['lados' => CambioTurnoService::lados($s, $this->numero(self::SOL), $this->numero(self::DEST))])->render();
         $inicio = $this->puedeVer(self::SUPERVISOR, '/inicio')->assertSee('id="inicio-para-leer"', false)->assertSee('Cambio de turno por aprobar')
+            ->assertSee('<details class="inicio-pendientes inicio-para-leer" id="inicio-para-leer">', false)->assertSee('Cambios de turno de otros agentes por aprobar (')->assertSee('Solo para tu información: no tienes que hacer nada')
             ->assertDontSee('Solo lectura')->assertSee('Marcar como leída')->assertSee("/cambios/{$id}\"", false)->assertDontSee('Resolver desde la bandeja')->getContent();
         $gestor = $this->puedeVer(self::ADMIN, '/inicio')->assertSee('Cambio de turno por aprobar')->assertDontSee('id="inicio-para-leer"', false)->getContent();
         $this->assertStringContainsString(trim($lados), $inicio);

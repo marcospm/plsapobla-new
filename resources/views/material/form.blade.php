@@ -35,14 +35,14 @@
                     <div class="form-group"><label class="form-label">Agente</label><input class="form-control" value="{{ ($u->numero_interno ?: $u->username).($u->nombre ? ' · '.$u->nombre : '') }}" disabled></div>
                 @endif
             </div>
-            <h2 style="font-size:1.1rem;margin:1rem 0 .5rem">Articles</h2>
+            <h2 style="font-size:1.1rem;margin:1rem 0 .5rem">Artículos</h2>
             <p class="form-help">Marca lo que necesitas e indica cantidad{{ $opcional ? '. La '.mb_strtolower($tallaLabel).' es opcional.' : ' y '.mb_strtolower($tallaLabel).'.' }}</p>
             @if (empty($catalogo))
                 <p class="form-help">No hay artículos configurados. El administrador o un responsable del cuadrante debe crearlos en Configuraciones → {{ ucfirst($tipo) }}.</p>
             @else
                 <div class="table-responsive">
                     <table class="table vestuario-articulos-table table-stack-mobile">
-                        <thead><tr><th>{{ $esVest ? 'Article / Uniformitat' : 'Article / Armament' }}</th><th>Quantitat</th><th>{{ $tallaLabel }}{{ $opcional ? ' (opc.)' : '' }}</th></tr></thead>
+                        <thead><tr><th>{{ $esVest ? 'Artículo / Uniformidad' : 'Artículo / Armamento' }}</th><th>Cantidad</th><th>{{ $tallaLabel }}{{ $opcional ? ' (opc.)' : '' }}</th></tr></thead>
                         <tbody>
                         @foreach ($catalogo as $k => [$label, $det])
                             @php $cur = $oldL[$k] ?? null; $i = $loop->index; @endphp
@@ -61,8 +61,8 @@
             @endif
             <div class="form-group" style="margin-top:1rem"><label class="form-label" for="m-obs">Observaciones (opcional)</label><textarea class="form-control" id="m-obs" name="observaciones" rows="2" maxlength="1000">{{ old('observaciones') }}</textarea></div>
             <div class="vestuario-firma-block" id="m-bloque-firma">
-                <p class="form-label">Signatura agent</p>
-                <label class="hoja-firma-check"><input type="checkbox" name="firma" value="1" id="m-firma" class="hoja-firma-checkbox"> <span class="hoja-firma-check-text" id="m-firma-label">Signar</span></label>
+                <p class="form-label">Firma del agente</p>
+                <label class="hoja-firma-check"><input type="checkbox" name="firma" value="1" id="m-firma" class="hoja-firma-checkbox"> <span class="hoja-firma-check-text" id="m-firma-label">Firmar</span></label>
                 <p class="hoja-firma-ayuda">Marca la casilla para firmar electrónicamente la petición (igual que en las hojas de servicio). Queda registrada la fecha y hora.</p>
             </div>
             <div class="form-actions">
@@ -88,11 +88,11 @@
     });
     var f = document.getElementById('m-firma'), l = document.getElementById('m-firma-label');
     f.addEventListener('change', function () {
-        l.textContent = f.checked ? 'Signat' : 'Signar';
+        l.textContent = f.checked ? 'Firmado' : 'Firmar';
         if (!f.checked) { return; }
-        f.checked = false; l.textContent = 'Signar';
+        f.checked = false; l.textContent = 'Firmar';
         confirmarDialogo('Firmarás la petición de {{ $tipo }} como {{ $u->numero_interno ?: $u->username }}.\n\n· Confirmas que los artículos y datos indicados son correctos.\n· Tu firma queda registrada con fecha y hora en el sistema.', { boton: 'Firmar' }).then(function (si) {
-            f.checked = si; l.textContent = si ? 'Signat' : 'Signar';
+            f.checked = si; l.textContent = si ? 'Firmado' : 'Firmar';
         });
     });
     // En nombre de otro agente no se firma: la petición queda aprobada al guardarla.
@@ -101,7 +101,7 @@
     if (agente) agente.addEventListener('change', function () { bloqueFirma.hidden = enNombre(); });
     form.addEventListener('submit', function (e) {
         if (!form.querySelector('.vestuario-art-check:checked')) { e.preventDefault(); alert('Marca al menos un artículo.'); return; }
-        if (!f.checked && !enNombre()) { e.preventDefault(); alert('Firma la petición antes de enviarla (casilla «Signar»).'); }
+        if (!f.checked && !enNombre()) { e.preventDefault(); alert('Firma la petición antes de enviarla (casilla «Firmar»).'); }
     });
 })();
 </script>

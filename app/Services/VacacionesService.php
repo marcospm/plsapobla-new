@@ -55,6 +55,9 @@ class VacacionesService extends AusenciaService
         if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $ini)) {
             throw new ErrorNegocio('Indica el primer día de vacaciones.');
         }
+        if (! Fechas::anioPosible($ini) || (preg_match('/^\d{4}-\d{2}-\d{2}$/', $fin) && ! Fechas::anioPosible($fin))) {
+            throw new ErrorNegocio(Fechas::REVISA_ANIO);
+        }
         if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $fin)) {
             $fin = $ini;
         }
@@ -126,6 +129,19 @@ class VacacionesService extends AusenciaService
         return array_values(array_filter($dias, fn ($d) => $d->tipo === 'trabajo' && $d->turno && $d->turno !== 'libre'));
     }
 
+    /** La ausencia que ya ocupa ese día en el cuadrante («vacaciones», «un AP»…), o null. */
+    private static function ausenciaDe(array $dias): ?string
+    {
+        $nombres = ['vacaciones' => 'vacaciones', 'ap' => 'un AP', 'compensacion' => 'un día de compensación', 'baja' => 'una baja', 'permiso' => 'un permiso'];
+        foreach ($dias as $d) {
+            if (isset($nombres[$d->tipo])) {
+                return $nombres[$d->tipo];
+            }
+        }
+
+        return null;
+    }
+
     /** Servicios de trabajo del periodo. Los libres del ciclo no cuentan; un hueco sin cuadrante es error. */
     public function contarServicios(int $pid, string $ini, string $fin): int
     {
@@ -140,7 +156,9 @@ class VacacionesService extends AusenciaService
             }
             $libre = (bool) array_filter($dias, fn ($d) => $d->tipo === 'libre' || $d->turno === 'libre');
             if (! $libre) {
-                throw new ErrorNegocio('No tienes cuadrante el '.Fechas::corta($f).'.');
+                throw new ErrorNegocio(($ausencia = self::ausenciaDe($dias))
+                    ? "Ya tienes {$ausencia} el ".Fechas::corta($f).'.'
+                    : 'No tienes cuadrante el '.Fechas::corta($f).'.');
             }
         }
         if (! $servicios) {
@@ -162,6 +180,7 @@ class VacacionesService extends AusenciaService
         $lineas = [];
         $servicios = 0;
         $hueco = false;
+        $ocupado = false;
         foreach (self::dias($p['inicio'], $p['fin']) as $f) {
             $dias = $cuadrante[$f] ?? [];
             if ($t = self::turnosTrabajo($dias)) {
@@ -169,12 +188,15 @@ class VacacionesService extends AusenciaService
                 $lineas[] = Fechas::conDia($f).': '.implode(', ', array_map(fn ($d) => CuadranteMensual::labelTurno($d->turno), $t));
             } elseif (array_filter($dias, fn ($d) => $d->tipo === 'libre' || $d->turno === 'libre')) {
                 $lineas[] = Fechas::conDia($f).': libre del ciclo (no consume vacaciones)';
+            } elseif ($ausencia = self::ausenciaDe($dias)) {
+                $ocupado = true;
+                $lineas[] = Fechas::conDia($f).": ya hay {$ausencia}";
             } else {
                 $hueco = true;
                 $lineas[] = Fechas::conDia($f).': sin cuadrante';
             }
         }
-        $ok = $servicios > 0 && ! $hueco;
+        $ok = $servicios > 0 && ! $hueco && ! $ocupado;
 
         return [
             'ok' => $ok,
@@ -182,7 +204,7 @@ class VacacionesService extends AusenciaService
             'servicios' => $servicios,
             'mensaje' => $ok
                 ? "{$servicios} servicio".($servicios === 1 ? '' : 's').' de vacaciones en el periodo.'
-                : ($servicios ? 'Hay días del periodo sin cuadrante.' : 'El periodo no incluye ningún servicio de trabajo.'),
+                : ($ocupado ? 'Ya hay otra ausencia en ese periodo.' : ($servicios ? 'Hay días del periodo sin cuadrante.' : 'El periodo no incluye ningún servicio de trabajo.')),
         ];
     }
 
@@ -472,7 +494,7 @@ class VacacionesService extends AusenciaService
         $this->ausencias->assertSinConflictos('vacaciones', (int) $agente->id, $p['inicio'], $p['fin']);
 
         // Aprobadas al guardarlas (el aviso de aprobadas le llega al agente); si no caben, no se guarda nada.
-        return DB::transaction(function () use ($autor, $agente, $p, $servicios) {
+        return ComoUsuario::transaccion(function () use ($autor, $agente, $p, $servicios) {
             $id = $this->insertar($agente, [
                 'anio' => $p['anio'], 'mes' => $p['mes'], 'decena' => null,
                 'fecha_inicio' => $p['inicio'], 'fecha_fin' => $p['fin'], 'dias_bloque' => $servicios,
@@ -607,7 +629,7 @@ class VacacionesService extends AusenciaService
     {
         $this->avisos->enPausa = true;
         try {
-            return DB::transaction(function () use ($lista, $crearUno) {
+            return ComoUsuario::transaccion(function () use ($lista, $crearUno) {
                 $creadas = [];
                 foreach ($lista as $p) {
                     try {

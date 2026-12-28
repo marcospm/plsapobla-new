@@ -142,6 +142,7 @@ class NotificacionesMovilTest extends E2ETestCase
     {
         $this->marcar(self::AGENTE, ['ap']);
         $this->puedeVer(self::AGENTE, '/notificaciones')->assertDontSee('No te llegará ningún aviso')->assertSee('name="movil[ap]" value="1" class="js-pref-movil" aria-label="AP en el móvil" checked', false);
+        DB::table('app_solicitudes_ap')->insert(['id' => 1, 'solicitante_id' => self::AGENTE, 'fecha' => $this->dia(20), 'turno' => 'dia', 'motivo' => 'x', 'estado' => 'aprobada', 'anio' => (int) substr($this->dia(20), 0, 4), 'creado_en' => now()]);
         $envios = $this->enviados(function (Avisos $a) {
             $a->campana(self::AGENTE, 'success', 'Tu AP del 9 de enero ha sido aprobado.', '/ap/1', 'ap');
             $a->campana(self::AGENTE, 'info', 'Otra cosa', '/cambios/1', 'cambios');

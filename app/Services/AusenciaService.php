@@ -197,7 +197,7 @@ abstract class AusenciaService
             throw new ErrorNegocio("Nº {$num}: ".self::paraQuienRegistra($e));
         }
 
-        return DB::transaction(function () use ($autor, $agente, $fila, $num) {
+        return ComoUsuario::transaccion(function () use ($autor, $agente, $fila, $num) {
             $id = $this->insertar($agente, $fila + ['registrado_por_id' => $autor->id]);
             try {
                 return $this->aprobarRegistrada($autor, $id);

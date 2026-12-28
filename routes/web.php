@@ -57,26 +57,26 @@ Route::get('/web', [WebController::class, 'home'])->name('web.home');
 Route::get('/privacidad', [WebController::class, 'privacidad'])->name('web.privacidad');
 Route::get('/vista', [CuadranteController::class, 'vista'])->name('vista');
 Route::get('/vista.html', [CuadranteController::class, 'vista']);
-Route::post('/vista/pin', [CuadranteController::class, 'vistaPin'])->middleware('throttle:10,1')->name('vista.pin');
+Route::post('/vista/pin', [CuadranteController::class, 'vistaPin'])->middleware('throttle:10,1,pin-vista')->name('vista.pin');
 // Farmacias de guardia sin sesión, con el mismo PIN que /vista. El límite de abrirla lleva nombre para no gastar los intentos del PIN.
 Route::get('/farmacias', [FarmaciaGuardiaController::class, 'vista'])->middleware('throttle:60,1,farmacias')->name('farmacias');
-Route::post('/farmacias/pin', [FarmaciaGuardiaController::class, 'vistaPin'])->middleware('throttle:10,1')->name('farmacias.pin');
+Route::post('/farmacias/pin', [FarmaciaGuardiaController::class, 'vistaPin'])->middleware('throttle:10,1,pin-vista')->name('farmacias.pin');
 // Link para compartir «Mi cuadrante» de un agente (sin sesión, con el PIN que pone él).
-Route::get('/c/{token}', [CuadranteController::class, 'compartido'])->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:60,1')->name('compartido');
-Route::post('/c/{token}/pin', [CuadranteController::class, 'compartidoPin'])->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:10,1')->name('compartido.pin');
+Route::get('/c/{token}', [CuadranteController::class, 'compartido'])->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:60,1,compartido')->name('compartido');
+Route::post('/c/{token}/pin', [CuadranteController::class, 'compartidoPin'])->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:10,1,compartido.pin')->name('compartido.pin');
 
 // «Mi cuadrante» para Google Calendar y el iPhone: lo leen ellos, sin sesión, con el enlace privado del agente.
-Route::get('/calendario/{token}', [CalendarioExternoController::class, 'propio'])->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:120,1')->name('cuadrante.calendario');
+Route::get('/calendario/{token}', [CalendarioExternoController::class, 'propio'])->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:120,1,cuadrante.calendario')->name('cuadrante.calendario');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'show'])->name('login');
-    Route::post('/login', [LoginController::class, 'login'])->middleware('throttle:10,1');
-    Route::post('/login/verificar', [LoginController::class, 'verificar'])->middleware('throttle:10,1')->name('login.verificar');
+    Route::post('/login', [LoginController::class, 'login'])->middleware('throttle:login');
+    Route::post('/login/verificar', [LoginController::class, 'verificar'])->middleware('throttle:login-verificar')->name('login.verificar');
 
     Route::get('/contrasena/olvidada', [ContrasenaOlvidadaController::class, 'show'])->name('password.request');
-    Route::post('/contrasena/olvidada', [ContrasenaOlvidadaController::class, 'enviar'])->middleware('throttle:5,1')->name('password.email');
+    Route::post('/contrasena/olvidada', [ContrasenaOlvidadaController::class, 'enviar'])->middleware('throttle:5,1,password.email')->name('password.email');
     Route::get('/contrasena/restablecer/{token}', [ContrasenaOlvidadaController::class, 'formulario'])->name('password.reset');
-    Route::post('/contrasena/restablecer', [ContrasenaOlvidadaController::class, 'restablecer'])->middleware('throttle:10,1')->name('password.update');
+    Route::post('/contrasena/restablecer', [ContrasenaOlvidadaController::class, 'restablecer'])->middleware('throttle:10,1,password.update')->name('password.update');
 });
 
 Route::middleware('auth')->group(function () {
@@ -90,7 +90,7 @@ Route::middleware('auth')->group(function () {
     // «Otros»: farmacias de guardia (se leen de la web del Colegio de Farmacéuticos) y enlaces útiles.
     Route::middleware('modulo:otros')->group(function () {
         Route::view('/otros', 'otros')->name('otros');
-        Route::get('/farmacias-guardia', [FarmaciaGuardiaController::class, 'index'])->middleware('throttle:60,1')->name('farmacias-guardia');
+        Route::get('/farmacias-guardia', [FarmaciaGuardiaController::class, 'index'])->middleware('throttle:60,1,farmacias-guardia')->name('farmacias-guardia');
     });
     // A donde lleva la notificación de un aviso de AEMET: su web.
     Route::get('/avisos-aemet/{id?}', AvisoAemetController::class)->whereNumber('id')->name('avisos-aemet');
@@ -103,31 +103,31 @@ Route::middleware('auth')->group(function () {
     });
     // Link para compartir «Mi cuadrante»: crearlo o cambiarle el PIN, y borrarlo.
     Route::middleware('modulo:miCuadrante')->controller(CuadranteController::class)->name('cuadrante.enlace.')->group(function () {
-        Route::post('/cuadrante/enlace', 'enlaceGuardar')->middleware('throttle:10,1')->name('guardar');
+        Route::post('/cuadrante/enlace', 'enlaceGuardar')->middleware('throttle:10,1,cuadrante-enlace.guardar')->name('guardar');
         Route::post('/cuadrante/enlace/borrar', 'enlaceBorrar')->name('borrar');
     });
     // Complemento «Google Calendar»: sus eventos en «Mi cuadrante» (si está encendido en Configuraciones).
     Route::middleware('modulo:miCuadrante')->controller(CalendarioExternoController::class)->name('calendarios.')->group(function () {
-        Route::post('/cuadrante/google', 'store')->middleware('throttle:10,1')->name('store');
-        Route::post('/cuadrante/google/actualizar', 'actualizar')->middleware('throttle:10,1')->name('actualizar');
-        Route::post('/cuadrante/google/renovar', 'renovar')->middleware('throttle:10,1')->name('renovar');
-        Route::post('/cuadrante/calendario', 'propioCrear')->middleware('throttle:10,1')->name('propio.crear');
+        Route::post('/cuadrante/google', 'store')->middleware('throttle:10,1,calendarios.store')->name('store');
+        Route::post('/cuadrante/google/actualizar', 'actualizar')->middleware('throttle:10,1,calendarios.actualizar')->name('actualizar');
+        Route::post('/cuadrante/google/renovar', 'renovar')->middleware('throttle:10,1,calendarios.renovar')->name('renovar');
+        Route::post('/cuadrante/calendario', 'propioCrear')->middleware('throttle:10,1,calendarios.propio.crear')->name('propio.crear');
         Route::post('/cuadrante/calendario/borrar', 'propioBorrar')->name('propio.borrar');
         Route::post('/cuadrante/google/{id}/borrar', 'destroy')->whereNumber('id')->name('destroy');
     });
 
     Route::get('/perfil', [PerfilController::class, 'show'])->name('perfil');
-    Route::post('/perfil/email', [PerfilController::class, 'email'])->name('perfil.email')->middleware('throttle:10,1');
+    Route::post('/perfil/email', [PerfilController::class, 'email'])->name('perfil.email')->middleware('throttle:10,1,perfil.email');
     Route::post('/perfil/antiguedad', [PerfilController::class, 'antiguedad'])->name('perfil.antiguedad');
     Route::post('/perfil/colores-cuadrante', [ColoresCuadranteController::class, 'guardar'])->name('perfil.colores-cuadrante');
-    Route::post('/perfil/password', [PerfilController::class, 'password'])->name('perfil.password')->middleware('throttle:5,1');
+    Route::post('/perfil/password', [PerfilController::class, 'password'])->name('perfil.password')->middleware('throttle:5,1,perfil.password');
 
     // Vestuario y armamento
     // 'modulo:x': si x está desmarcado en «Menú del inicio», solo el admin entra (ModuloActivo).
     Route::prefix('{tipo}')->where(['tipo' => 'vestuario|armamento'])->middleware('modulo:@tipo')->name('material.')->controller(MaterialController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::get('/nueva', 'create')->name('create');
-        Route::post('/', 'store')->middleware('throttle:10,1')->name('store');
+        Route::post('/', 'store')->middleware('throttle:10,1,material.store')->name('store');
         Route::get('/{id}', 'show')->whereNumber('id')->name('show');
         Route::post('/{id}/{accion}', 'accion')->whereNumber('id')->where('accion', 'aprobar|rechazar|cancelar')->name('accion');
     });
@@ -136,7 +136,7 @@ Route::middleware('auth')->group(function () {
     Route::middleware('modulo:ordenesServicio')->group(function () {
         Route::get('/ordenes-servicio', [OrdenServicioController::class, 'index'])->name('ordenes.index');
         Route::get('/ordenes-servicio/{id}/pdf', [OrdenServicioController::class, 'pdf'])->whereNumber('id')->name('ordenes.pdf');
-        Route::post('/ordenes-servicio', [OrdenServicioController::class, 'store'])->middleware('throttle:10,1')->name('ordenes.store');
+        Route::post('/ordenes-servicio', [OrdenServicioController::class, 'store'])->middleware('throttle:10,1,ordenes.store')->name('ordenes.store');
         Route::post('/ordenes-servicio/{id}/eliminar', [OrdenServicioController::class, 'destroy'])->whereNumber('id')->name('ordenes.destroy');
     });
 
@@ -147,7 +147,7 @@ Route::middleware('auth')->group(function () {
     // Buzón de sugerencias
     Route::prefix('sugerencias')->middleware('modulo:sugerencias')->name('sugerencias.')->controller(SugerenciaController::class)->group(function () {
         Route::get('/', 'index')->name('index');
-        Route::post('/', 'store')->middleware('throttle:10,1')->name('store');
+        Route::post('/', 'store')->middleware('throttle:10,1,sugerencias.store')->name('store');
         Route::get('/{id}', 'show')->whereNumber('id')->name('show');
         Route::post('/{id}', 'update')->whereNumber('id')->name('update');
         Route::post('/{id}/eliminar', 'destroy')->whereNumber('id')->name('destroy');
@@ -156,7 +156,7 @@ Route::middleware('auth')->group(function () {
     // Bandeja de pendientes: aprobar y rechazar desde una sola lista
     Route::get('/pendientes', [PendientesController::class, 'index'])->name('pendientes.index');
     Route::post('/pendientes/{tipo}/{id}/{accion}', [PendientesController::class, 'resolver'])->whereNumber('id')
-        ->where(['tipo' => '[a-z-]+', 'accion' => 'aprobar|rechazar|aceptar'])->middleware('throttle:60,1')->name('pendientes.resolver');
+        ->where(['tipo' => '[a-z-]+', 'accion' => 'aprobar|rechazar|aceptar'])->middleware('throttle:60,1,pendientes.resolver')->name('pendientes.resolver');
     // Lo que un supervisor o el responsable de un agente ve sin aprobar: marcarlo como leído
     Route::post('/leidas/{tipo}/{id}', [PendientesController::class, 'leida'])->whereNumber('id')->where('tipo', '[a-z-]+')->name('leidas.una');
     Route::post('/leidas/{bloque}', [PendientesController::class, 'leidas'])->whereIn('bloque', ['cambios', 'agentes'])->name('leidas.todas');
@@ -276,22 +276,22 @@ Route::middleware('auth')->group(function () {
         Route::get('/nuevo', 'create')->name('create');
         Route::get('/guia', [GuiaController::class, 'gestionTurnosExtra'])->name('guia');
         Route::get('/vacaciones', 'vacaciones')->name('vacaciones');
-        Route::post('/vacaciones', 'publicarVacacion')->middleware('throttle:60,1')->name('publicarVacacion');
-        Route::post('/cobertura', 'publicarCobertura')->middleware('throttle:60,1')->name('publicarCobertura');
-        Route::post('/lote', 'publicarLote')->middleware('throttle:20,1')->name('publicarLote');
-        Route::post('/lote/plazo', 'cambiarPlazoLote')->middleware('throttle:20,1')->name('cambiarPlazoLote');
-        Route::post('/dias-aviso', 'guardarDiasAviso')->middleware('throttle:20,1')->name('diasAviso');
-        Route::post('/apuntarme', 'apuntarme')->middleware('throttle:30,1')->name('apuntarme');
-        Route::post('/mi-orden', 'guardarOrden')->middleware('throttle:60,1')->name('guardarOrden');
+        Route::post('/vacaciones', 'publicarVacacion')->middleware('throttle:60,1,turnos-extra.publicarVacacion')->name('publicarVacacion');
+        Route::post('/cobertura', 'publicarCobertura')->middleware('throttle:60,1,turnos-extra.publicarCobertura')->name('publicarCobertura');
+        Route::post('/lote', 'publicarLote')->middleware('throttle:20,1,turnos-extra.publicarLote')->name('publicarLote');
+        Route::post('/lote/plazo', 'cambiarPlazoLote')->middleware('throttle:20,1,turnos-extra.cambiarPlazoLote')->name('cambiarPlazoLote');
+        Route::post('/dias-aviso', 'guardarDiasAviso')->middleware('throttle:20,1,turnos-extra.diasAviso')->name('diasAviso');
+        Route::post('/apuntarme', 'apuntarme')->middleware('throttle:30,1,turnos-extra.apuntarme')->name('apuntarme');
+        Route::post('/mi-orden', 'guardarOrden')->middleware('throttle:60,1,turnos-extra.guardarOrden')->name('guardarOrden');
         Route::get('/reparto', 'reparto')->name('reparto');
-        Route::post('/reparto', 'repartoAsignar')->middleware('throttle:120,1')->name('repartoAsignar');
+        Route::post('/reparto', 'repartoAsignar')->middleware('throttle:120,1,turnos-extra.repartoAsignar')->name('repartoAsignar');
         Route::get('/reparto/propuesta', 'propuesta')->name('propuesta');
-        Route::post('/reparto/propuesta', 'confirmarPropuesta')->middleware('throttle:60,1')->name('confirmarPropuesta');
-        Route::post('/', 'store')->middleware('throttle:20,1')->name('store');
+        Route::post('/reparto/propuesta', 'confirmarPropuesta')->middleware('throttle:60,1,turnos-extra.confirmarPropuesta')->name('confirmarPropuesta');
+        Route::post('/', 'store')->middleware('throttle:20,1,turnos-extra.store')->name('store');
         Route::get('/{ref}', 'show')->where('ref', '(local|mun)-\d+')->name('show');
         Route::get('/{ref}/editar', 'edit')->where('ref', '(local|mun)-\d+')->name('edit');
         Route::post('/{ref}/editar', 'update')->where('ref', '(local|mun)-\d+')->name('update');
-        Route::post('/{ref}/{accion}', 'accion')->where(['ref' => '(local|mun)-\d+', 'accion' => '[a-z]+'])->middleware('throttle:60,1')->name('accion');
+        Route::post('/{ref}/{accion}', 'accion')->where(['ref' => '(local|mun)-\d+', 'accion' => '[a-z]+'])->middleware('throttle:60,1,turnos-extra.accion')->name('accion');
     });
     Route::get('/prioridad', [PrioridadController::class, 'index'])->middleware('modulo:prioridadExtra')->name('prioridad.index');
     Route::get('/prioridad/{id}', [PrioridadController::class, 'show'])->whereNumber('id')->middleware('modulo:prioridadExtra')->name('prioridad.show');
@@ -420,9 +420,9 @@ Route::middleware('auth')->group(function () {
         Route::post('/{id}', 'update')->whereNumber('id')->name('update');
         Route::post('/{id}/eliminar', 'destroy')->whereNumber('id')->name('destroy');
         Route::post('/{id}/quitar-cuota-propia', 'quitarCuotaPropia')->whereNumber('id')->name('quitarCuotaPropia');
-        Route::post('/{id}/acceso', 'acceso')->whereNumber('id')->middleware('throttle:10,1')->name('acceso');
+        Route::post('/{id}/acceso', 'acceso')->whereNumber('id')->middleware('throttle:10,1,policias.acceso')->name('acceso');
         Route::post('/{id}/impersonar', 'impersonar')->whereNumber('id')->name('impersonar');
-        Route::post('/{id}/probar-email', 'probarEmail')->whereNumber('id')->middleware('throttle:5,1')->name('probarEmail');
+        Route::post('/{id}/probar-email', 'probarEmail')->whereNumber('id')->middleware('throttle:5,1,policias.probarEmail')->name('probarEmail');
         Route::post('/{id}/tutor', 'tutorCrear')->whereNumber('id')->name('tutorCrear');
         Route::post('/{id}/tutor/{periodo}/quitar', 'tutorQuitar')->whereNumber(['id', 'periodo'])->name('tutorQuitar');
     });
@@ -457,13 +457,13 @@ Route::middleware('auth')->group(function () {
         // Tiempos con la base de datos, para saber por qué va lenta la app.
         Route::get('/diagnostico-base', DiagnosticoBaseController::class)->name('diagnostico-base');
         Route::get('/copias-base', [CopiaBaseController::class, 'index'])->name('copias-base');
-        Route::post('/copias-base', [CopiaBaseController::class, 'hacer'])->middleware('throttle:5,1')->name('copias-base.hacer');
+        Route::post('/copias-base', [CopiaBaseController::class, 'hacer'])->middleware('throttle:5,1,copias-base.hacer')->name('copias-base.hacer');
         Route::get('/logs', [LogController::class, 'index'])->name('logs.index');
         Route::get('/logs/descargar', [LogController::class, 'descargar'])->name('logs.descargar');
-        Route::post('/logs/vaciar', [LogController::class, 'vaciar'])->middleware('throttle:10,1')->name('logs.vaciar');
+        Route::post('/logs/vaciar', [LogController::class, 'vaciar'])->middleware('throttle:10,1,logs.vaciar')->name('logs.vaciar');
         Route::get('/configuracion-web', [WebController::class, 'edit'])->name('web.edit');
         Route::post('/configuracion-web', [WebController::class, 'update'])->name('web.update');
-        Route::post('/configuraciones/restablecer', [ConfiguracionController::class, 'restablecer'])->middleware('throttle:5,1')->name('configuraciones.restablecer');
+        Route::post('/configuraciones/restablecer', [ConfiguracionController::class, 'restablecer'])->middleware('throttle:5,1,configuraciones.restablecer')->name('configuraciones.restablecer');
     });
 
     Route::get('/modulo/{modulo}', [DashboardController::class, 'pendiente'])->name('modulo.pendiente');

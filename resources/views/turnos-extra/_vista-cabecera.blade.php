@@ -4,5 +4,5 @@
         <h2>{{ $titulo }}</h2>
         <p>{{ $texto }}</p>
     </div>
-    <a class="btn btn-volver" href="#te-inicio">← Volver a los pasos</a>
+    <a class="btn btn-primary" href="#te-inicio">← Volver a Gestión de turnos extra</a>
 </div>

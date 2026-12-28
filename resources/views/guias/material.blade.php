@@ -27,12 +27,12 @@
 </x-guia-paso>
 
 <x-guia-paso numero="3" titulo="Marca lo que necesitas" img="m03-formulario.png" movil alt="Formulario Nueva petición de vestuario con la lista de artículos">
-    <p>En <strong>Articles</strong>, marca cada prenda que necesitas y pon la <strong>cantidad</strong> y la <strong>talla</strong>.</p>
+    <p>En <strong>Artículos</strong>, marca cada prenda que necesitas y pon la <strong>cantidad</strong> y la <strong>talla</strong>.</p>
     <p>Si quieres, escribe algo en <strong>Observaciones</strong>.</p>
 </x-guia-paso>
 
 <x-guia-paso numero="4" titulo="Firma y toca «Enviar petición»">
-    <p>Al final, en <strong>Signatura agent</strong>, marca la casilla <strong>Signar</strong>. Es la firma electrónica: quedan registradas la fecha y la hora.</p>
+    <p>Al final, en <strong>Firma del agente</strong>, marca la casilla <strong>Firmar</strong>. Es la firma electrónica: quedan registradas la fecha y la hora.</p>
     <p>Toca <strong>Enviar petición</strong>. El responsable de vestuario (o de armamento) recibe un aviso.</p>
 </x-guia-paso>
 

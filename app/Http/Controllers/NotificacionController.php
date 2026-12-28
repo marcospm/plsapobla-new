@@ -6,6 +6,8 @@ use App\Models\Policia;
 use App\Services\MaterialService;
 use App\Services\PushMovilService;
 use App\Services\SugerenciaService;
+use App\Services\TurnoExtraService;
+use App\Services\TurnoMunicipalService;
 use App\Support\AppState;
 use App\Support\ComoUsuario;
 use App\Support\DestinatariosAvisos;
@@ -146,6 +148,29 @@ class NotificacionController extends Controller
         return $tipo !== 'otros' && $tipo !== 'cuadrantes' ? url('/'.$tipo) : route('dashboard');
     }
 
+    /** Tabla de cada tipo de aviso que lleva a una ficha («/ap/12»). */
+    private const FICHAS = [
+        'ap' => 'app_solicitudes_ap', 'bajas' => 'app_solicitudes_baja', 'compensacion' => 'app_solicitudes_compensacion', 'vacaciones' => 'app_solicitudes_vacaciones',
+        'permisos' => 'app_solicitudes_permiso', 'cambios' => 'app_solicitudes_cambio', 'prolongacion' => 'app_solicitudes_prolongacion', 'turnos-especificos' => 'app_solicitudes_turno_especifico',
+        'vestuario' => 'app_solicitudes_vestuario', 'armamento' => 'app_solicitudes_armamento', 'sugerencias' => SugerenciaService::TABLA,
+    ];
+
+    /** La lista a la que ir si el aviso abre una ficha que ya se ha borrado (un turno extra eliminado…); null si sigue ahí. */
+    private static function listaSiSeBorro(string $url): ?string
+    {
+        $ruta = (string) parse_url($url, PHP_URL_PATH);
+        if (preg_match('#/turnos-extra/(local|mun)-(\d+)$#', $ruta, $m)) {
+            $tabla = $m[1] === 'local' ? TurnoExtraService::TABLA : TurnoMunicipalService::T;
+
+            return DB::table($tabla)->where('id', $m[2])->exists() ? null : url('/turnos-extra');
+        }
+        if (preg_match('#/([a-z-]+)/(\d+)$#', $ruta, $m) && isset(self::FICHAS[$m[1]])) {
+            return DB::table(self::FICHAS[$m[1]])->where('id', $m[2])->exists() ? null : url('/'.$m[1]);
+        }
+
+        return null;
+    }
+
     public function abrir(Request $request, string $id)
     {
         $n = DB::table('app_notificaciones')->where('id', $id)->where('user_id', $request->user()->id)->first();
@@ -157,7 +182,12 @@ class NotificacionController extends Controller
             ComoUsuario::run($request->user(), fn () => DB::table('app_notificaciones')->where('id', $id)->update(['read' => true, 'read_at' => now()]));
         }
 
-        return redirect(self::url($n->hash));
+        $url = self::url($n->hash);
+        if ($lista = self::listaSiSeBorro($url)) {
+            return redirect($lista)->with('status', 'Ese aviso es de algo que ya no existe: se borró después de avisarte.');
+        }
+
+        return redirect($url);
     }
 
     /** Marca una como leída desde el panel de Inicio, sin abrirla. */

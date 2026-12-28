@@ -279,6 +279,7 @@ class CuadranteAdminService
         $inicio = [];
         ComoUsuario::run($u, function () use ($grupos, $grupoId, $ini, $fin, $fase, &$total, &$inicio) {
             Bloqueo::tomar('cuadrante-generar');
+            [$total, $inicio] = [0, []];
             foreach ($grupos as $g) {
                 $f = $grupoId !== null && $fase !== null ? (($fase % 6) + 6) % 6 : self::faseAlineada($g['faseOffset'], $ini);
                 $inicio[$g['id']] = $f;

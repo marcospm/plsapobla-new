@@ -9,6 +9,29 @@ class Fechas
 {
     private const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 
+    public const REVISA_ANIO = 'Revisa el año de la fecha.';
+
+    /**
+     * ¿El año de la fecha Y-m-d puede ser de verdad? Al escribir «2027» en un campo de fecha, el navegador pasa por los años
+     * 0002, 0020 y 0202, que no hay que buscar en el cuadrante.
+     */
+    public static function anioPosible(string $iso): bool
+    {
+        $anio = (int) substr($iso, 0, 4);
+
+        return $anio >= 2000 && $anio <= 2100;
+    }
+
+    /** Sin strtotime(): en un servidor de 32 bits falla con años anteriores a 1901 o posteriores a 2038. */
+    private static function leer(string $iso): ?DateTimeImmutable
+    {
+        try {
+            return new DateTimeImmutable(substr($iso, 0, 10));
+        } catch (\Exception) {
+            return null;
+        }
+    }
+
     public static function tz(): DateTimeZone
     {
         return new DateTimeZone(config('cuadrante.timezone', 'Europe/Madrid'));
@@ -25,9 +48,8 @@ class Fechas
         if (! $iso) {
             return '';
         }
-        $t = strtotime(substr($iso, 0, 10));
 
-        return $t ? date('d/m/Y', $t) : (string) $iso;
+        return self::leer($iso)?->format('d/m/Y') ?? $iso;
     }
 
     /** jueves 04/03/2027 */
@@ -36,15 +58,15 @@ class Fechas
         if (! $iso) {
             return '';
         }
-        $t = strtotime(substr($iso, 0, 10));
+        $t = self::leer($iso);
 
-        return $t ? self::DIAS[(int) date('w', $t)].' '.date('d/m/Y', $t) : (string) $iso;
+        return $t ? self::DIAS[(int) $t->format('w')].' '.$t->format('d/m/Y') : $iso;
     }
 
     /** 0 = domingo … 6 = sábado */
     public static function diaSemana(string $iso): int
     {
-        return (int) date('w', strtotime(substr($iso, 0, 10)));
+        return (int) self::leer($iso)?->format('w');
     }
 
     /** Como inicioTurno(), pero null si el turno no tiene hora (un extra guardado sin su horario). */

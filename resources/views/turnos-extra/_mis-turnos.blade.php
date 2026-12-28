@@ -221,7 +221,7 @@
                                             <button class="btn btn-primary js-ultimo" type="submit" name="tal_cual" value="1" style="margin:.4rem 0" aria-label="Dejar el último el {{ $nombreTurno($g) }}">Dejarlo el último</button>
                                         @endif
                                         <div class="te-orden-enlaces">
-                                            <ahref="{{ route('turnos-extra.show', 'local-'.$g['rep']) }}">Ver detalles</a>
+                                            <a href="{{ route('turnos-extra.show', 'local-'.$g['rep']) }}">Ver detalles</a>
                                             <button class="te-enlace-boton" type="submit" formaction="{{ route('turnos-extra.accion', ['local-'.$g['rep'], 'desapuntarse']) }}" formnovalidate data-confirmar="¿Quitarte del turno del {{ $nombreTurno($g) }}?" data-confirmar-peligro>Quitarme</button>
                                         </div>
                                     </div>

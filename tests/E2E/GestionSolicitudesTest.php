@@ -354,11 +354,11 @@ class GestionSolicitudesTest extends E2ETestCase
         DB::table('app_solicitudes_ap')->where('solicitante_id', self::OTRO)->delete();
         [$f, $t] = $this->diaAp(self::OTRO, 3);
         $this->ok(self::OTRO, '/ap', ['fecha' => $f, 'turno' => $t, 'motivo' => 'Médico']);
-        $this->puedeVer(self::OTRO, '/inicio')->assertSee('AP tuya pendiente de aprobar', false);
+        $this->puedeVer(self::OTRO, '/inicio')->assertSee('AP tuyo pendiente de aprobar', false);
 
         $ap = $this->ultimo('app_solicitudes_ap');
         $this->ok(self::ADMIN, "/ap/{$ap->id}/rechazar", ['motivo' => 'Falta gente']);
-        $this->puedeVer(self::OTRO, '/inicio')->assertSee('AP rechazada estos días')->assertDontSee('AP tuya pendiente de aprobar');
+        $this->puedeVer(self::OTRO, '/inicio')->assertSee('AP rechazado estos días')->assertDontSee('AP tuyo pendiente de aprobar');
 
         // Un turno extra ya hecho sin la hoja enviada.
         $id = DB::table('app_vacantes')->insertGetId(['fecha' => $this->dia(-2), 'turno' => 'extra@08:00-14:00', 'motivo' => 'Fiestas', 'policia_asignado_id' => self::OTRO]);

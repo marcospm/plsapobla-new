@@ -80,8 +80,8 @@ class RepartoTurnosExtraTest extends E2ETestCase
 
         $this->puedeVer((int) $agente->id, '/inicio')->assertSee('Disponible para ti')
             ->assertSee('<span class="alerta-gestion-num">'.$n.'</span>', false)
-            ->assertSee($n === 1 ? 'Turno extra abierto para apuntarte' : 'Turnos extra abiertos para apuntarte')
-            ->assertSee('Apúntate hasta el')->assertSee('#te-abiertos', false);
+            ->assertSee($n === 1 ? 'Hay 1 turno extra al que puedes apuntarte' : "Hay {$n} turnos extra a los que puedes apuntarte")
+            ->assertSee('Es voluntario.')->assertSee('#te-abiertos', false);
         // La cuenta «admin» no es un agente.
         $this->puedeVer(1, '/inicio')->assertDontSee('Disponible para ti');
     }
@@ -110,6 +110,10 @@ class RepartoTurnosExtraTest extends E2ETestCase
         $r = $this->ok($a, '/turnos-extra/apuntarme', ['turnos' => [$t1['rep']]]);
         $this->assertStringEndsWith('#te-turno-'.$t1['rep'], (string) $r->headers->get('Location'));
         $this->puedeVer($a, '/turnos-extra')->assertSee('✓ Estás apuntado');
+        // En Inicio, lo primero es que ya está apuntado: los demás son voluntarios.
+        $quedan = count($puede[$a]) - 1;
+        $this->puedeVer($a, '/inicio')->assertSee('Ya estás apuntado a 1 turno extra. Hay '.($quedan === 1 ? '1 más al' : "{$quedan} más a los").' que no te has apuntado')
+            ->assertSee('Si no, no tienes que hacer nada.');
         // «Quitarme» desde su pantalla le deja en ella.
         $r = $this->ok($a, '/turnos-extra/local-'.$t1['rep'].'/desapuntarse', ['volver' => 'mis']);
         $this->assertStringEndsWith('/turnos-extra#te-abiertos', (string) $r->headers->get('Location'));

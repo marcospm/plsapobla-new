@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Policia;
+use App\Support\ComoUsuario;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
 use Illuminate\Http\UploadedFile;
@@ -41,7 +42,7 @@ class PermisoService extends AusenciaService
         $this->validar((int) $user->id, $tipoId, $ini, $fin);
         self::assertDocumentoOMotivo($documento !== null, $motivo);
 
-        $id = DB::transaction(function () use ($user, $tipoId, $ini, $fin, $documento, $motivo) {
+        $id = ComoUsuario::transaccion(function () use ($user, $tipoId, $ini, $fin, $documento, $motivo) {
             $id = $this->insertar($user, ['tipo_permiso_id' => $tipoId, 'fecha_inicio' => $ini, 'fecha_fin' => $fin, 'motivo' => $motivo !== '' ? $motivo : null]);
             $this->guardarDocumento($id, $documento);
 

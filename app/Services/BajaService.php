@@ -106,7 +106,7 @@ class BajaService extends AusenciaService
         }
         $this->ausencias->assertSinConflictos('baja', (int) $agente->id, $ini, $fin);
 
-        return DB::transaction(function () use ($autor, $agente, $ini, $fin, $motivo) {
+        return ComoUsuario::transaccion(function () use ($autor, $agente, $ini, $fin, $motivo) {
             $id = $this->insertar($agente, ['fecha_inicio' => $ini, 'fecha_fin' => $fin, 'motivo' => trim($motivo), 'registrado_por_id' => $autor->id]);
 
             return $this->aprobarYAplicar($autor, $id, 'registrada');
@@ -160,7 +160,7 @@ class BajaService extends AusenciaService
         }
         $this->ausencias->assertSinConflictos('baja', $pid, $ini, $fin, ['bajaId' => $id]);
 
-        return DB::transaction(function () use ($user, $id, $pid, $iniAnt, $finAnt, $ini, $fin, $motivo) {
+        return ComoUsuario::transaccion(function () use ($user, $id, $pid, $iniAnt, $finAnt, $ini, $fin, $motivo) {
             ComoUsuario::autorizado($user, function () use ($id, $pid, $iniAnt, $finAnt, $ini, $fin, $motivo) {
                 DB::table('app_cuadrante_dias')
                     ->whereIn('cuadrante_id', DB::table('app_cuadrantes')->select('id')->where('policia_id', $pid))

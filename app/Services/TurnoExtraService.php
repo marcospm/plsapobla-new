@@ -638,7 +638,8 @@ class TurnoExtraService
                     if (! $t || $t['faltan'] < 1) {
                         throw new ErrorNegocio('ya no le faltan policías o ya tiene turnos extra publicados');
                     }
-                    $r = $this->crearSinAviso($u, ['fecha' => $fecha, 'modalidad' => 'turno12', 'turno' => $turno, 'plazas' => $t['faltan'], 'motivo' => $t['motivo'], 'inscripcion_hasta' => $plazo]);
+                    $r = $this->reabrirCubierta($u, $fecha, $turno, $t['faltan'], $t['motivo'], $plazo)
+                        ?? $this->crearSinAviso($u, ['fecha' => $fecha, 'modalidad' => 'turno12', 'turno' => $turno, 'plazas' => $t['faltan'], 'motivo' => $t['motivo'], 'inscripcion_hasta' => $plazo]);
                     $hechos[] = $r + ['cobertura' => false];
                 } elseif ($partes[0] === 'aus' && count($partes) === 5) {
                     [, $tipo, $fecha, $turno, $pid] = $partes;
@@ -659,6 +660,39 @@ class TurnoExtraService
         }
 
         return ['publicados' => array_map(fn ($r) => ['fecha' => $r['fecha'], 'turno' => $r['turno']], $hechos), 'errores' => $errores];
+    }
+
+    /**
+     * Un turno que se dio por cubierto a mano y al que le siguen faltando policías: su convocatoria se vuelve a abrir con las
+     * plazas que faltan y el plazo nuevo (los que ya la tenían asignada o estaban apuntados siguen). Null si no es el caso.
+     *
+     * @return array{id: int, fecha: string, turno: string, plazas: int, motivo: string, limite: string}|null
+     */
+    private function reabrirCubierta(Policia $u, string $fecha, string $turno, int $plazas, string $motivo, ?string $plazo): ?array
+    {
+        if (! ($this->grupoDe($fecha, $turno)['cubiertoManual'] ?? false)) {
+            return null;
+        }
+        $limite = self::limite($plazo, Fechas::inicioTurno($fecha, $turno), true, true);
+        $id = ComoUsuario::autorizado($u, function () use ($u, $fecha, $turno, $plazas, $motivo, $limite) {
+            Bloqueo::tomar("vacantes|{$fecha}|{$turno}");
+            $g = $this->grupoDe($fecha, $turno, true);
+            if (! ($g['cubiertoManual'] ?? false)) {
+                throw new ErrorNegocio('otra persona lo acaba de publicar');
+            }
+            DB::table(self::TABLA)->whereIn('id', $g['vacantes']->pluck('id'))
+                ->update(['cubierto_manual' => false, 'sin_limite_plazas' => false, 'prioridad_snapshot' => null, 'inscripcion_hasta' => $limite, 'actualizado_en' => now()]);
+            $libres = $g['vacantes']->whereNull('policia_asignado_id')->pluck('id');
+            DB::table(self::TABLA)->whereIn('id', $libres->slice($plazas))->delete();
+            DB::table(self::TABLA)->whereIn('id', $libres->take($plazas))->update(['motivo' => $motivo]);
+            for ($i = $libres->count(); $i < $plazas; $i++) {
+                $libres->push($this->insertarPlaza($fecha, $turno, $motivo, (int) $u->id, $limite, false, false));
+            }
+
+            return (int) $libres->first();
+        });
+
+        return ['id' => $id, 'fecha' => $fecha, 'turno' => $turno, 'plazas' => $plazas, 'motivo' => $motivo, 'limite' => $limite];
     }
 
     /** Aviso único de un lote a toda la plantilla. */
@@ -1591,7 +1625,8 @@ class TurnoExtraService
 
     /**
      * Los turnos bajo mínimo, uno a uno, con cuántos policías faltan y por qué: cada ausencia con su agente, el policía
-     * tutor (ese turno no cuenta) y, si aun así no llega, que el grupo es más pequeño que el mínimo.
+     * tutor (ese turno no cuenta) y, si aun así no llega, que el grupo es más pequeño que el mínimo. Hay tantos motivos como
+     * policías faltan: lo que ya cubre alguien no se cuenta (turnosPorCubrir() deja las ausencias cubiertas al final).
      *
      * @param  list<array<string, mixed>>  $porCubrir  turnosPorCubrir()
      * @return list<array{fecha: string, turno: string, mes: string, disponibles: int, minimo: int, faltan: int, convocadas: int, faltanPor: list<array{quien: ?string, motivo: string}>}>
@@ -1600,7 +1635,7 @@ class TurnoExtraService
     {
         return collect($porCubrir)->where('bajo', true)->map(function (array $t) {
             $faltan = max(0, $t['minimo'] - $t['disponibles']);
-            $faltanPor = array_map(fn (string $a) => ['quien' => Str::before($a, ' · '), 'motivo' => Str::after($a, ' · ')], $t['ausentes']);
+            $faltanPor = array_map(fn (string $a) => ['quien' => Str::before($a, ' · '), 'motivo' => Str::after($a, ' · ')], array_slice($t['ausentes'], 0, $faltan));
             for ($i = count($faltanPor); $i < $faltan; $i++) {
                 $faltanPor[] = ['quien' => null, 'motivo' => self::GRUPO_PEQUENO];
             }
@@ -1662,7 +1697,8 @@ class TurnoExtraService
         foreach ($ausencias as $clave => $lista) {
             $nombres = $lista->map(fn ($a) => "Nº {$a['agente']->numero} · {$a['etiqueta']}")->unique()->values()->all();
             if (isset($filas[$clave])) {
-                $filas[$clave]['ausentes'] = [...$nombres, ...$filas[$clave]['ausentes']];
+                $yaCubiertas = $lista->where('asignada', true)->map(fn ($a) => "Nº {$a['agente']->numero} · {$a['etiqueta']}")->unique()->values()->all();
+                $filas[$clave]['ausentes'] = [...array_diff($nombres, $yaCubiertas), ...$filas[$clave]['ausentes'], ...$yaCubiertas];
 
                 continue;
             }
@@ -1783,9 +1819,9 @@ class TurnoExtraService
 
     /**
      * Vacaciones, AP, compensación y bajas ya aplicadas en el cuadrante, de hoy en adelante.
-     * Cubierto: ya hay un turno extra publicado para ese agente, día y turno.
+     * Cubierto: ya hay un turno extra publicado para ese agente, día y turno. Asignada: además, ya lo tiene alguien.
      *
-     * @return list<array{tipo:string,etiqueta:string,fecha:string,turno:string,agente:object,cubierto:bool,pasado:bool}>
+     * @return list<array{tipo:string,etiqueta:string,fecha:string,turno:string,agente:object,cubierto:bool,asignada:bool,pasado:bool}>
      */
     public function ausenciasPorCubrir(): array
     {
@@ -1821,16 +1857,15 @@ class TurnoExtraService
                 'numero' => (string) ($d->numero_interno ?: $d->id),
                 'nombre' => (string) ($d->nombre ?? ''),
             ];
-            $cubierto = collect($vac[$fecha.'|'.$turno] ?? [])->contains(
-                fn ($v) => self::cubreAusencia($v, $tipo, $agente)
-            );
+            $plazas = collect($vac[$fecha.'|'.$turno] ?? [])->filter(fn ($v) => self::cubreAusencia($v, $tipo, $agente));
             $out[] = [
                 'tipo' => $tipo,
                 'etiqueta' => $tipos[$tipo],
                 'fecha' => $fecha,
                 'turno' => $turno,
                 'agente' => $agente,
-                'cubierto' => $cubierto,
+                'cubierto' => $plazas->isNotEmpty(),
+                'asignada' => $plazas->contains(fn ($v) => $v->policia_asignado_id !== null),
                 'pasado' => Fechas::inicioTurno($fecha, $turno) <= $ahora,
             ];
         }
