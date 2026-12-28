@@ -78,7 +78,7 @@
         <a href="#te-consultar" class="btn btn-volver">Consultar turnos</a>
         @if ($puedeCrear)
             <a href="#card-publicar-extra" class="btn btn-volver">Publicar un turno a mano</a>
-            <a href="{{ route('hojas.pendientes') }}" class="btn btn-volver">Hojas de horas por revisar{{ $hojasPendientes ? " ({$hojasPendientes})" : '' }}</a>
+            @if (\App\Services\HojaHorasExtraService::activa())<a href="{{ route('hojas.pendientes') }}" class="btn btn-volver">Hojas de horas por revisar{{ $hojasPendientes ? " ({$hojasPendientes})" : '' }}</a>@endif
         @endif
         @if ($verComputo)<a href="{{ route('prioridad.index') }}" class="btn btn-volver">Cómputo actual horas extra</a>@endif
     </div>

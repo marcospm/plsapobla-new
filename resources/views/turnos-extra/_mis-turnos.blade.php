@@ -64,7 +64,7 @@
                     </li>
                 @endforeach
             </ul>
-            <p class="form-help" style="margin-bottom:0">Después de hacerlo, entrega la hoja en <a href="{{ route('hojas.index') }}">Mis hojas de horas extra</a>.</p>
+            <p class="form-help" style="margin-bottom:0">@if (\App\Services\HojaHorasExtraService::activa())Después de hacerlo, entrega la hoja en <a href="{{ route('hojas.index') }}">Mis hojas de horas extra</a>.@elseDespués de hacerlo, rellena la hoja de horas extra, como siempre.@endif</p>
         </div></div>
     @endif
 
@@ -275,7 +275,7 @@
     </details>
 
     <p class="te-enlaces-agente">
-        <a href="{{ route('hojas.index') }}" class="btn btn-secondary">Mis hojas de horas extra</a>
+        @if (\App\Services\HojaHorasExtraService::activa())<a href="{{ route('hojas.index') }}" class="btn btn-secondary">Mis hojas de horas extra</a>@endif
         @if ($verComputo)<a href="{{ route('prioridad.index') }}" class="btn btn-secondary">Cómputo actual horas extra</a>@endif
     </p>
 </div>

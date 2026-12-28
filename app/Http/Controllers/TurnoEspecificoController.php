@@ -93,7 +93,7 @@ class TurnoEspecificoController extends Controller
         $u = $request->user();
         $s = $this->svc->find($id) ?? abort(404);
         // Aprobado, el agente rellena su hoja de horas extra (la misma que en los turnos extra).
-        $conHoja = (int) $s->solicitante_id === (int) $u->id ? $hojas->asignacion('especifico', $id, (int) $u->id) : null;
+        $conHoja = HojaHorasExtraService::activa() && (int) $s->solicitante_id === (int) $u->id ? $hojas->asignacion('especifico', $id, (int) $u->id) : null;
 
         return view('turnos-especificos.show', ['s' => $s, 'esp' => $this->svc->nombreEsp((int) $s->especialidad_id), 'agente' => Policia::find($s->solicitante_id), 'creador' => Policia::find($s->creado_por_id),
             'conHoja' => $conHoja, 'hoja' => $conHoja ? $hojas->hojaDe('especifico', $id, (int) $u->id) : null,

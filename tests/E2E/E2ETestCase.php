@@ -55,7 +55,8 @@ abstract class E2ETestCase extends TestCase
             Artisan::call('migrate:fresh', ['--force' => true]);
             Artisan::call('db:seed', ['--class' => 'DesarrolloSeeder', '--force' => true]);
             DB::table('policias')->whereIn('id', [5, 6, 7])->update(['depende_de_id' => 2]);
-            $this->guardarReglas(['dashboard' => ['modulos' => array_fill_keys(array_keys(AppState::MODULOS), true)]]);
+            // Con la hoja de horas extra encendida, para que siga probada; apagada (como está por defecto), en HojaHorasExtraSuspendidaTest.
+            $this->guardarReglas(['dashboard' => ['modulos' => array_fill_keys(array_keys(AppState::MODULOS), true)], 'complementos' => ['hojaHorasExtra' => true]]);
             $this->preparar();
             self::$preparadas = [static::class => true];
         }

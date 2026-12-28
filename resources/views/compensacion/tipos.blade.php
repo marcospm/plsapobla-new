@@ -36,7 +36,7 @@
                     <td data-label="Veces usado">{{ $t->usos }}</td>
                     <td data-label="">
                         @if ($t->fijo)
-                            <span class="text-muted texto-peq">Fijo: lo usan las hojas de horas extra</span>
+                            <span class="text-muted texto-peq">Fijo{{ \App\Services\HojaHorasExtraService::activa() ? ': lo usan las hojas de horas extra' : '' }}</span>
                         @elseif ($t->usos === 0)
                             <form method="POST" action="{{ route('compensacion.tipos.destroy', $t->id) }}">
                                 @csrf

@@ -47,6 +47,7 @@ use App\Http\Controllers\TurnoEspecificoController;
 use App\Http\Controllers\TurnoExtraController;
 use App\Http\Controllers\VacacionesController;
 use App\Http\Controllers\WebController;
+use App\Http\Middleware\HojaHorasExtraActiva;
 use App\Services\HojaHorasExtraService;
 use Illuminate\Support\Facades\Route;
 
@@ -198,7 +199,7 @@ Route::middleware('auth')->group(function () {
     Route::prefix('compensacion/dias')->middleware('modulo:compensacion')->controller(DiasCompensacionController::class)->group(function () {
         Route::get('/', 'index')->name('compensacion.dias');
         Route::post('/', 'store')->name('compensacion.dias.store');
-        Route::post('/hoja/{hoja}', 'hoja')->whereNumber('hoja')->name('compensacion.dias.hoja');
+        Route::post('/hoja/{hoja}', 'hoja')->middleware(HojaHorasExtraActiva::class)->whereNumber('hoja')->name('compensacion.dias.hoja');
         Route::post('/{movimiento}/anular', 'anular')->whereNumber('movimiento')->name('compensacion.dias.anular');
     });
     // De qué puede ser la compensación (admin y responsables del cuadrante, lo comprueban el controlador y el servicio).
@@ -336,8 +337,8 @@ Route::middleware('auth')->group(function () {
         Route::post('/{id}/quitar/{pid}', 'quitar')->whereNumber(['id', 'pid'])->name('quitar');
     });
 
-    // Hojas de horas extra
-    Route::prefix('hojas-horas-extra')->name('hojas.')->controller(HojaHorasExtraController::class)->group(function () {
+    // Hojas de horas extra (solo si están encendidas en Configuraciones → Complementos)
+    Route::prefix('hojas-horas-extra')->middleware(HojaHorasExtraActiva::class)->name('hojas.')->controller(HojaHorasExtraController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::get('/enviadas', 'pendientes')->name('pendientes');
         Route::get('/{origen}/{ref}', 'form')->whereIn('origen', array_keys(HojaHorasExtraService::ORIGENES))->whereNumber('ref')->name('form');

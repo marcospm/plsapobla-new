@@ -116,6 +116,15 @@
                                     </span>
                                 </label>
                             </div>
+                            <div class="form-group">
+                                <label class="config-toggle">
+                                    <input type="checkbox" name="complemento_hoja_extra" value="1" @checked($leer('complementos.hojaHorasExtra') === true)>
+                                    <span class="config-toggle-ui" aria-hidden="true"></span>
+                                    <span class="config-toggle-text"><strong>Hoja de horas extra en la app</strong>
+                                        <span class="form-help" style="margin:0">Apagado (por defecto): la hoja se rellena en papel, como siempre. No salen sus botones ni sus listas y, al terminar el turno, el agente solo recibe un aviso para que la rellene. Encendido: el agente la rellena y la envía en la app, y el responsable la revisa y decide los días de compensación. Las hojas ya guardadas no se borran al apagarlo.</span>
+                                    </span>
+                                </label>
+                            </div>
                         </div>
                     </div>
 

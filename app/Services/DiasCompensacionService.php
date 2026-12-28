@@ -82,15 +82,19 @@ class DiasCompensacionService
         return ($datos['tipusCompensacio'] ?? '') === 'cobrament' && ! in_array(strtok((string) ($datos['opcio'] ?? ''), '_'), ['fest', 'lab'], true) ? 'no' : 'pendiente';
     }
 
-    /** Hojas procesadas a las que falta decidir los días. */
+    /** Hojas procesadas a las que falta decidir los días. Con la hoja apagada en Configuraciones, ninguna. */
     public function hojasPendientes(): Collection
     {
+        if (! HojaHorasExtraService::activa()) {
+            return collect();
+        }
+
         return DB::table(HojaHorasExtraService::TABLA)->where('estado', 'procesada')->where('compensacion', 'pendiente')->orderBy('fecha')->orderBy('id')->get();
     }
 
     public function cuantasPendientes(): int
     {
-        return DB::table(HojaHorasExtraService::TABLA)->where('estado', 'procesada')->where('compensacion', 'pendiente')->count();
+        return HojaHorasExtraService::activa() ? DB::table(HojaHorasExtraService::TABLA)->where('estado', 'procesada')->where('compensacion', 'pendiente')->count() : 0;
     }
 
     /** Lo que se decidió con una hoja. */

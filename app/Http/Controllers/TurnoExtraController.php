@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Policia;
+use App\Services\HojaHorasExtraService;
 use App\Services\PropuestaRepartoService;
 use App\Services\RepartoExtraService;
 use App\Services\TurnoExtraService;
@@ -165,7 +166,7 @@ class TurnoExtraController extends Controller
             'items' => $visibles, 'total' => $items->count(), 'todos' => $todos, 'pagina' => $pagina, 'paginas' => $paginas,
             'q' => $q, 'nums' => $nums, 'yo' => $yo, 'agentes' => ProlongacionController::agentesFiltro(),
             'puedeCrear' => $this->local->puedeGestionar($u), 'puedeMunicipal' => $this->mun->puedeCrear($u),
-            'hojasPendientes' => $this->local->puedeGestionar($u) ? DB::table('app_hojas_horas_extra')->where('estado', 'enviada')->count() : 0,
+            'hojasPendientes' => HojaHorasExtraService::activa() && $this->local->puedeGestionar($u) ? DB::table('app_hojas_horas_extra')->where('estado', 'enviada')->count() : 0,
             'crearFecha' => $fecha($request->query('crearFecha')),
             'crearTurno' => in_array($request->query('crearTurno'), ['dia', 'noche'], true) ? $request->query('crearTurno') : null,
             'crearPlazas' => max(1, min(50, (int) $request->query('crearPlazas', 1))),

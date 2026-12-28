@@ -118,7 +118,7 @@ class ProlongacionController extends Controller
         $u = $request->user();
         $s = $this->pro->find($id) ?? abort(404);
         // Aprobada, el agente rellena su hoja de horas extra (la misma que en los turnos extra).
-        $conHoja = (int) $s->solicitante_id === (int) $u->id ? $hojas->asignacion('prolongacion', $id, (int) $u->id) : null;
+        $conHoja = HojaHorasExtraService::activa() && (int) $s->solicitante_id === (int) $u->id ? $hojas->asignacion('prolongacion', $id, (int) $u->id) : null;
 
         return view('prolongacion.show', [
             'conHoja' => $conHoja, 'hoja' => $conHoja ? $hojas->hojaDe('prolongacion', $id, (int) $u->id) : null,

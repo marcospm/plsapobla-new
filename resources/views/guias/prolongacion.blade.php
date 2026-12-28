@@ -9,7 +9,7 @@
     <ul class="mb-0">
         <li>Comunicar el tiempo que te has quedado <strong>después de acabar el turno</strong>.</li>
         <li>Saber hasta cuándo lo puedes hacer y quién lo aprueba.</li>
-        <li>Rellenar la <strong>hoja de horas extra</strong> cuando te la aprueben.</li>
+        <li>Qué hacer con la <strong>hoja de horas extra</strong> cuando te la aprueben.</li>
     </ul>
 </div>
 <div class="guia-caja guia-nota">
@@ -51,11 +51,15 @@
 
 <h2 class="guia-part">Cuando te la aprueben: la hoja de horas extra</h2>
 
+@if (\App\Services\HojaHorasExtraService::activa())
 <x-guia-paso numero="5" titulo="Toca «Rellenar hoja de horas extra»" img="p05-hoja.png" movil alt="Prolongación aprobada con el botón Rellenar hoja de horas extra">
     <p>La prolongación lleva la <strong>misma hoja</strong> que los turnos extra, cuente o no para las horas extra. La puedes rellenar <strong>en cuanto te la aprueban</strong>: recibes un aviso, y arriba en <strong>Inicio</strong> y en <strong>Prolongación</strong> te sale un recuadro con el botón <strong>Rellenar hoja</strong>.</p>
     <p>También la puedes abrir desde la prolongación aprobada, con <strong>Rellenar hoja de horas extra</strong>, o en <strong>Mis hojas de horas extra</strong>.</p>
     <p>La fecha, las horas, el motivo y el tipo (prolongación de jornada) ya salen puestos. Revísalos, completa lo que falte y toca <strong>Enviar</strong>. Mientras no esté <strong>procesada</strong>, la puedes corregir o tocar <strong>Cancelar envío</strong>.</p>
 </x-guia-paso>
+@else
+@include('guias._hoja-en-papel', ['numero' => 5, 'cuando' => 'Cuando te aprueban la prolongación'])
+@endif
 
 <div class="guia-caja guia-info">
     <p class="guia-caja-titulo">Para qué sirve</p>
@@ -72,7 +76,7 @@
 <h2 class="guia-part">Los estados</h2>
 <table class="guia-estados">
     <tr><td>Pendiente de aprobación</td><td>Falta que la apruebe el administrador o un responsable del cuadrante.</td></tr>
-    <tr><td>Aprobada</td><td>Ya está registrada. Te falta rellenar y enviar la hoja de horas extra.</td></tr>
+    <tr><td>Aprobada</td><td>Ya está registrada. Te falta rellenar {{ \App\Services\HojaHorasExtraService::activa() ? 'y enviar la hoja de horas extra' : 'la hoja de horas extra, en papel' }}.</td></tr>
     <tr><td>Rechazada</td><td>No se ha aprobado. El motivo sale en la solicitud.</td></tr>
     <tr><td>Cancelada</td><td>Se ha retirado.</td></tr>
 </table>

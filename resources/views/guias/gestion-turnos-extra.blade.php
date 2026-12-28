@@ -274,10 +274,16 @@
     </ul>
 </x-guia-paso>
 
-<x-guia-paso numero="16" titulo="Repasar las hojas de horas">
+@php $hojaEnApp = \App\Services\HojaHorasExtraService::activa(); @endphp
+<x-guia-paso numero="16" :titulo="$hojaEnApp ? 'Repasar las hojas de horas' : 'Las hojas de horas extra, en papel'">
+    @if ($hojaEnApp)
     <p>Desde que empieza el turno, el agente rellena y envía su hoja (antes la app no le deja, por si hay cambios). También llegan aquí las hojas de los <strong>turnos especiales</strong> y de las <strong>prolongaciones</strong> aprobados. En <strong>Hojas de horas por revisar</strong> las puedes ver, imprimir o descargar en PDF. Cuando la hayas tramitado, toca <strong>Procesada</strong>.</p>
     <p>Hasta entonces, el agente la puede corregir o cancelar el envío. Una vez procesada, él ya no la puede tocar: el administrador o un responsable del cuadrante la corrige en <strong>Procesadas</strong>, con <strong>Corregir</strong>.</p>
     <p>Si el agente no ha pedido solo cobrar, al procesarla la app te pide los <strong>días de compensación</strong> que le corresponden. La app no propone nada: los pones tú, en días, en <strong>horas</strong> o las dos cosas, viendo lo que lleva acumulado por horas extra. Toca <strong>Guardar días</strong>. Si lo dejas para luego, la hoja te espera en <strong>Días de compensación</strong> → <strong>Gestionar días</strong> y en <strong>Pendientes</strong>.</p>
+    @else
+    <p>El agente rellena la hoja en papel y te la entrega, como siempre. Cuando acaba el turno, la app le envía un aviso para recordárselo.</p>
+    <p>Si le corresponden días u horas libres, añádeselos en <strong>Días de compensación</strong> → <strong>Gestionar días</strong> → <strong>Añadir o quitar días u horas</strong>, eligiendo <strong>Horas extra</strong> en <strong>Por</strong>.</p>
+    @endif
     <p>En <strong>Cómputo actual horas extra</strong> ves el orden de todos los agentes con las horas que llevan este año. En <strong>Cuadrar con las ausencias</strong> está el recuento de policías que faltan y por qué.</p>
 </x-guia-paso>
 

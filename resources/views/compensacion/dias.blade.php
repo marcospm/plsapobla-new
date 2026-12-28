@@ -13,6 +13,7 @@
             Se puede cambiar en <a href="{{ route('configuraciones') }}#cfg-ausencias">Configuraciones → Permisos y ausencias → Días de compensación</a>.</p>
     </div>
 
+    @if (\App\Services\HojaHorasExtraService::activa())
     <div class="card card-gestion mb-4" id="hojas-por-decidir"><div class="card-body">
         <h2 class="tarjeta-titulo">Pendientes de horas extra{{ $hojas->isNotEmpty() ? " ({$hojas->count()})" : '' }}</h2>
         @forelse ($hojas as $hoja)
@@ -26,6 +27,7 @@
             <p class="text-muted mb-0">No hay ninguna. Aquí salen las hojas de horas extra ya procesadas en las que el agente no ha pedido solo cobrar.</p>
         @endforelse
     </div></div>
+    @endif
 
     <div class="card mb-4" id="anadir-dias"><div class="card-body">
         <h2 class="tarjeta-titulo">Añadir o quitar días u horas</h2>

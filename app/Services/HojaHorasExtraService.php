@@ -26,6 +26,7 @@ use Illuminate\Support\Facades\DB;
  * asignado, por cada turno especial (horas de especialidad) aprobado y por cada prolongación de jornada aprobada; al enviarla queda
  * para quien gestiona los turnos extra, que la marca como procesada. Enviada, el agente la puede corregir o cancelar el envío;
  * procesada, solo la corrige el administrador o un responsable del cuadrante.
+ * Se enciende en Configuraciones → Complementos. Apagada (por defecto) se rellena en papel: la app solo lo recuerda.
  */
 class HojaHorasExtraService
 {
@@ -36,6 +37,9 @@ class HojaHorasExtraService
 
     /** Los que son una solicitud con sus horas (y no una plaza de turno extra). */
     private const DE_SOLICITUD = ['especifico', 'prolongacion'];
+
+    /** Dónde se ve el turno de cada hoja. */
+    private const ENLACES = ['local' => '/turnos-extra/local-', 'municipal' => '/turnos-extra/mun-', 'especifico' => '/turnos-especificos/', 'prolongacion' => '/prolongacion/'];
 
     /** Días hacia atrás que se miran al avisar de las hojas que faltan, por si algún día no se lanzó la tarea. */
     private const DIAS_AVISO = 3;
@@ -63,6 +67,18 @@ class HojaHorasExtraService
     public const OPCIONES_DE_ANTES = ['fest_4_25_1' => 'fest_6_25_1', 'fest_8_50_1' => 'fest_12_50_1', 'lab_4_25_1' => 'lab_6_25_1', 'lab_8_50_1' => 'lab_12_50_1'];
 
     public function __construct(private TurnoExtraService $te, private Reglas $reglas, private Ausencias $ausencias, private AppState $state, private Avisos $avisos) {}
+
+    /** ¿Se rellena en la app? Interruptor de Configuraciones, apagado por defecto. */
+    public static function activa(): bool
+    {
+        return (app(AppState::class)->rules()['complementos']['hojaHorasExtra'] ?? false) === true;
+    }
+
+    /** Lo que se dice de la hoja al final de un aviso: $enLaApp si se rellena aquí; si no, que la haga en papel. */
+    public static function recordatorio(string $enLaApp): string
+    {
+        return self::activa() ? $enLaApp : 'Recuerda rellenar la hoja de horas extra, como siempre.';
+    }
 
     /**
      * Las opciones de la hoja. Si se rellenó con las de antes, salen con el texto que tenía al firmarla.
@@ -139,9 +155,15 @@ class HojaHorasExtraService
 
     /**
      * Turnos extra terminados y turnos especiales y prolongaciones aprobados del agente sin la hoja enviada, el más antiguo
-     * primero. Las hojas no tienen botón propio en Configuraciones: van con el de cada tipo de turno.
+     * primero. Con la hoja apagada, ninguno: no hay nada que rellenar en la app.
      */
     public function porRellenar(Policia $u): Collection
+    {
+        return self::activa() ? $this->terminadosSinEnviar($u) : collect();
+    }
+
+    /** Los de porRellenar(), se rellene la hoja aquí o en papel. Van con el botón de Configuraciones de cada tipo de turno. */
+    private function terminadosSinEnviar(Policia $u): Collection
     {
         $activos = array_filter(self::ORIGENES, fn (string $modulo) => $this->state->moduloVisible($modulo));
         // La cuenta «admin» no es un agente: no hace turnos.
@@ -452,8 +474,9 @@ class HojaHorasExtraService
     }
 
     /**
-     * Avisa (campana y móvil) a cada agente de los turnos que ya ha terminado y de los que falta enviar la hoja. Una sola vez
-     * por turno. Lo aprobado cuando ya estaba hecho no se repite: el aviso de la aprobación ya pide la hoja.
+     * Avisa (campana y móvil) a cada agente de los turnos que ya ha terminado y de los que falta la hoja (en la app o, si está
+     * apagada, en papel). Una sola vez por turno.
+     * Lo aprobado cuando ya estaba hecho no se repite: el aviso de la aprobación ya pide la hoja.
      *
      * @return int avisos enviados
      */
@@ -471,13 +494,15 @@ class HojaHorasExtraService
         $agentes = Policia::query()->whereIn('id', $pids)->where('activo', true)->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))->get();
         $n = 0;
         foreach ($agentes as $p) {
-            foreach ($this->porRellenar($p) as $a) {
+            foreach ($this->terminadosSinEnviar($p) as $a) {
                 $fin = self::fin($a);
                 if ($fin < $desde || $this->pedidaAlAprobar($a, $fin) || ! Cache::add("hoja-extra:{$a['origen']}:{$a['referencia_id']}:{$p->id}:{$a['fecha']}", true, now()->addDays(60))) {
                     continue;
                 }
-                $this->avisos->campana((int) $p->id, 'info', 'Tienes pendiente la hoja de horas extra del '.Fechas::corta($a['fecha']).' ('.self::textoTurno($a)
-                    .($a['origen'] === 'municipal' ? ", {$a['municipio']}" : '').'). Rellénala y envíala.', "/hojas-horas-extra/{$a['origen']}/{$a['referencia_id']}",
+                [$texto, $enlace] = self::activa()
+                    ? ['Tienes pendiente la hoja de horas extra del '.Fechas::corta($a['fecha']).' ('.self::textoTurno($a).($a['origen'] === 'municipal' ? ", {$a['municipio']}" : '').'). Rellénala y envíala.', "/hojas-horas-extra/{$a['origen']}/{$a['referencia_id']}"]
+                    : ['Recuerda rellenar la hoja de horas extra del '.Fechas::corta($a['fecha']).', como siempre.', self::ENLACES[$a['origen']].$a['referencia_id']];
+                $this->avisos->campana((int) $p->id, 'info', $texto, $enlace,
                     ['especifico' => 'turnos-especificos', 'prolongacion' => 'prolongacion'][$a['origen']] ?? 'turnos-extra');
                 $n++;
             }

@@ -19,7 +19,7 @@
     <div class="d-flex justify-content-between mb-4 page-actions">
         <div>
             <h1>Turnos extra</h1>
-            <p class="text-muted">@if ($pestanas)En «Mis turnos extra», lo tuyo como agente: apuntarte, ordenar y tus turnos. En «Gestión», publicar, repartir y las hojas.@elseif ($esGestor)Publica lo que falta por cubrir, reparte cuando termina el plazo y procesa las hojas.@else Apúntate a los turnos abiertos, ordénalos por preferencia y, al terminar el plazo, se reparten.@endif</p>
+            <p class="text-muted">@if ($pestanas)En «Mis turnos extra», lo tuyo como agente: apuntarte, ordenar y tus turnos. En «Gestión», {{ \App\Services\HojaHorasExtraService::activa() ? 'publicar, repartir y las hojas' : 'publicar y repartir' }}.@elseif ($esGestor){{ \App\Services\HojaHorasExtraService::activa() ? 'Publica lo que falta por cubrir, reparte cuando termina el plazo y procesa las hojas.' : 'Publica lo que falta por cubrir y reparte cuando termina el plazo.' }}@else Apúntate a los turnos abiertos, ordénalos por preferencia y, al terminar el plazo, se reparten.@endif</p>
         </div>
         <a href="{{ route('dashboard') }}" class="btn btn-volver" data-volver>← Volver</a>
     </div>
@@ -30,7 +30,7 @@
                 Mis turnos extra @if ($avisoAgente)<span class="te-pestana-num" title="Sin ordenar">{{ $avisoAgente }}</span>@endif
             </button>
             <button type="button" role="tab" class="te-pestana te-pestana-gestion" id="te-tab-gestion" data-te-pestana="gestion" aria-controls="te-panel-gestion" aria-selected="{{ $inicial === 'gestion' ? 'true' : 'false' }}">
-                <span class="etiqueta-gestion">Gestión</span> @if ($avisoGestion)<span class="te-pestana-num" title="Por publicar, por repartir y hojas por procesar">{{ $avisoGestion }}</span>@endif
+                <span class="etiqueta-gestion">Gestión</span> @if ($avisoGestion)<span class="te-pestana-num" title="{{ \App\Services\HojaHorasExtraService::activa() ? 'Por publicar, por repartir y hojas por procesar' : 'Por publicar y por repartir' }}">{{ $avisoGestion }}</span>@endif
             </button>
         </div>
     @endif

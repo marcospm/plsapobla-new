@@ -227,7 +227,7 @@ class TurnoEspecificoService
             ]), $horas];
         });
         $duracion = ProlongacionService::duracionYHoras((object) $horas);
-        $this->avisos->campana($pid, 'info', 'Se te han asignado '.$duracion." de {$e->nombre} el ".Fechas::corta($f).'. Cuando empiecen, puedes rellenar y enviar su hoja de horas extra.', "/turnos-especificos/{$id}", 'turnos-especificos');
+        $this->avisos->campana($pid, 'info', 'Se te han asignado '.$duracion." de {$e->nombre} el ".Fechas::corta($f).'. '.HojaHorasExtraService::recordatorio('Cuando empiecen, puedes rellenar y enviar su hoja de horas extra.'), "/turnos-especificos/{$id}", 'turnos-especificos');
 
         return $this->find($id);
     }
@@ -245,7 +245,7 @@ class TurnoEspecificoService
             'cuenta_para_prioridad' => true]);
         $s = $this->find($id);
         $esp = $this->nombreEsp((int) $s->especialidad_id);
-        $this->avisos->campana((int) $s->solicitante_id, 'success', "Tu turno específico ({$esp}) del ".Fechas::corta($s->fecha).' ha sido aprobado. Rellena y envía su hoja de horas extra.', "/turnos-especificos/{$id}", 'turnos-especificos');
+        $this->avisos->campana((int) $s->solicitante_id, 'success', "Tu turno específico ({$esp}) del ".Fechas::corta($s->fecha).' ha sido aprobado. '.HojaHorasExtraService::recordatorio('Rellena y envía su hoja de horas extra.'), "/turnos-especificos/{$id}", 'turnos-especificos');
 
         return $s;
     }

@@ -55,6 +55,8 @@ class CapturasGuiasTest extends E2ETestCase
             'turnoEspecifico' => ['maxHorasPlazoSolicitud' => 72],
             'vestuario' => ['responsablesIds' => [2]],
             'armamento' => ['responsablesIds' => [2]],
+            // Como en la app: la hoja de horas extra está apagada. Se enciende solo para sus propias capturas.
+            'complementos' => ['hojaHorasExtra' => false],
         ]);
         $this->ponerRoles(2, ['ROLE_SUPERVISOR', 'ROLE_RESPONSABLE_VESTUARIO', 'ROLE_RESPONSABLE_ARMAMENTO']);
         $this->ok(1, '/cuadrantes/generar', ['grupo' => 1, 'desde' => $this->dia(-40), 'hasta' => $this->dia(300), 'fase' => 0]);
@@ -267,10 +269,14 @@ class CapturasGuiasTest extends E2ETestCase
         $this->volcar('prolongacion-ver', "/prolongacion/{$p->id}", $a);
         $this->foto('p04-pendiente', '.estado', $main);
         $this->ok(1, "/prolongacion/{$p->id}/aprobar");
+        $this->guardarReglas(['complementos' => ['hojaHorasExtra' => true]]);
+        $this->app->forgetScopedInstances();
         $this->volcar('prolongacion-aprobada', "/prolongacion/{$p->id}", $a);
         $this->foto('p05-hoja', 'a[href*="/hojas-horas-extra/prolongacion/"]', $main, alto: 1900);
         // Su hoja, ya enviada: el recuadro de las que faltan es de otras capturas.
         $this->ok($a, "/hojas-horas-extra/prolongacion/{$p->id}", ['accion' => 'enviar', 'd' => ['motivoTareas' => 'Detenido']]);
+        $this->guardarReglas(['complementos' => ['hojaHorasExtra' => false]]);
+        $this->app->forgetScopedInstances();
 
         // Turno específico con una especialidad.
         $this->ok(1, '/especialidades', ['codigo' => 'VIOGEN', 'nombre' => 'VioGén', 'descripcion' => 'Seguimiento de víctimas']);
@@ -285,8 +291,12 @@ class CapturasGuiasTest extends E2ETestCase
         $this->volcar('especificos-ver', "/turnos-especificos/{$x->id}", $a);
         $this->foto('x04-pendiente', '.estado', $main);
         $this->ok(1, "/turnos-especificos/{$x->id}/aprobar");
+        $this->guardarReglas(['complementos' => ['hojaHorasExtra' => true]]);
+        $this->app->forgetScopedInstances();
         $this->volcar('especificos-aprobado', "/turnos-especificos/{$x->id}", $a);
         $this->foto('x05-hoja', 'a[href*="/hojas-horas-extra/especifico/"]', $main);
+        $this->guardarReglas(['complementos' => ['hojaHorasExtra' => false]]);
+        $this->app->forgetScopedInstances();
 
         $a = self::AGENTE;
 
@@ -343,9 +353,13 @@ class CapturasGuiasTest extends E2ETestCase
         // Hoja de horas extra de un turno extra ya hecho.
         $fe = $this->diaLibre($a, $this->dia(-8));
         DB::table('app_vacantes')->insert(['fecha' => $fe, 'turno' => 'dia', 'policia_asignado_id' => $a, 'creado_por_id' => 1, 'creado_en' => now()]);
+        $this->guardarReglas(['complementos' => ['hojaHorasExtra' => true]]);
+        $this->app->forgetScopedInstances();
         $this->volcar('hojas-extra', '/hojas-horas-extra');
         $this->volcar('inicio-hoja', '/inicio');
         $this->foto('e10-hoja', '#hojas-por-rellenar .btn', '#hojas-por-rellenar');
+        $this->guardarReglas(['complementos' => ['hojaHorasExtra' => false]]);
+        $this->app->forgetScopedInstances();
 
         // Notificaciones y mensaje general.
         app(Avisos::class)->campana($a, 'info', 'Vacaciones aprobadas: del 18/02/2027 al 24/02/2027.', '/vacaciones', 'vacaciones');

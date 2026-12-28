@@ -225,6 +225,7 @@ class ConfiguracionController extends Controller
         $nuevos['cambiosTurno.requiereAprobacionResponsable'] = ! empty($in['ct_requiere_responsable']);
         $nuevos['login.segundoPaso'] = ! empty($in['login_segundo_paso']);
         $nuevos['complementos.calendarioGoogle'] = ! empty($in['complemento_calendarios']);
+        $nuevos['complementos.hojaHorasExtra'] = ! empty($in['complemento_hoja_extra']);
         // Sant Antoni
         foreach (['inicio', 'fin'] as $k) {
             $v = (string) ($in["sa_{$k}"] ?? '');

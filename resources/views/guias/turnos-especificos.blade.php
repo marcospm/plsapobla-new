@@ -9,7 +9,7 @@
     <ul class="mb-0">
         <li>Reportar las horas que has hecho de una <strong>especialidad</strong> (por ejemplo, VioGén).</li>
         <li>Saber hasta cuándo lo puedes hacer y quién lo aprueba.</li>
-        <li>Rellenar la <strong>hoja de horas extra</strong> cuando te las aprueben.</li>
+        <li>Qué hacer con la <strong>hoja de horas extra</strong> cuando te las aprueben.</li>
     </ul>
 </div>
 <div class="guia-caja guia-alerta">
@@ -45,17 +45,21 @@
 
 <h2 class="guia-part">Cuando te las aprueben: la hoja de horas extra</h2>
 
+@if (\App\Services\HojaHorasExtraService::activa())
 <x-guia-paso numero="5" titulo="Toca «Rellenar hoja de horas extra»" img="x05-hoja.png" movil alt="Horas de especialidad aprobadas con el botón Rellenar hoja de horas extra">
     <p>Son horas extra, así que llevan la <strong>misma hoja</strong> que los turnos extra. Cuando te las aprueban recibes un aviso, y arriba en <strong>Inicio</strong> y en <strong>Turnos/horas especiales</strong> te sale un recuadro con el botón <strong>Rellenar hoja</strong>.</p>
     <p>También la puedes abrir desde las horas aprobadas, con <strong>Rellenar hoja de horas extra</strong>, o en <strong>Mis hojas de horas extra</strong>.</p>
     <p>Si las has <strong>reportado tú</strong>, la puedes rellenar y enviar en cuanto te las aprueban. Si te las han <strong>asignado</strong> para más adelante, desde la hora en que empiezan; el recuadro sale cuando acaban.</p>
     <p>La fecha, las horas y el motivo ya salen puestos. Revísalos, completa lo que falte y toca <strong>Enviar</strong>. Mientras no esté <strong>procesada</strong>, la puedes corregir o tocar <strong>Cancelar envío</strong>.</p>
 </x-guia-paso>
+@else
+@include('guias._hoja-en-papel', ['numero' => 5, 'cuando' => 'Cuando te aprueban las horas (y, si te las asignan para más adelante, también cuando acaban)'])
+@endif
 
 <h2 class="guia-part">Los estados</h2>
 <table class="guia-estados">
     <tr><td>Pendiente de aprobación</td><td>Falta que las apruebe el administrador o un responsable del cuadrante.</td></tr>
-    <tr><td>Aprobada</td><td>Ya cuentan en tus horas. Te falta rellenar y enviar la hoja de horas extra.</td></tr>
+    <tr><td>Aprobada</td><td>Ya cuentan en tus horas. Te falta rellenar {{ \App\Services\HojaHorasExtraService::activa() ? 'y enviar la hoja de horas extra' : 'la hoja de horas extra, en papel' }}.</td></tr>
     <tr><td>Rechazada</td><td>No se han aprobado. El motivo sale en la solicitud.</td></tr>
     <tr><td>Cancelada</td><td>Se han retirado.</td></tr>
 </table>
@@ -63,7 +67,7 @@
 <div class="guia-caja guia-info">
     <p class="guia-caja-titulo">Si eres administrador o responsable del cuadrante</p>
     <ul class="mb-0">
-        <li>En <strong>Turnos/horas especiales</strong> tienes el botón <strong>Asignar</strong>: elige el <strong>Agente</strong> (cualquiera con especialidad) y registra las horas en su nombre. Quedan aprobadas al guardarlas, le llega un aviso y le sale la hoja de horas extra por rellenar (la puede enviar desde la hora en que empiezan).</li>
+        <li>En <strong>Turnos/horas especiales</strong> tienes el botón <strong>Asignar</strong>: elige el <strong>Agente</strong> (cualquiera con especialidad) y registra las horas en su nombre. Quedan aprobadas al guardarlas y le llega un aviso{{ \App\Services\HojaHorasExtraService::activa() ? ' y le sale la hoja de horas extra por rellenar (la puede enviar desde la hora en que empiezan)' : ', que también le recuerda que rellene la hoja de horas extra' }}.</li>
         <li>Si son para más adelante, la app no deja asignarlas si se pisan con otro servicio del agente, si no le dejan el descanso o si se pasa de la jornada máxima. Tampoco le dejará coger después un turno extra que no encaje con ellas.</li>
         <li>Tus propias horas quedan pendientes y las puedes <strong>aprobar tú mismo</strong>.</li>
     </ul>

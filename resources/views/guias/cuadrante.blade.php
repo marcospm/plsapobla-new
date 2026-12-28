@@ -23,7 +23,7 @@
 
 <x-guia-paso numero="1" titulo="Toca «Mi cuadrante»" img="q01-inicio.png" alt="Inicio con los botones azules Mi cuadrante, Ver cuadrante completo, Cambios de turno y Turnos extra">
     <p>Arriba en la pantalla de <strong>Inicio</strong>, en azul porque son los que más se usan, están <strong>Mi cuadrante</strong> (solo tus turnos), <strong>Ver cuadrante completo</strong> (toda la plantilla), <strong>Cambios de turno</strong> y <strong>Turnos extra</strong>.</p>
-    <p>Al entrar en la app también se abre directamente tu cuadrante. Si tienes algo por responder o por hacer (un cambio de turno, una hoja de horas extra por enviar, turnos extra por ordenar, una solicitud por aprobar…), arriba te sale un aviso con lo que es y el botón <strong>Ver pendientes</strong>. En esa lista, <strong>Ver detalle</strong> abre cada solicitud entera, y <strong>← Volver</strong> te devuelve a la lista.</p>
+    <p>Al entrar en la app también se abre directamente tu cuadrante. Si tienes algo por responder o por hacer (un cambio de turno,{{ \App\Services\HojaHorasExtraService::activa() ? ' una hoja de horas extra por enviar,' : '' }} turnos extra por ordenar, una solicitud por aprobar…), arriba te sale un aviso con lo que es y el botón <strong>Ver pendientes</strong>. En esa lista, <strong>Ver detalle</strong> abre cada solicitud entera, y <strong>← Volver</strong> te devuelve a la lista.</p>
 </x-guia-paso>
 
 <x-guia-paso numero="2" titulo="Cambia de mes" img="q02-mio.png" movil alt="Mi cuadrante en forma de calendario">

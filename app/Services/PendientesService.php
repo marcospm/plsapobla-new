@@ -308,7 +308,7 @@ class PendientesService
             $out[] = ['tipo' => 'sugerencias', 'titulo' => 'Sugerencia por leer', 'detalle' => $preview, 'url' => route('sugerencias.show', $s->id)];
         }
         $hojas = app(HojaHorasExtraService::class);
-        if ($hojas->puedeGestionar($u) && ($n = DB::table(HojaHorasExtraService::TABLA)->where('estado', 'enviada')->count())) {
+        if (HojaHorasExtraService::activa() && $hojas->puedeGestionar($u) && ($n = DB::table(HojaHorasExtraService::TABLA)->where('estado', 'enviada')->count())) {
             $out[] = ['tipo' => 'hojasHorasExtra', 'titulo' => "{$n} hoja(s) de horas extra por procesar", 'detalle' => '', 'url' => route('hojas.pendientes'), 'cuantas' => $n];
         }
         $dias = app(DiasCompensacionService::class);

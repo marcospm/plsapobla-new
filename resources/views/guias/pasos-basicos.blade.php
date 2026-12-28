@@ -192,7 +192,7 @@
 </x-guia-paso>
 
 <h2 class="guia-part" id="part-3">Parte 3 · Activar las notificaciones en el teléfono</h2>
-<p>Así te saltan los avisos en el teléfono (te aprueban unas vacaciones, sale un turno extra, te falta enviar una hoja…), <strong>aunque tengas la app cerrada</strong>. Si no lo activas, solo los verás en la campana al entrar en la app.</p>
+<p>Así te saltan los avisos en el teléfono (te aprueban unas vacaciones, sale un turno extra, tienes que rellenar una hoja…), <strong>aunque tengas la app cerrada</strong>. Si no lo activas, solo los verás en la campana al entrar en la app.</p>
 <div class="guia-caja guia-nota">
     <p class="guia-caja-titulo">Si tienes iPhone</p>
     <p>Haz antes la <a href="#part-2">parte 2</a> con la <strong>app completa</strong> y ábrela <strong>desde ese icono</strong>: desde el navegador no se pueden activar. Hace falta iOS 16.4 o posterior.</p>
