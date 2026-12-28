@@ -58,7 +58,13 @@ class PantallaTurnosExtraTest extends E2ETestCase
         $this->assertStringNotContainsString('class="te-pestanas"', $html);
         $this->assertStringNotContainsString('te-que-hacer', $html);
         $this->assertStringContainsString('data-te-paso="2" data-n="2"', $html, 'Dos turnos abiertos en el paso 2');
-        $this->assertStringContainsString('Publicar un turno extra a mano', $html);
+        $this->assertStringContainsString('Crear un turno extra a mano', $html);
+        // Tiene su propio recuadro debajo de los tres pasos, y el municipio se elige de la lista, con Sa Pobla puesto.
+        $this->assertStringContainsString('id="te-crear-mano"', $html);
+        $this->assertStringContainsString('<option value="Sa Pobla" selected>', $html);
+        foreach (['Muro', 'Alcúdia', 'Santa Margalida', 'Palma'] as $municipio) {
+            $this->assertStringContainsString('<option value="'.$municipio.'" >', $html);
+        }
         // El paso 1 dice cuántos policías faltan en total, además de en cuántos turnos.
         $faltan = collect(app(TurnoExtraService::class)->turnosPorCubrir())->where('pendientes', '>', 0);
         $this->assertGreaterThan(1, $faltan->count());
@@ -92,7 +98,7 @@ class PantallaTurnosExtraTest extends E2ETestCase
         $this->assertStringContainsString('data-te-paso="3" data-n="0"', $this->puedeVer(1, '/turnos-extra')->getContent());
         DB::table('turnos_municipales')->where('id', $t->id)->update(['inscripcion_hasta' => gmdate('Y-m-d H:i:s', time() - 60)]);
         $this->assertStringContainsString('data-te-paso="3" data-n="1"', $this->puedeVer(1, '/turnos-extra')->getContent());
-        $this->puedeVer(1, '/turnos-extra/reparto')->assertSee('Turnos de otros municipios')->assertSee('Muro')->assertSee('Ningún apuntado puede hacerlo');
+        $this->puedeVer(1, '/turnos-extra/reparto')->assertSee('En Muro')->assertDontSee('Turnos de otros municipios');
         DB::table('turnos_municipales')->where('id', $t->id)->delete();
     }
 

@@ -23,7 +23,7 @@ class TurnoExtraReglasOtrosServiciosTest extends E2ETestCase
     private function municipal(string $fecha, string $desde, string $hasta): int
     {
         return app(TurnoMunicipalService::class)->crear(Policia::find(1), ['municipio' => 'Muro', 'plazas' => 1, 'fecha_inicio' => $fecha, 'fecha_fin' => $fecha,
-            'hora_inicio' => $desde, 'hora_fin' => $hasta, 'detalle' => 'Feria']);
+            'hora_inicio' => $desde, 'hora_fin' => $hasta, 'detalle' => 'Feria', 'inscripcion_hasta' => $this->plazo()]);
     }
 
     /** @return array<string, mixed> */

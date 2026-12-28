@@ -103,11 +103,12 @@ class AvisosEnLaAppTest extends E2ETestCase
 
         // Otros municipios: tampoco por «desapuntarse».
         $fm = $this->diaLibreHolgado(self::DEST, $this->dia(40));
-        $this->ok(1, '/turnos-extra', ['municipio' => 'Muro', 'modalidad' => 'rango', 'fecha' => $fm, 'fecha_fin' => $fm, 'hora_inicio' => '10:00', 'hora_fin' => '14:00', 'plazas' => 1, 'motivo' => 'Fira']);
+        $this->ok(1, '/turnos-extra', ['municipio' => 'Muro', 'modalidad' => 'rango', 'fecha' => $fm, 'fecha_fin' => $fm, 'hora_inicio' => '10:00', 'hora_fin' => '14:00', 'plazas' => 1, 'motivo' => 'Fira', 'inscripcion_hasta' => $this->plazo()]);
         $m = $this->ultimo('turnos_municipales');
         $this->ok(self::DEST, "/turnos-extra/mun-{$m->id}/apuntarse");
         $ins = DB::table('turnos_municipales_inscripciones')->where('turno_municipal_id', $m->id)->where('policia_id', self::DEST)->value('id');
-        $this->ok(1, "/turnos-extra/mun-{$m->id}/asignar", ['inscripcion_id' => $ins]);
+        $this->terminarPlazo("mun-{$m->id}");
+        $this->ok(1, "/turnos-extra/mun-{$m->id}/asignar", ['policia_id' => self::DEST]);
         $this->puedeVer(self::DEST, "/turnos-extra/mun-{$m->id}")->assertDontSee('Renunciar');
         $this->rechazado(self::DEST, "/turnos-extra/mun-{$m->id}/desapuntarse");
         $this->rechazado(self::DEST, "/turnos-extra/mun-{$m->id}/desasignar", ['inscripcion_id' => $ins]);

@@ -5,7 +5,7 @@
 --}}
 @php
     $F = \App\Support\Fechas::class;
-    $CM = \App\Support\CuadranteMensual::class;
+    $RE = \App\Services\RepartoExtraService::class;
     $enPlazo = collect($gestionAbiertos['enPlazo']);
     $terminados = collect($gestionAbiertos['terminados']);
     $plazoMarcados = (array) old('plazo_turnos', []);
@@ -21,7 +21,7 @@
     @include('turnos-extra._cercanos')
     @include('turnos-extra._sin-contestar', ['faltan' => $gestionAbiertos['sinContestar']])
 
-    @if ($enPlazo->isEmpty() && ! $gestionAbiertos['municipios'])
+    @if ($enPlazo->isEmpty())
         <div class="tg-caja">No hay ningún turno abierto.</div>
     @endif
 
@@ -57,18 +57,6 @@
                 </span>
             </div>
         </div>
-    @endif
-
-    @if ($gestionAbiertos['municipios'])
-        <h3 class="tg-pregunta">Otros municipios</h3>
-        @foreach ($gestionAbiertos['municipios'] as $t)
-            <div class="tg-turno tg-cobertura-{{ $t['cobertura']['nivel'] }}">
-                <div class="tg-turno-datos"><strong>{{ $t['municipio'] }} · {{ $F::conDia($t['fecha']) }}</strong> {{ $t['horario'] }}
-                    @include('turnos-extra._cobertura', ['c' => $t['cobertura']])
-                    <small>{{ $t['limite'] ? 'Se pueden apuntar hasta el '.$plazoTexto($t['limite']) : 'Sin plazo: puedes asignarlo cuando quieras' }} · {{ count($t['inscritos']) === 1 ? '1 apuntado' : count($t['inscritos']).' apuntados' }}</small></div>
-                <a class="btn btn-volver" href="{{ route('turnos-extra.show', $t['ref']) }}">Ver ficha</a>
-            </div>
-        @endforeach
     @endif
 
     @if ($terminados->isNotEmpty())

@@ -4,10 +4,9 @@
 
 @php
     $F = \App\Support\Fechas::class;
-    $CM = \App\Support\CuadranteMensual::class;
+    $RE = \App\Services\RepartoExtraService::class;
     $fmt = fn ($h) => \App\Support\Prioridad::formatoHoras($h);
-    $etiqueta = fn ($g) => $F::conDia($g['fecha']).' · '.$CM::labelTurno($g['turno']);
-    $turnoClase = fn ($t) => 'turno-'.($CM::normalizar($t) ?: 'extra');
+    $etiqueta = fn ($g) => $RE::cuando($g).' · '.$RE::nombreTurno($g);
 @endphp
 
 @section('content')
@@ -17,7 +16,7 @@
         <x-slot:mas>Le toca siempre a quien va primero en el orden de prioridad: menos horas; si empatan, más antigüedad; después, número de agente más bajo; y después, quien no está en prácticas. Cada turno que asignas le suma horas y la lista se vuelve a ordenar, así que a un mismo agente le pueden tocar dos seguidos si sigue teniendo menos horas. El número es su orden de preferencia; si falta alguno, ese turno sigue en plazo o ya está asignado. Se resalta su preferido, pero puedes darle cualquiera de los suyos que siga libre y pueda hacer. Al asignar, el agente suma las horas y el turno desaparece de las listas de los demás cuando tiene todas sus plazas cubiertas. Si hace falta, con «Asignar fuera de orden» puedes dar un turno a otro apuntado aunque no le toque, indicando el motivo: queda registrado en el turno y en la auditoría. Se reparten juntos todos los turnos con el plazo terminado, sean del mes que sean; solo se separan por años, porque las horas empiezan de cero cada 1 de enero. Si un agente ha dicho con cuántos turnos se conforma, al tenerlos deja de tocarle y pasa a «Ya tienen los turnos que querían».</x-slot:mas>
     </x-cabecera>
 
-    @if (! $anios && ! $municipios)
+    @if (! $anios)
         <div class="tg-caja">No hay ningún turno para repartir.</div>
     @endif
 
@@ -37,7 +36,7 @@
         @php
             $sig = $estado['siguiente'];
             // Quién puede hacer cada turno: los que no puede hacer nadie hay que volver a abrirlos.
-            $clave = fn ($g) => $g['fecha'].'|'.$g['turno'];
+            $clave = fn ($g) => $g['clave'];
             // Quien ya tiene los que quería no cuenta: esos turnos solo se le pueden dar fuera de orden.
             [$completos, $enReparto] = collect($estado['agentes'])->partition(fn ($a) => $a['completo']);
             $puedenDe = fn ($agentes) => $agentes->flatMap(fn ($a) => collect($a['opciones'])->where('estado', '!=', 'salta')->map(fn ($o) => $clave($o['g'])))->countBy();
@@ -92,8 +91,8 @@
                 <p>No se asignan solos. Vuelve a abrirlos con un plazo nuevo o, si hace falta, dáselos a uno de ellos con «Asignar fuera de orden».</p>
                 @foreach ($soloCompletos as $g)
                     <div class="tg-turno">
-                        <div class="tg-turno-datos"><strong>{{ ucfirst($F::conDia($g['fecha'])) }}</strong> <span class="turno-badge {{ $turnoClase($g['turno']) }}">{{ $CM::labelTurno($g['turno']) }}</span></div>
-                        <a class="btn btn-volver" href="{{ route('turnos-extra.show', 'local-'.$g['rep']) }}">Ver ficha</a>
+                        <div class="tg-turno-datos"><strong>{{ ucfirst($RE::cuando($g)) }}</strong> @include('turnos-extra._turno')</div>
+                        <a class="btn btn-volver" href="{{ route('turnos-extra.show', $g['ref']) }}">Ver ficha</a>
                     </div>
                 @endforeach
             @endif
@@ -102,8 +101,8 @@
                 <p>Vuelve a abrirlos desde su ficha con un plazo nuevo.</p>
                 @foreach ($sinNadie as $g)
                     <div class="tg-turno">
-                        <div class="tg-turno-datos"><strong>{{ ucfirst($F::conDia($g['fecha'])) }}</strong> <span class="turno-badge {{ $turnoClase($g['turno']) }}">{{ $CM::labelTurno($g['turno']) }}</span></div>
-                        <a class="btn btn-volver" href="{{ route('turnos-extra.show', 'local-'.$g['rep']) }}">Volver a abrir</a>
+                        <div class="tg-turno-datos"><strong>{{ ucfirst($RE::cuando($g)) }}</strong> @include('turnos-extra._turno')</div>
+                        <a class="btn btn-volver" href="{{ route('turnos-extra.show', $g['ref']) }}">Volver a abrir</a>
                     </div>
                 @endforeach
             @endif
@@ -114,10 +113,10 @@
                         @php $n = $pueden[$clave($g)]; @endphp
                         <div class="tg-turno">
                             <div class="tg-turno-datos">
-                                <strong>{{ ucfirst($F::conDia($g['fecha'])) }}</strong> <span class="turno-badge {{ $turnoClase($g['turno']) }}">{{ $CM::labelTurno($g['turno']) }}</span>
+                                <strong>{{ ucfirst($RE::cuando($g)) }}</strong> @include('turnos-extra._turno')
                                 <small>{{ $g['sinLimite'] ? 'Plazas sin límite' : ($g['pendientes']->count() === 1 ? '1 plaza libre' : $g['pendientes']->count().' plazas libres') }} · {{ $n === 1 ? '1 agente puede hacerlo' : "{$n} agentes pueden hacerlo" }}</small>
                             </div>
-                            <a class="btn btn-volver" href="{{ route('turnos-extra.show', 'local-'.$g['rep']) }}">Ver ficha</a>
+                            <a class="btn btn-volver" href="{{ route('turnos-extra.show', $g['ref']) }}">Ver ficha</a>
                         </div>
                     @endforeach
                 </details>
@@ -131,18 +130,6 @@
         @endif
     @endif
 
-    @if ($municipios)
-        <h2 class="turnos-extra-h2">Turnos de otros municipios</h2>
-        @foreach ($municipios as $m)
-            <div class="tg-turno">
-                <div class="tg-turno-datos">
-                    <strong>{{ $m['item']['municipio'] }} · {{ $F::conDia($m['item']['fecha']) }} · {{ $m['item']['horario'] }}</strong>
-                    <small>@if ($m['toca'])Le toca a Nº {{ $m['toca']->numero_interno }}. Se asigna en su ficha.@else Ningún apuntado puede hacerlo.@endif</small>
-                </div>
-                <a class="btn btn-volver" href="{{ route('turnos-extra.show', $m['item']['ref']) }}">{{ $m['toca'] ? 'Ver y asignar' : 'Ver ficha' }}</a>
-            </div>
-        @endforeach
-    @endif
 </div>
 </div>
 @endsection

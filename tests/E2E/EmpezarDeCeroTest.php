@@ -29,7 +29,7 @@ class EmpezarDeCeroTest extends E2ETestCase
         $vid = DB::table('app_vacantes')->insertGetId(['fecha' => $fExtra, 'turno' => 'dia', 'policia_asignado_id' => 3, 'creado_por_id' => 1, 'creado_en' => now()]);
         DB::table('app_hojas_horas_extra')->insert(['origen' => 'local', 'referencia_id' => $vid, 'policia_id' => 3, 'fecha' => $fExtra, 'estado' => 'borrador', 'creado_en' => now()]);
         $this->ok(1, '/turnos-extra', ['municipio' => 'Sa Pobla', 'inscripcion_hasta' => $this->dia(10).'T10:00', 'modalidad' => 'turno12', 'fecha' => $this->dia(40), 'turno' => 'dia', 'plazas' => 1, 'motivo' => 'Feria']);
-        $this->ok(1, '/turnos-extra', ['municipio' => 'Muro', 'modalidad' => 'rango', 'fecha' => $this->dia(45), 'fecha_fin' => $this->dia(45), 'hora_inicio' => '10:00', 'hora_fin' => '14:00', 'plazas' => 1, 'motivo' => 'Concierto']);
+        $this->ok(1, '/turnos-extra', ['municipio' => 'Muro', 'modalidad' => 'rango', 'fecha' => $this->dia(45), 'fecha_fin' => $this->dia(45), 'hora_inicio' => '10:00', 'hora_fin' => '14:00', 'plazas' => 1, 'motivo' => 'Concierto', 'inscripcion_hasta' => $this->plazo()]);
         DB::table('app_turnos_extra_preferencias')->insert(['policia_id' => 4, 'fecha' => $this->dia(40), 'turno' => 'dia', 'orden' => 1]);
         $this->assertSame(['trabajo:dia'], $this->tiposDia(3, $fExtra));
 

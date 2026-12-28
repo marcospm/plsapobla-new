@@ -310,12 +310,12 @@ class HojaHorasExtraService
     }
 
     /**
-     * La hoja se puede rellenar y enviar desde la hora en que empieza el turno extra o las horas de servicios especiales que le han asignado.
-     * La de una prolongación o de unas horas de servicios especiales que ha reportado él, desde que se aprueban (antes no hay asignación).
+     * La hoja se puede rellenar y enviar desde la hora en que empieza el turno extra o las horas de servicios especiales. La de una
+     * prolongación, o la de lo que reportó antes de pedirse las horas, desde que se aprueba (antes no hay asignación).
      */
     public static function rellenable(array $a): bool
     {
-        return $a['origen'] === 'prolongacion' || ($a['origen'] === 'especifico' && $a['reportado']) || self::inicio($a) <= now();
+        return $a['origen'] === 'prolongacion' || ($a['origen'] === 'especifico' && $a['reportado'] && ! $a['hora_inicio']) || self::inicio($a) <= now();
     }
 
     public static function motivoTodaviaNo(array $a): string

@@ -8,9 +8,14 @@
             <div class="form-group">
                 <label class="form-label" for="te-mun">Municipio</label>
                 @if ($modo === 'nuevo' && $puedeMunicipal)
-                    <input class="form-control" id="te-mun" name="municipio" list="te-muns" value="{{ $v('municipio', 'Sa Pobla') }}" required>
-                    <datalist id="te-muns"><option value="Sa Pobla"></datalist>
-                    <p class="form-help">«Sa Pobla» entra en el cuadrante. Otro municipio no entra en el cuadrante pero cuenta horas.</p>
+                    @php $municipio = $v('municipio', 'Sa Pobla') ?: 'Sa Pobla'; @endphp
+                    <select class="form-control" id="te-mun" name="municipio" required>
+                        <option value="Sa Pobla" @selected($municipio === 'Sa Pobla')>Sa Pobla</option>
+                        <optgroup label="Otros municipios">
+                            @foreach (array_unique([...array_diff(\App\Services\TurnoMunicipalService::MUNICIPIOS, ['Sa Pobla']), ...($municipio === 'Sa Pobla' ? [] : [$municipio])]) as $m)<option value="{{ $m }}" @selected($municipio === $m)>{{ $m }}</option>@endforeach
+                        </optgroup>
+                    </select>
+                    <p class="form-help">«Sa Pobla» entra en el cuadrante. Otro municipio no entra en el cuadrante, pero cuenta horas y se reparte junto con los demás.</p>
                 @elseif ($modo === 'nuevo')
                     <input class="form-control" id="te-mun" value="Sa Pobla" disabled><input type="hidden" name="municipio" value="Sa Pobla">
                     <p class="form-help">Los turnos en otros municipios los crea el administrador o un responsable del cuadrante.</p>
@@ -55,9 +60,8 @@
             </div>
             <div class="form-group" style="max-width:22rem">
                 <label class="form-label" for="te-limite">Apuntarse hasta</label>
-                <input class="form-control" type="datetime-local" id="te-limite" name="inscripcion_hasta" value="{{ $v('inscripcion_hasta') }}" @if ($esLocal && $modo !== 'nuevo') required @endif>
-                <p class="form-help" data-solo-mun="0">Obligatorio en Sa Pobla. Cuando termina el plazo se reparte en «Repartir turnos extra», respetando la prioridad y el orden de preferencia de cada agente. Si corre prisa, pon un plazo corto (por ejemplo, unas horas).</p>
-                <p class="form-help" data-solo-mun="1">En otro municipio es opcional.</p>
-                @if ($modo === 'nuevo')<div data-solo-mun="0">@include('turnos-extra._otros-plazos')</div>@endif
+                <input class="form-control" type="datetime-local" id="te-limite" name="inscripcion_hasta" value="{{ $v('inscripcion_hasta') }}" required>
+                <p class="form-help">Obligatorio. Cuando termina el plazo se reparte en «Repartir turnos extra», respetando la prioridad y el orden de preferencia de cada agente. Si corre prisa, pon un plazo corto (por ejemplo, unas horas).</p>
+                @if ($modo === 'nuevo')@include('turnos-extra._otros-plazos')@endif
             </div>
             <label class="d-flex gap-2" style="align-items:center;margin-bottom:1rem" data-solo-mun="1"><input type="checkbox" name="urgente" value="1" @checked($v('urgente'))> Urgente</label>

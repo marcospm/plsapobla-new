@@ -286,7 +286,6 @@ class Reglas
         $r = (array) ($this->state()->rules()['turnoEspecifico'] ?? []);
 
         return [
-            'maxHorasPlazoSolicitud' => self::nonNegInt($r['maxHorasPlazoSolicitud'] ?? null, 6),
             'asignadoresIds' => array_values(array_filter(array_map('intval', (array) ($r['asignadoresIds'] ?? [])), fn ($n) => $n > 0)),
         ];
     }

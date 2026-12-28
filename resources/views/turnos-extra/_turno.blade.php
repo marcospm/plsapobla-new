@@ -1,0 +1,2 @@
+{{-- El turno (Día, Tarde o su horario) y, si no es de Sa Pobla, el municipio. $g: una convocatoria, o algo con «turno» y «municipio». --}}
+<span class="turno-badge turno-{{ \App\Support\CuadranteMensual::normalizar($g['turno']) ?: 'extra' }}">{{ \App\Support\CuadranteMensual::labelTurno($g['turno']) }}</span>@if ($g['municipio'] ?? null) <span class="te-tarjeta-municipio">En {{ $g['municipio'] }}</span>@endif

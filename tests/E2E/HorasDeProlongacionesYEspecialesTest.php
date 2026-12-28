@@ -28,7 +28,7 @@ class HorasDeProlongacionesYEspecialesTest extends E2ETestCase
     protected function preparar(): void
     {
         $this->ok(1, '/cuadrantes/generar', ['grupo' => 2, 'desde' => $this->dia(-20), 'hasta' => $this->dia(120), 'fase' => 3]);
-        $this->guardarReglas(['prolongacion' => ['maxHorasPlazoSolicitud' => 720], 'turnoEspecifico' => ['maxHorasPlazoSolicitud' => 720]]);
+        $this->guardarReglas(['prolongacion' => ['maxHorasPlazoSolicitud' => 720]]);
         self::$esp = (int) DB::table('app_especialidades')->insertGetId(['codigo' => 'VIO', 'nombre' => 'VioGén', 'activo' => true]);
         DB::table('app_especialidades_asignacion')->insert(['especialidad_id' => self::$esp, 'policia_id' => self::AGENTE]);
     }
@@ -85,7 +85,40 @@ class HorasDeProlongacionesYEspecialesTest extends E2ETestCase
         $this->puedeVer(self::AGENTE, '/prolongacion')->assertSee('1 h 30 min (18:00–19:30)');
     }
 
-    public function test_03_las_horas_especiales_ya_hechas_solo_no_se_pueden_pisar(): void
+    public function test_02b_las_horas_especiales_se_comunican_de_cualquier_dia_y_cuando_se_quiera(): void
+    {
+        $agente = Policia::find(self::AGENTE);
+        $svc = app(TurnoEspecificoService::class);
+        // Un día libre ya pasado, sin plazo, y otro que aún no ha llegado.
+        $this->puedeVer(self::AGENTE, '/turnos-especificos/nuevo')->assertSee('De cualquier día, también uno libre')->assertDontSee('dentro de plazo');
+        foreach ([$this->diaLibreHolgado(self::AGENTE, $this->dia(-18)), $this->diaLibreHolgado(self::AGENTE, $this->dia(20))] as $f) {
+            $this->ok(self::AGENTE, '/turnos-especificos', ['fecha' => $f, 'especialidad_id' => self::$esp, 'hora_inicio' => '09:00', 'hora_fin' => '13:00', 'motivo' => 'Instituto']);
+        }
+        $futura = $this->ultimo('app_solicitudes_turno_especifico');
+        $this->assertSame([$f, 'pendiente_aprobacion'], [substr($futura->fecha, 0, 10), $futura->estado]);
+
+        // Un día de trabajo, la hora de antes y la de después del turno.
+        $trabajo = $this->diaDe('dia');
+        $this->assertSame(60, (int) $svc->crear($agente, $trabajo, self::$esp, '05:00', '06:00', null)->minutos);
+        $this->assertSame(60, (int) $svc->crear($agente, $trabajo, self::$esp, '18:00', '19:00', null)->minutos);
+
+        // Las mismas reglas de jornada que el cuadrante, también si ya están hechas, y nunca estando ausente.
+        $this->falla('de descanso (mínimo 11 h)', fn () => $svc->crear($agente, $trabajo, self::$esp, '19:00', '23:00', null));
+        $ausente = $this->diaLibreHolgado(self::AGENTE, $this->dia(60));
+        DB::table('app_solicitudes_baja')->insert(['solicitante_id' => self::AGENTE, 'fecha_inicio' => $ausente, 'fecha_fin' => $ausente, 'estado' => 'aprobada']);
+        $this->falla('estás de baja', fn () => $svc->crear($agente, $ausente, self::$esp, '09:00', '10:00', null));
+        DB::table('app_solicitudes_baja')->delete();
+
+        // Al aprobar unas que aún no han llegado se vuelve a mirar; su hoja, desde que empiezan.
+        DB::table('app_solicitudes_baja')->insert(['solicitante_id' => self::AGENTE, 'fecha_inicio' => $f, 'fecha_fin' => $f, 'estado' => 'aprobada']);
+        $this->falla('está de baja', fn () => $svc->aprobar(Policia::find(1), (int) $futura->id));
+        DB::table('app_solicitudes_baja')->delete();
+        $svc->aprobar(Policia::find(1), (int) $futura->id);
+        $hoja = app(HojaHorasExtraService::class);
+        $this->assertFalse($hoja::rellenable($hoja->asignacion('especifico', (int) $futura->id, self::AGENTE)));
+    }
+
+    public function test_03_las_horas_especiales_no_se_pueden_pisar(): void
     {
         $agente = Policia::find(self::AGENTE);
         $svc = app(TurnoEspecificoService::class);

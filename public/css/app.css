@@ -3298,6 +3298,8 @@ tr.extra-prioridad-primero > td {
 .te-desglose-lista li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.1rem 0.5rem; padding: 0.3rem 0; border-top: 1px solid #f0f2f5; font-size: 0.92rem; }
 .te-desglose-cuenta { margin-left: auto; color: #4b5563; font-size: 0.85rem; }
 .tg-paso-toca { border: 2px solid var(--gestion, #6d28d9); background: var(--gestion-fondo, #faf8ff); }
+.tg-paso-mano { margin-bottom: 1.25rem; border: 2px dashed var(--gestion, #6d28d9); }
+.tg-paso-mano .tg-paso-num { background: var(--gestion-fondo, #faf8ff); color: var(--gestion, #6d28d9); }
 .tg-paso-toca .tg-paso-num { background: var(--gestion, #6d28d9); color: #fff; }
 .tg-toca { display: inline-block; margin-left: 0.35rem; padding: 0.05rem 0.55rem; border-radius: 999px; background: var(--gestion, #6d28d9); color: #fff; font-size: 0.78rem; }
 .tg-cuadre { color: #4b5563; margin-bottom: 1rem; }

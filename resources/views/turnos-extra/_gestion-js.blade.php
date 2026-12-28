@@ -40,7 +40,7 @@
         return { actualizar: actualizar, casillas: casillas };
     }
 
-    /** Los turnos de Sa Pobla que ya están abiertos con plazo (las casillas de «Turnos abiertos»). */
+    /** Los turnos que ya están abiertos con plazo (las casillas de «Turnos abiertos»). */
     function abiertos() { return lista(document, '#card-plazo input.js-plazo[data-limite]'); }
 
     /**
@@ -112,7 +112,7 @@
         // Al volver con otros turnos marcados, los días se cuentan otra vez.
         return { actualizar: porDias, campo: campo };
     }
-    // ---- Publicar un turno a mano
+    // ---- Crear un turno a mano
     (function () {
         var campo = document.getElementById('te-limite'), bloque = campo && campo.form.querySelector('[data-te-otros-plazos]'), fecha = document.getElementById('te-fecha');
         if (!bloque) { return; }

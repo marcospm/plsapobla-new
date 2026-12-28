@@ -16,7 +16,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Turnos extra de Sa Pobla publicados con antelación (por ejemplo, todo febrero a mediados de enero).
+ * Turnos extra publicados con antelación (por ejemplo, todo febrero a mediados de enero), de Sa Pobla y de otros municipios:
+ * se ordenan y se reparten todos juntos y con las mismas reglas. Los de otro municipio solo se distinguen por su nombre.
  *
  * El agente se apunta a los que quiere y los ordena por preferencia en una sola lista. Cuando termina el plazo,
  * se reparten todos juntos, sean del mes que sean, de uno en uno (solo se separan por años, porque las horas se cuentan por
@@ -34,7 +35,7 @@ class RepartoExtraService
     /** Una fila por agente que ha contestado con cuántos se conforma; «maximo» 0 = todos los que le toquen. */
     public const MAXIMOS = 'app_turnos_extra_maximos';
 
-    public function __construct(private TurnoExtraService $te) {}
+    public function __construct(private TurnoExtraService $te, private TurnoMunicipalService $mun) {}
 
     private static function ahora(): DateTimeImmutable
     {
@@ -44,6 +45,76 @@ class RepartoExtraService
     public static function clave(string $fecha, string $turno): string
     {
         return $fecha.'|'.$turno;
+    }
+
+    // ---------------------------------------------------------------- lo que cambia según el municipio
+
+    /** La convocatoria de su «rep»: el de una plaza de Sa Pobla o, en negativo, el de un turno de otro municipio. */
+    public function grupo(int $rep): ?array
+    {
+        return $rep < 0 ? $this->mun->grupo(-$rep) : $this->te->grupo($rep);
+    }
+
+    /** ¿Puede el agente hacer ese turno? Ver TurnoExtraService::validar(). */
+    public function validar(array $g, ?Policia $p, ?AgendaAgentes $datos = null): array
+    {
+        return $g['municipal'] ? $this->mun->validar($g['municipal'], $p, $datos) : $this->te->validar($g['fecha'], $g['turno'], $p, $datos);
+    }
+
+    /** La agenda como si el agente ya tuviera ese turno (no se guarda nada). */
+    public static function conTurno(AgendaAgentes $datos, int $pid, array $g): AgendaAgentes
+    {
+        return $g['municipal'] ? $datos->conMunicipal($pid, $g['municipal']) : $datos->conTurno($pid, $g['fecha'], $g['turno']);
+    }
+
+    /** Horas que suma ese turno. */
+    public static function horas(array $g): float
+    {
+        return $g['municipal'] ? Prioridad::horasMunicipal($g['municipal']) : Prioridad::horasExtraLocal($g['turno']);
+    }
+
+    /** «Tarde (18:00–06:00)» o, si no es de Sa Pobla, «Extra 10:00–14:00 en Muro». */
+    public static function nombreTurno(array $g): string
+    {
+        return CuadranteMensual::labelTurno($g['turno']).(($g['municipio'] ?? null) ? " en {$g['municipio']}" : '');
+    }
+
+    /** «sábado 06/02/2027» o, si dura varios días, «06/02/2027 – 07/02/2027». */
+    public static function cuando(array $g): string
+    {
+        $fin = $g['fechaFin'] ?? $g['fecha'];
+
+        return $fin === $g['fecha'] ? Fechas::conDia($g['fecha']) : Fechas::corta($g['fecha']).' – '.Fechas::corta($fin);
+    }
+
+    /**
+     * Asigna una plaza al agente en el orden del reparto (o fuera de él, con su motivo).
+     *
+     * @param  array<string, int>  $enBlanco  como en estado()
+     */
+    public function asignar(Policia $u, int $rep, int $pid, ?string $motivoFueraDeOrden = null, array $enBlanco = []): void
+    {
+        if ($rep > 0) {
+            $this->te->asignar($u, $rep, $pid, motivoFueraDeOrden: $motivoFueraDeOrden, enBlanco: $enBlanco);
+
+            return;
+        }
+        $this->mun->asignar($u, $this->mun->inscripcionDe(-$rep, $pid), $motivoFueraDeOrden, $enBlanco);
+    }
+
+    /**
+     * @param  Collection<int, array<string, mixed>>  $grupos
+     * @return list<string> todos los días de esos turnos
+     */
+    private static function fechasDe(Collection $grupos): array
+    {
+        return $grupos->pluck('fecha')->concat($grupos->pluck('fechaFin'))->unique()->values()->all();
+    }
+
+    /** ¿Están tan cerca que uno puede no dejar hacer el otro? La jornada solo mira los días de alrededor. */
+    private static function cerca(array $uno, array $otro): bool
+    {
+        return max(strtotime($uno['fecha']) - strtotime($otro['fechaFin']), strtotime($otro['fecha']) - strtotime($uno['fechaFin'])) <= 3 * 86400;
     }
 
     /** Nombre del mes «febrero 2027» a partir de «2027-02». */
@@ -65,17 +136,18 @@ class RepartoExtraService
     }
 
     /**
-     * Convocatorias de Sa Pobla que aún no han empezado y tienen plazas libres, ordenadas por fecha y hora.
+     * Convocatorias que aún no han empezado y tienen plazas libres, ordenadas por fecha y hora.
      *
      * @return Collection<int, array>
      */
     public function abiertas(): Collection
     {
         $ahora = self::ahora();
+        $desde = $ahora->modify('-1 day')->format('Y-m-d');
 
-        return DB::table(TurnoExtraService::TABLA)->where('fecha', '>=', $ahora->modify('-1 day')->format('Y-m-d'))->orderBy('fecha')->orderBy('id')->get()
+        return DB::table(TurnoExtraService::TABLA)->where('fecha', '>=', $desde)->orderBy('fecha')->orderBy('id')->get()
             ->groupBy(fn ($v) => self::clave(substr($v->fecha, 0, 10), (string) $v->turno))
-            ->map(fn ($filas) => $this->te->armar($filas->values()))
+            ->map(fn ($filas) => $this->te->armar($filas->values()))->values()->concat($this->mun->convocados($desde))
             ->filter(function ($g) use ($ahora) {
                 if ($g['estado'] !== 'abierto') {
                     return false;
@@ -83,7 +155,7 @@ class RepartoExtraService
                 // Un turno mal guardado (extra sin horario) no se ofrece, pero no rompe la lista del agente.
                 $inicio = Fechas::inicioTurnoONull($g['fecha'], $g['turno']);
                 if ($inicio === null) {
-                    Log::warning('Turno extra sin horario: no se ofrece', ['fecha' => $g['fecha'], 'turno' => $g['turno']]);
+                    Log::warning('Turno extra sin horario: no se ofrece', ['fecha' => $g['fecha'], 'turno' => $g['claveTurno']]);
 
                     return false;
                 }
@@ -118,7 +190,7 @@ class RepartoExtraService
                     default => "En {$dias} días",
                 };
                 $n = $delDia->count();
-                $labels = $delDia->map(fn ($t) => CuadranteMensual::labelTurno($t['turno']))->implode(' y ');
+                $labels = $delDia->map(fn ($t) => self::nombreTurno($t))->implode(' y ');
 
                 return ['dias' => $dias, 'turnos' => $n, 'texto' => "{$cuando} (".Fechas::conDia($fecha).') tienes '.($n === 1 ? '1 turno' : "{$n} turnos")." sin asignar: {$labels}"];
             })
@@ -144,7 +216,7 @@ class RepartoExtraService
             return [];
         }
 
-        $pendientes = $abiertas->mapWithKeys(fn ($g) => [self::clave($g['fecha'], $g['turno']) => TurnoExtraService::apuntados($g)])->all();
+        $pendientes = $abiertas->mapWithKeys(fn ($g) => [$g['clave'] => TurnoExtraService::apuntados($g)])->all();
         $ordenes = [];
         $van = [];
         foreach (DB::table(self::PREFERENCIAS)->whereIn('policia_id', $pids)->whereNotNull('orden')->orderBy('orden')->orderBy('fecha')->orderBy('turno')->get() as $r) {
@@ -166,7 +238,7 @@ class RepartoExtraService
      */
     private function enSuOrden(int $pid, Collection $grupos, array $ordenes): Collection
     {
-        return $grupos->map(fn ($g) => ['g' => $g, 'orden' => $ordenes[$pid.'|'.self::clave($g['fecha'], $g['turno'])] ?? null])
+        return $grupos->map(fn ($g) => ['g' => $g, 'orden' => $ordenes[$pid.'|'.$g['clave']] ?? null])
             ->sortBy(fn ($x) => [$x['orden'] === null ? 1 : 0, $x['orden'] ?? 0, Fechas::inicioTurno($x['g']['fecha'], $x['g']['turno'])->format('Y-m-d H:i')])
             ->values();
     }
@@ -221,7 +293,8 @@ class RepartoExtraService
 
         return $pids ? DB::table(TurnoExtraService::TABLA)->whereIn('policia_asignado_id', $pids)
             ->where(fn ($q) => $q->where('fecha', '>=', $hoy)->when($desde, fn ($w) => $w->orWhere('asignado_en', '>=', $desde)))
-            ->orderBy('fecha')->get(['policia_asignado_id', 'fecha', 'turno', 'asignado_en'])
+            ->get(['policia_asignado_id', 'fecha', 'turno', 'asignado_en'])
+            ->concat($this->mun->asignadosA($pids, $hoy, $desde))->sortBy('fecha')->values()
             ->filter(fn ($v) => substr((string) $v->fecha, 0, 10) >= $hoy || (isset($maximos[(int) $v->policia_asignado_id]) && self::cuentan([$v], $maximos[(int) $v->policia_asignado_id])))
             ->groupBy('policia_asignado_id') : collect();
     }
@@ -325,7 +398,7 @@ class RepartoExtraService
     {
         $pid = (int) $u->id;
         $abiertas = $this->abiertas();
-        $datos = $abiertas->isEmpty() ? null : new AgendaAgentes([$pid], $abiertas->pluck('fecha')->all());
+        $datos = $abiertas->isEmpty() ? null : new AgendaAgentes([$pid], self::fechasDe($abiertas));
         $agentes = $this->te->agentesApuntados($abiertas);
         $abiertos = [];
         $mios = collect();
@@ -341,7 +414,11 @@ class RepartoExtraService
             if (! TurnoExtraService::plazoAbierto($g['limite'])) {
                 continue;
             }
-            $val = $apuntado ? ['ok' => true] : $this->te->validar($g['fecha'], $g['turno'], $u, $datos);
+            $val = match (true) {
+                $apuntado => ['ok' => true],
+                in_array($pid, $g['rechazados'] ?? [], true) => ['ok' => false, 'motivo' => 'Tu inscripción a este turno fue rechazada'],
+                default => $this->validar($g, $u, $datos),
+            };
             $abiertos[] = ['g' => $g, 'apuntado' => $apuntado, 'puede' => $val['ok'], 'motivo' => $val['ok'] ? null : $val['motivo'], 'mes' => substr($g['fecha'], 0, 7), 'inscritos' => $inscritos];
         }
         $lista = $this->enSuOrden($pid, $mios, $this->ordenes([$pid], $abiertas))
@@ -373,7 +450,7 @@ class RepartoExtraService
     /**
      * Se apunta a varios turnos de una vez. Los nuevos van al final de su lista, sin ordenar.
      *
-     * @param  list<int>  $ids  plaza representativa de cada turno
+     * @param  list<int>  $ids  «rep» de cada turno
      * @return array{apuntados: int, ids: list<int>, errores: list<string>, ronda: bool}
      */
     public function apuntarseVarios(Policia $u, array $ids): array
@@ -387,11 +464,11 @@ class RepartoExtraService
         $ronda = false;
         foreach ($ids as $id) {
             try {
-                $ronda = $this->te->inscribirse($u, $id) || $ronda;
+                $ronda = ($id < 0 ? $this->mun->inscribirse($u, -$id) : $this->te->inscribirse($u, $id)) || $ronda;
                 $ok[] = $id;
             } catch (ErrorNegocio $e) {
-                $g = $this->te->grupo($id);
-                $errores[] = ($g ? Fechas::corta($g['fecha']).' '.CuadranteMensual::labelTurno($g['turno']).': ' : '').$e->getMessage();
+                $g = $this->grupo($id);
+                $errores[] = ($g ? Fechas::corta($g['fecha']).' '.self::nombreTurno($g).': ' : '').$e->getMessage();
             }
         }
 
@@ -403,7 +480,7 @@ class RepartoExtraService
      * se guarda como 1, 2, 3… en ese orden. Los turnos ya asignados o cubiertos no se tocan.
      * Con más de un turno, antes tiene que haber dicho con cuántos se conforma.
      *
-     * @param  array<int|string, mixed>  $numeros  plaza representativa => número
+     * @param  array<int|string, mixed>  $numeros  «rep» del turno => número
      * @param  bool  $talCual  «Sí, guardar este orden»: vale el orden en que llegan, de arriba abajo
      */
     public function guardarOrden(Policia $u, array $numeros, bool $talCual = false): int
@@ -432,7 +509,7 @@ class RepartoExtraService
             $orden = 0;
             foreach ($filas as $f) {
                 DB::table(self::PREFERENCIAS)->updateOrInsert(
-                    ['policia_id' => $pid, 'fecha' => $f['g']['fecha'], 'turno' => $f['g']['turno']],
+                    ['policia_id' => $pid, 'fecha' => $f['g']['fecha'], 'turno' => $f['g']['claveTurno']],
                     ['orden' => $f['n'] === null ? null : ++$orden, 'actualizado_en' => now()],
                 );
             }
@@ -475,7 +552,7 @@ class RepartoExtraService
         }
         $agentes = $this->te->agentesApuntados($grupos)->reject(fn ($p) => $p->esCuentaAdmin());
         $pids = $agentes->keys()->map(fn ($i) => (int) $i)->all();
-        $datos = $pids ? new AgendaAgentes($pids, $grupos->pluck('fecha')->all()) : null;
+        $datos = $pids ? new AgendaAgentes($pids, self::fechasDe($grupos)) : null;
 
         // Cuántos turnos más quiere cada uno (quien no lo ha dicho no sale: todos).
         $hueco = [];
@@ -491,7 +568,7 @@ class RepartoExtraService
         foreach ($grupos as $k => $g) {
             $apuntados = $this->te->inscritos($g, $agentes)->map(fn ($i) => (int) $i->policia->id);
             $pueden[$k] = $apuntados->filter(fn ($pid) => ($hueco[$pid] ?? 1) > 0
-                && $this->te->validar($g['fecha'], $g['turno'], $agentes[$pid], $datos)['ok'])->values()->all();
+                && $this->validar($g, $agentes[$pid], $datos)['ok'])->values()->all();
             // Sin límite de plazas: basta con que vaya alguien.
             $necesita[$k] = $g['sinLimite'] ? ($g['asignadas']->isEmpty() ? 1 : 0) : $g['pendientes']->count();
             $faltan = max(0, $necesita[$k] - count($pueden[$k]));
@@ -506,7 +583,6 @@ class RepartoExtraService
         $sinCubrir = [];
         $sinRepartir = $datos;
         foreach ($claves as $k) {
-            ['fecha' => $fecha, 'turno' => $turno] = $grupos[$k];
             $van[$k] = [];
             $orden = $pueden[$k];
             usort($orden, fn ($a, $b) => [$en[$a], $a] <=> [$en[$b], $b]);
@@ -514,11 +590,11 @@ class RepartoExtraService
                 if (count($van[$k]) >= $necesita[$k]) {
                     break;
                 }
-                if (($hueco[$pid] ?? 1) < 1 || ! $this->te->validar($fecha, $turno, $agentes[$pid], $datos)['ok']) {
+                if (($hueco[$pid] ?? 1) < 1 || ! $this->validar($grupos[$k], $agentes[$pid], $datos)['ok']) {
                     continue;
                 }
                 $van[$k][] = $pid;
-                $datos = $datos->conTurno($pid, $fecha, $turno);
+                $datos = self::conTurno($datos, $pid, $grupos[$k]);
                 if (isset($hueco[$pid])) {
                     $hueco[$pid]--;
                 }
@@ -531,7 +607,7 @@ class RepartoExtraService
         // más): cualquiera de ellos puede ser el que falle.
         $compiten = function (int $pid, array $uno, array $otro) use ($hueco, $agentes, $sinRepartir): bool {
             return ($hueco[$pid] ?? 1) < 1
-                || ! $this->te->validar($uno['fecha'], $uno['turno'], $agentes[$pid], $sinRepartir->conTurno($pid, $otro['fecha'], $otro['turno']))['ok'];
+                || ! $this->validar($uno, $agentes[$pid], self::conTurno($sinRepartir, $pid, $otro))['ok'];
         };
         foreach ($sinCubrir as $k) {
             $out[$k]['nivel'] = 'justo';
@@ -547,7 +623,7 @@ class RepartoExtraService
 
     // ---------------------------------------------------------------- el reparto
     /**
-     * Años con turnos extra de Sa Pobla por repartir o con el plazo aún abierto: cada uno se reparte con las horas de su año.
+     * Años con turnos extra por repartir o con el plazo aún abierto: cada uno se reparte con las horas de su año.
      *
      * @return array<int, array{turnos: int, repartibles: int, enPlazo: int}>
      */
@@ -571,7 +647,7 @@ class RepartoExtraService
      * En qué puesto va el agente, por horas y antigüedad, entre los apuntados a cada turno abierto (o iría, si se apunta).
      *
      * @param  list<array{g: array, apuntado: bool, puede: bool, mes: string, inscritos: list<int>}>  $abiertos  misTurnos()['abiertos']
-     * @return array<int, array{puesto: int, de: int}> por plaza representativa
+     * @return array<int, array{puesto: int, de: int}> por «rep» del turno
      */
     public function puestos(Policia $u, array $abiertos): array
     {
@@ -605,7 +681,7 @@ class RepartoExtraService
     {
         $grupos = $this->abiertas();
         $repartibles = $grupos->filter(fn ($g) => (int) substr($g['fecha'], 0, 4) === $anio && self::plazoTerminado($g))
-            ->reject(fn ($g) => ($n = $enBlanco[self::clave($g['fecha'], $g['turno'])] ?? 0) && $this->plazasPorRepartir($g) <= $n)->values();
+            ->reject(fn ($g) => ($n = $enBlanco[$g['clave']] ?? 0) && $this->plazasPorRepartir($g) <= $n)->values();
         $enPlazo = $grupos->reject(fn ($g) => self::plazoTerminado($g))->values();
         $stats ??= Prioridad::stats($anio);
 
@@ -631,7 +707,7 @@ class RepartoExtraService
         $contestado = DB::table(self::MAXIMOS)->whereIn('policia_id', array_keys($porAgente))->pluck('policia_id')->flip();
 
         // Cuadrantes y ausencias de todos los apuntados, leídos de una vez.
-        $datos = $porAgente ? new AgendaAgentes(array_keys($porAgente), $grupos->pluck('fecha')->all()) : null;
+        $datos = $porAgente ? new AgendaAgentes(array_keys($porAgente), self::fechasDe($grupos)) : null;
 
         $agentes = [];
         foreach ($porAgente as $pid => $gs) {
@@ -647,7 +723,7 @@ class RepartoExtraService
 
                     continue;
                 }
-                $val = $this->te->validar($x['g']['fecha'], $x['g']['turno'], $p, $datos);
+                $val = $this->validar($x['g'], $p, $datos);
                 if ($val['ok'] && $completo) {
                     $opciones[] = $x + ['estado' => 'posible', 'motivo' => null];
                 } elseif ($val['ok']) {
@@ -660,7 +736,7 @@ class RepartoExtraService
             $agentes[] = ['policia' => $p, 'stats' => $stats[$pid] ?? Prioridad::vacio(), 'opciones' => $opciones, 'primera' => $primera,
                 'quiere' => $quiere, 'tiene' => $tiene, 'completo' => $completo, 'sinContestar' => count($gs) > 1 && ! $contestado->has($pid),
                 // Solo los de este reparto: los que cuentan para su número o, si no lo ha dicho, los asignados después de apuntarse.
-                'asignados' => collect($asignados[$pid] ?? [])->filter(fn ($v) => $quiere !== null ? self::cuentan([$v], $maximos[$pid]) > 0 : $v->asignado_en !== null && strtotime($v->asignado_en) >= $apuntadoEn[$pid])->map(fn ($v) => ['fecha' => substr($v->fecha, 0, 10), 'turno' => (string) $v->turno])->values()->all()];
+                'asignados' => collect($asignados[$pid] ?? [])->filter(fn ($v) => $quiere !== null ? self::cuentan([$v], $maximos[$pid]) > 0 : $v->asignado_en !== null && strtotime($v->asignado_en) >= $apuntadoEn[$pid])->map(fn ($v) => ['fecha' => substr($v->fecha, 0, 10), 'turno' => (string) $v->turno, 'municipio' => $v->municipio ?? null])->values()->all()];
         }
         // Primero quienes pueden recibir un turno, en orden de prioridad.
         [$reciben, $resto] = collect($agentes)->partition(fn ($a) => $a['primera'] !== null);
@@ -672,7 +748,7 @@ class RepartoExtraService
             $turnos = [];
             foreach ($primero['opciones'] as &$o) {
                 if ($o['estado'] === 'espera') {
-                    $val = $this->te->validar($o['g']['fecha'], $o['g']['turno'], $primero['policia'], $datos);
+                    $val = $this->validar($o['g'], $primero['policia'], $datos);
                     $o = $val['ok'] ? ['estado' => 'posible'] + $o : ['estado' => 'salta', 'motivo' => $val['motivo']] + $o;
                 }
                 if (in_array($o['estado'], ['siguiente', 'posible'], true)) {
@@ -685,7 +761,7 @@ class RepartoExtraService
         }
 
         return ['nombre' => self::nombreMeses($repartibles) ?: (string) $anio, 'anio' => $anio, 'repartibles' => $repartibles, 'enPlazo' => $enPlazo,
-            'agentes' => $agentes, 'siguiente' => $siguiente, 'stats' => $stats, 'datos' => $datos, 'ordenes' => $ordenes];
+            'agentes' => $agentes, 'siguiente' => $siguiente, 'stats' => $stats, 'datos' => $datos, 'ordenes' => $ordenes, 'abiertas' => $grupos];
     }
 
     /**
@@ -693,26 +769,27 @@ class RepartoExtraService
      * pendientes. Con uno solo es su primero; sin ordenar, «puesto» es null. Solo informa: no cambia a quién le toca.
      *
      * @param  array<string, mixed>  $g  turno abierto
+     * @param  Collection<int, array<string, mixed>>|null  $abiertas  abiertas(), si ya se han leído
      * @return array<int, array{puesto: ?int, de: int, antes: list<string>, completo: bool}> por agente
      */
-    public function preferenciasEn(array $g): array
+    public function preferenciasEn(array $g, ?Collection $abiertas = null): array
     {
-        $clave = self::clave($g['fecha'], $g['turno']);
+        $clave = $g['clave'];
         $pids = $this->te->inscritos($g)->map(fn ($i) => (int) $i->policia->id)->all();
         if (! $pids) {
             return [];
         }
-        $abiertas = $this->abiertas();
+        $abiertas ??= $this->abiertas();
         $agentes = $this->te->agentesApuntados($abiertas);
         $deCada = $abiertas->map(fn ($x) => ['g' => $x, 'pids' => $this->te->inscritos($x, $agentes)->map(fn ($i) => (int) $i->policia->id)->all()]);
         $ordenes = $this->ordenes($pids, $abiertas);
         $maximos = $this->maximos($pids);
         $asignados = $this->asignadosDe(array_keys($maximos), $maximos);
-        $corto = fn (array $x) => substr(Fechas::corta($x['fecha']), 0, 5).' '.(['dia' => 'Día', 'noche' => 'Tarde'][$x['turno']] ?? CuadranteMensual::labelTurno($x['turno']));
+        $corto = fn (array $x) => substr(Fechas::corta($x['fecha']), 0, 5).' '.(['dia' => 'Día', 'noche' => 'Tarde'][$x['turno']] ?? CuadranteMensual::labelTurno($x['turno'])).($x['municipio'] ? " en {$x['municipio']}" : '');
         $out = [];
         foreach ($pids as $pid) {
             $suyos = $this->enSuOrden($pid, $deCada->filter(fn ($x) => in_array($pid, $x['pids'], true))->pluck('g')->values(), $ordenes);
-            $i = $suyos->search(fn ($x) => self::clave($x['g']['fecha'], $x['g']['turno']) === $clave);
+            $i = $suyos->search(fn ($x) => $x['g']['clave'] === $clave);
             if ($i === false) {
                 continue;
             }
@@ -750,7 +827,7 @@ class RepartoExtraService
      * o porque con ese ya llega a los que quería. Cuentan también los de su lista que siguen en plazo. Solo avisa.
      *
      * @param  array<string, mixed>  $estado  estado()
-     * @param  string|null  $solo  «fecha|turno»: solo si se da ese turno
+     * @param  string|null  $solo  «clave» de un turno: solo si se da ese turno
      * @return array<string, array{texto: string, detalle: string, corto: string}> «agente|fecha|turno» del turno que se daría => aviso («detalle», bajo su propio título)
      */
     public function pierdeSiSeLeDa(array $estado, ?string $solo = null): array
@@ -767,11 +844,11 @@ class RepartoExtraService
             $pid = (int) $p->id;
             $suyos = collect($a['opciones'])->where('estado', '!=', 'salta')->map(fn ($o) => ['g' => $o['g'], 'orden' => $o['orden'], 'enPlazo' => false])
                 ->concat($enPlazo->filter(fn ($x) => in_array($pid, $x['pids'], true))
-                    ->map(fn ($x) => ['g' => $x['g'], 'orden' => $ordenes[$pid.'|'.self::clave($x['g']['fecha'], $x['g']['turno'])] ?? null, 'enPlazo' => true]))
+                    ->map(fn ($x) => ['g' => $x['g'], 'orden' => $ordenes[$pid.'|'.$x['g']['clave']] ?? null, 'enPlazo' => true]))
                 ->sortBy(fn ($x) => $x['orden'] ?? PHP_INT_MAX)->values();
             $llega = ! $a['completo'] && $a['quiere'] !== null && $a['quiere'] <= $a['tiene'] + 1;
             foreach ($suyos->where('enPlazo', false) as $este) {
-                $clave = self::clave($este['g']['fecha'], $este['g']['turno']);
+                $clave = $este['g']['clave'];
                 if ($solo !== null && $clave !== $solo) {
                     continue;
                 }
@@ -779,18 +856,16 @@ class RepartoExtraService
                     if ($otro['orden'] === null || ($este['orden'] !== null && $otro['orden'] >= $este['orden'])) {
                         return false; // no ha dicho que lo prefiera
                     }
-                    // La jornada solo mira los días de alrededor: los demás no se estorban.
-                    $cerca = abs((new DateTimeImmutable($otro['g']['fecha']))->diff(new DateTimeImmutable($este['g']['fecha']))->days) <= 3;
-                    if ((! $llega && ! $cerca) || ! $this->te->validar($otro['g']['fecha'], $otro['g']['turno'], $p, $datos)['ok']) {
+                    if ((! $llega && ! self::cerca($otro['g'], $este['g'])) || ! $this->validar($otro['g'], $p, $datos)['ok']) {
                         return false; // no se estorban, o ya no lo podía hacer
                     }
 
-                    return $llega || ! $this->te->validar($otro['g']['fecha'], $otro['g']['turno'], $p, $datos->conTurno($pid, $este['g']['fecha'], $este['g']['turno']))['ok'];
+                    return $llega || ! $this->validar($otro['g'], $p, self::conTurno($datos, $pid, $este['g']))['ok'];
                 })->values();
                 if ($pierde->isEmpty()) {
                     continue;
                 }
-                $nombres = $pierde->take(2)->map(fn ($x) => 'el '.Fechas::conDia($x['g']['fecha']).' · '.CuadranteMensual::labelTurno($x['g']['turno'])
+                $nombres = $pierde->take(2)->map(fn ($x) => 'el '.Fechas::conDia($x['g']['fecha']).' · '.self::nombreTurno($x['g'])
                     ." (su {$x['orden']}.ª opción".($x['enPlazo'] ? ', todavía en plazo)' : ')'));
                 $resto = $pierde->count() - $nombres->count();
                 $cortos = $pierde->take(2)->map(fn ($x) => self::turnoCorto($x['g'])." (su {$x['orden']}.ª opción".($x['enPlazo'] ? ', todavía en plazo)' : ')'));
@@ -828,7 +903,7 @@ class RepartoExtraService
 
         $dejan = [];
         foreach ($sig['turnos'] as $g) {
-            $clave = self::clave($g['fecha'], $g['turno']);
+            $clave = $g['clave'];
             $quedan = $g['sinLimite'] ? $plazas : [$clave => $plazas[$clave] - 1] + $plazas;
             $con = self::cuantosConTurno($otros, $quedan);
             $pierden = $mejor - $con - (isset($conTurno[$sigPid]) ? 0 : 1);
@@ -840,7 +915,7 @@ class RepartoExtraService
         }
 
         // Los que se le pueden dar sin dejar a nadie sin turno.
-        $libres = collect($sig['turnos'])->reject(fn ($g) => isset($dejan[self::clave($g['fecha'], $g['turno'])]))
+        $libres = collect($sig['turnos'])->reject(fn ($g) => isset($dejan[$g['clave']]))
             ->map(fn ($g) => self::turnoCorto($g))->values();
 
         return array_map(function (array $d) use ($num, $sigPid, $conTurno, $libres): string {
@@ -869,10 +944,10 @@ class RepartoExtraService
         $plazas = [];
         $puede = $agentes->keys()->reject(fn ($pid) => isset($conTurno[$pid]))->mapWithKeys(fn ($pid) => [$pid => []])->all();
         foreach ([...$estado['repartibles'], ...$estado['enPlazo']] as $g) {
-            $clave = self::clave($g['fecha'], $g['turno']);
+            $clave = $g['clave'];
             $plazas[$clave] = $g['sinLimite'] ? PHP_INT_MAX : $g['pendientes']->count();
             foreach (array_keys(TurnoExtraService::apuntados($g)) as $pid) {
-                if (isset($puede[$pid]) && $this->te->validar($g['fecha'], $g['turno'], $agentes[$pid]['policia'], $estado['datos'])['ok']) {
+                if (isset($puede[$pid]) && $this->validar($g, $agentes[$pid]['policia'], $estado['datos'])['ok']) {
                     $puede[$pid][] = $clave;
                 }
             }
@@ -881,11 +956,11 @@ class RepartoExtraService
         return ['puede' => array_filter($puede), 'plazas' => $plazas, 'conTurno' => $conTurno];
     }
 
-    /** «viernes 23/04 · Tarde», para los avisos del reparto. */
+    /** «viernes 23/04 · Tarde» (y « en Muro» si no es de Sa Pobla), para los avisos del reparto. */
     public static function turnoCorto(array $g): string
     {
         return explode(' ', Fechas::conDia($g['fecha']))[0].' '.substr(Fechas::corta($g['fecha']), 0, 5).' · '
-            .(['dia' => 'Día', 'noche' => 'Tarde'][$g['turno']] ?? CuadranteMensual::labelTurno($g['turno']));
+            .(['dia' => 'Día', 'noche' => 'Tarde'][$g['turno']] ?? CuadranteMensual::labelTurno($g['turno'])).($g['municipio'] ? " en {$g['municipio']}" : '');
     }
 
     /**
@@ -906,6 +981,7 @@ class RepartoExtraService
 
         return DB::table(TurnoExtraService::TABLA)->whereIn('policia_asignado_id', $pids)->whereNotNull('asignado_en')
             ->where('asignado_en', '>=', now()->subYear())->get(['policia_asignado_id', 'asignado_en'])
+            ->concat($this->mun->asignadosA($pids, null, now()->subYear()->format('Y-m-d H:i:s')))
             ->filter(fn ($v) => strtotime($v->asignado_en) >= ($desde[(int) $v->policia_asignado_id] ?? PHP_INT_MAX))
             ->mapWithKeys(fn ($v) => [(int) $v->policia_asignado_id => true])->all();
     }
@@ -951,12 +1027,36 @@ class RepartoExtraService
     }
 
     /**
+     * Comprueba, al asignar, que le toca a ese agente. Saltarse el orden exige un motivo, que queda registrado.
+     *
+     * @param  array<string, int>  $enBlanco  como en estado()
+     * @return array{motivo: string, tocaba: ?Policia}|null null si le toca a él
+     */
+    public function comprobarOrden(array $g, Policia $p, string $motivoFueraDeOrden, array $enBlanco = []): ?array
+    {
+        try {
+            $this->assertEsElSiguiente($g, $p, $enBlanco);
+        } catch (ErrorNegocio $e) {
+            if ($motivoFueraDeOrden === '') {
+                throw new ErrorNegocio($e->getMessage().' Para asignárselo igualmente, usa «Asignar fuera de orden» e indica el motivo.');
+            }
+            if (mb_strlen($motivoFueraDeOrden) < 10) {
+                throw new ErrorNegocio('Explica el motivo de asignarlo fuera de orden (al menos 10 caracteres).');
+            }
+
+            return ['motivo' => $motivoFueraDeOrden, 'tocaba' => $this->estado((int) substr($g['fecha'], 0, 4), null, $enBlanco)['siguiente']['policia'] ?? null];
+        }
+
+        return null;
+    }
+
+    /**
      * Al asignar un turno con el plazo terminado: tiene que ser para el agente al que le toca en el reparto,
      * y uno de los suyos que pueda hacer (el preferido u otro).
      *
      * @param  array<string, int>  $enBlanco  como en estado()
      */
-    public function assertEsElSiguiente(array $g, Policia $p, array $enBlanco = []): void
+    private function assertEsElSiguiente(array $g, Policia $p, array $enBlanco = []): void
     {
         $estado = $this->estado((int) substr($g['fecha'], 0, 4), null, $enBlanco);
         $suyo = collect($estado['agentes'])->first(fn ($a) => (int) $a['policia']->id === (int) $p->id);
@@ -971,7 +1071,7 @@ class RepartoExtraService
         if ((int) $sig['policia']->id !== (int) $p->id) {
             throw new ErrorNegocio("Por el orden del reparto ahora toca asignar un turno a Nº {$num}. Va primero quien tiene menos horas y, si empatan, más antigüedad.");
         }
-        if (! collect($sig['turnos'])->contains(fn ($t) => $t['fecha'] === $g['fecha'] && $t['turno'] === $g['turno'])) {
+        if (! collect($sig['turnos'])->contains(fn ($t) => $t['clave'] === $g['clave'])) {
             throw new ErrorNegocio("Este turno no es uno de los que Nº {$num} puede recibir ahora en el reparto.");
         }
     }

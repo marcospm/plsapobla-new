@@ -7,13 +7,13 @@
     $sinPublicar = $cubrir->where('pendientes', '>', 0);
     $nPorPublicar = $sinPublicar->count();
     $nPolicias = (int) $sinPublicar->sum('pendientes');
-    $nAbiertos = count($gestionAbiertos['enPlazo']) + count($gestionAbiertos['municipios']);
-    $nPorRepartir = $porRepartir + count($municipiosPorRepartir);
+    $nAbiertos = count($gestionAbiertos['enPlazo']);
+    $nPorRepartir = $porRepartir;
     // Para cuadrar: policías que faltan en los turnos bajo mínimo (= plazas por publicar + ya convocadas sin asignar), y por qué.
     $cuadre = \App\Services\TurnoExtraService::cuadre($porCubrir);
     $desglose = \App\Services\TurnoExtraService::desglose($porCubrir);
     $nombreMes = fn (string $ym) => \App\Services\RepartoExtraService::nombreMes($ym);
-    $primerCierre = collect($gestionAbiertos['enPlazo'])->merge($gestionAbiertos['municipios'])->pluck('limite')->filter()->min();
+    $primerCierre = collect($gestionAbiertos['enPlazo'])->pluck('limite')->filter()->min();
     $turnos = fn (int $n) => $n === 1 ? '1 turno' : "{$n} turnos";
     $policias = fn (int $n) => $n === 1 ? '1 policía' : "{$n} policías";
 
@@ -74,10 +74,21 @@
         </ol>
     @endif
 
+    @if ($puedeCrear)
+        <div class="tg-paso tg-paso-mano" id="te-crear-mano">
+            <span class="tg-paso-num" aria-hidden="true">+</span>
+            <div>
+                <div class="tg-paso-nombre">Cuando lo necesites</div>
+                <div class="tg-paso-frase">Crear un turno a mano</div>
+                <div class="tg-paso-pie">Un refuerzo, un evento o un día suelto, de Sa Pobla o de otro municipio.</div>
+            </div>
+            <div class="tg-paso-botones"><a href="#card-publicar-extra" class="btn btn-volver">Crear turno</a></div>
+        </div>
+    @endif
+
     <div class="tg-botones mb-4">
         <a href="#te-consultar" class="btn btn-volver">Consultar turnos</a>
         @if ($puedeCrear)
-            <a href="#card-publicar-extra" class="btn btn-volver">Publicar un turno a mano</a>
             @if (\App\Services\HojaHorasExtraService::activa())<a href="{{ route('hojas.pendientes') }}" class="btn btn-volver">Hojas de horas por revisar{{ $hojasPendientes ? " ({$hojasPendientes})" : '' }}</a>@endif
         @endif
         @if ($verComputo)<a href="{{ route('prioridad.index') }}" class="btn btn-volver">Cómputo actual horas extra</a>@endif
@@ -101,7 +112,7 @@
 
 @if ($puedeCrear)
     <section data-te-vista="mano" id="card-publicar-extra" @if ($vista !== 'mano') hidden @endif>
-        @include('turnos-extra._vista-cabecera', ['titulo' => 'Publicar un turno extra a mano', 'texto' => 'Un día suelto, de Sa Pobla o de otro municipio, con su plazo.'])
+        @include('turnos-extra._vista-cabecera', ['titulo' => 'Crear un turno extra a mano', 'texto' => 'Un día suelto, de Sa Pobla o de otro municipio, con su plazo.'])
         <div class="card card-gestion mb-4"><div class="card-body">
             @if ($crearFecha)<p class="aviso-dotacion-nota">La fecha y el motivo ya están puestos: revisa día o tarde y el motivo, y publica el turno extra.</p>@endif
             <form method="POST" action="{{ route('turnos-extra.store') }}" id="te-form" autocomplete="off" @if (! $crearFecha) data-vaciar="1" @endif>

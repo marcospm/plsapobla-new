@@ -632,7 +632,7 @@ class DiaADiaTest extends E2ETestCase
         $this->ok(self::ADMIN, "/turnos-extra/{$ref}/eliminar");
 
         // También en un turno de otro municipio.
-        $this->ok(self::ADMIN, '/turnos-extra', ['municipio' => 'Muro', 'modalidad' => 'rango', 'fecha' => $f, 'fecha_fin' => $f, 'hora_inicio' => '10:00', 'hora_fin' => '14:00', 'plazas' => 1, 'motivo' => 'Fira']);
+        $this->ok(self::ADMIN, '/turnos-extra', ['municipio' => 'Muro', 'modalidad' => 'rango', 'fecha' => $f, 'fecha_fin' => $f, 'hora_inicio' => '10:00', 'hora_fin' => '14:00', 'plazas' => 1, 'motivo' => 'Fira', 'inscripcion_hasta' => $this->plazo()]);
         $m = $this->ultimo('turnos_municipales');
         $this->puedeVer(self::ADMIN, "/turnos-extra/mun-{$m->id}")->assertSee('Apuntar a un agente');
         $this->ok(self::ADMIN, "/turnos-extra/mun-{$m->id}/apuntar", ['policia_id' => self::AGENTE_G2]);
@@ -644,12 +644,15 @@ class DiaADiaTest extends E2ETestCase
     public function test_10_turno_extra_en_otro_municipio_con_su_hoja(): void
     {
         $f = $this->diaLibreHolgado(self::AGENTE_G2, $this->dia(70));
-        $this->ok(self::ADMIN, '/turnos-extra', ['municipio' => 'Muro', 'modalidad' => 'rango', 'fecha' => $f, 'fecha_fin' => $f, 'hora_inicio' => '10:00', 'hora_fin' => '14:00', 'plazas' => 1, 'motivo' => 'Fira']);
+        $this->ok(self::ADMIN, '/turnos-extra', ['municipio' => 'Muro', 'modalidad' => 'rango', 'fecha' => $f, 'fecha_fin' => $f, 'hora_inicio' => '10:00', 'hora_fin' => '14:00', 'plazas' => 1, 'motivo' => 'Fira', 'inscripcion_hasta' => $this->plazo()]);
         $m = $this->ultimo('turnos_municipales');
         $this->ok(self::AGENTE_G2, "/turnos-extra/mun-{$m->id}/apuntarse");
         $insc = DB::table('turnos_municipales_inscripciones')->where('turno_municipal_id', $m->id)->where('policia_id', self::AGENTE_G2)->value('id');
-        $this->rechazado(self::AGENTE_G2, "/turnos-extra/mun-{$m->id}/asignar", ['inscripcion_id' => $insc]);
-        $this->ok(self::ADMIN, "/turnos-extra/mun-{$m->id}/asignar", ['inscripcion_id' => $insc]);
+        $asignar = ["/turnos-extra/mun-{$m->id}/asignar", ['policia_id' => self::AGENTE_G2]];
+        $this->assertStringContainsString('plazo', $this->rechazado(self::ADMIN, ...$asignar), 'Hasta que termina el plazo no se asigna, como en Sa Pobla');
+        $this->terminarPlazo("mun-{$m->id}");
+        $this->rechazado(self::AGENTE_G2, ...$asignar);
+        $this->ok(self::ADMIN, ...$asignar);
         $this->assertSame('asignado', DB::table('turnos_municipales_inscripciones')->where('id', $insc)->value('estado'));
 
         $this->darPorHecho('municipal', $m->id);

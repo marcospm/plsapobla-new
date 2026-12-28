@@ -302,13 +302,13 @@ class FlujosTest extends E2ETestCase
 
         $this->ok(1, "/turnos-extra/{$ref}/desasignar", ['vacante_id' => $v->id]);
 
-        $this->ok(1, '/turnos-extra', ['municipio' => 'Muro', 'modalidad' => 'rango', 'fecha' => $fm = $this->diaLibreHolgado(4, $this->dia(145)), 'fecha_fin' => $fm, 'hora_inicio' => '20:00', 'hora_fin' => '02:00', 'plazas' => 2, 'motivo' => 'Concierto']);
+        $this->ok(1, '/turnos-extra', ['municipio' => 'Muro', 'modalidad' => 'rango', 'fecha' => $fm = $this->diaLibreHolgado(4, $this->dia(145)), 'fecha_fin' => $fm, 'hora_inicio' => '20:00', 'hora_fin' => '02:00', 'plazas' => 2, 'motivo' => 'Concierto', 'inscripcion_hasta' => $this->plazo()]);
         $m = $this->ultimo('turnos_municipales');
         $this->ok(4, "/turnos-extra/mun-{$m->id}/apuntarse");
-        $insc = DB::table('turnos_municipales_inscripciones')->where('turno_municipal_id', $m->id)->where('policia_id', 4)->value('id');
-        $this->ok(1, "/turnos-extra/mun-{$m->id}/asignar", ['inscripcion_id' => $insc]);
+        $this->terminarPlazo("mun-{$m->id}");
+        $this->ok(1, "/turnos-extra/mun-{$m->id}/asignar", ['policia_id' => 4, 'motivo' => 'Conoce el concierto']);
         $this->assertTrue(DB::table('turnos_municipales_inscripciones')->where('turno_municipal_id', $m->id)->where('policia_id', 4)->where('estado', 'asignado')->exists());
-        $this->ok(1, "/turnos-extra/mun-{$m->id}/editar", ['municipio' => 'Muro', 'modalidad' => 'rango', 'fecha' => $fm, 'fecha_fin' => $fm, 'hora_inicio' => '21:00', 'hora_fin' => '02:00', 'plazas' => 2, 'motivo' => 'Concierto (cambio de hora)']);
+        $this->ok(1, "/turnos-extra/mun-{$m->id}/editar", ['municipio' => 'Muro', 'modalidad' => 'rango', 'fecha' => $fm, 'fecha_fin' => $fm, 'hora_inicio' => '21:00', 'hora_fin' => '02:00', 'plazas' => 2, 'motivo' => 'Concierto (cambio de hora)', 'inscripcion_hasta' => $this->plazo()]);
         foreach (['/turnos-extra', '/prioridad', '/hojas-horas-extra', '/hojas-horas-extra/enviadas', '/prioridad/3'] as $url) {
             $this->como(1)->get($url)->assertOk();
         }
@@ -322,7 +322,6 @@ class FlujosTest extends E2ETestCase
         $this->ok(1, "/especialidades/{$e->id}/asignar", ['policia_id' => 3]);
 
         $fecha = $this->diaTrabajo(3, $this->dia(-20))[0];
-        $this->assertStringContainsString('Fuera de plazo', $this->rechazado(3, '/turnos-especificos', ['fecha' => $fecha, 'especialidad_id' => $e->id, ...$this->horasLibres(3, $fecha, 210), 'motivo' => 'Vuelo en la feria']));
         $this->ok(1, '/turnos-especificos/asignar', ['policia_id' => 3, 'fecha' => $fecha, 'especialidad_id' => $e->id, ...$this->horasLibres(3, $fecha, 210), 'motivo' => 'Vuelo en la feria', 'cuenta_para_prioridad' => 1]);
         $s = $this->ultimo('app_solicitudes_turno_especifico');
         if ($s->estado !== 'aprobada') {

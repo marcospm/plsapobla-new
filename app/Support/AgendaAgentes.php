@@ -76,6 +76,21 @@ class AgendaAgentes
         return $copia;
     }
 
+    /**
+     * La misma agenda como si el agente ya tuviera asignado ese turno de otro municipio (no se guarda nada).
+     *
+     * @param  object  $turno  fila de turnos_municipales
+     */
+    public function conMunicipal(int $pid, object $turno): self
+    {
+        $this->leerServicios();
+        $copia = clone $this;
+        $copia->servicios = $this->servicios->collect()->put($pid, ($this->servicios[$pid] ?? collect())->concat([(object) ['tipo' => 'municipal', 'id' => (int) $turno->id,
+            'policia_id' => $pid, 'fecha_inicio' => $turno->fecha_inicio, 'fecha_fin' => $turno->fecha_fin, 'hora_inicio' => $turno->hora_inicio, 'hora_fin' => $turno->hora_fin, 'municipio' => $turno->municipio]]));
+
+        return $copia;
+    }
+
     /** @return Collection<int, object> */
     private function trabajo(int $pid, string $fecha): Collection
     {
@@ -169,6 +184,14 @@ class AgendaAgentes
         return null;
     }
 
+    /** Unas horas sueltas no caben en un día en que el agente está ausente. */
+    public static function assertPresente(Policia $p, bool $propia, string $fecha): void
+    {
+        if ($ausencia = (new self([(int) $p->id], [$fecha]))->ausencia((int) $p->id, $fecha)) {
+            throw new ErrorNegocio('El '.Fechas::corta($fecha).($propia ? ' estás' : ' Nº '.($p->numero_interno ?: $p->id).' está')." de {$ausencia}.");
+        }
+    }
+
     /**
      * Unas horas sueltas (servicio especial o prolongación) no se pueden pisar con ningún otro servicio del agente.
      *
@@ -182,8 +205,8 @@ class AgendaAgentes
         }
     }
 
-    /** @return list<array{tipo: string, id: int, que: string, turno: string}> */
-    private function otrosServicios(int $pid, string $dia): array
+    /** Lee de una vez los servicios de todos los agentes que no salen como turno en el cuadrante. */
+    private function leerServicios(): void
     {
         if ($this->servicios === null) {
             $pids = array_keys($this->pids);
@@ -201,6 +224,12 @@ class AgendaAgentes
                 ->unionAll($deUnDia('prolongacion', 'app_solicitudes_prolongacion', 'dia_inicio'))
                 ->get()->groupBy('policia_id');
         }
+    }
+
+    /** @return list<array{tipo: string, id: int, que: string, turno: string}> */
+    private function otrosServicios(int $pid, string $dia): array
+    {
+        $this->leerServicios();
 
         return ($this->servicios[$pid] ?? collect())->filter(fn ($s) => substr($s->fecha_inicio, 0, 10) <= $dia && substr($s->fecha_fin, 0, 10) >= $dia)
             ->map(fn ($s) => ['tipo' => $s->tipo, 'id' => (int) $s->id, 'turno' => 'extra@'.substr($s->hora_inicio, 0, 5).'-'.substr($s->hora_fin, 0, 5), 'que' => match ($s->tipo) {

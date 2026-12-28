@@ -317,9 +317,6 @@
                     <div class="card cfg-card" data-cfg-card>
                         <div class="card-body">
                             <h3 class="cfg-card-titulo">Horas de servicios especiales</h3>
-                            <div class="cfg-grid-campos">
-                                {!! $campo('turnoEspecifico.maxHorasPlazoSolicitud', 'tesp-plazo', 'Plazo para comunicar (horas tras fin de turno)', 'Por defecto: 6 h. Horas que tiene el agente tras terminar su turno para comunicar horas de servicios especiales.') !!}
-                            </div>
                             <p class="cfg-subtitulo">Quién puede asignarlos a cualquiera</p>
                             <p class="form-help">Además de admin y responsables del cuadrante.</p>
                             @include('configuraciones._personas', ['ruta' => 'turnoEspecifico.asignadoresIds', 'label' => 'Pueden asignar servicios especiales', 'lista' => $agentes, 'extra' => null])

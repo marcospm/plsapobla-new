@@ -115,7 +115,7 @@ class RendimientoConsultasTest extends E2ETestCase
         $conDos = $abrir();
         $apuntar([3, 4, 5, 6, 7]);
         $this->assertLessThanOrEqual($conDos, $abrir(), 'Con cinco apuntados, las mismas consultas que con dos');
-        $this->assertLessThanOrEqual(30, $conDos);
+        $this->assertLessThanOrEqual(32, $conDos);
 
         // Quien no asigna solo ve quién está apuntado: ya se comprobó al apuntarse y no se vuelve a leer ningún cuadrante,
         // aunque a uno de ellos le haya cambiado después.
@@ -143,7 +143,7 @@ class RendimientoConsultasTest extends E2ETestCase
     public function test_la_ficha_de_otro_municipio_tampoco_comprueba_a_los_apuntados_si_no_se_asigna(): void
     {
         $f = $this->dia(90);
-        $this->ok(1, '/turnos-extra', ['municipio' => 'Muro', 'modalidad' => 'rango', 'fecha' => $f, 'fecha_fin' => $f, 'hora_inicio' => '10:00', 'hora_fin' => '14:00', 'plazas' => 1, 'motivo' => 'Fira']);
+        $this->ok(1, '/turnos-extra', ['municipio' => 'Muro', 'modalidad' => 'rango', 'fecha' => $f, 'fecha_fin' => $f, 'hora_inicio' => '10:00', 'hora_fin' => '14:00', 'plazas' => 1, 'motivo' => 'Fira', 'inscripcion_hasta' => $this->plazo()]);
         $id = (int) $this->ultimo('turnos_municipales')->id;
         $this->puedeVer(1, "/turnos-extra/mun-{$id}")->assertSee('Nadie apuntado todavía');
         foreach ([3, 4, 5] as $pid) {

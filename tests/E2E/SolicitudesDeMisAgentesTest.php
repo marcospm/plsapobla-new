@@ -36,7 +36,7 @@ class SolicitudesDeMisAgentesTest extends E2ETestCase
         DB::table('policias')->update(['depende_de_id' => null, 'dias_compensacion' => 5]);
         DB::table('policias')->where('id', self::AGENTE)->update(['depende_de_id' => self::RESPONSABLE]);
         DB::table('policias')->where('id', self::OTRO_AGENTE)->update(['depende_de_id' => self::OTRO_RESPONSABLE]);
-        $this->guardarReglas(['prolongacion' => ['maxHorasPlazoSolicitud' => 72], 'turnoEspecifico' => ['maxHorasPlazoSolicitud' => 72]]);
+        $this->guardarReglas(['prolongacion' => ['maxHorasPlazoSolicitud' => 72]]);
         $this->ok(self::ADMIN, '/especialidades', ['codigo' => 'TUT', 'nombre' => 'Tutoría']);
         foreach ([self::OTRO_RESPONSABLE, self::AGENTE, 5] as $id) {
             $this->ok(self::ADMIN, '/especialidades/'.$this->ultimo('app_especialidades')->id.'/asignar', ['policia_id' => $id]);

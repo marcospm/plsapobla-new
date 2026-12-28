@@ -15,7 +15,7 @@ use App\Support\Prioridad;
  */
 class PropuestaRepartoService
 {
-    public function __construct(private RepartoExtraService $reparto, private TurnoExtraService $te) {}
+    public function __construct(private RepartoExtraService $reparto) {}
 
     /**
      * @param  array<string, int>  $cambios  plaza («fecha|turno|n») => agente elegido a mano (0 = dejar sin asignar)
@@ -32,14 +32,14 @@ class PropuestaRepartoService
         $plazas = [];
         $libres = [];
         foreach ($estado['repartibles'] as $g) {
-            $clave = RepartoExtraService::clave($g['fecha'], $g['turno']);
+            $clave = $g['clave'];
             $n = $this->reparto->plazasPorRepartir($g);
             $apuntados = [];
             foreach ($agentes as $pid => $a) {
                 foreach ($a['opciones'] as $i => $o) {
                     if ($o['g']['rep'] === $g['rep']) {
                         $apuntados[$pid] = ['policia' => $a['policia'], 'opcion' => self::opcion($a['opciones'], $i),
-                            'no' => $this->te->validar($g['fecha'], $g['turno'], $a['policia'], $datos)['motivo'] ?? null];
+                            'no' => $this->reparto->validar($g, $a['policia'], $datos)['motivo'] ?? null];
                     }
                 }
             }
@@ -59,8 +59,8 @@ class PropuestaRepartoService
             $agentes[$pid]['tiene']++;
             $agentes[$pid]['suman']++;
             $stats[$pid] ??= Prioridad::vacio();
-            $stats[$pid]['total'] = Prioridad::redondear($stats[$pid]['total'] + Prioridad::horasExtraLocal($g['turno']));
-            $datos = $datos->conTurno($pid, $g['fecha'], $g['turno']);
+            $stats[$pid]['total'] = Prioridad::redondear($stats[$pid]['total'] + RepartoExtraService::horas($g));
+            $datos = RepartoExtraService::conTurno($datos, $pid, $g);
             $orden[] = $k;
         };
 
@@ -80,7 +80,7 @@ class PropuestaRepartoService
                 continue;
             }
             $val = isset($enTurno[$p['clave']][$pid]) ? ['ok' => false, 'motivo' => 'Ya está en otra plaza de este turno']
-                : $this->te->validar($p['g']['fecha'], $p['g']['turno'], $p['apuntados'][$pid]['policia'], $datos);
+                : $this->reparto->validar($p['g'], $p['apuntados'][$pid]['policia'], $datos);
             if (! $val['ok']) {
                 $plazas[$k]['agente'] = $pid;
                 $plazas[$k]['error'] = 'Nº '.self::num($p['apuntados'][$pid]['policia'])." no puede: {$val['motivo']}. Elige a otro.";
@@ -100,11 +100,11 @@ class PropuestaRepartoService
                     continue;
                 }
                 foreach ($a['opciones'] as $o) {
-                    $clave = RepartoExtraService::clave($o['g']['fecha'], $o['g']['turno']);
+                    $clave = $o['g']['clave'];
                     if (empty($libres[$clave]) || isset($enTurno[$clave][$pid])) {
                         continue;
                     }
-                    if ($puede[$pid][$clave] ??= $this->te->validar($o['g']['fecha'], $o['g']['turno'], $a['policia'], $datos)['ok']) {
+                    if ($puede[$pid][$clave] ??= $this->reparto->validar($o['g'], $a['policia'], $datos)['ok']) {
                         $siguen[] = ['pid' => $pid, 'policia' => $a['policia'], 'clave' => $clave];
                         break;
                     }
@@ -148,7 +148,7 @@ class PropuestaRepartoService
             }
         }
         // Con turno: los de la propuesta y los que aún pueden tener uno de los que siguen en plazo.
-        $enPlazo = $estado['enPlazo']->map(fn ($g) => RepartoExtraService::clave($g['fecha'], $g['turno']))->all();
+        $enPlazo = $estado['enPlazo']->pluck('clave')->all();
         $con = array_filter($puede, fn ($claves, $pid) => isset($van[$pid]) || array_intersect($claves, $enPlazo), ARRAY_FILTER_USE_BOTH);
         $caben = RepartoExtraService::cuantosConTurno($con, $libres);
         $out = [];
@@ -167,7 +167,7 @@ class PropuestaRepartoService
     }
 
     /**
-     * Asigna todo lo propuesto, en su orden. Cada plaza pasa por TurnoExtraService::asignar(), con todas sus comprobaciones.
+     * Asigna todo lo propuesto, en su orden. Cada plaza pasa por RepartoExtraService::asignar(), con todas sus comprobaciones.
      *
      * @param  array<string, int>  $cambios
      * @param  array<string, ?string>  $motivos  motivo de cada plaza cambiada
@@ -195,8 +195,7 @@ class PropuestaRepartoService
         $hechas = 0;
         foreach ($p['orden'] as $k) {
             try {
-                $this->te->asignar($u, (int) $p['plazas'][$k]['g']['rep'], $p['plazas'][$k]['agente'],
-                    motivoFueraDeOrden: $p['plazas'][$k]['cambiada'] ? $motivo($k) : null, enBlanco: $p['enBlanco']);
+                $this->reparto->asignar($u, (int) $p['plazas'][$k]['g']['rep'], $p['plazas'][$k]['agente'], $p['plazas'][$k]['cambiada'] ? $motivo($k) : null, $p['enBlanco']);
             } catch (ErrorNegocio $e) {
                 throw new ErrorNegocio(($hechas ? "Se han asignado {$hechas} de ".count($p['orden']).' turnos y se ha avisado a sus agentes. El resto, no: ' : 'No se ha asignado nada: ').$e->getMessage());
             }

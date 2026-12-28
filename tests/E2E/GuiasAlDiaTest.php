@@ -173,7 +173,7 @@ class GuiasAlDiaTest extends E2ETestCase
         ],
         'turnos-extra' => [
             '/turnos-extra' => ['Gestión', 'Publicar turnos', 'Seleccionar todos los de', 'Continuar', '3 días', '1 semana', '10 días', 'O escribe los días', 'antes del turno', 'desde hoy', 'Apuntarse hasta', 'Turnos abiertos', 'Cambiar plazo', 'Cerrar ya', 'Avisar de los turnos sin asignar desde estos días antes',
-                'Apuntar agente', 'Ver ficha', 'Consultar turnos', 'Inscripción', 'En plazo', 'Plazo cerrado', 'Publicar un turno a mano', 'Cuadrar con las ausencias', 'policías faltan en turnos bajo mínimo', 'Ver por agente', 'Desglose'],
+                'Apuntar agente', 'Ver ficha', 'Consultar turnos', 'Inscripción', 'En plazo', 'Plazo cerrado', 'Crear un turno a mano', 'Crear turno', 'Cuando lo necesites', 'Cuadrar con las ausencias', 'policías faltan en turnos bajo mínimo', 'Ver por agente', 'Desglose'],
             '/turnos-extra?agente=6' => ['generados por sus ausencias', 'ausencias suyas por publicar', 'Todos los turnos convocados'],
         ],
         'compensacion' => [

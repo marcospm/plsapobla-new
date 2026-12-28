@@ -11,17 +11,8 @@
 <div class="container">
     <h1>{{ $titulo }}</h1>
     @if ($modo === 'nuevo')
-        <p class="text-muted">Tienes {{ app(\App\Support\Reglas::class)->turnoEspecifico()['maxHorasPlazoSolicitud'] }} horas desde que acaba tu último turno de ese día para comunicarlas.</p>
-        <x-ayuda>Se comunica cuando el turno ya se ha hecho, dentro de las {{ app(\App\Support\Reglas::class)->turnoEspecifico()['maxHorasPlazoSolicitud'] }} horas siguientes al fin de tu último turno de ese día (la cifra se cambia en Configuraciones). Queda pendiente hasta que la apruebe el administrador o un responsable del cuadrante (ellos también pueden aprobar la suya).</x-ayuda>
-        <div class="alert alert-info" id="aviso-plazo">
-            @forelse ($enPlazo as $p)
-                @if ($loop->first)<strong>Aún estás a tiempo de comunicar horas del:</strong><ul style="margin:0.25rem 0 0">@endif
-                <li>{{ \App\Support\Fechas::corta($p['fecha']) }}: hasta el {{ $p['limite']->format('d/m/Y H:i') }}</li>
-                @if ($loop->last)</ul>@endif
-            @empty
-                Ahora mismo no tienes ningún día de trabajo dentro de plazo para comunicar horas.
-            @endforelse
-        </div>
+        <p class="text-muted">De cualquier día, también uno libre, antes o después de tu turno.</p>
+        <x-ayuda>Las puedes comunicar cuando quieras, antes o después de hacerlas. No se pueden pisar con otro servicio tuyo, y entre todo no se puede pasar de la jornada máxima ni quedarte sin el descanso. Quedan pendientes hasta que las apruebe el administrador o un responsable del cuadrante (ellos también pueden aprobar las suyas).</x-ayuda>
     @endif
     <div class="card"><div class="card-body">
         <form method="POST" action="{{ $accion }}" id="ts-form">
@@ -45,7 +36,7 @@
             </div>
             <div class="form-group">
                 <label class="form-label" for="ts-fecha">Fecha</label>
-                <input class="form-control" type="date" id="ts-fecha" name="fecha" required value="{{ old('fecha', $s ? substr($s->fecha, 0, 10) : '') }}" @if ($modo === 'nuevo') max="{{ \App\Support\Fechas::hoy() }}" @endif>
+                <input class="form-control" type="date" id="ts-fecha" name="fecha" required value="{{ old('fecha', $s ? substr($s->fecha, 0, 10) : '') }}">
             </div>
             @include('partials.horas-desde-hasta', ['id' => 'ts', 's' => $s])
             <div class="form-group">

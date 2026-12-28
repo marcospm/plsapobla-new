@@ -178,7 +178,7 @@ class RolesTest extends E2ETestCase
 
         // Turnos en otro municipio: solo admin y responsables del cuadrante (el supervisor ya no).
         $fm = $this->diaLibreHolgado(self::RASO, $this->dia(40));
-        $mun = ['municipio' => 'Muro', 'modalidad' => 'rango', 'fecha' => $fm, 'fecha_fin' => $fm, 'hora_inicio' => '09:00', 'hora_fin' => '14:00', 'plazas' => 1, 'motivo' => 'Feria'];
+        $mun = ['municipio' => 'Muro', 'modalidad' => 'rango', 'fecha' => $fm, 'fecha_fin' => $fm, 'hora_inicio' => '09:00', 'hora_fin' => '14:00', 'plazas' => 1, 'motivo' => 'Feria', 'inscripcion_hasta' => $this->plazo()];
         foreach ([self::CREADOR_EXTRAS, self::JEFE_EQUIPO, self::RASO, self::SUPERVISOR] as $sinPermiso) {
             $this->rechazado($sinPermiso, '/turnos-extra', $mun);
         }
@@ -204,12 +204,14 @@ class RolesTest extends E2ETestCase
         $this->ok(self::ASIGNADOR_EXTRAS, "/turnos-extra/{$ref}/desasignar", ['vacante_id' => $v->id]);
         $this->assertNull(DB::table('app_vacantes')->where('id', $v->id)->value('policia_asignado_id'));
 
-        // En otro municipio también asigna el autorizado, por inscripción.
+        // En otro municipio, igual.
         $m = $this->ultimo('turnos_municipales');
         $this->ok(self::RASO, "/turnos-extra/mun-{$m->id}/apuntarse");
         $insc = DB::table('turnos_municipales_inscripciones')->where('turno_municipal_id', $m->id)->where('policia_id', self::RASO)->value('id');
-        $this->rechazado(self::CREADOR_EXTRAS, "/turnos-extra/mun-{$m->id}/asignar", ['inscripcion_id' => $insc]);
-        $this->ok(self::ASIGNADOR_EXTRAS, "/turnos-extra/mun-{$m->id}/asignar", ['inscripcion_id' => $insc]);
+        $this->terminarPlazo("mun-{$m->id}");
+        $this->rechazado(self::CREADOR_EXTRAS, "/turnos-extra/mun-{$m->id}/asignar", ['policia_id' => self::RASO]);
+        // Va en el mismo reparto que los de Sa Pobla, y a?n toca uno de esos: fuera de orden, con su motivo.
+        $this->ok(self::ASIGNADOR_EXTRAS, "/turnos-extra/mun-{$m->id}/asignar", ['policia_id' => self::RASO, 'motivo' => 'Conoce la feria']);
         $this->assertSame('asignado', DB::table('turnos_municipales_inscripciones')->where('id', $insc)->value('estado'));
 
         // Eliminar: solo admin y responsables del cuadrante.

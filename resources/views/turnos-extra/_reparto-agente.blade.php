@@ -22,7 +22,7 @@
         <span class="tg-agente-puesto">{{ $puesto ?? '–' }}</span>
         <span class="tg-agente-nombre"><strong>Nº {{ $p->numero_interno }}</strong> {{ $p->nombre }} @if ($esSig)<span class="tg-toca">Le toca ahora</span>@endif</span>
         <span class="tg-agente-dato">{{ $fmt($a['stats']['total']) }} h · {{ $nTurnos ? ($nTurnos === 1 ? '1 asignado' : "{$nTurnos} asignados") : 'sin turnos' }}{{ $a['quiere'] !== null ? " de {$a['quiere']} que quiere" : ' en este reparto' }}@if ($a['sinContestar']) <span class="badge badge-warning">No ha dicho cuántos quiere</span>@endif</span>
-        <span class="tg-agente-prefiere">@if ($primero && ! $esSig && ! $a['completo']){{ $primero['orden'] === null && ! $unico ? 'Sin ordenar' : 'Prefiere' }}: {{ $F::conDia($primero['g']['fecha']) }} <span class="turno-badge {{ $turnoClase($primero['g']['turno']) }}">{{ $CM::labelTurno($primero['g']['turno']) }}</span>@endif</span>
+        <span class="tg-agente-prefiere">@if ($primero && ! $esSig && ! $a['completo']){{ $primero['orden'] === null && ! $unico ? 'Sin ordenar' : 'Prefiere' }}: {{ $RE::cuando($primero['g']) }} @include('turnos-extra._turno', ['g' => $primero['g']])@endif</span>
     </summary>
     <div class="tg-agente-cuerpo">
         <p class="text-muted te-reparto-sub">Antigüedad {{ $p->fecha_antiguedad ? $F::corta($p->fecha_antiguedad) : '—' }}@if ($p->en_practicas) · prácticas @endif · {{ $fmt($a['stats']['total']) }} h en {{ $estado['anio'] }} · <a href="{{ route('prioridad.show', ['id' => $p->id, 'anio' => $estado['anio']]) }}">Ver sus horas</a></p>
@@ -30,7 +30,7 @@
             <p class="te-reparto-sub te-porque"><strong>Por qué va el {{ $puesto }}.º:</strong> {{ $delante ? \App\Support\Prioridad::motivoFrenteA($delante, $p, $estado['stats'], $estado['anio']) : \App\Services\PropuestaRepartoService::porque($p, $detras, $estado['stats']).'.' }}</p>
         @endif
         @if ($nTurnos)
-            <p class="te-reparto-sub">En este reparto ya tiene: @foreach ($a['asignados'] as $as)<span class="te-chip te-chip-asignado">{{ $F::conDia($as['fecha']) }} <span class="turno-badge {{ $turnoClase($as['turno']) }}">{{ $CM::labelTurno($as['turno']) }}</span></span> @endforeach</p>
+            <p class="te-reparto-sub">En este reparto ya tiene: @foreach ($a['asignados'] as $as)<span class="te-chip te-chip-asignado">{{ $F::conDia($as['fecha']) }} @include('turnos-extra._turno', ['g' => $as])</span> @endforeach</p>
         @endif
         @if (! $unico && collect($a['opciones'])->every(fn ($o) => $o['orden'] === null))
             <p class="text-muted te-reparto-sub">No los ha ordenado: salen por fecha.</p>
@@ -46,7 +46,7 @@
             @endphp
             <div @class(['tg-reparto-turno', 'tg-reparto-turno-no' => $o['estado'] === 'salta'])>
                 <span class="tg-reparto-orden">{{ $o['orden'] !== null ? $o['orden'].'.º' : ($unico ? '1.º' : '–') }}</span>
-                <span class="tg-reparto-fecha">{{ $F::conDia($g['fecha']) }} <span class="turno-badge {{ $turnoClase($g['turno']) }}">{{ $CM::labelTurno($g['turno']) }}</span>@if ($o['estado'] === 'salta')<small>No puede: {{ $o['motivo'] }}</small>@endif</span>
+                <span class="tg-reparto-fecha">{{ $RE::cuando($g) }} @include('turnos-extra._turno') @if ($o['estado'] === 'salta')<small>No puede: {{ $o['motivo'] }}</small>@endif</span>
                 @if ($esSig && $o['estado'] !== 'salta')
                     <form method="POST" action="{{ route('turnos-extra.repartoAsignar') }}" class="te-chip-form js-reparto-asignar"
                           data-confirmar="{{ $ojo ? $ojo.' ' : '' }}¿Asignar {{ $ojo ? 'igualmente ' : '' }}el {{ $etiqueta($g) }} a Nº {{ $p->numero_interno }}? Se le avisará." data-confirmar-boton="{{ $ojo ? 'Asignar igualmente' : 'Asignar' }}">

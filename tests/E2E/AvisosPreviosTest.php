@@ -3,7 +3,6 @@
 namespace Tests\E2E;
 
 use App\Services\ProlongacionService;
-use App\Services\TurnoEspecificoService;
 use App\Support\Fechas;
 use Illuminate\Support\Facades\DB;
 
@@ -45,7 +44,7 @@ class AvisosPreviosTest extends E2ETestCase
     {
         [$f, $t] = $this->diaTrabajo(4, $this->dia(15));
         [$ini, $fin] = $t === 'dia' ? ['09:00', '14:00'] : ['20:00', '23:00'];
-        $this->ok(1, '/turnos-extra', ['municipio' => 'Muro', 'modalidad' => 'rango', 'fecha' => $f, 'fecha_fin' => $f, 'hora_inicio' => $ini, 'hora_fin' => $fin, 'plazas' => 1, 'motivo' => 'Concierto']);
+        $this->ok(1, '/turnos-extra', ['municipio' => 'Muro', 'modalidad' => 'rango', 'fecha' => $f, 'fecha_fin' => $f, 'hora_inicio' => $ini, 'hora_fin' => $fin, 'plazas' => 1, 'motivo' => 'Concierto', 'inscripcion_hasta' => $this->plazo()]);
         $m = $this->ultimo('turnos_municipales');
 
         $this->puedeVer(4, "/turnos-extra/mun-{$m->id}")->assertSee('No puedes apuntarte a este turno extra')->assertDontSee('>Apuntarme<', false);
@@ -68,7 +67,7 @@ class AvisosPreviosTest extends E2ETestCase
         $this->puedeVer(3, '/ap/nueva')->assertSee('de 2 días a 10 días de antelación')->assertSee($ahora->modify('+240 hours')->format('d/m/Y'));
     }
 
-    public function test_prolongacion_y_especialidad_dicen_que_turnos_siguen_en_plazo(): void
+    public function test_la_prolongacion_dice_que_turnos_siguen_en_plazo(): void
     {
         // Lo que haya en plazo depende de la hora a la que se lance la prueba: se comprueba que el aviso coincide.
         $ayer = $this->dia(-1);
@@ -88,20 +87,6 @@ class AvisosPreviosTest extends E2ETestCase
             $p = app(ProlongacionService::class)->turnosEnPlazo($conPlazo)[0];
             $this->assertContains($p['fecha'], [$this->dia(-2), $ayer, $hoy]);
             $this->puedeVer($conPlazo, '/prolongacion/nueva')->assertSee('Aún estás a tiempo de comunicarla para')->assertSee($p['limite']->format('d/m/Y H:i'));
-        }
-
-        // Lo que haya en plazo depende de la hora a la que se lance la prueba: se comprueba que el aviso coincide.
-        $this->ok(1, '/especialidades', ['codigo' => 'DRON', 'nombre' => 'Dron']);
-        $esp = $this->ultimo('app_especialidades')->id;
-        foreach ([3, 4, 5, 6, 7] as $pid) {
-            $this->ok(1, "/especialidades/{$esp}/asignar", ['policia_id' => $pid]);
-            $dias = app(TurnoEspecificoService::class)->diasEnPlazo($pid);
-            $r = $this->puedeVer($pid, '/turnos-especificos/nuevo')->assertSee('horas siguientes al fin de tu último turno');
-            if ($dias) {
-                $r->assertSee('Aún estás a tiempo de comunicar horas del')->assertSee($dias[0]['limite']->format('d/m/Y H:i'));
-            } else {
-                $r->assertSee('no tienes ningún día de trabajo dentro de plazo');
-            }
         }
     }
 

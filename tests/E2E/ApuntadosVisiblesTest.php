@@ -42,20 +42,19 @@ class ApuntadosVisiblesTest extends E2ETestCase
         $this->ok(1, '/turnos-extra', ['municipio' => 'Muro', 'modalidad' => 'rango', 'fecha' => $this->diaLibreHolgado(3, $this->dia(30)), 'hora_inicio' => '10:00', 'hora_fin' => '14:00', 'plazas' => 1, 'motivo' => 'Fira', 'inscripcion_hasta' => $this->plazo()]);
         $id = $this->ultimo('turnos_municipales')->id;
         $this->assertSame(['Todavía no se ha apuntado nadie.'], $this->apuntados(3));
-        $this->ok(4, "/turnos-extra/mun-{$id}/apuntarse");
+        $this->ok(4, '/turnos-extra/apuntarme', ['turnos' => [-$id]]);
         $this->assertSame(['Apuntados (1): Nº 103'], $this->apuntados(3));
     }
 
     public function test_03_en_otro_municipio_se_apunta_igual_que_en_sa_pobla(): void
     {
         $id = $this->ultimo('turnos_municipales')->id;
-        $this->puedeVer(3, '/turnos-extra')->assertSee('<span class="te-tarjeta-municipio">En Muro</span>', false)->assertSee('id="te-turno-mun-'.$id.'"', false)
+        $this->puedeVer(3, '/turnos-extra')->assertSee('<span class="te-tarjeta-municipio">En Muro</span>', false)->assertSee('id="te-turno--'.$id.'"', false)
             ->assertSee('>Apuntarme</button>', false)->assertDontSee('Ver y apuntarme');
 
-        // Se apunta desde la lista y vuelve a ese turno; si ya no se puede, se lo dice en la misma pantalla.
-        $this->como(3)->post("/turnos-extra/mun-{$id}/apuntarse", ['volver' => 'mis'])->assertRedirect("/turnos-extra#te-turno-mun-{$id}")->assertSessionHas('status', 'Te has apuntado.');
+        // Se apunta desde la lista, por el mismo camino.
+        $this->ok(3, '/turnos-extra/apuntarme', ['turnos' => [-$id]]);
         $this->assertSame(['Apuntados (2): tú, Nº 103'], $this->apuntados(3));
-        $this->como(3)->post("/turnos-extra/mun-{$id}/apuntarse", ['volver' => 'mis'])->assertRedirect('/turnos-extra#mis-turnos')->assertSessionHasErrors('mis');
 
         // Y se quita desde el mismo sitio.
         $this->como(3)->post("/turnos-extra/mun-{$id}/desapuntarse", ['volver' => 'mis'])->assertRedirect('/turnos-extra#te-abiertos');

@@ -52,7 +52,6 @@ class CapturasGuiasTest extends E2ETestCase
         DB::table('policias')->whereIn('id', [self::AGENTE, 5])->update(['depende_de_id' => 2, 'fecha_antiguedad' => '2012-05-01']);
         $this->guardarReglas([
             'prolongacion' => ['maxHorasPlazoSolicitud' => 72],
-            'turnoEspecifico' => ['maxHorasPlazoSolicitud' => 72],
             'vestuario' => ['responsablesIds' => [2]],
             'armamento' => ['responsablesIds' => [2]],
             // Como en la app: la hoja de horas extra está apagada. Se enciende solo para sus propias capturas.

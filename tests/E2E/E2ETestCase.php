@@ -3,6 +3,7 @@
 namespace Tests\E2E;
 
 use App\Models\Policia;
+use App\Support\AgendaAgentes;
 use App\Support\AppState;
 use App\Support\CuadranteMensual;
 use App\Support\Fechas;
@@ -100,15 +101,20 @@ abstract class E2ETestCase extends TestCase
         return date('Y-m-d', strtotime(Fechas::hoy()." {$dias} days"));
     }
 
-    /** Plazo para apuntarse a un turno extra (obligatorio en Sa Pobla): mañana a esta hora. */
+    /** Plazo para apuntarse a un turno extra (obligatorio): mañana a esta hora. */
     protected function plazo(): string
     {
         return (new DateTimeImmutable('+1 day', Fechas::tz()))->format('Y-m-d\TH:i');
     }
 
-    /** Da por terminado el plazo para apuntarse a un turno extra de Sa Pobla («local-ID»), para poder repartirlo. */
+    /** Da por terminado el plazo para apuntarse a un turno extra («local-ID» o, de otro municipio, «mun-ID»), para poder repartirlo. */
     protected function terminarPlazo(string $ref): void
     {
+        if (str_starts_with($ref, 'mun-')) {
+            DB::table('turnos_municipales')->where('id', (int) Str::after($ref, 'mun-'))->update(['inscripcion_hasta' => gmdate('Y-m-d H:i:s', time() - 3 * 3600)]);
+
+            return;
+        }
         $v = DB::table('app_vacantes')->where('id', (int) Str::after($ref, 'local-'))->first();
         DB::table('app_vacantes')->where('fecha', $v->fecha)->where('turno', $v->turno)
             ->update(['inscripcion_hasta' => gmdate('Y-m-d H:i:s', time() - 3 * 3600)]);
@@ -350,8 +356,17 @@ abstract class E2ETestCase extends TestCase
     protected function horasLibres(int $pid, string $fecha, int $minutos, int $despues = 0): array
     {
         $noches = collect(Jornada::turnosTrabajo($pid, $fecha))->contains(fn ($t) => CuadranteMensual::normalizar($t) !== 'dia');
-        $inicio = date('H:i', strtotime('2027-01-01 '.($noches ? '10:00' : '18:00')." +{$despues} minutes"));
+        // Si a esa hora no caben (jornada máxima y descanso), la primera del día en que sí.
+        $agenda = new AgendaAgentes([$pid], [$fecha]);
+        foreach ([$noches ? '10:00' : '18:00', ...array_map(fn (int $h) => sprintf('%02d:00', $h), range(0, 23))] as $hora) {
+            $inicio = date('H:i', strtotime("2027-01-01 {$hora} +{$despues} minutes"));
+            $horas = ['hora_inicio' => $inicio, 'hora_fin' => date('H:i', strtotime("2027-01-01 {$inicio} +{$minutos} minutes"))];
+            $primeras ??= $horas;
+            if (! $agenda->choque($pid, $fecha, "extra@{$horas['hora_inicio']}-{$horas['hora_fin']}", null, true)) {
+                return $horas;
+            }
+        }
 
-        return ['hora_inicio' => $inicio, 'hora_fin' => date('H:i', strtotime("2027-01-01 {$inicio} +{$minutos} minutes"))];
+        return $primeras;
     }
 }

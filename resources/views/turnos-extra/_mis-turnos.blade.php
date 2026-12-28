@@ -5,6 +5,7 @@
 --}}
 @php
     $F = \App\Support\Fechas::class;
+    $RE = \App\Services\RepartoExtraService::class;
     $CM = \App\Support\CuadranteMensual::class;
     $hasta = fn ($l) => $l ? (new DateTimeImmutable($l))->setTimezone($F::tz())->format('d/m \a \l\a\s H:i') : null;
     $abiertos = collect($mis['abiertos']);
@@ -17,11 +18,10 @@
     $guardado = session('guardado');
     $guardadoNumero = (bool) session('guardadoNumero');
     $apuntables = $abiertos->where('apuntado', false)->where('puede', true);
-    $otrosApuntables = $abiertosOtros->filter(fn ($it) => ! $it['yoInscrito'] && ! $it['bloqueo']);
-    $nParaMi = $apuntables->count() + $otrosApuntables->count();
+    $nParaMi = $apuntables->count();
     $nSinOrden = $mis['sinOrdenar'];
     $faltaDecir = $mis['sinContestar'];
-    $nombreTurno = fn (array $g) => $F::conDia($g['fecha']).', '.$CM::labelTurno($g['turno']);
+    $nombreTurno = fn (array $g) => $RE::cuando($g).', '.$RE::nombreTurno($g);
 @endphp
 <div id="mis-turnos" class="te-sencillo">
 
@@ -71,7 +71,7 @@
     {{-- Paso 1: apuntarse --}}
     <div class="card mb-4" id="te-abiertos"><div class="card-body">
         <h2 class="te-tarjeta-titulo"><span class="te-paso-num">1</span> Turnos a los que te puedes apuntar</h2>
-        @if ($abiertos->isEmpty() && $abiertosOtros->isEmpty())
+        @if ($abiertos->isEmpty())
             <p class="text-muted" style="margin-bottom:0">Ahora no hay turnos extra abiertos.</p>
         @else
             <p class="te-explica">Pulsa <strong>«Apuntarme»</strong> en los turnos que quieras hacer. Puedes apuntarte a varios y establecer la prioridad entre ellos para que el responsable del cuadrante lo tenga en cuenta.</p>
@@ -97,8 +97,8 @@
                         @php $g = $a['g']; @endphp
                         <li id="te-turno-{{ $g['rep'] }}" @class(['te-tarjeta', 'te-tarjeta-apuntado' => $a['apuntado'], 'te-fila-no' => ! $a['puede']])>
                             <div class="te-tarjeta-info">
-                                <span class="te-tarjeta-fecha">{{ $F::conDia($g['fecha']) }}</span>
-                                <span class="turno-badge turno-{{ $CM::normalizar($g['turno']) }}">{{ $CM::labelTurno($g['turno']) }}</span>
+                                <span class="te-tarjeta-fecha">{{ $RE::cuando($g) }}</span>
+                                @include('turnos-extra._turno')
                                 @if ($motivo = \App\Services\TurnoExtraService::motivoVisible($g['motivo']))<span class="te-tarjeta-motivo">{{ $motivo }}</span>@endif
                                 <span class="te-tarjeta-meta">
                                     {{ $g['sinLimite'] ? 'Plazas sin límite' : ($g['pendientes']->count() === 1 ? '1 plaza libre' : $g['pendientes']->count().' plazas libres') }}@if ($hasta($g['limite'])) · Apúntate hasta el {{ $hasta($g['limite']) }}@endif
@@ -117,7 +117,7 @@
                                             <a class="btn btn-secondary" href="#mi-orden">Ordenar mis turnos ↓</a>
                                         </div>
                                     @endif
-                                    <form method="POST" action="{{ route('turnos-extra.accion', ['local-'.$g['rep'], 'desapuntarse']) }}">
+                                    <form method="POST" action="{{ route('turnos-extra.accion', [$g['ref'], 'desapuntarse']) }}">
                                         @csrf
                                         <input type="hidden" name="volver" value="mis">
                                         <button class="te-enlace-boton" type="submit" data-confirmar="¿Quitarte del turno del {{ $nombreTurno($g) }}?" data-confirmar-peligro>Quitarme</button>
@@ -131,7 +131,7 @@
                                 @else
                                     <span class="te-motivo-no">No puedes: {{ $a['motivo'] }}</span>
                                 @endif
-                                <a href="{{ route('turnos-extra.show', 'local-'.$g['rep']) }}" class="te-ver">Ver detalles</a>
+                                <a href="{{ route('turnos-extra.show', $g['ref']) }}" class="te-ver">Ver detalles</a>
                             </div>
                         </li>
                     @endforeach
@@ -140,47 +140,6 @@
                 @endforeach
             @endforeach
 
-            @if ($abiertosOtros->isNotEmpty())
-                <div class="te-mes-cab"><h3>Turnos extra en otros municipios</h3></div>
-                @foreach ($abiertosOtros->partition(fn ($it) => $it['yoInscrito'] || ! $it['bloqueo']) as $parte => $turnosParte)
-                @continue($turnosParte->isEmpty())
-                @if ($parte === 1)<details class="te-no-puedes"><summary>Turnos que no puedes hacer ({{ $turnosParte->count() }})</summary>@endif
-                <ul class="te-tarjetas">
-                    @foreach ($turnosParte as $it)
-                        <li id="te-turno-{{ $it['ref'] }}" @class(['te-tarjeta', 'te-tarjeta-apuntado' => $it['yoInscrito'], 'te-fila-no' => ! $it['yoInscrito'] && $it['bloqueo']])>
-                            <div class="te-tarjeta-info">
-                                <span class="te-tarjeta-fecha">@if ($it['fechaFin'] === $it['fecha']){{ $F::conDia($it['fecha']) }}@else{{ $F::corta($it['fecha']) }} – {{ $F::corta($it['fechaFin']) }}@endif</span>
-                                <span class="badge badge-secondary">{{ $it['horario'] }}</span>
-                                <span class="te-tarjeta-municipio">En {{ $it['municipio'] }}</span>
-                                @if ($it['motivo'])<span class="te-tarjeta-motivo">{{ $it['motivo'] }}</span>@endif
-                                @if ($hasta($it['limite']))<span class="te-tarjeta-meta">Apúntate hasta el {{ $hasta($it['limite']) }}</span>@endif
-                                @include('turnos-extra._apuntados', ['inscritos' => $it['inscritos']])
-                            </div>
-                            <div class="te-tarjeta-accion">
-                                @if ($it['yoInscrito'])
-                                    <span class="te-ok">✓ Estás apuntado</span>
-                                    <form method="POST" action="{{ route('turnos-extra.accion', [$it['ref'], 'desapuntarse']) }}">
-                                        @csrf
-                                        <input type="hidden" name="volver" value="mis">
-                                        <button class="te-enlace-boton" type="submit" data-confirmar="¿Quitarte del turno del {{ $F::corta($it['fecha']) }} en {{ $it['municipio'] }}?" data-confirmar-peligro>Quitarme</button>
-                                    </form>
-                                @elseif ($it['bloqueo'])
-                                    <span class="te-motivo-no">No puedes: {{ \Illuminate\Support\Str::after($it['bloqueo'], ': ') }}</span>
-                                @else
-                                    <form method="POST" action="{{ route('turnos-extra.accion', [$it['ref'], 'apuntarse']) }}">
-                                        @csrf
-                                        <input type="hidden" name="volver" value="mis">
-                                        <button class="btn btn-primary btn-grande" type="submit">Apuntarme</button>
-                                    </form>
-                                @endif
-                                <a href="{{ route('turnos-extra.show', $it['ref']) }}" class="te-ver">Ver detalles</a>
-                            </div>
-                        </li>
-                    @endforeach
-                </ul>
-                @if ($parte === 1)</details>@endif
-                @endforeach
-            @endif
         @endif
     </div></div>
 
@@ -197,7 +156,7 @@
         @endif
         @if ($guardado && ! $movido && ! $guardadoNumero)<p class="te-guardado" role="status">✓ {{ $guardado }}</p>@endif
         @if ($lista->isEmpty())
-            <p class="text-muted" style="margin-bottom:0">Todavía no estás apuntado a ningún turno extra de Sa Pobla pendiente de repartir.</p>
+            <p class="text-muted" style="margin-bottom:0">Todavía no estás apuntado a ningún turno extra pendiente de repartir.</p>
         @else
             @if ($lista->count() > 1)
                 <p class="te-explica">Si te apuntas a varios, dinos cuál prefieres. <strong>El de arriba (el 1) es el que más te interesa.</strong>
@@ -217,8 +176,8 @@
                                     <span class="te-orden-num js-num" aria-hidden="true">{{ $lista->count() === 1 ? 1 : ($x['orden'] ?? '—') }}</span>
                                     <input type="hidden" class="js-pos" name="orden[{{ $g['rep'] }}]" value="{{ $x['orden'] }}">
                                     <div class="te-orden-datos">
-                                        <strong class="te-tarjeta-fecha">{{ $F::conDia($g['fecha']) }}</strong>
-                                        <span class="turno-badge turno-{{ $CM::normalizar($g['turno']) }}">{{ $CM::labelTurno($g['turno']) }}</span>
+                                        <strong class="te-tarjeta-fecha">{{ $RE::cuando($g) }}</strong>
+                                        @include('turnos-extra._turno')
                                         @if ($guardado && $movido === (int) $g['rep'])<p class="te-guardado" role="status">✓ {{ $guardado }}</p>@endif
                                         <div class="te-orden-meta">
                                             @if ($esNuevo)<span class="badge badge-success">Nuevo</span>@endif
@@ -230,8 +189,8 @@
                                             <button class="btn btn-primary js-ultimo" type="submit" name="tal_cual" value="1" style="margin:.4rem 0" aria-label="Dejar el último el {{ $nombreTurno($g) }}">Dejarlo el último</button>
                                         @endif
                                         <div class="te-orden-enlaces">
-                                            <a href="{{ route('turnos-extra.show', 'local-'.$g['rep']) }}">Ver detalles</a>
-                                            <button class="te-enlace-boton" type="submit" formaction="{{ route('turnos-extra.accion', ['local-'.$g['rep'], 'desapuntarse']) }}" formnovalidate data-confirmar="¿Quitarte del turno del {{ $nombreTurno($g) }}?" data-confirmar-peligro>Quitarme</button>
+                                            <a href="{{ route('turnos-extra.show', $g['ref']) }}">Ver detalles</a>
+                                            <button class="te-enlace-boton" type="submit" formaction="{{ route('turnos-extra.accion', [$g['ref'], 'desapuntarse']) }}" formnovalidate data-confirmar="¿Quitarte del turno del {{ $nombreTurno($g) }}?" data-confirmar-peligro>Quitarme</button>
                                         </div>
                                     </div>
                                     @if ($lista->count() > 1)

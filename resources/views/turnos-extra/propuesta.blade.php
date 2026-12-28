@@ -3,8 +3,7 @@
 @section('title', 'Propuesta de reparto · Policía Local de Sa Pobla')
 
 @php
-    $F = \App\Support\Fechas::class;
-    $CM = \App\Support\CuadranteMensual::class;
+    $RE = \App\Services\RepartoExtraService::class;
     $fmt = fn ($h) => \App\Support\Prioridad::formatoHoras($h);
     $num = fn ($a) => 'Nº '.($a->numero_interno ?: $a->id);
     $nCambios = collect($p['plazas'])->where('cambiada', true)->count();
@@ -43,13 +42,14 @@
             @php $g = $x['g']; $i = $loop->index; @endphp
             <div @class(['tg-turno', 'te-plaza', 'te-plaza-cambiada' => $x['cambiada']]) id="plaza-{{ $i }}">
                 <div class="tg-turno-datos">
-                    <strong>{{ ucfirst($F::conDia($g['fecha'])) }}</strong> <span class="turno-badge turno-{{ $CM::normalizar($g['turno']) ?: 'extra' }}">{{ $CM::labelTurno($g['turno']) }}</span>
+                    <strong>{{ ucfirst($RE::cuando($g)) }}</strong> @include('turnos-extra._turno')
+
                     @if ($x['de'] > 1)<small>Plaza {{ $x['n'] }} de {{ $x['de'] }}</small>@endif
                 </div>
                 <div class="te-plaza-agente">
                     <input type="hidden" name="propuesto[{{ $k }}]" value="{{ $x['agente'] }}">
                     @if ($x['cambiada'])<input type="hidden" name="fija[{{ $k }}]" value="1">@endif
-                    <select class="form-control js-plaza" name="agente[{{ $k }}]" data-fila="{{ $i }}" aria-label="Agente para el {{ $F::conDia($g['fecha']) }}, {{ $CM::labelTurno($g['turno']) }}">
+                    <select class="form-control js-plaza" name="agente[{{ $k }}]" data-fila="{{ $i }}" aria-label="Agente para el {{ $RE::cuando($g) }}, {{ $RE::nombreTurno($g) }}">
                         @foreach ($x['apuntados'] as $pid => $a)<option value="{{ $pid }}" @selected($x['agente'] === $pid) @disabled($a['no'] && $x['agente'] !== $pid)>{{ $num($a['policia']) }} {{ $a['policia']->nombre }} · {{ $a['no'] ? 'no puede' : $a['opcion'] }}</option>@endforeach
                         <option value="" @selected($x['agente'] === null)>Dejar sin asignar</option>
                     </select>

@@ -84,7 +84,7 @@
         <li>Cambiar el plazo después de publicar (paso 7).</li>
     </x-slot:si>
     <x-slot:no>
-        <li>Publicar sin plazo un turno de Sa Pobla: es obligatorio, porque el reparto se hace cuando acaba.</li>
+        <li>Publicar un turno sin plazo: es obligatorio, porque el reparto se hace cuando acaba.</li>
         <li>Poner un plazo que ya ha pasado o que acabe después de empezar el turno.</li>
         <li>Poner plazos diferentes en una misma publicación: todos los turnos marcados llevan el mismo. Si los quieres diferentes, publícalos en dos veces.</li>
     </x-slot:no>
@@ -104,7 +104,7 @@
         <li><strong>! Puede faltar gente</strong> (naranja): hay apuntados, pero también cuentan para otros turnos. Por ejemplo, el mismo agente está en dos turnos que no puede hacer a la vez, o en más de los que quiere.</li>
         <li><strong>✕ Falta 1 agente</strong> (rojo): no hay bastantes apuntados para las plazas que quedan.</li>
     </ul>
-    <p>No se cuenta a quien ya no puede hacerlo ni a quien ya tiene los turnos que quería. Es una orientación: la señal cambia sola si se apunta o se quita alguien, y no asigna nada. En los turnos de otros municipios se mira cada turno por separado.</p>
+    <p>No se cuenta a quien ya no puede hacerlo ni a quien ya tiene los turnos que quería. Es una orientación: la señal cambia sola si se apunta o se quita alguien, y no asigna nada.</p>
 </div>
 <div class="guia-caja guia-nota">
     <p class="guia-caja-titulo">Quién no ha dicho cuántos turnos quiere</p>
@@ -257,11 +257,11 @@
 
 <h2 class="guia-part">Otros botones de la gestión</h2>
 
-<x-guia-paso numero="14" titulo="Publicar un turno a mano" img="t14-a-mano.png" ancha alt="Formulario Publicar un turno extra a mano">
-    <p>Toca <strong>Publicar un turno a mano</strong> para un refuerzo, un evento, un horario diferente o un turno de otro municipio. Rellena el municipio, el horario, la fecha, las plazas, el motivo y el plazo, y toca <strong>Publicar</strong>. Se avisa a la plantilla.</p>
+<x-guia-paso numero="14" titulo="Crear un turno a mano" img="t14-a-mano.png" ancha alt="Formulario Crear un turno extra a mano">
+    <p>Debajo de los tres pasos, en <strong>Crear un turno a mano</strong>, toca <strong>Crear turno</strong>. Sirve para un refuerzo, un evento, un horario diferente o un turno de otro municipio. Elige el municipio (ya sale <strong>Sa Pobla</strong>) y rellena el horario, la fecha, las plazas, el motivo y el plazo, y toca <strong>Publicar</strong>. Se avisa a la plantilla.</p>
     <ul>
         <li><strong>Plazas vacías:</strong> no hay límite. El turno no se cierra solo: cuando tengas suficientes, toca <strong>Marcar cubierto</strong> en la ficha.</li>
-        <li><strong>Otro municipio:</strong> no entra en el cuadrante, pero las horas cuentan para la prioridad. El plazo es opcional y cada turno se asigna <strong>en su ficha</strong>, de uno en uno: llegas desde <strong>Repartir</strong>, en <strong>Turnos de otros municipios</strong>.</li>
+        <li><strong>Otro municipio:</strong> no entra en el cuadrante, pero en todo lo demás es igual que uno de Sa Pobla: lleva plazo, los agentes lo ordenan con los suyos, se reparte junto con los demás y las horas cuentan para la prioridad. Lo reconocerás porque lleva el nombre del municipio.</li>
     </ul>
 </x-guia-paso>
 

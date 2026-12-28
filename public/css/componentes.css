@@ -714,4 +714,7 @@ td .marcar-leida { display: inline-flex; margin: 0 0 0 0.4rem; }
 .ayuda-plegable + .alert { margin-top: .75rem; }
 
 /* Turno extra de otro municipio: el nombre, bien visible en la tarjeta. */
-.te-tarjeta-municipio { padding: .2rem .65rem; border-radius: 8px; background: #fef3c7; color: #78350f; font-weight: 700; }
+.te-tarjeta-municipio { display: inline-block; padding: .2rem .65rem; border-radius: 8px; background: #fef3c7; color: #78350f; font-weight: 700; }
+/* En las listas del reparto la etiqueta va más pequeña, y la línea se parte si no cabe. */
+.te-chip .te-tarjeta-municipio { padding: 0 .35rem; font-size: .75rem; border-radius: 4px; }
+.te-chip-asignado { flex-wrap: wrap; max-width: 100%; }

@@ -1,10 +1,11 @@
 {{-- Un turno publicado sin cubrir, con sus apuntados y lo que se puede hacer con su plazo. Parámetros: $t, $cerrado (plazo terminado). --}}
 <div class="tg-turno tg-cobertura-{{ $t['cobertura']['nivel'] }}">
     @if ($t['valor'])
-        <input type="checkbox" class="js-plazo" form="te-plazo" name="plazo_turnos[]" value="{{ $t['valor'] }}" data-mes="{{ $t['mes'] }}" data-grupo="{{ \App\Services\TurnoExtraService::diaDelPlazo($t['limite']) }}" data-inicio="{{ $t['inicio'] }}" @if (! $cerrado && $t['limite']) data-limite="{{ (new DateTimeImmutable($t['limite']))->setTimezone($F::tz())->format('Y-m-d\TH:i') }}" @endif data-texto="{{ $F::conDia($t['fecha']) }}" aria-label="Seleccionar {{ $F::conDia($t['fecha']) }} {{ $CM::labelTurno($t['turno']) }}" @checked(in_array($t['valor'], $plazoMarcados, true)) @if ($cerrado) hidden @endif>
+        <input type="checkbox" class="js-plazo" form="te-plazo" name="plazo_turnos[]" value="{{ $t['valor'] }}" data-mes="{{ $t['mes'] }}" data-grupo="{{ \App\Services\TurnoExtraService::diaDelPlazo($t['limite']) }}" data-inicio="{{ $t['inicio'] }}" @if (! $cerrado && $t['limite']) data-limite="{{ (new DateTimeImmutable($t['limite']))->setTimezone($F::tz())->format('Y-m-d\TH:i') }}" @endif data-texto="{{ $RE::cuando($t) }}{{ $t['municipio'] ? ' en '.$t['municipio'] : '' }}" aria-label="Seleccionar {{ $RE::cuando($t) }} {{ $RE::nombreTurno($t) }}" @checked(in_array($t['valor'], $plazoMarcados, true)) @if ($cerrado) hidden @endif>
     @endif
     <div class="tg-turno-datos">
-        <strong>{{ ucfirst($F::conDia($t['fecha'])) }}</strong> <span class="turno-badge turno-{{ $CM::normalizar($t['turno']) }}">{{ $CM::labelTurno($t['turno']) }}</span>
+        <strong>{{ ucfirst($RE::cuando($t)) }}</strong> @include('turnos-extra._turno', ['g' => $t])
+
         @include('turnos-extra._cobertura', ['c' => $t['cobertura']])
         <small>{{ $t['libres'] === null ? 'Plazas sin límite' : ($t['libres'] === 1 ? '1 plaza libre' : $t['libres'].' plazas libres') }} · {{ $t['limite'] ? ($cerrado ? 'El plazo terminó el ' : 'Se pueden apuntar hasta el ').$plazoTexto($t['limite']) : 'Sin plazo' }}</small>
         <details>

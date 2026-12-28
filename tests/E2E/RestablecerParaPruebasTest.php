@@ -65,7 +65,7 @@ class RestablecerParaPruebasTest extends E2ETestCase
         $fExtra = $this->diaLibre(3, $this->dia(60));
         DB::table('app_cuadrante_dias')->where('cuadrante_id', $cuad(3, $fExtra))->where('fecha', $fExtra)->update(['tipo' => 'trabajo', 'turno' => 'dia']);
         DB::table('app_vacantes')->insert(['fecha' => $fExtra, 'turno' => 'dia', 'policia_asignado_id' => 3, 'creado_por_id' => 1, 'creado_en' => now()]);
-        $this->ok(1, '/turnos-extra', ['municipio' => 'Muro', 'modalidad' => 'rango', 'fecha' => $this->dia(45), 'fecha_fin' => $this->dia(45), 'hora_inicio' => '10:00', 'hora_fin' => '14:00', 'plazas' => 1, 'motivo' => 'Concierto']);
+        $this->ok(1, '/turnos-extra', ['municipio' => 'Muro', 'modalidad' => 'rango', 'fecha' => $this->dia(45), 'fecha_fin' => $this->dia(45), 'hora_inicio' => '10:00', 'hora_fin' => '14:00', 'plazas' => 1, 'motivo' => 'Concierto', 'inscripcion_hasta' => $this->plazo()]);
         DB::table('app_turnos_extra_preferencias')->insert(['policia_id' => 4, 'fecha' => $fExtra, 'turno' => 'dia', 'orden' => 1]);
         $fAjuste = $this->diaLibre(2, $this->dia(70));
         app(CuadranteAdminService::class)->aplicarAjuste(Policia::find(1), 2, $fAjuste, 'doble', 'Prueba');

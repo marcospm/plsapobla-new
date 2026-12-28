@@ -7,8 +7,8 @@
 <div class="guia-caja guia-info">
     <p class="guia-caja-titulo">Qué conseguirás con esta guía</p>
     <ul class="mb-0">
-        <li>Comunicar las horas que has hecho de una <strong>especialidad</strong> (por ejemplo, VioGén).</li>
-        <li>Saber hasta cuándo lo puedes hacer y quién lo aprueba.</li>
+        <li>Comunicar las horas que haces de una <strong>especialidad</strong> (por ejemplo, VioGén).</li>
+        <li>Saber de qué días las puedes comunicar y quién las aprueba.</li>
         <li>Qué hacer con la <strong>hoja de horas extra</strong> cuando te las aprueben.</li>
     </ul>
 </div>
@@ -17,8 +17,8 @@
     <p class="mb-0">Las especialidades las asigna el administrador. Si no tienes ninguna, la app te dice <strong>«No tienes ninguna especialidad asignada. Pide al administrador que te la asigne.»</strong></p>
 </div>
 <div class="guia-caja guia-nota">
-    <p class="guia-caja-titulo">Hay un plazo</p>
-    <p class="mb-0">Las horas se comunican <strong>cuando ya se han hecho</strong>, en las horas siguientes al final de tu último turno de ese día (por defecto, 6 horas). La pantalla te dice hasta cuándo estás a tiempo.</p>
+    <p class="guia-caja-titulo">Cualquier día y cuando quieras</p>
+    <p class="mb-0">Sirven para un día que trabajas, <strong>antes o después de tu turno</strong>, o para un <strong>día libre</strong>. No hay plazo: las puedes comunicar antes de hacerlas o después.</p>
 </div>
 
 <h2 class="guia-part">Comunicar las horas</h2>
@@ -32,9 +32,8 @@
 </x-guia-paso>
 
 <x-guia-paso numero="3" titulo="Rellénalo y toca «Guardar»" img="x03-formulario.png" movil alt="Formulario Comunicar horas de servicios especiales">
-    <p>El recuadro azul te dice <strong>de qué días</strong> todavía puedes comunicar horas.</p>
     <p>Elige la <strong>Especialidad</strong> y la <strong>Fecha</strong>, y pon la <strong>Hora de inicio</strong> y la <strong>Hora de fin</strong>. La app calcula cuánto tiempo es.</p>
-    <p>Esas horas no se pueden pisar con tu turno ni con otro servicio que ya tengas (un turno extra, las horas de policía tutor…).</p>
+    <p>Esas horas no se pueden pisar con tu turno ni con otro servicio que ya tengas (un turno extra, las horas de policía tutor…). Siguen las mismas reglas que el cuadrante: entre todo no se puede pasar de la <strong>jornada máxima</strong> ni quedarte sin el <strong>descanso</strong>. Tampoco valen para un día que estés de baja, de vacaciones o con otra ausencia.</p>
     <p>El <strong>Detalle</strong> es opcional (por ejemplo, «Seguimiento de dos casos»). Toca <strong>Guardar</strong>.</p>
 </x-guia-paso>
 
@@ -49,11 +48,11 @@
 <x-guia-paso numero="5" titulo="Toca «Rellenar hoja de horas extra»" img="x05-hoja.png" movil alt="Horas de especialidad aprobadas con el botón Rellenar hoja de horas extra">
     <p>Son horas extra, así que llevan la <strong>misma hoja</strong> que los turnos extra. Cuando te las aprueban recibes un aviso, y arriba en <strong>Inicio</strong> y en <strong>Horas de servicios especiales</strong> te sale un recuadro con el botón <strong>Rellenar hoja</strong>.</p>
     <p>También la puedes abrir desde las horas aprobadas, con <strong>Rellenar hoja de horas extra</strong>, o en <strong>Mis hojas de horas extra</strong>.</p>
-    <p>Si las has <strong>comunicado tú</strong>, la puedes rellenar y enviar en cuanto te las aprueban. Si te las han <strong>asignado</strong> para más adelante, desde la hora en que empiezan; el recuadro sale cuando acaban.</p>
+    <p>La puedes rellenar y enviar cuando están aprobadas, desde la hora en que empiezan; el recuadro sale cuando acaban.</p>
     <p>La fecha, las horas y el motivo ya salen puestos. Revísalos, completa lo que falte y toca <strong>Enviar</strong>. Mientras no esté <strong>procesada</strong>, la puedes corregir o tocar <strong>Cancelar envío</strong>.</p>
 </x-guia-paso>
 @else
-@include('guias._hoja-en-papel', ['numero' => 5, 'cuando' => 'Cuando te aprueban las horas (y, si te las asignan para más adelante, también cuando acaban)'])
+@include('guias._hoja-en-papel', ['numero' => 5, 'cuando' => 'Cuando te aprueban las horas (y, si son para más adelante, también cuando acaban)'])
 @endif
 
 <h2 class="guia-part">Los estados</h2>
@@ -71,7 +70,7 @@
     <ul class="mb-0">
         <li>Cada agente ve <strong>solo sus horas</strong> (y su responsable, las de sus agentes); tú ves las de todos. Encima de la lista, <strong>Lo mío</strong> tiene las tuyas y <strong>De todos</strong>, las de la plantilla. Ahí, en <strong>Agente</strong>, eliges a uno.</li>
         <li>En <strong>Horas de servicios especiales</strong> tienes el botón <strong>Asignar</strong>: elige el <strong>Agente</strong> (cualquiera con especialidad) y registra las horas en su nombre. Quedan aprobadas al guardarlas y le llega un aviso{{ \App\Services\HojaHorasExtraService::activa() ? ' y le sale la hoja de horas extra por rellenar (la puede enviar desde la hora en que empiezan)' : ', que también le recuerda que rellene la hoja de horas extra' }}.</li>
-        <li>Si son para más adelante, la app no deja asignarlas si se pisan con otro servicio del agente, si no le dejan el descanso o si se pasa de la jornada máxima. Tampoco le dejará coger después un turno extra que no encaje con ellas.</li>
+        <li>La app no deja asignarlas ni comunicarlas si se pisan con otro servicio del agente, si no le dejan el descanso o si se pasa de la jornada máxima. Tampoco le dejará coger después un turno extra que no encaje con ellas.</li>
         <li>Tus propias horas quedan pendientes y las puedes <strong>aprobar tú mismo</strong>.</li>
     </ul>
 </div>

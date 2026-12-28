@@ -132,10 +132,13 @@ class AvisosTurnosExtraService
                 continue;
             }
             $quien = Policia::query()->whereIn('id', $asignados->pluck('policia_id'))->pluck('numero_interno')->map(fn ($n) => "Nº {$n}")->implode(', ');
+            $g = TurnoMunicipalService::armar($t, $inscripciones);
             foreach ($inscripciones->where('estado', 'inscrito') as $i) {
                 if (self::unaVez("no-asignado-mun:{$i->policia_id}:{$t->id}")) {
+                    $ultima = $g['asignadas']->sortBy('asignado_en')->last();
+                    $motivo = $ultima ? $this->motivoNoAsignado($g, $ultima, (int) $i->policia_id) : null;
                     $lineas[(int) $i->policia_id][] = "{$t->municipio} del ".Fechas::corta($t->fecha_inicio)
-                        .($quien !== '' ? ': '.($asignados->count() === 1 ? 'lo tiene ' : 'lo tienen ').$quien : '').'.';
+                        .($quien !== '' ? ': '.($asignados->count() === 1 ? 'lo tiene ' : 'lo tienen ').$quien.($motivo ? " ({$motivo})" : '') : '').'.';
                 }
             }
         }
@@ -178,7 +181,7 @@ class AvisosTurnosExtraService
         $desde = now()->subDays(self::DIAS)->getTimestamp();
         $terminados = $this->reparto->abiertas()
             ->filter(fn (array $g) => $g['limite'] && RepartoExtraService::plazoTerminado($g) && strtotime($g['limite']) >= $desde)
-            ->filter(fn (array $g) => self::unaVez("fin-plazo:{$g['fecha']}:{$g['turno']}:{$g['limite']}"));
+            ->filter(fn (array $g) => self::unaVez("fin-plazo:{$g['fecha']}:{$g['claveTurno']}:{$g['limite']}"));
         if ($terminados->isEmpty()) {
             return 0;
         }

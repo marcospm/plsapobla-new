@@ -10,12 +10,12 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Inicio de cada agente: lo que tiene disponible y le toca hacer a él (turnos extra abiertos para
- * apuntarse, los de otros municipios, su lista de preferencia sin ordenar…), con enlace a donde se hace.
+ * apuntarse, su lista de preferencia sin ordenar…), con enlace a donde se hace.
  * Es el equivalente, para el plantel, de las alertas de gestión del panel de inicio.
  */
 class PanelAgenteService
 {
-    public function __construct(private AppState $state, private RepartoExtraService $reparto, private TurnoMunicipalService $municipales) {}
+    public function __construct(private AppState $state, private RepartoExtraService $reparto) {}
 
     /**
      * @return list<array{num: int, texto: string, detalle: ?string, url: string, destacado: bool}>
@@ -129,18 +129,6 @@ class PanelAgenteService
                 + ['url' => "{$index}#te-abiertos", 'destacado' => true];
         }
 
-        $otros = $this->municipalesParaMi($u);
-        if ($otros) {
-            $n = count($otros);
-            $avisos[] = [
-                'num' => $n,
-                'texto' => $n === 1 ? 'turno extra en otro municipio abierto' : 'turnos extra en otros municipios abiertos',
-                'detalle' => self::hasta(collect($otros)->filter()->min()),
-                'url' => "{$index}#te-abiertos",
-                'destacado' => true,
-            ];
-        }
-
         $sinOrden = RepartoExtraService::sinOrdenar($mis['lista']);
         if ($sinOrden) {
             $avisos[] = [
@@ -167,34 +155,6 @@ class PanelAgenteService
     }
 
     /**
-     * Turnos de otros municipios abiertos, en plazo, a los que el agente aún no se ha apuntado y puede.
-     *
-     * @return list<?string> plazo para apuntarse de cada uno
-     */
-    private function municipalesParaMi(Policia $u): array
-    {
-        $turnos = DB::table(TurnoMunicipalService::T)->where('activo', true)->where('fecha_fin', '>=', Fechas::hoy())->get();
-        if ($turnos->isEmpty()) {
-            return [];
-        }
-        $inscripciones = DB::table(TurnoMunicipalService::I)->whereIn('turno_municipal_id', $turnos->pluck('id'))->get()->groupBy('turno_municipal_id');
-        $agenda = TurnoMunicipalService::agendaPara([(int) $u->id], $turnos);
-        $plazos = [];
-        foreach ($turnos as $t) {
-            $insc = $inscripciones[$t->id] ?? collect();
-            $yaEsta = $insc->contains(fn ($i) => (int) $i->policia_id === (int) $u->id && in_array($i->estado, ['inscrito', 'asignado'], true));
-            if ($yaEsta || TurnoMunicipalService::estado($t, $insc) !== 'abierto' || ! TurnoExtraService::plazoAbierto($t->inscripcion_hasta)) {
-                continue;
-            }
-            if ($this->municipales->motivoNoPuedeApuntarse($t, $u, $agenda) === null) {
-                $plazos[] = $t->inscripcion_hasta;
-            }
-        }
-
-        return $plazos;
-    }
-
-    /**
      * Los turnos extra a los que aún se puede apuntar, dejando claro que es voluntario y, si ya está en alguno, que ese lo tiene hecho.
      *
      * @return array{num: int, texto: string, detalle: string}
@@ -210,10 +170,5 @@ class PanelAgenteService
         return ['num' => $n, 'texto' => 'Ya estás apuntado a '.($apuntados === 1 ? '1 turno extra' : "{$apuntados} turnos extra")
             .'. Hay '.($n === 1 ? '1 más al' : "{$n} más a los").' que no te has apuntado',
             'detalle' => 'Si te interesa'.($n === 1 ? '' : ' alguno').', apúntate'.($plazo ? " antes del {$plazo}" : '').'. Si no, no tienes que hacer nada.'];
-    }
-
-    private static function hasta(?string $limite): ?string
-    {
-        return $limite ? 'Apúntate hasta el '.(new DateTimeImmutable($limite))->setTimezone(Fechas::tz())->format('d/m H:i') : null;
     }
 }

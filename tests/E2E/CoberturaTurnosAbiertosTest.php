@@ -123,7 +123,7 @@ class CoberturaTurnosAbiertosTest extends E2ETestCase
         $f = $this->diaLibreHolgado(4, $this->dia(80));
         $id = (int) DB::table('turnos_municipales')->insertGetId(['municipio' => 'Campanet', 'plazas' => 1, 'fecha_inicio' => $f, 'fecha_fin' => $f,
             'hora_inicio' => '10:00', 'hora_fin' => '12:00', 'detalle' => 'Fira', 'activo' => true, 'inscripcion_hasta' => now()->addDays(2), 'creado_por_id' => 1, 'creado_en' => now()]);
-        $senal = fn () => (string) str($this->pantalla(1))->after('Campanet')->before('Ver ficha');
+        $senal = fn () => (string) str($this->pantalla(1))->after('En Campanet')->before('Ver ficha');
         $this->assertStringContainsString('✕ Falta 1 agente', $senal());
         DB::table('turnos_municipales_inscripciones')->insert(['turno_municipal_id' => $id, 'policia_id' => 4, 'estado' => 'inscrito', 'inscrito_en' => now()]);
         $this->assertStringContainsString('✓ Gente suficiente', $senal());
