@@ -37,6 +37,13 @@
     <p>Elige el <strong>Día</strong> y toca <strong>Ver</strong>, o usa <strong>Día anterior</strong> y <strong>Día siguiente</strong>. En <strong>Municipio</strong> puedes elegir cualquiera de Mallorca.</p>
 </x-guia-paso>
 
+<div class="guia-caja guia-nota" id="farmacias-pin">
+    <p class="guia-caja-titulo">Verlas sin iniciar sesión</p>
+    <p>Abre <strong>policialocalsapobla.es/farmacias</strong>, escribe el <strong>PIN</strong> y toca <strong>Ver farmacias</strong>. Es la misma página y se actualiza sola cada minuto.</p>
+    <p>El PIN es <strong>el mismo que el de la vista directa del cuadrante</strong> (policialocalsapobla.es/vista): si ya lo has puesto en una, la otra se abre sin pedirlo. En el mismo móvil <strong>no te lo volverá a pedir en 12 horas</strong>.</p>
+    <p>Puedes poner esa dirección como icono en la pantalla del móvil, igual que la app.</p>
+</div>
+
 <div class="guia-caja guia-info">
     <p class="guia-caja-titulo">Bueno es saberlo</p>
     <ul class="mb-0">

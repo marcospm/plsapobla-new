@@ -12,7 +12,7 @@ class WebController extends Controller
 {
     public function home(AppState $state)
     {
-        return view('web.home', ['w' => WebContent::actual($state)]);
+        return view('web.home', ['w' => WebContent::actual($state), 'farmacias' => $state->moduloVisible('otros')]);
     }
 
     /** Política de privacidad de la conexión con Google Drive (la pide Google para publicarla). */

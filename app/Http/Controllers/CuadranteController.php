@@ -12,6 +12,7 @@ use App\Services\TurnoExtraService;
 use App\Support\AppState;
 use App\Support\CuadranteMensual;
 use App\Support\CuadranteRepository;
+use App\Support\PinVista;
 use App\Support\Reglas;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -89,31 +90,6 @@ class CuadranteController extends Controller
             'puedeAjustar' => CuadranteAdminService::puedeAjustar($user),
             'puedeBaja' => BajaService::puedeRegistrarDeOtros($user) && ($user->isAdmin() || $state->moduloVisible('bajas')),
         ]);
-    }
-
-    /** Cookie que recuerda el PIN de /vista en el dispositivo: «hasta cuándo|huella». */
-    private const COOKIE_PIN_VISTA = 'vista_pin';
-
-    /** Horas que se recuerda el PIN de /vista desde que se pone. */
-    public const HORAS_PIN_VISTA = 12;
-
-    /** Huella del PIN actual: si se cambia PIN_VISTA, los dispositivos lo vuelven a pedir. */
-    private static function huellaPinVista(): string
-    {
-        return hash_hmac('sha256', (string) config('cuadrante.pin_vista'), (string) config('app.key'));
-    }
-
-    /** Sin PIN configurado o con sesión iniciada se entra; si no, el dispositivo tiene que haber puesto el PIN. */
-    private static function vistaDesbloqueada(Request $request): bool
-    {
-        if ((string) config('cuadrante.pin_vista') === '' || $request->user()) {
-            return true;
-        }
-
-        // La hora va en la cookie (cifrada): las guardadas antes de que caducara no la llevan y ya no valen.
-        [$hasta, $huella] = array_pad(explode('|', (string) $request->cookie(self::COOKIE_PIN_VISTA, ''), 2), 2, '');
-
-        return (int) $hasta > now()->timestamp && hash_equals(self::huellaPinVista(), $huella);
     }
 
     /** El dispositivo ya puso el PIN: su cookie guarda la huella vigente (si el PIN cambia, deja de valer). */
@@ -233,22 +209,12 @@ class CuadranteController extends Controller
         ])->header('Cache-Control', 'no-store, no-cache, must-revalidate')->header('X-Robots-Tag', 'noindex');
     }
 
-    /** Comprueba el PIN de /vista y lo recuerda en este dispositivo durante HORAS_PIN_VISTA. */
+    /** Comprueba el PIN de /vista y vuelve al mes que se pedía. */
     public function vistaPin(Request $request): RedirectResponse
     {
-        $pin = trim((string) $request->input('pin', ''));
         $mes = (string) $request->input('mes', '');
-        $destino = route('vista', preg_match('/^\d{4}-\d{2}$/', $mes) ? ['mes' => $mes] : []);
-        $correcto = (string) config('cuadrante.pin_vista');
-        if ($correcto === '') {
-            return redirect($destino);
-        }
-        if ($pin === '' || ! hash_equals($correcto, $pin)) {
-            return redirect($destino)->withErrors(['pin' => 'PIN incorrecto.']);
-        }
 
-        return redirect($destino)->withCookie(cookie(self::COOKIE_PIN_VISTA,
-            now()->addHours(self::HORAS_PIN_VISTA)->timestamp.'|'.self::huellaPinVista(), 60 * self::HORAS_PIN_VISTA));
+        return PinVista::comprobar($request, route('vista', preg_match('/^\d{4}-\d{2}$/', $mes) ? ['mes' => $mes] : []));
     }
 
     /**
@@ -257,7 +223,7 @@ class CuadranteController extends Controller
      */
     public function vista(Request $request, CuadranteRepository $repo)
     {
-        if (! self::vistaDesbloqueada($request)) {
+        if (! PinVista::desbloqueado($request)) {
             return response()->view('vista-pin', ['mes' => (string) $request->query('mes', '')])
                 ->header('Cache-Control', 'no-store, no-cache, must-revalidate');
         }

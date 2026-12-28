@@ -105,6 +105,7 @@ class GuiasAlDiaTest extends E2ETestCase
             '/inicio' => ['Ayuda', 'Otros'],
             '/otros' => ['Farmacias de guardia', 'RIACIB', 'Catastro', 'Avisos de AEMET'],
             '/farmacias-guardia' => ['Farmacias de guardia', 'Día', 'Municipio', 'Ver', 'Día anterior', 'Día siguiente'],
+            '/farmacias' => ['Farmacias de guardia', 'Día', 'Municipio'],
         ],
         'normativa' => [
             '/inicio' => ['Documentación e informes', 'Normativa'],

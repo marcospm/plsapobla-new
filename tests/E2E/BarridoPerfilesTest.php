@@ -124,7 +124,7 @@ class BarridoPerfilesTest extends E2ETestCase
         $notif = DB::table('app_notificaciones')->where('user_id', $pid)->value('id');
 
         return array_values(array_filter([
-            '/inicio', '/perfil', '/notificaciones', '/notificaciones?ver=nuevas', '/pendientes', '/cuadrante', "/cuadrante?mes={$mes}", '/cuadrante?mine=1', "/cuadrante?mine=1&mes={$mes}", '/vista',
+            '/inicio', '/perfil', '/notificaciones', '/notificaciones?ver=nuevas', '/pendientes', '/cuadrante', "/cuadrante?mes={$mes}", '/cuadrante?mine=1', "/cuadrante?mine=1&mes={$mes}", '/vista', '/farmacias',
             '/ap', '/ap/nueva', "/ap/nueva?fecha={$f}", "/ap/turnos?fecha={$f}", "/ap/{$i['ap']}", "/ap/{$i['ap_aprobado']}",
             '/compensacion', '/compensacion/nueva', "/compensacion/turnos?fecha={$f}", "/compensacion/{$i['compensacion']}",
             '/bajas', '/bajas/nueva', "/bajas/nueva?policia=7&fecha={$f}", "/bajas/turnos?fecha={$f}", "/bajas/{$i['bajas']}", "/bajas/{$i['bajas']}/editar",

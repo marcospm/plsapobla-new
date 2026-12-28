@@ -57,6 +57,9 @@ Route::get('/privacidad', [WebController::class, 'privacidad'])->name('web.priva
 Route::get('/vista', [CuadranteController::class, 'vista'])->name('vista');
 Route::get('/vista.html', [CuadranteController::class, 'vista']);
 Route::post('/vista/pin', [CuadranteController::class, 'vistaPin'])->middleware('throttle:10,1')->name('vista.pin');
+// Farmacias de guardia sin sesión, con el mismo PIN que /vista. El límite de abrirla lleva nombre para no gastar los intentos del PIN.
+Route::get('/farmacias', [FarmaciaGuardiaController::class, 'vista'])->middleware('throttle:60,1,farmacias')->name('farmacias');
+Route::post('/farmacias/pin', [FarmaciaGuardiaController::class, 'vistaPin'])->middleware('throttle:10,1')->name('farmacias.pin');
 // Link para compartir «Mi cuadrante» de un agente (sin sesión, con el PIN que pone él).
 Route::get('/c/{token}', [CuadranteController::class, 'compartido'])->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:60,1')->name('compartido');
 Route::post('/c/{token}/pin', [CuadranteController::class, 'compartidoPin'])->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:10,1')->name('compartido.pin');

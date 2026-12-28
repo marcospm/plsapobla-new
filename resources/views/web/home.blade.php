@@ -17,6 +17,7 @@
         <a class="pl-home-top-brand" href="{{ route('web.home') }}"><img src="{{ $logo }}" alt="" width="40" height="40"><span>{{ $w['brandShort'] }}</span></a>
         <div class="pl-home-top-actions">
             <a class="pl-home-intranet" href="{{ route('vista') }}">Quadrant</a>
+            @if ($farmacias)<a class="pl-home-intranet" href="{{ route('farmacias') }}">Farmàcies</a>@endif
             <a class="pl-home-intranet" href="{{ route('login') }}">{{ $w['intranetLabel'] }}</a>
         </div>
     </header>

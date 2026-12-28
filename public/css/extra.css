@@ -3217,6 +3217,16 @@ a.nav-user-link:focus {
     display: none;
   }
 
+  .pl-home-top-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .pl-home-intranet {
+    padding: 0.5rem 0.75rem;
+    font-size: 0.85rem;
+  }
+
   .pl-home-cta {
     flex-direction: column;
     align-items: stretch;

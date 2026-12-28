@@ -1,17 +1,24 @@
 @extends('layouts.app')
 
 @php
+    // /farmacias: la misma página sin iniciar sesión, con el PIN de /vista. Se recarga sola cada minuto.
+    $publica ??= false;
+    $ruta = $publica ? 'farmacias' : 'farmacias-guardia';
     $F = \App\Support\Fechas::class;
-    $mover = fn (int $dias) => route('farmacias-guardia', ['fecha' => date('Y-m-d', strtotime("{$fecha} {$dias} days")), 'municipio' => $municipio]);
+    $mover = fn (int $dias) => route($ruta, ['fecha' => date('Y-m-d', strtotime("{$fecha} {$dias} days")), 'municipio' => $municipio]);
 @endphp
 
 @section('title', 'Farmacias de guardia · Policía Local de Sa Pobla')
 
 @section('content')
 <div class="container">
-    <x-cabecera titulo="Farmacias de guardia" :volver="route('otros')" />
+    @if ($publica && ! auth()->check())
+        <x-cabecera titulo="Farmacias de guardia"><a href="{{ route('login') }}" class="btn btn-primary">Entrar en la app</a></x-cabecera>
+    @else
+        <x-cabecera titulo="Farmacias de guardia" :volver="route('otros')" />
+    @endif
 
-    <form method="GET" action="{{ route('farmacias-guardia') }}" class="card mb-4" id="form-farmacias"><div class="card-body d-flex gap-2 flex-wrap items-end">
+    <form method="GET" action="{{ route($ruta) }}" class="card mb-4" id="form-farmacias"><div class="card-body d-flex gap-2 flex-wrap items-end">
         <div class="form-group"><label class="form-label" for="fg-fecha">Día</label><input class="form-control" type="date" id="fg-fecha" name="fecha" value="{{ $fecha }}" required></div>
         <div class="form-group"><label class="form-label" for="fg-municipio">Municipio</label>
             <select class="form-control" id="fg-municipio" name="municipio">
@@ -19,7 +26,7 @@
             </select></div>
         <button class="btn btn-primary" type="submit">Ver</button>
         <a class="btn btn-secondary" href="{{ $mover(-1) }}">← Día anterior</a>
-        @if ($fecha !== $hoy)<a class="btn btn-secondary" href="{{ route('farmacias-guardia', ['municipio' => $municipio]) }}">Hoy</a>@endif
+        @if ($fecha !== $hoy)<a class="btn btn-secondary" href="{{ route($ruta, ['municipio' => $municipio]) }}">Hoy</a>@endif
         <a class="btn btn-secondary" href="{{ $mover(1) }}">Día siguiente →</a>
     </div></form>
 
@@ -60,6 +67,12 @@
     // Cambiar el municipio ya lo busca; el día, con «Ver» (al escribirlo a mano pasa por fechas a medias).
     var form = document.getElementById('form-farmacias');
     document.getElementById('fg-municipio').addEventListener('change', function () { form.requestSubmit(); });
+    @if ($publica)
+    // Mientras se elige otro día o municipio no se recarga.
+    var recargar = function () { if (!form.contains(document.activeElement)) location.reload(); };
+    setInterval(recargar, 60000);
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') recargar(); });
+    @endif
 })();
 </script>
 @endpush

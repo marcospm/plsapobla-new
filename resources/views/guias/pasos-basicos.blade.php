@@ -139,6 +139,9 @@
     <p class="guia-caja-titulo">La vista directa pide un PIN</p>
     <p>Al abrir <strong>policialocalsapobla.es/vista</strong> te pedirá un <strong>PIN</strong>. Escríbelo y toca <strong>Ver cuadrante</strong>. En el mismo móvil <strong>no te lo volverá a pedir en 12 horas</strong>.</p>
     <p>El PIN se lo tienes que pedir a <strong>David Uribe</strong> o <strong>Marcos Pacheco</strong>. Si ya has iniciado sesión en la app, no hace falta ponerlo.</p>
+    @if (\App\Http\Controllers\GuiaController::visible('otros'))
+        <p>Con el mismo PIN puedes ver las <strong>farmacias de guardia</strong> en <strong>policialocalsapobla.es/farmacias</strong>. También puedes ponerla como icono.</p>
+    @endif
 </div>
 
 <h3 class="guia-sub">Si tienes iPhone</h3>

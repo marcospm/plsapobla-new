@@ -117,6 +117,79 @@ class FarmaciasGuardiaTest extends E2ETestCase
         $this->ok(1, '/configuraciones', $datos);
     }
 
+    public function test_07_el_enlace_sin_sesion_pide_el_mismo_pin_que_la_vista_del_cuadrante(): void
+    {
+        $this->cofib(fn (string $f) => Http::response(self::pagina($f)));
+        config(['cuadrante.pin_vista' => 'Clave4321']);
+        $this->get('/farmacias?fecha='.$this->dia(5).'&municipio=Muro')->assertOk()->assertViewIs('vista-pin')->assertSee('Ver farmacias')->assertSee('no se volverá a pedir en 12 horas')
+            ->assertSee('name="fecha" value="'.$this->dia(5).'"', false)->assertSee('action="'.route('farmacias.pin').'"', false)
+            ->assertDontSee('PERICAS TORRENS')->assertDontSee('manifest.json')->assertHeader('X-Robots-Tag', 'noindex');
+        Http::assertNothingSent();
+
+        // Con el PIN mal no se entra; se vuelve a lo que se pedía, y lo que no vale no se arrastra.
+        $this->post('/farmacias/pin', ['pin' => 'clave4321', 'fecha' => $this->dia(5), 'municipio' => 'Madrid'])->assertRedirect('/farmacias?fecha='.$this->dia(5))
+            ->assertSessionHasErrors('pin')->assertCookieMissing('vista_pin');
+        $this->post('/farmacias/pin', ['pin' => ''])->assertSessionHasErrors('pin')->assertCookieMissing('vista_pin');
+        $cookie = $this->post('/farmacias/pin', ['pin' => 'Clave4321', 'municipio' => 'Muro'])->assertRedirect('/farmacias?municipio=Muro')->getCookie('vista_pin')->getValue();
+
+        // Solo las farmacias: los enlaces siguen en /farmacias y no llevan a nada de dentro.
+        $this->flushSession();
+        $html = (string) $this->withCookie('vista_pin', $cookie)->get('/farmacias')->assertOk()->assertViewIs('farmacias-guardia')->assertSee('PERICAS TORRENS')
+            ->assertSee('Entrar en la app')->assertHeader('X-Robots-Tag', 'noindex')->getContent();
+        preg_match_all('~<a [^>]*href="'.preg_quote(url('/'), '~').'(/[^"?]*)~', $html, $m);
+        $this->assertEqualsCanonicalizing(['/farmacias', '/login'], array_values(array_unique($m[1])));
+        $this->assertStringNotContainsString('/farmacias-guardia', $html);
+
+        // Puesto en una, vale para la otra; el resto de la app sigue pidiendo usuario.
+        $this->withCookie('vista_pin', $cookie)->get('/vista')->assertViewIs('cuadrante.mensual');
+        foreach (['/farmacias-guardia', '/otros', '/inicio', '/cuadrante'] as $url) {
+            $this->withCookie('vista_pin', $cookie)->get($url)->assertRedirect('/login');
+        }
+
+        // Caduca a las 12 horas y si se cambia el PIN.
+        $this->travel(721)->minutes();
+        $this->withCookie('vista_pin', $cookie)->get('/farmacias')->assertViewIs('vista-pin');
+        $this->travelBack();
+        config(['cuadrante.pin_vista' => '9999']);
+        $this->withCookie('vista_pin', $cookie)->get('/farmacias')->assertViewIs('vista-pin');
+        $this->defaultCookies = [];
+
+        // Con sesión no se pide, y sin PIN configurado queda abierta, como /vista.
+        $this->puedeVer(4, '/farmacias')->assertViewIs('farmacias-guardia');
+        auth()->forgetGuards();
+        $this->flushSession();
+        config(['cuadrante.pin_vista' => '']);
+        $this->get('/farmacias')->assertViewIs('farmacias-guardia');
+    }
+
+    public function test_08_los_intentos_del_pin_se_cuentan_juntos_con_los_de_la_vista(): void
+    {
+        $this->cofib(fn (string $f) => Http::response(self::pagina($f)));
+        config(['cuadrante.pin_vista' => '4321']);
+        // Abrir la página no gasta intentos.
+        foreach (range(1, 12) as $_) {
+            $this->get('/farmacias')->assertOk();
+        }
+        foreach (range(1, 5) as $_) {
+            $this->post('/farmacias/pin', ['pin' => '1'])->assertRedirect('/farmacias');
+            $this->post('/vista/pin', ['pin' => '1'])->assertRedirect('/vista');
+        }
+        $this->post('/farmacias/pin', ['pin' => '4321'])->assertTooManyRequests();
+        $this->post('/vista/pin', ['pin' => '4321'])->assertTooManyRequests();
+    }
+
+    public function test_09_el_enlace_sale_en_la_web_publica_y_se_apaga_con_el_boton_otros(): void
+    {
+        config(['cuadrante.pin_vista' => '4321']);
+        $this->get('/web')->assertSee('href="'.route('vista').'"', false)->assertSee('href="'.route('farmacias').'"', false);
+        $this->guardarReglas(['dashboard' => ['modulos' => ['otros' => false]]]);
+        $this->app->forgetScopedInstances();
+        $this->get('/web')->assertSee('href="'.route('vista').'"', false)->assertDontSee('/farmacias"', false);
+        $this->get('/farmacias')->assertNotFound();
+        $this->post('/farmacias/pin', ['pin' => '4321'])->assertNotFound()->assertCookieMissing('vista_pin');
+        $this->guardarReglas(['dashboard' => ['modulos' => ['otros' => true]]]);
+    }
+
     public function test_05_guardia_de_24_horas(): void
     {
         $f = Fechas::hoy();
