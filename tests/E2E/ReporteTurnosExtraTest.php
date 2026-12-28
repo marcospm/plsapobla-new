@@ -4,9 +4,10 @@ namespace Tests\E2E;
 
 use App\Services\ReporteService;
 use App\Support\Fechas;
+use App\Support\RelacionHorasExtra;
 use Illuminate\Support\Facades\DB;
 
-/** Reporte de turnos extra: resumido (una línea por agente, con lo hecho, lo pendiente y el total del año) o detallado, y fechas rápidas. */
+/** Reporte de horas extra (turnos extra, especiales y prolongaciones): resumido como la hoja del tablón o detallado, filtro por tipo y fechas rápidas. */
 class ReporteTurnosExtraTest extends E2ETestCase
 {
     private const URL = '/reportes/turnos-extra';
@@ -18,37 +19,79 @@ class ReporteTurnosExtraTest extends E2ETestCase
         $this->travelTo('2027-06-15 10:00:00');
     }
 
-    private function local(string $fecha, string $turno, int $pid): string
+    private function local(string $fecha, string $turno, int $pid, string $motivo = 'Fiestas'): string
     {
-        return 'L'.DB::table('app_vacantes')->insertGetId(['fecha' => $fecha, 'turno' => $turno, 'motivo' => 'Fiestas', 'policia_asignado_id' => $pid]);
+        return 'L'.DB::table('app_vacantes')->insertGetId(['fecha' => $fecha, 'turno' => $turno, 'motivo' => $motivo, 'policia_asignado_id' => $pid]);
     }
 
-    public function test_resumido_por_defecto_con_lo_hecho_lo_pendiente_y_el_total_del_anio(): void
+    private function especial(string $fecha, int $pid, string $especialidad): string
     {
-        // Agente 3: un turno hecho y otro por hacer en junio, y uno en mayo que solo suma en el año. Agente 4: uno en curso y uno de otro municipio hecho.
-        $sel = [$this->local('2027-06-10', 'dia', 3), $this->local('2027-06-20', 'extra@18:00-22:00', 3), $this->local('2027-06-15', 'dia', 4)];
-        $this->local('2027-05-05', 'noche', 3);
+        $esp = DB::table('app_especialidades')->where('nombre', $especialidad)->value('id') ?? DB::table('app_especialidades')->insertGetId(['codigo' => strtolower($especialidad), 'nombre' => $especialidad]);
+
+        return 'E'.DB::table('app_solicitudes_turno_especifico')->insertGetId(['especialidad_id' => $esp, 'solicitante_id' => $pid, 'creado_por_id' => $pid, 'fecha' => $fecha, 'minutos' => 150, 'motivo' => 'Seguimiento', 'estado' => 'aprobada', 'creado_en' => now()]);
+    }
+
+    private function prolongacion(string $fecha, int $pid): string
+    {
+        return 'P'.DB::table('app_solicitudes_prolongacion')->insertGetId(['solicitante_id' => $pid, 'creado_por_id' => $pid, 'fecha' => $fecha, 'turno' => 'dia', 'minutos' => 60, 'motivo' => 'Relevo tarde', 'cuenta_para_prioridad' => 0, 'estado' => 'aprobada', 'creado_en' => now()]);
+    }
+
+    public function test_resumido_es_la_hoja_mensual_y_se_filtra_por_tipo(): void
+    {
+        DB::table('policias')->where('id', 4)->update(['categoria' => 'Oficial']);
+        $sel = [$this->local('2027-06-20', 'extra@18:00-22:00', 3), $this->local('2027-06-10', 'dia', 3, 'Cubrir baja (Nº 105)'), $this->local('2027-06-15', 'noche', 4, '')];
         $m = DB::table('turnos_municipales')->insertGetId(['municipio' => 'Muro', 'plazas' => 1, 'fecha_inicio' => '2027-06-12', 'fecha_fin' => '2027-06-12', 'hora_inicio' => '09:00', 'hora_fin' => '14:00',
             'activo' => true, 'inscripcion_hasta' => now(), 'creado_por_id' => 1, 'creado_en' => now()]);
         DB::table('turnos_municipales_inscripciones')->insert(['turno_municipal_id' => $m, 'policia_id' => 4, 'estado' => 'asignado', 'inscrito_en' => now(), 'asignado_por_id' => 1, 'asignado_en' => now()]);
-        $q = self::URL.'?desde=2027-06-01&hasta=2027-06-30&generar=1&'.http_build_query(['sel' => [...$sel, "M{$m}"]]);
+        $sel = [...$sel, "M{$m}", $this->especial('2027-06-11', 3, 'VioGén'), $this->prolongacion('2027-06-14', 3)];
+        $q = self::URL.'?desde=2027-06-01&hasta=2027-06-30&generar=1&'.http_build_query(['sel' => $sel]);
 
         $html = (string) $this->puedeVer(1, $q)->getContent();
-        // Turnos, Sa Pobla, otro municipio, hechas, por hacer, periodo y año.
-        $this->assertSame(['2', '16', '0', '12', '4', '16 h', '28 h'], $this->fila($html, '102'));
-        $this->assertSame(['2', '12', '5', '5', '12', '17 h', '17 h'], $this->fila($html, '103'));
-        $this->assertSame(['4', '28', '5', '17', '16', '33 h', ''], $this->fila($html, 'Total general'));
-        $this->assertStringContainsString('17 h hechas · 16 h por hacer', $html);
         $resultado = $this->resultado($html);
-        $this->assertStringNotContainsString('10/06/2027', $resultado, 'Resumido: sin los días');
-        $this->assertStringContainsString('Total 2027', $resultado);
+        $this->assertStringContainsString('RELACIÓ HORES EXTRES POLICIA LOCAL MES DE JUNY 2027', $resultado);
+        $this->assertStringContainsString('TOTAL HORES', $resultado);
+        // Primero los oficiales; cada agente, por fecha. Lo que cubre una ausencia sale con el turno, sin decir a quién cubre.
+        $esperado = [['OF.103', '12-juny', 'MURO', '5'], ['OF.103', '15-juny', 'HORABAIXA', '12'],
+            ['CP.102', '10-juny', 'DIA', '12'], ['CP.102', '11-juny', 'VIOGÉN', '2,5'], ['CP.102', '14-juny', 'PROLONGACIÓ', '1'], ['CP.102', '20-juny', 'FIESTAS', '4']];
+        $this->assertSame($esperado, $this->filas($resultado));
+        $this->assertStringContainsString('20,5 h hechas · 16 h por hacer', $html);
         $this->assertStringContainsString('Ver detallado', $resultado);
 
         $detallado = $this->resultado((string) $this->puedeVer(1, $q.'&modo=detallado')->getContent());
-        $this->assertStringContainsString('10/06/2027', $detallado);
         $this->assertMatchesRegularExpression('/20\/06\/2027 · <b>por hacer<\/b>/', $detallado);
         $this->assertDoesNotMatchRegularExpression('/10\/06\/2027 · <b>por hacer/', $detallado);
         $this->assertStringContainsString('Ver resumido', $detallado);
+
+        // Con los filtros se separa: solo especiales, solo prolongaciones o solo turnos extra.
+        foreach (['especiales' => 'VIOGÉN', 'prolongaciones' => 'PROLONGACIÓ'] as $clase => $torn) {
+            $filas = $this->filas($this->resultado((string) $this->puedeVer(1, $q.'&tipos[]='.$clase)->getContent()));
+            $this->assertSame([$torn], array_column($filas, 2));
+        }
+        $extra = (string) $this->puedeVer(1, $q.'&tipos[]=extra')->getContent();
+        $this->assertCount(4, $this->filas($this->resultado($extra)));
+        $this->assertStringContainsString('<input type="hidden" name="tipos[]" value="extra">', $extra, 'Al generar se conserva el filtro');
+        $csv = $this->como(1)->get(self::URL.'?formato=csv&tipos[]=prolongaciones')->streamedContent();
+        $this->assertStringContainsString(';Prolongaciones;No', $csv);
+        $this->assertStringNotContainsString('VioGén', $csv);
+    }
+
+    public function test_las_direcciones_de_antes_llevan_al_reporte_ya_filtrado(): void
+    {
+        foreach (['turnos-especificos' => 'especiales', 'prolongacion' => 'prolongaciones'] as $antes => $clase) {
+            $this->como(1)->get("/reportes/{$antes}?desde=2027-06-01")->assertRedirect(route('reportes.ver', ['turnos-extra', 'tipos' => [$clase], 'desde' => '2027-06-01']));
+        }
+        $this->puedeVer(1, '/reportes')->assertSee('Horas extra')->assertDontSee('Prolongación de jornada');
+    }
+
+    public function test_la_hoja_reparte_en_tres_columnas_en_orden_y_sin_partir_agentes(): void
+    {
+        $linea = ['ini' => '2027-04-02', 'fin' => '2027-04-02', 'torn' => 'DIA', 'horas' => 12.0];
+        $agentes = array_map(fn (int $n) => ['pid' => 9000 + $n, 'lineas' => array_fill(0, $n % 3 + 1, $linea)], range(1, 9));
+        $hoja = RelacionHorasExtra::hoja($agentes, '2027-04-01', '2027-04-30');
+        $this->assertSame("RELACIÓ HORES EXTRES POLICIA LOCAL MES D'ABRIL 2027", $hoja['titulo']);
+        $this->assertCount(3, $hoja['columnas']);
+        $this->assertSame(array_map(fn (int $n) => 'CP.'.(9000 + $n), range(1, 9)), collect($hoja['columnas'])->flatten(1)->map(fn (array $b) => $b[0]['agente'])->all());
+        $this->assertStringEndsWith('DES DE 02/04/2027 FINS A 20/04/2027', RelacionHorasExtra::hoja($agentes, '2027-04-02', '2027-04-20')['titulo']);
     }
 
     public function test_los_botones_de_fechas_filtran_y_se_marca_el_elegido(): void
@@ -64,7 +107,7 @@ class ReporteTurnosExtraTest extends E2ETestCase
         $this->assertMatchesRegularExpression('~aria-current="true"\s*>Mes pasado</a>~u', $html);
         $this->assertSame(1, substr_count($html, 'aria-current="true"'));
         // Los demás reportes también los tienen, y siguen con un solo botón para generar.
-        $this->puedeVer(1, '/reportes/prolongacion')->assertSee('Mes pasado')->assertSee('Generar reporte')->assertDontSee('Generar resumido');
+        $this->puedeVer(1, '/reportes/policia-tutor')->assertSee('Mes pasado')->assertSee('Generar reporte')->assertDontSee('Generar resumido');
     }
 
     private function resultado(string $html): string
@@ -72,17 +115,15 @@ class ReporteTurnosExtraTest extends E2ETestCase
         return substr($html, $i = (int) strpos($html, 'Resultado del reporte'), strpos($html, 'id="form-sel"') - $i);
     }
 
-    /** @return list<string> las celdas de la fila que empieza por ese texto, sin la primera */
-    private function fila(string $html, string $empieza): array
+    /** @return list<list<string>> las líneas de la hoja: agente, día, turno y horas */
+    private function filas(string $html): array
     {
-        preg_match_all('~<tr[^>]*>(.*?)</tr>~s', $this->resultado($html), $filas);
-        foreach ($filas[1] as $f) {
+        preg_match_all('~<tr>(<td class="rel-agente">.*?)</tr>~s', $html, $filas);
+
+        return array_map(function (string $f): array {
             preg_match_all('~<td[^>]*>(.*?)</td>~s', $f, $c);
-            $celdas = array_map(fn ($x) => trim(strip_tags($x)), $c[1]);
-            if (str_starts_with($celdas[0] ?? '', $empieza)) {
-                return array_slice($celdas, 1);
-            }
-        }
-        $this->fail("No sale {$empieza}");
+
+            return array_map(fn (string $x) => html_entity_decode(trim(strip_tags($x))), $c[1]);
+        }, $filas[1]);
     }
 }

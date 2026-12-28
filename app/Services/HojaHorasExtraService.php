@@ -181,7 +181,7 @@ class HojaHorasExtraService
     }
 
     /** Como turno lleva el nombre de la especialidad. Los registrados antes de pedir las horas solo tienen duración. */
-    private function asigEspecifico(object $s): array
+    public static function asigEspecifico(object $s): array
     {
         $esp = trim((string) $s->esp_nombre) ?: 'Turno especial';
         $detalle = trim((string) $s->motivo);
@@ -198,7 +198,7 @@ class HojaHorasExtraService
     }
 
     /** Su fecha es la del día en que empieza de verdad: tras un turno de noche, el siguiente. */
-    private static function asigProlongacion(object $s): array
+    public static function asigProlongacion(object $s): array
     {
         $fecha = substr((string) ($s->dia_inicio ?? null ?: $s->fecha), 0, 10);
 

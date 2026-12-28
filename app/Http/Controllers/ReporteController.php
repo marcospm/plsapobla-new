@@ -9,7 +9,7 @@ use App\Services\ReporteSolicitudesService;
 use App\Services\TipoPermisoService;
 use App\Support\Csv;
 use App\Support\Fechas;
-use App\Support\Prioridad;
+use App\Support\RelacionHorasExtra;
 use Illuminate\Http\Request;
 
 class ReporteController extends Controller
@@ -31,16 +31,20 @@ class ReporteController extends Controller
         abort_unless(isset(ReporteService::TIPOS[$tipo]), 404);
         $desde = self::fecha($request->query('desde'));
         $hasta = self::fecha($request->query('hasta'));
-        $partidas = $this->svc->partidas($tipo, $desde, $hasta);
+        // Turnos extra, turnos especiales y prolongaciones van en el mismo reporte: por defecto, todo.
+        $todas = array_keys(ReporteService::CLASES_EXTRA);
+        $clases = $tipo === 'turnos-extra' ? (array_values(array_intersect($todas, (array) $request->query('tipos', $todas))) ?: $todas) : $todas;
+        $filtroClases = $clases === $todas ? [] : ['tipos' => $clases];
+        $partidas = $this->svc->partidas($tipo, $desde, $hasta, $clases);
         if ($request->query('formato') === 'csv') {
             $nums = Policia::pluck('numero_interno', 'id');
 
-            // En las prolongaciones, además, si contaban para las horas extra.
-            $prol = $tipo === 'prolongacion';
+            // En horas extra, además, de qué son y, en las prolongaciones, si contaban para las horas extra.
+            $extra = $tipo === 'turnos-extra';
 
-            return Csv::descargar('reporte-'.$tipo.'-'.date('Y-m-d'), ['Fecha', 'Lugar', 'Detalle', 'Horario', 'Horas', 'Agentes', ...($prol ? ['Cuenta para horas extra'] : [])],
+            return Csv::descargar('reporte-'.$tipo.'-'.date('Y-m-d'), ['Fecha', 'Lugar', 'Detalle', 'Horario', 'Horas', 'Agentes', ...($extra ? ['Tipo', 'Cuenta para horas extra'] : [])],
                 array_map(fn ($p) => [$p['fecha'], $p['lugar'], $p['detalle'], $p['horario'], (float) $p['horas'],
-                    collect($p['agentes'])->map(fn ($id) => 'Nº '.($nums[$id] ?? $id))->implode(', '), ...($prol ? [($p['cuentaExtra'] ?? false) ? 'Sí' : 'No'] : [])], $partidas));
+                    collect($p['agentes'])->map(fn ($id) => 'Nº '.($nums[$id] ?? $id))->implode(', '), ...($extra ? [ReporteService::CLASES_EXTRA[$p['clase']], isset($p['cuentaExtra']) ? ($p['cuentaExtra'] ? 'Sí' : 'No') : ''] : [])], $partidas));
         }
         $resumen = null;
         $sel = null;
@@ -48,15 +52,14 @@ class ReporteController extends Controller
             $sel = array_map('strval', (array) $request->query('sel', []));
             $elegidas = array_values(array_filter($partidas, fn ($p) => in_array($p['id'], $sel, true)));
             if (! $elegidas) {
-                return redirect()->route('reportes.ver', [$tipo] + $request->only('desde', 'hasta'))->withErrors(['sel' => 'Selecciona al menos una línea para generar el reporte.']);
+                return redirect()->route('reportes.ver', [$tipo] + $request->only('desde', 'hasta') + $filtroClases)->withErrors(['sel' => 'Selecciona al menos una línea para generar el reporte.']);
             }
             $resumen = $this->svc->resumen($elegidas);
         }
-        // Los turnos extra salen resumidos (una línea por agente, con su total del año) si no se pide el detallado.
+        // Las horas extra salen resumidas (la hoja mensual del tablón) si no se pide el detallado.
         $resumido = $resumen && $tipo === 'turnos-extra' && $request->query('modo') !== 'detallado';
-        $anio = (int) substr($hasta ?: ($desde ?: Fechas::hoy()), 0, 4);
 
-        return view('reportes.ver', ['resumido' => $resumido, 'anio' => $anio, 'delAnio' => $resumido ? Prioridad::stats($anio) : [], 'periodos' => ReporteService::periodos(Fechas::hoy()),
+        return view('reportes.ver', ['resumido' => $resumido, 'relacion' => $resumido ? RelacionHorasExtra::hoja($resumen['agentes'], $desde, $hasta) : null, 'clases' => $clases, 'filtroClases' => $filtroClases, 'periodos' => ReporteService::periodos(Fechas::hoy()),
             'tipo' => $tipo, 'titulo' => ReporteService::TIPOS[$tipo][0], 'partidas' => $partidas, 'resumen' => $resumen,
             'sel' => $sel, 'desde' => $desde, 'hasta' => $hasta, 'nums' => Policia::pluck('numero_interno', 'id')]);
     }

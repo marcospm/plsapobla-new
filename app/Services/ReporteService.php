@@ -6,22 +6,25 @@ use App\Models\Policia;
 use App\Support\CuadranteMensual;
 use App\Support\Fechas;
 use App\Support\Prioridad;
+use App\Support\RelacionHorasExtra;
 use DateTimeImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Reportes (reportes.js + renderTurnosExtraReporte, renderProlongacionReporte, renderReporte de específicos).
  * Cada reporte devuelve "partidas" seleccionables; el resumen agrupa por agente con sus líneas y horas.
- * Partida: [id, lugar, detalle, fecha, horario, horas, dias?, agentes => [pid...], extra?, hecha? (el turno ya ha terminado)]
+ * Partida: [id, lugar, detalle, fecha, horario, horas, dias?, agentes => [pid...], hecha? (el turno ya ha terminado)]
+ * Las de horas extra llevan además clase, ini, fin y torn, para la hoja mensual (RelacionHorasExtra).
  */
 class ReporteService
 {
     public const TIPOS = [
-        'turnos-extra' => ['Turnos extra', 'Extras locales y de otro municipio en estado Cubierto. Filtra por fechas y selecciona turnos.'],
-        'prolongacion' => ['Prolongación de jornada', 'Prolongaciones aprobadas. Filtra por fechas.'],
-        'turnos-especificos' => ['Turnos específicos', 'Horas de especialidades (VIOGEN, etc.) aprobadas.'],
+        'turnos-extra' => ['Horas extra', 'Turnos extra cubiertos (Sa Pobla y otros municipios), turnos especiales (VioGén, etc.) y prolongaciones aprobadas, juntos o por separado.'],
         'policia-tutor' => ['Policía tutor', 'Horas de policía tutor. Filtra por fechas, selecciona periodos y genera el resumen.'],
     ];
+
+    /** Lo que junta el reporte de horas extra: su filtro «Qué incluir». */
+    public const CLASES_EXTRA = ['extra' => 'Turnos extra', 'especiales' => 'Turnos especiales', 'prolongaciones' => 'Prolongaciones'];
 
     private static function bool(mixed $v): bool
     {
@@ -38,19 +41,28 @@ class ReporteService
         return $p->nombre ? "{$num} · {$p->nombre}" : (string) $num;
     }
 
-    public function partidas(string $tipo, ?string $desde, ?string $hasta): array
+    /** @param  list<string>|null  $clases  en horas extra, qué incluir (claves de CLASES_EXTRA); null = todo */
+    public function partidas(string $tipo, ?string $desde, ?string $hasta, ?array $clases = null): array
     {
         if ($desde && $hasta && $hasta < $desde) {
             return [];
         }
 
         return match ($tipo) {
-            'turnos-extra' => $this->turnosExtra($desde, $hasta),
-            'prolongacion' => $this->prolongaciones($desde, $hasta),
-            'turnos-especificos' => $this->especificos($desde, $hasta),
+            'turnos-extra' => $this->horasExtra($desde, $hasta, $clases ?? array_keys(self::CLASES_EXTRA)),
             'policia-tutor' => $this->tutor($desde, $hasta),
             default => [],
         };
+    }
+
+    /** @param  list<string>  $clases */
+    private function horasExtra(?string $desde, ?string $hasta, array $clases): array
+    {
+        $out = [...(in_array('extra', $clases, true) ? $this->turnosExtra($desde, $hasta) : []), ...(in_array('especiales', $clases, true) ? $this->especificos($desde, $hasta) : []),
+            ...(in_array('prolongaciones', $clases, true) ? $this->prolongaciones($desde, $hasta) : [])];
+        usort($out, fn ($a, $b) => strcmp($b['ini'], $a['ini']));
+
+        return $out;
     }
 
     private function turnosExtra(?string $desde, ?string $hasta): array
@@ -67,7 +79,7 @@ class ReporteService
             $b = $vs->first();
             $motivo = TurnoExtraService::motivoVisible($b->motivo) ?: ($b->solicitud_ap_id ? 'AP' : ($b->solicitud_baja_id ? 'Baja' : ($b->solicitud_vacaciones_id ? 'Vacaciones' : '')));
             $plazas = $vs->contains(fn ($v) => self::bool($v->sin_limite_plazas)) ? null : $vs->count();
-            $out[] = ['id' => 'L'.$b->id, 'lugar' => 'Sa Pobla', 'detalle' => trim('Local'.($motivo ? ' · '.$motivo : '')), 'fecha' => Fechas::corta($fecha), 'orden' => $fecha,
+            $out[] = ['id' => 'L'.$b->id, 'lugar' => 'Sa Pobla', 'detalle' => trim('Local'.($motivo ? ' · '.$motivo : '')), 'fecha' => Fechas::corta($fecha), 'clase' => 'extra', 'ini' => $fecha, 'fin' => $fecha, 'torn' => RelacionHorasExtra::tornLocal($turno, $motivo),
                 'horario' => CuadranteMensual::labelTurno($turno), 'horas' => Prioridad::horasExtraLocal($turno), 'agentes' => $asig, 'plazas' => $plazas,
                 'hecha' => HojaHorasExtraService::terminado(HojaHorasExtraService::asigLocal($b))];
         }
@@ -81,12 +93,11 @@ class ReporteService
             }
             $d0 = substr($t->fecha_inicio, 0, 10);
             $d1 = substr((string) ($t->fecha_fin ?: $t->fecha_inicio), 0, 10);
-            $out[] = ['id' => 'M'.$t->id, 'lugar' => $t->municipio ?: '—', 'detalle' => trim('Otro municipio'.($t->detalle ? ' · '.$t->detalle : '')), 'orden' => $d0,
+            $out[] = ['id' => 'M'.$t->id, 'lugar' => $t->municipio ?: '—', 'detalle' => trim('Otro municipio'.($t->detalle ? ' · '.$t->detalle : '')), 'clase' => 'extra', 'ini' => $d0, 'fin' => $d1, 'torn' => mb_strtoupper($t->municipio ?: 'Altre municipi'),
                 'fecha' => Fechas::corta($d0).($d1 !== $d0 ? ' – '.Fechas::corta($d1) : ''), 'horario' => ($t->hora_inicio ?: '—').'–'.($t->hora_fin ?: '—'),
                 'horas' => Prioridad::horasMunicipal($t), 'agentes' => $asig, 'plazas' => $t->plazas,
                 'hecha' => HojaHorasExtraService::terminado(HojaHorasExtraService::asigMun($t, 0))];
         }
-        usort($out, fn ($a, $b) => strcmp($b['orden'], $a['orden']));
 
         return $out;
     }
@@ -98,15 +109,17 @@ class ReporteService
         // cuentaExtra: si quien la aprobó marcó «Cuenta para horas extra» (solo esas suman en la prioridad).
         return $q->get()->map(fn ($s) => ['id' => 'P'.$s->id, 'lugar' => 'Prolongación', 'detalle' => trim((string) $s->motivo),
             'fecha' => Fechas::corta($s->fecha), 'horario' => ProlongacionService::horario($s) ?? CuadranteMensual::labelTurno($s->turno), 'horas' => Prioridad::redondear(((int) $s->minutos) / 60), 'agentes' => [(int) $s->solicitante_id],
+            'clase' => 'prolongaciones', 'ini' => substr($s->fecha, 0, 10), 'fin' => substr($s->fecha, 0, 10), 'torn' => 'PROLONGACIÓ', 'hecha' => HojaHorasExtraService::terminado(HojaHorasExtraService::asigProlongacion($s)),
             'cuentaExtra' => self::bool($s->cuenta_para_prioridad ?? false)])->all();
     }
 
     private function especificos(?string $desde, ?string $hasta): array
     {
-        $esp = DB::table('app_especialidades')->pluck('nombre', 'id');
-        $q = DB::table('app_solicitudes_turno_especifico')->where('estado', 'aprobada')->when($desde, fn ($q) => $q->where('fecha', '>=', $desde))->when($hasta, fn ($q) => $q->where('fecha', '<=', $hasta))->orderByDesc('fecha')->orderByDesc('id');
+        $q = DB::table('app_solicitudes_turno_especifico as s')->leftJoin('app_especialidades as e', 'e.id', '=', 's.especialidad_id')->where('s.estado', 'aprobada')
+            ->when($desde, fn ($q) => $q->where('s.fecha', '>=', $desde))->when($hasta, fn ($q) => $q->where('s.fecha', '<=', $hasta))->orderByDesc('s.fecha')->orderByDesc('s.id')->select('s.*', 'e.nombre as esp_nombre');
 
-        return $q->get()->map(fn ($s) => ['id' => 'E'.$s->id, 'lugar' => $esp[$s->especialidad_id] ?? 'Especialidad', 'detalle' => trim((string) $s->motivo),
+        return $q->get()->map(fn ($s) => ['id' => 'E'.$s->id, 'lugar' => $s->esp_nombre ?: 'Especialidad', 'detalle' => trim((string) $s->motivo), 'clase' => 'especiales',
+            'ini' => substr($s->fecha, 0, 10), 'fin' => substr($s->fecha, 0, 10), 'torn' => mb_strtoupper($s->esp_nombre ?: 'Torn especial'), 'hecha' => HojaHorasExtraService::terminado(HojaHorasExtraService::asigEspecifico($s)),
             'fecha' => Fechas::corta($s->fecha), 'horario' => ProlongacionService::horario($s) ?? Prioridad::formatoHoras(((int) $s->minutos) / 60).' h', 'horas' => Prioridad::redondear(((int) $s->minutos) / 60), 'agentes' => [(int) $s->solicitante_id]])->all();
     }
 
@@ -145,25 +158,21 @@ class ReporteService
             'Mes pasado' => [$pasado->format('Y-m-01'), $pasado->format('Y-m-t')], 'Este año' => [$hoy->format('Y-01-01'), $hoy->format('Y-12-31')]];
     }
 
-    /** Resumen por agente de las partidas seleccionadas (orden: más horas primero). En turnos extra, «hechas» son las de turnos ya terminados y «mun», las de otro municipio. */
+    /** Resumen por agente de las partidas seleccionadas (orden: más horas primero). En horas extra, «hechas» son las de turnos ya terminados. */
     public function resumen(array $partidas): array
     {
         $pol = Policia::whereIn('id', collect($partidas)->pluck('agentes')->flatten()->unique()->all() ?: [0])->get()->keyBy('id');
         $map = [];
-        $tot = $hechas = $mun = 0.0;
+        $tot = $hechas = 0.0;
         $n = 0;
         foreach ($partidas as $it) {
             foreach ($it['agentes'] as $pid) {
-                $map[$pid] ??= ['pid' => $pid, 'label' => self::etiqueta($pol[$pid] ?? null, $pid), 'total' => 0, 'horas' => 0.0, 'hechas' => 0.0, 'mun' => 0.0, 'dias' => 0, 'lineas' => []];
+                $map[$pid] ??= ['pid' => $pid, 'label' => self::etiqueta($pol[$pid] ?? null, $pid), 'total' => 0, 'horas' => 0.0, 'hechas' => 0.0, 'dias' => 0, 'lineas' => []];
                 $map[$pid]['total']++;
                 $map[$pid]['horas'] = Prioridad::redondear($map[$pid]['horas'] + $it['horas']);
                 if ($it['hecha'] ?? true) {
                     $map[$pid]['hechas'] = Prioridad::redondear($map[$pid]['hechas'] + $it['horas']);
                     $hechas = Prioridad::redondear($hechas + $it['horas']);
-                }
-                if (str_starts_with($it['id'], 'M')) {
-                    $map[$pid]['mun'] = Prioridad::redondear($map[$pid]['mun'] + $it['horas']);
-                    $mun = Prioridad::redondear($mun + $it['horas']);
                 }
                 $map[$pid]['dias'] += $it['dias'] ?? 0;
                 $map[$pid]['lineas'][] = $it;
@@ -174,7 +183,7 @@ class ReporteService
         $ag = array_values($map);
         usort($ag, fn ($a, $b) => [$b['horas'], $b['total'], $a['label']] <=> [$a['horas'], $a['total'], $b['label']]);
 
-        return ['agentes' => $ag, 'totalHoras' => $tot, 'hechas' => $hechas, 'mun' => $mun, 'asignaciones' => $n, 'partidas' => count($partidas)];
+        return ['agentes' => $ag, 'totalHoras' => $tot, 'hechas' => $hechas, 'asignaciones' => $n, 'partidas' => count($partidas)];
     }
 
     /** Balance de servicios: horas por tipo y agente (en el mes, o en el año en curso). */

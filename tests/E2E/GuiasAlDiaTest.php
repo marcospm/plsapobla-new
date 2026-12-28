@@ -81,6 +81,8 @@ class GuiasAlDiaTest extends E2ETestCase
             '/prolongacion/{prolongacion}' => ['Rellenar hoja de horas extra'],
             '/hojas-horas-extra/prolongacion/{prolongacion}' => ['Hoja de horas extra', 'Prolongación de jornada', 'Enviar'],
             '/prolongacion/nueva' => ['Comunicar prolongación', 'Fecha del turno prolongado', 'Turno', 'Hora de inicio', 'Hora de fin', 'Motivo', 'Guardar'],
+            '/reportes' => ['Horas extra'],
+            '/reportes/turnos-extra' => ['Qué incluir', 'Turnos extra', 'Turnos especiales', 'Prolongaciones'],
         ],
         'turnos-especificos' => [
             '/inicio' => ['Refuerzos y horas', 'Turnos/horas especiales', 'Rellenar hoja'],
@@ -88,6 +90,8 @@ class GuiasAlDiaTest extends E2ETestCase
             '/turnos-especificos/{especifico}' => ['Rellenar hoja de horas extra'],
             '/hojas-horas-extra/especifico/{especifico}' => ['Hoja de horas extra', 'Enviar'],
             '/turnos-especificos/nuevo' => ['Especialidad', 'Fecha', 'Hora de inicio', 'Hora de fin', 'Detalle (opcional)', 'Guardar'],
+            '/reportes' => ['Horas extra'],
+            '/reportes/turnos-extra' => ['Qué incluir', 'Turnos extra', 'Turnos especiales', 'Prolongaciones'],
         ],
         'hojas-servicio' => [
             '/inicio' => ['Documentación e informes', 'Hojas de servicio'],

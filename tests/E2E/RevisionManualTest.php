@@ -53,14 +53,14 @@ class RevisionManualTest extends E2ETestCase
         $this->assertTrue((bool) DB::table('app_solicitudes_prolongacion')->where('id', $p2->id)->value('cuenta_para_prioridad'));
         $this->assertEquals(3, Prioridad::stats($anio)[3]['prol']);
 
-        // El reporte de prolongaciones dice si cada una cuenta para las horas extra (pantalla, reporte generado y CSV).
+        // El reporte de horas extra dice si cada prolongación cuenta para las horas extra (pantalla, reporte generado y CSV).
         $this->ok(1, "/prolongacion/{$p->id}/editar", ['fecha' => $fecha, 'turno' => $turno, ...$this->trasTurno($turno, 120), 'motivo' => 'Detenido al final del turno', 'cuenta_para_prioridad' => 0]);
-        $html = $this->puedeVer(1, "/reportes/prolongacion?generar=1&sel[]=P{$p->id}&sel[]=P{$p2->id}")->getContent();
+        $html = $this->puedeVer(1, "/reportes/turnos-extra?tipos[]=prolongaciones&generar=1&sel[]=P{$p->id}&sel[]=P{$p2->id}")->getContent();
         $this->assertStringContainsString('Cuenta para horas extra', $html);
         $this->assertStringContainsString('<td data-label="Cuenta para horas extra">No</td>', $html);
         $this->assertStringContainsString('<td data-label="Cuenta para horas extra">Sí</td>', $html);
-        $this->assertStringContainsString('1 h cuentan para horas extra', $html);
-        $csv = $this->como(1)->get('/reportes/prolongacion?formato=csv')->streamedContent();
+        $this->assertStringContainsString('1 h de prolongación cuentan para horas extra', $html);
+        $csv = $this->como(1)->get('/reportes/turnos-extra?tipos[]=prolongaciones&formato=csv')->streamedContent();
         $this->assertStringContainsString('Cuenta para horas extra', $csv);
         $this->assertStringContainsString('Accidente al relevo', $csv);
     }

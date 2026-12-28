@@ -140,7 +140,7 @@ class BarridoPerfilesTest extends E2ETestCase
             '/ordenes-servicio', "/ordenes-servicio/{$i['orden']}/pdf", '/sugerencias', "/sugerencias/{$i['sugerencia']}",
             '/vestuario', '/vestuario/nueva', "/vestuario/{$i['vestuario']}", '/armamento', '/armamento/nueva', "/armamento/{$i['armamento']}",
             '/prioridad', '/prioridad?formato=csv', "/prioridad/{$pid}", '/prioridad/7', '/reportes', '/reportes/balance-servicios', '/reportes/balance-servicios?formato=csv',
-            '/reportes/turnos-extra', '/reportes/turnos-extra?formato=csv', '/reportes/prolongacion', '/reportes/turnos-especificos', '/reportes/policia-tutor', '/reportes/fin-de-semana', '/reportes/permisos-ausencias-cambios', '/reportes/permisos-ausencias-cambios?formato=csv',
+            '/reportes/turnos-extra', '/reportes/turnos-extra?formato=csv', '/reportes/turnos-extra?tipos[]=especiales', '/reportes/turnos-extra?tipos[]=prolongaciones', '/reportes/policia-tutor', '/reportes/fin-de-semana', '/reportes/permisos-ausencias-cambios', '/reportes/permisos-ausencias-cambios?formato=csv',
             '/reportes/compensacion', '/reportes/compensacion?formato=csv', '/compensacion/dias', '/compensacion/tipos',
             '/especialidades', '/mapa', '/mapa/nuevo', '/mapa/tipos',
             '/cuadrantes', '/cuadrantes/ajuste', "/cuadrantes/ajuste?policia=7&fecha={$f}", "/cuadrantes/ajuste?policia=15&fecha={$this->dia(5)}", "/cuadrantes/ajuste/historial?policia=7&fecha={$f}",
