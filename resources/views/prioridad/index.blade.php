@@ -7,11 +7,12 @@
 @section('content')
 <div class="container">
 <div class="prioridad-extra-page">
-    <x-cabecera titulo="Cómputo actual horas extra" ayuda="Orden de la plantilla para asignar turnos extra (Art. 12): primero quien tiene menos horas en el año. Cada 1 de enero todos vuelven a 0 h." :volver="route('dashboard')">
+    <x-cabecera titulo="Cómputo actual horas extra" ayuda="El orden para dar los turnos extra: primero quien tiene menos horas este año." :volver="route('dashboard')">
         <a href="{{ route('turnos-extra.index') }}" class="btn btn-secondary">Turnos extra</a>
         <a href="{{ route('prioridad.index', array_filter(['anio' => $anio, 'cat' => $cat !== 'all' ? $cat : null, 'q' => $texto]) + ['formato' => 'csv']) }}" class="btn btn-secondary">Descargar CSV</a>
         <x-slot:mas>
-            <strong>Cómo se ordena ({{ $anio }}):</strong> primero quien tiene <strong>menos horas de cobertura en ese año natural</strong> (turnos extra, otro municipio, prolongaciones y turnos específicos).
+            Es el orden de la plantilla del Art. 12.
+            <strong>Cómo se ordena ({{ $anio }}):</strong> primero quien tiene <strong>menos horas de cobertura en ese año natural</strong> (turnos extra, otro municipio, prolongaciones y servicios especiales).
             Si empatan, gana quien tiene <strong>más antigüedad</strong>: la fecha de antigüedad más antigua si los dos la tienen; si a alguno de los dos le falta o coincide, el <strong>número de agente más bajo</strong>. Si aún empatan, quien <strong>no está en prácticas</strong>.
             El contador <strong>se reinicia a 0 cada 1 de enero</strong> (no se arrastran horas de {{ $anio === $actual ? $anio - 1 : 'años anteriores' }}).
             El <strong>administrador</strong> y la categoría <strong>subinspector</strong> no cuentan en este ranking.
@@ -32,7 +33,7 @@
                 <div class="balance-stat-card"><span class="balance-stat-value">{{ $h($mias['extra']) }}</span><span class="balance-stat-label">Extras</span></div>
                 <div class="balance-stat-card"><span class="balance-stat-value">{{ $h($mias['mun']) }}</span><span class="balance-stat-label">Otro municipio</span></div>
                 <div class="balance-stat-card"><span class="balance-stat-value">{{ $h($mias['prol']) }}</span><span class="balance-stat-label">Prolongación</span></div>
-                <div class="balance-stat-card"><span class="balance-stat-value">{{ $h($mias['esp']) }}</span><span class="balance-stat-label">Específicos</span></div>
+                <div class="balance-stat-card"><span class="balance-stat-value">{{ $h($mias['esp']) }}</span><span class="balance-stat-label">Servicios especiales</span></div>
                 <div class="balance-stat-card balance-stat-card-accent"><span class="balance-stat-value">{{ $h($mias['total']) }} h</span><span class="balance-stat-label">Total cobertura</span></div>
             </div>
         @endif

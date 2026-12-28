@@ -36,7 +36,7 @@ class GuiasAlDiaTest extends E2ETestCase
         'cambio-de-turno' => [
             '/inicio' => ['Cambios de turno'],
             '/cambios' => ['Cambios de turno', 'Nuevo cambio'],
-            '/cambios/nueva' => ['Enviar propuesta'],
+            '/cambios/nueva' => ['Tu día', 'Tus próximos días con turno', 'Tu turno ese día', 'Ver combinaciones', 'Solo con el agente nº', 'O rellénalo a mano', 'Revisa y envía', 'Dejas de hacer', 'Haces a cambio', 'Motivo (opcional)', 'Enviar propuesta'],
         ],
         'ap' => [
             '/inicio' => ['Permisos y cambios', 'AP'],
@@ -77,21 +77,21 @@ class GuiasAlDiaTest extends E2ETestCase
         ],
         'prolongacion' => [
             '/inicio' => ['Refuerzos y horas', 'Prolongación'],
-            '/prolongacion' => ['Reportar', 'Mis hojas de horas extra', 'Rellenar hoja'],
+            '/prolongacion' => ['Comunicar prolongación', 'Mis hojas de horas extra', 'Rellenar hoja'],
             '/prolongacion/{prolongacion}' => ['Rellenar hoja de horas extra'],
             '/hojas-horas-extra/prolongacion/{prolongacion}' => ['Hoja de horas extra', 'Prolongación de jornada', 'Enviar'],
             '/prolongacion/nueva' => ['Comunicar prolongación', 'Fecha del turno prolongado', 'Turno', 'Hora de inicio', 'Hora de fin', 'Motivo', 'Guardar'],
             '/reportes' => ['Horas extra'],
-            '/reportes/turnos-extra' => ['Qué incluir', 'Turnos extra', 'Turnos especiales', 'Prolongaciones'],
+            '/reportes/turnos-extra' => ['Qué incluir', 'Turnos extra', 'Servicios especiales', 'Prolongaciones'],
         ],
         'turnos-especificos' => [
-            '/inicio' => ['Refuerzos y horas', 'Turnos/horas especiales', 'Rellenar hoja'],
-            '/turnos-especificos' => ['Reportar horas', 'Mis hojas de horas extra', 'Rellenar hoja'],
+            '/inicio' => ['Refuerzos y horas', 'Horas de servicios especiales', 'Rellenar hoja'],
+            '/turnos-especificos' => ['Comunicar horas', 'Mis hojas de horas extra', 'Rellenar hoja'],
             '/turnos-especificos/{especifico}' => ['Rellenar hoja de horas extra'],
             '/hojas-horas-extra/especifico/{especifico}' => ['Hoja de horas extra', 'Enviar'],
             '/turnos-especificos/nuevo' => ['Especialidad', 'Fecha', 'Hora de inicio', 'Hora de fin', 'Detalle (opcional)', 'Guardar'],
             '/reportes' => ['Horas extra'],
-            '/reportes/turnos-extra' => ['Qué incluir', 'Turnos extra', 'Turnos especiales', 'Prolongaciones'],
+            '/reportes/turnos-extra' => ['Qué incluir', 'Turnos extra', 'Servicios especiales', 'Prolongaciones'],
         ],
         'hojas-servicio' => [
             '/inicio' => ['Documentación e informes', 'Hojas de servicio'],

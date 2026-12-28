@@ -10,10 +10,10 @@
     $abrirNueva = old('_form') === 'nueva';
 @endphp
 <div class="container">
-    <x-cabecera titulo="Especialidades" ayuda="Qué agentes pueden reportar horas de cada especialidad en «Turnos específicos»." :volver="route('dashboard')">
+    <x-cabecera titulo="Especialidades" ayuda="Qué agentes pueden comunicar horas de cada especialidad en «Horas de servicios especiales»." :volver="route('dashboard')">
         <a href="#nueva-especialidad" class="btn btn-primary" onclick="document.getElementById('nueva-especialidad').open = true">+ Nueva especialidad</a>
         <x-slot:mas>
-            Solo el agente que tiene una especialidad puede reportar horas de ella. Si una especialidad ya no se usa, desactívala: deja de ofrecerse, pero se conservan sus horas reportadas. Solo se puede eliminar si no tiene horas.
+            Solo el agente que tiene una especialidad puede comunicar horas de ella. Si una especialidad ya no se usa, desactívala: deja de ofrecerse, pero se conservan sus horas comunicadas. Solo se puede eliminar si no tiene horas.
         </x-slot:mas>
     </x-cabecera>
 
@@ -73,7 +73,7 @@
                             {{ $nombres[$pid] ?? 'Nº '.($nums[$pid] ?? $pid) }}
                             <form method="POST" action="{{ route('especialidades.quitar', [$e->id, $pid]) }}">@csrf
                                 <button class="esp-chip-quitar" type="submit" aria-label="Quitar {{ $e->nombre }} a {{ $nombres[$pid] ?? 'este agente' }}" title="Quitar"
-                                        data-confirmar="¿Quitar «{{ $e->nombre }}» a {{ $nombres[$pid] ?? 'este agente' }}? Dejará de poder reportar horas de esta especialidad." data-confirmar-peligro>×</button>
+                                        data-confirmar="¿Quitar «{{ $e->nombre }}» a {{ $nombres[$pid] ?? 'este agente' }}? Dejará de poder comunicar horas de esta especialidad." data-confirmar-peligro>×</button>
                             </form>
                         </span>
                     @empty
@@ -101,7 +101,7 @@
                             <span class="text-muted texto-peq">Todos los agentes activos la tienen.</span>
                         @endif
                     @else
-                        <span class="text-muted texto-peq">Está desactivada: no se ofrece en «Turnos específicos» ni se pueden añadir agentes.</span>
+                        <span class="text-muted texto-peq">Está desactivada: no se ofrece en «Horas de servicios especiales» ni se pueden añadir agentes.</span>
                     @endif
 
                     <details class="esp-editar" @if ($editando) open @endif>
@@ -124,15 +124,15 @@
                                 </div>
                                 <label class="opcion-caja esp-form-ancho">
                                     <input type="checkbox" name="activo" value="1" @checked($e->activo)>
-                                    <span><strong>Activa</strong><br><small class="text-muted">Si la desactivas, deja de ofrecerse en «Turnos específicos». Las horas ya reportadas se conservan.</small></span>
+                                    <span><strong>Activa</strong><br><small class="text-muted">Si la desactivas, deja de ofrecerse en «Horas de servicios especiales». Las horas ya comunicadas se conservan.</small></span>
                                 </label>
                                 <div class="esp-form-acciones"><button class="btn btn-primary" type="submit">Guardar cambios</button></div>
                             </form>
                             <div class="esp-peligro">
                                 <form method="POST" action="{{ route('especialidades.destroy', $e->id) }}">@csrf
-                                    <button class="btn btn-sm btn-danger" type="submit" data-confirmar="¿Eliminar «{{ $e->nombre }}»? Se quita a todos sus agentes y no se puede deshacer. Si ya tiene horas reportadas no se podrá: desactívala en su lugar." data-confirmar-peligro>Eliminar especialidad</button>
+                                    <button class="btn btn-sm btn-danger" type="submit" data-confirmar="¿Eliminar «{{ $e->nombre }}»? Se quita a todos sus agentes y no se puede deshacer. Si ya tiene horas comunicadas no se podrá: desactívala en su lugar." data-confirmar-peligro>Eliminar especialidad</button>
                                 </form>
-                                <small class="text-muted">Solo si nunca se han reportado horas de ella.</small>
+                                <small class="text-muted">Solo si nunca se han comunicado horas de ella.</small>
                             </div>
                         </div>
                     </details>

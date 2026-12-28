@@ -661,3 +661,57 @@ td .marcar-leida { display: inline-flex; margin: 0 0 0 0.4rem; }
   .nav-volver { margin-left: -0.25rem; width: 2.25rem; }
   .nav-volver + .navbar-brand-con-roles { display: none; }
 }
+
+/* ---------- Listados en el móvil: filtros plegados tras un botón ---------- */
+.filtro-barra { display: none; }
+@media (max-width: 768px) {
+  .filtro-barra { display: flex; align-items: center; gap: .9rem; margin: 0 0 .75rem; }
+  .filtro-boton { min-height: 2.75rem; }
+  .filtro-boton::after { content: ' ▾'; }
+  .filtro-boton[aria-expanded="true"]::after { content: ' ▴'; }
+  .filtro-boton.filtro-puesto { background: #1e3a8a; color: #fff; }
+  .filtro-quitar { padding: .6rem 0; }
+}
+@media (max-width: 768px) and (scripting: enabled) {
+  form.card[data-autofiltro]:has(.balance-toolbar):not(.filtro-abierto), form[data-autofiltro]:not(.filtro-abierto) .balance-toolbar, #policia-filtros:not(.filtro-abierto) { display: none; }
+}
+
+/* ---------- Configuraciones: quién recibe el aviso para aprobar ---------- */
+.destinatarios-apartado { border-top: 1px solid #e5e7eb; }
+.destinatarios-apartado > summary { cursor: pointer; padding: .7rem 0; min-height: 2.75rem; }
+.destinatarios-lista { padding: 0 0 .9rem; }
+.destinatarios-persona { display: flex; align-items: center; gap: .6rem; padding: .4rem 0; cursor: pointer; }
+.destinatarios-persona small { display: block; }
+
+/* ---------- Policías en el móvil: una línea por agente, que se abre al tocarla ---------- */
+.celda-abrir { display: none; }
+@media (max-width: 768px) {
+  .tabla-abrible tr[data-policia-row] { padding: 0 .8rem; margin-bottom: .4rem; }
+  .tabla-abrible tr[data-policia-row]:not(.es-abierta) > td:not(.celda-abrir) { display: none; }
+  .table-stack-mobile.tabla-abrible td.celda-abrir { display: block; padding: 0; border: 0; }
+  .celda-abrir > button { display: flex; align-items: center; justify-content: space-between; gap: .5rem; width: 100%; min-height: 3rem; padding: .5rem 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .celda-abrir > button > span:first-child { flex: 1; min-width: 0; }
+  .celda-abrir > button::after { content: '▾'; color: #6b7280; }
+  .celda-abrir > button[aria-expanded="true"]::after { content: '▴'; }
+}
+
+/* ---------- Cambio de turno por pasos ---------- */
+.cm-paso { margin-bottom: 1.75rem; }
+.cm-paso-titulo { display: flex; align-items: center; gap: .55rem; margin: 0 0 .75rem; font-size: 1.1rem; }
+.cm-paso-titulo .te-paso-num { background: var(--color-primary); color: #fff; }
+.cm-solo { max-width: 16rem; }
+.cm-cuantas { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem 1rem; }
+.cm-cuantas > [hidden] { display: none; }
+.cm-cuantas > p { flex: 1 1 16rem; margin: 0; }
+.cm-combinaciones { margin-top: 1rem; }
+.cm-a-mano { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid #e5e7eb; }
+.cm-a-mano > h3 { margin: 0 0 .75rem; font-size: 1rem; }
+.cm-resumen { margin: 0 0 1rem; padding: .75rem 1rem; border: 1px solid #bfdbfe; border-radius: 10px; background: #eff6ff; }
+.cm-resumen > div { display: flex; gap: .25rem .75rem; padding: .2rem 0; }
+.cm-resumen dt { flex: 0 0 8rem; font-weight: 400; color: #4b5563; }
+.cm-resumen dd { margin: 0; font-weight: 700; }
+
+.ayuda-plegable + .alert { margin-top: .75rem; }
+
+/* Turno extra de otro municipio: el nombre, bien visible en la tarjeta. */
+.te-tarjeta-municipio { padding: .2rem .65rem; border-radius: 8px; background: #fef3c7; color: #78350f; font-weight: 700; }

@@ -43,7 +43,7 @@
         @elseif (trim((string) ($s->motivo ?? '')) !== '')<p><strong>Motivo:</strong> {{ $s->motivo }}</p>@endif
         @if (trim((string) ($s->excepcion_union ?? '')) !== '')<p id="excepcion-union"><strong>Registrado con más de 2 AP unidos (Art. 42 bis.3). Justificación:</strong> {{ $s->excepcion_union }}</p>@endif
         @if (!empty($prioridad))
-            <p class="text-muted">Prioridad por antigüedad en este periodo: {{ $prioridad['rank'] }}.º de {{ $prioridad['total'] }}.</p>
+            <p class="text-muted">{{ $prioridad['total'] === 1 ? 'Nadie más pide estas mismas fechas.' : 'Entre quienes piden estas mismas fechas, puesto por antigüedad: '.$prioridad['rank'].'.º de '.$prioridad['total'].'.' }}</p>
         @endif
         <p><strong>Estado:</strong> @include('partials.estado', ['estado' => $s->estado])</p>
         <x-pasos :pasos="$pasos" class="cambio-pasos" />

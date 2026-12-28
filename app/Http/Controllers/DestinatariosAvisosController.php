@@ -15,7 +15,7 @@ class DestinatariosAvisosController extends Controller
         $d = $request->validate(['app' => ['nullable', 'array'], 'app.*' => ['integer']]);
         DestinatariosAvisos::guardar($request->user(), $apartado, ['app' => $d['app'] ?? []]);
 
-        return redirect()->to(route(DestinatariosAvisos::APARTADOS[$apartado][1]).'#destinatarios-avisos')
+        return redirect()->to(route('configuraciones').'#cfg-avisos')
             ->with('status', 'Guardado quién recibe los avisos para aprobar.')->with('destinatarios_guardados', $apartado);
     }
 }

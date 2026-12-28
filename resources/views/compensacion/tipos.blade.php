@@ -4,7 +4,9 @@
 
 @section('content')
 <div class="container">
-    <x-cabecera titulo="Tipos de compensación" ayuda="De qué son los días y las horas que se le dan a un agente. Salen al añadirlos y en el reporte de compensación. Un tipo que ya se ha usado se puede renombrar, pero no eliminar." :volver="route('compensacion.dias')" />
+    <x-cabecera titulo="Tipos de compensación" ayuda="De qué son los días y las horas que se le dan a un agente." :volver="route('compensacion.dias')">
+        <x-slot:mas>De qué son los días y las horas que se le dan a un agente. Salen al añadirlos y en el reporte de compensación. Un tipo que ya se ha usado se puede renombrar, pero no eliminar.</x-slot:mas>
+    </x-cabecera>
 
     <div class="card mb-4"><div class="card-body">
         <h2 class="tarjeta-titulo">Nuevo tipo</h2>

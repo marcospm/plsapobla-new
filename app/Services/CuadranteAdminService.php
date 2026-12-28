@@ -47,7 +47,7 @@ class CuadranteAdminService
         'app_solicitudes_ap' => 'AP',
         'app_solicitudes_compensacion' => 'compensaciones',
         'app_solicitudes_prolongacion' => 'prolongaciones',
-        'app_solicitudes_turno_especifico' => 'turnos específicos',
+        'app_solicitudes_turno_especifico' => 'servicios especiales',
         'app_solicitudes_armamento' => 'solicitudes de armamento',
         'app_solicitudes_vestuario' => 'solicitudes de vestuario',
         'app_hojas_horas_extra' => 'hojas de horas extra',
@@ -82,7 +82,7 @@ class CuadranteAdminService
         'permisos' => ['Permisos', ['app_solicitudes_permiso']],
         'compensaciones' => ['Compensaciones', ['app_solicitudes_compensacion']],
         'prolongaciones' => ['Prolongaciones', ['app_solicitudes_prolongacion']],
-        'turnos_especificos' => ['Turnos específicos', ['app_solicitudes_turno_especifico']],
+        'turnos_especificos' => ['Horas de servicios especiales', ['app_solicitudes_turno_especifico']],
         'armamento_vestuario' => ['Armamento y vestuario', ['app_solicitudes_armamento', 'app_solicitudes_vestuario']],
         'turnos_extra' => ['Turnos extra (Sa Pobla y otro municipio)', ['app_hojas_horas_extra', RepartoExtraService::PREFERENCIAS, RepartoExtraService::MAXIMOS, TurnoExtraService::TABLA, 'turnos_municipales_inscripciones', 'turnos_municipales']],
         'hojas_servicio' => ['Hojas de servicio', ['app_hojas_servicio', 'app_hojas_servicio_previstas']],
@@ -407,7 +407,7 @@ class CuadranteAdminService
             }
             $archivosOrdenes = in_array('ordenes', $conservar, true) ? [] : DB::table('ordenes_servicio')->pluck('storage_path')->filter()->all();
             $borrarDocumentosPermisos = ! in_array('permisos', $conservar, true);
-            // Las hojas de horas extra van con su turno: las de turnos especiales, con los turnos específicos, y las de prolongación, con las prolongaciones.
+            // Las hojas de horas extra van con su turno: las de servicios especiales, con los servicios especiales, y las de prolongación, con las prolongaciones.
             $deCada = ['turnos_extra' => ['local', 'municipal'], 'turnos_especificos' => ['especifico'], 'prolongaciones' => ['prolongacion']];
             $hojas = DB::table(HojaHorasExtraService::TABLA)->whereNotIn('origen', array_merge([], ...array_values(array_intersect_key($deCada, array_flip($conservar)))));
             foreach (self::TABLAS_RESTABLECER as $tabla => $concepto) {

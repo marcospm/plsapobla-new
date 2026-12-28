@@ -26,7 +26,7 @@ class PendientesController extends Controller
     /** Títulos de los grupos de la bandeja, en este orden. */
     public const GRUPOS = [
         'cambios' => 'Cambios de turno', 'ap' => 'Asuntos propios', 'vacaciones' => 'Vacaciones', 'compensacion' => 'Días de compensación',
-        'bajas' => 'Bajas', 'permisos' => 'Permisos', 'prolongacion' => 'Prolongaciones', 'turnos-especificos' => 'Turnos específicos',
+        'bajas' => 'Bajas', 'permisos' => 'Permisos', 'prolongacion' => 'Prolongaciones', 'turnos-especificos' => 'Horas de servicios especiales',
         'vestuario' => 'Vestuario', 'armamento' => 'Armamento', 'hojasHorasExtra' => 'Hojas de horas extra', 'diasCompensacion' => 'Días por horas extra', 'sugerencias' => 'Sugerencias', 'copiaBase' => 'Copia de la base de datos',
         'hojasPorEnviar' => 'Tus hojas de horas extra', 'turnosPorOrdenar' => 'Tus turnos extra', 'cuantosTurnos' => 'Con cuántos turnos extra te conformas',
     ];
@@ -73,8 +73,8 @@ class PendientesController extends Controller
             // Desde la bandeja no se elige: por defecto no cuenta para las horas extra (se cambia editándola).
             'prolongacion.aprobar' => [fn () => app(ProlongacionService::class)->aprobar($u, $id), 'Prolongación aprobada. No cuenta para las horas extra.'],
             'prolongacion.rechazar' => [fn () => app(ProlongacionService::class)->rechazar($u, $id, $motivo), 'Prolongación rechazada.'],
-            'turnos-especificos.aprobar' => [fn () => app(TurnoEspecificoService::class)->aprobar($u, $id), 'Turno específico aprobado.'],
-            'turnos-especificos.rechazar' => [fn () => app(TurnoEspecificoService::class)->rechazar($u, $id, $motivo), 'Turno específico rechazado.'],
+            'turnos-especificos.aprobar' => [fn () => app(TurnoEspecificoService::class)->aprobar($u, $id), 'Servicio especial aprobado.'],
+            'turnos-especificos.rechazar' => [fn () => app(TurnoEspecificoService::class)->rechazar($u, $id, $motivo), 'Servicio especial rechazado.'],
         ];
         foreach ($ausencias as $clave => $servicio) {
             $acciones["{$clave}.aprobar"] = [fn () => app($servicio)->aprobar($u, $id), 'Solicitud aprobada.'];

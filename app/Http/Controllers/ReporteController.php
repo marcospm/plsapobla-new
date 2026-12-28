@@ -31,7 +31,7 @@ class ReporteController extends Controller
         abort_unless(isset(ReporteService::TIPOS[$tipo]), 404);
         $desde = self::fecha($request->query('desde'));
         $hasta = self::fecha($request->query('hasta'));
-        // Turnos extra, turnos especiales y prolongaciones van en el mismo reporte: por defecto, todo.
+        // Turnos extra, servicios especiales y prolongaciones van en el mismo reporte: por defecto, todo.
         $todas = array_keys(ReporteService::CLASES_EXTRA);
         $clases = $tipo === 'turnos-extra' ? (array_values(array_intersect($todas, (array) $request->query('tipos', $todas))) ?: $todas) : $todas;
         $filtroClases = $clases === $todas ? [] : ['tipos' => $clases];
@@ -145,7 +145,7 @@ class ReporteController extends Controller
 
         $balance = $this->svc->balance($mes, $q, $cat, $anio);
         if ($request->query('formato') === 'csv') {
-            return Csv::descargar('balance-'.($mes ?: $anio), ['Prioridad', 'Nº', 'Nombre', 'Categoría', 'Turnos extra (h)', 'Otro municipio (h)', 'Prolongaciones (h)', 'Específicos (h)', 'Total (h)'],
+            return Csv::descargar('balance-'.($mes ?: $anio), ['Prioridad', 'Nº', 'Nombre', 'Categoría', 'Turnos extra (h)', 'Otro municipio (h)', 'Prolongaciones (h)', 'Servicios especiales (h)', 'Total (h)'],
                 array_map(fn ($r) => [$r['prioridad'], $r['p']->numero_interno, $r['p']->nombre, $r['p']->categoria,
                     (float) $r['s']['extra'], (float) $r['s']['mun'], (float) $r['s']['prol'], (float) $r['s']['esp'], (float) $r['s']['total']], $balance['filas']));
         }

@@ -33,7 +33,7 @@ class ConfiguracionController extends Controller
         'vacaciones.minDotacionPorTurno' => ['Dotación mínima del turno con vacaciones', 0, 50, 3],
         'cambiosTurno.minHorasAntelacion' => ['Antelación mínima de un cambio de turno (horas)', 0, 8760, 72],
         'prolongacion.maxHorasPlazoSolicitud' => ['Plazo para comunicar una prolongación (horas tras el turno)', 0, 720, 6],
-        'turnoEspecifico.maxHorasPlazoSolicitud' => ['Plazo para reportar un turno específico (horas tras el turno)', 0, 720, 6],
+        'turnoEspecifico.maxHorasPlazoSolicitud' => ['Plazo para comunicar un servicio especial (horas tras el turno)', 0, 720, 6],
         'cuadrante.minPoliciasTurno' => ['Policías mínimos de servicio por turno', 1, 50, 3],
         'jornada.maxHoras' => ['Jornada máxima seguida (horas, Art. 1)', 1, 24, 16],
         'jornada.minHorasDescanso' => ['Descanso mínimo entre jornadas (horas)', 0, 24, 11],
@@ -48,7 +48,7 @@ class ConfiguracionController extends Controller
     public const LISTAS = [
         'turnosExtra.creadoresIds' => 'Pueden crear turnos extra (además de admin y responsables del cuadrante)',
         'turnosExtra.asignadoresIds' => 'Pueden asignar y desasignar turnos extra (además de admin y responsables del cuadrante)',
-        'turnoEspecifico.asignadoresIds' => 'Pueden asignar turnos específicos a cualquiera',
+        'turnoEspecifico.asignadoresIds' => 'Pueden asignar servicios especiales a cualquiera',
         'cuadrante.ajustadoresIds' => 'Responsables del cuadrante (además del admin)',
         'ordenesServicio.gestoresIds' => 'Gestionan órdenes de servicio',
         'sugerencias.destinatariosIds' => 'Reciben las sugerencias del buzón',

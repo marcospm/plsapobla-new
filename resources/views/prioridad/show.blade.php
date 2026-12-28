@@ -13,7 +13,7 @@
     <div class="mb-3"><a href="{{ route('turnos-extra.index') }}" class="btn btn-secondary btn-sm">← Turnos extra</a> <a href="{{ route('prioridad.index', ['anio' => $anio]) }}" class="btn btn-secondary btn-sm">← Cómputo actual</a></div>
     <div class="card mb-4"><div class="card-body">
         <h1>Coberturas · {{ $p->numero_interno ?: $p->username }}{{ $p->nombre ? ' · '.$p->nombre : '' }}</h1>
-        <p class="text-muted">Detalle de turnos extra, otros municipios, prolongaciones y turnos específicos en {{ $anio }}.</p>
+        <p class="text-muted">Detalle de turnos extra, otros municipios, prolongaciones y servicios especiales en {{ $anio }}.</p>
         <p><strong>{{ $h($st['total']) }} h</strong> · extra {{ $h($st['extra']) }} h · otro mun. {{ $h($st['mun']) }} h ·
             prol. {{ $h($st['prol']) }} h ·
             esp. {{ $h($st['esp']) }} h

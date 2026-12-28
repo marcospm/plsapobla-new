@@ -21,7 +21,43 @@
         });
     }
 
+    /** En el móvil los filtros van plegados tras un botón, que dice cuántos hay puestos (componentes.css los oculta). */
+    function plegar(form) {
+        if (!form.querySelector('.balance-toolbar')) { return; }
+        var barra = document.createElement('div');
+        barra.className = 'filtro-barra';
+        var boton = document.createElement('button');
+        boton.type = 'button';
+        boton.className = 'btn btn-secondary filtro-boton';
+        barra.appendChild(boton);
+        function puestos() {
+            return [].filter.call(form.elements, function (c) {
+                return c.name && c.type !== 'hidden' && c.type !== 'submit' && !c.disabled && c.name !== 'anio'
+                    && (c.type === 'checkbox' || c.type === 'radio' ? c.checked !== c.defaultChecked : String(c.value).trim() !== '' && c.value !== 'all');
+            }).length;
+        }
+        function pintar() {
+            var n = puestos(), abierto = form.classList.contains('filtro-abierto');
+            boton.textContent = abierto ? 'Ocultar filtros' : 'Filtrar' + (n ? ' (' + n + ')' : '');
+            boton.setAttribute('aria-expanded', abierto ? 'true' : 'false');
+            boton.classList.toggle('filtro-puesto', !abierto && n > 0);
+        }
+        boton.addEventListener('click', function () { form.classList.toggle('filtro-abierto'); pintar(); });
+        form.addEventListener('input', pintar);
+        if (puestos()) {
+            var quitar = document.createElement('a'), oculto = form.elements.ver;
+            quitar.className = 'filtro-quitar';
+            quitar.textContent = 'Quitar filtros';
+            var destino = (form.getAttribute('action') || location.pathname).split('#');
+            quitar.href = destino[0].split('?')[0] + (oculto ? '?ver=' + encodeURIComponent(oculto.value) : '') + (destino[1] ? '#' + destino[1] : '');
+            barra.appendChild(quitar);
+        }
+        form.parentNode.insertBefore(barra, form);
+        pintar();
+    }
+
     document.querySelectorAll('form[data-autofiltro]').forEach(function (form) {
+        plegar(form);
         var campo = form.querySelector('input[name="texto"], input[name="q"]');
         if (!campo) { return; }
         var temporizador = null, peticion = null, ultimo = campo.value.trim();

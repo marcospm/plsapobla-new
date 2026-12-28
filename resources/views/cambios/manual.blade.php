@@ -4,8 +4,9 @@
 
 @section('content')
 <div class="container">
-    <x-cabecera titulo="Cambio manual entre dos agentes" :volver="route('cambios.index')"
-        ayuda="Intercambias un turno de trabajo de un agente por uno de otro, como si se lo hubieran pedido entre ellos. Se comprueban las mismas reglas (antelación mínima de {{ $horas }} h, descanso, jornada máxima, policías mínimos, ausencias…). Antes de aplicarlo te enseña un resumen para que lo confirmes; al confirmarlo queda aprobado y aplicado en el cuadrante, y se avisa a los dos." />
+    <x-cabecera titulo="Cambio manual entre dos agentes" :volver="route('cambios.index')" ayuda="Intercambias un turno de un agente por uno de otro.">
+        <x-slot:mas>Intercambias un turno de trabajo de un agente por uno de otro, como si se lo hubieran pedido entre ellos. Se comprueban las mismas reglas (antelación mínima de {{ $horas }} h, descanso, jornada máxima, policías mínimos, ausencias…). Antes de aplicarlo te enseña un resumen para que lo confirmes; al confirmarlo queda aprobado y aplicado en el cuadrante, y se avisa a los dos.</x-slot:mas>
+    </x-cabecera>
     <div class="card"><div class="card-body">
         <form method="POST" action="{{ route('cambios.manual.revisar') }}" id="form-cambio-manual">
             @csrf

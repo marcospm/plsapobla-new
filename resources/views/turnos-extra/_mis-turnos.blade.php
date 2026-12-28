@@ -141,30 +141,39 @@
             @endforeach
 
             @if ($abiertosOtros->isNotEmpty())
-                <div class="te-mes-cab"><h3>Turnos especiales en otros municipios</h3></div>
+                <div class="te-mes-cab"><h3>Turnos extra en otros municipios</h3></div>
                 @foreach ($abiertosOtros->partition(fn ($it) => $it['yoInscrito'] || ! $it['bloqueo']) as $parte => $turnosParte)
                 @continue($turnosParte->isEmpty())
                 @if ($parte === 1)<details class="te-no-puedes"><summary>Turnos que no puedes hacer ({{ $turnosParte->count() }})</summary>@endif
                 <ul class="te-tarjetas">
                     @foreach ($turnosParte as $it)
-                        <li @class(['te-tarjeta', 'te-tarjeta-apuntado' => $it['yoInscrito'], 'te-fila-no' => ! $it['yoInscrito'] && $it['bloqueo']])>
+                        <li id="te-turno-{{ $it['ref'] }}" @class(['te-tarjeta', 'te-tarjeta-apuntado' => $it['yoInscrito'], 'te-fila-no' => ! $it['yoInscrito'] && $it['bloqueo']])>
                             <div class="te-tarjeta-info">
                                 <span class="te-tarjeta-fecha">@if ($it['fechaFin'] === $it['fecha']){{ $F::conDia($it['fecha']) }}@else{{ $F::corta($it['fecha']) }} – {{ $F::corta($it['fechaFin']) }}@endif</span>
                                 <span class="badge badge-secondary">{{ $it['horario'] }}</span>
-                                <span class="te-tarjeta-motivo"><strong>{{ $it['municipio'] }}</strong>{{ $it['motivo'] ? ' · '.$it['motivo'] : '' }}</span>
+                                <span class="te-tarjeta-municipio">En {{ $it['municipio'] }}</span>
+                                @if ($it['motivo'])<span class="te-tarjeta-motivo">{{ $it['motivo'] }}</span>@endif
                                 @if ($hasta($it['limite']))<span class="te-tarjeta-meta">Apúntate hasta el {{ $hasta($it['limite']) }}</span>@endif
                                 @include('turnos-extra._apuntados', ['inscritos' => $it['inscritos']])
                             </div>
                             <div class="te-tarjeta-accion">
                                 @if ($it['yoInscrito'])
                                     <span class="te-ok">✓ Estás apuntado</span>
-                                    <a href="{{ route('turnos-extra.show', $it['ref']) }}" class="te-ver">Ver detalles</a>
+                                    <form method="POST" action="{{ route('turnos-extra.accion', [$it['ref'], 'desapuntarse']) }}">
+                                        @csrf
+                                        <input type="hidden" name="volver" value="mis">
+                                        <button class="te-enlace-boton" type="submit" data-confirmar="¿Quitarte del turno del {{ $F::corta($it['fecha']) }} en {{ $it['municipio'] }}?" data-confirmar-peligro>Quitarme</button>
+                                    </form>
                                 @elseif ($it['bloqueo'])
                                     <span class="te-motivo-no">No puedes: {{ \Illuminate\Support\Str::after($it['bloqueo'], ': ') }}</span>
-                                    <a href="{{ route('turnos-extra.show', $it['ref']) }}" class="te-ver">Ver detalles</a>
                                 @else
-                                    <a href="{{ route('turnos-extra.show', $it['ref']) }}" class="btn btn-primary btn-grande">Ver y apuntarme</a>
+                                    <form method="POST" action="{{ route('turnos-extra.accion', [$it['ref'], 'apuntarse']) }}">
+                                        @csrf
+                                        <input type="hidden" name="volver" value="mis">
+                                        <button class="btn btn-primary btn-grande" type="submit">Apuntarme</button>
+                                    </form>
                                 @endif
+                                <a href="{{ route('turnos-extra.show', $it['ref']) }}" class="te-ver">Ver detalles</a>
                             </div>
                         </li>
                     @endforeach

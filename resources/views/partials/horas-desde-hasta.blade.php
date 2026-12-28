@@ -1,4 +1,4 @@
-{{-- Hora de inicio y de fin de una prolongación o de un turno especial; la duración se calcula sola. Recibe $id (prefijo) y $s. --}}
+{{-- Hora de inicio y de fin de una prolongación o de un servicio especial; la duración se calcula sola. Recibe $id (prefijo) y $s. --}}
 <div class="d-flex gap-2" style="flex-wrap:wrap">
     <div class="form-group" style="min-width:9rem">
         <label class="form-label" for="{{ $id }}-desde">Hora de inicio</label>

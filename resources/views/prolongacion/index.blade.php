@@ -7,10 +7,10 @@
     <div class="d-flex justify-content-between mb-4 page-actions" style="flex-wrap:wrap;gap:.75rem">
         <div>
             <h1>Prolongación de jornada</h1>
-            <p class="text-muted">Reporta horas extras de prolongación; las aprueba el administrador o un responsable del cuadrante.</p>
+            <p class="text-muted">Cuando te has quedado más rato al acabar el turno.</p>
         </div>
         <div class="d-flex gap-2" style="flex-wrap:wrap">
-            <a href="{{ route('prolongacion.create') }}" class="btn btn-primary">Reportar</a>
+            <a href="{{ route('prolongacion.create') }}" class="btn btn-primary">Comunicar prolongación</a>
             @if (\App\Services\HojaHorasExtraService::activa())<a href="{{ route('hojas.index') }}" class="btn btn-secondary">Mis hojas de horas extra</a>@endif
             @if ($puedeAsignar)<a href="{{ route('prolongacion.asignarForm') }}" class="btn btn-gestion" title="Solo administración y responsables">Asignar</a>@endif
             <a href="{{ route('dashboard') }}" class="btn btn-volver" data-volver>← Volver</a>
@@ -49,6 +49,5 @@
         </table>
         @include('partials.paginador', ['p' => $lista])
     </div></div>
-    @include('partials.destinatarios-avisos', ['apartado' => 'prolongacion'])
 </div>
 @endsection

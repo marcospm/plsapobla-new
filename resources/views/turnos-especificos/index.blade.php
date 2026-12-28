@@ -1,16 +1,16 @@
 @extends('layouts.app')
 
-@section('title', 'Turnos específicos · Policía Local de Sa Pobla')
+@section('title', 'Horas de servicios especiales · Policía Local de Sa Pobla')
 
 @section('content')
 <div class="container">
     <div class="d-flex justify-content-between mb-4 page-actions">
         <div>
-            <h1>Turnos extra específicos</h1>
-            <p class="text-muted">Horas de especialidades (VIOGEN, etc.). Las aprueba el administrador o un responsable del cuadrante.</p>
+            <h1>Horas de servicios especiales</h1>
+            <p class="text-muted">Las horas que haces de una especialidad (VioGén, ORA, vados…).</p>
         </div>
         <div class="d-flex gap-2" style="flex-wrap:wrap">
-            @if ($puedeReportar)<a href="{{ route('turnos-especificos.create') }}" class="btn btn-primary">Reportar horas</a>@endif
+            @if ($puedeComunicar)<a href="{{ route('turnos-especificos.create') }}" class="btn btn-primary">Comunicar horas</a>@endif
             @if (\App\Services\HojaHorasExtraService::activa())<a href="{{ route('hojas.index') }}" class="btn btn-secondary">Mis hojas de horas extra</a>@endif
             @if ($puedeAsignar)<a href="{{ route('turnos-especificos.asignarForm') }}" class="btn btn-gestion" title="Solo administración y responsables">Asignar</a>@endif
             @if ($puedeAdminEsp)<a href="{{ route('especialidades.index') }}" class="btn btn-gestion" title="Solo administración y responsables">Especialidades</a>@endif
@@ -50,6 +50,5 @@
         </table>
         @include('partials.paginador', ['p' => $lista])
     </div></div>
-    @include('partials.destinatarios-avisos', ['apartado' => 'turnos-especificos'])
 </div>
 @endsection

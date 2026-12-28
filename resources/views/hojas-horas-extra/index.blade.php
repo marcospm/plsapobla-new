@@ -7,7 +7,7 @@
     <div class="d-flex justify-content-between mb-4 page-actions">
         <div>
             <h1>Mis hojas de horas extra</h1>
-            <p class="text-muted">Una hoja por cada turno extra que tienes asignado y por cada turno especial o prolongación aprobados. La puedes rellenar y enviar desde que empieza el turno (la de una prolongación o de horas que has reportado, desde que te las aprueban). Al enviarla queda en PDF para quien crea los turnos extra. Mientras no esté procesada, la puedes editar o cancelar el envío; después, solo la corrige el administrador o un responsable del cuadrante.</p>
+            <p class="text-muted">Una hoja por cada turno extra que tienes asignado y por cada servicio especial o prolongación aprobados. La puedes rellenar y enviar desde que empieza el turno (la de una prolongación o de horas que has comunicado, desde que te las aprueban). Al enviarla queda en PDF para quien crea los turnos extra. Mientras no esté procesada, la puedes editar o cancelar el envío; después, solo la corrige el administrador o un responsable del cuadrante.</p>
         </div>
         <div class="d-flex gap-2" style="flex-wrap:wrap">
             <a href="{{ route('turnos-extra.index') }}" class="btn btn-secondary">Turnos extra</a>
@@ -33,7 +33,7 @@
                     </td>
                 </tr>
             @empty
-                <tr><td colspan="5">No tienes turnos extra asignados ni turnos especiales o prolongaciones aprobados.</td></tr>
+                <tr><td colspan="5">No tienes turnos extra asignados ni servicios especiales o prolongaciones aprobados.</td></tr>
             @endforelse
             </tbody>
         </table>

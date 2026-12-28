@@ -123,7 +123,7 @@ class AgendaAgentes
 
     /**
      * Por qué otro servicio que no sale como turno en el cuadrante (sus horas de policía tutor, un turno extra asignado en
-     * otro municipio, un turno especial o una prolongación) no deja hacer ese turno, con las reglas de cualquier jornada:
+     * otro municipio, un servicio especial o una prolongación) no deja hacer ese turno, con las reglas de cualquier jornada:
      * no se pisan y, si entre los dos no queda el descanso mínimo, son una sola jornada, que no puede pasar del máximo de
      * horas de principio a fin. Null si encajan.
      *
@@ -170,7 +170,7 @@ class AgendaAgentes
     }
 
     /**
-     * Unas horas sueltas (turno especial o prolongación) no se pueden pisar con ningún otro servicio del agente.
+     * Unas horas sueltas (servicio especial o prolongación) no se pueden pisar con ningún otro servicio del agente.
      *
      * @param  array{string, int}|null  $salvo  ver choque()
      */
@@ -204,7 +204,7 @@ class AgendaAgentes
 
         return ($this->servicios[$pid] ?? collect())->filter(fn ($s) => substr($s->fecha_inicio, 0, 10) <= $dia && substr($s->fecha_fin, 0, 10) >= $dia)
             ->map(fn ($s) => ['tipo' => $s->tipo, 'id' => (int) $s->id, 'turno' => 'extra@'.substr($s->hora_inicio, 0, 5).'-'.substr($s->hora_fin, 0, 5), 'que' => match ($s->tipo) {
-                'tutor' => 'policía tutor', 'municipal' => "un turno extra en {$s->municipio}", 'especial' => 'un turno especial', default => 'una prolongación',
+                'tutor' => 'policía tutor', 'municipal' => "un turno extra en {$s->municipio}", 'especial' => 'un servicio especial', default => 'una prolongación',
             }])->values()->all();
     }
 

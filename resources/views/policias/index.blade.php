@@ -26,7 +26,7 @@
     <div class="d-flex justify-content-between mb-4 page-actions">
         <div>
             <h1>Gestión de policías</h1>
-            <p class="text-muted">{{ $edita ? 'Alta, edición y baja lógica de usuarios.' : 'Datos y días de cada agente. Los cambios en las fichas los hace el administrador; tú puedes cambiar los AP que quedan del año anterior.' }}</p>
+            <p class="text-muted">{{ $edita ? 'Añadir, editar o dar de baja agentes.' : 'Datos y días de cada agente. Solo puedes cambiar los AP que quedan del año anterior; lo demás, el administrador.' }}</p>
         </div>
         <div class="d-flex gap-2" style="flex-wrap:wrap">
             @if ($edita)
@@ -52,6 +52,7 @@
 
     <div class="card policia-gestion-page">
         <div class="card-body">
+            <div class="filtro-barra"><button type="button" class="btn btn-secondary filtro-boton" id="pol-filtrar" aria-controls="policia-filtros" aria-expanded="false">Filtrar</button></div>
             <div class="policia-filtros" id="policia-filtros">
                 <div class="policia-filtro-field policia-filtro-search">
                     <label class="form-label" for="pol-q">Buscar</label>
@@ -85,10 +86,10 @@
             </div>
             <p class="text-muted policia-filtro-meta" id="pol-meta">{{ $lista->count() }} policía{{ $lista->count() === 1 ? '' : 's' }}. Restantes/total: AP y vacaciones, de cada año (de los años sin cupo en la app, los gastados); la compensación no caduca.</p>
             <div class="policia-gestion-table-wrap">
-                <table class="table table-policia table-stack-mobile">
+                <table class="table table-policia table-stack-mobile tabla-abrible">
                     <thead>
                         <tr>
-                            <th>Nº interno</th><th>Usuario</th><th>Nombre</th><th>Grupo</th><th>Categoría</th><th>Rol</th><th>Depende de</th><th>Activo</th><th title="Última vez que entró en la aplicación">Último acceso</th>
+                            <th class="celda-abrir"></th><th>Nº interno</th><th>Usuario</th><th>Nombre</th><th>Grupo</th><th>Categoría</th><th>Rol</th><th>Depende de</th><th>Activo</th><th title="Última vez que entró en la aplicación">Último acceso</th>
                             <th title="Asuntos propios restantes en el año">AP</th><th title="Días de compensación que le quedan (no caducan)">Comp.</th><th title="Vacaciones restantes en el año">Vac.</th><th></th>
                         </tr>
                     </thead>
@@ -106,6 +107,8 @@
                         @endphp
                         <tr data-policia-row data-q="{{ $busca }}" data-grupo="{{ $p->grupo }}" data-cat="{{ $p->categoria }}" data-rol="{{ $rol }}"
                             data-vest="{{ $vest ? 1 : 0 }}" data-arma="{{ $arma ? 1 : 0 }}" data-tutor="{{ $tutor ? 1 : 0 }}" data-jefe="{{ $jefe ? 1 : 0 }}" data-activo="{{ $activo ? 'si' : 'no' }}">
+                            {{-- En el móvil, una línea por agente que se abre al tocarla. --}}
+                            <td class="celda-abrir" data-label=""><button type="button" aria-expanded="false" data-abrir-fila><span><strong>Nº {{ $p->numero_interno ?: $p->username }}</strong>{{ $p->nombre ? ' · '.$p->nombre : '' }}</span>@unless ($activo)<span class="badge badge-danger">Inactivo</span>@endunless</button></td>
                             <td data-label="Nº interno">{{ $p->numero_interno }}</td>
                             <td data-label="Usuario">{{ $p->username }}</td>
                             <td data-label="Nombre">{{ $p->nombre ?: '—' }}@if ($p->en_practicas) <span class="badge badge-warning">Prácticas</span>@endif @if ($cuotaPropia($p)) <span class="badge badge-warning">Cuota propia</span>@endif
@@ -133,7 +136,7 @@
                             </td>
                         </tr>
                     @endforeach
-                    <tr id="pol-vacio" hidden><td colspan="13" class="text-muted" style="text-align:center;padding:1.25rem">Nadie coincide con los filtros.</td></tr>
+                    <tr id="pol-vacio" hidden><td colspan="14" class="text-muted" style="text-align:center;padding:1.25rem">Nadie coincide con los filtros.</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -164,7 +167,17 @@
         if (f.activo.value && d.activo !== f.activo.value) return false;
         return true;
     }
+    /** En el móvil los filtros van plegados tras un botón, que dice cuántos hay puestos. */
+    function pintarBoton() {
+        var b = document.getElementById('pol-filtrar'), abierto = document.getElementById('policia-filtros').classList.contains('filtro-abierto');
+        var n = Object.keys(f).filter(function (k) { return f[k].value.trim() !== ''; }).length;
+        b.textContent = abierto ? 'Ocultar filtros' : 'Filtrar' + (n ? ' (' + n + ')' : '');
+        b.setAttribute('aria-expanded', abierto ? 'true' : 'false');
+        b.classList.toggle('filtro-puesto', !abierto && n > 0);
+    }
+    document.getElementById('pol-filtrar').addEventListener('click', function () { document.getElementById('policia-filtros').classList.toggle('filtro-abierto'); pintarBoton(); });
     function pintar() {
+        pintarBoton();
         var ok = filas.filter(pasa), paginas = Math.max(1, Math.ceil(ok.length / POR_PAGINA));
         pagina = Math.min(Math.max(1, pagina), paginas);
         var desde = (pagina - 1) * POR_PAGINA;
@@ -183,6 +196,10 @@
     var t; f.q.addEventListener('input', function () { clearTimeout(t); t = setTimeout(function () { pagina = 1; pintar(); }, 120); });
     ['grupo', 'cat', 'rol', 'activo'].forEach(function (k) { f[k].addEventListener('change', function () { pagina = 1; pintar(); }); });
     document.getElementById('pol-reset').onclick = function () { Object.keys(f).forEach(function (k) { f[k].value = ''; }); pagina = 1; pintar(); f.q.focus(); };
+    document.getElementById('policia-tbody').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-abrir-fila]');
+        if (b) b.setAttribute('aria-expanded', b.closest('tr').classList.toggle('es-abierta') ? 'true' : 'false');
+    });
     pintar();
 })();
 </script>

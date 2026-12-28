@@ -11,7 +11,7 @@ use DateTimeImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Reportes (reportes.js + renderTurnosExtraReporte, renderProlongacionReporte, renderReporte de específicos).
+ * Reportes (reportes.js + renderTurnosExtraReporte, renderProlongacionReporte, renderReporte de especiales).
  * Cada reporte devuelve "partidas" seleccionables; el resumen agrupa por agente con sus líneas y horas.
  * Partida: [id, lugar, detalle, fecha, horario, horas, dias?, agentes => [pid...], hecha? (el turno ya ha terminado)]
  * Las de horas extra llevan además clase, ini, fin y torn, para la hoja mensual (RelacionHorasExtra).
@@ -19,12 +19,12 @@ use Illuminate\Support\Facades\DB;
 class ReporteService
 {
     public const TIPOS = [
-        'turnos-extra' => ['Horas extra', 'Turnos extra cubiertos (Sa Pobla y otros municipios), turnos especiales (VioGén, etc.) y prolongaciones aprobadas, juntos o por separado.'],
+        'turnos-extra' => ['Horas extra', 'Turnos extra cubiertos (Sa Pobla y otros municipios), servicios especiales (VioGén, etc.) y prolongaciones aprobadas, juntos o por separado.'],
         'policia-tutor' => ['Policía tutor', 'Horas de policía tutor. Filtra por fechas, selecciona periodos y genera el resumen.'],
     ];
 
     /** Lo que junta el reporte de horas extra: su filtro «Qué incluir». */
-    public const CLASES_EXTRA = ['extra' => 'Turnos extra', 'especiales' => 'Turnos especiales', 'prolongaciones' => 'Prolongaciones'];
+    public const CLASES_EXTRA = ['extra' => 'Turnos extra', 'especiales' => 'Servicios especiales', 'prolongaciones' => 'Prolongaciones'];
 
     private static function bool(mixed $v): bool
     {

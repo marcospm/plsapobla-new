@@ -7,7 +7,7 @@ use Illuminate\Support\Collection;
 
 /**
  * Quién recibe los avisos «pendiente de tu aprobación» de cada apartado.
- * El administrador lo elige en la pantalla de cada apartado entre los administradores y los responsables del cuadrante.
+ * El administrador lo elige en Configuraciones → Avisos entre los administradores y los responsables del cuadrante.
  * Se guarda en meta.rules.destinatariosAvisos[apartado][app] = [ids]; sin guardar = todos.
  * No cambia quién puede aprobar: solo a quién se avisa. Con nadie marcado, no se avisa.
  * Si hay marcados pero ninguno puede aprobar esa solicitud concreta (p. ej. el único marcado es quien la pide),
@@ -24,7 +24,7 @@ class DestinatariosAvisos
         'permisos' => ['Permisos', 'permisos.index'],
         'compensacion' => ['Días de compensación', 'compensacion.index'],
         'prolongacion' => ['Prolongaciones de jornada', 'prolongacion.index'],
-        'turnos-especificos' => ['Turnos específicos', 'turnos-especificos.index'],
+        'turnos-especificos' => ['Horas de servicios especiales', 'turnos-especificos.index'],
     ];
 
     public const CANALES = ['app' => 'Recibe el aviso'];

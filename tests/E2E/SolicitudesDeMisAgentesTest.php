@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Cada responsable («Depende de» en la ficha del agente) ve, solo para leer, los AP, bajas, compensación, vacaciones, permisos,
- * prolongaciones y horas especiales de sus agentes, y de nadie más. Aprueban, como siempre, el administrador y los responsables del cuadrante.
+ * prolongaciones y horas de servicios especiales de sus agentes, y de nadie más. Aprueban, como siempre, el administrador y los responsables del cuadrante.
  */
 class SolicitudesDeMisAgentesTest extends E2ETestCase
 {

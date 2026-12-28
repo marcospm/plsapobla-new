@@ -88,7 +88,7 @@
             <thead><tr>
                 <th>Agente</th>
                 @if (! empty($cfg['permiso']))<th>Tipo</th>@endif
-                @if ($cfg['ruta'] === 'vacaciones')<th>Periodo</th><th>Prioridad bloque</th>@elseif ($cfg['modo'] === 'rango')<th>Inicio</th><th>Fin</th>@else<th>Fecha</th><th>Turno</th>@endif
+                @if ($cfg['ruta'] === 'vacaciones')<th>Periodo</th><th title="Tu puesto, por antigüedad, entre quienes piden las mismas fechas">Puesto por antigüedad</th>@elseif ($cfg['modo'] === 'rango')<th>Inicio</th><th>Fin</th>@else<th>Fecha</th><th>Turno</th>@endif
                 @isset($cfg['anio'])<th>Año</th>@endisset
                 <th>Estado</th><th></th>
             </tr></thead>
@@ -100,7 +100,7 @@
                     @if ($cfg['ruta'] === 'vacaciones')
                         @php $pr = app(\App\Services\VacacionesService::class)->prioridad($s); $a = substr($s->fecha_inicio, 0, 10); $b = substr((string) ($s->fecha_fin ?: $a), 0, 10); @endphp
                         <td data-label="Periodo">{{ \App\Support\Fechas::corta($a) }}@if ($b !== $a) — {{ \App\Support\Fechas::corta($b) }}@endif</td>
-                        <td data-label="Prioridad">{{ $pr ? $pr['rank'].'/'.$pr['total'] : '—' }}</td>
+                        <td data-label="Puesto por antigüedad">{{ ! $pr ? '—' : ($pr['total'] === 1 ? 'Nadie más las pide' : $pr['rank'].'.º de '.$pr['total']) }}</td>
                     @elseif ($cfg['modo'] === 'rango')
                         <td data-label="Inicio">{{ \App\Support\Fechas::corta($s->fecha_inicio) }}</td>
                         <td data-label="Fin">{{ \App\Support\Fechas::corta($s->fecha_fin) }}</td>
@@ -119,6 +119,5 @@
         </table>
         @include('partials.paginador', ['p' => $lista])
     </div></div>
-    @include('partials.destinatarios-avisos', ['apartado' => $cfg['ruta']])
 </div>
 @endsection

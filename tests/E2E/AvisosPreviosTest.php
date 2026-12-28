@@ -98,7 +98,7 @@ class AvisosPreviosTest extends E2ETestCase
             $dias = app(TurnoEspecificoService::class)->diasEnPlazo($pid);
             $r = $this->puedeVer($pid, '/turnos-especificos/nuevo')->assertSee('horas siguientes al fin de tu último turno');
             if ($dias) {
-                $r->assertSee('Aún estás a tiempo de reportar horas del')->assertSee($dias[0]['limite']->format('d/m/Y H:i'));
+                $r->assertSee('Aún estás a tiempo de comunicar horas del')->assertSee($dias[0]['limite']->format('d/m/Y H:i'));
             } else {
                 $r->assertSee('no tienes ningún día de trabajo dentro de plazo');
             }

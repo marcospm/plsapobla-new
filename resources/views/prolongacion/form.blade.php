@@ -11,7 +11,8 @@
 <div class="container">
     <h1>{{ $titulo }}</h1>
     @if ($modo === 'nueva')
-        <p class="text-muted">Se comunica cuando el turno ya se ha hecho, dentro de las {{ app(\App\Support\Reglas::class)->prolongacion()['maxHorasPlazoSolicitud'] }} horas siguientes a su fin (la cifra se cambia en Configuraciones). Queda pendiente hasta que la apruebe el administrador o un responsable del cuadrante, que decide si cuenta para las horas extra (por defecto, no).</p>
+        <p class="text-muted">Tienes {{ app(\App\Support\Reglas::class)->prolongacion()['maxHorasPlazoSolicitud'] }} horas desde que acaba el turno para comunicarlo.</p>
+        <x-ayuda>Se comunica cuando el turno ya se ha hecho, dentro de las {{ app(\App\Support\Reglas::class)->prolongacion()['maxHorasPlazoSolicitud'] }} horas siguientes a su fin (la cifra se cambia en Configuraciones). Queda pendiente hasta que la apruebe el administrador o un responsable del cuadrante, que decide si cuenta para las horas extra (por defecto, no).</x-ayuda>
         <div class="alert alert-info" id="aviso-plazo">
             @forelse ($enPlazo as $p)
                 @if ($loop->first)<strong>Aún estás a tiempo de comunicarla para:</strong><ul style="margin:0.25rem 0 0">@endif

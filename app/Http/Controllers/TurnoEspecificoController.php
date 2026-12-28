@@ -37,7 +37,7 @@ class TurnoEspecificoController extends Controller
             ->orderByDesc('s.id')->paginate(10)->withQueryString();
 
         return view('turnos-especificos.index', ['lista' => $lista, 'paraLeer' => collect(app(PendientesService::class)->deMisAgentesParaLeer($u))->where('tipo', 'turnos-especificos'), 'q' => $q,
-            'agentesFiltro' => $veTodas && $pestanas->otros ? ProlongacionController::agentesFiltro() : null, 'pestanas' => $pestanas, 'puedeAdminEsp' => $u->isAdmin(), 'puedeAsignar' => $this->svc->puedeAsignar($u), 'puedeReportar' => $this->esp->dePolicia((int) $u->id)->isNotEmpty()]);
+            'agentesFiltro' => $veTodas && $pestanas->otros ? ProlongacionController::agentesFiltro() : null, 'pestanas' => $pestanas, 'puedeAdminEsp' => $u->isAdmin(), 'puedeAsignar' => $this->svc->puedeAsignar($u), 'puedeComunicar' => $this->esp->dePolicia((int) $u->id)->isNotEmpty()]);
     }
 
     private function agentes()
@@ -62,7 +62,7 @@ class TurnoEspecificoController extends Controller
     {
         $u = $request->user();
         if (! $this->svc->puedeAsignar($u)) {
-            return redirect()->route('turnos-especificos.index')->withErrors(['permiso' => 'No tienes permiso para asignar turnos específicos.']);
+            return redirect()->route('turnos-especificos.index')->withErrors(['permiso' => 'No tienes permiso para asignar servicios especiales.']);
         }
         $agentes = $this->agentes();
         $mapa = DB::table('app_especialidades_asignacion')->whereIn('policia_id', $agentes->pluck('id'))->get()->groupBy('policia_id')->map(fn ($g) => $g->pluck('especialidad_id')->all())->all();
@@ -84,7 +84,7 @@ class TurnoEspecificoController extends Controller
         $d = $this->datos($request);
         $s = $this->svc->crear($request->user(), $d['fecha'], (int) $d['especialidad_id'], $d['hora_inicio'], $d['hora_fin'], $d['motivo'] ?? '');
 
-        return redirect()->route('turnos-especificos.show', $s->id)->with('status', $s->estado === 'aprobada' ? 'Horas registradas y aprobadas.' : 'Horas reportadas. Quedan pendientes de aprobación.');
+        return redirect()->route('turnos-especificos.show', $s->id)->with('status', $s->estado === 'aprobada' ? 'Horas registradas y aprobadas.' : 'Horas comunicadas. Quedan pendientes de aprobación.');
     }
 
     public function asignar(Request $request)
@@ -92,7 +92,7 @@ class TurnoEspecificoController extends Controller
         $d = $this->datos($request);
         $s = $this->svc->asignar($request->user(), (int) ($d['policia_id'] ?? 0), $d['fecha'], (int) $d['especialidad_id'], $d['hora_inicio'], $d['hora_fin'], $d['motivo'] ?? '');
 
-        return redirect()->route('turnos-especificos.show', $s->id)->with('status', 'Turno específico asignado.');
+        return redirect()->route('turnos-especificos.show', $s->id)->with('status', 'Servicio especial asignado.');
     }
 
     public function show(Request $request, int $id, HojaHorasExtraService $hojas)
@@ -115,7 +115,7 @@ class TurnoEspecificoController extends Controller
     {
         $s = $this->svc->find($id) ?? abort(404);
         if (! $this->svc->puedeEditar($s, $request->user())) {
-            return redirect()->route('turnos-especificos.show', $id)->withErrors(['permiso' => 'No tienes permiso para editar este turno específico.']);
+            return redirect()->route('turnos-especificos.show', $id)->withErrors(['permiso' => 'No tienes permiso para editar este servicio especial.']);
         }
 
         return view('turnos-especificos.form', ['modo' => 'editar', 's' => $s, 'especialidades' => $this->esp->dePolicia((int) $s->solicitante_id), 'agentes' => [], 'mapa' => []]);
@@ -126,22 +126,22 @@ class TurnoEspecificoController extends Controller
         $d = $this->datos($request);
         $this->svc->editar($request->user(), $id, $d['fecha'], (int) $d['especialidad_id'], $d['hora_inicio'], $d['hora_fin'], $d['motivo'] ?? '');
 
-        return redirect()->route('turnos-especificos.show', $id)->with('status', 'Turno específico actualizado.');
+        return redirect()->route('turnos-especificos.show', $id)->with('status', 'Servicio especial actualizado.');
     }
 
     public function aprobar(Request $request, int $id)
     {
-        return $this->accion(fn () => $this->svc->aprobar($request->user(), $id), $id, 'Turno específico aprobado.');
+        return $this->accion(fn () => $this->svc->aprobar($request->user(), $id), $id, 'Servicio especial aprobado.');
     }
 
     public function rechazar(Request $request, int $id)
     {
-        return $this->accion(fn () => $this->svc->rechazar($request->user(), $id, (string) $request->input('motivo', '')), $id, 'Turno específico rechazado.');
+        return $this->accion(fn () => $this->svc->rechazar($request->user(), $id, (string) $request->input('motivo', '')), $id, 'Servicio especial rechazado.');
     }
 
     public function cancelar(Request $request, int $id)
     {
-        return $this->accion(fn () => $this->svc->cancelar($request->user(), $id, (string) $request->input('motivo', '')), $id, 'Turno específico cancelado.');
+        return $this->accion(fn () => $this->svc->cancelar($request->user(), $id, (string) $request->input('motivo', '')), $id, 'Servicio especial cancelado.');
     }
 
     private function accion(callable $fn, int $id, string $ok)

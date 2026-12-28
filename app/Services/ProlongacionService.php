@@ -68,7 +68,7 @@ class ProlongacionService
         return ($s->hora_inicio ?? null) ? "{$s->hora_inicio}–{$s->hora_fin}" : null;
     }
 
-    /** «1 h 30 min (18:00–19:30)», para una prolongación o un turno especial. */
+    /** «1 h 30 min (18:00–19:30)», para una prolongación o un servicio especial. */
     public static function duracionYHoras(object $s): string
     {
         return self::duracion((int) $s->minutos).(($h = self::horario($s)) ? " ({$h})" : '');

@@ -4,7 +4,7 @@ namespace Tests\E2E;
 
 use Illuminate\Support\Facades\DB;
 
-/** Turnos/horas especiales: cada agente ve solo las suyas; su responsable, además, las de sus agentes; el administrador y los responsables del cuadrante, las de todos. */
+/** Horas de servicios especiales: cada agente ve solo las suyas; su responsable, además, las de sus agentes; el administrador y los responsables del cuadrante, las de todos. */
 class HorasEspecialesSoloLasSuyasTest extends E2ETestCase
 {
     private const AGENTE = 4;

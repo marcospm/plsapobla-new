@@ -23,7 +23,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Hojas de horas extra (hojaHorasExtraService.js): el agente rellena una hoja oficial por cada turno extra
- * asignado, por cada turno especial (horas de especialidad) aprobado y por cada prolongación de jornada aprobada; al enviarla queda
+ * asignado, por cada servicio especial (horas de especialidad) aprobado y por cada prolongación de jornada aprobada; al enviarla queda
  * para quien gestiona los turnos extra, que la marca como procesada. Enviada, el agente la puede corregir o cancelar el envío;
  * procesada, solo la corrige el administrador o un responsable del cuadrante.
  * Se enciende en Configuraciones → Complementos. Apagada (por defecto) se rellena en papel: la app solo lo recuerda.
@@ -132,7 +132,7 @@ class HojaHorasExtraService
         return $h->estado === 'enviada' && (int) $h->policia_id === (int) $u->id;
     }
 
-    /** Turnos extra asignados del agente (Sa Pobla y otros municipios), sus turnos especiales y sus prolongaciones aprobadas. */
+    /** Turnos extra asignados del agente (Sa Pobla y otros municipios), sus servicios especiales y sus prolongaciones aprobadas. */
     public function asignaciones(int $pid): Collection
     {
         $out = collect();
@@ -154,7 +154,7 @@ class HojaHorasExtraService
     }
 
     /**
-     * Turnos extra terminados y turnos especiales y prolongaciones aprobados del agente sin la hoja enviada, el más antiguo
+     * Turnos extra terminados y servicios especiales y prolongaciones aprobados del agente sin la hoja enviada, el más antiguo
      * primero. Con la hoja apagada, ninguno: no hay nada que rellenar en la app.
      */
     public function porRellenar(Policia $u): Collection
@@ -205,7 +205,7 @@ class HojaHorasExtraService
     /** Como turno lleva el nombre de la especialidad. Los registrados antes de pedir las horas solo tienen duración. */
     public static function asigEspecifico(object $s): array
     {
-        $esp = trim((string) $s->esp_nombre) ?: 'Turno especial';
+        $esp = trim((string) $s->esp_nombre) ?: 'Servicio especial';
         $detalle = trim((string) $s->motivo);
         $fecha = substr($s->fecha, 0, 10);
 
@@ -310,8 +310,8 @@ class HojaHorasExtraService
     }
 
     /**
-     * La hoja se puede rellenar y enviar desde la hora en que empieza el turno extra o las horas especiales que le han asignado.
-     * La de una prolongación o de unas horas especiales que ha reportado él, desde que se aprueban (antes no hay asignación).
+     * La hoja se puede rellenar y enviar desde la hora en que empieza el turno extra o las horas de servicios especiales que le han asignado.
+     * La de una prolongación o de unas horas de servicios especiales que ha reportado él, desde que se aprueban (antes no hay asignación).
      */
     public static function rellenable(array $a): bool
     {

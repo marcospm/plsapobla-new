@@ -18,7 +18,7 @@ use DateTimeImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Turnos extra específicos (turnoEspecificoService.js): horas de una especialidad (VioGén, juicios…)
+ * Horas de servicios especiales (turnoEspecificoService.js): horas de una especialidad (VioGén, juicios…)
  * que reporta el agente (pendiente) o asigna el responsable (aprobada). Cuentan para la prioridad.
  */
 class TurnoEspecificoService
@@ -108,7 +108,7 @@ class TurnoEspecificoService
     }
 
     /**
-     * Días de trabajo de los que el agente aún puede reportar horas de especialidad.
+     * Días de trabajo de los que el agente aún puede comunicar horas de servicios especiales.
      *
      * @return list<array{fecha: string, limite: DateTimeImmutable}>
      */
@@ -151,7 +151,7 @@ class TurnoEspecificoService
         $h = $this->reglas->turnoEspecifico()['maxHorasPlazoSolicitud'];
         $limite = max($fin->modify("+{$horas['minutos']} minutes"), Jornada::intervalo($f, "extra@{$horas['hora_inicio']}-{$horas['hora_fin']}")[1])->modify("+{$h} hours");
         if (new DateTimeImmutable('now', Fechas::tz()) > $limite) {
-            throw new ErrorNegocio("Fuera de plazo: solo puedes reportar turnos específicos en las {$h} horas posteriores a la finalización del turno (límite: ".$limite->format('d/m/Y, H:i').').');
+            throw new ErrorNegocio("Fuera de plazo: solo puedes comunicar servicios especiales en las {$h} horas posteriores a la finalización del turno (límite: ".$limite->format('d/m/Y, H:i').').');
         }
     }
 
@@ -184,7 +184,7 @@ class TurnoEspecificoService
     {
         $f = self::fecha($f);
         if ($f > Fechas::hoy()) {
-            throw new ErrorNegocio('No puedes reportar horas en fechas futuras.');
+            throw new ErrorNegocio('No puedes comunicar horas en fechas futuras.');
         }
         $e = $this->assertEsp((int) $u->id, $espId, true);
         $horas = $this->horas($u, true, $f, $desde, $hasta);
@@ -203,7 +203,7 @@ class TurnoEspecificoService
         $duracion = ProlongacionService::duracionYHoras((object) $horas);
         $aprobadores = $this->avisos->aprobadores((int) $u->id);
         foreach (DestinatariosAvisos::filtrar('turnos-especificos', 'app', $aprobadores) as $p) {
-            $this->avisos->campana((int) $p->id, 'info', "Nuevo turno específico ({$e->nombre}) de Nº {$num}: {$duracion}".' el '.Fechas::corta($f).'.', "/turnos-especificos/{$id}", 'turnos-especificos');
+            $this->avisos->campana((int) $p->id, 'info', "Nuevo servicio especial ({$e->nombre}) de Nº {$num}: {$duracion}".' el '.Fechas::corta($f).'.', "/turnos-especificos/{$id}", 'turnos-especificos');
         }
         $this->avisos->responsable($u, "ha comunicado horas de {$e->nombre}: {$duracion} el ".Fechas::corta($f).'.', "/turnos-especificos/{$id}", 'turnos-especificos');
 
@@ -214,7 +214,7 @@ class TurnoEspecificoService
     public function asignar(Policia $u, int $pid, string $f, int $espId, mixed $desde, mixed $hasta, ?string $motivo): object
     {
         if (! $this->puedeAsignar($u)) {
-            throw new ErrorNegocio('No tienes permiso para asignar turnos específicos.');
+            throw new ErrorNegocio('No tienes permiso para asignar servicios especiales.');
         }
         $p = Policia::find($pid);
         if (! $p || $p->eliminado || ! $p->activo) {
@@ -252,7 +252,7 @@ class TurnoEspecificoService
             'cuenta_para_prioridad' => true]);
         $s = $this->find($id);
         $esp = $this->nombreEsp((int) $s->especialidad_id);
-        $this->avisos->campana((int) $s->solicitante_id, 'success', "Tu turno específico ({$esp}) del ".Fechas::corta($s->fecha).' ha sido aprobado. '.HojaHorasExtraService::recordatorio('Rellena y envía su hoja de horas extra.'), "/turnos-especificos/{$id}", 'turnos-especificos');
+        $this->avisos->campana((int) $s->solicitante_id, 'success', "Tu servicio especial ({$esp}) del ".Fechas::corta($s->fecha).' ha sido aprobado. '.HojaHorasExtraService::recordatorio('Rellena y envía su hoja de horas extra.'), "/turnos-especificos/{$id}", 'turnos-especificos');
 
         return $s;
     }
@@ -272,7 +272,7 @@ class TurnoEspecificoService
         $this->actualizar($u, $id, 'pendiente_aprobacion', ['estado' => 'rechazada', 'rechazada_en' => now(), 'rechazada_por_id' => $u->id, 'motivo_rechazo' => trim($motivo)]);
         $s = $this->find($id);
         $esp = $this->nombreEsp((int) $s->especialidad_id);
-        $this->avisos->campana((int) $s->solicitante_id, 'warning', "Tu turno específico ({$esp}) del ".Fechas::corta($s->fecha).' ha sido rechazado. Motivo: '.trim($motivo), "/turnos-especificos/{$id}", 'turnos-especificos');
+        $this->avisos->campana((int) $s->solicitante_id, 'warning', "Tu servicio especial ({$esp}) del ".Fechas::corta($s->fecha).' ha sido rechazado. Motivo: '.trim($motivo), "/turnos-especificos/{$id}", 'turnos-especificos');
 
         return $s;
     }
@@ -292,10 +292,10 @@ class TurnoEspecificoService
         if ((int) $u->id === (int) $s->solicitante_id) {
             $num = $u->numero_interno ?: $u->id;
             foreach (DestinatariosAvisos::filtrar('turnos-especificos', 'app', $this->avisos->aprobadores((int) $u->id)) as $p) {
-                $this->avisos->campana((int) $p->id, 'warning', "Turno específico ({$esp}) cancelado por el agente Nº {$num} (".Fechas::corta($s->fecha).').', "/turnos-especificos/{$id}", 'turnos-especificos');
+                $this->avisos->campana((int) $p->id, 'warning', "Servicio especial ({$esp}) cancelado por el agente Nº {$num} (".Fechas::corta($s->fecha).').', "/turnos-especificos/{$id}", 'turnos-especificos');
             }
         } else {
-            $this->avisos->campana((int) $s->solicitante_id, 'warning', "Tu turno específico ({$esp}) del ".Fechas::corta($s->fecha).' ha sido cancelado.', "/turnos-especificos/{$id}", 'turnos-especificos');
+            $this->avisos->campana((int) $s->solicitante_id, 'warning', "Tu servicio especial ({$esp}) del ".Fechas::corta($s->fecha).' ha sido cancelado.', "/turnos-especificos/{$id}", 'turnos-especificos');
         }
 
         return $s;
@@ -305,23 +305,23 @@ class TurnoEspecificoService
     {
         $s = $this->find($id) ?? throw new ErrorNegocio('Solicitud no encontrada.');
         if (! $this->puedeEditar($s, $u)) {
-            throw new ErrorNegocio('No tienes permiso para editar este turno específico.');
+            throw new ErrorNegocio('No tienes permiso para editar este servicio especial.');
         }
         $f = self::fecha($f);
         $propia = (int) $s->solicitante_id === (int) $u->id;
         $this->assertEsp((int) $s->solicitante_id, $espId, $propia);
         $horas = $this->horas($propia ? $u : Policia::findOrFail($s->solicitante_id), $propia, $f, $desde, $hasta, $id);
         if ($s->estado === 'pendiente_aprobacion' && $propia) {
-            // El agente corrige el suyo: mismas reglas que al reportarlo.
+            // El agente corrige el suyo: mismas reglas que al comunicarlo.
             if ($f > Fechas::hoy()) {
-                throw new ErrorNegocio('No puedes reportar horas en fechas futuras.');
+                throw new ErrorNegocio('No puedes comunicar horas en fechas futuras.');
             }
             $this->assertPlazo((int) $u->id, $f, $horas);
         }
         $this->actualizar($u, $id, $s->estado, ['fecha' => $f, 'especialidad_id' => $espId, ...$horas, 'motivo' => trim((string) $motivo),
             'cuenta_para_prioridad' => true]);
         if (! $propia) {
-            $this->avisos->campana((int) $s->solicitante_id, 'info', 'Han actualizado tu turno específico del '.Fechas::corta($f).': '.ProlongacionService::duracionYHoras((object) $horas).'.', "/turnos-especificos/{$id}", 'turnos-especificos');
+            $this->avisos->campana((int) $s->solicitante_id, 'info', 'Han actualizado tu servicio especial del '.Fechas::corta($f).': '.ProlongacionService::duracionYHoras((object) $horas).'.', "/turnos-especificos/{$id}", 'turnos-especificos');
         }
 
         return $this->find($id);

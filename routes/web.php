@@ -386,7 +386,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/permisos-ausencias-cambios', 'solicitudes')->name('solicitudes');
         Route::get('/compensacion', 'compensacion')->name('compensacion');
         Route::get('/fin-de-semana', fn () => redirect()->route('informes-fds.index'));
-        // Los turnos especiales y las prolongaciones salen en el reporte de horas extra: sus direcciones de antes llevan allí, ya filtrado.
+        // Los servicios especiales y las prolongaciones salen en el reporte de horas extra: sus direcciones de antes llevan allí, ya filtrado.
         Route::get('/turnos-especificos', fn () => redirect()->route('reportes.ver', ['turnos-extra', 'tipos' => ['especiales']] + request()->only('desde', 'hasta')));
         Route::get('/prolongacion', fn () => redirect()->route('reportes.ver', ['turnos-extra', 'tipos' => ['prolongaciones']] + request()->only('desde', 'hasta')));
         Route::get('/{tipo}', 'ver')->where('tipo', 'turnos-extra|policia-tutor')->name('ver');

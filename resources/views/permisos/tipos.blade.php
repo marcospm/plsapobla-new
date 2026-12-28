@@ -4,7 +4,9 @@
 
 @section('content')
 <div class="container">
-    <x-cabecera titulo="Tipos de permiso" ayuda="Los tipos entre los que elige el agente al pedir un permiso. Un tipo que ya tiene permisos se puede renombrar, pero no eliminar." :volver="route('permisos.index')" />
+    <x-cabecera titulo="Tipos de permiso" ayuda="Los tipos entre los que elige el agente al pedir un permiso." :volver="route('permisos.index')">
+        <x-slot:mas>Los tipos entre los que elige el agente al pedir un permiso. Un tipo que ya tiene permisos se puede renombrar, pero no eliminar.</x-slot:mas>
+    </x-cabecera>
 
     <div class="card mb-4"><div class="card-body">
         <h2 class="tarjeta-titulo">Nuevo tipo</h2>

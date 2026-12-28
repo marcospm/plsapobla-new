@@ -35,7 +35,7 @@
     <div class="cfg-header">
         <div>
             <h1>Configuraciones</h1>
-            <p class="text-muted">Todas las reglas de la app en un sitio. Cada cifra muestra su valor por defecto debajo. Los cambios no se aplican hasta pulsar <strong>Guardar</strong>.@if ($esAdmin) El contenido de la web pública está en <a href="{{ route('web.edit') }}">Configuración web</a>.@endif</p>
+            <p class="text-muted">Los cambios no se aplican hasta pulsar <strong>Guardar</strong>.@if ($esAdmin) El contenido de la web pública está en <a href="{{ route('web.edit') }}">Configuración web</a>.@endif</p>
         </div>
         <a href="{{ route('dashboard') }}" class="btn btn-volver" data-volver>← Volver</a>
     </div>
@@ -316,13 +316,13 @@
 
                     <div class="card cfg-card" data-cfg-card>
                         <div class="card-body">
-                            <h3 class="cfg-card-titulo">Turnos extra específicos</h3>
+                            <h3 class="cfg-card-titulo">Horas de servicios especiales</h3>
                             <div class="cfg-grid-campos">
-                                {!! $campo('turnoEspecifico.maxHorasPlazoSolicitud', 'tesp-plazo', 'Plazo para reportar (horas tras fin de turno)', 'Por defecto: 6 h. Horas que tiene el agente tras terminar su turno para reportar horas de especialidad.') !!}
+                                {!! $campo('turnoEspecifico.maxHorasPlazoSolicitud', 'tesp-plazo', 'Plazo para comunicar (horas tras fin de turno)', 'Por defecto: 6 h. Horas que tiene el agente tras terminar su turno para comunicar horas de servicios especiales.') !!}
                             </div>
                             <p class="cfg-subtitulo">Quién puede asignarlos a cualquiera</p>
                             <p class="form-help">Además de admin y responsables del cuadrante.</p>
-                            @include('configuraciones._personas', ['ruta' => 'turnoEspecifico.asignadoresIds', 'label' => 'Pueden asignar turnos específicos', 'lista' => $agentes, 'extra' => null])
+                            @include('configuraciones._personas', ['ruta' => 'turnoEspecifico.asignadoresIds', 'label' => 'Pueden asignar servicios especiales', 'lista' => $agentes, 'extra' => null])
                         </div>
                     </div>
 
@@ -455,17 +455,7 @@
                         </div>
                     </div>
 
-                    <div class="card cfg-card" data-cfg-card>
-                        <div class="card-body">
-                            <h3 class="cfg-card-titulo">Quién recibe los avisos para aprobar</h3>
-                            <p class="form-help">Se elige en la pantalla de cada apartado, al final («Quién recibe el aviso para aprobar»). Por defecto los recibe todo el que puede aprobar.</p>
-                            <div class="d-flex gap-2" style="flex-wrap:wrap">
-                                @foreach (\App\Support\DestinatariosAvisos::APARTADOS as $apartadoAv => [$nombreAv, $rutaAv])
-                                    <a class="btn btn-volver btn-sm" href="{{ route($rutaAv) }}#destinatarios-avisos">{{ $nombreAv }}</a>
-                                @endforeach
-                            </div>
-                        </div>
-                    </div>
+                    @if ($esAdmin)@include('configuraciones._destinatarios')@endif
                 </section>
 
                 {{-- ============ PRUEBAS (solo administrador) ============ --}}
@@ -479,7 +469,7 @@
                             <p class="form-help">Deja el cuadrante como se generó, con el ciclo Día → Tarde → 4 libres de cada grupo, para poder hacer pruebas desde cero.</p>
                             <ul class="form-help" style="margin:0 0 0.75rem 1.1rem">
                                 <li><strong>Se queda:</strong> esta configuración (con grupos, festivos y especialidades), los cuadrantes de los agentes (rehechos desde el ciclo), las fichas de policía (con cuota, especialidades y periodos de tutor), los puntos del mapa y la auditoría.</li>
-                                <li><strong>Se borra todo lo demás:</strong> cambios de turno, bajas, vacaciones, AP, compensaciones, prolongaciones, turnos específicos, armamento y vestuario, turnos extra (Sa Pobla y otro municipio, con apuntados, preferencias y hojas de horas extra), hojas de servicio, órdenes de servicio (con sus PDF), informes de fin de semana, sugerencias, todas las notificaciones (avisos de la campana, avisos de turno enviados y mensajes generales con sus lecturas) y los ajustes a mano del cuadrante; menos lo que marques abajo.</li>
+                                <li><strong>Se borra todo lo demás:</strong> cambios de turno, bajas, vacaciones, AP, compensaciones, prolongaciones, servicios especiales, armamento y vestuario, turnos extra (Sa Pobla y otro municipio, con apuntados, preferencias y hojas de horas extra), hojas de servicio, órdenes de servicio (con sus PDF), informes de fin de semana, sugerencias, todas las notificaciones (avisos de la campana, avisos de turno enviados y mensajes generales con sus lecturas) y los ajustes a mano del cuadrante; menos lo que marques abajo.</li>
                             </ul>
                             @php($conservarMarcado = (array) old('conservar', []))
                             <fieldset id="restablecer-conservar" style="margin:0 0 0.9rem;border:1px solid var(--border, #d9dee5);border-radius:8px;padding:0.6rem 0.85rem 0.75rem">
@@ -523,7 +513,9 @@
             </div>
         </div>
     </form>
-    @if ($esAdmin)<form method="POST" action="{{ route('configuraciones.restablecer') }}" id="form-restablecer">@csrf</form>@endif
+    @if ($esAdmin)<form method="POST" action="{{ route('configuraciones.restablecer') }}" id="form-restablecer">@csrf</form>
+        @foreach (array_keys(\App\Support\DestinatariosAvisos::APARTADOS) as $apartadoAv)<form method="POST" action="{{ route('destinatarios-avisos.guardar', $apartadoAv) }}" id="form-destinatarios-{{ $apartadoAv }}">@csrf</form>@endforeach
+    @endif
 </div>
 @endsection
 

@@ -116,6 +116,27 @@ class CapturasGuiasTest extends E2ETestCase
         file_put_contents(self::salida()."/fotos/{$nombre}.html", str_replace('</head>', $extra.'</head>', $html));
     }
 
+    /** Pasos 1 a 3 de «Nuevo cambio»: la pantalla pide los turnos y los cambios posibles, y aquí se le dan ya contestados. */
+    private function fotosNuevoCambio(int $a): void
+    {
+        for ($i = 0; $i < 20; $i++) {
+            [$f, $t] = $this->diaTrabajo($a, $this->dia(7), $i);
+            $sug = $this->como($a)->getJson('/cambios/sugerencias?fecha='.$f.'&turno='.$t)->json();
+            if ($sug['items'] ?? []) {
+                break;
+            }
+        }
+        $item = $sug['items'][0];
+        $resp = ['sugerencias' => $sug, 'mio' => $this->como($a)->getJson('/cambios/asignaciones?fecha='.$f)->json(),
+            'suyo' => $this->como($a)->getJson('/cambios/asignaciones?fecha='.$item['fecha'].'&policia='.$item['destinatarioId'])->json()];
+        $html = str_replace('</head>', '<script>(function(){var r='.json_encode($resp).';window.fetch=function(u){return Promise.resolve({json:function(){return Promise.resolve(u.indexOf("sugerencias")>=0?r.sugerencias:(u.indexOf("policia=")>=0?r.suyo:r.mio));}});};})();</script></head>', $this->volcar('cambio-nuevo', '/cambios/nueva?fecha='.$f));
+        // foto() copia el bloque al cargar la página: se espera a que estén los datos y se vuelve a lanzar.
+        $espera = fn (string $antes): string => 'if(!window.lista){window.lista=1;setTimeout(function(){'.$antes.'setTimeout(function(){window.dispatchEvent(new Event("load"));},300);},300);return;}';
+        $this->foto('c03-cedes', '[data-fecha="'.$f.'"]', '[aria-labelledby="cm-paso-1"]', $html, antes: $espera(''));
+        $this->foto('c04-sugerencias', '.cm-sug-chip[data-sug="0"]', '[aria-labelledby="cm-paso-2"]', $html, antes: $espera('document.getElementById("cm-ver").click();'), alto: 1500);
+        $this->foto('c05-recibes', '#c-enviar', '#c-paso-3', $html, antes: $espera('document.querySelector("[data-sug=\"0\"]").click();'));
+    }
+
     public function test_paginas(): void
     {
         $a = self::AGENTE;
@@ -226,6 +247,7 @@ class CapturasGuiasTest extends E2ETestCase
         $this->volcar('ap-aprobada', "/ap/{$ap}");
         $this->foto('a06-aprobada', '.estado', $main);
 
+        $this->fotosNuevoCambio($a);
         // Cambio de turno: enviado, aceptado por el compañero, aprobado por quien gestiona.
         $cambio = $this->pedirCambio($a, 5);
         $this->withSession(['status' => 'Solicitud de cambio enviada a tu compañero.']);

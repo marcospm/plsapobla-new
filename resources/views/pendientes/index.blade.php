@@ -7,7 +7,7 @@
 
 @section('content')
 <div class="container">
-    <x-cabecera titulo="Pendientes" ayuda="Todo lo que espera tu respuesta o te falta por hacer. Aprueba o rechaza aquí mismo, o toca «Ver detalle» para verlo entero." :volver="route('dashboard')" />
+    <x-cabecera titulo="Pendientes" ayuda="Lo que espera tu respuesta o te falta por hacer." :volver="route('dashboard')" />
 
     @if ($total === 0)
         <x-aviso tipo="ok">No tienes nada pendiente.</x-aviso>

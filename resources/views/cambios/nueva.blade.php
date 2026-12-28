@@ -4,54 +4,80 @@
 
 @section('content')
 <div class="container">
-    <h1>Nuevo cambio de turno</h1>
-    <p class="text-muted">Propón a un compañero cambiar un turno de trabajo por otro. Un día libre no se intercambia. {{ $requiereResponsable ? 'Primero lo acepta él y después lo aprueba el administrador o un responsable del cuadrante.' : 'En cuanto lo acepta, se aplica en el cuadrante.' }} Antelación mínima: {{ $horas }} h.</p>
+    <x-cabecera titulo="Nuevo cambio de turno" ayuda="Elige tu día, mira las combinaciones posibles o rellénalo a mano, y envíalo.">
+        <x-slot:mas>
+            Se cambia un turno de trabajo por otro: un día libre no se intercambia. {{ $requiereResponsable ? 'Primero lo acepta el compañero y después lo aprueba el administrador o un responsable del cuadrante.' : 'En cuanto lo acepta el compañero, se aplica en el cuadrante.' }} Antelación mínima: {{ $horas }} h. Solo salen las combinaciones que cumplen la antelación, el descanso y el resto de reglas.
+        </x-slot:mas>
+    </x-cabecera>
     <div class="card"><div class="card-body">
         <form method="POST" action="{{ route('cambios.store') }}" id="form-cambio">
             @csrf
-            <h2 style="font-size:1.05rem;margin:0 0 0.75rem">Lo que cedes</h2>
-            <div class="form-group">
-                <label class="form-label" for="c-fsol">Tu día</label>
-                <input class="form-control" type="date" id="c-fsol" name="fecha_solicitante" min="{{ $minFecha }}" required value="{{ old('fecha_solicitante', $fechaInicial) }}">
-                @include('partials.dias-con-turno', ['dias' => $diasConTurno, 'para' => 'c-fsol'])
-            </div>
-            <div class="form-group">
-                <label class="form-label" for="c-tsol">Tu turno ese día</label>
-                <select class="form-control" id="c-tsol" name="turno_solicitante" required data-old="{{ old('turno_solicitante') }}"><option value="">— Elige fecha —</option></select>
-                <p class="form-help" id="c-tsol-msg"></p>
-            </div>
-            <div class="form-actions" style="margin-top:0.75rem">
-                <button class="btn btn-secondary" type="button" id="cm-sugerir">Sugerir cambios</button>
-            </div>
-            <p class="form-help">Con el turno de arriba, muestra mes a mes los intercambios que cumplen las {{ $horas }} h de antelación, el descanso y el resto de reglas. Un turno que empieza antes no se propone. Al elegir uno se rellenan el compañero y su día. El formulario de abajo sigue igual y puedes rellenarlo a mano.</p>
-            <div id="cm-sugerencias" class="cm-sugerencias" aria-live="polite"></div>
-            <h2 style="font-size:1.05rem;margin:1.25rem 0 0.75rem">Lo que recibes</h2>
-            <div class="form-group">
-                <label class="form-label" for="c-dest">Compañero</label>
-                <select class="form-control" id="c-dest" name="destinatario_id" required>
-                    <option value="">— Elige compañero —</option>
-                    @foreach ($agentes as $a)
-                        <option value="{{ $a->id }}" @selected(old('destinatario_id') == $a->id)>Nº {{ $a->numero_interno }}{{ $a->grupo !== null ? ' · Grupo '.$a->grupo : '' }}{{ $a->nombre ? ' · '.$a->nombre : '' }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div class="form-group">
-                <label class="form-label" for="c-fdest">Día del compañero</label>
-                <input class="form-control" type="date" id="c-fdest" name="fecha_destinatario" min="{{ $minFecha }}" required value="{{ old('fecha_destinatario') }}">
-            </div>
-            <div class="form-group">
-                <label class="form-label" for="c-tdest">Turno del compañero ese día</label>
-                <select class="form-control" id="c-tdest" name="turno_destinatario" required data-old="{{ old('turno_destinatario') }}"><option value="">— Elige compañero y fecha —</option></select>
-                <p class="form-help" id="c-tdest-msg"></p>
-            </div>
-            <div class="form-group">
-                <label class="form-label" for="c-motivo">Motivo (opcional)</label>
-                <textarea class="form-control" id="c-motivo" name="motivo" rows="2" maxlength="1000">{{ old('motivo') }}</textarea>
-            </div>
-            <div class="form-actions">
+            <section class="cm-paso" aria-labelledby="cm-paso-1">
+                <h2 class="cm-paso-titulo" id="cm-paso-1"><span class="te-paso-num">1</span> Tu día</h2>
+                <div class="form-group">
+                    <label class="form-label" for="c-fsol">El día que quieres cambiar</label>
+                    <input class="form-control" type="date" id="c-fsol" name="fecha_solicitante" min="{{ $minFecha }}" required value="{{ old('fecha_solicitante', $fechaInicial) }}">
+                    @include('partials.dias-con-turno', ['dias' => $diasConTurno, 'para' => 'c-fsol'])
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="c-tsol">Tu turno ese día</label>
+                    <select class="form-control" id="c-tsol" name="turno_solicitante" required data-old="{{ old('turno_solicitante') }}"><option value="">— Elige el día —</option></select>
+                    <p class="form-help" id="c-tsol-msg"></p>
+                </div>
+            </section>
+
+            <section class="cm-paso" aria-labelledby="cm-paso-2">
+                <h2 class="cm-paso-titulo" id="cm-paso-2"><span class="te-paso-num">2</span> Elige el cambio</h2>
+                <div class="cm-cuantas">
+                    <p id="cm-cuantas" aria-live="polite">Elige primero tu día.</p>
+                    <button class="btn btn-primary" type="button" id="cm-ver" aria-expanded="false" aria-controls="cm-combinaciones" hidden>Ver combinaciones</button>
+                    <button class="btn btn-secondary" type="button" id="cm-sugerir" hidden>Volver a buscar</button>
+                </div>
+                <div id="cm-combinaciones" class="cm-combinaciones" hidden>
+                    <div class="form-group">
+                        <label class="form-label" for="c-solo">Solo con el agente nº (opcional)</label>
+                        <input class="form-control cm-solo" type="text" id="c-solo" autocomplete="off" placeholder="Por ejemplo, 104" aria-describedby="c-solo-ayuda">
+                        <p class="form-help" id="c-solo-ayuda">Déjalo vacío para ver las de todos. Para varios, sepáralos con comas.</p>
+                    </div>
+                    <div id="cm-sugerencias" class="cm-sugerencias" aria-live="polite"></div>
+                </div>
+                <div class="cm-a-mano" id="c-a-mano" role="group" aria-labelledby="c-a-mano-titulo">
+                    <h3 id="c-a-mano-titulo">O rellénalo a mano</h3>
+                    <div class="form-group">
+                        <label class="form-label" for="c-dest">Compañero</label>
+                        <select class="form-control" id="c-dest" name="destinatario_id" required>
+                            <option value="">— Elige compañero —</option>
+                            @foreach ($agentes as $a)
+                                <option value="{{ $a->id }}" data-num="{{ $a->numero_interno }}" @selected(old('destinatario_id') == $a->id)>Nº {{ $a->numero_interno }}{{ $a->grupo !== null ? ' · Grupo '.$a->grupo : '' }}{{ $a->nombre ? ' · '.$a->nombre : '' }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="c-fdest">Día del compañero</label>
+                        <input class="form-control" type="date" id="c-fdest" name="fecha_destinatario" min="{{ $minFecha }}" required value="{{ old('fecha_destinatario') }}">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="c-tdest">Turno del compañero ese día</label>
+                        <select class="form-control" id="c-tdest" name="turno_destinatario" required data-old="{{ old('turno_destinatario') }}"><option value="">— Elige compañero y fecha —</option></select>
+                        <p class="form-help" id="c-tdest-msg"></p>
+                    </div>
+                </div>
+            </section>
+
+            <section class="cm-paso" id="c-paso-3" aria-labelledby="cm-paso-3" hidden>
+                <h2 class="cm-paso-titulo" id="cm-paso-3"><span class="te-paso-num">3</span> Revisa y envía</h2>
+                <dl class="cm-resumen" aria-live="polite">
+                    <div><dt>Dejas de hacer</dt><dd id="c-resumen-cedes"></dd></div>
+                    <div><dt>Haces a cambio</dt><dd id="c-resumen-recibes"></dd></div>
+                    <div><dt>Con</dt><dd id="c-resumen-con"></dd></div>
+                </dl>
+                <div class="form-group">
+                    <label class="form-label" for="c-motivo">Motivo (opcional)</label>
+                    <textarea class="form-control" id="c-motivo" name="motivo" rows="2" maxlength="1000">{{ old('motivo') }}</textarea>
+                </div>
                 <button class="btn btn-primary" type="submit" id="c-enviar">Enviar propuesta</button>
-                <a href="{{ route('cambios.index') }}" class="btn btn-secondary">Cancelar</a>
-            </div>
+            </section>
+            <div class="form-actions"><a href="{{ route('cambios.index') }}" class="btn btn-secondary">Cancelar</a></div>
         </form>
     </div></div>
 </div>
@@ -60,21 +86,45 @@
 @push('scripts')
 <script>
 (function () {
-    var url = @json(route('cambios.asignaciones'));
-    var urlSugerencias = @json(route('cambios.sugerencias'));
+    var url = @json(route('cambios.asignaciones')), urlSugerencias = @json(route('cambios.sugerencias'));
     var meses = ['', 'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+    var el = function (id) { return document.getElementById(id); };
+    var fs = el('c-fsol'), ts = el('c-tsol'), ms = el('c-tsol-msg'), fd = el('c-fdest'), td = el('c-tdest'), md = el('c-tdest-msg'), dest = el('c-dest');
+    var solo = el('c-solo'), box = el('cm-sugerencias'), boton = el('cm-sugerir'), paso3 = el('c-paso-3');
+    var cuantas = el('cm-cuantas'), ver = el('cm-ver'), panel = el('cm-combinaciones');
+    var resultado = null;   // última respuesta con las combinaciones de todos
+    var deSugerencia = false; // lo elegido salió de tocar una combinación (si cambia tu día, ya no vale)
+    var dias = { mio: '', suyo: '' }, turnoPeticion = { mio: 0, suyo: 0, busca: 0 };
+
     function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
-    function tituloMes(n) { var nombre = meses[n] || ''; return nombre ? nombre.charAt(0).toUpperCase() + nombre.slice(1) : String(n); }
-    function cargar(fechaEl, selEl, msgEl, policiaEl, elegido) {
-        var f = fechaEl.value, pid = policiaEl ? policiaEl.value : '';
-        if (!f || (policiaEl && !pid)) return Promise.resolve(null);
+    function tituloMes(n) { return meses[n].charAt(0).toUpperCase() + meses[n].slice(1); }
+    function texto(sel) { return sel.selectedIndex >= 0 && sel.value ? sel.options[sel.selectedIndex].text : ''; }
+    /** Frase de arriba: cuántas combinaciones hay o por qué no hay. Con combinaciones sale el botón para verlas. */
+    function decir(t, hay) {
+        cuantas.innerHTML = t;
+        ver.hidden = !hay;
+        if (!hay) abrir(false);
+    }
+    function aviso(t) { decir('<span class="turno-hint-warning">' + esc(t) + '</span>', false); }
+    function abrir(si) {
+        panel.hidden = !si;
+        ver.setAttribute('aria-expanded', si ? 'true' : 'false');
+        ver.textContent = si ? 'Ocultar combinaciones' : 'Ver combinaciones';
+    }
+
+    /** Turnos de un agente (yo, sin policiaEl) en una fecha. Devuelve null si falta algo o si ya se ha pedido otra cosa. */
+    function cargar(quien, fechaEl, selEl, msgEl, policiaEl, elegido) {
+        var f = fechaEl.value, pid = policiaEl ? policiaEl.value : '', mia = ++turnoPeticion[quien];
+        if (!f || (policiaEl && !pid)) { selEl.innerHTML = '<option value="">—</option>'; msgEl.textContent = ''; dias[quien] = ''; return Promise.resolve(null); }
         return fetch(url + '?fecha=' + encodeURIComponent(f) + (pid ? '&policia=' + encodeURIComponent(pid) : ''), { headers: { 'Accept': 'application/json' } })
             .then(function (r) { return r.json(); })
             .then(function (info) {
+                if (mia !== turnoPeticion[quien]) return null;
                 var previo = elegido || selEl.getAttribute('data-old');
                 selEl.innerHTML = info.opciones.length
                     ? info.opciones.map(function (o) { return '<option value="' + esc(o.value) + '"' + (o.value === previo ? ' selected' : '') + '>' + esc(o.label) + '</option>'; }).join('')
                     : '<option value="">—</option>';
+                dias[quien] = info.dia || '';
                 msgEl.textContent = info.mensaje || (info.dia || '');
                 msgEl.className = info.opciones.length ? 'form-help' : 'form-help turno-hint-warning';
                 // Festivo o evento de Configuraciones: lo ven el que pide y, al recibirlo, el compañero y los responsables.
@@ -85,129 +135,144 @@
                     msgEl.appendChild(document.createTextNode(' '));
                     msgEl.appendChild(marca);
                 }
-                if (elegido) selEl.removeAttribute('data-old');
+                selEl.removeAttribute('data-old');
                 return info;
             });
     }
-    var fs = document.getElementById('c-fsol'), ts = document.getElementById('c-tsol'), ms = document.getElementById('c-tsol-msg');
-    var fd = document.getElementById('c-fdest'), td = document.getElementById('c-tdest'), md = document.getElementById('c-tdest-msg'), dest = document.getElementById('c-dest');
-    var boton = document.getElementById('cm-sugerir'), box = document.getElementById('cm-sugerencias');
-    var sugeridas = [], clave = '';
-    var enviar = document.getElementById('c-enviar');
-    // El cambio es turno por turno: si ese día libras no hay nada que ceder y no se puede enviar.
-    var mio = function () { return cargar(fs, ts, ms, null).then(function (info) { var vacio = !!(info && !info.opciones.length); enviar.disabled = vacio; boton.disabled = vacio; return info; }); }, suyo = function (elegido) { return cargar(fd, td, md, dest, elegido); };
-    function invalidar() {
-        if (!clave) return;
-        if (clave === fs.value + '|' + ts.value) return;
-        clave = '';
-        sugeridas = [];
-        box.innerHTML = '<p class="form-help">Has cambiado el turno. Pulsa otra vez «Sugerir cambios».</p>';
+
+    // Paso 3: solo sale cuando está todo elegido.
+    function revisar() {
+        var listo = !!(fs.value && ts.value && dest.value && fd.value && td.value);
+        paso3.hidden = !listo;
+        if (!listo) return;
+        el('c-resumen-cedes').textContent = texto(ts) + ', ' + dias.mio;
+        el('c-resumen-recibes').textContent = texto(td) + ', ' + dias.suyo;
+        el('c-resumen-con').textContent = texto(dest);
     }
-    function pintar(result) {
-        if (!result || !result.ok) {
-            sugeridas = [];
-            clave = '';
-            box.innerHTML = '<p class="form-help turno-hint-warning">' + esc(result && result.motivo ? result.motivo : 'No se han podido calcular los cambios.') + '</p>';
-            return;
-        }
-        if (!result.total) {
-            sugeridas = [];
-            clave = fs.value + '|' + ts.value;
-            box.innerHTML = '<p class="form-help">No hay ningún cambio factible en ' + esc(result.anio) + ' para tu ' + esc(result.turnoLabel) + ' del ' + esc(result.fechaLabel) + '. Revisa la antelación o elige otro día. También puedes rellenar el formulario a mano.</p>';
+    function suyo(elegido) { paso3.hidden = true; return cargar('suyo', fd, td, md, dest, elegido).then(function (info) { revisar(); return info; }); }
+    function mio() {
+        olvidar();
+        return cargar('mio', fs, ts, ms, null).then(function (info) {
+            revisar();
+            if (!info) return;
+            // El cambio es turno por turno: si ese día libra, no hay nada que ceder.
+            if (info.opciones.length) buscar(); else aviso('Ese día no tienes ningún turno que cambiar. Elige otro.');
+        });
+    }
+    /** Al cambiar tu día o tu turno, lo encontrado para el anterior deja de valer. */
+    function olvidar() {
+        turnoPeticion.busca++;
+        resultado = null;
+        boton.hidden = true;
+        box.innerHTML = '';
+        decir('Elige primero tu día.', false);
+        if (deSugerencia) { deSugerencia = false; dest.value = ''; fd.value = ''; suyo(); }
+    }
+
+    function buscar() {
+        var mia = ++turnoPeticion.busca;
+        resultado = null;
+        boton.hidden = true;
+        box.innerHTML = '';
+        decir('Buscando combinaciones…', false);
+        fetch(urlSugerencias + '?fecha=' + encodeURIComponent(fs.value) + '&turno=' + encodeURIComponent(ts.value), { headers: { 'Accept': 'application/json' } })
+            .then(function (r) { return r.json(); })
+            .then(function (r) { if (mia === turnoPeticion.busca) { resultado = r; contar(); pintar(); } })
+            .catch(function () { if (mia === turnoPeticion.busca) { aviso('No se han podido buscar las combinaciones.'); boton.hidden = false; } });
+    }
+
+    /** Números escritos en «Solo con el agente»: ids de los que existen y los que no se conocen. */
+    function agentesPedidos() {
+        var nums = solo.value.split(/[^0-9A-Za-z]+/).filter(Boolean), out = { nums: nums, ids: [], raros: [] };
+        nums.forEach(function (n) {
+            var o = [].filter.call(dest.options, function (x) { return x.value && x.getAttribute('data-num') === n; })[0];
+            if (o) out.ids.push(Number(o.value)); else out.raros.push(n);
+        });
+        return out;
+    }
+
+    function tuTurno() { return 'tu ' + resultado.turnoLabel + ' del ' + resultado.fechaLabel; }
+    function contar() {
+        if (!resultado.ok) { aviso(resultado.motivo || 'No se han podido buscar las combinaciones.'); return; }
+        var n = resultado.items.length;
+        if (!n) decir('No hay ninguna combinación posible en ' + esc(resultado.anio) + ' para ' + esc(tuTurno()) + '. Prueba con otro día.', false);
+        else decir((n === 1 ? 'Hay <strong>1</strong> combinación posible' : 'Hay <strong>' + n + '</strong> combinaciones posibles') + ' para ' + esc(tuTurno()) + '.', true);
+    }
+
+    function pintar() {
+        if (!resultado || !resultado.ok || !resultado.items.length) return;
+        var pedidos = agentesPedidos(), filtrado = pedidos.nums.length > 0;
+        var tu = tuTurno();
+        var raros = pedidos.raros.length ? '<p class="form-help turno-hint-warning">No hay ningún compañero con el número ' + esc(pedidos.raros.join(', ')) + '.</p>' : '';
+        var items = resultado.items.map(function (item, i) { return { item: item, i: i }; })
+            .filter(function (x) { return !filtrado || pedidos.ids.indexOf(Number(x.item.destinatarioId)) >= 0; });
+        var verTodos = filtrado ? '<p><button type="button" class="btn btn-sm btn-secondary" data-ver-todos>Ver las de todos</button></p>' : '';
+        if (!items.length) {
+            box.innerHTML = raros + (pedidos.ids.length ? '<p class="form-help">No hay ninguna combinación posible con ' + esc(pedidos.nums.filter(function (n) { return pedidos.raros.indexOf(n) < 0; }).map(function (n) { return 'el Nº ' + n; }).join(' ni ')) + ' para ' + esc(tu) + '.</p>' : '') + verTodos;
             return;
         }
         var porMes = {};
-        result.items.forEach(function (item) {
-            var mes = Number(String(item.fecha).slice(5, 7));
-            (porMes[mes] || (porMes[mes] = [])).push(item);
-        });
-        sugeridas = [];
-        var bloques = [], vacios = [], abierto = false;
-        for (var mes = 1; mes <= 12; mes++) {
-            var lista = porMes[mes] || [];
-            if (!lista.length) { vacios.push(meses[mes]); continue; }
+        items.forEach(function (x) { var mes = Number(String(x.item.fecha).slice(5, 7)); (porMes[mes] || (porMes[mes] = [])).push(x); });
+        var bloques = Object.keys(porMes).map(Number).sort(function (a, b) { return a - b; }).map(function (mes, n) {
             var grupos = [], indice = {};
-            lista.forEach(function (item) {
-                var key = item.fecha + '|' + item.turno;
-                if (!indice[key]) {
-                    indice[key] = { fechaLabel: item.fechaLabel, turnoLabel: item.turnoLabel, festivo: item.festivo, personas: [] };
-                    grupos.push(indice[key]);
-                }
-                indice[key].personas.push(item);
+            porMes[mes].forEach(function (x) {
+                var key = x.item.fecha + '|' + x.item.turno;
+                if (!indice[key]) { indice[key] = { de: x.item, personas: [] }; grupos.push(indice[key]); }
+                indice[key].personas.push(x);
             });
-            var htmlGrupos = grupos.map(function (grupo) {
-                var chips = grupo.personas.map(function (item) {
-                    var i = sugeridas.length;
-                    sugeridas.push(item);
-                    return '<button type="button" class="cm-sug-chip" data-sug="' + i + '">' + esc(item.persona) + '</button>';
-                }).join('');
-                return '<div class="cm-sug-grupo"><p class="cm-sug-grupo-titulo">' + esc(grupo.fechaLabel) + ' · ' + esc(grupo.turnoLabel) + (grupo.festivo ? ' <span class="badge-dia-especial">★ ' + esc(grupo.festivo) + '</span>' : '') + '</p><div class="cm-sug-chips">' + chips + '</div></div>';
-            }).join('');
-            bloques.push('<details class="cm-sug-mes"' + (abierto ? '' : ' open') + '><summary>' + esc(tituloMes(mes)) + ' <span class="cm-sug-count">' + lista.length + '</span></summary><div class="cm-sug-list">' + htmlGrupos + '</div></details>');
-            abierto = true;
-        }
-        clave = fs.value + '|' + ts.value;
-        box.innerHTML = '<p class="form-help"><strong>' + result.total + '</strong> cambios factibles en ' + esc(result.anio) + ' para cambiar tu ' + esc(result.turnoLabel) + ' del ' + esc(result.fechaLabel) + '.' + ' Elige un compañero para rellenar la solicitud.</p>'
-            + bloques.join('')
-            + (vacios.length ? '<p class="form-help">Sin cambios factibles en ' + esc(vacios.join(', ')) + '.</p>' : '')
-            + '<p class="form-help" id="cm-sug-estado"></p>';
+            return '<details class="cm-sug-mes"' + (n === 0 || filtrado ? ' open' : '') + '><summary>' + esc(tituloMes(mes)) + ' <span class="cm-sug-count">' + porMes[mes].length + '</span></summary><div class="cm-sug-list">'
+                + grupos.map(function (g) {
+                    return '<div class="cm-sug-grupo"><p class="cm-sug-grupo-titulo">' + esc(g.de.fechaLabel) + ' · ' + esc(g.de.turnoLabel) + (g.de.festivo ? ' <span class="badge-dia-especial">★ ' + esc(g.de.festivo) + '</span>' : '') + '</p><div class="cm-sug-chips">'
+                        + g.personas.map(function (x) { return '<button type="button" class="cm-sug-chip" data-sug="' + x.i + '" aria-pressed="false">' + esc(x.item.persona) + '</button>'; }).join('') + '</div></div>';
+                }).join('') + '</div></details>';
+        });
+        box.innerHTML = raros + '<p class="form-help">' + (filtrado ? '<strong>' + items.length + '</strong> de ' + resultado.items.length + ' combinaciones. ' : '') + 'Toca el compañero del día que te vaya bien.</p>'
+            + bloques.join('') + verTodos + '<p class="form-help turno-hint-warning" id="cm-sug-estado"></p>';
+        marcar();
     }
-    function aplicar(item, chip) {
+    /** Resalta la combinación elegida, si sigue a la vista. */
+    function marcar() {
+        box.querySelectorAll('[data-sug]').forEach(function (chip) {
+            var it = resultado.items[Number(chip.getAttribute('data-sug'))];
+            var es = deSugerencia && String(it.destinatarioId) === dest.value && it.fecha === fd.value && it.turno === td.value;
+            chip.classList.toggle('is-selected', es);
+            chip.setAttribute('aria-pressed', es ? 'true' : 'false');
+        });
+    }
+    function aplicar(item) {
         dest.value = String(item.destinatarioId);
         fd.value = item.fecha;
-        suyo(item.turno).then(function () {
+        deSugerencia = true;
+        suyo(item.turno).then(function (info) {
+            if (!info) return;
+            var estado = el('cm-sug-estado');
             if (td.value !== item.turno) {
-                var estadoMal = document.getElementById('cm-sug-estado');
-                if (estadoMal) estadoMal.textContent = 'Ese turno ya no está en el cuadrante del compañero. Elige otro.';
+                paso3.hidden = true;
+                if (estado) estado.textContent = 'Ese turno ya no está en el cuadrante del compañero. Elige otro.';
                 return;
             }
-            box.querySelectorAll('.cm-sug-chip.is-selected').forEach(function (el) {
-                el.classList.remove('is-selected');
-                el.setAttribute('aria-pressed', 'false');
-            });
-            chip.classList.add('is-selected');
-            chip.setAttribute('aria-pressed', 'true');
-            var estado = document.getElementById('cm-sug-estado');
-            if (estado) estado.textContent = 'Compañero y día rellenados. Revisa el motivo y envía la solicitud.';
-            dest.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            if (estado) estado.textContent = '';
+            marcar();
+            abrir(false);
+            paso3.scrollIntoView({ behavior: 'smooth', block: 'start' });
         });
     }
-    fs.addEventListener('change', function () { invalidar(); mio(); });
-    ts.addEventListener('change', invalidar);
-    fd.addEventListener('change', function () { suyo(); });
-    dest.addEventListener('change', function () { suyo(); });
+
+    fs.addEventListener('change', mio);
+    ts.addEventListener('change', function () { olvidar(); revisar(); if (ts.value) buscar(); });
+    [fd, dest].forEach(function (c) { c.addEventListener('change', function () { deSugerencia = false; if (resultado && resultado.ok) marcar(); suyo(); }); });
+    td.addEventListener('change', function () { deSugerencia = false; if (resultado && resultado.ok) marcar(); revisar(); });
+    var espera;
+    solo.addEventListener('input', function () { clearTimeout(espera); espera = setTimeout(pintar, 250); });
+    // «Intro» en este campo no envía la solicitud.
+    solo.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(espera); pintar(); } });
     box.addEventListener('click', function (ev) {
+        if (ev.target.closest('[data-ver-todos]')) { solo.value = ''; pintar(); return; }
         var chip = ev.target.closest('[data-sug]');
-        if (!chip || !box.contains(chip)) return;
-        var item = sugeridas[Number(chip.getAttribute('data-sug'))];
-        if (item) aplicar(item, chip);
+        if (chip && resultado && resultado.items) aplicar(resultado.items[Number(chip.getAttribute('data-sug'))]);
     });
-    boton.addEventListener('click', function () {
-        var fecha = fs.value, turno = ts.value;
-        boton.disabled = true;
-        boton.textContent = 'Buscando…';
-        box.innerHTML = '<p class="text-muted">Revisando el año con las reglas del cuadrante…</p>';
-        fetch(urlSugerencias + '?fecha=' + encodeURIComponent(fecha) + '&turno=' + encodeURIComponent(turno), { headers: { 'Accept': 'application/json' } })
-            .then(function (r) { return r.json(); })
-            .then(function (result) {
-                if (fs.value !== fecha || ts.value !== turno) {
-                    sugeridas = [];
-                    clave = '';
-                    box.innerHTML = '<p class="form-help">Has cambiado el turno. Pulsa otra vez «Sugerir cambios».</p>';
-                    return;
-                }
-                pintar(result);
-            })
-            .catch(function () {
-                sugeridas = [];
-                clave = '';
-                box.innerHTML = '<p class="form-help turno-hint-warning">No se han podido calcular los cambios.</p>';
-            })
-            .finally(function () {
-                boton.disabled = !ts.value;
-                boton.textContent = 'Sugerir cambios';
-            });
-    });
+    boton.addEventListener('click', buscar);
+    ver.addEventListener('click', function () { abrir(panel.hidden); });
     mio(); suyo();
 })();
 </script>

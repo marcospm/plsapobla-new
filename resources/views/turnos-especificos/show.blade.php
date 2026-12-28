@@ -1,10 +1,10 @@
 @extends('layouts.app')
 
-@section('title', 'Turno específico · Policía Local de Sa Pobla')
+@section('title', 'Servicio especial · Policía Local de Sa Pobla')
 
 @section('content')
 <div class="container">
-    <x-cabecera :titulo="'Turno específico · Nº '.($agente?->numero_interno ?: '—')" :volver="route('turnos-especificos.index')" />
+    <x-cabecera :titulo="'Servicio especial · Nº '.($agente?->numero_interno ?: '—')" :volver="route('turnos-especificos.index')" />
     @if ($soloLee && $s->estado === 'pendiente_aprobacion')
         <x-aviso tipo="info" titulo="Pendiente de aprobación" class="aviso-arriba">Es de un agente a tu cargo. Falta que lo apruebe el administrador o un responsable del cuadrante.</x-aviso>
     @endif
@@ -14,7 +14,7 @@
         @if ($horario = \App\Services\ProlongacionService::horario($s))<p><strong>Horario:</strong> {{ $horario }}</p>@endif
         <p><strong>Duración:</strong> {{ \App\Services\ProlongacionService::duracion((int) $s->minutos) }}</p>
         @if ($s->motivo)<p><strong>Detalle:</strong> {{ $s->motivo }}</p>@endif
-        <p><strong>Origen:</strong> {{ $s->origen === 'asignacion' ? 'Asignado por Nº '.($creador?->numero_interno ?: '—') : 'Reportado por el agente' }}</p>
+        <p><strong>Origen:</strong> {{ $s->origen === 'asignacion' ? 'Asignado por Nº '.($creador?->numero_interno ?: '—') : 'Comunicado por el agente' }}</p>
         <p><strong>Estado:</strong> @include('partials.estado', ['estado' => $s->estado])</p>
         @php $propia = (int) $s->solicitante_id === (int) auth()->id(); @endphp
         <x-pasos :pasos="\App\Support\TrazaSolicitud::pasos($s, 'El administrador o un responsable del cuadrante lo aprueba')" class="cambio-pasos" />

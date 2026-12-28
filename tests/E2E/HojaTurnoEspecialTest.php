@@ -7,7 +7,7 @@ use App\Services\CuadranteAdminService;
 use App\Support\Fechas;
 use Illuminate\Support\Facades\DB;
 
-/** Los turnos especiales (horas de especialidad) aprobados llevan la misma hoja de horas extra que los turnos extra. */
+/** Los servicios especiales (horas de especialidad) aprobados llevan la misma hoja de horas extra que los turnos extra. */
 class HojaTurnoEspecialTest extends E2ETestCase
 {
     private const AGENTE = 3;

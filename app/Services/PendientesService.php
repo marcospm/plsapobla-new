@@ -71,7 +71,7 @@ class PendientesService
     /** Cómo se dice cada tipo en el aviso de «Mi cuadrante»: [uno, varios]. */
     private const NOMBRES = ['cambios' => ['cambio de turno', 'cambios de turno'], 'ap' => ['AP', 'AP'], 'compensacion' => ['día de compensación', 'días de compensación'], 'bajas' => ['baja', 'bajas'],
         'vacaciones' => ['solicitud de vacaciones', 'solicitudes de vacaciones'], 'permisos' => ['permiso', 'permisos'], 'prolongacion' => ['prolongación', 'prolongaciones'],
-        'turnos-especificos' => ['turno especial', 'turnos especiales'], 'vestuario' => ['petición de vestuario', 'peticiones de vestuario'], 'armamento' => ['petición de armamento', 'peticiones de armamento'],
+        'turnos-especificos' => ['servicio especial', 'servicios especiales'], 'vestuario' => ['petición de vestuario', 'peticiones de vestuario'], 'armamento' => ['petición de armamento', 'peticiones de armamento'],
         'sugerencias' => ['sugerencia', 'sugerencias'], 'hojasHorasExtra' => ['hoja de horas extra por procesar', 'hojas de horas extra por procesar'],
         'diasCompensacion' => ['hoja con días de compensación por decidir', 'hojas con días de compensación por decidir'],
         'copiaBase' => ['aviso de la copia de la base de datos', 'avisos de la copia de la base de datos'],
@@ -172,7 +172,7 @@ class PendientesService
         'ap' => [ApService::TABLA, 'AP por aprobar', 'fecha'], 'bajas' => [BajaService::TABLA, 'Baja por aprobar', 'fecha_inicio'],
         'compensacion' => [CompensacionService::TABLA, 'Compensación por aprobar', 'fecha'], 'vacaciones' => [VacacionesService::TABLA, 'Vacaciones por aprobar', 'fecha_inicio'],
         'permisos' => [PermisoService::TABLA, 'Permiso por aprobar', 'fecha_inicio'], 'prolongacion' => [ProlongacionService::TABLA, 'Prolongación por aprobar', 'fecha'],
-        'turnos-especificos' => [TurnoEspecificoService::TABLA, 'Horas especiales por aprobar', 'fecha'],
+        'turnos-especificos' => [TurnoEspecificoService::TABLA, 'Horas de servicios especiales por aprobar', 'fecha'],
     ];
 
     /**
@@ -275,7 +275,7 @@ class PendientesService
                 }
             }
         }
-        foreach (['prolongacion' => [ProlongacionService::class, 'Prolongación por aprobar'], 'turnos-especificos' => [TurnoEspecificoService::class, 'Turno específico por aprobar']] as $ruta => [$cls, $titulo]) {
+        foreach (['prolongacion' => [ProlongacionService::class, 'Prolongación por aprobar'], 'turnos-especificos' => [TurnoEspecificoService::class, 'Servicio especial por aprobar']] as $ruta => [$cls, $titulo]) {
             if (! $hay[$cls::TABLA]) {
                 continue;
             }

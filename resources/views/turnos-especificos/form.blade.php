@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @php
-    $titulo = ['nuevo' => 'Reportar horas de especialidad', 'asignar' => 'Asignar turno específico', 'editar' => 'Editar turno específico'][$modo];
+    $titulo = ['nuevo' => 'Comunicar horas de servicios especiales', 'asignar' => 'Asignar servicio especial', 'editar' => 'Editar servicio especial'][$modo];
     $accion = ['nuevo' => route('turnos-especificos.store'), 'asignar' => route('turnos-especificos.asignar'), 'editar' => $s ? route('turnos-especificos.update', $s->id) : ''][$modo];
 @endphp
 
@@ -11,14 +11,15 @@
 <div class="container">
     <h1>{{ $titulo }}</h1>
     @if ($modo === 'nuevo')
-        <p class="text-muted">Se reporta cuando el turno ya se ha hecho, dentro de las {{ app(\App\Support\Reglas::class)->turnoEspecifico()['maxHorasPlazoSolicitud'] }} horas siguientes al fin de tu último turno de ese día (la cifra se cambia en Configuraciones). Queda pendiente hasta que la apruebe el administrador o un responsable del cuadrante (ellos también pueden aprobar la suya).</p>
+        <p class="text-muted">Tienes {{ app(\App\Support\Reglas::class)->turnoEspecifico()['maxHorasPlazoSolicitud'] }} horas desde que acaba tu último turno de ese día para comunicarlas.</p>
+        <x-ayuda>Se comunica cuando el turno ya se ha hecho, dentro de las {{ app(\App\Support\Reglas::class)->turnoEspecifico()['maxHorasPlazoSolicitud'] }} horas siguientes al fin de tu último turno de ese día (la cifra se cambia en Configuraciones). Queda pendiente hasta que la apruebe el administrador o un responsable del cuadrante (ellos también pueden aprobar la suya).</x-ayuda>
         <div class="alert alert-info" id="aviso-plazo">
             @forelse ($enPlazo as $p)
-                @if ($loop->first)<strong>Aún estás a tiempo de reportar horas del:</strong><ul style="margin:0.25rem 0 0">@endif
+                @if ($loop->first)<strong>Aún estás a tiempo de comunicar horas del:</strong><ul style="margin:0.25rem 0 0">@endif
                 <li>{{ \App\Support\Fechas::corta($p['fecha']) }}: hasta el {{ $p['limite']->format('d/m/Y H:i') }}</li>
                 @if ($loop->last)</ul>@endif
             @empty
-                Ahora mismo no tienes ningún día de trabajo dentro de plazo para reportar horas.
+                Ahora mismo no tienes ningún día de trabajo dentro de plazo para comunicar horas.
             @endforelse
         </div>
     @endif

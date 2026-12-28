@@ -12,7 +12,7 @@ class HojaHorasExtraController extends Controller
 {
     public function __construct(private HojaHorasExtraService $svc) {}
 
-    /** Mis hojas: una por cada turno extra asignado, turno especial aprobado y prolongación aprobada. */
+    /** Mis hojas: una por cada turno extra asignado, servicio especial aprobado y prolongación aprobada. */
     public function index(Request $request)
     {
         $u = $request->user();

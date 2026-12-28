@@ -3,10 +3,11 @@
 namespace Tests\E2E;
 
 use App\Support\AppState;
+use App\Support\DestinatariosAvisos;
 use Illuminate\Support\Facades\DB;
 
 /**
- * El administrador elige, en la pantalla de cada apartado, quién recibe el aviso «pendiente de tu aprobación»
+ * El administrador elige, en Configuraciones y para cada apartado, quién recibe el aviso «pendiente de tu aprobación»
  * en la app. Por defecto lo reciben todos los que pueden aprobar. Si en una solicitud no queda
  * nadie de los marcados, se avisa a todos los que pueden aprobarla.
  */
@@ -61,10 +62,12 @@ class DestinatariosAvisosTest extends E2ETestCase
         $this->assertSame([1, self::ADMIN2], $this->cambioAceptado(10));
 
         // La tarjeta solo la ve el administrador, con todo marcado.
-        $html = $this->como(1)->get('/cambios')->assertOk()->assertSee('Quién recibe el aviso para aprobar')->getContent();
-        $this->assertStringContainsString('name="app[]" value="'.self::ADMIN2.'" aria-label="Recibe el aviso: Nº 107" checked', $html);
+        $html = $this->como(1)->get('/configuraciones')->assertOk()->assertSee('Quién recibe el aviso para aprobar')->getContent();
+        $this->assertStringContainsString('name="app[]" form="form-destinatarios-cambios" value="'.self::ADMIN2.'" aria-label="Recibe el aviso: Nº 107" checked', $html);
         $this->assertStringNotContainsString('aria-label="Recibe el aviso: Nº 101"', $html, 'El supervisor no sale en la lista: no aprueba');
-        $this->como(self::SOL)->get('/cambios')->assertOk()->assertDontSee('Quién recibe el aviso para aprobar');
+        $this->guardarReglas(['cuadrante' => ['ajustadoresIds' => [self::SOL]]]);
+        $this->como(self::SOL)->get('/configuraciones')->assertDontSee('Quién recibe el aviso para aprobar');
+        $this->guardarReglas(['cuadrante' => ['ajustadoresIds' => [0]]]);
         $this->assertStringContainsString('No tienes permiso', $this->rechazado(2, '/destinatarios-avisos/cambios', ['app' => [2]]));
         $this->app->forgetScopedInstances();
         $this->assertArrayNotHasKey('destinatariosAvisos', app(AppState::class)->rules());
@@ -72,9 +75,9 @@ class DestinatariosAvisosTest extends E2ETestCase
         // Solo uno de los dos administradores.
         $this->ok(1, '/destinatarios-avisos/cambios', ['app' => [self::ADMIN2]]);
         $this->assertSame([self::ADMIN2], $this->cambioAceptado(25));
-        $html = $this->como(1)->get('/cambios')->getContent();
-        $this->assertStringContainsString('name="app[]" value="'.self::ADMIN2.'" aria-label="Recibe el aviso: Nº 107" checked', $html);
-        $this->assertStringNotContainsString('name="app[]" value="1" aria-label="Recibe el aviso: Nº admin" checked', $html);
+        $html = $this->como(1)->get('/configuraciones')->getContent();
+        $this->assertStringContainsString('name="app[]" form="form-destinatarios-cambios" value="'.self::ADMIN2.'" aria-label="Recibe el aviso: Nº 107" checked', $html);
+        $this->assertStringNotContainsString('name="app[]" form="form-destinatarios-cambios" value="1" aria-label="Recibe el aviso: Nº admin" checked', $html);
 
         // Nadie marcado: no se avisa a nadie.
         $this->ok(1, '/destinatarios-avisos/cambios', []);
@@ -100,11 +103,15 @@ class DestinatariosAvisosTest extends E2ETestCase
         $this->ok(3, "/ap/{$ap->id}/cancelar", ['motivo' => 'Fin de la prueba']);
         $this->guardarReglas(['cuadrante' => ['ajustadoresIds' => [0]]]);
 
-        // Las demás pantallas también tienen la tarjeta; un apartado desconocido no existe.
-        foreach (['/ap', '/vacaciones', '/bajas', '/compensacion', '/prolongacion', '/turnos-especificos'] as $url) {
-            $this->como(1)->get($url)->assertOk()->assertSee('Quién recibe el aviso para aprobar');
+        // Está todo en Configuraciones: una lista por apartado, con su formulario, y ya no al final de cada pantalla.
+        $html = $this->como(1)->get('/configuraciones')->assertOk()->getContent();
+        foreach (array_keys(DestinatariosAvisos::APARTADOS) as $apartado) {
+            $this->assertStringContainsString('id="destinatarios-'.$apartado.'"', $html);
+            $this->assertMatchesRegularExpression('#<form[^>]*id="form-destinatarios-'.$apartado.'"#', $html);
+        }
+        foreach (['/cambios', '/ap', '/vacaciones', '/bajas', '/compensacion', '/prolongacion', '/turnos-especificos'] as $url) {
+            $this->como(1)->get($url)->assertOk()->assertDontSee('Quién recibe el aviso para aprobar');
         }
         $this->como(1)->post('/destinatarios-avisos/inventado', ['app' => [1]])->assertNotFound();
-        $this->como(1)->get('/configuraciones')->assertOk();
     }
 }

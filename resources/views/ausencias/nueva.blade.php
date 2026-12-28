@@ -12,11 +12,11 @@
     @elseif (($cfg['flujoAprobacion'] ?? false) && (! $s || (int) $s->solicitante_id === (int) auth()->id()))
         <div id="aviso-propia">
         @if (! \App\Support\Responsable::tiene(auth()->user()))
-            <p class="text-muted">Como no dependes de nadie, queda aprobada al enviarla. No hace falta que la acepte un compañero.</p>
+            <p class="text-muted">Como no dependes de nadie, queda aprobada al enviarla.</p>
         @elseif (auth()->user()->gestionaCuadrante())
-            <p class="text-muted" id="aviso-aprobar-propia">Como administrador o responsable del cuadrante, la tuya queda pendiente y la puedes aprobar tú mismo desde la solicitud. No hace falta que la acepte un compañero.</p>
+            <p class="text-muted" id="aviso-aprobar-propia">Queda pendiente y la puedes aprobar tú mismo desde la solicitud.</p>
         @else
-            <p class="text-muted">Queda pendiente hasta que la apruebe el administrador o un responsable del cuadrante. No hace falta que la acepte un compañero, y tú no puedes aprobar la tuya.</p>
+            <p class="text-muted">Queda pendiente hasta que la apruebe el administrador o un responsable del cuadrante.</p>
         @endif
         </div>
     @endif

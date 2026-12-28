@@ -25,7 +25,7 @@ class AppState
         'vacaciones' => ['Vacaciones', 'Permisos y cambios', null],
         'permisos' => ['Permisos', 'Permisos y cambios', null],
         'prolongacion' => ['Prolongación', 'Refuerzos y horas', null],
-        'turnosEspecificos' => ['Turnos/horas especiales', 'Refuerzos y horas', null],
+        'turnosEspecificos' => ['Horas de servicios especiales', 'Refuerzos y horas', null],
         'turnosExtra' => ['Turnos extra', 'Refuerzos y horas', null],
         'prioridadExtra' => ['Cómputo actual horas extra', 'Refuerzos y horas', null],
         'hojasServicio' => ['Hojas de servicio', 'Documentación e informes', null],

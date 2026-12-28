@@ -45,7 +45,7 @@ class PrioridadController extends Controller
             $filas = $filas->filter(fn ($f) => str_contains(mb_strtolower("{$f['p']->numero_interno} {$f['p']->nombre} {$f['p']->username}"), mb_strtolower($texto)));
         }
         if ($request->query('formato') === 'csv') {
-            return Csv::descargar("prioridad-{$anio}", ['Prioridad', 'Nº', 'Nombre', 'Categoría', 'Grupo', 'Turnos extra (h)', 'Otro municipio (h)', 'Prolongaciones (h)', 'Específicos (h)', 'Total (h)'],
+            return Csv::descargar("prioridad-{$anio}", ['Prioridad', 'Nº', 'Nombre', 'Categoría', 'Grupo', 'Turnos extra (h)', 'Otro municipio (h)', 'Prolongaciones (h)', 'Servicios especiales (h)', 'Total (h)'],
                 $filas->map(fn ($f) => [$f['prioridad'], $f['p']->numero_interno, $f['p']->nombre, $f['p']->categoria, $f['p']->grupo,
                     (float) $f['s']['extra'], (float) $f['s']['mun'], (float) $f['s']['prol'], (float) $f['s']['esp'], (float) $f['s']['total']])->all());
         }
@@ -88,7 +88,7 @@ class PrioridadController extends Controller
         return back()->with('status', "Antigüedad de Nº {$num} guardada: {$txt($nueva)}.");
     }
 
-    public const TIPOS = ['all' => 'Todos', 'extra' => 'Turno extra (Sa Pobla)', 'municipal' => 'Otro municipio', 'prolongacion' => 'Prolongación', 'especifico' => 'Turno específico'];
+    public const TIPOS = ['all' => 'Todos', 'extra' => 'Turno extra (Sa Pobla)', 'municipal' => 'Otro municipio', 'prolongacion' => 'Prolongación', 'especifico' => 'Servicio especial'];
 
     /** Detalle de coberturas de un agente (renderCoberturaAgente). */
     public function show(Request $request, int $id)
@@ -116,7 +116,7 @@ class PrioridadController extends Controller
             foreach (DB::table($tabla)->where('solicitante_id', $id)->where('estado', 'aprobada')->whereBetween('fecha', [$ini, $fin])
                 ->when($tipo === 'prolongacion', fn ($q) => $q->where('cuenta_para_prioridad', true))->get() as $s) {
                 $filas->push(['tipo' => $tipo, 'fecha' => substr($s->fecha, 0, 10), 'fechaFin' => substr($s->fecha, 0, 10),
-                    'lugar' => $tipo === 'especifico' ? ($esp[$s->especialidad_id] ?? 'Específico') : 'Sa Pobla', 'horario' => ProlongacionService::horario($s) ?? (isset($s->turno) && $s->turno ? $CM::labelTurno($s->turno) : '—'),
+                    'lugar' => $tipo === 'especifico' ? ($esp[$s->especialidad_id] ?? 'Especial') : 'Sa Pobla', 'horario' => ProlongacionService::horario($s) ?? (isset($s->turno) && $s->turno ? $CM::labelTurno($s->turno) : '—'),
                     'detalle' => (string) $s->motivo, 'duracion' => ProlongacionService::duracion((int) $s->minutos), 'url' => ($tipo === 'especifico' ? app(TurnoEspecificoService::class)->puedeVer($s, $request->user()) : app(ProlongacionService::class)->puedeVer($request->user(), $s)) ? route($ruta, $s->id) : null]);
             }
         }

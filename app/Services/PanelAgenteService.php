@@ -56,7 +56,7 @@ class PanelAgenteService
             'permisos' => ['tabla' => 'app_solicitudes_permiso', 'pendientes' => $p, 'nombre' => ['permiso', 'permisos'], 'genero' => 'o', 'url' => route('permisos.index')],
             'cambios' => ['tabla' => 'app_solicitudes_cambio', 'pendientes' => ['pendiente_destinatario', 'pendiente_aprobaciones'], 'nombre' => ['cambio de turno', 'cambios de turno'], 'genero' => 'o', 'url' => route('cambios.index')],
             'prolongacion' => ['tabla' => 'app_solicitudes_prolongacion', 'pendientes' => $p, 'nombre' => ['prolongación', 'prolongaciones'], 'genero' => 'a', 'url' => route('prolongacion.index')],
-            'turnosEspecificos' => ['tabla' => 'app_solicitudes_turno_especifico', 'pendientes' => $p, 'nombre' => ['turno específico', 'turnos específicos'], 'genero' => 'o', 'url' => route('turnos-especificos.index')],
+            'turnosEspecificos' => ['tabla' => 'app_solicitudes_turno_especifico', 'pendientes' => $p, 'nombre' => ['servicio especial', 'servicios especiales'], 'genero' => 'o', 'url' => route('turnos-especificos.index')],
             'vestuario' => ['tabla' => 'app_solicitudes_vestuario', 'pendientes' => $p, 'nombre' => ['petición de vestuario', 'peticiones de vestuario'], 'genero' => 'a', 'url' => route('material.index', 'vestuario')],
             'armamento' => ['tabla' => 'app_solicitudes_armamento', 'pendientes' => $p, 'nombre' => ['petición de armamento', 'peticiones de armamento'], 'genero' => 'a', 'url' => route('material.index', 'armamento')],
         ];
@@ -134,7 +134,7 @@ class PanelAgenteService
             $n = count($otros);
             $avisos[] = [
                 'num' => $n,
-                'texto' => $n === 1 ? 'turno extra especial (otro municipio) abierto' : 'turnos extra especiales (otros municipios) abiertos',
+                'texto' => $n === 1 ? 'turno extra en otro municipio abierto' : 'turnos extra en otros municipios abiertos',
                 'detalle' => self::hasta(collect($otros)->filter()->min()),
                 'url' => "{$index}#te-abiertos",
                 'destacado' => true,

@@ -19,7 +19,7 @@
     <div class="d-flex justify-content-between mb-4 page-actions">
         <div>
             <h1>Turnos extra</h1>
-            <p class="text-muted">@if ($pestanas)En «Mis turnos extra», lo tuyo como agente: apuntarte, ordenar y tus turnos. En «Gestión», {{ \App\Services\HojaHorasExtraService::activa() ? 'publicar, repartir y las hojas' : 'publicar y repartir' }}.@elseif ($esGestor){{ \App\Services\HojaHorasExtraService::activa() ? 'Publica lo que falta por cubrir, reparte cuando termina el plazo y procesa las hojas.' : 'Publica lo que falta por cubrir y reparte cuando termina el plazo.' }}@else Apúntate a los turnos abiertos, ordénalos por preferencia y, al terminar el plazo, se reparten.@endif</p>
+            <p class="text-muted">@if ($pestanas)Lo tuyo como agente, y en «Gestión», {{ \App\Services\HojaHorasExtraService::activa() ? 'publicar, repartir y las hojas' : 'publicar y repartir' }}.@elseif ($esGestor){{ \App\Services\HojaHorasExtraService::activa() ? 'Publica lo que falta por cubrir, reparte cuando termina el plazo y procesa las hojas.' : 'Publica lo que falta por cubrir y reparte cuando termina el plazo.' }}@else Apúntate y ordénalos por preferencia. Al terminar el plazo se reparten.@endif</p>
         </div>
         <a href="{{ route('dashboard') }}" class="btn btn-volver" data-volver>← Volver</a>
     </div>

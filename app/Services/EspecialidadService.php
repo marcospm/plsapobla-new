@@ -80,7 +80,7 @@ class EspecialidadService
     {
         $this->assertAdmin($u);
         if (DB::table('app_solicitudes_turno_especifico')->where('especialidad_id', $id)->exists()) {
-            throw new ErrorNegocio('No se puede eliminar: hay horas reportadas de esta especialidad. Desactívala.');
+            throw new ErrorNegocio('No se puede eliminar: hay horas comunicadas de esta especialidad. Desactívala.');
         }
         ComoUsuario::run($u, function () use ($id) {
             DB::table('app_especialidades_asignacion')->where('especialidad_id', $id)->delete();

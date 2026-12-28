@@ -7,7 +7,7 @@ use App\Models\Policia;
 /**
  * Pasos de una solicitud con quién y cuándo, como en los cambios de turno: quién la registró (si fue en nombre
  * del agente), quién la aprobó, rechazó, canceló o retiró, y cuándo. Para <x-pasos> en la ficha de AP,
- * compensación, bajas, vacaciones, prolongaciones, turnos específicos y material.
+ * compensación, bajas, vacaciones, prolongaciones, servicios especiales y material.
  */
 class TrazaSolicitud
 {

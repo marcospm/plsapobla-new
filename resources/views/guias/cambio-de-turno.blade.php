@@ -51,23 +51,23 @@
     <p>Toca el botón azul <strong>Nuevo cambio</strong>.</p>
 </x-guia-paso>
 
-<x-guia-paso numero="3" titulo="Elige el día que quieres ceder" img="c03-cedes.png" alt="Apartado Lo que cedes">
-    <p>En el apartado <strong>Lo que cedes</strong>, en <strong>Tus próximos días con turno</strong>, toca el día que quieres cambiar (también puedes escribir la fecha arriba).</p>
-    <p>El turno de ese día se rellena solo en <strong>Tu turno ese día</strong>.</p>
-    <p>Toca <strong>Sugerir cambios</strong>.</p>
+<x-guia-paso numero="3" titulo="Elige tu día" img="c03-cedes.png" alt="Apartado Tu día con los próximos días con turno">
+    <p>En <strong>Tu día</strong>, toca el día que quieres cambiar en <strong>Tus próximos días con turno</strong> (también puedes escribir la fecha arriba).</p>
+    <p>El turno de ese día se rellena solo en <strong>Tu turno ese día</strong>, y debajo pone cuántas combinaciones hay.</p>
 </x-guia-paso>
 
-<x-guia-paso numero="4" titulo="Elige el compañero" img="c04-sugerencias.png" alt="Lista de cambios posibles">
-    <p>Saldrá la lista de <strong>cambios posibles</strong>, mes a mes: cada día con los compañeros que te pueden hacer el cambio cumpliendo todas las reglas.</p>
-    <p>Toca el compañero (y el día) que quieras. Se rellenará solo el apartado <strong>Lo que recibes</strong>.</p>
+<x-guia-paso numero="4" titulo="Elige el cambio" img="c04-sugerencias.png" alt="Lista de combinaciones posibles">
+    <p>Toca <strong>Ver combinaciones</strong>. Salen, mes a mes, los días y los compañeros que te pueden hacer el cambio cumpliendo todas las reglas.</p>
+    <p>Toca el compañero del día que te vaya bien.</p>
+    <p>¿Solo quieres cambiarlo con alguien en concreto? Escribe su número en <strong>Solo con el agente nº</strong>. Para varios, sepáralos con comas.</p>
     <div class="guia-caja guia-info">
         <p class="guia-caja-titulo">Bueno es saberlo</p>
-        <p>Si ya lo has hablado con un compañero, también puedes rellenar <strong>Lo que recibes</strong> a mano: compañero, día y turno.</p>
+        <p>Si ya lo has hablado con un compañero, no hace falta mirar las combinaciones: en <strong>O rellénalo a mano</strong> pon el compañero, el día y el turno.</p>
     </div>
 </x-guia-paso>
 
-<x-guia-paso numero="5" titulo="Revisa y toca «Enviar propuesta»" img="c05-recibes.png" alt="Apartado Lo que recibes con Enviar propuesta">
-    <p>Comprueba el <strong>compañero</strong>, el <strong>día</strong> y el <strong>turno</strong> que recibes.</p>
+<x-guia-paso numero="5" titulo="Revisa y toca «Enviar propuesta»" img="c05-recibes.png" alt="Apartado Revisa y envía con el botón Enviar propuesta">
+    <p>En <strong>Revisa y envía</strong>, comprueba qué turno <strong>dejas de hacer</strong>, cuál <strong>haces a cambio</strong> y <strong>con</strong> quién.</p>
     <p>Si quieres, escribe un <strong>motivo</strong> (es opcional).</p>
     <p>Toca <strong>Enviar propuesta</strong>.</p>
 </x-guia-paso>

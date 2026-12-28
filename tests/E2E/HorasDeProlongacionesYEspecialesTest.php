@@ -11,7 +11,7 @@ use App\Support\ErrorNegocio;
 use App\Support\Fechas;
 use Illuminate\Support\Facades\DB;
 
-/** Las prolongaciones y los turnos especiales llevan hora de inicio y de fin, y con ellas siguen las reglas de jornada. */
+/** Las prolongaciones y los servicios especiales llevan hora de inicio y de fin, y con ellas siguen las reglas de jornada. */
 class HorasDeProlongacionesYEspecialesTest extends E2ETestCase
 {
     private const AGENTE = 5;
@@ -93,8 +93,8 @@ class HorasDeProlongacionesYEspecialesTest extends E2ETestCase
         $this->falla('Tienes turno en el cuadrante el '.Fechas::corta($f).' de 06:00 a 18:00: se pisan', fn () => $svc->crear($agente, $f, self::$esp, '16:00', '19:00', null));
         $s = $svc->crear($agente, $f, self::$esp, '18:30', '20:00', null);
         $this->assertSame([90, '18:30', '20:00'], [(int) $s->minutos, $s->hora_inicio, $s->hora_fin]);
-        $this->falla('un turno especial', fn () => $svc->crear($agente, $f, self::$esp, '19:00', '21:00', null));
-        $this->falla('un turno especial', fn () => app(ProlongacionService::class)->crear($agente, $f, 'dia', '18:00', '19:00', 'Atestado'));
+        $this->falla('un servicio especial', fn () => $svc->crear($agente, $f, self::$esp, '19:00', '21:00', null));
+        $this->falla('un servicio especial', fn () => app(ProlongacionService::class)->crear($agente, $f, 'dia', '18:00', '19:00', 'Atestado'));
         // Corregirlo no choca consigo mismo.
         $s = $svc->editar($agente, (int) $s->id, $f, self::$esp, '18:30', '21:00', null);
         $this->assertSame([150, '21:00'], [(int) $s->minutos, $s->hora_fin]);
@@ -119,7 +119,7 @@ class HorasDeProlongacionesYEspecialesTest extends E2ETestCase
         $agente = Policia::find(self::AGENTE);
         $motivo = fn (string $turno) => app(TurnoExtraService::class)->validar($f, $turno, $agente)['motivo'] ?? null;
         $s = $this->especial($f, '08:00', '10:00');
-        $especial = 'Tiene un turno especial el '.Fechas::corta($f).' de 08:00 a 10:00: ';
+        $especial = 'Tiene un servicio especial el '.Fechas::corta($f).' de 08:00 a 10:00: ';
         $this->assertNull($motivo('extra@11:00-14:00'), 'De 8 a 14, 6 h en total');
         $this->assertSame("{$especial}se pisan", $motivo('dia'));
         $this->assertSame("{$especial}se pisan", $motivo('extra@09:00-12:00'));

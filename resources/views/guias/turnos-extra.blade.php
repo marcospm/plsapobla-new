@@ -51,6 +51,7 @@
         <li><strong>en qué puesto vas</strong> por horas y antigüedad entre los apuntados (o irías, si te apuntas). Es orientativo: cambia si se apunta alguien más o si a alguno le dan otro turno. Ir el segundo no quiere decir que no te toque: el primero puede preferir otro.</li>
     </ul>
     <p>Si lo quieres hacer, toca <strong>Apuntarme</strong>.</p>
+    <p>Los de otros municipios están al final, en <strong>Turnos extra en otros municipios</strong>, y llevan el nombre del municipio destacado. Te apuntas igual.</p>
 </x-guia-paso>
 <div class="guia-caja guia-info">
     <p class="guia-caja-titulo">¿Dudas? Mira cómo tienes esos días</p>

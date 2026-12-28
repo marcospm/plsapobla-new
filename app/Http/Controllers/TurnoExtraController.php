@@ -838,7 +838,15 @@ class TurnoExtraController extends Controller
         try {
             $r = $fn();
         } catch (ErrorNegocio $e) {
+            if ($accion === 'apuntarse' && $request->input('volver') === 'mis') {
+                return redirect()->to(route('turnos-extra.index').'#mis-turnos')->withErrors(['mis' => $e->getMessage()]);
+            }
+
             return redirect()->route('turnos-extra.show', $ref)->withErrors(['turno' => $e->getMessage()])->withInput();
+        }
+        // «Apuntarme» de otro municipio desde la pantalla del agente: vuelve a ese turno, que ya sale como «Estás apuntado».
+        if ($accion === 'apuntarse' && $request->input('volver') === 'mis') {
+            return redirect()->to(route('turnos-extra.index').'#te-turno-'.$ref)->with('status', 'Te has apuntado.');
         }
         if ($accion === 'apuntarse' && $origen === 'local' && ($numero = $this->reparto->avisoNumero($u, (bool) $r))) {
             $ok .= ' '.$numero.' Lo tienes en «Turnos extra», debajo de tu lista.';
