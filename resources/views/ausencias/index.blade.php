@@ -80,10 +80,10 @@
         </div></div>
     @endif
 
+    @include('partials.pestanas-lista')
     @include('partials.filtros-solicitudes')
 
-    <div class="card"><div class="card-body">
-        @if ($conAgentes)<p class="text-muted">Las tuyas y las de los agentes a tu cargo.</p>@endif
+    <div class="card" data-autofiltro-zona="lista"><div class="card-body">
         <table class="table table-stack-mobile">
             <thead><tr>
                 <th>Agente</th>

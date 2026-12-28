@@ -22,7 +22,7 @@
     @include('partials.avisos-movil', ['movilMarcados' => count(array_filter($prefs['movilByKey']))])
 
     <details class="card mb-4" id="preferencias"><summary class="card-body" style="cursor:pointer"><strong style="font-size:1.1rem">Qué avisos quiero recibir</strong>
-        <span class="form-help" style="display:block;margin:.25rem 0 0">Toca aquí para elegirlos. De entrada los recibes todos: desmarca los que no quieras y pulsa «Guardar preferencias».</span></summary>
+        <span class="form-help" style="display:block;margin:.25rem 0 0">Toca aquí para elegirlos. De entrada los recibes todos{{ isset($tipos['cambios-demas']) ? ' (en el móvil, menos los cambios de turno de los demás)' : '' }}: desmarca los que no quieras y pulsa «Guardar preferencias».</span></summary>
         <form method="POST" action="{{ route('notificaciones.preferencias') }}" class="card-body" style="padding-top:0">
             @csrf
             <label class="d-flex gap-2" style="align-items:center;margin-bottom:0.75rem"><input type="checkbox" name="app_enabled" value="1" @checked($prefs['appEnabled'])> Recibir avisos en la aplicación</label>

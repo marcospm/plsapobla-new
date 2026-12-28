@@ -11,10 +11,10 @@
 <details class="card te-plegable mb-4" id="te-lista" @if ($conFiltros || $gestion) open @endif>
     <summary>
         <span>Todos los turnos convocados</span>
-        <span class="text-muted te-plegable-meta">{{ $total }}{{ $total !== $todos ? " de {$todos}" : '' }} · Sa Pobla y otros municipios, del más reciente al más antiguo</span>
+        <span class="text-muted te-plegable-meta" data-autofiltro-zona="total">{{ $total }}{{ $total !== $todos ? " de {$todos}" : '' }} · Sa Pobla y otros municipios, del más reciente al más antiguo</span>
     </summary>
     <div class="te-plegable-body">
-        <form method="GET" action="{{ route('turnos-extra.index') }}#te-lista" class="mb-3"><div class="balance-toolbar">
+        <form method="GET" action="{{ route('turnos-extra.index') }}#te-lista" class="mb-3" data-autofiltro><div class="balance-toolbar">
             <div class="balance-toolbar-field"><label class="form-label" for="te-estado">Estado</label>
                 <select class="form-control" id="te-estado" name="estado" onchange="this.form.submit()"><option value="all">Todos</option>@foreach ($badge as $k => [$l])<option value="{{ $k }}" @selected($q['estado'] === $k)>{{ $l }}</option>@endforeach</select></div>
             <div class="balance-toolbar-field"><label class="form-label" for="te-plazo-filtro">Inscripción</label>
@@ -27,9 +27,10 @@
                         @foreach ($agentes as $a)<option value="{{ $a->id }}" @selected((string) $q['agente'] === (string) $a->id)>{{ $a->numero_interno ?: $a->username }}{{ $a->nombre ? ' · '.$a->nombre : '' }}</option>@endforeach</select></div>
             @endif
             <div class="balance-toolbar-field balance-toolbar-search"><label class="form-label" for="te-texto">Buscar</label><input class="form-control" type="search" id="te-texto" name="texto" value="{{ $q['texto'] }}" placeholder="Municipio, motivo, agente…"></div>
-            @if ($conFiltros)<div class="balance-toolbar-field"><a class="btn btn-sm btn-secondary" href="{{ route('turnos-extra.index') }}#te-lista">Quitar filtros</a></div>@endif
+            <div class="balance-toolbar-field" data-autofiltro-zona="quitar">@if ($conFiltros)<a class="btn btn-sm btn-secondary" href="{{ route('turnos-extra.index') }}#te-lista">Quitar filtros</a>@endif</div>
         </div></form>
 
+        <div data-autofiltro-zona="lista">
         @if ($gestion && ($textoWhatsapp ?? '') !== '')
             {{-- Mensaje para el grupo de la plantilla con lo que deja el filtro (todas las páginas). --}}
             <details class="te-whatsapp mb-3" id="te-whatsapp">
@@ -93,5 +94,6 @@
         @elseif ($total)
             <p class="pager-meta text-muted">{{ $total }} resultado(s)</p>
         @endif
+        </div>
     </div>
 </details>

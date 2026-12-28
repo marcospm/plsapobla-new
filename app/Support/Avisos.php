@@ -104,16 +104,16 @@ class Avisos
     }
 
     /**
-     * Avisa en la campana al responsable del agente («Depende de») de lo que ha pedido, solo para leer. Si gestiona el
-     * cuadrante no: ya recibe el aviso para aprobar.
+     * Avisa al responsable del agente («Depende de») de lo que ha pedido, solo para leer. Si gestiona el cuadrante no: ya
+     * recibe el aviso para aprobar. $que es lo que ha hecho el agente, con su punto: «solicita un AP el 05/01/2027 (Día).».
      */
-    public function responsable(Policia $solicitante, string $mensaje, string $hash, string $clave): ?Policia
+    public function responsable(Policia $solicitante, string $que, string $hash, string $clave): ?Policia
     {
         $p = $solicitante->depende_de_id ? Policia::find($solicitante->depende_de_id) : null;
         if (! $p || $p->eliminado || ! $p->activo || ! $p->soloLeeLasDe((int) $solicitante->id)) {
             return null;
         }
-        $this->campana((int) $p->id, 'info', $mensaje.' Pendiente de aprobación.', $hash, $clave);
+        $this->campana((int) $p->id, 'info', "Un agente del que eres responsable, Nº {$solicitante->etiqueta()}, {$que} Pendiente de aprobación.", $hash, $clave);
 
         return $p;
     }

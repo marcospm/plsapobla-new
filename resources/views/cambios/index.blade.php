@@ -68,7 +68,9 @@
         </div></div>
     @endif
 
-    <form method="GET" class="card mb-3"><div class="card-body"><div class="balance-toolbar">
+    @unless ($historial)@include('partials.pestanas-lista')@endunless
+    <form method="GET" class="card mb-3" data-autofiltro><div class="card-body"><div class="balance-toolbar">
+        @if (! $historial && $pestanas->etiqueta)<input type="hidden" name="ver" value="{{ $pestanas->otros ? 'otros' : 'mias' }}">@endif
         @if ($historial)
             <div class="balance-toolbar-field">
                 <label class="form-label" for="flt-policia">Policía</label>
@@ -89,10 +91,10 @@
         <div class="balance-toolbar-field"><label class="form-label" for="flt-hasta">Hasta</label><input class="form-control" type="date" id="flt-hasta" name="hasta" value="{{ $q['hasta'] }}" onchange="this.form.submit()"></div>
         <div class="balance-toolbar-field balance-toolbar-search"><label class="form-label" for="flt-texto">Buscar</label><input class="form-control" type="search" id="flt-texto" name="texto" value="{{ $q['texto'] }}" placeholder="{{ $historial ? 'ID, nº, nombre o motivo' : 'Nº agente, motivo…' }}"></div>
     </div>
-    @if ($historial)<div class="balance-list-meta"><span>{{ $lista->total() }} resultado(s)</span> <span class="text-muted">·</span> <span class="text-muted">Total historial: {{ $total }}</span></div>@endif
+    @if ($historial)<div class="balance-list-meta" data-autofiltro-zona="total"><span>{{ $lista->total() }} resultado(s)</span> <span class="text-muted">·</span> <span class="text-muted">Total historial: {{ $total }}</span></div>@endif
     </div></form>
 
-    <div class="card"><div class="card-body">
+    <div class="card" data-autofiltro-zona="lista"><div class="card-body">
         @if ($historial)
             <table class="table table-stack-mobile">
                 <thead><tr><th>ID</th><th>Agentes</th><th>Fechas</th><th>Estado</th><th></th></tr></thead>
@@ -112,7 +114,7 @@
                 </tbody>
             </table>
         @else
-            @if ($pendientes->count() || $paraLeer->count())<h2 class="tarjeta-titulo">Resto de solicitudes</h2>@endif
+            @if (($pendientes->count() || $paraLeer->count()) && ($pestanas->otros || ! $pestanas->etiqueta))<h2 class="tarjeta-titulo">Resto de solicitudes</h2>@endif
             <table class="table table-stack-mobile">
                 <thead><tr><th>Resumen</th><th>Estado</th><th></th></tr></thead>
                 <tbody>

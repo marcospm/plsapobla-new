@@ -205,11 +205,9 @@ class BarridoPerfilesTest extends E2ETestCase
             $this->como($agente)->getJson('/cuadrantes/ajuste/historial?policia=4&fecha='.$this->dia(10))->assertForbidden();
         }
         // Fichas ajenas: un agente no ve la solicitud de otro que no depende de él.
-        foreach (['/ap/'.self::$ids['ap'], '/compensacion/'.self::$ids['compensacion'], '/vacaciones/'.self::$ids['vacaciones']] as $url) {
+        foreach (['/ap/'.self::$ids['ap'], '/compensacion/'.self::$ids['compensacion'], '/vacaciones/'.self::$ids['vacaciones'], '/prolongacion/'.self::$ids['prolongacion']] as $url) {
             $this->noPuedeVer(16, $url);
         }
-        // Las prolongaciones las puede consultar todo el plantel (como en la app original), pero no aprobarlas.
-        $this->assertStringNotContainsString('/prolongacion/'.self::$ids['prolongacion'].'/aprobar', (string) $this->puedeVer(16, '/prolongacion/'.self::$ids['prolongacion'])->getContent());
         // El responsable del cuadrante ajusta días y consulta la lista de policías, pero no entra en la zona del administrador.
         $this->puedeVer(14, '/policias')->assertDontSee('Nuevo policía');
         $this->puedeVer(14, '/cuadrantes/ajuste?policia=7&fecha='.$this->dia(10))->assertSee('Sus días alrededor');

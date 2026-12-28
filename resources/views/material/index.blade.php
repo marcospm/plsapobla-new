@@ -26,7 +26,7 @@
     @endif
     @unless ($hayResponsables)<p class="alert alert-warning">Todavía no hay responsable de {{ $tipo }}. El administrador o un responsable del cuadrante lo indica en Configuraciones.</p>@endunless
 
-    <form method="GET" class="card mb-3"><div class="card-body"><div class="balance-toolbar">
+    <form method="GET" class="card mb-3" data-autofiltro><div class="card-body"><div class="balance-toolbar">
         <input type="hidden" name="vista" value="{{ $vista }}">
         @if ($conEstado)
             <div class="balance-toolbar-field"><label class="form-label" for="m-estado">Estado</label>
@@ -37,7 +37,7 @@
         <div class="balance-toolbar-field balance-toolbar-search"><label class="form-label" for="m-texto">Buscar</label><input class="form-control" type="search" id="m-texto" name="texto" value="{{ $q['texto'] }}" placeholder="{{ $vista === 'mias' ? 'Artículos, fecha…' : 'Nº agente, artículos…' }}"></div>
     </div></div></form>
 
-    <div class="card"><div class="card-body">
+    <div class="card" data-autofiltro-zona="lista"><div class="card-body">
         <table class="table table-stack-mobile">
             <thead><tr><th>Fecha</th>@if ($conAgente)<th>Agente</th>@endif<th>Artículos</th>@if ($conEstado)<th>Estado</th>@endif<th></th></tr></thead>
             <tbody>

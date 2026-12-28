@@ -67,6 +67,7 @@
         <li>Las prolongaciones aprobadas <strong>solo</strong> cuentan como <strong>horas de cobertura</strong> en el <strong>Cómputo actual horas extra</strong> si quien la aprueba ha marcado <strong>Cuenta para horas extra</strong>.</li>
         <li>También salen en <strong>Reportes</strong> → <strong>Horas extra</strong>, junto a los turnos extra y los turnos especiales. Con <strong>Qué incluir</strong> eliges qué quieres ver.</li>
         <li>El administrador o un responsable del cuadrante también puede ponerte una prolongación directamente. En ese caso recibes un aviso.</li>
+        <li>En la lista, cada agente ve <strong>solo las suyas</strong>. El administrador y los responsables del cuadrante ven las de todos: encima de la lista, <strong>Lo mío</strong> tiene las suyas y <strong>De todos</strong>, las de la plantilla. Ahí, en <strong>Agente</strong>, se elige a uno.</li>
         <li>Si eres administrador o responsable del cuadrante, en <strong>Prolongación</strong> tienes el botón <strong>Asignar</strong>: elige el <strong>Agente</strong> y regístrala en su nombre (de cualquier agente). Queda aprobada al guardarla y le llega un aviso.</li>
     </ul>
 </div>

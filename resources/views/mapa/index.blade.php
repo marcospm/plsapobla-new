@@ -18,12 +18,12 @@
         </div>
     </div>
 
-    <form method="GET" class="card mb-3"><div class="card-body">
+    <form method="GET" class="card mb-3" data-autofiltro><div class="card-body">
         <div class="d-flex gap-2 mb-2" style="flex-wrap:wrap;align-items:flex-end">
             <div class="form-group" style="margin:0;flex:1;min-width:12rem"><label for="m-q">Buscar</label><input id="m-q" name="q" class="form-control" value="{{ $f['q'] }}" placeholder="Lugar, calle, descripción…"></div>
             <label class="d-flex gap-1" style="align-items:center"><input type="checkbox" name="cerrados" value="1" @checked($f['cerrados'])> Incluir cerrados</label>
             <button class="btn btn-secondary">Filtrar</button>
-            @if ($f['q'] || $f['categorias'] || $f['cerrados'])<a href="{{ route('mapa.index') }}" class="btn btn-secondary">Quitar filtros</a>@endif
+            <span data-autofiltro-zona="quitar">@if ($f['q'] || $f['categorias'] || $f['cerrados'])<a href="{{ route('mapa.index') }}" class="btn btn-secondary">Quitar filtros</a>@endif</span>
         </div>
         <details @if ($f['categorias']) open @endif><summary style="cursor:pointer;font-weight:600">Filtrar por tipo{{ $f['categorias'] ? ' ('.count($f['categorias']).' seleccionados)' : '' }}</summary>
         @foreach ($S::GRUPOS as $g => $gl)
@@ -41,7 +41,8 @@
 
     <div class="mapa-layout">
         <div id="mapa-leaflet" role="application" aria-label="Mapa de Sa Pobla"></div>
-        <div class="card"><div class="card-body mapa-lista">
+        <div class="card"><div class="card-body mapa-lista" data-autofiltro-zona="lista">
+            <script type="application/json" id="mapa-puntos">@json($puntos)</script>
             <h2 style="margin:0 0 .5rem;font-size:1.05rem">Apuntes ({{ count($puntos) }})</h2>
             @forelse ($puntos as $p)
                 <div class="mapa-item" id="punto-{{ $p['id'] }}" style="border-left-color:{{ $p['color'] }}">
@@ -70,29 +71,39 @@
 <script>
 (function () {
     if (!window.L) { document.getElementById('mapa-leaflet').innerHTML = '<p style="padding:1rem">No se pudo cargar el mapa. Revisa la conexión y recarga.</p>'; return; }
-    var puntos = @json($puntos), foco = @json($foco), editar = @json(route('mapa.edit', '__ID__')), nuevo = @json(route('mapa.create'));
+    var foco = @json($foco), editar = @json(route('mapa.edit', '__ID__')), nuevo = @json(route('mapa.create'));
     var map = L.map('mapa-leaflet').setView(@json($S::CENTRO), 15);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(map);
     function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : s; return d.innerHTML; }
-    var capas = {};
-    puntos.forEach(function (p) {
+    var capas = {}, dibujado = L.featureGroup().addTo(map);
+    function dibujar() {
+    capas = {};
+    dibujado.clearLayers();
+    JSON.parse(document.getElementById('mapa-puntos').textContent).forEach(function (p) {
         var pop = '<strong>' + esc(p.nombre) + '</strong><br><small>' + esc(p.categoriaLabel) + '</small>' + (p.direccion ? '<br>' + esc(p.direccion) : '') +
             '<br><a href="' + editar.replace('__ID__', p.id) + '">Editar</a>';
         var icon = L.divIcon({ className: 'mapa-pin' + (p.estado === 'cerrado' ? ' cerrado' : ''), html: '<span style="background:' + p.color + '">' + esc(p.abrev) + '</span>', iconSize: null });
         var capa;
         if (p.geometria === 'zona') capa = L.polygon(p.recorrido, { color: p.color, weight: 3, fillOpacity: .18 });
         else if (p.geometria === 'linea') capa = L.polyline(p.recorrido, { color: p.color, weight: 5 });
-        if (capa) capa.bindPopup(pop).addTo(map);
-        var m = L.marker([p.lat, p.lng], { icon: icon }).bindPopup(pop).addTo(map);
+        if (capa) capa.bindPopup(pop).addTo(dibujado);
+        var m = L.marker([p.lat, p.lng], { icon: icon }).bindPopup(pop).addTo(dibujado);
         capas[p.id] = m;
     });
-    var ids = Object.keys(capas);
+    }
+    function encuadrar() {
+        var ids = Object.keys(capas);
+        if (ids.length) { map.fitBounds(L.featureGroup(ids.map(function (k) { return capas[k]; })).getBounds().pad(0.2), { maxZoom: 17 }); }
+    }
+    dibujar();
     if (foco && capas[foco]) { map.setView(capas[foco].getLatLng(), 17); capas[foco].openPopup(); }
-    else if (ids.length) { map.fitBounds(L.featureGroup(ids.map(function (k) { return capas[k]; })).getBounds().pad(0.2), { maxZoom: 17 }); }
-    document.querySelectorAll('[data-ver]').forEach(function (b) { b.addEventListener('click', function () {
+    else { encuadrar(); }
+    document.addEventListener('autofiltro', function () { dibujar(); encuadrar(); });
+    document.querySelector('.mapa-lista').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-ver]'); if (!b) return;
         var m = capas[b.dataset.ver]; if (!m) return; map.setView(m.getLatLng(), Math.max(map.getZoom(), 17)); m.openPopup();
         document.getElementById('mapa-leaflet').scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }); });
+    });
     map.on('click', function (e) {
         L.popup().setLatLng(e.latlng).setContent('<a class="btn btn-sm btn-primary" style="color:#fff" href="' + nuevo + '?lat=' + e.latlng.lat.toFixed(6) + '&lng=' + e.latlng.lng.toFixed(6) + '">Añadir apunte aquí</a>').openOn(map);
     });

@@ -772,6 +772,22 @@ class CambioTurnoService
             ->filter(fn (Policia $p) => $this->soloLee($s, $p))->values();
     }
 
+    /** El aviso a un supervisor si alguno de los dos agentes depende de él, para que no lo tome por un cambio suyo; si no, null. */
+    private static function avisoAlResponsable(object $s, Policia $supervisor, Policia $sol, Policia $dest): ?string
+    {
+        $aCargo = $supervisor->idsACargo();
+        $esSol = in_array((int) $sol->id, $aCargo, true);
+        $esDest = in_array((int) $dest->id, $aCargo, true);
+        [$fSol, $fDest] = [Fechas::corta($s->fecha_solicitante), Fechas::corta($s->fecha_destinatario)];
+
+        return match (true) {
+            $esSol && $esDest => 'Dos agentes de los que eres responsable, Nº '.self::num($sol).' y Nº '.self::num($dest).", tienen un cambio de turno ({$fSol} ↔ {$fDest}). Pendiente de aprobación.",
+            $esSol => 'Un agente del que eres responsable, Nº '.self::num($sol).', tiene un cambio de turno con Nº '.self::num($dest)." ({$fSol} ↔ {$fDest}). Pendiente de aprobación.",
+            $esDest => 'Un agente del que eres responsable, Nº '.self::num($dest).', tiene un cambio de turno con Nº '.self::num($sol)." ({$fDest} ↔ {$fSol}). Pendiente de aprobación.",
+            default => null,
+        };
+    }
+
     /** Un supervisor ante un cambio pendiente de aprobación: lo ve como quien lo aprueba, pero solo para leer. */
     public function soloLee(object $s, Policia $u): bool
     {
@@ -847,8 +863,9 @@ class CambioTurnoService
         }
         // A los supervisores, solo para que lo sepan: sin botones. Al abrirlo ven en qué estado está.
         foreach ($this->supervisoresInformados($s) as $p) {
-            $this->avisos->campana((int) $p->id, 'info', 'Cambio de turno pendiente de aprobación: Nº '.self::num($sol).' ↔ Nº '.self::num($dest)
-                .' ('.Fechas::corta($s->fecha_solicitante).' ↔ '.Fechas::corta($s->fecha_destinatario).').', "/cambios/{$id}", 'cambios');
+            $deSuAgente = self::avisoAlResponsable($s, $p, $sol, $dest);
+            $this->avisos->campana((int) $p->id, 'info', $deSuAgente ?? 'Cambio de turno pendiente de aprobación: Nº '.self::num($sol).' ↔ Nº '.self::num($dest)
+                .' ('.Fechas::corta($s->fecha_solicitante).' ↔ '.Fechas::corta($s->fecha_destinatario).').', "/cambios/{$id}", $deSuAgente !== null ? 'cambios' : 'cambios-demas');
         }
 
         return $s;

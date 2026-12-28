@@ -283,10 +283,20 @@ abstract class AusenciaService
         }
     }
 
+    /** «el 05/01/2027» o «del 05/01/2027 al 08/01/2027». */
+    protected static function cuando(object $s): string
+    {
+        $ini = Fechas::corta($s->fecha_inicio ?? $s->fecha);
+        $fin = Fechas::corta($s->fecha_fin ?? $s->fecha_inicio ?? $s->fecha);
+
+        return $ini === $fin ? "el {$ini}" : "del {$ini} al {$fin}";
+    }
+
     /**
-     * Avisa a quien tiene que aprobar (administradores y responsables del cuadrante).
+     * Avisa a quien tiene que aprobar (administradores y responsables del cuadrante) y, solo para leer, al responsable del
+     * agente. $que es lo mismo contado a este último: «solicita un AP el 05/01/2027 (Día).».
      */
-    protected function avisarPendiente(Policia $sol, int $id, string $campana, string $clave): void
+    protected function avisarPendiente(Policia $sol, int $id, string $campana, string $clave, string $que): void
     {
         // Quien gestiona el cuadrante y no depende de nadie: queda aprobada al enviarla. Si alguna regla
         // lo impide en ese momento (dotación, cuota…), sigue pendiente y se avisa a los demás mandos.
@@ -302,6 +312,6 @@ abstract class AusenciaService
         foreach (DestinatariosAvisos::filtrar($clave, 'app', $aprobadores) as $p) {
             $this->avisos->campana((int) $p->id, 'info', $campana, "/{$clave}/{$id}", $clave);
         }
-        $this->avisos->responsable($sol, $campana, "/{$clave}/{$id}", $clave);
+        $this->avisos->responsable($sol, $que, "/{$clave}/{$id}", $clave);
     }
 }

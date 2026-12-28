@@ -7,7 +7,7 @@
     <div class="d-flex justify-content-between mb-4 page-actions">
         <div>
             <h1>Turnos extra específicos</h1>
-            <p class="text-muted">Horas de especialidades (VIOGEN, etc.). Las aprueba el administrador o un responsable del cuadrante. Por defecto ves las tuyas; elige «Todos» para ver el plantel.</p>
+            <p class="text-muted">Horas de especialidades (VIOGEN, etc.). Las aprueba el administrador o un responsable del cuadrante.</p>
         </div>
         <div class="d-flex gap-2" style="flex-wrap:wrap">
             @if ($puedeReportar)<a href="{{ route('turnos-especificos.create') }}" class="btn btn-primary">Reportar horas</a>@endif
@@ -18,8 +18,18 @@
         </div>
     </div>
     @include('partials.hojas-por-rellenar')
-    @include('partials.filtros-solicitudes', ['placeholder' => 'Nº agente, especialidad, motivo…'])
-    <div class="card"><div class="card-body">
+    @if ($paraLeer->isNotEmpty())
+        <div class="inicio-pendientes" id="solicitudes-para-leer">
+            <h2 class="tarjeta-titulo">Pendientes de aprobación de tus agentes ({{ $paraLeer->count() }})</h2>
+            @foreach ($paraLeer as $p)
+                @include('partials.inicio-pendiente')
+                @include('partials.marcar-leida', ['tipo' => 'turnos-especificos', 'id' => $p['id']])
+            @endforeach
+        </div>
+    @endif
+    @include('partials.pestanas-lista')
+    @include('partials.filtros-solicitudes', ['placeholder' => $pestanas->otros ? 'Nº agente, especialidad, motivo…' : 'Especialidad, motivo…'])
+    <div class="card" data-autofiltro-zona="lista"><div class="card-body">
         <table class="table table-stack-mobile">
             <thead><tr><th>Agente</th><th>Especialidad</th><th>Fecha</th><th>Duración</th><th>Motivo</th><th>Estado</th><th></th></tr></thead>
             <tbody>

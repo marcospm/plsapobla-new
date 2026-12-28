@@ -154,7 +154,7 @@ class GuiasAlDiaTest extends E2ETestCase
             '/cambios/manual' => ['Primer agente', 'Segundo agente', 'Revisar el cambio'],
         ],
         'prolongacion' => [
-            '/prolongacion' => ['Asignar'],
+            '/prolongacion?ver=otros' => ['Asignar', 'Agente', 'Todos'],
             '/prolongacion/asignar' => ['Agente', 'Cuenta para horas extra'],
         ],
         'ap' => [
@@ -185,7 +185,7 @@ class GuiasAlDiaTest extends E2ETestCase
             '/reportes/compensacion' => ['Agente', 'Desde', 'Hasta', 'Descargar CSV'],
         ],
         'turnos-especificos' => [
-            '/turnos-especificos' => ['Asignar'],
+            '/turnos-especificos?ver=otros' => ['Asignar', 'Agente', 'Todos'],
             '/turnos-especificos/asignar' => ['Agente', 'Se registra en nombre del agente'],
         ],
     ];
@@ -214,8 +214,13 @@ class GuiasAlDiaTest extends E2ETestCase
         [$fecha] = $this->diaTrabajo(self::AGENTE, $this->dia(20));
         $this->ok(self::AGENTE, '/bajas', ['fecha_inicio' => $fecha, 'fecha_fin' => $fecha, 'motivo' => 'Gripe fuerte']);
         $this->puedeVer(3, '/inicio')->assertSee('Solicitudes de tus agentes pendientes de aprobación')->assertSee('Marcar como leída');
-        $this->puedeVer(3, '/bajas')->assertSee('Marcar como leída');
-        foreach (['ap', 'bajas', 'compensacion', 'vacaciones', 'permisos', 'prolongacion'] as $guia) {
+        $this->puedeVer(3, '/bajas')->assertSee('Marcar como leída')->assertSee('Lo mío')->assertSee('De mis agentes');
+        // Quien gestiona el cuadrante, con lo suyo y lo de todos.
+        $this->guardarReglas(['cuadrante' => ['ajustadoresIds' => [5]]]);
+        foreach (['cambios', 'ap', 'bajas', 'compensacion', 'vacaciones', 'permisos', 'prolongacion', 'turnos-especificos'] as $ruta) {
+            $this->puedeVer(5, "/{$ruta}")->assertSee('Lo mío')->assertSee('De todos');
+        }
+        foreach (['ap', 'bajas', 'compensacion', 'vacaciones', 'permisos', 'prolongacion', 'turnos-especificos'] as $guia) {
             $this->puedeVer(3, "/guias/{$guia}")->assertSee('Solicitudes de tus agentes pendientes de aprobación');
         }
     }

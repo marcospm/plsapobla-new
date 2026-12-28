@@ -172,6 +172,7 @@ class PendientesService
         'ap' => [ApService::TABLA, 'AP por aprobar', 'fecha'], 'bajas' => [BajaService::TABLA, 'Baja por aprobar', 'fecha_inicio'],
         'compensacion' => [CompensacionService::TABLA, 'Compensación por aprobar', 'fecha'], 'vacaciones' => [VacacionesService::TABLA, 'Vacaciones por aprobar', 'fecha_inicio'],
         'permisos' => [PermisoService::TABLA, 'Permiso por aprobar', 'fecha_inicio'], 'prolongacion' => [ProlongacionService::TABLA, 'Prolongación por aprobar', 'fecha'],
+        'turnos-especificos' => [TurnoEspecificoService::TABLA, 'Horas especiales por aprobar', 'fecha'],
     ];
 
     /**

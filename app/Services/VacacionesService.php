@@ -558,7 +558,7 @@ class VacacionesService extends AusenciaService
             foreach (DestinatariosAvisos::filtrar('vacaciones', 'app', $aprobadores) as $p) {
                 $this->avisos->campana((int) $p->id, 'info', "Nº {$num} solicita vacaciones en ".count($pendientes)." tramos: {$tramos} ({$dias} en total).", '/vacaciones', 'vacaciones');
             }
-            $this->avisos->responsable($user, "Nº {$num} solicita vacaciones en ".count($pendientes)." tramos: {$tramos} ({$dias} en total).", '/vacaciones', 'vacaciones');
+            $this->avisos->responsable($user, 'solicita vacaciones en '.count($pendientes)." tramos: {$tramos} ({$dias} en total).", '/vacaciones', 'vacaciones');
         }
         if ($aprobadas) {
             $this->avisos->campana((int) $user->id, 'success', 'Tus vacaciones '.$this->listaTramos($aprobadas).' han sido aprobadas.', '/vacaciones', 'vacaciones');
@@ -680,6 +680,7 @@ class VacacionesService extends AusenciaService
             $id,
             "Nº {$num} solicita vacaciones ".$this->rango($s)." ({$dias}".(($de = self::deOtroAnio($s)) ? " {$de}" : '').').',
             'vacaciones',
+            'solicita vacaciones '.self::cuando($s)." ({$dias}".($de ? " {$de}" : '').').',
         );
 
         return $this->find($id);

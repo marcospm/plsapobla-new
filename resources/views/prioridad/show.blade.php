@@ -33,7 +33,7 @@
         @endif
     </div></div>
 
-    <form method="GET" class="card mb-3"><div class="card-body"><div class="balance-toolbar">
+    <form method="GET" class="card mb-3" data-autofiltro><div class="card-body"><div class="balance-toolbar">
         <div class="balance-toolbar-field"><label class="form-label" for="cob-anio">Año</label>
             <select class="form-control" id="cob-anio" name="anio" onchange="this.form.submit()">@for ($y = max($actual + 1, $anio); $y >= min($actual - 5, $anio); $y--)<option value="{{ $y }}" @selected($y === $anio)>{{ $y }}</option>@endfor</select></div>
         <div class="balance-toolbar-field"><label class="form-label" for="cob-tipo">Tipo</label>
@@ -43,7 +43,7 @@
         <div class="balance-toolbar-field balance-toolbar-search"><label class="form-label" for="cob-texto">Buscar</label><input class="form-control" type="search" id="cob-texto" name="texto" value="{{ $q['texto'] }}" placeholder="Municipio, motivo, horario…"></div>
     </div></div></form>
 
-    <div class="card"><div class="card-body">
+    <div class="card" data-autofiltro-zona="lista"><div class="card-body">
         <h2 class="turnos-extra-h2">Registros ({{ $total }}{{ $total !== $todas ? " de {$todas}" : '' }})</h2>
         <div class="table-responsive">
             <table class="table table-stack-mobile">

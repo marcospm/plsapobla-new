@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Policia;
 use App\Services\ProlongacionService;
+use App\Services\TurnoEspecificoService;
 use App\Support\Csv;
 use App\Support\CuadranteMensual;
 use App\Support\Fechas;
@@ -116,7 +117,7 @@ class PrioridadController extends Controller
                 ->when($tipo === 'prolongacion', fn ($q) => $q->where('cuenta_para_prioridad', true))->get() as $s) {
                 $filas->push(['tipo' => $tipo, 'fecha' => substr($s->fecha, 0, 10), 'fechaFin' => substr($s->fecha, 0, 10),
                     'lugar' => $tipo === 'especifico' ? ($esp[$s->especialidad_id] ?? 'Específico') : 'Sa Pobla', 'horario' => ProlongacionService::horario($s) ?? (isset($s->turno) && $s->turno ? $CM::labelTurno($s->turno) : '—'),
-                    'detalle' => (string) $s->motivo, 'duracion' => ProlongacionService::duracion((int) $s->minutos), 'url' => route($ruta, $s->id)]);
+                    'detalle' => (string) $s->motivo, 'duracion' => ProlongacionService::duracion((int) $s->minutos), 'url' => ($tipo === 'especifico' ? app(TurnoEspecificoService::class)->puedeVer($s, $request->user()) : app(ProlongacionService::class)->puedeVer($request->user(), $s)) ? route($ruta, $s->id) : null]);
             }
         }
         $todas = $filas->sortBy([['fecha', 'desc'], ['tipo', 'asc']])->values();

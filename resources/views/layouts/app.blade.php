@@ -157,6 +157,7 @@
 </script>
 @endauth
 @include('partials.interfaz-js')
+@include('partials.autofiltro-js')
 @auth
     @include('partials.volver-js')
 @endauth

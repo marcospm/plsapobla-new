@@ -17,7 +17,7 @@
 </x-guia-paso>
 
 <x-guia-paso numero="2" titulo="Búscala y toca «Ver PDF»" img="o02-lista.png" movil alt="Lista de órdenes de servicio con el botón Ver PDF">
-    <p>Salen todas las órdenes, las más nuevas primero. Puedes filtrar por fechas (<strong>Desde</strong> y <strong>Hasta</strong>) o buscar por el título.</p>
+    <p>Salen todas las órdenes, las más nuevas primero. Puedes filtrar por fechas (<strong>Desde</strong> y <strong>Hasta</strong>) o buscar por el título: la lista se filtra sola mientras escribes.</p>
     <p>Toca <strong>Ver PDF</strong> para abrir la orden.</p>
 </x-guia-paso>
 

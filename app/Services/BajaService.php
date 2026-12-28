@@ -62,6 +62,7 @@ class BajaService extends AusenciaService
             $id,
             "Nueva solicitud de baja de Nº {$num}: ".$this->rango($s).'.',
             'bajas',
+            'ha comunicado una baja '.self::cuando($s).'.',
         );
 
         return $this->find($id);

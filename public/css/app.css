@@ -3221,11 +3221,11 @@ tr.extra-prioridad-primero > td {
     margin: 1.25rem 0 0.5rem;
 }
 
-/* Pestañas «Mis turnos extra» / «Gestión» */
+/* Pestañas «Mis turnos extra» / «Gestión» y, en los listados, «Lo mío» / lo de los demás */
 .te-pestanas { display: flex; gap: 0.35rem; border-bottom: 2px solid #e5e7eb; margin-bottom: 1.25rem; }
-.te-pestana { appearance: none; border: 0; background: none; padding: 0.65rem 1.1rem; margin-bottom: -2px; font: inherit; font-weight: 600; color: #6b7280; border-bottom: 3px solid transparent; cursor: pointer; display: inline-flex; align-items: center; gap: 0.45rem; border-radius: 8px 8px 0 0; }
+.te-pestana { appearance: none; border: 0; background: none; padding: 0.65rem 1.1rem; margin-bottom: -2px; font: inherit; font-weight: 600; color: #6b7280; border-bottom: 3px solid transparent; cursor: pointer; display: inline-flex; align-items: center; gap: 0.45rem; border-radius: 8px 8px 0 0; text-decoration: none; }
 .te-pestana:hover { color: #111827; background: #f9fafb; }
-.te-pestana[aria-selected="true"] { color: var(--color-primary); border-bottom-color: var(--color-primary); background: #fff; }
+.te-pestana[aria-selected="true"], .te-pestana[aria-current="page"] { color: var(--color-primary); border-bottom-color: var(--color-primary); background: #fff; }
 .te-pestana-gestion[aria-selected="true"] { color: var(--gestion, #6d28d9); border-bottom-color: var(--gestion, #6d28d9); }
 .te-pestana-num { min-width: 1.35rem; padding: 0 0.4rem; border-radius: 999px; background: #dc2626; color: #fff; font-size: 0.75rem; line-height: 1.35rem; text-align: center; }
 

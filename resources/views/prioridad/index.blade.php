@@ -38,7 +38,8 @@
         @endif
     </div>
 
-    <form method="GET" id="prio-form">
+    <form method="GET" id="prio-form" data-autofiltro>
+        @if ($cat !== 'all')<input type="hidden" name="cat" value="{{ $cat }}">@endif
         <div class="balance-toolbar no-print">
             <div class="balance-toolbar-field"><label class="form-label" for="prio-anio">Año natural</label>
                 <select class="form-control" id="prio-anio" name="anio" title="La prioridad se reinicia a 0 cada año" onchange="this.form.submit()">
@@ -47,20 +48,20 @@
             <div class="balance-toolbar-field balance-toolbar-search"><label class="form-label" for="prio-q">Buscar</label>
                 <input class="form-control" type="search" id="prio-q" name="q" placeholder="Nº o nombre…" value="{{ $texto }}" autocomplete="off"></div>
         </div>
-        <div class="balance-cat-filters" role="group" aria-label="Filtrar por categoría">
+        <div class="balance-cat-filters" data-autofiltro-zona="categorias" role="group" aria-label="Filtrar por categoría">
             @foreach (['all' => 'Todos', 'Policía' => 'Policías', 'Oficial' => 'Oficiales'] as $k => $l)
                 <button type="submit" name="cat" value="{{ $k }}" class="balance-cat-btn prio-cat-btn {{ $cat === $k ? 'is-active' : '' }}">{{ $l }} <span class="balance-cat-count">{{ $conteo[$k] ?? 0 }}</span></button>
             @endforeach
         </div>
     </form>
 
-    <div class="balance-list-meta">
+    <div class="balance-list-meta" data-autofiltro-zona="total">
         <span>{{ $filas->count() }} agente{{ $filas->count() === 1 ? '' : 's' }}</span> <span class="text-muted">·</span>
         <span class="text-muted">Año {{ $anio }} · Menos horas · luego más antigüedad (fecha; si a alguno le falta, número de agente) · luego quien no está en prácticas</span>
         @if ($todosCero)<span class="text-muted">·</span><span class="badge badge-info">Todos a 0 h en {{ $anio }}</span>@endif
     </div>
 
-    <div class="table-responsive balance-table-wrap">
+    <div class="table-responsive balance-table-wrap" data-autofiltro-zona="lista">
         <table class="table table-balance table-stack-mobile" id="prio-table">
             <thead><tr><th>#</th><th>Agente</th><th>Categoría</th><th>Extra</th><th>Otro mun.</th><th>Prolong.</th><th>Específ.</th><th>Total</th><th>Antigüedad</th></tr></thead>
             <tbody>

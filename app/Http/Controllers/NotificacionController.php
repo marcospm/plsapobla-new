@@ -20,11 +20,14 @@ use Illuminate\Support\Sleep;
 class NotificacionController extends Controller
 {
     public const CLAVES = [
-        'cuadrante' => 'Cuadrante', 'cambios' => 'Cambios de turno', 'ap' => 'AP', 'bajas' => 'Bajas', 'compensacion' => 'Días de compensación', 'vacaciones' => 'Vacaciones', 'permisos' => 'Permisos',
+        'cuadrante' => 'Cuadrante', 'cambios' => 'Cambios de turno', 'cambios-demas' => 'Cambios de turno de los demás', 'ap' => 'AP', 'bajas' => 'Bajas', 'compensacion' => 'Días de compensación', 'vacaciones' => 'Vacaciones', 'permisos' => 'Permisos',
         'prolongacion' => 'Prolongación', 'turnos-especificos' => 'Turnos/horas especiales', 'turnos-extra' => 'Turnos extra',
         'hojas-servicio' => 'Hojas de servicio', 'informes-fds' => 'Informe semanal', 'ordenes-servicio' => 'Órdenes de servicio', 'vestuario' => 'Vestuario',
         'armamento' => 'Armamento', 'sugerencias' => 'Buzón de sugerencias', 'avisos-aemet' => 'Avisos de AEMET',
     ];
+
+    /** Los que de entrada no van al móvil, solo a la campana: los cambios de turno de agentes que no dependen del supervisor. */
+    public const SIN_MOVIL_DE_ENTRADA = ['cambios-demas'];
 
     /** Módulo del inicio de los tipos que solo avisan con él activado (los demás también llegan al cambiar un día en el cuadrante). */
     private const MODULOS = ['prolongacion' => 'prolongacion', 'turnos-especificos' => 'turnosEspecificos', 'turnos-extra' => 'turnosExtra', 'hojas-servicio' => 'hojasServicio',
@@ -59,12 +62,20 @@ class NotificacionController extends Controller
             if ($k === 'sugerencias' && ! app(SugerenciaService::class)->destinatarios()->contains('id', $u->id)) {
                 continue;
             }
+            if ($k === 'cambios-demas' && ($gestiona || ! $u->isSupervisor())) {
+                continue;
+            }
             $ademas = match (true) {
                 isset(DestinatariosAvisos::APARTADOS[$k]) => $gestiona && DestinatariosAvisos::marcado($k, 'app', (int) $u->id),
                 isset(MaterialService::TIPOS[$k]) => app(MaterialService::class)->esResponsable($k, $u),
                 default => false,
             };
-            $tipos[$k] = ['nombre' => $nombre, 'ademas' => $ademas ? 'Lo tuyo y lo que piden los agentes' : null];
+            $tipos[$k] = ['nombre' => $nombre, 'ademas' => match (true) {
+                $ademas => 'Lo tuyo y lo que piden los agentes',
+                $k === 'cambios-demas' => 'Los de agentes que no dependen de ti. De entrada, solo en la app',
+                $k === 'cambios' && ! $gestiona && $u->isSupervisor() && $u->idsACargo() !== [] => 'Los tuyos y los de los agentes a tu cargo',
+                default => null,
+            }];
         }
 
         return $tipos;
@@ -183,7 +194,8 @@ class NotificacionController extends Controller
             $app[$k] = ! empty($request->input("app.{$k}"));
             $movil[$k] = ! empty($request->input("movil.{$k}"));
         }
-        // Los que no ve se quedan activados por si algún día le tocan, salvo en el móvil si no quiere ninguno.
+        // Los que no ve se quedan como de entrada por si algún día le tocan, salvo en el móvil si no quiere ninguno.
+        $movil += array_fill_keys(self::SIN_MOVIL_DE_ENTRADA, false);
         $movil += array_fill_keys(array_keys(self::CLAVES), in_array(true, $movil, true));
         $state->actualizar($u, function (array &$pl) use ($u, $app, $movil, $request) {
             $pl['meta']['notifPrefsByUser'][(string) $u->id] = ['appEnabled' => $request->boolean('app_enabled'), 'appByKey' => $app, 'movilByKey' => $movil];

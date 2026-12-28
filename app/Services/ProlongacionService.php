@@ -201,9 +201,10 @@ class ProlongacionService
         return $u->gestionaCuadrante();
     }
 
+    /** Cada agente ve las suyas; su responsable, solo para leer, y quien las registró, también; las de todos, el administrador y los responsables del cuadrante. */
     public function puedeVer(Policia $u, object $s): bool
     {
-        return true; // como en la app original: todo el plantel puede consultarlas
+        return $u->gestionaCuadrante() || in_array((int) $u->id, [(int) $s->solicitante_id, (int) $s->creado_por_id], true) || $u->soloLeeLasDe((int) $s->solicitante_id);
     }
 
     /** El administrador y los responsables del cuadrante, también la suya. */
@@ -269,7 +270,7 @@ class ProlongacionService
         foreach (DestinatariosAvisos::filtrar('prolongacion', 'app', $aprobadores) as $p) {
             $this->avisos->campana((int) $p->id, 'info', "Nueva prolongación de jornada de Nº {$num}: {$duracion}".' el '.Fechas::corta($f).'.', "/prolongacion/{$id}", 'prolongacion');
         }
-        $responsable = $this->avisos->responsable($u, "Nueva prolongación de jornada de Nº {$num}: {$duracion}".' el '.Fechas::corta($f).'.', "/prolongacion/{$id}", 'prolongacion');
+        $responsable = $this->avisos->responsable($u, "ha comunicado una prolongación de jornada de {$duracion} el ".Fechas::corta($f).'.', "/prolongacion/{$id}", 'prolongacion');
         $ids = array_map(fn ($p) => (int) $p->id, $aprobadores);
         if ($u->grupo !== null) {
             $comp = Policia::query()->where('grupo', $u->grupo)->where('id', '!=', $u->id)
@@ -277,9 +278,9 @@ class ProlongacionService
                 ->where(fn ($q) => $q->whereNull('activo')->orWhere('activo', true))->get()
                 ->reject(fn ($p) => in_array((int) $p->id, $ids, true) || $p->esCuentaAdmin());
             foreach ($comp as $p) {
-                // Su responsable, si es de su grupo, ya tiene el suyo en la campana.
+                // Su responsable, si es de su grupo, ya tiene el suyo en la campana. Los demás no pueden abrirla: solo se les informa.
                 if ((int) $p->id !== (int) $responsable?->id) {
-                    $this->avisos->campana((int) $p->id, 'info', "Tu compañero de grupo Nº {$num} ha solicitado una prolongación de jornada (".self::duracion($minutos).') el '.Fechas::corta($f).'.', "/prolongacion/{$id}", 'prolongacion');
+                    $this->avisos->campana((int) $p->id, 'info', "Tu compañero de grupo Nº {$num} ha solicitado una prolongación de jornada (".self::duracion($minutos).') el '.Fechas::corta($f).'.', '/prolongacion', 'prolongacion');
                 }
             }
         }

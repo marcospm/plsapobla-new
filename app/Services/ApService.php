@@ -136,13 +136,8 @@ class ApService extends AusenciaService
     {
         $id = $this->insertar($user, $this->validarNueva($user, $fecha, $turno, $motivo));
         $s = $this->find($id);
-        $num = $user->numero_interno ?: $user->username;
-        $this->avisarPendiente(
-            $user,
-            $id,
-            "Nº {$num} solicita un AP el ".Fechas::corta($s->fecha).' ('.CuadranteMensual::labelTurno($s->turno).')'.(($de = self::deOtroAnio($s)) ? ", con un día {$de}" : '').'.',
-            'ap',
-        );
+        $que = 'solicita un AP el '.Fechas::corta($s->fecha).' ('.CuadranteMensual::labelTurno($s->turno).')'.(($de = self::deOtroAnio($s)) ? ", con un día {$de}" : '').'.';
+        $this->avisarPendiente($user, $id, "Nº {$user->etiqueta()} {$que}", 'ap', $que);
 
         return $this->find($id);
     }

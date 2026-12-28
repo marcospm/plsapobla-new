@@ -47,7 +47,7 @@
 </x-guia-paso>
 
 <x-guia-paso numero="2" titulo="Toca «Nuevo cambio»" img="c02-lista.png" alt="Botón Nuevo cambio">
-    <p>Verás la lista de tus cambios de turno (si tienes).</p>
+    <p>Verás la lista de tus cambios de turno (si tienes). Si eres supervisor, administrador o responsable del cuadrante, encima de la lista tienes <strong>Lo mío</strong> y <strong>De todos</strong>.</p>
     <p>Toca el botón azul <strong>Nuevo cambio</strong>.</p>
 </x-guia-paso>
 
@@ -94,7 +94,7 @@
 <h2 class="guia-part">Parte 3 · El administrador o un responsable del cuadrante lo aprueba</h2>
 
 <x-guia-paso numero="9" titulo="El responsable del cuadrante toca «Aprobar y aplicar»" img="c11-aprobar.png" alt="Botón Aprobar y aplicar">
-    <p>Lo puede aprobar <strong>cualquier administrador o responsable del cuadrante</strong>. Los supervisores reciben el mismo aviso y lo ven igual, en <strong>Inicio</strong> y en <strong>Cambios de turno</strong>, pero no lo pueden aprobar ni rechazar. Con <strong>Marcar como leída</strong> deja de salirles en Inicio; el cambio sigue en la lista.</p>
+    <p>Lo puede aprobar <strong>cualquier administrador o responsable del cuadrante</strong>. Los supervisores también reciben un aviso y lo ven igual, en <strong>Inicio</strong> y en <strong>Cambios de turno</strong>, pero no lo pueden aprobar ni rechazar. Si es de un agente a su cargo, el aviso empieza por <strong>«Un agente del que eres responsable»</strong>. Los de los demás no les llegan al móvil, salvo que los marquen en <strong>Mis notificaciones</strong>. Con <strong>Marcar como leída</strong> deja de salirles en Inicio; el cambio sigue en la lista.</p>
     <p>Antes de aprobarlo, la pantalla enseña <strong>cómo quedará</strong>: qué <strong>cede</strong> y qué <strong>recibe</strong> cada agente, su cuadrante esos días (<strong>Ahora</strong> y <strong>Quedará</strong>), cuántos policías habrá en cada turno y si se cumplen las reglas.</p>
     <figure class="guia-captura guia-captura-movil"><img src="{{ \App\Support\Recurso::url('images/guias/c11b-resumen.png') }}" alt="Resumen de cómo queda el cambio para un agente" loading="lazy"></figure>
     <p>Toca <strong>Aprobar y aplicar</strong> y el cambio <strong>se pone solo en el cuadrante</strong> de los dos.</p>

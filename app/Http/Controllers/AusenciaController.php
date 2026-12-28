@@ -12,6 +12,7 @@ use App\Support\CuadranteMensual;
 use App\Support\Deshacer;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
+use App\Support\PestanasLista;
 use App\Support\Reglas;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -81,6 +82,7 @@ abstract class AusenciaController extends Controller
             'tipo' => ! empty($cfg['permiso']) && ctype_digit((string) $request->query('tipo', '')) ? (string) $request->query('tipo') : '',
         ];
         $fecha = fn ($v) => preg_match('/^\d{4}-\d{2}-\d{2}$/', $v);
+        $pestanas = new PestanasLista($request, $user, PestanasLista::etiquetaDe($user));
 
         $qBase = DB::table($svc::TABLA.' as s')
             ->leftJoin('policias as p', 'p.id', '=', 's.solicitante_id')
@@ -95,26 +97,26 @@ abstract class AusenciaController extends Controller
                 ->when($this->tieneMotivo(), fn ($w) => $w->orWhere('s.motivo', 'like', '%'.$q['texto'].'%'))))
             ->when($q['tipo'] !== '', fn ($w) => $w->where('s.tipo_permiso_id', (int) $q['tipo']))
             ->orderByDesc('s.id');
+        // La lista, según la pestaña. Lo de arriba sale en las dos: es lo que está por hacer o por leer.
+        $lista = (clone $qBase)->when(! $pestanas->otros, fn ($w) => $w->where('s.solicitante_id', $user->id))
+            ->when($pestanas->otros && ! $this->veTodas($user), fn ($w) => $w->where('s.solicitante_id', '!=', $user->id));
 
         // Arriba, lo que espera tu aprobación (sin el paso del compañero de un cambio de turno).
         $pendientes = collect();
         if ($cfg['flujoAprobacion'] ?? false) {
             $pendientes = (clone $qBase)->where('s.estado', 'pendiente_aprobacion')->orderByDesc('s.id')->get()
                 ->filter(fn ($s) => $svc->puedeAprobar($s, $user))->values();
-            if ($pendientes->isNotEmpty()) {
-                $qBase->whereNotIn('s.id', $pendientes->pluck('id'));
-            }
         }
         // El responsable de unos agentes ve arriba lo que han pedido, falta aprobar y no ha marcado como leído.
         $sinLeer = collect(app(PendientesService::class)->deMisAgentesParaLeer($user))->where('tipo', $cfg['ruta'])->pluck('id');
         $paraLeer = $sinLeer->isEmpty() ? collect() : (clone $qBase)->whereIn('s.id', $sinLeer)->get();
-        if ($paraLeer->isNotEmpty()) {
-            $qBase->whereNotIn('s.id', $paraLeer->pluck('id'));
+        if ($pestanas->otros) {
+            $lista->whereNotIn('s.id', $pendientes->concat($paraLeer)->pluck('id'));
         }
-        $lista = $qBase->paginate(10)->withQueryString();
+        $lista = $lista->paginate(10)->withQueryString();
 
         return view('ausencias.index', [
-            'lista' => $lista, 'pendientes' => $pendientes, 'paraLeer' => $paraLeer, 'conAgentes' => ! $this->veTodas($user) && $user->idsACargo() !== [], 'q' => $q, 'cfg' => $cfg, 'resumen' => $this->resumen($user),
+            'lista' => $lista, 'pendientes' => $pendientes, 'paraLeer' => $paraLeer, 'pestanas' => $pestanas, 'q' => $q, 'cfg' => $cfg, 'resumen' => $this->resumen($user),
             'tiposFiltro' => ! empty($cfg['permiso']) ? TipoPermisoService::nombres() : null,
             // Compensación: quien la gestiona abre desde aquí la cuenta de cualquier agente.
             'agentesCompensacion' => $cfg['ruta'] === 'compensacion' && app(DiasCompensacionService::class)->puedeGestionar($user) ? $this->plantilla() : null,

@@ -11,6 +11,7 @@ use App\Support\CuadranteMensual;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
 use App\Support\Jornada;
+use App\Support\PestanasLista;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -20,24 +21,40 @@ class ProlongacionController extends Controller
 
     public function index(Request $request)
     {
+        $u = $request->user();
+        $veTodas = $u->gestionaCuadrante();
+        $pestanas = self::pestanas($request, ProlongacionService::TABLA);
         $q = [
             'estado' => (string) $request->query('estado', 'all'),
             'desde' => (string) $request->query('desde', ''),
             'hasta' => (string) $request->query('hasta', ''),
             'texto' => trim((string) $request->query('texto', '')),
-            'agente' => (string) $request->query('agente', (string) $request->user()->id),
+            'agente' => $veTodas && $pestanas->otros ? (string) $request->query('agente', 'all') : 'all',
         ];
         $f = fn ($v) => preg_match('/^\d{4}-\d{2}-\d{2}$/', $v);
         $lista = DB::table(ProlongacionService::TABLA.' as s')->leftJoin('policias as p', 'p.id', '=', 's.solicitante_id')
             ->select('s.*', 'p.numero_interno')
             ->when($q['estado'] !== 'all' && isset(Ausencias::ESTADOS[$q['estado']]), fn ($w) => $w->where('s.estado', $q['estado']))
+            ->when(! $pestanas->otros, fn ($w) => $w->where('s.solicitante_id', $u->id))
+            ->when($pestanas->otros && ! $veTodas, fn ($w) => $w->where('s.solicitante_id', '!=', $u->id)
+                ->where(fn ($w) => $w->whereIn('s.solicitante_id', $u->idsACargo())->orWhere('s.creado_por_id', $u->id)))
             ->when(is_numeric($q['agente']), fn ($w) => $w->where('s.solicitante_id', (int) $q['agente']))
             ->when($f($q['desde']), fn ($w) => $w->where('s.fecha', '>=', $q['desde']))
             ->when($f($q['hasta']), fn ($w) => $w->where('s.fecha', '<=', $q['hasta']))
             ->when($q['texto'] !== '', fn ($w) => $w->where(fn ($w) => $w->where('p.numero_interno', 'like', '%'.$q['texto'].'%')->orWhere('s.motivo', 'like', '%'.$q['texto'].'%')))
             ->orderByDesc('s.id')->paginate(10)->withQueryString();
 
-        return view('prolongacion.index', ['lista' => $lista, 'paraLeer' => collect(app(PendientesService::class)->deMisAgentesParaLeer($request->user()))->where('tipo', 'prolongacion'), 'q' => $q, 'agentesFiltro' => self::agentesFiltro(), 'puedeAsignar' => $this->pro->puedeAsignar($request->user())]);
+        return view('prolongacion.index', ['lista' => $lista, 'paraLeer' => collect(app(PendientesService::class)->deMisAgentesParaLeer($request->user()))->where('tipo', 'prolongacion'), 'q' => $q, 'agentesFiltro' => $veTodas && $pestanas->otros ? self::agentesFiltro() : null, 'pestanas' => $pestanas, 'puedeAsignar' => $this->pro->puedeAsignar($request->user())]);
+    }
+
+    /** Además de lo suyo y lo de sus agentes, quien las asigna ve las que ha registrado para otros. */
+    public static function pestanas(Request $request, string $tabla): PestanasLista
+    {
+        $u = $request->user();
+        $registradas = ! $u->gestionaCuadrante() && DB::table($tabla)->where('creado_por_id', $u->id)->where('solicitante_id', '!=', $u->id)
+            ->whereNotIn('solicitante_id', $u->idsACargo())->exists();
+
+        return new PestanasLista($request, $u, $registradas ? 'De otros agentes' : PestanasLista::etiquetaDe($u));
     }
 
     /** Agentes activos para el filtro «Agente» (como listAgentesActivos). */
@@ -117,6 +134,9 @@ class ProlongacionController extends Controller
     {
         $u = $request->user();
         $s = $this->pro->find($id) ?? abort(404);
+        if (! $this->pro->puedeVer($u, $s)) {
+            return redirect()->route('prolongacion.index')->withErrors(['permiso' => 'No tienes permiso para ver esta prolongación.']);
+        }
         // Aprobada, el agente rellena su hoja de horas extra (la misma que en los turnos extra).
         $conHoja = HojaHorasExtraService::activa() && (int) $s->solicitante_id === (int) $u->id ? $hojas->asignacion('prolongacion', $id, (int) $u->id) : null;
 

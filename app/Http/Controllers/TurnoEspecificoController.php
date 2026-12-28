@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Policia;
 use App\Services\EspecialidadService;
 use App\Services\HojaHorasExtraService;
+use App\Services\PendientesService;
 use App\Services\TurnoEspecificoService;
 use App\Support\Ausencias;
 use App\Support\ErrorNegocio;
@@ -18,19 +19,25 @@ class TurnoEspecificoController extends Controller
     public function index(Request $request)
     {
         $u = $request->user();
+        $veTodas = $u->gestionaCuadrante();
+        $pestanas = ProlongacionController::pestanas($request, TurnoEspecificoService::TABLA);
         $q = ['estado' => (string) $request->query('estado', 'all'), 'desde' => (string) $request->query('desde', ''), 'hasta' => (string) $request->query('hasta', ''), 'texto' => trim((string) $request->query('texto', '')),
-            'agente' => (string) $request->query('agente', (string) $u->id)];
+            'agente' => $veTodas && $pestanas->otros ? (string) $request->query('agente', 'all') : 'all'];
         $f = fn ($v) => preg_match('/^\d{4}-\d{2}-\d{2}$/', $v);
         $lista = DB::table(TurnoEspecificoService::TABLA.' as s')->leftJoin('policias as p', 'p.id', '=', 's.solicitante_id')->leftJoin('app_especialidades as e', 'e.id', '=', 's.especialidad_id')
             ->select('s.*', 'p.numero_interno', 'e.nombre as esp_nombre')
             ->when($q['estado'] !== 'all' && isset(Ausencias::ESTADOS[$q['estado']]), fn ($w) => $w->where('s.estado', $q['estado']))
+            ->when(! $pestanas->otros, fn ($w) => $w->where('s.solicitante_id', $u->id))
+            ->when($pestanas->otros && ! $veTodas, fn ($w) => $w->where('s.solicitante_id', '!=', $u->id)
+                ->where(fn ($w) => $w->whereIn('s.solicitante_id', $u->idsACargo())->orWhere('s.creado_por_id', $u->id)))
             ->when(is_numeric($q['agente']), fn ($w) => $w->where('s.solicitante_id', (int) $q['agente']))
             ->when($f($q['desde']), fn ($w) => $w->where('s.fecha', '>=', $q['desde']))
             ->when($f($q['hasta']), fn ($w) => $w->where('s.fecha', '<=', $q['hasta']))
             ->when($q['texto'] !== '', fn ($w) => $w->where(fn ($w) => $w->where('p.numero_interno', 'like', '%'.$q['texto'].'%')->orWhere('e.nombre', 'like', '%'.$q['texto'].'%')->orWhere('s.motivo', 'like', '%'.$q['texto'].'%')))
             ->orderByDesc('s.id')->paginate(10)->withQueryString();
 
-        return view('turnos-especificos.index', ['lista' => $lista, 'q' => $q, 'agentesFiltro' => ProlongacionController::agentesFiltro(), 'puedeAdminEsp' => $u->isAdmin(), 'puedeAsignar' => $this->svc->puedeAsignar($u), 'puedeReportar' => $this->esp->dePolicia((int) $u->id)->isNotEmpty()]);
+        return view('turnos-especificos.index', ['lista' => $lista, 'paraLeer' => collect(app(PendientesService::class)->deMisAgentesParaLeer($u))->where('tipo', 'turnos-especificos'), 'q' => $q,
+            'agentesFiltro' => $veTodas && $pestanas->otros ? ProlongacionController::agentesFiltro() : null, 'pestanas' => $pestanas, 'puedeAdminEsp' => $u->isAdmin(), 'puedeAsignar' => $this->svc->puedeAsignar($u), 'puedeReportar' => $this->esp->dePolicia((int) $u->id)->isNotEmpty()]);
     }
 
     private function agentes()
@@ -92,12 +99,16 @@ class TurnoEspecificoController extends Controller
     {
         $u = $request->user();
         $s = $this->svc->find($id) ?? abort(404);
+        if (! $this->svc->puedeVer($s, $u)) {
+            return redirect()->route('turnos-especificos.index')->withErrors(['permiso' => 'No tienes permiso para ver estas horas.']);
+        }
         // Aprobado, el agente rellena su hoja de horas extra (la misma que en los turnos extra).
         $conHoja = HojaHorasExtraService::activa() && (int) $s->solicitante_id === (int) $u->id ? $hojas->asignacion('especifico', $id, (int) $u->id) : null;
 
         return view('turnos-especificos.show', ['s' => $s, 'esp' => $this->svc->nombreEsp((int) $s->especialidad_id), 'agente' => Policia::find($s->solicitante_id), 'creador' => Policia::find($s->creado_por_id),
             'conHoja' => $conHoja, 'hoja' => $conHoja ? $hojas->hojaDe('especifico', $id, (int) $u->id) : null,
-            'puedeAprobar' => $this->svc->puedeAprobar($s, $u), 'puedeCancelar' => $this->svc->puedeCancelar($s, $u), 'puedeEditar' => $this->svc->puedeEditar($s, $u)]);
+            'puedeAprobar' => $this->svc->puedeAprobar($s, $u), 'puedeCancelar' => $this->svc->puedeCancelar($s, $u), 'puedeEditar' => $this->svc->puedeEditar($s, $u),
+            'soloLee' => $u->soloLeeLasDe((int) $s->solicitante_id)]);
     }
 
     public function edit(Request $request, int $id)

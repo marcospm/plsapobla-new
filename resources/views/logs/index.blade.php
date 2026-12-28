@@ -18,7 +18,7 @@
         <x-slot:mas>Se leen las entradas de storage/logs/laravel.log, la más reciente primero. Por defecto, solo los errores; en «Nivel» puedes ver también los avisos o todo. Al vaciarlo queda anotado en Auditoría. Los resúmenes de «Error de la aplicación» de Auditoría no se borran.</x-slot:mas>
     </x-cabecera>
 
-    <form method="GET" action="{{ route('logs.index') }}" class="card mb-3"><div class="card-body"><div class="balance-toolbar">
+    <form method="GET" action="{{ route('logs.index') }}" class="card mb-3" data-autofiltro><div class="card-body"><div class="balance-toolbar">
         <div class="balance-toolbar-field"><label class="form-label" for="lg-tipo">Tipo de excepción</label>
             <select class="form-control" id="lg-tipo" name="tipo" onchange="this.form.submit()">
                 <option value="">Todos</option>
@@ -36,9 +36,10 @@
         <div class="balance-toolbar-field balance-toolbar-search"><label class="form-label" for="lg-texto">Buscar</label>
             <input class="form-control" type="search" id="lg-texto" name="texto" value="{{ $q['texto'] }}" placeholder="Referencia, mensaje, dirección…"></div>
     </div>
-    @if (array_filter($q))<p class="m-0 mt-2"><a href="{{ route('logs.index') }}">Quitar filtros</a></p>@endif
+    <div data-autofiltro-zona="quitar">@if (array_filter($q))<p class="m-0 mt-2"><a href="{{ route('logs.index') }}">Quitar filtros</a></p>@endif</div>
     </div></form>
 
+    <div data-autofiltro-zona="lista">
     @if ($recortado)
         <p class="alert alert-info">El registro ocupa {{ number_format($tamano / 1048576, 1, ',', '.') }} MB: se enseña solo lo más reciente. Descárgalo para verlo entero.</p>
     @endif
@@ -71,5 +72,6 @@
         </table></div>
         @include('partials.paginador', ['p' => $lista])
     @endif
+    </div>
 </div>
 @endsection

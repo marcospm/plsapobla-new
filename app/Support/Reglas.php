@@ -423,11 +423,17 @@ class Reglas
     {
         $p = (array) ($this->state()->meta()['notifPrefsByUser'][(string) $policiaId] ?? []);
 
+        // Los cambios de turno de los demás iban con «cambios»: quien los quitó de la app no los vuelve a recibir.
+        $app = (array) ($p['appByKey'] ?? []);
+        if (isset($app['cambios'])) {
+            $app += ['cambios-demas' => $app['cambios']];
+        }
+
         return [
             'appEnabled' => ($p['appEnabled'] ?? true) !== false,
-            'appByKey' => (array) ($p['appByKey'] ?? []),
-            // Al móvil, todos los tipos mientras no los desmarque (y solo si ha activado algún dispositivo).
-            'movilByKey' => (array) ($p['movilByKey'] ?? []) + array_fill_keys(array_keys(NotificacionController::CLAVES), true),
+            'appByKey' => $app,
+            // Al móvil, todos los tipos mientras no los desmarque (y solo si ha activado algún dispositivo), salvo los que van solo a la app.
+            'movilByKey' => (array) ($p['movilByKey'] ?? []) + array_fill_keys(NotificacionController::SIN_MOVIL_DE_ENTRADA, false) + array_fill_keys(array_keys(NotificacionController::CLAVES), true),
         ];
     }
 

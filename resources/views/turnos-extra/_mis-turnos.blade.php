@@ -53,7 +53,7 @@
 
     @if ($misProximos->isNotEmpty())
         <div class="card mb-4 te-proximos" id="te-proximos"><div class="card-body">
-            <h2 class="te-tarjeta-titulo">Tus próximos turnos extra</h2>
+            <h2 class="te-tarjeta-titulo">Tus próximos turnos extra confirmados</h2>
             <ul class="te-proximos-lista">
                 @foreach ($misProximos as $it)
                     <li>

@@ -39,6 +39,12 @@ class TurnoEspecificoService
         return $e ? ($e->nombre ?: $e->codigo) : '—';
     }
 
+    /** Cada agente ve las suyas y quien las registró, esas; su responsable, las de sus agentes (solo para leer); las de todos, el administrador y los responsables del cuadrante. */
+    public function puedeVer(object $s, Policia $u): bool
+    {
+        return $u->gestionaCuadrante() || in_array((int) $u->id, [(int) $s->solicitante_id, (int) $s->creado_por_id], true) || $u->soloLeeLasDe((int) $s->solicitante_id);
+    }
+
     /** Admin, responsables del cuadrante o asignadores configurados: a cualquiera. */
     public function puedeAsignar(Policia $u): bool
     {
@@ -199,6 +205,7 @@ class TurnoEspecificoService
         foreach (DestinatariosAvisos::filtrar('turnos-especificos', 'app', $aprobadores) as $p) {
             $this->avisos->campana((int) $p->id, 'info', "Nuevo turno específico ({$e->nombre}) de Nº {$num}: {$duracion}".' el '.Fechas::corta($f).'.', "/turnos-especificos/{$id}", 'turnos-especificos');
         }
+        $this->avisos->responsable($u, "ha comunicado horas de {$e->nombre}: {$duracion} el ".Fechas::corta($f).'.', "/turnos-especificos/{$id}", 'turnos-especificos');
 
         return $this->find($id);
     }

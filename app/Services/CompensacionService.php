@@ -94,6 +94,7 @@ class CompensacionService extends AusenciaService
             $id,
             "Nº {$num} pide un día de compensación el ".Fechas::corta($s->fecha).' ('.CuadranteMensual::labelTurno($s->turno).').',
             'compensacion',
+            'solicita un día de compensación el '.Fechas::corta($s->fecha).' ('.CuadranteMensual::labelTurno($s->turno).').',
         );
 
         return $this->find($id);

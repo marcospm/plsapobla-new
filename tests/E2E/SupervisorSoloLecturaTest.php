@@ -3,7 +3,10 @@
 namespace Tests\E2E;
 
 use App\Services\CambioTurnoService;
+use App\Services\PushMovilService;
+use App\Support\CifradoPush;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 
 /**
  * El supervisor solo lee: ve los cambios de turno de cualquier grupo y su estado, recibe un aviso informativo sin botones
@@ -27,6 +30,7 @@ class SupervisorSoloLecturaTest extends E2ETestCase
     {
         $this->ponerRoles(self::SUPERVISOR, ['ROLE_SUPERVISOR']);
         $this->ponerRoles(self::SUPERVISOR_GESTOR, ['ROLE_SUPERVISOR']);
+        DB::table('policias')->whereIn('id', [self::SOL, self::DEST])->update(['depende_de_id' => null]);
         $this->guardarReglas([
             'cuadrante' => ['ajustadoresIds' => [self::SUPERVISOR_GESTOR], 'minPoliciasTurno' => 4],
             'cambiosTurno' => ['requiereAprobacionResponsable' => true],
@@ -141,7 +145,7 @@ class SupervisorSoloLecturaTest extends E2ETestCase
         $this->assertSame(0, DB::table('app_notificaciones')->where('user_id', self::SUPERVISOR)->where('hash', "/cambios/{$id}")->where('read', false)->count());
 
         // Lo sigue viendo en la lista y en su ficha; a quien aprueba le sigue saliendo y el cambio no varía.
-        $this->puedeVer(self::SUPERVISOR, '/cambios')->assertSee("/cambios/{$id}\"", false);
+        $this->puedeVer(self::SUPERVISOR, '/cambios?ver=otros')->assertSee("/cambios/{$id}\"", false);
         $this->puedeVer(self::SUPERVISOR, "/cambios/{$id}")->assertSee('Quedará');
         $this->puedeVer(self::ADMIN, '/pendientes')->assertSee("/pendientes/cambios/{$id}/aprobar", false);
         $this->assertSame('pendiente_aprobaciones', $this->estadoCambio($id));
@@ -151,6 +155,69 @@ class SupervisorSoloLecturaTest extends E2ETestCase
         $this->puedeVer(self::SUPERVISOR, '/cambios')->assertDontSee('id="cambios-para-leer"', false);
         $this->ok(self::ADMIN, "/cambios/{$id}/rechazar", ['motivo' => 'Fin de la prueba']);
         $this->ok(self::ADMIN, "/cambios/{$otro}/rechazar", ['motivo' => 'Fin de la prueba']);
+    }
+
+    /** Pide un cambio y lo deja rechazado; devuelve [aviso de la campana del supervisor, cuántos le han llegado al móvil]. @return array{string, int} */
+    private function avisoYMovil(): array
+    {
+        $movil = 'https://fcm.googleapis.com/supervisor';
+        DB::table(PushMovilService::MOVILES)->updateOrInsert(['huella' => str_repeat('b', 64)], ['policia_id' => self::SUPERVISOR, 'endpoint' => $movil, 'p256dh' => CifradoPush::claves()['publica'],
+            'auth' => rtrim(strtr(base64_encode(random_bytes(16)), '+/', '-_'), '='), 'nombre' => 'Chrome en Android', 'creado_en' => now()]);
+        Http::fake(['*' => Http::response('', 201)]);
+        $antes = Http::recorded(fn ($r) => $r->url() === $movil)->count();
+        $id = $this->cambioPendiente(115);
+        $llegan = Http::recorded(fn ($r) => $r->url() === $movil)->count() - $antes;
+        $avisos = $this->campana(self::SUPERVISOR, $id);
+        $this->assertCount(1, $avisos, 'En la web lo ve siempre');
+        $this->ok(self::ADMIN, "/cambios/{$id}/rechazar", ['motivo' => 'Fin de la prueba']);
+
+        return [$avisos[0], $llegan];
+    }
+
+    public function test_05_al_movil_solo_los_de_sus_agentes_y_el_aviso_dice_que_son_de_ellos(): void
+    {
+        [$sol, $dest] = [$this->numero(self::SOL), $this->numero(self::DEST)];
+        DB::table('policias')->whereIn('id', [self::SOL, self::DEST])->update(['depende_de_id' => null]);
+        [$mensaje, $llegan] = $this->avisoYMovil();
+        $this->assertStringStartsWith("Cambio de turno pendiente de aprobación: Nº {$sol} ↔ Nº {$dest} (", $mensaje);
+        $this->assertSame(0, $llegan, 'Los de los demás no van al móvil');
+
+        foreach ([self::SOL => [$sol, $dest], self::DEST => [$dest, $sol]] as $suyo => [$uno, $otro]) {
+            DB::table('policias')->whereIn('id', [self::SOL, self::DEST])->update(['depende_de_id' => null]);
+            DB::table('policias')->where('id', $suyo)->update(['depende_de_id' => self::SUPERVISOR]);
+            [$mensaje, $llegan] = $this->avisoYMovil();
+            $this->assertStringStartsWith("Un agente del que eres responsable, Nº {$uno}, tiene un cambio de turno con Nº {$otro} (", $mensaje);
+            $this->assertStringEndsWith('). Pendiente de aprobación.', $mensaje);
+            $this->assertSame(1, $llegan);
+        }
+
+        DB::table('policias')->whereIn('id', [self::SOL, self::DEST])->update(['depende_de_id' => self::SUPERVISOR]);
+        [$mensaje, $llegan] = $this->avisoYMovil();
+        $this->assertStringStartsWith("Dos agentes de los que eres responsable, Nº {$sol} y Nº {$dest}, tienen un cambio de turno (", $mensaje);
+        $this->assertSame(1, $llegan);
+    }
+
+    public function test_06_si_quiere_los_de_los_demas_en_el_movil_los_marca_en_mis_notificaciones(): void
+    {
+        DB::table('policias')->whereIn('id', [self::SOL, self::DEST])->update(['depende_de_id' => null]);
+        $html = $this->puedeVer(self::SUPERVISOR, '/notificaciones')->assertSee('Cambios de turno de los demás')->getContent();
+        $this->assertMatchesRegularExpression('/name="app\[cambios-demas\]"[^>]*checked/', $html);
+        $this->assertDoesNotMatchRegularExpression('/name="movil\[cambios-demas\]"[^>]*checked/', $html);
+        $this->assertMatchesRegularExpression('/name="movil\[cambios\]"[^>]*checked/', $html);
+        // Ni quien gestiona el cuadrante ni un agente tienen esa fila.
+        foreach ([self::ADMIN, self::SUPERVISOR_GESTOR, self::SOL] as $quien) {
+            $this->puedeVer($quien, '/notificaciones')->assertDontSee('cambios-demas', false);
+        }
+
+        $todo = ['cambios' => 1, 'cambios-demas' => 1];
+        $this->ok(self::SUPERVISOR, '/notificaciones/preferencias', ['app_enabled' => 1, 'app' => $todo, 'movil' => $todo]);
+        $this->assertSame(1, $this->avisoYMovil()[1]);
+
+        // Quien lo guarda sin ser supervisor no se lo encuentra marcado si un día lo es.
+        $this->ok(6, '/notificaciones/preferencias', ['app_enabled' => 1, 'app' => ['cambios' => 1], 'movil' => ['cambios' => 1]]);
+        $this->ponerRoles(6, ['ROLE_SUPERVISOR']);
+        $this->assertDoesNotMatchRegularExpression('/name="movil\[cambios-demas\]"[^>]*checked/', (string) $this->puedeVer(6, '/notificaciones')->getContent());
+        $this->ponerRoles(6, []);
     }
 
     public function test_04_conserva_la_exclamacion_pero_no_crea_ni_asigna_nada(): void

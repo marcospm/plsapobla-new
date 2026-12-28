@@ -19,7 +19,7 @@ class PantallaTurnosExtraTest extends E2ETestCase
         $this->app->forgetScopedInstances();
         $porCubrir = collect(app(TurnoExtraService::class)->turnosConPocosAgentes())->where('faltan', '>', 0)->filter(fn ($t) => $t['fecha'] >= $this->dia(10))->take(3)->values();
         $this->ok(1, '/turnos-extra/lote', ['turnos' => $porCubrir->map(fn ($t) => "dot|{$t['fecha']}|{$t['turno']}")->all(), 'inscripcion_hasta' => now()->addDays(3)->format('Y-m-d\TH:i')]);
-        // Un turno ya asignado al agente 3: sale en «Tus próximos turnos extra».
+        // Un turno ya asignado al agente 3: sale en «Tus próximos turnos extra confirmados».
         $t = $porCubrir->first();
         DB::table(TurnoExtraService::TABLA)->where('fecha', $t['fecha'])->where('turno', $t['turno'])->limit(1)->update(['policia_asignado_id' => 3]);
     }
@@ -27,7 +27,7 @@ class PantallaTurnosExtraTest extends E2ETestCase
     public function test_01_el_agente_ve_sus_pasos_y_no_la_gestion(): void
     {
         $html = $this->puedeVer(3, '/turnos-extra')->getContent();
-        foreach (['class="te-que-hacer"', 'Tus próximos turnos extra', 'Turnos a los que te puedes apuntar', 'Tu orden de preferencia', '¿Cómo se reparten los turnos extra?', 'Todos los turnos convocados'] as $texto) {
+        foreach (['class="te-que-hacer"', 'Tus próximos turnos extra confirmados', 'Turnos a los que te puedes apuntar', 'Tu orden de preferencia', '¿Cómo se reparten los turnos extra?', 'Todos los turnos convocados'] as $texto) {
             $this->assertStringContainsString($texto, $html);
         }
         foreach (['class="te-pestanas"', 'te-panel-gestion', 'tg-paso', 'id="card-por-cubrir"', 'btn-gestion', 'id="te-agente"'] as $texto) {

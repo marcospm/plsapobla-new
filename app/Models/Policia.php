@@ -136,7 +136,7 @@ class Policia extends Authenticatable
 
     /**
      * Agentes de los que es responsable («Depende de» en su ficha). De ellos ve, solo para leer, los AP, bajas, compensación,
-     * vacaciones, permisos y prolongaciones. No da permiso para aprobar nada.
+     * vacaciones, permisos, prolongaciones y horas especiales. No da permiso para aprobar nada.
      *
      * @return list<int>
      */

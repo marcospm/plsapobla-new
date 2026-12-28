@@ -47,6 +47,7 @@
         <li><strong>Móvil</strong>: solo llegan si has activado tu móvil (parte siguiente). Con <strong>Desmarcar todos los del móvil</strong> los quitas de golpe y marcas solo los que quieras.</li>
     </ul>
     <p>De entrada está <strong>todo marcado</strong>: desmarca lo que no quieras.</p>
+    <p>Si eres <strong>supervisor</strong>, tienes también <strong>Cambios de turno de los demás</strong>: son los de agentes que no dependen de ti. De entrada los ves en la app, pero no te llegan al móvil. Si los quieres, marca su casilla de <strong>Móvil</strong>.</p>
     <p>Si gestionas el cuadrante, en los temas en los que pone <strong>Lo tuyo y lo que piden los agentes</strong> la casilla vale para las dos cosas.</p>
     <p>Si desmarcas <strong>Recibir avisos en la aplicación</strong>, no recibirás ninguno en la campana.</p>
     <p>Toca <strong>Guardar preferencias</strong>.</p>
@@ -65,7 +66,7 @@
 <x-guia-paso numero="5" titulo="Toca «Activar en este móvil»" img="n07-activar-movil.png" movil alt="Apartado Avisos en el móvil con el botón Activar en este móvil">
     <p>En <strong>Mis notificaciones</strong> o en <strong>Mi perfil</strong>, busca el apartado <strong>Avisos en el móvil</strong> y toca <strong>Activar en este móvil</strong>.</p>
     <p>El móvil te pregunta si dejas que la web te envíe avisos: toca <strong>Permitir</strong>.</p>
-    <p>Ya está: desde ese momento te llegan <strong>todos</strong> los avisos. Si alguno no lo quieres, desmárcalo en la columna <strong>Móvil</strong> (paso 4).</p>
+    <p>Ya está: desde ese momento te llegan <strong>todos</strong> los avisos (a los supervisores, menos los cambios de turno de los demás). Si alguno no lo quieres, desmárcalo en la columna <strong>Móvil</strong> (paso 4).</p>
 </x-guia-paso>
 
 <x-guia-paso numero="6" titulo="Haz la prueba" img="n08-probar-movil.png" movil alt="Botón Probar en 1 minuto y lista de dispositivos activados">

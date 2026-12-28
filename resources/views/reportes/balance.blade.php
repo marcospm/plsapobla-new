@@ -11,23 +11,23 @@
             <h1>Reporte balance de servicios</h1>
             <p class="text-muted">Horas de cobertura de toda la plantilla{{ $mes ? '' : ' en '.$anio }}. El orden es el de prioridad para horas extra (Art. 12).</p>
         </div>
-        <div class="d-flex gap-2" style="flex-wrap:wrap">
+        <div class="d-flex gap-2" style="flex-wrap:wrap" data-autofiltro-zona="botones">
             <button type="button" class="btn btn-primary" onclick="window.print()">Imprimir / PDF</button>
             <a href="{{ route('reportes.balance', array_filter(['anio' => $anio, 'mes' => $mes, 'cat' => $cat !== 'all' ? $cat : null, 'q' => $q]) + ['formato' => 'csv']) }}" class="btn btn-secondary">Descargar CSV</a>
             <a href="{{ route('reportes.index') }}" class="btn btn-volver" data-volver>← Volver</a>
         </div>
     </div>
     <div class="card mb-4 no-print"><div class="card-body">
-        <form method="GET" class="d-flex gap-2" style="flex-wrap:wrap;align-items:flex-end">
+        <form method="GET" data-autofiltro class="d-flex gap-2" style="flex-wrap:wrap;align-items:flex-end">
             <div class="form-group" style="margin:0"><label for="b-anio">Año</label><select id="b-anio" name="anio" class="form-control">@foreach ($anios as $a)<option value="{{ $a }}" @selected($a === $anio)>{{ $a }}</option>@endforeach</select></div>
             <div class="form-group" style="margin:0"><label for="b-mes">Mes (opcional)</label><input id="b-mes" type="month" name="mes" class="form-control" value="{{ $mes }}"></div>
             <div class="form-group" style="margin:0"><label for="b-cat">Categoría</label><select id="b-cat" name="cat" class="form-control"><option value="all">Todos</option><option value="Policía" @selected($cat === 'Policía')>Policías</option><option value="Oficial" @selected($cat === 'Oficial')>Oficiales</option></select></div>
             <div class="form-group" style="margin:0"><label for="b-q">Buscar</label><input id="b-q" name="q" class="form-control" value="{{ $q }}" placeholder="Número o nombre"></div>
             <button class="btn btn-secondary">Filtrar</button>
-            @if ($mes || $q || $cat !== 'all')<a href="{{ route('reportes.balance') }}" class="btn btn-secondary">Quitar filtro</a>@endif
+            <span data-autofiltro-zona="quitar">@if ($mes || $q || $cat !== 'all')<a href="{{ route('reportes.balance') }}" class="btn btn-secondary">Quitar filtro</a>@endif</span>
         </form>
     </div></div>
-    <div class="card"><div class="card-body">
+    <div class="card" data-autofiltro-zona="lista"><div class="card-body">
         <div style="font-size:16px;font-weight:700;margin:0 0 6px;color:#1a3a5c">Balance de servicios · {{ \App\Support\Fechas::corta($ini) }} – {{ \App\Support\Fechas::corta($fin) }}</div>
         <div class="rep-scroll"><table class="rep-tabla">
             <thead><tr><th style="width:6%">#</th><th style="width:28%">Agente</th><th style="width:12%">Categoría</th><th class="num">Extra</th><th class="num">Otro mun.</th><th class="num">Prolong.</th><th class="num">Específ.</th><th class="num">Total</th></tr></thead>

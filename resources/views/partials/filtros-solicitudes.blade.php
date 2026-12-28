@@ -1,4 +1,5 @@
-<form method="GET" class="card mb-3"><div class="card-body">
+<form method="GET" class="card mb-3" data-autofiltro><div class="card-body">
+    @if ($pestanas->etiqueta)<input type="hidden" name="ver" value="{{ $pestanas->otros ? 'otros' : 'mias' }}">@endif
     <div class="balance-toolbar">
         <div class="balance-toolbar-field">
             <label class="form-label" for="flt-estado">Estado</label>

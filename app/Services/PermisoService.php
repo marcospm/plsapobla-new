@@ -48,7 +48,8 @@ class PermisoService extends AusenciaService
             return $id;
         });
         $s = $this->find($id);
-        $this->avisarPendiente($user, $id, "Nueva solicitud de permiso de Nº {$user->etiqueta()} ({$this->nombreTipo($s)}): ".$this->rango($s).'.', 'permisos');
+        $this->avisarPendiente($user, $id, "Nueva solicitud de permiso de Nº {$user->etiqueta()} ({$this->nombreTipo($s)}): ".$this->rango($s).'.', 'permisos',
+            "solicita un permiso ({$this->nombreTipo($s)}) ".self::cuando($s).'.');
 
         return $this->find($id);
     }

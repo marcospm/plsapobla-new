@@ -65,7 +65,7 @@ class BajasRegistradasTest extends E2ETestCase
         $this->assertSame('aprobada', $b6->estado);
         $this->assertSame(4, (int) $b6->aprobada_por_id);
         $this->assertSame(1, $this->avisos(6, 'Se te ha registrado una baja'));
-        $this->puedeVer(4, '/bajas')->assertSee("/bajas/{$b6->id}\"", false)->assertSee("/bajas/{$b->id}\"", false);
+        $this->puedeVer(4, '/bajas?ver=otros')->assertSee("/bajas/{$b6->id}\"", false)->assertSee("/bajas/{$b->id}\"", false);
         $this->puedeVer(4, "/bajas/{$b6->id}")->assertSee('Accidente');
     }
 

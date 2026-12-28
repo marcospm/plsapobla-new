@@ -18,7 +18,7 @@
 
 <x-guia-paso numero="2" titulo="Mira «Tu posición»" img="r02-posicion.png" movil alt="Cuadro Tu posición con las horas de cada tipo">
     <p>El cuadro <strong>Tu posición</strong> te dice tu lugar (por ejemplo, <strong>#3 de 25</strong>) y las horas que llevas en el año de cada tipo.</p>
-    <p>Debajo está la lista de toda la plantilla. Puedes buscar por número o nombre y elegir otro año.</p>
+    <p>Debajo está la lista de toda la plantilla. Puedes buscar por número o nombre (la lista se filtra sola mientras escribes) y elegir otro año.</p>
     <p>Toca el número de un agente para ver el detalle de sus coberturas del año.</p>
 </x-guia-paso>
 

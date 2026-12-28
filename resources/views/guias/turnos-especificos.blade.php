@@ -64,9 +64,12 @@
     <tr><td>Cancelada</td><td>Se han retirado.</td></tr>
 </table>
 
+@include('guias._agentes-a-cargo')
+
 <div class="guia-caja guia-info">
     <p class="guia-caja-titulo">Si eres administrador o responsable del cuadrante</p>
     <ul class="mb-0">
+        <li>Cada agente ve <strong>solo sus horas</strong> (y su responsable, las de sus agentes); tú ves las de todos. Encima de la lista, <strong>Lo mío</strong> tiene las tuyas y <strong>De todos</strong>, las de la plantilla. Ahí, en <strong>Agente</strong>, eliges a uno.</li>
         <li>En <strong>Turnos/horas especiales</strong> tienes el botón <strong>Asignar</strong>: elige el <strong>Agente</strong> (cualquiera con especialidad) y registra las horas en su nombre. Quedan aprobadas al guardarlas y le llega un aviso{{ \App\Services\HojaHorasExtraService::activa() ? ' y le sale la hoja de horas extra por rellenar (la puede enviar desde la hora en que empiezan)' : ', que también le recuerda que rellene la hoja de horas extra' }}.</li>
         <li>Si son para más adelante, la app no deja asignarlas si se pisan con otro servicio del agente, si no le dejan el descanso o si se pasa de la jornada máxima. Tampoco le dejará coger después un turno extra que no encaje con ellas.</li>
         <li>Tus propias horas quedan pendientes y las puedes <strong>aprobar tú mismo</strong>.</li>

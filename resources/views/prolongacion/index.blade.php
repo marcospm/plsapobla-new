@@ -7,7 +7,7 @@
     <div class="d-flex justify-content-between mb-4 page-actions" style="flex-wrap:wrap;gap:.75rem">
         <div>
             <h1>Prolongación de jornada</h1>
-            <p class="text-muted">Reporta horas extras de prolongación; las aprueba el administrador o un responsable del cuadrante. Por defecto ves las tuyas; elige «Todos» para ver el plantel.</p>
+            <p class="text-muted">Reporta horas extras de prolongación; las aprueba el administrador o un responsable del cuadrante.</p>
         </div>
         <div class="d-flex gap-2" style="flex-wrap:wrap">
             <a href="{{ route('prolongacion.create') }}" class="btn btn-primary">Reportar</a>
@@ -26,8 +26,9 @@
             @endforeach
         </div>
     @endif
-    @include('partials.filtros-solicitudes')
-    <div class="card"><div class="card-body">
+    @include('partials.pestanas-lista')
+    @include('partials.filtros-solicitudes', ['placeholder' => $pestanas->otros ? 'Nº agente, motivo…' : 'Motivo…'])
+    <div class="card" data-autofiltro-zona="lista"><div class="card-body">
         <table class="table table-stack-mobile">
             <thead><tr><th>Agente</th><th>Fecha</th><th>Turno</th><th>Duración</th><th>Motivo</th><th>Estado</th><th></th></tr></thead>
             <tbody>

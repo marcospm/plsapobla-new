@@ -17,12 +17,13 @@
         </div>
     </div>
     <div class="card"><div class="card-body">
-        <form method="GET" class="d-flex gap-2 mb-3" style="flex-wrap:wrap;align-items:flex-end">
+        <form method="GET" data-autofiltro class="d-flex gap-2 mb-3" style="flex-wrap:wrap;align-items:flex-end">
             <div class="form-group"><label for="f-desde">Desde (viernes)</label><input id="f-desde" type="date" name="desde" class="form-control" value="{{ $f['desde'] ?? '' }}"></div>
             <div class="form-group"><label for="f-hasta">Hasta (viernes)</label><input id="f-hasta" type="date" name="hasta" class="form-control" value="{{ $f['hasta'] ?? '' }}"></div>
             <div class="form-group"><label for="f-texto">Buscar</label><input id="f-texto" name="texto" class="form-control" value="{{ $f['texto'] ?? '' }}" placeholder="Nombre o fecha"></div>
-            <div class="form-group"><button class="btn btn-secondary">Filtrar</button> @if (array_filter($f))<a href="{{ route('informes-fds.index') }}" class="btn btn-secondary">Quitar filtro</a>@endif</div>
+            <div class="form-group" data-autofiltro-zona="quitar"><button class="btn btn-secondary">Filtrar</button> @if (array_filter($f))<a href="{{ route('informes-fds.index') }}" class="btn btn-secondary">Quitar filtro</a>@endif</div>
         </form>
+        <div data-autofiltro-zona="lista">
         <table class="table table-stack-mobile">
             <thead><tr><th>Fin de semana</th><th>Nombre</th><th>Idioma</th><th>Redactor</th><th></th></tr></thead>
             <tbody>
@@ -40,6 +41,7 @@
             </tbody>
         </table>
         {{ $lista->links() }}
+        </div>
     </div></div>
     @if (auth()->user()->gestionaCuadrante())
         <div class="card card-gestion mt-4" id="recordatorio-informe"><div class="card-body">

@@ -12,7 +12,7 @@
         <a href="{{ route('logs.index') }}" class="btn btn-secondary">Registro de errores</a>
         <x-slot:mas>Este listado es de solo lectura: no se puede editar ni borrar desde la aplicación. El CSV descarga lo que coincide con los filtros (como mucho 20 000 filas).</x-slot:mas>
     </x-cabecera>
-    <form method="GET" class="card mb-3"><div class="card-body"><div class="balance-toolbar">
+    <form method="GET" class="card mb-3" data-autofiltro><div class="card-body"><div class="balance-toolbar">
         <div class="balance-toolbar-field"><label class="form-label" for="au-agente">Agente</label>
             <select class="form-control" id="au-agente" name="agente" onchange="this.form.submit()"><option value="">Todos</option>@foreach ($agentes as $p)<option value="{{ $p->id }}" @selected($q['agente'] === (string) $p->id)>Nº {{ $p->numero_interno ?: $p->username }}{{ $p->nombre ? ' · '.$p->nombre : '' }}</option>@endforeach</select></div>
         <div class="balance-toolbar-field"><label class="form-label" for="au-accion">Acción</label>
@@ -21,8 +21,9 @@
         <div class="balance-toolbar-field"><label class="form-label" for="au-hasta">Hasta</label><input class="form-control" type="date" id="au-hasta" name="hasta" value="{{ $q['hasta'] }}" onchange="this.form.submit()"></div>
         <div class="balance-toolbar-field balance-toolbar-search"><label class="form-label" for="au-texto">Buscar</label><input class="form-control" type="search" id="au-texto" name="texto" value="{{ $q['texto'] }}" placeholder="Administrador, agente, detalle…"></div>
     </div>
-    @if (array_filter($q))<p class="m-0 mt-2"><a href="{{ route('auditoria') }}">Quitar filtros</a></p>@endif
+    <div data-autofiltro-zona="quitar">@if (array_filter($q))<p class="m-0 mt-2"><a href="{{ route('auditoria') }}">Quitar filtros</a></p>@endif</div>
     </div></form>
+    <div data-autofiltro-zona="lista">
     @if ($lista->isEmpty() && ! array_filter($q))
         <p class="text-muted">Todavía no hay registros.</p>
     @else
@@ -59,5 +60,6 @@
         </table></div>
         @include('partials.paginador', ['p' => $lista])
     @endif
+    </div>
 </div>
 @endsection

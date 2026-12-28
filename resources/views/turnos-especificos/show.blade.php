@@ -5,6 +5,9 @@
 @section('content')
 <div class="container">
     <x-cabecera :titulo="'Turno específico · Nº '.($agente?->numero_interno ?: '—')" :volver="route('turnos-especificos.index')" />
+    @if ($soloLee && $s->estado === 'pendiente_aprobacion')
+        <x-aviso tipo="info" titulo="Pendiente de aprobación" class="aviso-arriba">Es de un agente a tu cargo. Falta que lo apruebe el administrador o un responsable del cuadrante.</x-aviso>
+    @endif
     <div class="card"><div class="card-body">
         <p><strong>Especialidad:</strong> {{ $esp }}</p>
         <p><strong>Fecha:</strong> {{ \App\Support\Fechas::conDia($s->fecha) }}</p>
@@ -15,7 +18,7 @@
         <p><strong>Estado:</strong> @include('partials.estado', ['estado' => $s->estado])</p>
         @php $propia = (int) $s->solicitante_id === (int) auth()->id(); @endphp
         <x-pasos :pasos="\App\Support\TrazaSolicitud::pasos($s, 'El administrador o un responsable del cuadrante lo aprueba')" class="cambio-pasos" />
-        @if ($s->estado === 'pendiente_aprobacion' && ! $puedeAprobar)
+        @if ($s->estado === 'pendiente_aprobacion' && ! $puedeAprobar && ! $soloLee)
             <p class="text-muted">Pendiente de que la apruebe el administrador o un responsable del cuadrante.</p>
         @endif
         @if ($s->estado === 'aprobada' && $propia && ! $puedeCancelar)

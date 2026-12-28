@@ -69,6 +69,7 @@
     <p class="guia-caja-titulo">Si eres administrador o responsable del cuadrante</p>
     <ul class="mb-0">
         <li>En el formulario puedes elegir otro <strong>agente</strong> y pedirlo <strong>en su nombre</strong>: se comprueban las mismas reglas que si lo pidiera él, queda <strong>aprobado y aplicado</strong> al guardarlo y le llega un aviso.</li>
+        <li>Encima de la lista, <strong>Lo mío</strong> tiene lo tuyo y <strong>De todos</strong>, lo de la plantilla.</li>
         <li>Si pones una baja directamente en el <strong>cuadrante general</strong> (cambiando los días a mano), es lo mismo que registrarla en su nombre, con las mismas reglas (motivo, turnos de trabajo en esos días, otras ausencias…). Si falla alguna, no se pone y te dice por qué; si no, sale en esta lista <strong>aprobada</strong> (los días seguidos, en una sola baja) y le llega un aviso. Si la cancelas desde la lista, los días del cuadrante vuelven a como estaban.</li>
         <li>Tus propias solicitudes quedan pendientes y las puedes <strong>aprobar tú mismo</strong> cuando quieras.</li>
     </ul>

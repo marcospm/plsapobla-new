@@ -33,12 +33,12 @@
     @if ($lista === null)
         <div class="alert alert-warning">No se pudieron cargar las órdenes. Avisa al administrador.</div>
     @else
-        <form method="GET" class="card mb-3"><div class="card-body"><div class="balance-toolbar">
+        <form method="GET" class="card mb-3" data-autofiltro><div class="card-body"><div class="balance-toolbar">
             <div class="balance-toolbar-field"><label class="form-label" for="os-desde">Desde</label><input class="form-control" type="date" id="os-desde" name="desde" value="{{ $q['desde'] }}" onchange="this.form.submit()"></div>
             <div class="balance-toolbar-field"><label class="form-label" for="os-hasta">Hasta</label><input class="form-control" type="date" id="os-hasta" name="hasta" value="{{ $q['hasta'] }}" onchange="this.form.submit()"></div>
             <div class="balance-toolbar-field balance-toolbar-search"><label class="form-label" for="os-texto">Buscar</label><input class="form-control" type="search" id="os-texto" name="texto" value="{{ $q['texto'] }}" placeholder="Título o descripción…"></div>
         </div></div></form>
-        <div class="card"><div class="card-body">
+        <div class="card" data-autofiltro-zona="lista"><div class="card-body">
             <div class="table-responsive">
                 <table class="table table-stack-mobile">
                     <thead><tr><th>Fecha</th><th>Título</th><th>Subido por</th><th></th></tr></thead>
