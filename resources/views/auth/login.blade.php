@@ -9,8 +9,8 @@
             <img src="{{ \App\Support\Recurso::url('images/logo-policia-sa-pobla-md.png') }}" alt="Policía Local de Sa Pobla" class="app-logo app-logo-lg" width="140" height="140">
             <h1 class="login-brand-title">Iniciar sesión</h1>
             <p class="text-muted login-brand-subtitle">
-                @if ($segundoPaso)
-                    Verificación: escribe el número de agente de cualquier compañero en activo.
+                @if ($correo)
+                    Por seguridad, te hemos enviado un código a <strong>{{ $correo }}</strong>. Escríbelo para entrar.
                 @else
                     Escribe tu número de CP interno y tu contraseña.
                 @endif
@@ -24,18 +24,23 @@
                     <div class="alert alert-success">{{ session('status') }}</div>
                 @endif
                 <div class="alert alert-danger" id="aviso-sesion" hidden></div>
-                @if ($segundoPaso)
+                @if ($correo)
                 <form method="POST" action="{{ route('login.verificar') }}">
                     @csrf
                     <div class="form-group">
-                        <label class="form-label" for="numero_agente">Nº de agente</label>
-                        <input class="form-control" type="text" id="numero_agente" name="numero_agente" inputmode="numeric" pattern="[0-9]*"
-                               autocomplete="off" required autofocus aria-describedby="numero_agente_ayuda">
-                        <p class="form-help" id="numero_agente_ayuda">Vale cualquier número de agente que esté en activo (el tuyo o el de otro compañero). En este dispositivo no se volverá a pedir en 30 días.</p>
+                        <label class="form-label" for="codigo">Código del correo</label>
+                        {{-- El móvil abre el teclado de números y, si puede, propone el código. --}}
+                        <input class="form-control" type="text" id="codigo" name="codigo" inputmode="numeric" maxlength="10"
+                               autocomplete="one-time-code" required autofocus aria-describedby="codigo_ayuda">
+                        <p class="form-help" id="codigo_ayuda">Caduca en {{ $minutos }} minutos. Si no lo ves, mira en la carpeta de spam. En este dispositivo no se volverá a pedir en {{ $dias }} {{ $dias === 1 ? 'día' : 'días' }}.</p>
                     </div>
                     <button type="submit" class="btn btn-primary" style="width:100%">Entrar</button>
-                    <p class="text-center" style="margin-top:.75rem"><a href="{{ route('login', ['reiniciar' => 1]) }}">No soy yo / volver</a></p>
                 </form>
+                <form method="POST" action="{{ route('login.reenviar') }}" style="margin-top:.5rem">
+                    @csrf
+                    <button type="submit" class="btn btn-secondary" style="width:100%">Enviar otro código</button>
+                </form>
+                <p class="text-center" style="margin-top:.75rem"><a href="{{ route('login', ['reiniciar' => 1]) }}">No soy yo / volver</a></p>
                 @else
                 <form method="POST" action="{{ url('/login') }}">
                     @csrf

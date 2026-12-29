@@ -32,7 +32,8 @@ return [
     |
     */
 
-    'lifetime' => (int) env('SESSION_LIFETIME', 120),
+    // Nunca menos de 25 horas: el cierre por inactividad se elige en Configuraciones, hasta 24 horas (Inactividad).
+    'lifetime' => max(1500, (int) env('SESSION_LIFETIME', 1500)),
 
     'expire_on_close' => env('SESSION_EXPIRE_ON_CLOSE', false),
 

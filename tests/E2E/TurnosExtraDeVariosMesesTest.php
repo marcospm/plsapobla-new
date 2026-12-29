@@ -72,7 +72,7 @@ class TurnosExtraDeVariosMesesTest extends E2ETestCase
         $this->terminarPlazo('local-'.$this->rep(1));
         $this->puedeVer(1, '/turnos-extra/reparto')->assertSee('Quedan 2 turnos abiertos hasta el')->assertSee('ya cuentan para el número que ha dicho cada agente')->assertDontSee('Turnos de '.self::anio().' (');
         // La pantalla lleva el plazo de los que siguen abiertos, para avisar si se pone otro distinto.
-        $this->assertSame(2, substr_count((string) $this->puedeVer(1, '/turnos-extra')->assertSee('Usar el mismo plazo')->getContent(), 'data-limite="'));
+        $this->assertSame(2, substr_count((string) $this->puedeVer(1, '/turnos-extra')->assertSee('Unirse a un plazo ya abierto')->getContent(), 'data-limite="'));
 
         $this->ok(1, '/turnos-extra/reparto', ['anio' => self::anio(), 'vacante_id' => $this->rep(0), 'policia_id' => self::A]);
         $a = collect(app(RepartoExtraService::class)->estado(self::anio())['agentes'])->first(fn ($x) => (int) $x['policia']->id === self::A);

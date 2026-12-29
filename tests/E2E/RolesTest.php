@@ -160,6 +160,49 @@ class RolesTest extends E2ETestCase
         $this->assertSame('aprobada', DB::table('app_solicitudes_armamento')->where('id', $a->id)->value('estado'));
     }
 
+    public function test_04c_la_peticion_del_propio_responsable_queda_aprobada(): void
+    {
+        $prenda = array_key_first(app(MaterialService::class)->catalogo('vestuario'));
+        $datos = ['fecha' => $this->dia(22), 'lineas' => [['articulo' => $prenda, 'cantidad' => 1, 'talla' => 'M', 'detalle' => 'Polo']]];
+        $this->assertStringContainsString('firmar', $this->rechazado(self::VESTUARIO, '/vestuario', $datos));
+        $this->ok(self::VESTUARIO, '/vestuario', $datos + ['firma' => 1]);
+        $s = $this->ultimo('app_solicitudes_vestuario');
+        $this->assertSame([self::VESTUARIO, 'aprobada', self::VESTUARIO, true], [(int) $s->solicitante_id, $s->estado, (int) $s->aprobada_por_id, (bool) $s->firmado_agente]);
+        $this->puedeVer(self::VESTUARIO, "/vestuario/{$s->id}")->assertSee('aprobada por Nº')->assertDontSee('Confirmar rechazo');
+
+        // Ser responsable de un material no vale para el otro.
+        $this->ok(self::ARMAMENTO, '/vestuario', $datos + ['firma' => 1]);
+        $this->assertSame('pendiente_aprobacion', $this->ultimo('app_solicitudes_vestuario')->estado);
+    }
+
+    public function test_04b_cada_responsable_cambia_su_lista_de_articulos(): void
+    {
+        $lista = fn (string $tipo) => array_column(json_decode((string) DB::table('cuadrante_app_state')->where('id', 1)->value('payload'), true)['meta']['rules'][$tipo]['articulos'] ?? [], 'label', 'value');
+        $filas = ['art' => ['armamento' => [['value' => 'funda', 'label' => 'Funda de arma', 'activo' => 1], ['value' => '', 'label' => 'Spray', 'activo' => 1], ['value' => '', 'label' => 'Retirado']]]];
+        $antes = $lista('armamento');
+        foreach ([self::VESTUARIO, self::SUPERVISOR, self::RASO] as $otro) {
+            $this->noPuedeVer($otro, '/armamento/articulos');
+            $this->puedeVer($otro, '/armamento')->assertDontSee('/armamento/articulos', false);
+            $this->rechazado($otro, '/armamento/articulos', $filas);
+        }
+        $this->assertSame($antes, $lista('armamento'));
+
+        $this->puedeVer(self::ARMAMENTO, '/armamento')->assertSee('/armamento/articulos', false);
+        $this->puedeVer(self::ARMAMENTO, '/armamento/articulos')->assertSee('Funda de pistola')->assertSee('Guardar la lista');
+        $vestuario = $lista('vestuario');
+        // Lo que mande de otro material no cuenta.
+        $this->ok(self::ARMAMENTO, '/armamento/articulos', ['art' => $filas['art'] + ['vestuario' => [['value' => '', 'label' => 'Colado']]]]);
+        $this->assertSame(['funda' => 'Funda de arma', 'spray' => 'Spray', 'retirado' => 'Retirado'], $lista('armamento'));
+        $this->assertSame($vestuario, $lista('vestuario'));
+        $this->rechazado(self::ARMAMENTO, '/vestuario/articulos', $filas);
+        $this->assertStringContainsString('sin nombre', $this->rechazado(self::ARMAMENTO, '/armamento/articulos', ['art' => ['armamento' => [['value' => 'funda', 'label' => '']]]]));
+
+        // Solo sale en el formulario lo que está visible, y el administrador también puede cambiarla.
+        $this->app->forgetScopedInstances();
+        $this->assertSame(['funda', 'spray', '_otro'], array_keys(app(MaterialService::class)->catalogo('armamento')));
+        $this->ok(1, '/armamento/articulos', ['art' => ['armamento' => [['value' => 'funda', 'label' => 'Funda de pistola', 'activo' => 1]]]]);
+    }
+
     public function test_05_crear_turnos_extra(): void
     {
         $f = $this->diaLibreHolgado(self::AGENTE_DE_SUPERVISOR, $this->dia(30));

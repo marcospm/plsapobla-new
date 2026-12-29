@@ -56,13 +56,13 @@
     <p>Toca el botón azul <strong>Continuar</strong>.</p>
 </x-guia-paso>
 
-<x-guia-paso numero="2" titulo="Verificación: escribe un número de agente" img="b02-verificacion.jpg" alt="Pantalla de verificación">
-    <p>Después de tocar Continuar, saldrá una pantalla de <strong>verificación</strong>.</p>
-    <p>En el recuadro <strong>Nº de agente</strong> escribe el número de agente de <strong>cualquier compañero en activo</strong> (el tuyo o el de otro).</p>
-    <p>Toca el botón azul <strong>Entrar</strong>.</p>
+<x-guia-paso numero="2" titulo="Si te lo pide, escribe el código del correo" img="b02-codigo.png" alt="Pantalla para escribir el código del correo">
+    <p>Por seguridad, al entrar desde un móvil u ordenador nuevo la app puede enviarte un <strong>código por correo</strong>. Si no te lo pide, pasa al paso 3.</p>
+    <p>Abre tu correo, copia el código en <strong>Código del correo</strong> y toca el botón azul <strong>Entrar</strong>. Caduca en 10 minutos.</p>
+    <p>Si no te llega, mira en la carpeta de <strong>spam</strong> o toca <strong>Enviar otro código</strong>.</p>
     <div class="guia-caja guia-info">
         <p class="guia-caja-titulo">Bueno es saberlo</p>
-        <p>En este móvil <strong>no te lo volverá a pedir en 30 días</strong>.</p>
+        <p>En este móvil <strong>no te lo volverá a pedir en un tiempo</strong> (normalmente, 30 días). Si alguna vez te lo pide antes, es por seguridad: escribe el código nuevo.</p>
     </div>
 </x-guia-paso>
 
@@ -78,6 +78,7 @@
     <div class="guia-caja guia-info">
         <p class="guia-caja-titulo">¿Por qué es necesario?</p>
         <p>Si un día olvidas la contraseña, la app te dejará recuperarla <strong>solo por email</strong>. Sin email no podrás recuperarla por tu cuenta.</p>
+        <p>También es donde te llega el <strong>código para entrar</strong> desde un móvil u ordenador nuevo.</p>
     </div>
 </x-guia-paso>
 

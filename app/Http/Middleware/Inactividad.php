@@ -8,21 +8,21 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
-/** Cierra la sesión si pasan más minutos de los fijados en Configuraciones sin una petición (5 por defecto). */
+/** Cierra la sesión si pasan más horas de las fijadas en Configuraciones sin una petición (23 por defecto). */
 class Inactividad
 {
     public const CLAVE = 'ultimo_uso';
 
-    public static function minutos(): int
+    public static function horas(): int
     {
-        return app(Reglas::class)->minutosInactividad();
+        return app(Reglas::class)->horasInactividad();
     }
 
     public static function mensaje(): string
     {
-        $m = self::minutos();
+        $h = self::horas();
 
-        return 'La sesión ha expirado por inactividad (más de '.$m.' '.($m === 1 ? 'minuto' : 'minutos').' sin uso).';
+        return 'La sesión ha expirado por inactividad (más de '.$h.' '.($h === 1 ? 'hora' : 'horas').' sin uso).';
     }
 
     public function handle(Request $request, Closure $next): Response
@@ -33,7 +33,7 @@ class Inactividad
         }
 
         $ultimo = (int) $request->session()->get(self::CLAVE, 0);
-        if ($ultimo > 0 && (time() - $ultimo) > self::minutos() * 60) {
+        if ($ultimo > 0 && (time() - $ultimo) > self::horas() * 3600) {
             Auth::logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();

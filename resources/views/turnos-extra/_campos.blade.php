@@ -4,7 +4,12 @@
     $deEsteFormulario = old('modalidad') !== null;
     $v = fn ($k, $def = '') => $deEsteFormulario ? old($k, $d[$k] ?? $def) : ($d[$k] ?? $def);
     $esLocal = $origen === 'local';
+    $horario = $v('modalidad', 'turno12') === 'rango' ? 'rango' : ($v('turno', 'dia') === 'noche' ? 'noche' : 'dia');
 @endphp
+@if ($modo === 'nuevo')
+        <div class="tg-caja">
+            <h3>1. El turno</h3>
+@endif
             <div class="form-group">
                 <label class="form-label" for="te-mun">Municipio</label>
                 @if ($modo === 'nuevo' && $puedeMunicipal)
@@ -23,11 +28,6 @@
                     <input class="form-control" id="te-mun" name="municipio" value="{{ $v('municipio') }}" {{ $esLocal ? 'readonly' : 'required' }}>
                 @endif
             </div>
-            <div class="form-group">
-                <span class="form-label">Horario</span>
-                <label class="d-flex gap-2" style="align-items:center"><input type="radio" name="modalidad" value="turno12" @checked($v('modalidad', 'turno12') === 'turno12')> Turno de 12 h (día o tarde)</label>
-                <label class="d-flex gap-2" style="align-items:center"><input type="radio" name="modalidad" value="rango" @checked($v('modalidad') === 'rango')> Rango de horas</label>
-            </div>
             <div class="d-flex gap-2" style="flex-wrap:wrap">
                 <div class="form-group">
                     <label class="form-label" for="te-fecha">Fecha</label>
@@ -38,30 +38,41 @@
                     <input class="form-control" type="date" id="te-ffin" name="fecha_fin" value="{{ $v('fecha_fin') }}">
                 </div>
             </div>
-            <div class="form-group" data-modo="turno12">
-                <label class="form-label" for="te-turno">Turno</label>
-                <select class="form-control" id="te-turno" name="turno">
-                    <option value="dia" @selected($v('turno', 'dia') === 'dia')>Día (06:00–18:00)</option>
-                    <option value="noche" @selected($v('turno') === 'noche')>Tarde (18:00–06:00)</option>
-                </select>
+            {{-- Un toque: día, tarde u otras horas. Lo que se envía (modalidad y turno) lo pone _campos-js. --}}
+            <div class="form-group">
+                <span class="form-label" id="te-horario-titulo">Horario</span>
+                <div class="tg-opciones" role="radiogroup" aria-labelledby="te-horario-titulo">
+                    @foreach (['dia' => ['Día', '06:00–18:00'], 'noche' => ['Tarde', '18:00–06:00'], 'rango' => ['Otras horas', 'Las pones tú']] as $valorHorario => [$nombreHorario, $horasHorario])
+                        <label class="tg-opcion"><input type="radio" name="te_horario" value="{{ $valorHorario }}" @checked($horario === $valorHorario)> <span><strong>{{ $nombreHorario }}</strong><small>{{ $horasHorario }}</small></span></label>
+                    @endforeach
+                </div>
+                <input type="hidden" name="modalidad" value="{{ $horario === 'rango' ? 'rango' : 'turno12' }}">
+                <input type="hidden" name="turno" value="{{ $horario === 'noche' ? 'noche' : 'dia' }}">
             </div>
             <div class="d-flex gap-2" style="flex-wrap:wrap" data-modo="rango">
                 <div class="form-group"><label class="form-label" for="te-hi">Desde</label><input class="form-control" type="time" id="te-hi" name="hora_inicio" value="{{ $v('hora_inicio') }}"></div>
                 <div class="form-group"><label class="form-label" for="te-hf">Hasta</label><input class="form-control" type="time" id="te-hf" name="hora_fin" value="{{ $v('hora_fin') }}"></div>
             </div>
-            <div class="form-group" style="max-width:12rem">
+            <div class="form-group">
                 <label class="form-label" for="te-plazas">Plazas</label>
-                <input class="form-control" type="number" min="1" max="50" id="te-plazas" name="plazas" value="{{ $v('plazas', $modo === 'nuevo' ? 1 : '') }}">
-                <p class="form-help">Vacío = sin límite (se marca cubierto a mano).</p>
+                <input class="form-control" style="max-width:8rem" type="number" inputmode="numeric" min="1" max="50" id="te-plazas" name="plazas" value="{{ $v('plazas', $modo === 'nuevo' ? 1 : '') }}">
+                <p class="form-help">Déjalo vacío si no hay límite: lo marcarás cubierto tú, a mano.</p>
             </div>
             <div class="form-group">
-                <label class="form-label" for="te-motivo">Motivo / detalle</label>
-                <textarea class="form-control" id="te-motivo" name="motivo" rows="2" required maxlength="500">{{ $v('motivo') }}</textarea>
+                <label class="form-label" for="te-motivo">Motivo</label>
+                <textarea class="form-control" id="te-motivo" name="motivo" rows="2" required maxlength="500" placeholder="Por ejemplo: refuerzo por la feria">{{ $v('motivo') }}</textarea>
             </div>
+            <label class="d-flex gap-2" style="align-items:center;margin-bottom:1rem" data-solo-mun="1"><input type="checkbox" name="urgente" value="1" @checked($v('urgente'))> Urgente</label>
+@if ($modo === 'nuevo')
+        </div>
+        <div class="tg-caja">
+            <h3>2. ¿Hasta cuándo se pueden apuntar?</h3>
+            @include('turnos-extra._elegir-plazo', ['campo' => 'inscripcion_hasta', 'idCampo' => 'te-limite', 'valor' => $v('inscripcion_hasta'), 'requerido' => true])
+        </div>
+@else
             <div class="form-group" style="max-width:22rem">
                 <label class="form-label" for="te-limite">Apuntarse hasta</label>
                 <input class="form-control" type="datetime-local" id="te-limite" name="inscripcion_hasta" value="{{ $v('inscripcion_hasta') }}" required>
-                <p class="form-help">Obligatorio. Cuando termina el plazo se reparte en «Repartir turnos extra», respetando la prioridad y el orden de preferencia de cada agente. Si corre prisa, pon un plazo corto (por ejemplo, unas horas).</p>
-                @if ($modo === 'nuevo')@include('turnos-extra._otros-plazos')@endif
+                <p class="form-help">Cuando termina el plazo se reparte, por prioridad y por el orden de preferencia de cada agente.</p>
             </div>
-            <label class="d-flex gap-2" style="align-items:center;margin-bottom:1rem" data-solo-mun="1"><input type="checkbox" name="urgente" value="1" @checked($v('urgente'))> Urgente</label>
+@endif

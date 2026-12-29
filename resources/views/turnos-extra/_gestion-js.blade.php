@@ -44,20 +44,44 @@
     function abiertos() { return lista(document, '#card-plazo input.js-plazo[data-limite]'); }
 
     /**
-     * Aviso de que hay otros turnos abiertos que acaban en otro momento: se repartirían por separado. Si todos acaban a la vez,
-     * el botón pone ese mismo plazo. Devuelve la función que lo pone al día.
+     * Ofrece los plazos de los turnos ya abiertos (los que valen para estos turnos) para unirse con un toque, y avisa si se
+     * elige otro: se repartirían por separado. Devuelve la función que lo pone al día.
      */
     function otrosPlazos(bloque, campo, otros, vale) {
-        var texto = bloque.querySelector('[data-te-otros-texto]'), usar = bloque.querySelector('[data-te-otros-usar]'), comun = '';
-        usar.addEventListener('click', function () { campo.value = comun; campo.dispatchEvent(new Event('input', { bubbles: true })); });
+        var texto = bloque.querySelector('[data-te-otros-texto]'), botones = bloque.querySelector('[data-te-otros-lista]');
+        botones.addEventListener('click', function (e) {
+            var b = e.target.closest('button');
+            if (b) { campo.value = b.getAttribute('data-plazo'); campo.dispatchEvent(new Event('input', { bubbles: true })); }
+        });
         return function () {
             var todos = otros().map(function (c) { return c.getAttribute('data-limite'); }), plazos = todos.filter(function (x, i, a) { return a.indexOf(x) === i; }).sort();
-            bloque.hidden = !todos.length || (plazos.length === 1 && plazos[0] === campo.value);
+            function cuantos(p) { return todos.filter(function (x) { return x === p; }).length; }
+            bloque.hidden = !todos.length;
             if (bloque.hidden) { return; }
-            comun = plazos.length === 1 && vale(plazos[0]) ? plazos[0] : '';
-            usar.hidden = !comun;
+            var valen = plazos.filter(vale), unido = valen.indexOf(campo.value) !== -1, clave = valen.map(function (p) { return p + '·' + cuantos(p); }).join();
+            bloque.querySelector('[data-te-otros-unirse]').hidden = !valen.length;
+            bloque.querySelector('[data-te-otros-separador]').hidden = !valen.length;
+            // Solo se rehacen si cambian, para no perder el foco del que se acaba de tocar.
+            if (botones.getAttribute('data-clave') !== clave) {
+                botones.setAttribute('data-clave', clave);
+                botones.textContent = '';
+                valen.forEach(function (p) {
+                    var b = document.createElement('button'), q = cuando(p);
+                    b.type = 'button'; b.className = 'btn btn-volver'; b.setAttribute('data-plazo', p);
+                    b.textContent = q.charAt(0).toUpperCase() + q.slice(1) + ' · ' + n(cuantos(p), 'turno', 'turnos');
+                    botones.appendChild(b);
+                });
+            }
+            lista(botones, 'button').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-plazo') === campo.value ? 'true' : 'false'); });
+            texto.className = 'alert ' + (unido ? 'alert-success' : 'alert-warning');
+            if (unido) {
+                var c = cuantos(campo.value), resto = todos.length - c;
+                texto.textContent = 'Acaba a la vez que ' + (c === 1 ? 'otro turno abierto' : 'otros ' + c + ' turnos abiertos') + ': se repartirán juntos.' + (resto ? ' ' + (resto === 1 ? 'Queda 1 turno' : 'Quedan ' + resto + ' turnos') + ' con otro plazo.' : '');
+                return;
+            }
             texto.textContent = 'Ojo: ya hay ' + (todos.length === 1 ? 'otro turno abierto' : 'otros ' + todos.length + ' turnos abiertos') + (plazos.length === 1 ? ' hasta el ' + cuando(plazos[0]) : ' con plazos distintos (el último acaba el ' + cuando(plazos[plazos.length - 1]) + ')')
-                + '. Con otro plazo se repartirán por separado, y a un agente le pueden tocar turnos que prefería menos. Lo mejor es que acaben todos a la vez.';
+                + '. Con otro plazo se repartirán por separado, y a un agente le pueden tocar turnos que prefería menos. '
+                + (valen.length ? 'Lo mejor es que acaben todos a la vez.' : 'No te puedes unir a ninguno: acaban después de que empiece este turno.');
         };
     }
 
@@ -114,12 +138,33 @@
     }
     // ---- Crear un turno a mano
     (function () {
-        var campo = document.getElementById('te-limite'), bloque = campo && campo.form.querySelector('[data-te-otros-plazos]'), fecha = document.getElementById('te-fecha');
-        if (!bloque) { return; }
-        var avisar = otrosPlazos(bloque, campo, abiertos, function (v) { return !fecha.value || v.slice(0, 10) < fecha.value; });
-        campo.addEventListener('input', avisar);
-        fecha.addEventListener('input', avisar);
-        avisar();
+        var form = document.getElementById('te-form'), resumen = form && form.querySelector('[data-te-mano-resumen]');
+        if (!resumen) { return; }
+        var el = form.elements, boton = document.getElementById('te-mano-boton'), vacio = resumen.textContent;
+        /** El turno que se está escribiendo, con los mismos datos que las casillas de las listas; ninguno si falta la fecha o la hora. */
+        function turno() {
+            var horario = el.te_horario.value, hora = horario === 'rango' ? el.hora_inicio.value : (horario === 'noche' ? '18:00' : '06:00');
+            if (!el.fecha.value || !hora) { return []; }
+            var inicio = el.fecha.value + 'T' + hora, d = new Date(inicio), datos = { 'data-inicio': inicio, 'data-texto': DIAS[d.getDay()] + ' ' + d.getDate() + ' de ' + MESES[d.getMonth()] };
+            return [{ getAttribute: function (k) { return datos[k]; } }];
+        }
+        function resumir(v) {
+            var t = turno()[0], horario = el.te_horario.value, horas = horario === 'rango' ? el.hora_inicio.value + '–' + el.hora_fin.value : (horario === 'noche' ? '18:00–06:00' : '06:00–18:00');
+            // Con una fecha puesta que no vale no se publica; sin fecha, el navegador la pide.
+            boton.disabled = !v && plazo.campo.value !== '';
+            if (!t || !v || (horario === 'rango' && !el.hora_fin.value)) { resumen.textContent = vacio; return; }
+            var hasta = el.fecha_fin.value, varios = horario === 'rango' && hasta > el.fecha.value && !/^sa pobla$/i.test(el.municipio.value) ? ' al ' + (+hasta.slice(8)) + ' de ' + MESES[hasta.slice(5, 7) - 1] : '';
+            resumen.textContent = (horario === 'rango' ? 'Turno' : (horario === 'noche' ? 'Tarde' : 'Día')) + ' del ' + t.getAttribute('data-texto') + varios + ' (' + horas + ') en ' + el.municipio.value + ', '
+                + (el.plazas.value ? n(+el.plazas.value, 'plaza', 'plazas') : 'sin límite de plazas') + '.\nSe podrán apuntar hasta el ' + cuando(v) + '.\nLa plantilla recibirá un aviso.';
+        }
+        var plazo = elegirPlazo(form.querySelector('[data-te-elegir-plazo]'), turno, false, abiertos, resumir);
+        // Lo del plazo ya se pone al día solo; aquí, cuando cambia el turno.
+        function alCambiar(e) { if (!e.target.closest('[data-te-elegir-plazo]')) { plazo.actualizar(); } }
+        form.addEventListener('input', alCambiar);
+        form.addEventListener('change', alCambiar);
+        form.addEventListener('reset', function () { setTimeout(plazo.actualizar, 0); });
+        form.addEventListener('submit', function (e) { if (boton.disabled) { e.preventDefault(); } });
+        plazo.actualizar();
     })();
 
     // ---- Paso 1: publicar

@@ -33,7 +33,7 @@ class BarridoPerfilesTest extends E2ETestCase
         '/configuracion-web', '/turnos-extra/reparto', '/vacaciones/planificacion', '/hojas-servicio/planificar', '/prolongacion/asignar', '/turnos-especificos/asignar', '/reportes/permisos-ausencias-cambios', '/reportes/compensacion', '/compensacion/tipos'];
 
     /** Acciones que no se barren: cambian quién ha iniciado sesión o son entradas externas. */
-    private const SIN_BARRER = ['login', 'login/verificar', 'logout', 'policias/{id}/impersonar', 'impersonacion/salir',
+    private const SIN_BARRER = ['login', 'login/verificar', 'login/reenviar', 'logout', 'policias/{id}/impersonar', 'impersonacion/salir',
         'contrasena/olvidada', 'contrasena/restablecer'];
 
     /** @var array<string, int> */
@@ -138,7 +138,7 @@ class BarridoPerfilesTest extends E2ETestCase
             '/hojas-servicio', '/hojas-servicio/planificar', "/hojas-servicio/{$i['hoja_servicio']}", "/hojas-servicio/{$i['hoja_servicio']}/editar",
             '/informes-fin-de-semana', '/informes-fin-de-semana/nuevo', "/informes-fin-de-semana/{$i['informe']}", "/informes-fin-de-semana/{$i['informe']}/word",
             '/ordenes-servicio', "/ordenes-servicio/{$i['orden']}/pdf", '/sugerencias', "/sugerencias/{$i['sugerencia']}",
-            '/vestuario', '/vestuario/nueva', "/vestuario/{$i['vestuario']}", '/armamento', '/armamento/nueva', "/armamento/{$i['armamento']}",
+            '/vestuario', '/vestuario/nueva', '/vestuario/articulos', "/vestuario/{$i['vestuario']}", '/armamento', '/armamento/nueva', '/armamento/articulos', "/armamento/{$i['armamento']}",
             '/prioridad', '/prioridad?formato=csv', "/prioridad/{$pid}", '/prioridad/7', '/reportes', '/reportes/balance-servicios', '/reportes/balance-servicios?formato=csv',
             '/reportes/turnos-extra', '/reportes/turnos-extra?formato=csv', '/reportes/turnos-extra?tipos[]=especiales', '/reportes/turnos-extra?tipos[]=prolongaciones', '/reportes/policia-tutor', '/reportes/fin-de-semana', '/reportes/permisos-ausencias-cambios', '/reportes/permisos-ausencias-cambios?formato=csv',
             '/reportes/compensacion', '/reportes/compensacion?formato=csv', '/compensacion/dias', '/compensacion/tipos',
@@ -284,6 +284,7 @@ class BarridoPerfilesTest extends E2ETestCase
         $i = self::$ids;
         $sustituir = [
             '{tipo}/{id}/{accion}' => ["vestuario/{$i['vestuario']}/aprobar", "armamento/{$i['armamento']}/rechazar"], '{tipo}' => ['vestuario', 'armamento'],
+            '{tipo}/articulos' => ['vestuario/articulos', 'armamento/articulos'],
             'pendientes/{tipo}/{id}/{accion}' => ["pendientes/ap/{$i['ap']}/aprobar", "pendientes/cambios/{$i['cambios']}/rechazar"],
             'turnos-extra/{ref}/{accion}' => ["turnos-extra/local-{$i['extra']}/asignar", "turnos-extra/local-{$i['extra']}/desasignar", "turnos-extra/mun-{$i['municipal']}/apuntarse", "turnos-extra/local-{$i['extra']}/eliminar"],
             'hojas-horas-extra/{origen}/{ref}' => ["hojas-horas-extra/municipal/{$i['municipal_hecho']}"],

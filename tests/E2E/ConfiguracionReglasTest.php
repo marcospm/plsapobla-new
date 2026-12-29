@@ -20,7 +20,7 @@ class ConfiguracionReglasTest extends E2ETestCase
         'jornada' => ['maxHoras' => null, 'minHorasDescanso' => null],
         'cuadrante' => ['minPoliciasTurno' => null],
         'turnosExtra' => ['minMinutosRango' => null],
-        'sesion' => ['minutosInactividad' => null],
+        'sesion' => ['horasInactividad' => null],
         'cambiosTurno' => ['requiereAprobacionResponsable' => null, 'minHorasAntelacion' => null],
     ];
 
@@ -61,20 +61,20 @@ class ConfiguracionReglasTest extends E2ETestCase
         $this->assertSame(['maxHoras' => 16, 'minHorasDescanso' => 11], $r->jornada());
         $this->assertSame(3, $r->dotacionMinima());
         $this->assertSame(30, $r->turnosExtra()['minMinutosRango']);
-        $this->assertSame(5, $r->minutosInactividad());
+        $this->assertSame(23, $r->horasInactividad());
     }
 
     public function test_las_reglas_nuevas_se_guardan_desde_configuraciones(): void
     {
         $this->guardarFormulario(['jornada_maxHoras' => '12', 'jornada_minHorasDescanso' => '10', 'cuadrante_minPoliciasTurno' => '4',
-            'turnosExtra_minMinutosRango' => '60', 'sesion_minutosInactividad' => '15']);
+            'turnosExtra_minMinutosRango' => '60', 'sesion_horasInactividad' => '15']);
 
         $this->assertSame([], self::errores());
         $r = $this->reglas();
         $this->assertSame(['maxHoras' => 12, 'minHorasDescanso' => 10], $r->jornada());
         $this->assertSame(4, $r->dotacionMinima());
         $this->assertSame(60, $r->turnosExtra()['minMinutosRango']);
-        $this->assertSame(15, $r->minutosInactividad());
+        $this->assertSame(15, $r->horasInactividad());
     }
 
     public function test_la_aprobacion_del_responsable_en_cambios_de_turno_va_por_configuracion(): void
@@ -127,14 +127,15 @@ class ConfiguracionReglasTest extends E2ETestCase
         $this->assertNegocio('al menos 60 minutos', fn () => TurnoExtraService::turnoDe('rango', null, '08:00', '08:30'));
     }
 
-    public function test_la_sesion_se_cierra_tras_los_minutos_configurados(): void
+    public function test_la_sesion_se_cierra_tras_las_horas_configuradas(): void
     {
-        $this->guardarReglas(['sesion' => ['minutosInactividad' => 2]]);
+        $this->guardarReglas(['sesion' => ['horasInactividad' => 2]]);
         $this->reglas();
 
-        $this->como(3)->withSession([Inactividad::CLAVE => time() - 90])->get('/inicio')->assertOk();
-        $this->como(3)->withSession([Inactividad::CLAVE => time() - 150])->get('/inicio')->assertRedirect(route('login'));
-        $this->assertSame(['La sesión ha expirado por inactividad (más de 2 minutos sin uso).'], self::errores());
+        $this->como(3)->withSession([Inactividad::CLAVE => time() - 5400])->get('/inicio')->assertOk();
+        $this->como(3)->withSession([Inactividad::CLAVE => time() - 9000])->get('/inicio')->assertRedirect(route('login'));
+        $this->assertGreaterThan(24 * 60, config('session.lifetime'), 'La cookie de la sesión dura más que el máximo de Configuraciones');
+        $this->assertSame(['La sesión ha expirado por inactividad (más de 2 horas sin uso).'], self::errores());
     }
 
     public function test_las_sugerencias_de_cambio_dejan_fuera_los_turnos_sin_antelacion(): void

@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Auth\ContrasenaOlvidadaController;
+use App\Http\Controllers\Auth\LoginController;
 use App\Models\Policia;
 use App\Services\CuadranteAdminService;
 use App\Services\DiasCompensacionService;
@@ -40,7 +42,8 @@ class ConfiguracionController extends Controller
         'turnosExtra.diasAvisoSinAsignar' => ['Aviso de turnos extra sin asignar: días antes', 0, 60, 10],
         'avisosTurno.minutosAntesInicio' => ['Aviso de órdenes e instrucciones: minutos antes de empezar el turno', 0, 60, 10],
         'avisosTurno.minutosAntesFin' => ['Recordatorio del parte diario: minutos antes de acabar el turno', 0, 60, 60],
-        'sesion.minutosInactividad' => ['Cierre de sesión por inactividad (minutos)', 1, 480, 5],
+        'login.diasCodigo' => ['Código por correo al entrar: días sin volver a pedirlo', 1, LoginController::MAX_DIAS, 30],
+        'sesion.horasInactividad' => ['Cierre de sesión por inactividad (horas)', 1, 24, 23],
     ];
 
     /** Listas de agentes: ruta => etiqueta. */
@@ -87,6 +90,11 @@ class ConfiguracionController extends Controller
         ['value' => 'altre', 'label' => 'Altre uniformitat', 'requiereDetalle' => true],
     ];
 
+    public const ARMAMENTO_DEFECTO = [
+        ['value' => 'chaleco', 'label' => 'Chaleco'], ['value' => 'funda_de_arma', 'label' => 'Funda de arma'], ['value' => 'defensa', 'label' => 'Defensa'],
+        ['value' => 'grilletes', 'label' => 'Grilletes'], ['value' => 'cinturon', 'label' => 'Cinturón'],
+    ];
+
     /** Clave estable del artículo, sin iconv: en producción TRANSLIT no está disponible y rompía el guardado. */
     private static function slugArticulo(string $label): string
     {
@@ -108,7 +116,7 @@ class ConfiguracionController extends Controller
     {
         $a = $r[$tipo]['articulos'] ?? null;
         if (! is_array($a)) {
-            $a = $tipo === 'vestuario' ? self::VESTUARIO_DEFECTO : [];
+            $a = $tipo === 'vestuario' ? self::VESTUARIO_DEFECTO : self::ARMAMENTO_DEFECTO;
         }
         $o = [];
         foreach (array_values($a) as $i => $x) {
@@ -120,6 +128,42 @@ class ConfiguracionController extends Controller
         usort($o, fn ($a, $b) => $a['orden'] <=> $b['orden']);
 
         return $o;
+    }
+
+    /**
+     * Lista de artículos tal como llega del formulario (aquí y en la pantalla del responsable de cada material).
+     *
+     * @param  array<int|string, mixed>  $filas
+     * @return list<array{value: string, label: string, requiereDetalle: bool, activo: bool, orden: int}>
+     */
+    public static function articulosValidos(string $tipo, array $filas): array
+    {
+        $arts = [];
+        $vistos = [];
+        foreach (array_values($filas) as $a) {
+            $label = mb_substr(trim((string) ($a['label'] ?? '')), 0, 80);
+            $value = preg_replace('/[^a-z0-9_]/', '', strtolower((string) ($a['value'] ?? '')));
+            if ($label === '' && $value === '') {
+                continue;
+            }
+            if ($label === '') {
+                throw new ErrorNegocio('Hay un artículo de '.$tipo.' sin nombre. Escribe el nombre o elimínalo.');
+            }
+            if ($value === '') {
+                $base = self::slugArticulo($label);
+                $value = $base;
+                for ($n = 2; in_array($value, $vistos, true); $n++) {
+                    $value = "{$base}_{$n}";
+                }
+            }
+            if (in_array($value, $vistos, true)) {
+                continue;
+            }
+            $vistos[] = $value;
+            $arts[] = ['value' => $value, 'label' => $label, 'requiereDetalle' => ! empty($a['requiereDetalle']), 'activo' => ! empty($a['activo']), 'orden' => count($arts) + 1];
+        }
+
+        return $arts;
     }
 
     public function index(AppState $state, Reglas $reglas)
@@ -145,6 +189,8 @@ class ConfiguracionController extends Controller
             'modGrupos' => $grupos, 'visible' => fn ($id) => $state->moduloVisible($id),
             'apDistinto' => $agentes->filter(fn ($p) => $p->dias_ap_defecto !== null),
             'vacDistinto' => $agentes->filter(fn ($p) => $p->dias_por_bloque !== null || $p->bloques_anuales_defecto !== null),
+            'loginFinMargen' => LoginController::finDelMargen(), 'loginForzado' => LoginController::forzadoEn(),
+            'sinEmail' => $todos->reject(fn ($p) => ContrasenaOlvidadaController::emailReal($p->email))->values(),
             'reglas' => $reglas, 'suma' => $suma, 'articulos' => ['vestuario' => self::articulos($r, 'vestuario'), 'armamento' => self::articulos($r, 'armamento')],
             'responsables' => collect(['vestuario' => 'ROLE_RESPONSABLE_VESTUARIO', 'armamento' => 'ROLE_RESPONSABLE_ARMAMENTO'])->map(function ($rol, $tipo) use ($r, $todos) {
                 // Como idsResponsableMaterial: la lista de Configuraciones o, si está vacía, quien tenga el rol.
@@ -166,6 +212,22 @@ class ConfiguracionController extends Controller
         $this->aplicar($request->user(), $request->all(), $state);
 
         return redirect()->route('configuraciones')->with('status', 'Configuración guardada.');
+    }
+
+    /** «Pedir el código a todos»: se acaba el margen y se olvidan los dispositivos. No cierra las sesiones abiertas. */
+    public function forzarCodigo(Request $request, AppState $state)
+    {
+        $u = $request->user();
+        if (! LoginController::segundoPasoActivo()) {
+            throw new ErrorNegocio('Enciende antes el código por correo al entrar y guarda.');
+        }
+        $state->actualizar($u, function (array &$pl) {
+            $pl['meta']['rules']['login']['codigoForzado'] = time();
+        });
+        DB::table('app_auditoria')->insert(['accion' => 'configuraciones', 'actor_id' => $u->id, 'actor_label' => $u->nombre ?: $u->username,
+            'resumen' => 'Código por correo pedido a todos en su próximo inicio de sesión', 'detalle' => null, 'canal' => 'app']);
+
+        return redirect()->route('configuraciones')->with('status', 'Hecho: a todos los que tienen email se les pedirá el código la próxima vez que inicien sesión.');
     }
 
     /** Valida y guarda el formulario completo (separado de la petición para poder probarlo). */
@@ -192,31 +254,7 @@ class ConfiguracionController extends Controller
         }
         // Artículos de vestuario y armamento
         foreach (['vestuario', 'armamento'] as $tipo) {
-            $arts = [];
-            $vistos = [];
-            foreach (array_values((array) ($in['art'][$tipo] ?? [])) as $i => $a) {
-                $label = mb_substr(trim((string) ($a['label'] ?? '')), 0, 80);
-                $value = preg_replace('/[^a-z0-9_]/', '', strtolower((string) ($a['value'] ?? '')));
-                if ($label === '' && $value === '') {
-                    continue;
-                }
-                if ($label === '') {
-                    throw new ErrorNegocio('Hay un artículo de '.$tipo.' sin nombre. Escribe el nombre o elimínalo.');
-                }
-                if ($value === '') {
-                    $base = self::slugArticulo($label);
-                    $value = $base;
-                    for ($n = 2; in_array($value, $vistos, true); $n++) {
-                        $value = "{$base}_{$n}";
-                    }
-                }
-                if (in_array($value, $vistos, true)) {
-                    continue;
-                }
-                $vistos[] = $value;
-                $arts[] = ['value' => $value, 'label' => $label, 'requiereDetalle' => ! empty($a['requiereDetalle']), 'activo' => ! empty($a['activo']), 'orden' => count($arts) + 1];
-            }
-            $nuevos["{$tipo}.articulos"] = $arts;
+            $nuevos["{$tipo}.articulos"] = self::articulosValidos($tipo, (array) ($in['art'][$tipo] ?? []));
         }
         if (is_array($in['recordatorio'] ?? null)) {
             $nuevos['informeFinDeSemana.recordatorio'] = Reglas::validarRecordatorioInforme($in['recordatorio']);
@@ -291,6 +329,10 @@ class ConfiguracionController extends Controller
 
         $state->actualizar($u, function (array &$pl) use ($nuevos) {
             $rules = (array) ($pl['meta']['rules'] ?? []);
+            // Los días de margen de quienes ya habían entrado cuentan desde que se enciende.
+            if ($nuevos['login.segundoPaso'] && ($rules['login']['segundoPaso'] ?? false) !== true) {
+                $rules['login']['codigoDesde'] = time();
+            }
             foreach ($nuevos as $ruta => $v) {
                 self::poner($rules, $ruta, $v);
             }

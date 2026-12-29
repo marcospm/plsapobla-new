@@ -112,15 +112,17 @@
 
 @if ($puedeCrear)
     <section data-te-vista="mano" id="card-publicar-extra" @if ($vista !== 'mano') hidden @endif>
-        @include('turnos-extra._vista-cabecera', ['titulo' => 'Crear un turno extra a mano', 'texto' => 'Un día suelto, de Sa Pobla o de otro municipio, con su plazo.'])
-        <div class="card card-gestion mb-4"><div class="card-body">
+        @include('turnos-extra._vista-cabecera', ['titulo' => 'Crear un turno extra a mano', 'texto' => 'Un refuerzo, un evento o un día suelto, de Sa Pobla o de otro municipio.'])
             @if ($crearFecha)<p class="aviso-dotacion-nota">La fecha y el motivo ya están puestos: revisa día o tarde y el motivo, y publica el turno extra.</p>@endif
             <form method="POST" action="{{ route('turnos-extra.store') }}" id="te-form" autocomplete="off" @if (! $crearFecha) data-vaciar="1" @endif>
                 @csrf
                 @include('turnos-extra._campos', ['modo' => 'nuevo', 'd' => array_filter(['fecha' => $crearFecha, 'turno' => $crearTurno ?? null, 'plazas' => $crearFecha ? $crearPlazas : null, 'motivo' => $crearFecha ? $crearMotivo : null]), 'origen' => 'local', 'ref' => null])
-                <div class="form-actions"><button class="btn btn-primary" type="submit">Publicar</button></div>
+                <div class="tg-caja">
+                    <h3>3. Vas a publicar</h3>
+                    <p data-te-mano-resumen aria-live="polite">Pon la fecha y el plazo para ver el resumen.</p>
+                    <button class="btn btn-primary" type="submit" id="te-mano-boton">Publicar</button>
+                </div>
             </form>
-        </div></div>
     </section>
 @endif
 

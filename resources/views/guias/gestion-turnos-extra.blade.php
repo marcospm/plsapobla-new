@@ -71,8 +71,9 @@
     <p>Lee el resumen <strong>Vas a publicar</strong> y, si es correcto, toca el botón <strong>Publicar</strong>. Si te has equivocado de turnos, toca <strong>Cambiar los turnos marcados</strong>.</p>
 </x-guia-paso>
 <div class="guia-caja guia-nota">
-    <p class="guia-caja-titulo">Pon el mismo plazo a todos los turnos abiertos</p>
-    <p>Si ya hay otros turnos abiertos que acaban en otro momento, sale el aviso <strong>Ojo: ya hay otros turnos abiertos</strong>. Con plazos distintos se reparten por separado, y a un agente le pueden tocar turnos que prefería menos. Toca <strong>Usar el mismo plazo</strong> y la fecha se rellena sola. Si queda poco tiempo para apuntarse, pon un plazo más largo y cambia también el de los que ya estaban abiertos (paso 7). Es solo un aviso: puedes publicar igualmente.</p>
+    <p class="guia-caja-titulo">Únete al plazo de los turnos que ya están abiertos</p>
+    <p>Si ya hay otros turnos abiertos, arriba sale <strong>Unirse a un plazo ya abierto</strong>, con cada plazo y cuántos turnos tiene. Toca uno y la fecha se rellena sola: se repartirán juntos. Solo salen los que acaban antes de que empiece el turno.</p>
+    <p>Con plazos distintos se reparten por separado, y a un agente le pueden tocar turnos que prefería menos: por eso sale el aviso <strong>Ojo: ya hay otros turnos abiertos</strong>. Si quieres otro plazo, ponlo en <strong>O elige otro plazo</strong>. Si queda poco tiempo para apuntarse, pon un plazo más largo y cambia también el de los que ya estaban abiertos (paso 7). Es solo un aviso: puedes publicar igualmente.</p>
 </div>
 <div class="guia-caja guia-alerta">
     <p class="guia-caja-titulo">Al publicar se avisa a toda la plantilla</p>
@@ -258,7 +259,12 @@
 <h2 class="guia-part">Otros botones de la gestión</h2>
 
 <x-guia-paso numero="14" titulo="Crear un turno a mano" img="t14-a-mano.png" ancha alt="Formulario Crear un turno extra a mano">
-    <p>Debajo de los tres pasos, en <strong>Crear un turno a mano</strong>, toca <strong>Crear turno</strong>. Sirve para un refuerzo, un evento, un horario diferente o un turno de otro municipio. Elige el municipio (ya sale <strong>Sa Pobla</strong>) y rellena el horario, la fecha, las plazas, el motivo y el plazo, y toca <strong>Publicar</strong>. Se avisa a la plantilla.</p>
+    <p>Debajo de los tres pasos, en <strong>Crear un turno a mano</strong>, toca <strong>Crear turno</strong>. Sirve para un refuerzo, un evento, un horario diferente o un turno de otro municipio. Son tres partes:</p>
+    <ol>
+        <li><strong>El turno:</strong> el municipio (ya sale <strong>Sa Pobla</strong>), la fecha, el horario (<strong>Día</strong>, <strong>Tarde</strong> u <strong>Otras horas</strong>), las plazas y el motivo.</li>
+        <li><strong>¿Hasta cuándo se pueden apuntar?</strong> Lo más fácil es <strong>unirse a un plazo ya abierto</strong>. También puedes elegir los días o poner la fecha a mano, como en el paso 5.</li>
+        <li><strong>Vas a publicar:</strong> lee el resumen y toca <strong>Publicar</strong>. Se avisa a la plantilla.</li>
+    </ol>
     <ul>
         <li><strong>Plazas vacías:</strong> no hay límite. El turno no se cierra solo: cuando tengas suficientes, toca <strong>Marcar cubierto</strong> en la ficha.</li>
         <li><strong>Otro municipio:</strong> no entra en el cuadrante, pero en todo lo demás es igual que uno de Sa Pobla: lleva plazo, los agentes lo ordenan con los suyos, se reparte junto con los demás y las horas cuentan para la prioridad. Lo reconocerás porque lleva el nombre del municipio.</li>

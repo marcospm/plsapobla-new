@@ -72,6 +72,7 @@ Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'show'])->name('login');
     Route::post('/login', [LoginController::class, 'login'])->middleware('throttle:login');
     Route::post('/login/verificar', [LoginController::class, 'verificar'])->middleware('throttle:login-verificar')->name('login.verificar');
+    Route::post('/login/reenviar', [LoginController::class, 'reenviar'])->middleware('throttle:10,1,login.reenviar')->name('login.reenviar');
 
     Route::get('/contrasena/olvidada', [ContrasenaOlvidadaController::class, 'show'])->name('password.request');
     Route::post('/contrasena/olvidada', [ContrasenaOlvidadaController::class, 'enviar'])->middleware('throttle:5,1,password.email')->name('password.email');
@@ -128,6 +129,8 @@ Route::middleware('auth')->group(function () {
         Route::get('/', 'index')->name('index');
         Route::get('/nueva', 'create')->name('create');
         Route::post('/', 'store')->middleware('throttle:10,1,material.store')->name('store');
+        Route::get('/articulos', 'articulos')->name('articulos');
+        Route::post('/articulos', 'guardarArticulos')->name('articulos.guardar');
         Route::get('/{id}', 'show')->whereNumber('id')->name('show');
         Route::post('/{id}/{accion}', 'accion')->whereNumber('id')->where('accion', 'aprobar|rechazar|cancelar')->name('accion');
     });
@@ -449,6 +452,7 @@ Route::middleware('auth')->group(function () {
     Route::middleware('rol:cuadrante')->group(function () {
         Route::get('/configuraciones', [ConfiguracionController::class, 'index'])->name('configuraciones');
         Route::post('/configuraciones', [ConfiguracionController::class, 'guardar'])->name('configuraciones.guardar');
+        Route::post('/configuraciones/forzar-codigo', [ConfiguracionController::class, 'forzarCodigo'])->middleware('throttle:5,1,configuraciones.forzar-codigo')->name('configuraciones.forzar-codigo');
     });
 
     // Solo admin

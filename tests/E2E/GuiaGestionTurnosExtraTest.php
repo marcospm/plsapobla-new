@@ -80,7 +80,7 @@ class GuiaGestionTurnosExtraTest extends E2ETestCase
             $this->ok(1, '/cuadrantes/ajuste', ['policia_id' => $pid, 'fecha' => $this->diaTrabajo($pid, $this->dia(40))[0], 'modo' => 'vacaciones']);
         }
         $this->sigueEnLaApp('/turnos-extra', ['Mis turnos extra', 'Gestión', 'Empieza por aquí', 'Desglose', 'Por mes', 'Publicar turnos', 'Seleccionar todos los de', 'Continuar', 'Cambiar datos',
-            '3 días', '1 semana', '10 días', 'O escribe los días', 'desde hoy', 'antes del turno', 'Apuntarse hasta', 'Usar el mismo plazo', 'Vas a publicar', 'Cambiar los turnos marcados',
+            '3 días', '1 semana', '10 días', 'O escribe los días', 'desde hoy', 'antes del turno', 'Apuntarse hasta', 'Unirse a un plazo ya abierto', 'O elige otro plazo', 'Vas a publicar', 'El turno', '¿Hasta cuándo se pueden apuntar?', 'Otras horas', 'Cambiar los turnos marcados',
             'Consultar turnos', 'Crear un turno a mano', 'Hojas de horas por revisar', 'Cómputo actual horas extra', 'Cuadrar con las ausencias', 'Ver por agente', 'Todos los turnos convocados', 'Plazas']);
         $this->sigueEnLaApp('/hojas-horas-extra/enviadas', ['Procesadas']);
 

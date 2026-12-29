@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Policia;
 use App\Services\MaterialService;
+use App\Support\AppState;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
 use Illuminate\Http\Request;
@@ -68,7 +69,24 @@ class MaterialController extends Controller
         }
         $id = $this->svc->crear($t, $u, (string) $request->input('fecha'), (array) $request->input('lineas', []), $request->input('observaciones'), $request->boolean('firma'));
 
-        return redirect()->route('material.show', [$t, $id])->with('status', 'Petición enviada.');
+        return redirect()->route('material.show', [$t, $id])->with('status', $this->svc->esResponsable($t, $u) ? 'Petición enviada. Como eres responsable de '.$t.', ya queda aprobada.' : 'Petición enviada.');
+    }
+
+    /** Lista de artículos del formulario: la cambia el responsable de ese material sin entrar en Configuraciones. */
+    public function articulos(Request $request, AppState $state)
+    {
+        $t = self::tipo($request);
+        abort_unless($this->svc->puedeEditarArticulos($t, $request->user()), 403);
+
+        return view('material.articulos', ['tipo' => $t, 'articulos' => ConfiguracionController::articulos($state->rules(), $t)]);
+    }
+
+    public function guardarArticulos(Request $request)
+    {
+        $t = self::tipo($request);
+        $this->svc->guardarArticulos($t, $request->user(), (array) $request->input("art.{$t}", []));
+
+        return redirect()->route('material.articulos', $t)->with('status', 'Lista de artículos guardada.');
     }
 
     public function show(Request $request, string $tipo, int $id)

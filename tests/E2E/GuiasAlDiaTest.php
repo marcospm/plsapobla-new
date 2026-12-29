@@ -124,8 +124,8 @@ class GuiasAlDiaTest extends E2ETestCase
         'material' => [
             '/inicio' => ['Material y buzón', 'Vestuario', 'Armamento'],
             '/vestuario' => ['Mis peticiones', 'Nueva petición'],
-            '/vestuario/nueva' => ['Artículos', 'Observaciones', 'Firma del agente', 'Firmar', 'Enviar petición'],
-            '/armamento/nueva' => ['Firmar', 'Enviar petición'],
+            '/vestuario/nueva' => ['Artículos', 'Altre uniformitat', 'Observaciones', 'Firma del agente', 'Firmar', 'Enviar petición'],
+            '/armamento/nueva' => ['Otro', 'Firmar', 'Enviar petición'],
         ],
         'sugerencias' => [
             '/inicio' => ['Material y buzón', 'Buzón de sugerencias'],

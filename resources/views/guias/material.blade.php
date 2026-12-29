@@ -28,6 +28,7 @@
 
 <x-guia-paso numero="3" titulo="Marca lo que necesitas" img="m03-formulario.png" movil alt="Formulario Nueva petición de vestuario con la lista de artículos">
     <p>En <strong>Artículos</strong>, marca cada prenda que necesitas y pon la <strong>cantidad</strong> y la <strong>talla</strong>.</p>
+    <p>¿No está en la lista? En vestuario marca <strong>Altre uniformitat</strong>, y en armamento, <strong>Otro</strong>. Escribe lo que necesitas en <strong>Describe el artículo</strong>.</p>
     <p>Si quieres, escribe algo en <strong>Observaciones</strong>.</p>
 </x-guia-paso>
 
@@ -39,11 +40,11 @@
 <x-guia-paso numero="5" titulo="Sigue su estado" img="m04-pendiente.png" movil alt="Petición de vestuario pendiente de aprobación">
     <p>La petición queda <strong>Pendiente de aprobación</strong> hasta que el responsable la aprueba o la rechaza. Recibes un aviso cuando lo hace.</p>
     <p>Mientras está pendiente, la puedes retirar con <strong>Retirar solicitud</strong>.</p>
-    <p>El responsable de vestuario (o de armamento) también puede registrar una petición en nombre de otro agente: queda aprobada al guardarla, sin su firma, y se le avisa.</p>
+    <p>El responsable de vestuario (o de armamento) también puede registrar una petición en nombre de otro agente: queda aprobada al guardarla, sin su firma, y se le avisa. Las suyas también quedan aprobadas al enviarlas.</p>
 </x-guia-paso>
 
 <div class="guia-caja guia-info">
     <p class="guia-caja-titulo">Quién las resuelve</p>
-    <p class="mb-0">Los responsables de vestuario y de armamento los elige el administrador o un responsable del cuadrante en <strong>Configuraciones</strong>. Si todavía no hay ninguno, la pantalla te lo dice.</p>
+    <p class="mb-0">Los responsables de vestuario y de armamento los elige el administrador o un responsable del cuadrante en <strong>Configuraciones</strong>. Si todavía no hay ninguno, la pantalla te lo dice. Cada responsable cambia la lista de su material con el botón <strong>Artículos</strong> de esa misma pantalla.</p>
 </div>
 @endsection

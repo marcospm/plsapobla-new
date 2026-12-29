@@ -89,7 +89,7 @@
 (function () {
     var KEY = 'cuadrante-ultimo-uso';
     var AVISO = 'cuadrante-aviso-sesion';
-    var LIMITE = @json(\App\Http\Middleware\Inactividad::minutos()) * 60 * 1000;
+    var LIMITE = @json(\App\Http\Middleware\Inactividad::horas()) * 3600 * 1000;
     var MENSAJE_INACTIVIDAD = @json(\App\Http\Middleware\Inactividad::mensaje());
     var pingCada = 30000;
     var ultimoPing = 0;

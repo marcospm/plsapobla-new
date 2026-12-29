@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\NotificacionController;
 use App\Services\FarmaciasGuardiaService;
 use DateTimeImmutable;
@@ -275,10 +276,16 @@ class Reglas
         return ['enviar' => ! empty($in['enviar']), 'dia' => $dia, 'hora' => $in['hora']];
     }
 
-    /** Minutos sin uso tras los que se cierra la sesión. */
-    public function minutosInactividad(): int
+    /** Días sin pedir el código por correo al entrar: el margen de quien ya había entrado y lo que se recuerda cada dispositivo. */
+    public function diasCodigoEntrar(): int
     {
-        return self::intEnRango($this->state()->rules()['sesion']['minutosInactividad'] ?? null, 1, 480) ?? 5;
+        return self::intEnRango($this->state()->rules()['login']['diasCodigo'] ?? null, 1, LoginController::MAX_DIAS) ?? 30;
+    }
+
+    /** Horas sin uso tras las que se cierra la sesión. La cookie de la sesión dura más (config/session.php). */
+    public function horasInactividad(): int
+    {
+        return self::intEnRango($this->state()->rules()['sesion']['horasInactividad'] ?? null, 1, 24) ?? 23;
     }
 
     public function turnoEspecifico(): array

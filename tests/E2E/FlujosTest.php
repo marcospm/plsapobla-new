@@ -99,6 +99,11 @@ class FlujosTest extends E2ETestCase
         // También un día libre se puede tocar, y el detalle dice quién trabaja, también uno mismo si le toca.
         $libre3 = $this->diaLibre(3, $this->dia(30));
         [$trabajo3, $turno3] = $this->diaTrabajo(3, $libre3);
+        if (substr($libre3, 0, 7) !== substr($trabajo3, 0, 7)) {
+            // A fin de mes el siguiente turno cae en el mes que viene: se miran los dos allí.
+            $libre3 = $this->diaLibre(3, substr($trabajo3, 0, 7).'-01');
+            [$trabajo3, $turno3] = $this->diaTrabajo(3, $libre3);
+        }
         $this->assertSame(substr($libre3, 0, 7), substr($trabajo3, 0, 7), 'El día libre y el de trabajo tienen que caer en el mismo mes');
         $this->puedeVer(3, '/cuadrante?mine=1&mes='.substr($libre3, 0, 7))
             ->assertSee('role="button" data-turno="0" data-fecha="'.$libre3.'"', false)
@@ -404,6 +409,21 @@ class FlujosTest extends E2ETestCase
         foreach (['/vestuario', '/armamento'] as $url) {
             $this->como(2)->get($url)->assertOk();
         }
+
+        // Lo que no está en la lista se pide describiéndolo: «Altre uniformitat» en vestuario y «Otro» en armamento.
+        $this->puedeVer(4, '/vestuario/nueva')->assertSee('Altre uniformitat')->assertDontSee('value="_otro"', false);
+        $this->puedeVer(4, '/armamento/nueva')->assertSeeInOrder(['Chaleco', 'Funda de arma', 'Defensa', 'Grilletes', 'Cinturón', 'Otro'])->assertSee('value="_otro"', false)->assertSee('Describe el artículo');
+        $otro = ['articulo' => '_otro', 'cantidad' => 1];
+        $this->assertStringContainsString('Describe el artículo', $this->rechazado(4, '/armamento', ['fecha' => $this->dia(20), 'lineas' => [$otro], 'firma' => 1]));
+        $this->ok(4, '/armamento', ['fecha' => $this->dia(20), 'lineas' => [$otro + ['detalle' => 'Linterna táctica']], 'firma' => 1]);
+        $a = $this->ultimo('app_solicitudes_armamento');
+        $this->puedeVer(2, '/armamento?vista=pendientes')->assertSee('1 × Otro – Linterna táctica');
+        $this->puedeVer(2, "/armamento/{$a->id}")->assertSee('Linterna táctica')->assertSee('Aprobar');
+        $this->ok(2, "/armamento/{$a->id}/aprobar");
+        // Si ya hay un artículo que pide descripción, no se repite.
+        $this->guardarReglas(['armamento' => ['articulos' => [['value' => 'altres', 'label' => 'Altres', 'requiereDetalle' => true]]]]);
+        $this->app->forgetScopedInstances();
+        $this->assertArrayNotHasKey('_otro', app(MaterialService::class)->catalogo('armamento'));
     }
 
     public function test_12_hojas_de_servicio_e_informe_fds(): void
@@ -504,31 +524,7 @@ class FlujosTest extends E2ETestCase
         $this->post('/logout');
         auth()->forgetGuards();
 
-        // Encendida: tras la contraseña se pide el nº de agente.
-        $this->guardarReglas(['login' => ['segundoPaso' => true]]);
-        $this->app->forgetInstance(AppState::class);
-        $this->post('/login', ['username' => '107', 'password' => 'nueva-clave-1'])->assertRedirect(route('login'));
-        $this->assertGuest();
-        $this->get('/login')->assertSee('numero_agente', false);
-        $this->post('/login/verificar', ['numero_agente' => '999'])->assertSessionHasErrors('numero_agente');
-        $this->assertGuest();
-        $this->post('/login/verificar', ['numero_agente' => '102'])->assertRedirect()->assertCookie("login_verificado_{$p->id}");
-        $this->assertAuthenticatedAs($p->fresh());
-
-        // Con el dispositivo recordado ya no se pide el segundo paso; sin él, sí.
-        $this->post('/logout');
-        auth()->forgetGuards();
-        $this->withCookie("login_verificado_{$p->id}", (string) (time() + 3600))->post('/login', ['username' => '107', 'password' => 'nueva-clave-1'])->assertRedirect();
-        $this->assertAuthenticatedAs($p->fresh());
-        $this->post('/logout');
-        auth()->forgetGuards();
-        $this->withCookie("login_verificado_{$p->id}", (string) (time() - 10))->post('/login', ['username' => '107', 'password' => 'nueva-clave-1'])->assertRedirect(route('login'));
-        $this->assertGuest();
-        $this->post('/login/verificar', ['numero_agente' => '102']);
-        $this->assertAuthenticatedAs($p->fresh());
-        $this->guardarReglas(['login' => ['segundoPaso' => false]]);
-        $this->app->forgetInstance(AppState::class);
-
+        // Encendida, el código por correo: CodigoEntrarTest.
         $this->ok(1, "/policias/{$p->id}", ['nombre' => 'Agente Nuevo Editado', 'username' => '107', 'numero_interno' => '107', 'categoria' => 'Policía', 'grupo' => 2, 'roles' => ['ROLE_POLICIA'], 'depende_de_id' => 2, 'activo' => 1]);
         $this->assertSame('Agente Nuevo Editado', $p->fresh()->nombre);
 

@@ -29,7 +29,7 @@
                                 <option value="{{ $a->id }}" @selected((string) old('policia_id') === (string) $a->id)>Nº {{ $a->numero_interno ?: $a->username }}{{ $a->nombre ? ' · '.$a->nombre : '' }}</option>
                             @endforeach
                         </select>
-                        <p class="form-help">Como responsable de {{ $tipo }}, si eliges a otro agente la petición queda aprobada al guardarla (sin su firma) y se le avisa.</p>
+                        <p class="form-help">Como responsable de {{ $tipo }}, la petición queda aprobada al enviarla. Si eliges a otro agente, no hace falta su firma y se le avisa.</p>
                     </div>
                 @else
                     <div class="form-group"><label class="form-label">Agente</label><input class="form-control" value="{{ ($u->numero_interno ?: $u->username).($u->nombre ? ' · '.$u->nombre : '') }}" disabled></div>

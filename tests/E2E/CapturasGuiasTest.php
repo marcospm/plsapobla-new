@@ -2,6 +2,7 @@
 
 namespace Tests\E2E;
 
+use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\CuadranteController;
 use App\Services\CuadranteEnCalendarioService;
 use App\Services\MaterialService;
@@ -163,6 +164,9 @@ class CapturasGuiasTest extends E2ETestCase
         $this->volcar('cuadrante', '/cuadrante');
         $this->foto('q03-mensual', '.selector-mes, form[action$="/cuadrante"] select', $main, null, 520);
         $this->app['auth']->forgetGuards();
+        $this->flushSession();
+        $codigo = (string) $this->withSession([LoginController::PENDIENTE => ['id' => $a, 'hasta' => time() + 600, 'codigo' => 'x', 'correo' => 'ag•••@gmail.com']])->get('/login')->assertOk()->getContent();
+        $this->foto('b02-codigo', '#codigo, form[action$="/login/verificar"] button', '.login-page', $codigo, 520);
         $this->flushSession();
         $this->foto('b07-vista', '.nada', $main, (string) $this->get('/vista')->assertOk()->getContent(), 900);
         $this->volcar('mi-cuadrante', '/cuadrante?mine=1');
@@ -561,7 +565,11 @@ class CapturasGuiasTest extends E2ETestCase
         $this->foto('t13-ficha', 'form[action$="/desasignar"] button', 'main > .container', null, $ancho, 3, '', 1230);
         $this->foto('t16-ficha-botones', '.container > .card-gestion .actions summary, .container > .card-gestion .actions > a, .container > .card-gestion .actions > form > button', '.container > .card-gestion:last-child', null, $ancho);
         $this->volcar('gestion-extra-consultar', $url, $resp);
-        $this->foto('t14-a-mano', '#te-form button[type="submit"]', '#card-publicar-extra', null, $ancho, 3, $vista('card-publicar-extra'), 2600);
+        // Quedan turnos abiertos, para que se vea el plazo al que unirse.
+        $this->ok($resp, '/turnos-extra', ['modalidad' => 'turno12', 'fecha' => $this->dia(25), 'turno' => 'dia', 'plazas' => 1, 'motivo' => 'Refuerzo', 'inscripcion_hasta' => $this->dia(7).'T14:00']);
+        $this->volcar('gestion-extra-a-mano', $url, $resp);
+        $this->foto('t14-a-mano', '#te-form [data-plazo], #te-mano-boton', '#card-publicar-extra', null, $ancho, 3, $vista('card-publicar-extra')
+            .'var f=document.getElementById("te-form");f.elements.fecha.value="'.$this->dia(20).'";f.elements.motivo.value="Refuerzo por la feria";f.elements.fecha.dispatchEvent(new Event("input",{bubbles:true}));f.querySelector("[data-plazo]").click();', 3400);
         $this->foto('t15-consultar', '#te-ver-agente-texto, #te-whatsapp summary', '#te-consultar', null, $ancho, 3, $vista('te-consultar'));
         $this->assertTrue(true);
     }

@@ -708,7 +708,7 @@ class DiaADiaTest extends E2ETestCase
             $this->assertStringContainsString("Nº {$n} · Policía tutor", Str::of($this->cajaPocosAgentes(self::ADMIN))->after($fila)->before('</small>'));
         }
         $this->puedeVer(self::ADMIN, "/turnos-extra?crearFecha={$f}&crearTurno=dia&crearPlazas=1&crearMotivo=".urlencode($motivo))
-            ->assertSee('name="motivo" rows="2" required maxlength="500">'.e($motivo).'</textarea>', false);
+            ->assertSee('>'.e($motivo).'</textarea>', false);
         $this->assertSame('Cubrir dotación mínima (2 de 3 policías)', TurnoExtraService::motivoCobertura([], 2, 3), 'Si nadie falta, la dotación mínima');
         $this->assertSame('Cubrir baja (Nº '.$nums[self::AGENTE_DE_JEFE_EQUIPO].') · Cubrir AP (Nº '.$nums[self::AGENTE_G2].')', TurnoExtraService::motivoCobertura(
             [['policiaId' => self::AGENTE_G2, 'tipo' => 'ap'], ['policiaId' => self::AGENTE_DE_JEFE_EQUIPO, 'tipo' => 'baja']], 2, 3), 'Baja antes que AP');

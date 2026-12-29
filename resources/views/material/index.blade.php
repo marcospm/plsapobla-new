@@ -3,7 +3,7 @@
 @section('title', ucfirst($tipo).' · Policía Local de Sa Pobla')
 
 @php
-    $art = fn ($s) => collect(\App\Services\MaterialService::lineas($s))->map(fn ($l) => $l['cantidad'].' × '.$l['label'].(! empty($l['talla']) ? ' ('.$l['talla'].')' : ''))->implode(', ');
+    $art = fn ($s) => collect(\App\Services\MaterialService::lineas($s))->map(fn ($l) => $l['cantidad'].' × '.$l['label'].(! empty($l['talla']) ? ' ('.$l['talla'].')' : '').(! empty($l['detalle']) ? ' – '.$l['detalle'] : ''))->implode(', ');
     $conAgente = $vista !== 'mias';
     $conEstado = $vista !== 'pendientes';
     $cols = 2 + ($conAgente ? 1 : 0) + ($conEstado ? 1 : 0) + 1;

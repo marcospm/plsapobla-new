@@ -90,16 +90,27 @@
                         <div class="card-body">
                             <h3 class="cfg-card-titulo">Sesión</h3>
                             <div class="cfg-grid-campos">
-                                {!! $campo('sesion.minutosInactividad', 'ses-inactividad', 'Cerrar la sesión tras (minutos sin uso)', 'Por defecto: 5 min. Protege el móvil o el ordenador si se queda abierto.') !!}
+                                {!! $campo('sesion.horasInactividad', 'ses-inactividad', 'Cerrar la sesión tras (horas sin uso)', 'Por defecto: 23 horas; de 1 a 24. Protege el móvil o el ordenador si se queda abierto. En un ordenador compartido, cierra la sesión al acabar.') !!}
                             </div>
                             <div class="form-group">
                                 <label class="config-toggle">
                                     <input type="checkbox" name="login_segundo_paso" value="1" @checked($leer('login.segundoPaso') === true)>
                                     <span class="config-toggle-ui" aria-hidden="true"></span>
-                                    <span class="config-toggle-text"><strong>Verificación al entrar con el nº de agente</strong>
-                                        <span class="form-help" style="margin:0">Apagado (por defecto): se entra solo con el número de usuario y la contraseña. Encendido: después hay que escribir el número de agente de cualquier compañero en activo; en cada dispositivo no se vuelve a pedir en 30 días.</span>
+                                    <span class="config-toggle-text"><strong>Código por correo al entrar desde un dispositivo nuevo</strong>
+                                        <span class="form-help" style="margin:0">Apagado (por defecto): se entra solo con el número de usuario y la contraseña. Encendido: después hay que escribir un código que se envía al email de la ficha; en cada dispositivo no se vuelve a pedir en los días de abajo. A quien ya había entrado alguna vez tampoco se le pide hasta que pasen esos días desde que se enciende. Quien no tiene email en su ficha entra sin código.</span>
                                     </span>
                                 </label>
+                                {!! $campo('login.diasCodigo', 'login-dias', 'Días sin volver a pedir el código', 'Por defecto: 30 días; de 1 a 365.') !!}
+                                @if ($leer('login.segundoPaso') === true && $loginFinMargen)
+                                    <p class="form-help" id="login-margen">{{ $loginFinMargen > time() ? 'A quienes ya habían entrado se les pedirá a partir del' : 'Se pide a todos desde el' }} <strong>{{ (new DateTimeImmutable('@'.$loginFinMargen))->setTimezone(\App\Support\Fechas::tz())->format('d/m/Y') }}</strong>.</p>
+                                @endif
+                                @if ($leer('login.segundoPaso') === true)
+                                    <button type="submit" class="btn btn-secondary" form="form-forzar-codigo">Pedir el código a todos</button>
+                                    <p class="form-help">Todos tendrán que poner un código la próxima vez que inicien sesión, también desde los dispositivos ya recordados. No cierra las sesiones abiertas.@if ($loginForzado) Última vez: {{ (new DateTimeImmutable('@'.$loginForzado))->setTimezone(\App\Support\Fechas::tz())->format('d/m/Y H:i') }}.@endif</p>
+                                @endif
+                                @if ($sinEmail->isNotEmpty())
+                                    <p class="form-help" id="login-sin-email"><strong>Sin email en su ficha ({{ $sinEmail->count() }}):</strong> {{ $sinEmail->map(fn ($p) => 'Nº '.$p->etiqueta())->implode(', ') }}. Entran solo con la contraseña; el código se les pedirá cuando tengan email.</p>
+                                @endif
                             </div>
                         </div>
                     </div>
@@ -378,7 +389,7 @@
                 <section class="cfg-panel" id="cfg-material" data-cfg-panel="material" role="tabpanel">
                     <h2 class="cfg-panel-titulo">Vestuario y armamento</h2>
                     @foreach (['vestuario' => ['Vestuario', 'Quién recibe y resuelve las peticiones de vestuario. Podrán ver pendientes, aprobar y rechazar.', 'Aparecen en la petición de vestuario. «Pedir descripción» sirve para artículos tipo «Altre uniformitat».'],
-                               'armamento' => ['Armamento', 'Quién recibe y resuelve las peticiones de armamento.', 'Pistolas, cargadores, sprays… Si no hay ninguno, el agente no podrá enviar peticiones.']] as $tipo => [$titulo, $ayuda, $ayudaArt])
+                               'armamento' => ['Armamento', 'Quién recibe y resuelve las peticiones de armamento.', 'Pistolas, cargadores, sprays… Si ninguno pide descripción, en el formulario sale también «Otro», para escribir lo que se necesita.']] as $tipo => [$titulo, $ayuda, $ayudaArt])
                         <div class="card cfg-card" data-cfg-card>
                             <div class="card-body">
                                 <h3 class="cfg-card-titulo">{{ $titulo }}</h3>
@@ -386,29 +397,7 @@
                                 @include('configuraciones._personas', ['ruta' => "{$tipo}.destinatariosIds", 'label' => 'Quién recibe las peticiones', 'lista' => $agentes, 'extra' => null, 'seleccion' => $responsables[$tipo]])
                                 <p class="cfg-subtitulo">Artículos del formulario</p>
                                 <p class="form-help">{{ $ayudaArt }}</p>
-                                <div class="table-responsive">
-                                    <table class="table table-stack-mobile cfg-art-tabla">
-                                        <thead><tr><th>Nombre</th><th>Descripción extra</th><th>Visible</th><th></th></tr></thead>
-                                        <tbody id="art-{{ $tipo }}" data-tipo="{{ $tipo }}">
-                                        @forelse ($articulos[$tipo] as $i => $a)
-                                            <tr data-art>
-                                                <td data-label="Nombre"><input type="hidden" name="art[{{ $tipo }}][{{ $i }}][value]" value="{{ $a['value'] }}"><input class="form-control" name="art[{{ $tipo }}][{{ $i }}][label]" value="{{ $a['label'] }}" maxlength="80" required aria-label="Nombre del artículo"></td>
-                                                <td data-label="Descripción"><label class="d-flex gap-1" style="align-items:center;margin:0"><input type="checkbox" name="art[{{ $tipo }}][{{ $i }}][requiereDetalle]" value="1" @checked($a['requiereDetalle'])> Pedir descripción</label></td>
-                                                <td data-label="Activo"><label class="d-flex gap-1" style="align-items:center;margin:0"><input type="checkbox" name="art[{{ $tipo }}][{{ $i }}][activo]" value="1" @checked($a['activo'])> En el formulario</label></td>
-                                                <td data-label=""><button type="button" class="btn btn-sm btn-outline-danger" data-art-del>Eliminar</button></td>
-                                            </tr>
-                                        @empty
-                                            <tr class="art-vacio"><td colspan="4" class="text-muted">Sin artículos. Añade el primero.</td></tr>
-                                        @endforelse
-                                        </tbody>
-                                    </table>
-                                </div>
-                                <div class="cfg-art-nuevo">
-                                    <div class="form-group" style="margin:0;flex:1;min-width:180px"><label class="form-label" for="art-nuevo-{{ $tipo }}">Nuevo artículo</label>
-                                        <input class="form-control" id="art-nuevo-{{ $tipo }}" maxlength="80" placeholder="{{ $tipo === 'vestuario' ? 'Nombre (ej. Polo hivern)' : 'Nombre (ej. Cargador)' }}"></div>
-                                    <button type="button" class="btn btn-volver" data-art-add="{{ $tipo }}">+ Añadir</button>
-                                </div>
-                                <p class="form-help">Las peticiones antiguas conservan el nombre aunque elimines el artículo.</p>
+                                @include('material._articulos', ['articulos' => $articulos[$tipo]])
                             </div>
                         </div>
                     @endforeach
@@ -510,6 +499,7 @@
             </div>
         </div>
     </form>
+    <form method="POST" action="{{ route('configuraciones.forzar-codigo') }}" id="form-forzar-codigo" data-confirmar="¿Pedir el código a todos en su próximo inicio de sesión?{{ $sinEmail->isNotEmpty() ? ' Hay '.$sinEmail->count().' sin email en su ficha: a ellos no se les pedirá.' : '' }}" data-confirmar-boton="Pedir a todos">@csrf</form>
     @if ($esAdmin)<form method="POST" action="{{ route('configuraciones.restablecer') }}" id="form-restablecer">@csrf</form>
         @foreach (array_keys(\App\Support\DestinatariosAvisos::APARTADOS) as $apartadoAv)<form method="POST" action="{{ route('destinatarios-avisos.guardar', $apartadoAv) }}" id="form-destinatarios-{{ $apartadoAv }}">@csrf</form>@endforeach
     @endif
@@ -653,37 +643,7 @@
         excFilas.appendChild(fila); revisarExc(); fila.querySelector('input').focus(); form.dispatchEvent(new Event('input', { bubbles: true }));
     };
     excFilas.addEventListener('click', function (e) { if (e.target.hasAttribute('data-exc-quitar')) { e.target.closest('[data-exc]').remove(); revisarExc(); form.dispatchEvent(new Event('input', { bubbles: true })); } });
-    // Artículos de vestuario / armamento
-    var k = 1000;
-    function filaArt(tipo, label) {
-        var i = k++, tr = document.createElement('tr'); tr.setAttribute('data-art', '');
-        tr.innerHTML = '<td data-label="Nombre"><input type="hidden" name="art[' + tipo + '][' + i + '][value]" value=""><input class="form-control" name="art[' + tipo + '][' + i + '][label]" maxlength="80" required aria-label="Nombre del artículo"></td>' +
-            '<td data-label="Descripción"><label class="d-flex gap-1" style="align-items:center;margin:0"><input type="checkbox" name="art[' + tipo + '][' + i + '][requiereDetalle]" value="1"> Pedir descripción</label></td>' +
-            '<td data-label="Activo"><label class="d-flex gap-1" style="align-items:center;margin:0"><input type="checkbox" name="art[' + tipo + '][' + i + '][activo]" value="1" checked> En el formulario</label></td>' +
-            '<td data-label=""><button type="button" class="btn btn-sm btn-outline-danger" data-art-del>Eliminar</button></td>';
-        tr.querySelector('input[maxlength]').value = label;
-        return tr;
-    }
-    document.querySelectorAll('[data-art-add]').forEach(function (btn) {
-        var tipo = btn.dataset.artAdd, inp = document.getElementById('art-nuevo-' + tipo), body = document.getElementById('art-' + tipo);
-        function add() {
-            var l = inp.value.trim(); if (!l) { alert('Escribe el nombre del artículo.'); inp.focus(); return; }
-            var v = body.querySelector('.art-vacio'); if (v) v.remove();
-            body.appendChild(filaArt(tipo, l)); inp.value = ''; inp.focus(); form.dispatchEvent(new Event('input', { bubbles: true }));
-        }
-        btn.onclick = add;
-        inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); add(); } });
-    });
-    document.addEventListener('click', function (e) {
-        if (!e.target.hasAttribute('data-art-del')) return;
-        var tr = e.target.closest('tr'), nombre = tr.querySelector('input[maxlength]').value || 'este artículo';
-        confirmarDialogo('¿Eliminar «' + nombre + '» del catálogo? Las peticiones antiguas conservarán el nombre.', { boton: 'Eliminar', peligro: true }).then(function (si) {
-            if (!si) { return; }
-            var body = tr.parentNode; tr.remove();
-            if (!body.querySelector('tr[data-art]')) body.innerHTML = '<tr class="art-vacio"><td colspan="4" class="text-muted">Sin artículos. Añade el primero.</td></tr>';
-            form.dispatchEvent(new Event('input', { bubbles: true }));
-        });
-    });
 })();
 </script>
+@include('material._articulos-js')
 @endpush

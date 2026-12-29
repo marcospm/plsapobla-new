@@ -115,7 +115,6 @@ return [
         'nombre' => 'nombre',
         'nueva' => 'contraseña nueva',
         'nueva2' => 'repetir la contraseña nueva',
-        'numero_agente' => 'nº de agente',
         'operacion' => 'sumar o quitar',
         'origen' => 'de dónde salen',
         'password' => 'contraseña',

@@ -150,7 +150,7 @@ class PantallaTurnosExtraTest extends E2ETestCase
             $this->assertStringContainsString($trozo, $plazo);
         }
         $this->assertMatchesRegularExpression('/<option value="turno"\s+selected/', $plazo, 'Al cambiar el plazo, los días son de antelación al turno');
-        $this->assertStringNotContainsString('hidden', (string) str($plazo)->after('data-te-elegir-plazo')->before('data-te-plazo-aviso'), 'La fecha no se esconde');
+        $this->assertStringNotContainsString('hidden', (string) str($plazo)->after('O elige otro plazo')->before('data-te-plazo-aviso'), 'La fecha no se esconde');
 
         // La fecha que rellena la pantalla (5 días antes del turno) es la que se guarda.
         $f = $this->dia(50);

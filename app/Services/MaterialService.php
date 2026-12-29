@@ -31,16 +31,20 @@ class MaterialService
         return self::TIPOS[$tipo] ?? throw new ErrorNegocio('Tipo de material no válido.');
     }
 
-    /** Catálogo activo: valor => [etiqueta, requiereDetalle]. Siempre incluye «Otro» con descripción. */
+    /** Catálogo activo: valor => [etiqueta, requiereDetalle]. Si ninguno pide descripción, se añade «Otro» para escribir lo que haga falta. */
     public function catalogo(string $tipo): array
     {
         self::cfg($tipo);
         $out = [];
-        // Mismo catálogo que edita Configuraciones (por defecto: prendas de vestuario; armamento vacío).
+        // Mismo catálogo que edita Configuraciones (con los de por defecto si no se ha tocado).
         foreach (ConfiguracionController::articulos($this->state->rules(), $tipo) as $a) {
             if ($a['activo']) {
                 $out[$a['value']] = [$a['label'], $a['requiereDetalle']];
             }
+        }
+        if (! in_array(true, array_column($out, 1), true)) {
+            // Con guion bajo delante: las claves de los artículos de Configuraciones nunca empiezan así.
+            $out['_otro'] = ['Otro', true];
         }
 
         return $out;
@@ -69,6 +73,27 @@ class MaterialService
         return $this->esResponsable($tipo, $u) || $u->gestionaCuadrante();
     }
 
+    /** Cambiar la lista de artículos: el responsable de ese material, el administrador y los responsables del cuadrante. */
+    public function puedeEditarArticulos(string $tipo, Policia $u): bool
+    {
+        return $this->esResponsable($tipo, $u) || $u->gestionaCuadrante();
+    }
+
+    /** @param  array<int|string, mixed>  $filas */
+    public function guardarArticulos(string $tipo, Policia $u, array $filas): void
+    {
+        $c = self::cfg($tipo);
+        if (! $this->puedeEditarArticulos($tipo, $u)) {
+            throw new ErrorNegocio("Solo el responsable de {$c['nombre']} puede cambiar la lista de artículos.");
+        }
+        $articulos = ConfiguracionController::articulosValidos($tipo, $filas);
+        $this->state->actualizar($u, function (array &$pl) use ($tipo, $articulos) {
+            $pl['meta']['rules'][$tipo]['articulos'] = $articulos;
+        });
+        DB::table('app_auditoria')->insert(['accion' => 'configuraciones', 'actor_id' => $u->id, 'actor_label' => $u->nombre ?: $u->username,
+            'resumen' => "Lista de artículos de {$c['nombre']} actualizada", 'detalle' => null, 'canal' => 'app']);
+    }
+
     public function puedeVer(string $tipo, object $s, Policia $u): bool
     {
         return (int) $s->solicitante_id === (int) $u->id || $this->esResponsable($tipo, $u) || $u->gestionaCuadrante();
@@ -91,16 +116,20 @@ class MaterialService
         if (! $firmado) {
             throw new ErrorNegocio('Debes firmar la petición marcando la casilla de firma.');
         }
-        $id = ComoUsuario::run($u, function () use ($c, $u, $fecha, $lineas, $obs, $tipo) {
+        // La del propio responsable queda aprobada al enviarla.
+        $aprobada = $this->esResponsable($tipo, $u);
+        $guardar = function () use ($c, $u, $fecha, $lineas, $obs, $tipo, $aprobada) {
             $id = $this->ausencias->siguienteId($c['tabla'], $tipo === 'vestuario' ? 'solicitudesVestuario' : 'solicitudesArmamento');
             DB::table($c['tabla'])->insert(['id' => $id, 'solicitante_id' => $u->id, 'fecha' => $fecha, 'lineas' => json_encode(array_values($lineas), JSON_UNESCAPED_UNICODE),
-                'observaciones' => mb_substr(trim((string) $obs), 0, 1000), 'firmado_agente' => true, 'firmado_en' => now(), 'estado' => 'pendiente_aprobacion', 'creado_en' => now()]);
+                'observaciones' => mb_substr(trim((string) $obs), 0, 1000), 'firmado_agente' => true, 'firmado_en' => now(), 'creado_en' => now()]
+                + ($aprobada ? ['estado' => 'aprobada', 'aprobada_en' => now(), 'aprobada_por_id' => $u->id] : ['estado' => 'pendiente_aprobacion']));
 
             return $id;
-        });
+        };
+        $id = $aprobada ? ComoUsuario::autorizado($u, $guardar) : ComoUsuario::run($u, $guardar);
         $num = $u->etiqueta();
         foreach ($this->responsables($tipo)->reject(fn ($p) => (int) $p->id === (int) $u->id) as $r) {
-            $this->avisos->campana((int) $r->id, 'info', "Nueva petición de {$c['nombre']} de Nº {$num} (".Fechas::corta($fecha).').', "/{$tipo}/{$id}", $tipo);
+            $this->avisos->campana((int) $r->id, 'info', "Nueva petición de {$c['nombre']} de Nº {$num} (".Fechas::corta($fecha).').'.($aprobada ? ' Es responsable: ya queda aprobada.' : ''), "/{$tipo}/{$id}", $tipo);
         }
 
         return $id;
