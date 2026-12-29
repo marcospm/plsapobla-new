@@ -62,7 +62,7 @@ class BajaController extends AusenciaController
                 throw new ErrorNegocio('Solo el administrador o un responsable del cuadrante puede registrar bajas de otros agentes.');
             }
             $sustituto = (int) request()->input('sustituto');
-            $s = $this->bajas->registrarCubierta($user, $agenteId, $data['fecha_inicio'], $data['fecha_fin'], $data['motivo'], $sustituto);
+            $s = $this->bajas->registrarCubierta($user, $agenteId, $data['fecha_inicio'], $data['fecha_fin'], $data['motivo'], $sustituto, request()->boolean('cubrir_forzar'));
             $this->cubierta = ' '.BajaService::textoCubierta([$sustituto]);
 
             return $s;

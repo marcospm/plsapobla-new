@@ -86,7 +86,7 @@ class BajaCubiertaPorUrgenciaTest extends E2ETestCase
         $this->assertSame($n, DB::table('app_vacantes')->count());
     }
 
-    public function test_si_no_se_puede_asignar_tampoco_se_guarda_la_baja(): void
+    public function test_si_no_se_puede_asignar_tampoco_se_guarda_la_baja_salvo_que_se_fuerce(): void
     {
         // Con los ciclos seguidos, el sustituto trabaja pegado al turno del agente y no le quedaría descanso.
         $this->ok(1, '/cuadrantes/generar', ['grupo' => 2, 'desde' => $this->dia(-5), 'hasta' => $this->dia(120), 'fase' => 1, 'forzar' => 1]);
@@ -95,9 +95,22 @@ class BajaCubiertaPorUrgenciaTest extends E2ETestCase
         $this->assertStringContainsString('Elige quién', $this->rechazado(1, '/cuadrantes/ajuste', $this->ajuste($f, ['cubrir' => '1'])));
         $this->assertStringContainsString('otro agente', $this->rechazado(1, '/cuadrantes/ajuste', $this->ajuste($f, ['cubrir' => '1', 'sustitutos' => [$t => self::AGENTE]])));
         $datos = $this->ajuste($f, ['cubrir' => '1', 'sustitutos' => [$t => self::SUSTITUTO]]);
-        $this->assertStringEndsWith('Elige a otra persona.', $this->rechazado(1, '/cuadrantes/ajuste', $datos + ['cubrir_forzar' => '1', 'forzar' => '1']));
+        $this->assertStringContainsString('Asignar igualmente', $this->rechazado(1, '/cuadrantes/ajuste', $datos));
         $this->assertSame($n, [DB::table('app_solicitudes_baja')->count(), DB::table('app_vacantes')->count()]);
         $this->assertContains("trabajo:{$t}", $this->tiposDia(self::AGENTE, $f));
+
+        $this->ok(1, '/cuadrantes/ajuste', $datos + ['cubrir_forzar' => '1']);
+        $this->assertContains("trabajo:{$t}", $this->tiposDia(self::SUSTITUTO, $f));
+        $this->assertTrue(DB::table('app_auditoria')->where('accion', 'turno_extra_igualmente')->exists());
+
+        // Quien está ausente ese día, ni así.
+        for ($i = 0, $d = null; $i < 60 && $d === null; $i++) {
+            [$x, $tx] = $this->diaTrabajo(self::AGENTE, date('Y-m-d', strtotime("{$f} +4 days")), $i);
+            $d = str_starts_with($this->tiposDia(self::SUSTITUTO, $x)[0] ?? '', 'trabajo') ? $x : null;
+        }
+        $this->assertNotNull($d);
+        $this->ok(1, '/bajas', ['policia_id' => self::SUSTITUTO, 'fecha_inicio' => $d, 'fecha_fin' => $d, 'motivo' => 'Gripe con fiebre']);
+        $this->assertStringContainsString('baja', $this->rechazado(1, '/cuadrantes/ajuste', $this->ajuste($d, ['cubrir' => '1', 'cubrir_forzar' => '1', 'sustitutos' => [$tx => self::SUSTITUTO]])));
     }
 
     public function test_no_gasta_otra_plaza_ya_publicada_del_mismo_turno(): void

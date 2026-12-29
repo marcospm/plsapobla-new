@@ -167,7 +167,7 @@ class CuadranteAdminController extends Controller
             $medida = $request->boolean('horario_medida');
             $creadas = $this->svc->aplicarAjuste($request->user(), (int) $d['policia_id'], $d['fecha'], $d['modo'], $d['motivo'] ?? null,
                 $medida ? (string) $request->input('jornada_inicio') : null, $medida ? (string) $request->input('jornada_fin') : null, $request->integer('tipo_permiso_id') ?: null,
-                $d['turno'] ?? null, isset($d['anio']) ? (int) $d['anio'] : null, $sustitutos);
+                $d['turno'] ?? null, isset($d['anio']) ? (int) $d['anio'] : null, $sustitutos, $request->boolean('cubrir_forzar'));
         } catch (ErrorNegocio $e) {
             return $volver->withErrors(['ajuste' => $e->getMessage()])->withInput();
         }

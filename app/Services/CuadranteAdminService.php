@@ -612,7 +612,7 @@ class CuadranteAdminService
      * @param  array<string, int>  $sustitutos  baja que se cubre por urgencia: quién hace cada turno, como turno extra
      * @return list<object>
      */
-    public function aplicarAjuste(Policia $u, int $pid, string $f, string $modo, ?string $motivo, ?string $horaInicio = null, ?string $horaFin = null, ?int $tipoPermisoId = null, ?string $turno = null, ?int $anio = null, array $sustitutos = []): array
+    public function aplicarAjuste(Policia $u, int $pid, string $f, string $modo, ?string $motivo, ?string $horaInicio = null, ?string $horaFin = null, ?int $tipoPermisoId = null, ?string $turno = null, ?int $anio = null, array $sustitutos = [], bool $forzar = false): array
     {
         $this->assertAjustar($u);
         $f = self::fecha($f, 'Fecha no válida.');
@@ -625,7 +625,7 @@ class CuadranteAdminService
         $nota = mb_substr(trim((string) $motivo), 0, 300);
         if (AusenciaDesdeCuadrante::esAusencia($modo)) {
             $creadas = $modo === 'baja' && $sustitutos
-                ? [app(BajaService::class)->registrarCubierta($u, $pid, $f, $f, $nota, $sustitutos)]
+                ? [app(BajaService::class)->registrarCubierta($u, $pid, $f, $f, $nota, $sustitutos, $forzar)]
                 : app(AusenciaDesdeCuadrante::class)->poner($u, $pid, $modo, $f, $f, $nota, $tipoPermisoId, $turno, $anio)['creadas'];
             $this->auditarAusencia($u, $p, $modo, $f, $f, $nota, $creadas);
 

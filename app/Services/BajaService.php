@@ -131,7 +131,7 @@ class BajaService extends AusenciaService
      *
      * @param  array<string, int>|int  $sustitutos  quién hace cada turno de ese día (con su horario, como Jornada::agenda()); un solo agente si solo hay un turno
      */
-    public function registrarCubierta(Policia $autor, int $agenteId, string $ini, string $fin, string $motivo, array|int $sustitutos): object
+    public function registrarCubierta(Policia $autor, int $agenteId, string $ini, string $fin, string $motivo, array|int $sustitutos, bool $forzar = false): object
     {
         $this->validarDatos($ini, $fin, $motivo);
         $deBaja = Policia::find($agenteId) ?? throw new ErrorNegocio('Agente no encontrado o inactivo.');
@@ -156,7 +156,7 @@ class BajaService extends AusenciaService
         $this->conSustituto = array_map(fn ($t) => "{$ini}|".CuadranteMensual::normalizar($t), array_keys($sustitutos));
 
         try {
-            return ComoUsuario::transaccion(function () use ($autor, $deBaja, $ini, $fin, $motivo, $sustitutos) {
+            return ComoUsuario::transaccion(function () use ($autor, $deBaja, $ini, $fin, $motivo, $sustitutos, $forzar) {
                 // Los que ya hacía como turno extra: la baja deja libre esa plaza y es la que se da.
                 $extras = DB::table(TurnoExtraService::TABLA)->where('fecha', $ini)->where('policia_asignado_id', $deBaja->id)->pluck('id', 'turno');
                 $s = $this->registrarDeOtro($autor, (int) $deBaja->id, $ini, $fin, $motivo);
@@ -167,7 +167,7 @@ class BajaService extends AusenciaService
                     // Con horario a medida, el sustituto hace (y suma) esas horas y no las 12 del turno normal.
                     $horario = CuadranteMensual::horario($turno);
                     app(TurnoExtraService::class)->cubrirBaja($autor, $s, $deBaja, $ini, $horario ? "extra@{$horario[0]}-{$horario[1]}" : (string) $turno,
-                        (int) $pid, isset($extras[$turno]) ? (int) $extras[$turno] : null);
+                        (int) $pid, $forzar, isset($extras[$turno]) ? (int) $extras[$turno] : null);
                 }
 
                 return $s;

@@ -883,15 +883,10 @@ class TurnoExtraService
      * cualquier otro) en una plaza propia de esa baja, sin gastar otra que ya estuviera publicada para el mismo turno.
      * Si el de baja lo hacía como turno extra, se da esa misma plaza ($libre), que la baja ha dejado sin asignar.
      */
-    public function cubrirBaja(Policia $u, object $baja, Policia $deBaja, string $fecha, string $turno, int $pid, ?int $libre = null): void
+    public function cubrirBaja(Policia $u, object $baja, Policia $deBaja, string $fecha, string $turno, int $pid, bool $forzar = false, ?int $libre = null): void
     {
-        ComoUsuario::autorizado($u, function () use ($u, $baja, $deBaja, $fecha, $turno, $pid, $libre) {
+        ComoUsuario::autorizado($u, function () use ($u, $baja, $deBaja, $fecha, $turno, $pid, $forzar, $libre) {
             Bloqueo::tomar(self::COLA);
-            // Aquí no se puede «asignar igualmente»: si no cumple las reglas, tiene que ser otra persona.
-            $val = $this->validar($fecha, $turno, Policia::find($pid));
-            if (! $val['ok']) {
-                throw new ErrorNegocio($val['error'].' Elige a otra persona.');
-            }
             $g = $this->grupoDe($fecha, $turno, true);
             $id = $libre !== null && $g && $g['vacantes']->contains(fn ($v) => (int) $v->id === $libre && $v->policia_asignado_id === null) ? $libre : null;
             if ($id === null) {
@@ -899,7 +894,7 @@ class TurnoExtraService
                     $g ? $g['limite'] : self::ahoraCerrado(), $g['sinLimite'] ?? false, false);
                 DB::table(self::TABLA)->where('id', $id)->update(['solicitud_baja_id' => $baja->id, 'cubierto_manual' => $g['cubiertoManual'] ?? false]);
             }
-            $this->asignar($u, $id, $pid, true, estaPlaza: true);
+            $this->asignar($u, $id, $pid, true, $forzar, estaPlaza: true);
         });
         $p = Policia::find($pid);
         $label = CuadranteMensual::labelTurno($turno);

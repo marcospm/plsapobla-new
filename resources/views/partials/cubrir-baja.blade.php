@@ -22,7 +22,8 @@
                 </select>
             </div>
         @endforeach
-        <p class="form-help">{{ $turnos === null ? 'Cubre solo el turno del primer día de la baja. ' : '' }}Se le pone en el cuadrante, cuenta como turno extra con sus horas y se le avisa. Si no cumple las reglas (descanso, horas máximas, ausencias…), hay que elegir a otra persona.</p>
+        <label class="d-flex gap-2 items-center"><input type="checkbox" name="cubrir_forzar" value="1" @checked(old('cubrir_forzar') === '1')> <span style="flex:1"><strong>Asignar igualmente</strong> aunque no cumpla el descanso o las horas máximas</span></label>
+        <p class="form-help">{{ $turnos === null ? 'Cubre solo el turno del primer día de la baja. ' : '' }}Se le pone en el cuadrante, cuenta como turno extra con sus horas y se le avisa. Si ese día está de vacaciones, AP, baja u otra ausencia, no se le puede asignar.</p>
     </fieldset>
 </fieldset>
 
