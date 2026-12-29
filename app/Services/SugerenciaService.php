@@ -11,7 +11,10 @@ use App\Support\ErrorNegocio;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
-/** Buzón de sugerencias (sugerenciasService.js). Anónimas por defecto: quien las recibe no ve al autor. */
+/**
+ * Buzón de sugerencias (sugerenciasService.js). Le llegan al subinspector (o a quien se elija en Configuraciones) y solo
+ * las lee quien las recibe. Anónimas por defecto: quien las recibe no ve al autor.
+ */
 class SugerenciaService
 {
     public const TABLA = 'app_sugerencias';
@@ -40,13 +43,13 @@ class SugerenciaService
         return $p && ! $p->eliminado && (bool) $p->activo;
     }
 
-    /** Destinatarios de Configuraciones o, si no hay, los administradores. */
+    /** Destinatarios de Configuraciones o, si no hay, el subinspector. */
     public function destinatarios(): Collection
     {
         $ids = array_map('intval', (array) ($this->state->rules()['sugerencias']['destinatariosIds'] ?? []));
         $todos = Policia::query()->get()->filter(fn ($p) => self::activo($p));
 
-        return $ids ? $todos->filter(fn ($p) => in_array((int) $p->id, $ids, true))->values() : $todos->filter(fn ($p) => $p->isAdmin())->values();
+        return $ids ? $todos->filter(fn ($p) => in_array((int) $p->id, $ids, true))->values() : $todos->filter(fn ($p) => $p->categoria === 'Subinspector' && ! $p->esCuentaAdmin())->values();
     }
 
     public function esDestinatario(object $s, Policia $u): bool
@@ -54,15 +57,26 @@ class SugerenciaService
         return in_array((int) $u->id, array_map('intval', self::json($s->destinatario_ids)), true);
     }
 
-    public function puedeVerBuzon(Policia $u): bool
+    /** A quién le llegan, para decírselo a quien escribe: «al subinspector» o, si en Configuraciones hay más gente, sus números. */
+    public static function textoDestinatarios(Collection $destinatarios): string
     {
-        return $u->isAdmin() || $this->destinatarios()->contains('id', $u->id)
+        return match (true) {
+            $destinatarios->isEmpty() => 'a nadie todavía (hay que elegirlo en Configuraciones)',
+            $destinatarios->count() === 1 && $destinatarios->first()->categoria === 'Subinspector' => 'al subinspector',
+            default => 'a '.$destinatarios->map(fn ($p) => $p->categoria === 'Subinspector' ? 'el subinspector' : 'Nº '.($p->numero_interno ?: $p->username))->unique()->implode(', '),
+        };
+    }
+
+    /** Recibe las sugerencias: es quien las puede leer. */
+    public function recibeBuzon(Policia $u): bool
+    {
+        return $this->destinatarios()->contains('id', $u->id)
             || DB::table(self::TABLA)->whereRaw('json_contains(destinatario_ids, ?)', [json_encode([(int) $u->id])])->exists();
     }
 
     public function puedeVer(object $s, Policia $u): bool
     {
-        return $u->isAdmin() || (int) $s->autor_id === (int) $u->id || $this->esDestinatario($s, $u);
+        return (int) $s->autor_id === (int) $u->id || $this->esDestinatario($s, $u);
     }
 
     /** ¿Quien mira puede saber el autor? Solo el propio autor, o si no es anónima. */

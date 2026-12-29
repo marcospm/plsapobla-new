@@ -103,13 +103,16 @@ class BajaCubiertaPorUrgenciaTest extends E2ETestCase
         $this->assertContains("trabajo:{$t}", $this->tiposDia(self::SUSTITUTO, $f));
         $this->assertTrue(DB::table('app_auditoria')->where('accion', 'turno_extra_igualmente')->exists());
 
-        // Día y Tarde el mismo día, o quien está ausente ese día, ni así.
+        // Día y Tarde el mismo día se avisa y se puede forzar; quien está ausente ese día, ni así.
         $this->ok(1, '/cuadrantes/generar', ['grupo' => 2, 'desde' => $this->dia(-5), 'hasta' => $this->dia(120), 'fase' => 1, 'forzar' => 1]);
         for ($i = 0, $junto = null; $i < 60 && $junto === null; $i++) {
             [$x, $tx] = $this->diaTrabajo(self::AGENTE, date('Y-m-d', strtotime("{$f} +4 days")), $i);
             $junto = $this->tiposDia(self::SUSTITUTO, $x) === ['trabajo:'.($tx === 'dia' ? 'noche' : 'dia')] ? $x : null;
         }
-        $this->assertStringContainsString('ni por urgencia', $this->rechazado(1, '/cuadrantes/ajuste', $this->ajuste((string) $junto, ['cubrir' => '1', 'cubrir_forzar' => '1', 'sustitutos' => [$tx => self::SUSTITUTO]])));
+        $cubrir = $this->ajuste((string) $junto, ['cubrir' => '1', 'sustitutos' => [$tx => self::SUSTITUTO]]);
+        $this->assertStringContainsString('24 h seguidas', $this->rechazado(1, '/cuadrantes/ajuste', $cubrir));
+        $this->ok(1, '/cuadrantes/ajuste', $cubrir + ['cubrir_forzar' => '1']);
+        $this->assertEqualsCanonicalizing(['trabajo:dia', 'trabajo:noche'], $this->tiposDia(self::SUSTITUTO, (string) $junto));
         for ($i = 0, $d = null; $i < 60 && $d === null; $i++) {
             [$x, $tx] = $this->diaTrabajo(self::AGENTE, date('Y-m-d', strtotime("{$f} +4 days")), $i);
             $d = str_starts_with($this->tiposDia(self::SUSTITUTO, $x)[0] ?? '', 'trabajo') ? $x : null;

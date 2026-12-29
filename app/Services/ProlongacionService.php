@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Prolongación de jornada. Quien la comunica la deja pendiente; la aprueba un administrador o un
- * responsable del cuadrante (también la suya). Ellos pueden asignarla ya aprobada. Por defecto cuenta para las horas extra: quien la aprueba puede desmarcarlo.
+ * responsable del cuadrante (también la suya). Ellos pueden asignarla ya aprobada. Suele ser por fuerza mayor: no cuenta para las horas extra salvo que lo marque quien la aprueba.
  */
 class ProlongacionService
 {
@@ -254,7 +254,7 @@ class ProlongacionService
 
         $id = ComoUsuario::run($u, fn () => $this->insertar([
             'solicitante_id' => $u->id, 'creado_por_id' => $u->id, 'fecha' => $f, 'turno' => $turno, ...$horas,
-            'motivo' => $motivo, 'cuenta_para_prioridad' => true, 'origen' => 'solicitud', 'estado' => 'pendiente_aprobacion',
+            'motivo' => $motivo, 'cuenta_para_prioridad' => false, 'origen' => 'solicitud', 'estado' => 'pendiente_aprobacion',
         ]));
 
         $s = $this->find($id);
@@ -290,9 +290,9 @@ class ProlongacionService
 
     /**
      * El administrador o un responsable del cuadrante la asigna directamente (queda aprobada).
-     * $cuentaHorasExtra: si suma para la prioridad de horas extra (por defecto, sí).
+     * $cuentaHorasExtra: si suma para la prioridad de horas extra (por defecto, no).
      */
-    public function asignar(Policia $u, int $pid, string $f, string $turno, mixed $desde, mixed $hasta, string $motivo, bool $cuentaHorasExtra = true): object
+    public function asignar(Policia $u, int $pid, string $f, string $turno, mixed $desde, mixed $hasta, string $motivo, bool $cuentaHorasExtra = false): object
     {
         if (! $this->puedeAsignar($u)) {
             throw new ErrorNegocio('No tienes permiso para asignar prolongaciones de jornada.');
@@ -331,8 +331,8 @@ class ProlongacionService
         return $id;
     }
 
-    /** $cuentaHorasExtra: quien aprueba decide si suma para la prioridad de horas extra (por defecto, sí). */
-    public function aprobar(Policia $u, int $id, bool $cuentaHorasExtra = true): object
+    /** $cuentaHorasExtra: quien aprueba decide si suma para la prioridad de horas extra (por defecto, no). */
+    public function aprobar(Policia $u, int $id, bool $cuentaHorasExtra = false): object
     {
         $s = $this->find($id) ?? throw new ErrorNegocio('Solicitud no encontrada.');
         if ($s->estado !== 'pendiente_aprobacion') {

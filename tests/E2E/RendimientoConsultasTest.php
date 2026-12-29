@@ -183,7 +183,7 @@ class RendimientoConsultasTest extends E2ETestCase
             }
         }
         $this->assertCount(2, $vistos, 'Hay casos que pueden y casos que no');
-        $this->assertSame('No puedes apuntarte a este turno extra: el '.Fechas::corta($f).' estás de baja.', $te->validar($f, 'dia', Policia::find(3), $datos)['self']);
+        $this->assertSame('No puedes apuntarte a este turno extra: ese día estás de baja.', $te->validar($f, 'dia', Policia::find(3), $datos)['self']);
         // Un agente o un día que no se han leído no se dan por libres: se leen aparte.
         $this->assertFalse($te->validar($f, 'dia', Policia::find(3), new AgendaAgentes([4], [$f]))['ok']);
         $this->assertFalse($te->validar($f, 'dia', Policia::find(3), new AgendaAgentes([3], [$this->dia(100)]))['ok']);

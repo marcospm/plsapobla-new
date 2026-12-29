@@ -64,10 +64,10 @@ class AjusteHorarioJornadaTest extends E2ETestCase
         $this->assertFalse($te->validar($manana, 'dia', $agente)['ok'], 'Con la tarde normal (hasta las 06:00) no cabe un Día a las 06:00');
 
         $base = ['policia_id' => self::AGENTE, 'fecha' => $f, 'modo' => 'noche', 'horario_medida' => 1, 'motivo' => 'Jornada reducida'];
-        // Un agente no puede; ni horas iguales, ni más de 12 h, ni horario en un día libre.
+        // Un agente no puede; ni horas iguales, ni pasarse de 12 h en unos minutos, ni horario en un día libre.
         $this->rechazado(self::AGENTE, '/cuadrantes/ajuste', $base + ['jornada_inicio' => '14:00', 'jornada_fin' => '18:00']);
         $this->rechazado(1, '/cuadrantes/ajuste', $base + ['jornada_inicio' => '14:00', 'jornada_fin' => '14:00']);
-        $this->assertStringContainsString('Añadir horas extra', $this->rechazado(1, '/cuadrantes/ajuste', $base + ['jornada_inicio' => '14:00', 'jornada_fin' => '02:30']));
+        $this->assertStringContainsString('Se pasa de 12 h en 10 min', $this->rechazado(1, '/cuadrantes/ajuste', $base + ['jornada_inicio' => '14:00', 'jornada_fin' => '02:10']));
         $this->rechazado(1, '/cuadrantes/ajuste', ['modo' => 'libre'] + $base + ['jornada_inicio' => '14:00', 'jornada_fin' => '18:00']);
         $this->assertNull(DB::table('app_cuadrante_dias')->where('fecha', $f)->whereNotNull('hora_inicio')->value('id'));
 

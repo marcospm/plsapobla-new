@@ -303,6 +303,20 @@ class CapturasGuiasTest extends E2ETestCase
         $this->guardarReglas(['complementos' => ['hojaHorasExtra' => false]]);
         $this->app->forgetScopedInstances();
 
+        // Buzón de sugerencias: le llega al subinspector, que ya la ha leído.
+        DB::table('policias')->where('id', 2)->update(['categoria' => 'Subinspector']);
+        $this->guardarReglas(['sugerencias' => ['destinatariosIds' => [2]]]);
+        $this->app->forgetScopedInstances();
+        $this->volcar('sugerencia-nueva', '/sugerencias?vista=nueva', 7);
+        $this->foto('s03-formulario', 'form fieldset', $main, alto: 2000);
+        $this->ok(7, '/sugerencias', ['mensaje' => 'Propongo poner un segundo cargador de radio en la sala, porque al empezar el turno siempre falta uno.', 'firma' => 'anonimo']);
+        $s = $this->ultimo('app_sugerencias');
+        $this->como(2)->get("/sugerencias/{$s->id}");
+        $this->volcar('sugerencias-enviadas', '/sugerencias?vista=enviadas', 7);
+        $this->foto('s05-enviadas', '[data-label="Estado"] .badge', $main);
+        $this->volcar('sugerencia-ver', "/sugerencias/{$s->id}", 7);
+        $this->foto('s06-ver', '.actions summary, .actions button.btn-danger', $main);
+
         // Turno específico con una especialidad.
         $this->ok(1, '/especialidades', ['codigo' => 'VIOGEN', 'nombre' => 'VioGén', 'descripcion' => 'Seguimiento de víctimas']);
         $e = $this->ultimo('app_especialidades');
@@ -527,7 +541,11 @@ class CapturasGuiasTest extends E2ETestCase
         $this->foto('t06-abiertos', '#card-plazo .tg-turno:nth-of-type(1) .js-plazo-uno, #card-plazo .tg-turno:nth-of-type(1) .js-plazo-cerrar-uno', '#card-plazo', null, $ancho, 3, $vista('card-plazo'));
         $this->foto('t07-cambiar-plazo', '#te-plazo-boton', '#te-plazo', null, $ancho, 3, $vista('card-plazo').'document.querySelector("#card-plazo .js-plazo-uno").click();document.querySelector("#te-plazo [data-dias=\'10\']").click();');
         $this->volcar('gestion-extra-ficha', "/turnos-extra/local-{$sinNadie->id}", $resp);
-        $this->foto('t08-apuntar', '#apuntar-agente button', '#apuntar-agente', null, $ancho);
+        // «Quién puede hacerlo» se pide al abrirla: en la foto va ya puesta en su fila.
+        $lista = $this->como($resp)->get("/turnos-extra/local-{$sinNadie->id}/quien-puede", ['X-Requested-With' => 'XMLHttpRequest'])->getContent();
+        $this->volcar('gestion-extra-quien', $url, $resp);
+        $this->foto('t08-apuntar', '.te-quien li:first-child form button', '.tg-turno:has(#foto-quien)', null, $ancho, 3, $vista('card-plazo')
+            .'var c=document.querySelector(".js-quien-puede[href$=\'local-'.$sinNadie->id.'/quien-puede\']").closest(".tg-turno").querySelector(".te-quien");c.id="foto-quien";c.closest("[data-te-mes-lista]").hidden=false;c.hidden=false;c.innerHTML='.json_encode($lista, JSON_HEX_TAG).';');
 
         // Plazo terminado: el reparto, con la antigüedad y el orden de preferencia de cada uno.
         foreach ([2, 3, 4, 6, 7] as $i => $pid) {

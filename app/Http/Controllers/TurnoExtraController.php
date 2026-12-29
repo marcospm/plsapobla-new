@@ -749,6 +749,21 @@ class TurnoExtraController extends Controller
             'sinNinguno' => $estado ? $this->reparto->dejaSinNinguno($estado)[$g['clave']] ?? null : null];
     }
 
+    /** «Quién puede hacerlo» de un turno abierto: la lista que se abre debajo de su fila en «Turnos abiertos». */
+    public function quienPuede(Request $request, string $ref)
+    {
+        abort_unless(TurnoExtraService::puedeApuntarOtros($request->user()), 403);
+        // Sin JavaScript se va a la ficha, donde también se apunta a un agente.
+        if (! $request->ajax()) {
+            return redirect()->to(route('turnos-extra.show', $ref).'#apuntar-agente');
+        }
+        [$origen, $id] = self::ref($ref);
+        $g = $this->reparto->grupo($origen === 'local' ? $id : -$id) ?? abort(404);
+
+        return view('turnos-extra._quien-puede', $this->reparto->quienPuede($g) + ['ref' => $ref, 'anio' => (int) substr($g['fecha'], 0, 4),
+            'abierto' => $g['estado'] === 'abierto' && TurnoExtraService::plazoAbierto($g['limite'])]);
+    }
+
     public function edit(Request $request, string $ref)
     {
         [$origen, $id] = self::ref($ref);
@@ -827,10 +842,17 @@ class TurnoExtraController extends Controller
             'cerrarplazo' => [fn () => $this->mun->cerrarPlazo($u, $id), self::PLAZO_CERRADO],
         ];
         [$fn, $ok] = $acciones[$accion] ?? abort(404);
+        // «Apuntar» desde «Quién puede hacerlo»: se queda en «Turnos abiertos», con la lista de ese turno abierta.
+        $enAbiertos = $accion === 'apuntar' && $request->input('volver') === 'abiertos'
+            ? redirect()->to(route('turnos-extra.index').'#card-plazo')->with('te_quien', $ref) : null;
         try {
             $r = $fn();
         } catch (ErrorNegocio $e) {
-            return redirect()->route('turnos-extra.show', $ref)->withErrors(['turno' => $e->getMessage()])->withInput();
+            return $enAbiertos ? $enAbiertos->withErrors(['plazo' => $e->getMessage()])
+                : redirect()->route('turnos-extra.show', $ref)->withErrors(['turno' => $e->getMessage()])->withInput();
+        }
+        if ($enAbiertos) {
+            return $enAbiertos->with('status', $ok);
         }
         if ($accion === 'apuntarse' && ($numero = $this->reparto->avisoNumero($u, (bool) $r))) {
             $ok .= ' '.$numero.' Lo tienes en «Turnos extra», debajo de tu lista.';

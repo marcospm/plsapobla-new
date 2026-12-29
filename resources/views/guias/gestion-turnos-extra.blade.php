@@ -132,8 +132,9 @@
     </x-slot:no>
 </x-guia-si-no>
 
-<x-guia-paso numero="8" titulo="Apunta a un agente en su nombre" img="t08-apuntar.png" ancha alt="Recuadro Apuntar a un agente en la ficha del turno">
-    <p>Si un agente te pide que lo apuntes, toca <strong>Apuntar agente</strong> en el turno, elígelo de la lista y toca <strong>Apuntar</strong>. Recibe un aviso, que también le pide que vuelva a decir con cuántos turnos se conforma, si ya lo había dicho.</p>
+<x-guia-paso numero="8" titulo="Mira quién puede y apunta a un agente" img="t08-apuntar.png" ancha alt="Lista Quién puede hacerlo de un turno abierto, con los que pueden apuntarse y los que no">
+    <p>En un turno abierto, toca <strong>Quién puede hacerlo</strong>. Debajo sale la lista: <strong>Pueden apuntarse</strong>, por orden de prioridad y con sus horas extra del año, y <strong>No pueden</strong>, cada uno con su razón. En el teléfono, toca <strong>No pueden</strong> para ver las razones y <strong>Cerrar lista</strong> para recogerla.</p>
+    <p>Si un agente te pide que lo apuntes, toca <strong>Apuntar</strong> al lado de su número y confírmalo. Recibe un aviso, que también le pide que vuelva a decir con cuántos turnos se conforma, si ya lo había dicho.</p>
 </x-guia-paso>
 <x-guia-si-no>
     <x-slot:si>
@@ -222,7 +223,7 @@
 <h2 class="guia-part">Corregir un turno: la ficha</h2>
 
 <x-guia-paso numero="13" titulo="Abre la ficha del turno" img="t13-ficha.png" ancha alt="Ficha de un turno con los asignados y los botones de gestión">
-    <p>Llegas con <strong>Ver ficha</strong> o <strong>Ver</strong>. Está quién lo tiene asignado y quién se ha apuntado (por orden de prioridad). Abajo del todo están los demás botones:</p>
+    <p>Llegas con <strong>Ver y editar</strong> o <strong>Ver</strong>. Está quién lo tiene asignado y quién se ha apuntado (por orden de prioridad). Abajo del todo están los demás botones:</p>
     <p>Mientras quedan plazas, junto a cada apuntado pone <strong>qué opción es para él</strong> este turno, entre los que tiene pendientes (por ejemplo, «Es su 5.ª opción de 7»), y cuáles prefiere antes. Si el que va delante en el orden de prioridad prefiere otros y a otro apuntado este le interesa más, sale un aviso. Es solo información: lo normal es repartir desde <strong>Repartir</strong> (paso 9).</p>
     <figure class="guia-captura"><img src="{{ \App\Support\Recurso::url('images/guias/t13b-preferencias.png') }}" alt="Aviso y apuntados con la opción que es este turno para cada uno" loading="lazy"></figure>    <figure class="guia-captura"><a href="{{ \App\Support\Recurso::url('images/guias/t16-ficha-botones.png') }}" target="_blank" rel="noopener" title="Ver la foto más grande"><img src="{{ \App\Support\Recurso::url('images/guias/t16-ficha-botones.png') }}" alt="Botones Asignar por urgencia, Editar y Eliminar al final de la ficha" loading="lazy"></a></figure>
     <table class="guia-estados">
@@ -236,11 +237,11 @@
 <x-guia-si-no>
     <x-slot:si>
         <li>Asignar por urgencia con el plazo todavía abierto o con el turno ya cubierto (se añade una plaza).</li>
-        <li>Marcar <strong>Asignar igualmente</strong> cuando la app avisa de que el agente no cumple la jornada o el descanso. Es decisión y responsabilidad tuya: piénsalo antes. Queda guardado en Auditoría, con lo que avisaba la app. No sirve para quien ese día está de vacaciones, AP, compensación, baja o permiso, ni si las horas se pisan con otro servicio suyo.</li>
+        <li>Marcar <strong>Asignar igualmente</strong> cuando la app avisa de que el agente no cumple la jornada o el descanso, aunque sean 24 h seguidas. Es decisión y responsabilidad tuya: piénsalo antes. Queda guardado en Auditoría, con lo que avisaba la app. No sirve para quien ese día está de vacaciones, AP, compensación, baja o permiso, ni si las horas se pisan con otro servicio suyo.</li>
     </x-slot:si>
     <x-slot:no>
         <li>Asignar por urgencia a quien no tiene cuadrante ese día o ya hace ese mismo turno.</li>
-        <li>Asignar horas que se pisan con otro servicio del agente, o Día y Tarde el mismo día. Ni con <strong>Asignar igualmente</strong>.</li>
+        <li>Asignar horas que se pisan con otro servicio del agente: no puede estar en dos sitios a la vez. Ni con <strong>Asignar igualmente</strong>.</li>
         <li>Asignar a quien está ausente ese día: primero cancela la ausencia y después asígnalo.</li>
         <li>Poner menos plazas que agentes asignados: primero tienes que desasignar a alguno.</li>
         <li>Cambiar la fecha o el horario si un agente asignado no puede hacer el nuevo: primero lo tienes que desasignar.</li>
@@ -253,6 +254,7 @@
         <li><strong>Se anula la ausencia</strong> (por ejemplo, el agente ya no hace vacaciones): repasa el turno. La convocatoria no siempre se borra sola; si ya no hace falta, elimínala.</li>
         <li><strong>Alguien no puede venir hoy y ya sabes quién lo cubre:</strong> no hace falta crear el turno. Al poner la baja en el cuadrante general, contesta que se cubre por urgencia y elige al agente: queda asignado como turno extra.</li>
         <li><strong>Un agente hace horas de más y no hace falta convocarlas:</strong> en el cuadrante general, toca su día y elige <strong>Añadir horas extra</strong> (si ese día libra, <strong>Ponerle a trabajar</strong> y <strong>Otras horas</strong>). Pon a qué hora empieza y termina (solo las horas de más) y el motivo. Antes de guardar ves cuántas horas haría seguidas y cuántas se suman. Queda asignado como turno extra, cuenta sus horas y le llega un aviso; a la plantilla no. En la misma pantalla las puedes <strong>Quitar</strong>.</li>
+        <li><strong>Le alargas la jornada desde el cuadrante:</strong> toca su día y <strong>Cambiar turno u horario</strong>. Hasta 12 h no suma. Lo que pase de 12 h se suma solo como horas extra: por ejemplo, un Día de 06:00 a 20:00 suma 2 h. Lo ves antes de guardar. Si vuelves a dejarla en 12 h o menos, o quitas el ajuste, esas horas extra desaparecen y se avisa al agente. Las prolongaciones van aparte: normalmente no cuentan.</li>
         <li><strong>El agente asignado coge la baja:</strong> cuando la baja se aprueba, la plaza vuelve a quedar libre. No se avisa a la plantilla: tienes que decidir tú si la vuelves a abrir (paso 12) o la asignas por urgencia. Si el turno era de otro municipio, te llega un aviso para que lo comuniques allí.</li>
         <li><strong>Cambias a mano en el cuadrante el día de un agente con un turno extra:</strong> si eliges <strong>Dejarlo libre</strong> se le quita el extra y la plaza queda libre. Si le cambias el horario, sigue siendo suyo y cuentan las horas nuevas. Al dejarlo libre, la misma pantalla te pide un <strong>plazo para apuntarse</strong>: ponlo, toca <strong>Abrir y avisar a la plantilla</strong> y el turno queda abierto.</li>
         <li><strong>Un agente que libra viene a trabajar:</strong> toca su día y <strong>Ponerle a trabajar</strong>. Un Día o una Tarde cuenta como turno extra. Si es un turno suyo que pasa de un día a otro, marca <strong>Un turno suyo que se mueve de otro día</strong> y elige qué día deja de trabajar: ese día queda libre y no suma horas.</li>
@@ -302,7 +304,7 @@
 <table class="guia-estados">
     <tr><td>Publicar</td><td><strong>Toda la plantilla</strong>, menos quien publica. Un solo aviso si publicas varios turnos juntos.</td></tr>
     <tr><td>Cambiar plazo · Cerrar ya</td><td>Nadie.</td></tr>
-    <tr><td>Apuntar agente</td><td>Solo ese agente.</td></tr>
+    <tr><td>Apuntar a un agente</td><td>Solo ese agente.</td></tr>
     <tr><td>Asignar</td><td>Solo ese agente. Los que no reciben el turno no reciben ningún aviso.</td></tr>
     <tr><td>Deshacer · Desasignar</td><td>Solo ese agente.</td></tr>
     <tr><td>Avisar de nuevo a la plantilla</td><td>Toda la plantilla.</td></tr>

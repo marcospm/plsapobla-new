@@ -38,8 +38,8 @@
                 <form method="POST" action="{{ route('prolongacion.aprobar', $s->id) }}" class="d-flex gap-2" style="align-items:center;flex-wrap:wrap">
                     @csrf
                     <input type="hidden" name="cuenta_para_prioridad" value="0">
-                    <label class="d-flex gap-2" style="align-items:center;width:100%"><input type="checkbox" name="cuenta_para_prioridad" value="1" id="p-cuenta" checked> Cuenta para horas extra</label>
-                    <p class="form-help" style="margin:0;width:100%">Por defecto cuenta: suma en sus horas extra. Desmárcalo si esta prolongación no debe sumar.</p>
+                    <label class="d-flex gap-2" style="align-items:center;width:100%"><input type="checkbox" name="cuenta_para_prioridad" value="1" id="p-cuenta"> Cuenta para horas extra</label>
+                    <p class="form-help" style="margin:0;width:100%">Normalmente no cuenta, porque suele ser por fuerza mayor. Márcalo solo si esta prolongación tiene que sumar en sus horas extra.</p>
                     <button class="btn btn-primary" type="submit">Aprobar</button>
                 </form>
                 <details class="accion-motivo">

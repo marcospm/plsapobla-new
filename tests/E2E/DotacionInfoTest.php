@@ -56,7 +56,7 @@ class DotacionInfoTest extends E2ETestCase
             $this->assertStringContainsString($plazoTexto, $ventana, 'Sale cuándo termina el plazo');
             $this->assertStringContainsString('Plazo para apuntarse abierto', $ventana);
             $this->assertStringContainsString('Feria', $ventana);
-            $this->assertStringContainsString('>Ver ficha</a>', $ventana);
+            $this->assertStringContainsString('>Ver y editar</a>', $ventana);
             $this->assertStringContainsString('>Cerrar</button>', $ventana);
             $this->assertStringContainsString('#card-por-cubrir', $ventana);
             $this->assertStringNotContainsString('id="dotacion-info-'.$sinNada.'"', $html);

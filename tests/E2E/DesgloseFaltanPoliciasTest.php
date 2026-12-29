@@ -120,10 +120,10 @@ class DesgloseFaltanPoliciasTest extends E2ETestCase
         $this->assertNull($motivo('noche'));
         DB::table('app_policia_tutor')->insert(['policia_id' => 5, 'fecha_inicio' => $f, 'fecha_fin' => $f, 'hora_inicio' => '08:00', 'hora_fin' => '15:00']);
         $tutor = 'Es policía tutor el '.Fechas::corta($f).' de 08:00 a 15:00: ';
-        $this->assertSame("{$tutor}se pisan", $motivo('dia'));
-        $this->assertSame("{$tutor}se pisan", $motivo('extra@14:00-20:00'));
-        $this->assertSame("{$tutor}solo quedarían 3 h de descanso (mínimo 11 h)", $motivo('noche'));
-        $this->assertSame("{$tutor}serían 18 h seguidas (máximo 16 h)", $motivo('extra@15:00-02:00'));
+        $this->assertSame("{$tutor}las horas se pisan", $motivo('dia'));
+        $this->assertSame("{$tutor}las horas se pisan", $motivo('extra@14:00-20:00'));
+        $this->assertSame("{$tutor}solo habría 3 h de descanso y hacen falta 11 h", $motivo('noche'));
+        $this->assertSame("{$tutor}serían 18 h seguidas y el máximo son 16 h", $motivo('extra@15:00-02:00'));
         $this->assertNull($motivo('extra@15:00-20:00'), 'Uno detrás de otro, 12 h');
         $this->assertStringNotContainsString('tutor', (string) $motivo('dia', 1), 'Al día siguiente ya ha descansado');
     }

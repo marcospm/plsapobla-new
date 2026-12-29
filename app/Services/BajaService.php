@@ -263,7 +263,14 @@ class BajaService extends AusenciaService
         $ini = substr($s->fecha_inicio, 0, 10);
         $fin = substr($s->fecha_fin, 0, 10);
 
-        $this->resolver($user, $id, 'aprobar');
+        ComoUsuario::transaccion(function () use ($user, $id, $sol, $ini, $fin) {
+            // Las horas de más de una jornada alargada se van con ella. Las de días ya pasados las hizo: se quedan.
+            $cuadrante = app(CuadranteAdminService::class);
+            for ($f = max($ini, Fechas::hoy()); $f <= $fin; $f = date('Y-m-d', strtotime("{$f} +1 day"))) {
+                $cuadrante->quitarHorasDeMas($user, (int) $sol->id, $f);
+            }
+            $this->resolver($user, $id, 'aprobar');
+        });
 
         // Días que la función SQL ha marcado como baja.
         $diasBaja = DB::table('app_cuadrante_dias as d')->join('app_cuadrantes as c', 'c.id', '=', 'd.cuadrante_id')

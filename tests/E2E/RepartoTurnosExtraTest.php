@@ -101,7 +101,7 @@ class RepartoTurnosExtraTest extends E2ETestCase
         // Los turnos que no puede coger salen en gris, con el motivo.
         $noPuede = collect([3, 4, 5, 6, 7])->first(fn ($pid) => count($puede[$pid]) < count(self::$turnos));
         if ($noPuede) {
-            $this->puedeVer($noPuede, '/turnos-extra')->assertSee('te-fila-no', false)->assertSee('No puedes:')->assertSee('Turnos que no puedes hacer (');
+            $this->puedeVer($noPuede, '/turnos-extra')->assertSee('te-fila-no', false)->assertSee('Por qué no puedes hacerlo:')->assertSee('Turnos que no puedes hacer (')->assertSee('y la razón de por qué no los puedes hacer');
         }
 
         [$t1, $t2] = [$puede[$a][0], $puede[$a][1]];

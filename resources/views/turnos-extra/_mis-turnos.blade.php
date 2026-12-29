@@ -102,7 +102,7 @@
                 {{-- Primero los que puede hacer; los demás, plegados al final del mes. --}}
                 @foreach ($delMes->partition(fn ($a) => $a['apuntado'] || $a['puede']) as $parte => $turnosParte)
                 @continue($turnosParte->isEmpty())
-                @if ($parte === 1)<details class="te-no-puedes"><summary>Turnos que no puedes hacer ({{ $turnosParte->count() }})</summary>@endif
+                @if ($parte === 1)<details class="te-no-puedes"><summary><strong>Turnos que no puedes hacer ({{ $turnosParte->count() }})</strong> <span>y la razón de por qué no los puedes hacer</span></summary>@endif
                 <ul class="te-tarjetas">
                     @foreach ($turnosParte as $a)
                         @php $g = $a['g']; @endphp
@@ -119,6 +119,7 @@
                                     <span class="te-tarjeta-meta te-puesto">@if ($pto['de'] === 1)De momento eres el único apuntado.@elseif ($a['apuntado'])Por horas y antigüedad vas el <strong>{{ $pto['puesto'] }}.º de {{ $pto['de'] }}</strong>.@else Si te apuntas, irías el <strong>{{ $pto['puesto'] }}.º de {{ $pto['de'] }}</strong> por horas y antigüedad.@endif</span>
                                 @endif
                             </div>
+                            @unless ($a['puede'])<p class="te-motivo-no"><strong>Por qué no puedes hacerlo:</strong> {{ $a['porque'] }}</p>@endunless
                             <div class="te-tarjeta-accion">
                                 @if ($a['apuntado'])
                                     <span class="te-ok">✓ Estás apuntado</span>
@@ -139,8 +140,6 @@
                                         <input type="hidden" name="turnos[]" value="{{ $g['rep'] }}">
                                         <button class="btn btn-primary btn-grande" type="submit">Apuntarme</button>
                                     </form>
-                                @else
-                                    <span class="te-motivo-no">No puedes: {{ $a['motivo'] }}</span>
                                 @endif
                                 <a href="{{ route('turnos-extra.show', $g['ref']) }}" class="te-ver">Ver detalles</a>
                             </div>

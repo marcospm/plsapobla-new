@@ -75,7 +75,7 @@ class CuadranteAdminController extends Controller
             'computo' => $valida ? Prioridad::textoDia(Prioridad::porDia($f, $f)["{$pid}|{$f}"] ?? null, $estado) : null,
             'plazasLibres' => $this->plazasPorAbrir($request),
             'p' => $p, 'fecha' => $f, 'dias' => $valida ? $this->svc->diasDe($pid, $f) : collect(), 'aj' => $valida ? $this->svc->ajuste($pid, $f) : null,
-            'contexto' => $contexto,
+            'contexto' => $contexto, 'deMas' => $valida ? $this->svc->horasDeMasDe($pid, $f) : collect(),
             // Día o Tarde en un día libre son horas extra, salvo que mueva un turno suyo de otro día.
             'seriaExtra' => $valida && $this->svc->seriaExtra($pid, $f), 'paraMover' => $valida ? $this->svc->turnosParaMover($pid, $f) : [],
             'historial' => $valida ? $this->svc->historialDia($pid, $f) : [],
@@ -218,13 +218,20 @@ class CuadranteAdminController extends Controller
             return $volver->with('status', $nuevo ? self::textoHoras($extra) : 'Horario del turno extra cambiado: ahora cuenta '.Prioridad::formatoHoras(Prioridad::horasExtraLocal($extra->turno)).' h. Se ha avisado al agente.')
                 ->with('deshacer', $nuevo ? self::deshacerHoras($extra) : null);
         }
-        $volver->with('status', 'Día cambiado y registrado en auditoría.'.($this->svc->plazasLibres ? ' El turno extra que tenía asignado ha quedado libre y se le ha avisado.' : ''))
+        // Su jornada pasa de 12 h: lo que sobra se le ha puesto como horas extra, que se van si se quita o se acorta.
+        $deMas = collect($this->svc->horasDeMas);
+        $horas = match (true) {
+            $deMas->isNotEmpty() => ' Lo que pasa de 12 h se suma a sus horas extra: '.Prioridad::formatoHoras($deMas->sum(fn ($x) => Prioridad::horasExtraLocal($x->turno))).' h. Se ha avisado al agente.',
+            $this->svc->horasQuitadas > 0 => self::textoHorasQuitadas($this->svc->horasQuitadas),
+            default => '',
+        };
+        $volver->with('status', 'Día cambiado y registrado en auditoría.'.$horas.($this->svc->plazasLibres ? ' El turno extra que tenía asignado ha quedado libre y se le ha avisado.' : ''))
             ->with('plazas_libres', $this->svc->plazasLibres);
         // Si el día no tenía ajuste, quitarlo lo deja exactamente como estaba.
         if (! $habiaAjuste) {
             $volver->with('deshacer', Deshacer::datos(route('cuadrantes.quitarAjuste'), ['policia_id' => (int) $d['policia_id'], 'fecha' => $d['fecha']],
                 $habiaAusencia ? '¿Deshacer el ajuste? Vuelve su turno de trabajo. La ausencia que tenía ya está anulada: si hace falta, ponla otra vez.'
-                    : '¿Deshacer el ajuste? El día vuelve a como estaba.'.($this->svc->plazasLibres ? ' El turno extra que tenía no vuelve: habría que asignárselo otra vez.' : '')));
+                    : '¿Deshacer el ajuste? El día vuelve a como estaba.'.($deMas->isNotEmpty() ? ' Las horas extra que se le han sumado se quitan.' : '').($this->svc->plazasLibres ? ' El turno extra que tenía no vuelve: habría que asignárselo otra vez.' : '')));
         }
 
         return $volver;
@@ -254,6 +261,11 @@ class CuadranteAdminController extends Controller
             ->with('plazas_libres', $this->svc->plazasLibres);
 
         return $r['errores'] ? $volver->withErrors(['ajuste' => "No se han podido cambiar:\n".implode("\n", $r['errores'])])->withInput() : $volver;
+    }
+
+    private static function textoHorasQuitadas(float $horas): string
+    {
+        return ' Se han quitado las '.Prioridad::formatoHoras($horas).' h extra que tenía por alargar la jornada y se ha avisado al agente.';
     }
 
     private static function textoHoras(object $extra): string
@@ -333,7 +345,8 @@ class CuadranteAdminController extends Controller
         $d = $request->validate(['policia_id' => ['required', 'integer'], 'fecha' => ['required', 'date_format:Y-m-d']]);
         $this->svc->quitarAjuste($request->user(), (int) $d['policia_id'], $d['fecha']);
 
-        return redirect()->route('cuadrantes.ajuste', ['policia' => $d['policia_id'], 'fecha' => $d['fecha']])->with('status', 'Ajuste quitado: el día vuelve a como estaba. Si antes tenía una ausencia ya anulada, queda su turno de trabajo. Si era un turno movido, vuelve a su día.')
+        return redirect()->route('cuadrantes.ajuste', ['policia' => $d['policia_id'], 'fecha' => $d['fecha']])->with('status', 'Ajuste quitado: el día vuelve a como estaba. Si antes tenía una ausencia ya anulada, queda su turno de trabajo. Si era un turno movido, vuelve a su día.'
+            .($this->svc->horasQuitadas > 0 ? self::textoHorasQuitadas($this->svc->horasQuitadas) : ''))
             ->with('plazas_libres', $this->svc->plazasLibres);
     }
 

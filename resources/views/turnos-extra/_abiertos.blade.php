@@ -11,8 +11,9 @@
     $plazoMarcados = (array) old('plazo_turnos', []);
     $puedeCerrar = app(\App\Services\TurnoExtraService::class)->puedeEliminar(auth()->user());
     $apuntarOtros = \App\Services\TurnoExtraService::puedeApuntarOtros(auth()->user());
+    $textoFicha = app(\App\Services\TurnoExtraService::class)->textoFicha(auth()->user());
     $mesesAbiertos = $enPlazo->groupBy('mes');
-    $mesAbierto = $enPlazo->first(fn ($t) => in_array($t['valor'], $plazoMarcados, true))['mes'] ?? $mesesAbiertos->keys()->first();
+    $mesAbierto = $enPlazo->first(fn ($t) => in_array($t['valor'], $plazoMarcados, true) || session('te_quien') === $t['ref'])['mes'] ?? $mesesAbiertos->keys()->first();
     // Para marcar de golpe los que terminan el mismo día.
     $porDia = $enPlazo->whereNotNull('valor')->groupBy(fn ($t) => \App\Services\TurnoExtraService::diaDelPlazo($t['limite']))->sortKeys();
 @endphp

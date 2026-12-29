@@ -103,7 +103,7 @@ class HorasDeProlongacionesYEspecialesTest extends E2ETestCase
         $this->assertSame(60, (int) $svc->crear($agente, $trabajo, self::$esp, '18:00', '19:00', null)->minutos);
 
         // Las mismas reglas de jornada que el cuadrante, también si ya están hechas, y nunca estando ausente.
-        $this->falla('de descanso (mínimo 11 h)', fn () => $svc->crear($agente, $trabajo, self::$esp, '19:00', '23:00', null));
+        $this->falla('de descanso y hacen falta 11 h', fn () => $svc->crear($agente, $trabajo, self::$esp, '19:00', '23:00', null));
         $ausente = $this->diaLibreHolgado(self::AGENTE, $this->dia(60));
         DB::table('app_solicitudes_baja')->insert(['solicitante_id' => self::AGENTE, 'fecha_inicio' => $ausente, 'fecha_fin' => $ausente, 'estado' => 'aprobada']);
         $this->falla('estás de baja', fn () => $svc->crear($agente, $ausente, self::$esp, '09:00', '10:00', null));
@@ -123,7 +123,7 @@ class HorasDeProlongacionesYEspecialesTest extends E2ETestCase
         $agente = Policia::find(self::AGENTE);
         $svc = app(TurnoEspecificoService::class);
         $f = $this->diaDe('dia');
-        $this->falla('Tienes turno en el cuadrante el '.Fechas::corta($f).' de 06:00 a 18:00: se pisan', fn () => $svc->crear($agente, $f, self::$esp, '16:00', '19:00', null));
+        $this->falla('Tienes turno en el cuadrante el '.Fechas::corta($f).' de 06:00 a 18:00: las horas se pisan', fn () => $svc->crear($agente, $f, self::$esp, '16:00', '19:00', null));
         $s = $svc->crear($agente, $f, self::$esp, '18:30', '20:00', null);
         $this->assertSame([90, '18:30', '20:00'], [(int) $s->minutos, $s->hora_inicio, $s->hora_fin]);
         $this->falla('un servicio especial', fn () => $svc->crear($agente, $f, self::$esp, '19:00', '21:00', null));
@@ -154,9 +154,9 @@ class HorasDeProlongacionesYEspecialesTest extends E2ETestCase
         $s = $this->especial($f, '08:00', '10:00');
         $especial = 'Tiene un servicio especial el '.Fechas::corta($f).' de 08:00 a 10:00: ';
         $this->assertNull($motivo('extra@11:00-14:00'), 'De 8 a 14, 6 h en total');
-        $this->assertSame("{$especial}se pisan", $motivo('dia'));
-        $this->assertSame("{$especial}se pisan", $motivo('extra@09:00-12:00'));
-        $this->assertSame("{$especial}solo quedarían 8 h de descanso (mínimo 11 h)", $motivo('noche'));
+        $this->assertSame("{$especial}las horas se pisan", $motivo('dia'));
+        $this->assertSame("{$especial}las horas se pisan", $motivo('extra@09:00-12:00'));
+        $this->assertSame("{$especial}solo habría 8 h de descanso y hacen falta 11 h", $motivo('noche'));
 
         app(TurnoEspecificoService::class)->cancelar(Policia::find(1), (int) $s->id, 'Ya no hace falta');
         $this->assertNull($motivo('dia'), 'Cancelado, ya no cuenta');

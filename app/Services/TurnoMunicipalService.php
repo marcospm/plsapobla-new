@@ -158,19 +158,22 @@ class TurnoMunicipalService
     /**
      * ¿Puede el agente hacer este turno? Como TurnoExtraService::validar().
      *
-     * @return array{ok: bool, motivo?: string, error?: string, self?: string}
+     * @return array{ok: bool, motivo?: string, error?: string, self?: string, porque?: string}
      */
     public function validar(object $t, ?Policia $p, ?AgendaAgentes $datos = null): array
     {
         if (! $p || $p->eliminado || ! $p->activo) {
-            return ['ok' => false, 'motivo' => 'Agente no disponible', 'error' => 'El policía no está activo.', 'self' => 'No puedes apuntarte: tu usuario no está disponible.'];
+            return ['ok' => false, 'motivo' => 'Agente no disponible', 'error' => 'El policía no está activo.', 'self' => TurnoExtraService::NO_PUEDES.'tu usuario no está disponible.', 'porque' => 'Tu usuario no está disponible.'];
         }
         try {
             $this->assertJornada($t, $p, $datos);
         } catch (ErrorNegocio $e) {
             $motivo = rtrim((string) preg_replace('/^Nº [^:]+:\s*/u', '', $e->getMessage()), '.');
 
-            return ['ok' => false, 'motivo' => $motivo, 'error' => $e->getMessage(), 'self' => "No puedes apuntarte a este turno extra: {$motivo}."];
+            // «Está de baja…», «Tiene un turno…» → «estás de baja…», «tienes un turno…»
+            $porque = lcfirst((string) preg_replace(['/^está /u', '/^tiene /u', '/^es /u'], ['estás ', 'tienes ', 'eres '], $motivo));
+
+            return ['ok' => false, 'motivo' => ucfirst($motivo), 'error' => $e->getMessage(), 'self' => TurnoExtraService::NO_PUEDES."{$porque}.", 'porque' => ucfirst($porque).'.'];
         }
 
         return ['ok' => true];
@@ -208,16 +211,16 @@ class TurnoMunicipalService
         $datos = $datos?->cubre($pid, $f) && $datos->cubre($pid, $fin) ? $datos : new AgendaAgentes([$pid], [$f, $fin]);
         for ($i = 0; $f <= $fin && $i < 31; $i++) {
             $ausencia = $datos->ausencia($pid, $f);
-            $motivo = $ausencia ? "{$ausencia} el ".Fechas::corta($f) : ($datos->choque($pid, $f, $b, isset($t->id) ? ['municipal', (int) $t->id] : null)['motivo'] ?? null);
-            if ($motivo) {
-                throw new ErrorNegocio('Nº '.($p->numero_interno ?: $pid).": {$motivo}");
+            $choque = $ausencia ? null : $datos->choque($pid, $f, $b, isset($t->id) ? ['municipal', (int) $t->id] : null);
+            if ($ausencia || $choque) {
+                throw new ErrorNegocio('Nº '.($p->numero_interno ?: $pid).': '.($ausencia ? "está de {$ausencia} el ".Fechas::corta($f) : ($choque['tutor'] ? 'es ' : 'tiene ').$choque['motivo']).'.');
             }
-            Jornada::assertAlAnadir($p, $f, $b, 'el turno extra de otro municipio', $datos);
+            Jornada::assertAlAnadir($p, $f, $b, $datos);
             $f = (new DateTimeImmutable($f))->modify('+1 day')->format('Y-m-d');
         }
     }
 
-    /** Ni por urgencia se asigna un turno que se pisa con otro servicio o que junta Día y Tarde el mismo día. */
+    /** Ni por urgencia se asigna un turno que se pisa con otro servicio. */
     private function assertPosible(object $t, Policia $p): void
     {
         $b = self::bloque($t);

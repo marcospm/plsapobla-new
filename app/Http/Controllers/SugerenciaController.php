@@ -14,9 +14,10 @@ class SugerenciaController extends Controller
     public function index(Request $request)
     {
         $u = $request->user();
-        $buzon = $this->svc->puedeVerBuzon($u);
-        $recibidas = $buzon ? DB::table(SugerenciaService::TABLA)->when(! $u->isAdmin(), fn ($q) => $q->whereRaw('json_contains(destinatario_ids, ?)', [json_encode([(int) $u->id])]))
+        $buzon = $this->svc->recibeBuzon($u);
+        $recibidas = $buzon ? DB::table(SugerenciaService::TABLA)->whereRaw('json_contains(destinatario_ids, ?)', [json_encode([(int) $u->id])])
             ->orderByDesc('id')->limit(200)->get() : collect();
+        $destinatarios = $this->svc->destinatarios();
 
         $vista = in_array($request->query('vista'), ['recibidas', 'enviadas', 'nueva'], true) ? $request->query('vista') : ($buzon ? 'recibidas' : 'enviadas');
         if ($vista === 'recibidas' && ! $buzon) {
@@ -25,8 +26,8 @@ class SugerenciaController extends Controller
 
         return view('sugerencias.index', ['vista' => $vista, 'buzon' => $buzon, 'recibidas' => $recibidas,
             'sinLeer' => $recibidas->filter(fn ($s) => $this->svc->esDestinatario($s, $u) && ! SugerenciaService::leidaPor($s, (int) $u->id))->count(),
-            'destinatarios' => $this->svc->destinatarios()->reject(fn ($p) => $p->id === $u->id), 'enviadas' => DB::table(SugerenciaService::TABLA)->where('autor_id', $u->id)->orderByDesc('id')->get(),
-            'policias' => Policia::all()->keyBy('id'), 'svc' => $this->svc, 'hayDestinatarios' => $this->svc->destinatarios()->reject(fn ($p) => $p->id === $u->id)->isNotEmpty()]);
+            'llegaA' => SugerenciaService::textoDestinatarios($destinatarios->reject(fn ($p) => $p->id === $u->id)->values()), 'enviadas' => DB::table(SugerenciaService::TABLA)->where('autor_id', $u->id)->orderByDesc('id')->get(),
+            'policias' => Policia::all()->keyBy('id'), 'svc' => $this->svc, 'hayDestinatarios' => $destinatarios->contains(fn ($p) => $p->id !== $u->id)]);
     }
 
     public function store(Request $request)

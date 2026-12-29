@@ -42,7 +42,7 @@
                                     <dt>Asignados</dt><dd>{{ implode(', ', $c['asignados']) }}</dd>
                                 @endif
                             </dl>
-                            <a class="btn btn-sm btn-secondary" href="{{ $c['url'] }}">Ver ficha</a>
+                            <a class="btn btn-sm btn-secondary" href="{{ $c['url'] }}">{{ app(\App\Services\TurnoExtraService::class)->textoFicha(auth()->user()) }}</a>
                         </div>
                     @endforeach
                 @endif

@@ -16,7 +16,7 @@
 <div class="container">
     <x-cabecera :titulo="$titulo" ayuda="Cambia lo que hace un agente un día concreto." :volver="route('cuadrante', ['mes' => substr($fecha, 0, 7)])">
         @if (in_array($accion, ['trabajar', 'turno', null], true))
-            <x-slot:mas>Día o Tarde cambian el turno que tiene ese día. Si ese día libra, cuenta como turno extra (12 h, o las del horario que pongas), salvo que sea un turno suyo que mueves de otro día: eliges cuál y ese día queda libre. Para sumarle horas a un día en que ya trabaja, usa «Añadir horas extra». Puedes cambiar el horario de la jornada (por ejemplo, una tarde de 14:00 a 18:00), sin pasar de 12 h. Se comprueban el descanso y las horas máximas: si no se cumplen, te lo dice y puedes marcar «Asignar igualmente».</x-slot:mas>
+            <x-slot:mas>Día o Tarde cambian el turno que tiene ese día. Si ese día libra, cuenta como turno extra (12 h, o las del horario que pongas), salvo que sea un turno suyo que mueves de otro día: eliges cuál y ese día queda libre. Puedes cambiar el horario de la jornada (por ejemplo, una tarde de 14:00 a 18:00): hasta 12 h no suma horas extra; lo que pase de 12 h se suma solo a sus horas extra. Se comprueban el descanso y las horas máximas: si no se cumplen, te lo dice y puedes marcar «Asignar igualmente».</x-slot:mas>
         @endif
         @if (in_array($accion, ['ausencia', null], true))
             <x-slot:mas>AP, vacaciones, compensación, baja y permiso se registran como si los pidieras en nombre del agente desde su apartado, con las mismas reglas (antelación, días que le quedan, dotación mínima, otras ausencias…): si no se cumple alguna, no se pone y te dice por qué. Si se cumplen, quedan aprobadas, salen en su lista, gastan días y se avisa al agente; para quitarlas, cancélalas desde la lista. El AP y la baja piden motivo (mínimo 5 caracteres); el permiso, su tipo (el documento no hace falta). Si el día tiene varios turnos, elige de cuál es el AP o la compensación. En las vacaciones puedes elegir de qué año son los días; en el AP lo pone la app: primero los que le quedan del año anterior.</x-slot:mas>
@@ -84,7 +84,10 @@
                 <input type="hidden" name="policia_id" value="{{ $p->id }}"><input type="hidden" name="fecha" value="{{ $fecha }}">
                 @php
                     $trabajos = $dias->where('tipo', 'trabajo');
-                    $turnoHoy = $trabajos->count() === 1 ? $CM::normalizar($trabajos->first()->turno) : null;
+                    // Sin los turnos extra: su turno de ese día. Si la jornada pasa de 12 h, sus horas son las de toda la jornada.
+                    $propios = $trabajos->reject(fn ($d) => $extras->has(trim((string) $d->turno)));
+                    $turnoHoy = $propios->count() === 1 ? $CM::normalizar($propios->first()->turno) : null;
+                    $jornada = $deMas->isNotEmpty() ? ($aj['jornada'] ?? null) : null;
                     // «Cambiar turno u horario»: el turno que tiene ya elegido y las horas a la vista.
                     $pideHorario = $accion === 'turno' && in_array($turnoHoy, ['dia', 'noche'], true);
                     $modoInicial = old('policias') ? null : old('modo', $pideHorario ? $turnoHoy : ($accion === 'libre' ? 'libre' : null));
@@ -124,10 +127,10 @@
                 <div id="aj-horario" class="mb-3" @if (! in_array($modoInicial, ['dia', 'noche'], true)) hidden @endif>
                     <label class="d-flex gap-2 casilla-texto"><input type="checkbox" name="horario_medida" value="1" id="aj-horario-medida" @checked($medida)> Cambiar el horario de la jornada (por ejemplo, una tarde de 14:00 a 18:00)</label>
                     <div class="d-flex gap-2 flex-wrap mt-2" id="aj-horario-horas" @unless ($medida) hidden @endunless>
-                        <div class="form-group"><label class="form-label" for="aj-ji">Empieza</label><input class="form-control" type="time" id="aj-ji" name="jornada_inicio" value="{{ old('policias') ? '' : old('jornada_inicio', $conHorario->hora_inicio ?? '') }}"></div>
-                        <div class="form-group"><label class="form-label" for="aj-jf">Termina</label><input class="form-control" type="time" id="aj-jf" name="jornada_fin" value="{{ old('policias') ? '' : old('jornada_fin', $conHorario->hora_fin ?? '') }}"></div>
+                        <div class="form-group"><label class="form-label" for="aj-ji">Empieza</label><input class="form-control" type="time" id="aj-ji" name="jornada_inicio" value="{{ old('policias') ? '' : old('jornada_inicio', $jornada[0] ?? $conHorario->hora_inicio ?? '') }}"></div>
+                        <div class="form-group"><label class="form-label" for="aj-jf">Termina</label><input class="form-control" type="time" id="aj-jf" name="jornada_fin" value="{{ old('policias') ? '' : old('jornada_fin', $jornada[1] ?? $conHorario->hora_fin ?? '') }}"></div>
                     </div>
-                    <p class="form-help" id="aj-horario-ayuda" @unless ($medida) hidden @endunless>Si termina antes de empezar, acaba al día siguiente. Con menos horas de jornada, el agente tiene más margen de descanso para turnos extra.</p>
+                    <p class="form-help" id="aj-horario-ayuda" @unless ($medida) hidden @endunless>Si termina antes de empezar, acaba al día siguiente. Lo que pase de 12 h son horas extra. Con menos horas de jornada, el agente tiene más margen de descanso para turnos extra.</p>
                 </div>
                 @if ($seriaExtra && $estado !== 'trabaja')
                     <fieldset id="aj-extra" class="form-group" @if (! in_array($modoInicial, ['dia', 'noche'], true)) hidden @endif><legend class="form-label">Ese día libra. ¿Qué es?</legend>
@@ -199,7 +202,9 @@
                 @endif
                 {{-- Al elegir, antes de guardar: si suma horas extra y cuántas. --}}
                 <p class="computo-dia mb-3" id="aj-computo" role="status" data-seria-extra="{{ $seriaExtra ? 1 : 0 }}"
-                    data-extras="{{ $extras->isEmpty() ? '' : \App\Support\Prioridad::formatoHoras($extras->sum(fn ($v) => \App\Support\Prioridad::horasExtraLocal($v->turno))) }}" hidden></p>
+                    data-extras="{{ $extras->isEmpty() ? '' : \App\Support\Prioridad::formatoHoras($extras->sum(fn ($v) => \App\Support\Prioridad::horasExtraLocal($v->turno))) }}"
+                    data-extras-aparte="{{ ($aparte = $extras->reject(fn ($v) => $deMas->contains('id', $v->id))->sum(fn ($v) => \App\Support\Prioridad::horasExtraLocal($v->turno))) > 0 ? \App\Support\Prioridad::formatoHoras($aparte) : '' }}"
+                    data-de-mas="{{ $deMas->isEmpty() ? '' : \App\Support\Prioridad::formatoHoras($deMas->sum(fn ($v) => \App\Support\Prioridad::horasExtraLocal($v->turno))) }}" hidden></p>
                 <div class="form-group"><label class="form-label" for="aj-motivo">Motivo <small class="text-muted">{{ $accion === 'ausencia' ? '(obligatorio para baja y AP)' : '(opcional)' }}</small></label><input class="form-control" id="aj-motivo" name="motivo" maxlength="300" value="{{ old('policias') ? '' : old('motivo') }}"></div>
                 <div class="actions d-flex gap-2 flex-wrap">
                     <button class="btn btn-primary" type="submit">Aplicar</button>
@@ -235,7 +240,7 @@
             @if ($aj && ! $accion)
                 <form method="POST" action="{{ route('cuadrantes.quitarAjuste') }}" class="mt-4">@csrf
                     <input type="hidden" name="policia_id" value="{{ $p->id }}"><input type="hidden" name="fecha" value="{{ $fecha }}">
-                    <button class="btn btn-sm btn-outline-danger" type="submit" data-confirmar="¿Quitar el ajuste y devolver el día a como estaba?" data-confirmar-peligro>Quitar ajuste (volver al ciclo)</button>
+                    <button class="btn btn-sm btn-outline-danger" type="submit" data-confirmar="¿Quitar el ajuste y devolver el día a como estaba?{{ $deMas->isNotEmpty() ? ' Las horas extra que tiene por alargar la jornada se quitan y se avisa al agente.' : '' }}" data-confirmar-peligro>Quitar ajuste (volver al ciclo)</button>
                 </form>
             @endif
 
@@ -316,21 +321,25 @@
     function pintarComputo(marcado) {
         var caja = document.getElementById('aj-computo');
         if (!caja) return;
-        var modo = marcado ? marcado.value : '', texto = '', suma = false, yaTiene = caja.dataset.extras;
+        var modo = marcado ? marcado.value : '', texto = '', suma = false, yaTiene = caja.dataset.extras, minutos = 720;
+        if (document.getElementById('aj-horario-medida').checked) {
+            var m = function (id) { var h = document.getElementById(id).value.split(':'); return h.length < 2 ? NaN : h[0] * 60 + Number(h[1]); };
+            minutos = (m('aj-jf') - m('aj-ji') + 1440) % 1440;
+        }
+        var horas = function (min) { return String(Math.round(min / 6) / 10).replace('.', ',') + ' h'; };
         var mover = document.querySelector('#aj-extra input[value=mover]');
         if (modo === 'dia' || modo === 'noche') {
-            if (caja.dataset.seriaExtra !== '1') {
-                texto = 'No suma horas extra: es su turno de ese día.' + (yaTiene ? ' Las ' + yaTiene + ' h extra que ya tiene siguen contando.' : '');
+            if (caja.dataset.seriaExtra !== '1' && minutos > 720) {
+                suma = true;
+                texto = 'Suma ' + horas(minutos - 720) + ' extra: es lo que pasa de las 12 h de su turno.';
+            } else if (caja.dataset.seriaExtra !== '1') {
+                texto = 'No suma horas extra: es su turno de ese día.' + (caja.dataset.deMas ? ' Se quitan las ' + caja.dataset.deMas + ' h extra que tenía por alargarla.' : '')
+                    + (caja.dataset.extrasAparte ? ' Las ' + caja.dataset.extrasAparte + ' h extra que tiene aparte siguen contando.' : '');
             } else if (mover && mover.checked) {
                 texto = 'No suma horas extra: es un turno suyo que cambia de día.';
             } else {
-                var minutos = 720;
-                if (document.getElementById('aj-horario-medida').checked) {
-                    var m = function (id) { var h = document.getElementById(id).value.split(':'); return h.length < 2 ? NaN : h[0] * 60 + Number(h[1]); };
-                    minutos = (m('aj-jf') - m('aj-ji') + 1440) % 1440;
-                }
                 suma = minutos > 0;
-                texto = suma ? 'Suma horas extra: este turno cuenta ' + String(Math.round(minutos / 6) / 10).replace('.', ',') + ' h.' : '';
+                texto = suma ? 'Suma horas extra: este turno cuenta ' + horas(minutos) + '.' : '';
             }
         } else if (modo === 'tutor') {
             texto = 'No suma horas extra: es servicio de policía tutor.';

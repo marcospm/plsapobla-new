@@ -92,7 +92,7 @@ class GuiaGestionTurnosExtraTest extends E2ETestCase
         $filas = array_column(app(TurnoExtraService::class)->turnosPorCubrir(), 'valor');
         $this->assertGreaterThanOrEqual(2, count($filas));
         $this->ok(self::RESPONSABLE, '/turnos-extra/lote', ['turnos' => $filas, 'inscripcion_hasta' => $this->plazo()]);
-        $this->sigueEnLaApp('/turnos-extra', ['Ver apuntados', 'Turnos abiertos', '✕ Falta 1 agente', 'Cambiar plazo', 'Cerrar ya', 'Guardar el plazo', 'Apuntar agente', 'Ver ficha', 'Generar texto para WhatsApp',
+        $this->sigueEnLaApp('/turnos-extra', ['Ver apuntados', 'Turnos abiertos', '✕ Falta 1 agente', 'Cambiar plazo', 'Cerrar ya', 'Guardar el plazo', 'Quién puede hacerlo', 'Ver y editar', 'Generar texto para WhatsApp',
             'Avisar de los turnos sin asignar desde estos días antes']);
         $turnos = DB::table('app_vacantes')->orderBy('fecha')->get();
         $this->sigueEnLaApp("/turnos-extra/local-{$turnos[0]->id}", ['Apuntar a un agente', 'Apuntar', 'Asignar por urgencia', 'Asignar igualmente', 'Editar', 'Eliminar']);

@@ -13,12 +13,13 @@
             <small>@forelse ($t['apuntados'] as $n)Nº {{ $n }}@if (in_array($n, $t['sinContestar'], true)) <span class="badge badge-warning">No ha dicho cuántos quiere</span>@endif{{ $loop->last ? '' : ', ' }}@empty Nadie todavía.@endforelse</small>
         </details>
     </div>
-    <div class="tg-botones">
+    <div class="tg-botones tg-botones-fila">
+        @if ($apuntarOtros && ! $cerrado)<a class="btn btn-volver js-quien-puede" href="{{ route('turnos-extra.quienPuede', $t['ref']) }}" role="button" aria-expanded="false" @if (session('te_quien') === $t['ref']) data-abrir @endif>Quién puede hacerlo</a>@endif
+        <a class="btn btn-volver" href="{{ route('turnos-extra.show', $t['ref']) }}">{{ $textoFicha }}</a>
         @if ($t['valor'])
             <button type="button" class="btn btn-volver js-plazo-uno" data-valor="{{ $t['valor'] }}">Cambiar plazo</button>
             @if ($puedeCerrar && ! $cerrado)<button type="button" class="btn btn-volver js-plazo-cerrar-uno" data-valor="{{ $t['valor'] }}">Cerrar ya</button>@endif
         @endif
-        @if ($apuntarOtros && ! $cerrado)<a class="btn btn-volver" href="{{ route('turnos-extra.show', $t['ref']) }}#apuntar-agente">Apuntar agente</a>@endif
-        <a class="btn btn-volver" href="{{ route('turnos-extra.show', $t['ref']) }}">Ver ficha</a>
     </div>
+    @if ($apuntarOtros && ! $cerrado)<div class="te-quien" hidden aria-live="polite"></div>@endif
 </div>

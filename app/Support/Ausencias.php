@@ -156,35 +156,35 @@ class Ausencias
         if (in_array($tipo, ['ap', 'compensacion'], true)) {
             $f = Fechas::corta($inicio);
             if ($ap) {
-                $out[] = "Ya tienes un AP activo o pendiente el {$f}.";
+                $out[] = "Ya tienes un AP aprobado o pendiente el {$f}.";
             }
             if ($baja) {
-                $out[] = "Ya tienes una baja activa/pediente el {$f}.";
+                $out[] = "Ya tienes una baja el {$f}.";
             }
             if ($vac) {
-                $out[] = "Ya tienes vacaciones activas/pendientes el {$f}.";
+                $out[] = "Ya tienes vacaciones aprobadas o pendientes el {$f}.";
             }
             if ($comp) {
-                $out[] = "Ya tienes un día de compensación activo o pendiente el {$f}.";
+                $out[] = "Ya tienes un día de compensación aprobado o pendiente el {$f}.";
             }
             if ($perm) {
-                $out[] = "Ya tienes un permiso activo o pendiente el {$f}.";
+                $out[] = "Ya tienes un permiso aprobado o pendiente el {$f}.";
             }
         } else {
             if ($ap) {
-                $out[] = 'Ya tienes AP activa/pendiente entre '.Fechas::corta($inicio).' y '.Fechas::corta($fin).'.';
+                $out[] = 'Ya tienes un AP aprobado o pendiente entre el '.Fechas::corta($inicio).' y el '.Fechas::corta($fin).'.';
             }
             if ($baja) {
-                $out[] = 'Ya tienes baja activa/pendiente en esas fechas.';
+                $out[] = 'Ya tienes una baja en esas fechas.';
             }
             if ($vac) {
-                $out[] = 'Ya tienes vacaciones activas/pendientes en esas fechas.';
+                $out[] = 'Ya tienes vacaciones aprobadas o pendientes en esas fechas.';
             }
             if ($comp) {
-                $out[] = 'Ya tienes un día de compensación activo o pendiente en esas fechas.';
+                $out[] = 'Ya tienes un día de compensación aprobado o pendiente en esas fechas.';
             }
             if ($perm) {
-                $out[] = 'Ya tienes un permiso activo o pendiente en esas fechas.';
+                $out[] = 'Ya tienes un permiso aprobado o pendiente en esas fechas.';
             }
         }
 
@@ -214,7 +214,7 @@ class Ausencias
 
     private static function textoExtra(string $extra): string
     {
-        return "Ya tienes un turno extra asignado {$extra}. Antes, el administrador o un responsable del cuadrante lo tiene que quitar.";
+        return "Ya tienes un turno extra asignado {$extra}. Primero lo tiene que quitar el administrador o un responsable del cuadrante.";
     }
 
     public function assertSinExtra(int $pid, string $inicio, string $fin): void
@@ -224,11 +224,12 @@ class Ausencias
         }
     }
 
-    public function assertSinConflictos(string $tipo, int $pid, string $inicio, ?string $fin = null, array $excluir = []): void
+    /** @param  string|null  $deOtro  número del agente, si el aviso lo lee otra persona (quien le pone la ausencia) */
+    public function assertSinConflictos(string $tipo, int $pid, string $inicio, ?string $fin = null, array $excluir = [], ?string $deOtro = null): void
     {
         $c = $this->conflictos($tipo, $pid, $inicio, $fin, $excluir);
         if ($c) {
-            throw new ErrorNegocio('Conflicto de planificación: '.implode(' ', $c));
+            throw new ErrorNegocio($deOtro === null ? implode(' ', $c) : "Nº {$deOtro} ".str_replace(' Ya tienes ', ' También tiene ', lcfirst(preg_replace('/^Ya tienes /u', 'ya tiene ', implode(' ', $c)))));
         }
     }
 

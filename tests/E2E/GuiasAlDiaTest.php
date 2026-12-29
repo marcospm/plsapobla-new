@@ -67,7 +67,7 @@ class GuiasAlDiaTest extends E2ETestCase
         ],
         'turnos-extra' => [
             '/inicio' => ['Turnos extra', 'por rellenar y enviar', 'Rellenar hoja'],
-            '/turnos-extra' => ['Turnos extra', 'Mi histórico de turnos extra', 'Apuntados (1): tú', 'De momento eres el único apuntado', 'Tu orden de preferencia', 'Sin ordenar', 'turnos sin ordenar', 'Ordenar mis turnos', '▲ Subir', '▼ Bajar', 'Sí, guardar este orden', 'Quitarme', '¿Con cuántos te conformas?', 'te lo volveremos a preguntar', 'Todos los que me toquen', 'Te falta contestar', 'Hasta que no contestes no puedes guardar el orden', 'Se guarda solo', 'Ver detalles', 'Turnos que no puedes hacer', 'No puedes:'],
+            '/turnos-extra' => ['Turnos extra', 'Mi histórico de turnos extra', 'Apuntados (1): tú', 'De momento eres el único apuntado', 'Tu orden de preferencia', 'Sin ordenar', 'turnos sin ordenar', 'Ordenar mis turnos', '▲ Subir', '▼ Bajar', 'Sí, guardar este orden', 'Quitarme', '¿Con cuántos te conformas?', 'te lo volveremos a preguntar', 'Todos los que me toquen', 'Te falta contestar', 'Hasta que no contestes no puedes guardar el orden', 'Se guarda solo', 'Ver detalles', 'Turnos que no puedes hacer', 'Por qué no puedes hacerlo'],
             '/turnos-extra/local-{ultimo}' => ['Ver mi semana en el cuadrante'],
             '/hojas-horas-extra' => ['Mis hojas de horas extra', 'desde que empieza el turno', 'Editar', 'Cancelar envío'],
         ],
@@ -131,7 +131,7 @@ class GuiasAlDiaTest extends E2ETestCase
         'sugerencias' => [
             '/inicio' => ['Material y buzón', 'Buzón de sugerencias'],
             '/sugerencias?vista=enviadas' => ['Enviadas', 'Nueva sugerencia'],
-            '/sugerencias?vista=nueva' => ['Anónimo', 'Con mi nombre', 'Enviar'],
+            '/sugerencias?vista=nueva' => ['Le llega', 'Anónimo', 'Con mi nombre', 'Enviar'],
         ],
         'notificaciones' => [
             '/inicio' => ['Mi cuenta', 'Mis notificaciones'],
@@ -178,7 +178,7 @@ class GuiasAlDiaTest extends E2ETestCase
         ],
         'turnos-extra' => [
             '/turnos-extra' => ['Gestión', 'Publicar turnos', 'Seleccionar todos los de', 'Continuar', '3 días', '1 semana', '10 días', 'O escribe los días', 'antes del turno', 'desde hoy', 'Apuntarse hasta', 'Turnos abiertos', 'Cambiar plazo', 'Cerrar ya', 'Avisar de los turnos sin asignar desde estos días antes',
-                'Apuntar agente', 'Ver ficha', 'Consultar turnos', 'Inscripción', 'En plazo', 'Plazo cerrado', 'Crear un turno a mano', 'Crear turno', 'Cuando lo necesites', 'Cuadrar con las ausencias', 'policías faltan en turnos bajo mínimo', 'Ver por agente', 'Desglose'],
+                'Quién puede hacerlo', 'Ver y editar', 'Consultar turnos', 'Inscripción', 'En plazo', 'Plazo cerrado', 'Crear un turno a mano', 'Crear turno', 'Cuando lo necesites', 'Cuadrar con las ausencias', 'policías faltan en turnos bajo mínimo', 'Ver por agente', 'Desglose'],
             '/turnos-extra?agente=6' => ['generados por sus ausencias', 'ausencias suyas por publicar', 'Todos los turnos convocados'],
         ],
         'compensacion' => [

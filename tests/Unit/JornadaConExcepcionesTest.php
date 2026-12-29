@@ -49,7 +49,7 @@ class JornadaConExcepcionesTest extends TestCase
     {
         $this->conReglas();
 
-        $this->assertRechazada('más de 16 h seguidas', ['2027-07-24' => ['dia', 'extra@18:00-23:00']]);
+        $this->assertRechazada('serían 17 h seguidas con ', ['2027-07-24' => ['dia', 'extra@18:00-23:00']]);
     }
 
     public function test_una_excepcion_que_sube_la_jornada_lo_permite_solo_en_su_periodo(): void
@@ -57,14 +57,14 @@ class JornadaConExcepcionesTest extends TestCase
         $this->conReglas([['desde' => '2027-07-24 00:00', 'hasta' => '2027-07-24 23:59', 'maxHoras' => 18]]);
 
         $this->validar(['2027-07-24' => ['dia', 'extra@18:00-23:00']]);
-        $this->assertRechazada('más de 16 h seguidas', ['2027-07-25' => ['dia', 'extra@18:00-23:00']]);
+        $this->assertRechazada('serían 17 h seguidas con ', ['2027-07-25' => ['dia', 'extra@18:00-23:00']]);
     }
 
     public function test_una_excepcion_que_baja_la_jornada_rechaza_lo_que_antes_cabia(): void
     {
         $this->conReglas([['desde' => '2027-07-24 00:00', 'hasta' => '2027-07-24 23:59', 'maxHoras' => 10]]);
 
-        $this->assertRechazada('no puede superar 10 h', ['2027-07-24' => ['dia']]);
+        $this->assertRechazada('dura 12 h, y el máximo son 10 h', ['2027-07-24' => ['dia']]);
     }
 
     public function test_el_descanso_minimo_cambia_con_la_excepcion(): void
@@ -72,7 +72,7 @@ class JornadaConExcepcionesTest extends TestCase
         // La tarde acaba a las 06:00 del 25; un extra a las 14:00 deja 8 h de descanso.
         $agenda = ['2027-07-24' => ['noche'], '2027-07-25' => ['extra@14:00-18:00']];
         $this->conReglas();
-        $this->assertRechazada('descanso insuficiente (8 h; mínimo 11 h)', $agenda);
+        $this->assertRechazada('solo habría 8 h de descanso entre la Tarde (18:00–06:00) del sábado 24/07/2027 y el turno extra (14:00–18:00) del domingo 25/07/2027, y hacen falta 11 h', $agenda);
 
         $this->conReglas([['desde' => '2027-07-25 00:00', 'hasta' => '2027-07-25 23:59', 'minHorasDescanso' => 8]]);
         $this->validar($agenda);

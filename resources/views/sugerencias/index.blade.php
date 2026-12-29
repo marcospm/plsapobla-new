@@ -26,7 +26,7 @@
 
     @if ($vista === 'nueva')
         <h1>Nueva sugerencia</h1>
-        <p class="text-muted">Escribe una sugerencia de servicio (no un mensaje personal). La recibirán: <strong>{{ $destinatarios->isNotEmpty() ? $destinatarios->map(fn ($p) => $p->numero_interno ?: $p->username)->implode(', ') : 'nadie configurado todavía' }}</strong>. Puedes enviarla con tu nombre o como anónima.</p>
+        <p class="text-muted">Escribe una sugerencia de servicio (no un mensaje personal). Le llega <strong>{{ $llegaA }}</strong>. Puedes enviarla con tu nombre o como anónima.</p>
         <div class="card"><div class="card-body">
             <form method="POST" action="{{ route('sugerencias.store') }}">
                 @csrf
@@ -51,7 +51,7 @@
         <div class="d-flex justify-content-between mb-4 page-actions" style="flex-wrap:wrap;gap:0.75rem">
             <div>
                 <h1 style="margin:0">{{ $recib ? 'Buzón de sugerencias' : 'Mis sugerencias' }}</h1>
-                <p class="text-muted" style="margin:0.35rem 0 0">{{ $recib ? 'Canal de servicio: no es un chat personal. Cada destinatario puede marcar el mensaje como leído.' : 'Las que has enviado al buzón de servicio.' }}</p>
+                <p class="text-muted" style="margin:0.35rem 0 0">{{ $recib ? 'Canal de servicio: no es un chat personal. Cada destinatario puede marcar el mensaje como leído.' : 'Las que has enviado al buzón de servicio. Le llegan '.$llegaA.'.' }}</p>
             </div>
         </div>
         <div class="card"><div class="card-body"><div class="table-responsive">

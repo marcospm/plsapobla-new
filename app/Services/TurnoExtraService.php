@@ -39,6 +39,9 @@ class TurnoExtraService
     /** Marca de las horas extra añadidas a un agente desde el cuadrante: no son una convocatoria y, al quitarlas, la plaza desaparece. */
     private const VIA_CUADRANTE = 'cuadrante';
 
+    /** Empieza así el aviso al agente que no puede apuntarse; detrás va la razón. */
+    public const NO_PUEDES = 'No puedes apuntarte a este turno extra: ';
+
     public function __construct(private Reglas $reglas, private Ausencias $ausencias, private Avisos $avisos) {}
 
     // ---------------------------------------------------------------- permisos
@@ -76,6 +79,12 @@ class TurnoExtraService
     public function puedeEliminar(?Policia $u): bool
     {
         return $u && ! $u->eliminado && $u->gestionaCuadrante();
+    }
+
+    /** El botón que lleva a la ficha de un turno extra: quien no puede cambiar nada solo la ve. */
+    public function textoFicha(?Policia $u): string
+    {
+        return $this->puedeEliminar($u) ? 'Ver y editar' : 'Ver';
     }
 
     // ---------------------------------------------------------------- lectura
@@ -265,43 +274,43 @@ class TurnoExtraService
     }
 
     /**
-     * ¿Puede el agente cubrir este turno? ['ok', 'error' (3.ª persona), 'self' (2.ª persona), 'motivo', 'cuadrante'].
+     * ¿Puede el agente cubrir este turno? ['ok', 'error' (3.ª persona), 'self' (2.ª persona), 'porque' (solo la razón, en 2.ª persona), 'motivo', 'cuadrante'].
      *
      * @param  AgendaAgentes|null  $datos  cuadrantes y ausencias ya leídos, al comprobar a varios agentes o turnos seguidos
      */
     public function validar(string $fecha, string $turno, ?Policia $p, ?AgendaAgentes $datos = null): array
     {
-        $no = fn (string $motivo, string $self) => ['ok' => false, 'motivo' => $motivo, 'error' => ($p ? 'Nº '.self::num($p).' no puede cubrir este turno extra: ' : '').$motivo.'.', 'self' => $self];
+        $no = fn (string $motivo, string $porque) => ['ok' => false, 'motivo' => $motivo, 'error' => ($p ? 'Nº '.self::num($p).' no puede cubrir este turno extra: ' : '').lcfirst($motivo).'.',
+            'self' => self::NO_PUEDES.lcfirst($porque).'.', 'porque' => ucfirst($porque).'.'];
         if (! $p || $p->eliminado || ! $p->activo) {
-            return $no('Agente no disponible', 'No puedes apuntarte: tu usuario no está disponible.');
+            return $no('Agente no disponible', 'tu usuario no está disponible');
         }
         $n = CuadranteMensual::normalizar($turno);
         if (! in_array($n, ['dia', 'noche', 'extra'], true) || ($n === 'extra' && ! preg_match('/^extra@\d{2}:\d{2}-\d{2}:\d{2}$/', $turno))) {
-            return $no('Turno no válido', 'No puedes apuntarte: el turno extra no es válido.');
+            return $no('Turno no válido', 'el turno extra no es válido');
         }
         $pid = (int) $p->id;
         $datos = $datos?->cubre($pid, $fecha) ? $datos : new AgendaAgentes([$pid], [$fecha]);
         $tiene = collect($datos->turnosTrabajo($pid, $fecha))->contains(fn ($t) => $n === 'extra' ? $t === $turno : CuadranteMensual::normalizar($t) === $n);
         if ($tiene) {
-            return $no('El '.Fechas::corta($fecha).' ya tiene '.CuadranteMensual::labelTurno($turno).' en el cuadrante',
-                'No puedes apuntarte a este turno extra: el '.Fechas::corta($fecha).' ya tienes '.CuadranteMensual::labelTurno($turno).' en el cuadrante.');
+            return $no('Ya trabaja en ese mismo turno', 'ya trabajas en ese mismo turno');
         }
         if ($aus = $datos->ausencia($pid, $fecha)) {
-            return $no('El '.Fechas::corta($fecha)." está de {$aus}", 'No puedes apuntarte a este turno extra: el '.Fechas::corta($fecha)." estás de {$aus}.");
+            return $no("Ese día está de {$aus}", "ese día estás de {$aus}");
         }
         if ($choque = $datos->choque($pid, $fecha, $turno)) {
-            return $no(($choque['tutor'] ? 'Es ' : 'Tiene ').$choque['motivo'], 'No puedes apuntarte a este turno extra: '.($choque['tutor'] ? 'eres ' : 'tienes ').$choque['motivo'].'.');
+            return $no(($choque['tutor'] ? 'Es ' : 'Tiene ').$choque['motivo'], ($choque['tutor'] ? 'eres ' : 'tienes ').$choque['motivo']);
         }
         try {
-            Jornada::assertAlAnadir($p, $fecha, $turno, 'el turno extra', $datos);
+            Jornada::assertAlAnadir($p, $fecha, $turno, $datos);
         } catch (ErrorNegocio $e) {
             $m = rtrim(preg_replace('/^Nº [^:]+:\s*/u', '', $e->getMessage()), '.');
 
-            return $no($m, "No puedes apuntarte a este turno extra: {$m}.");
+            return $no(ucfirst($m), $m);
         }
         $cuad = $datos->cuadrante($pid, $fecha);
         if (! $cuad) {
-            return $no('Sin cuadrante vigente el '.Fechas::corta($fecha), 'No puedes apuntarte: no tienes cuadrante vigente el '.Fechas::corta($fecha).'.');
+            return $no('Todavía no tiene cuadrante para ese día', 'todavía no tienes cuadrante para ese día');
         }
 
         return ['ok' => true, 'cuadrante' => $cuad];
@@ -361,7 +370,7 @@ class TurnoExtraService
     {
         return 'Nº '.self::num($agente).': '.strtr($msg, [
             'Ya estás ' => 'ya está ', 'No puedes apuntarte' => 'no se puede apuntar', 'No estás ' => 'no está ', 'Tu inscripción' => 'su inscripción',
-            ' ya tienes ' => ' ya tiene ', ' estás de ' => ' está de ', 'tu usuario' => 'su usuario', 'no tienes ' => 'no tiene ',
+            ' ya tienes ' => ' ya tiene ', ' ya trabajas ' => ' ya trabaja ', ' tienes ' => ' tiene ', ' eres ' => ' es ', ' estás de ' => ' está de ', 'tu usuario' => 'su usuario', 'no tienes ' => 'no tiene ',
         ]);
     }
 
@@ -473,6 +482,9 @@ class TurnoExtraService
             $reglas = app(Reglas::class);
             $tope = $fecha !== null && preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha) ? $reglas->jornada("{$fecha} {$hIni}")['maxHoras'] : $reglas->maxHorasPosible();
             $minimo = $reglas->turnosExtra()['minMinutosRango'];
+            if ($h > $tope && $hIni === $hFin) {
+                throw new ErrorNegocio('La hora de inicio y la de fin son la misma. Cambia una de las dos.');
+            }
             if ($h > $tope) {
                 throw new ErrorNegocio("Un turno extra no puede superar {$tope} horas (Art. 1).");
             }
@@ -804,12 +816,12 @@ class TurnoExtraService
                 if (! $val['ok'] && ($imposible = (new AgendaAgentes([(int) $p->id], [$g['fecha']]))->imposible((int) $p->id, $g['fecha'], $g['turno']))) {
                     throw new ErrorNegocio('Nº '.self::num($p).": {$imposible}. No se puede asignar ni por urgencia.");
                 }
-                if (! $val['ok'] && ! $forzar) {
-                    throw new ErrorNegocio($val['error'].' Marca «Asignar igualmente» para hacerlo por urgencia.');
-                }
                 $cuad = $val['cuadrante'] ?? DB::table('app_cuadrantes')->where('policia_id', $p->id)->where('fecha_inicio', '<=', $g['fecha'])->where('fecha_fin', '>=', $g['fecha'])->orderBy('id')->value('id');
                 if (! $cuad) {
-                    throw new ErrorNegocio('Nº '.self::num($p).' no tiene cuadrante vigente el '.Fechas::corta($g['fecha']).'.');
+                    throw new ErrorNegocio('Nº '.self::num($p).' no tiene cuadrante el '.Fechas::corta($g['fecha']).'. Primero hay que generarle el cuadrante de esas fechas.');
+                }
+                if (! $val['ok'] && ! $forzar) {
+                    throw new ErrorNegocio($val['error'].' Marca «Asignar igualmente» para hacerlo por urgencia.');
                 }
                 if (collect(Jornada::turnosTrabajo((int) $p->id, $g['fecha']))->contains($g['turno'])) {
                     throw new ErrorNegocio('Nº '.self::num($p).' ya tiene '.CuadranteMensual::labelTurno($g['turno']).' el '.Fechas::corta($g['fecha']).'.');
@@ -1545,7 +1557,7 @@ class TurnoExtraService
             throw new ErrorNegocio('Agente (asignación inválida: desasígnalo antes)');
         }
         if (! DB::table('app_cuadrantes')->where('policia_id', $p->id)->where('fecha_inicio', '<=', $f2)->where('fecha_fin', '>=', $f2)->exists()) {
-            throw new ErrorNegocio('Nº '.self::num($p).': sin cuadrante vigente el '.Fechas::corta($f2));
+            throw new ErrorNegocio('Nº '.self::num($p).' no tiene cuadrante el '.Fechas::corta($f2).'.');
         }
         $pid = (int) $p->id;
         $datos = new AgendaAgentes([$pid], [$f2]);

@@ -138,18 +138,24 @@ class HorasExtraDesdeCuadranteTest extends E2ETestCase
         $this->assertTrue($resumen($f, '18:00', '23:00')['forzable'], '17 h seguidas');
         $this->assertStringContainsString('Asignar igualmente', $this->rechazado(1, self::HORAS, $this->horas($f, '18:00', '23:00')));
 
-        foreach (['18:00-06:00' => 'Día y Tarde juntos', '16:00-20:00' => 'se pisan'] as $horas => $porque) {
-            [$ini, $fin] = explode('-', $horas);
-            $this->assertFalse($resumen($f, $ini, $fin)['forzable']);
-            $this->assertStringContainsString($porque, $this->rechazado(1, self::HORAS, $this->horas($f, $ini, $fin, ['forzar' => 1])));
-        }
+        $this->assertFalse($resumen($f, '16:00', '20:00')['forzable']);
+        $this->assertStringContainsString('se pisan', $this->rechazado(1, self::HORAS, $this->horas($f, '16:00', '20:00', ['forzar' => 1])));
         $this->assertSame(['trabajo:dia'], $this->tiposDia(self::AGENTE, $f));
 
         $this->ok(1, self::HORAS, $this->horas($f, '18:00', '23:00', ['forzar' => 1]));
         $this->assertSame(5.0, $this->extra($f));
         $this->assertTrue(DB::table('app_auditoria')->where('accion', 'turno_extra_igualmente')->where('objetivo_id', self::AGENTE)->exists());
 
-        // Tampoco por urgencia, en Sa Pobla ni en otro municipio.
+        // Día y Tarde el mismo día (24 h): se avisa, pero por urgencia se permite.
+        $dt = $this->diaCon('dia', 45);
+        $r = $resumen($dt, '18:00', '06:00');
+        $this->assertTrue($r['forzable']);
+        $this->assertStringContainsString('Serían 24 h seguidas con el Día (06:00–18:00)', $r['problema']);
+        $this->assertStringContainsString('Asignar igualmente', $this->rechazado(1, self::HORAS, $this->horas($dt, '18:00', '06:00')));
+        $this->ok(1, self::HORAS, $this->horas($dt, '18:00', '06:00', ['forzar' => 1]));
+        $this->assertEqualsCanonicalizing(['trabajo:dia', 'trabajo:noche'], $this->tiposDia(self::AGENTE, $dt));
+
+        // Lo que se pisa, tampoco por urgencia, en Sa Pobla ni en otro municipio.
         $base = ['fecha' => $f, 'fecha_fin' => $f, 'plazas' => 1, 'motivo' => 'Refuerzo', 'inscripcion_hasta' => $this->plazo(), 'modalidad' => 'rango', 'hora_inicio' => '10:00', 'hora_fin' => '14:00'];
         $this->ok(1, '/turnos-extra', ['municipio' => 'Sa Pobla'] + $base);
         $this->ok(1, '/turnos-extra', ['municipio' => 'Muro'] + $base);
@@ -363,6 +369,100 @@ class HorasExtraDesdeCuadranteTest extends E2ETestCase
             $this->assertSame([$sinDescanso ? 'libre' : 'trabajo:dia'], $this->tiposDia(self::AGENTE, $f));
             $this->assertSame($sinDescanso ? 1 : 0, $this->avisos(1, 'pero no se le ha puesto'));
             $this->assertSame($antes, $this->extra($f), 'El Art. 10 no suma horas extra');
+            DB::rollBack();
+        }
+    }
+
+    /** @return array<string, mixed> */
+    private function jornada(string $f, string $inicio, string $fin, string $modo = 'dia', array $mas = []): array
+    {
+        return $this->ajuste($f, $modo, $mas + ['horario_medida' => 1, 'jornada_inicio' => $inicio, 'jornada_fin' => $fin]);
+    }
+
+    public function test_alargar_la_jornada_suma_solo_lo_que_pasa_de_12_horas(): void
+    {
+        $f = $this->diaCon('dia', 30);
+        // Otro horario de 12 h o menos: no suma.
+        $this->ok(1, '/cuadrantes/ajuste', $this->jornada($f, '08:00', '20:00'));
+        $this->assertSame([['dia@08:00-20:00'], 0.0], [Jornada::agenda(self::AGENTE, $f), $this->extra($f)]);
+
+        // De 06:00 a 20:00 son 14 h: su Día y 2 h extra.
+        $this->ok(1, '/cuadrantes/ajuste', $this->jornada($f, '06:00', '20:00'));
+        $this->assertStringContainsString('se suma a sus horas extra: 2 h', $this->ultimoAviso);
+        $this->assertEqualsCanonicalizing(['dia', 'extra@18:00-20:00'], Jornada::agenda(self::AGENTE, $f));
+        $this->assertSame(2.0, $this->extra($f));
+        // Al volver a abrirla sale la jornada entera, con lo que se quitaría.
+        $this->puedeVer(1, '/cuadrantes/ajuste?policia='.self::AGENTE."&fecha={$f}&accion=turno")
+            ->assertSee('name="jornada_inicio" value="06:00"', false)->assertSee('name="jornada_fin" value="20:00"', false)->assertSee('data-de-mas="2"', false);
+        $this->assertStringContainsString('Ya tiene esa jornada', $this->rechazado(1, '/cuadrantes/ajuste', $this->jornada($f, '06:00', '20:00')));
+
+        // Alargarla otra vez cambia las horas de más, no las suma dos veces.
+        $this->ok(1, '/cuadrantes/ajuste', $this->jornada($f, '06:00', '21:00'));
+        $this->assertSame(3.0, $this->extra($f));
+        $this->ok(1, '/cuadrantes/ajuste', $this->jornada($f, '08:00', '21:00'));
+        $this->assertEqualsCanonicalizing(['dia@08:00-20:00', 'extra@20:00-21:00'], Jornada::agenda(self::AGENTE, $f));
+        $this->assertSame(1.0, $this->extra($f));
+    }
+
+    /** Principio general: si se quita, todo se queda como estaba. */
+    public function test_las_horas_de_mas_se_van_si_la_jornada_se_quita_o_vuelve_a_12_horas(): void
+    {
+        $f = $this->diaCon('dia', 30);
+        $sinHoras = function (string $como) use ($f) {
+            $this->assertSame(0.0, $this->extra($f), $como);
+            $this->assertFalse(DB::table('app_vacantes')->where('fecha', $f)->exists(), "{$como}: no queda ninguna plaza");
+        };
+        $quitar = ['policia_id' => self::AGENTE, 'fecha' => $f];
+        foreach ([
+            'normal' => fn () => $this->ok(1, '/cuadrantes/ajuste', $this->jornada($f, '06:00', '18:00')),
+            'más corta' => fn () => $this->ok(1, '/cuadrantes/ajuste', $this->jornada($f, '08:00', '20:00')),
+            'quitar ajuste' => fn () => $this->ok(1, '/cuadrantes/ajuste/quitar', $quitar),
+            'libre' => fn () => $this->ok(1, '/cuadrantes/ajuste', $this->ajuste($f, 'libre')),
+            'permiso' => fn () => $this->ok(1, '/cuadrantes/ajuste', $this->ajuste($f, 'permiso', ['tipo_permiso_id' => DB::table('app_tipos_permiso')->orderBy('id')->value('id')])),
+        ] as $como => $hacer) {
+            DB::beginTransaction();
+            $this->ok(1, '/cuadrantes/ajuste', $this->jornada($f, '06:00', '20:00'));
+            $this->assertSame(2.0, $this->extra($f));
+            $hacer();
+            $sinHoras($como);
+            $this->assertSame(1, $this->avisos(self::AGENTE, 'Te han quitado las horas extra'), $como);
+            DB::rollBack();
+        }
+
+        // Las horas puestas aparte con «Añadir horas extra» no son de la jornada: se quedan.
+        $this->ok(1, self::HORAS, $this->horas($f, '18:00', '19:00'));
+        $this->ok(1, '/cuadrantes/ajuste', $this->jornada($f, '08:00', '18:00'));
+        $this->ok(1, '/cuadrantes/ajuste/quitar', $quitar);
+        $this->assertSame(1.0, $this->extra($f));
+    }
+
+    public function test_una_baja_en_una_jornada_alargada_se_lleva_las_horas_de_mas_y_no_vuelven_sin_contar(): void
+    {
+        $f = $this->diaCon('dia', 30);
+        $this->ok(1, '/cuadrantes/ajuste', $this->jornada($f, '06:00', '20:00'));
+        $this->ok(1, '/bajas', ['policia_id' => self::AGENTE, 'fecha_inicio' => $f, 'fecha_fin' => $f, 'motivo' => 'Gripe con fiebre']);
+        $this->assertSame([['baja:dia'], 0.0], [$this->tiposDia(self::AGENTE, $f), $this->extra($f)]);
+        $this->ok(1, '/bajas/'.$this->ultimo('app_solicitudes_baja')->id.'/cancelar', ['motivo' => 'Registrada por error']);
+        $this->assertSame([['trabajo:dia'], 0.0], [$this->tiposDia(self::AGENTE, $f), $this->extra($f)]);
+    }
+
+    public function test_una_tarde_alargada_que_acaba_al_dia_siguiente_tambien_vuelve_a_como_estaba(): void
+    {
+        $f = $this->diaCon('noche', 30);
+        $manana = self::mas($f, 1);
+        $antes = [$this->tiposDia(self::AGENTE, $f), $this->tiposDia(self::AGENTE, $manana)];
+        foreach (['quitar', 'baja'] as $como) {
+            DB::beginTransaction();
+            $this->ok(1, '/cuadrantes/ajuste', $this->jornada($f, '18:00', '08:00', 'noche', ['forzar' => 1]));
+            $this->assertSame(2.0, $this->extra($manana));
+            $this->assertContains('extra@06:00-08:00', Jornada::agenda(self::AGENTE, $manana));
+            if ($como === 'quitar') {
+                $this->ok(1, '/cuadrantes/ajuste/quitar', ['policia_id' => self::AGENTE, 'fecha' => $f]);
+                $this->assertSame($antes, [$this->tiposDia(self::AGENTE, $f), $this->tiposDia(self::AGENTE, $manana)]);
+            } else {
+                $this->ok(1, '/bajas', ['policia_id' => self::AGENTE, 'fecha_inicio' => $f, 'fecha_fin' => $f, 'motivo' => 'Gripe con fiebre']);
+            }
+            $this->assertSame(0.0, $this->extra($manana), $como);
             DB::rollBack();
         }
     }

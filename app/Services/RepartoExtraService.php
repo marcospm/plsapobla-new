@@ -416,10 +416,10 @@ class RepartoExtraService
             }
             $val = match (true) {
                 $apuntado => ['ok' => true],
-                in_array($pid, $g['rechazados'] ?? [], true) => ['ok' => false, 'motivo' => 'Tu inscripción a este turno fue rechazada'],
+                in_array($pid, $g['rechazados'] ?? [], true) => ['ok' => false, 'porque' => 'Tu inscripción a este turno fue rechazada.'],
                 default => $this->validar($g, $u, $datos),
             };
-            $abiertos[] = ['g' => $g, 'apuntado' => $apuntado, 'puede' => $val['ok'], 'motivo' => $val['ok'] ? null : $val['motivo'], 'mes' => substr($g['fecha'], 0, 7), 'inscritos' => $inscritos];
+            $abiertos[] = ['g' => $g, 'apuntado' => $apuntado, 'puede' => $val['ok'], 'porque' => $val['ok'] ? null : $val['porque'], 'mes' => substr($g['fecha'], 0, 7), 'inscritos' => $inscritos];
         }
         $lista = $this->enSuOrden($pid, $mios, $this->ordenes([$pid], $abiertas))
             ->map(fn ($x) => $x + ['plazoTerminado' => self::plazoTerminado($x['g'])])->all();
@@ -533,6 +533,45 @@ class RepartoExtraService
         $maximos = $this->maximos([$pid]);
 
         return $maximos && self::cuentan($this->asignadosDe([$pid], $maximos)[$pid] ?? [], $maximos[$pid]) >= (int) $maximos[$pid]->maximo;
+    }
+
+    // ---------------------------------------------------------------- quién puede
+
+    /**
+     * Toda la plantilla ante un turno abierto, para quien gestiona: los que pueden apuntarse, por orden de prioridad, y
+     * los que no, con la razón.
+     *
+     * @param  array<string, mixed>  $g
+     * @return array{pueden: list<array{policia: Policia, apuntado: bool, horas: float}>, no: list<array{policia: Policia, apuntado: bool, motivo: string}>}
+     */
+    public function quienPuede(array $g): array
+    {
+        $agentes = Policia::query()->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))
+            ->where(fn ($q) => $q->whereNull('activo')->orWhere('activo', true))->sinCuentaAdmin()->get()->keyBy(fn ($p) => (int) $p->id);
+        $datos = new AgendaAgentes($agentes->keys()->all(), [$g['fecha'], $g['fechaFin']]);
+        $stats = Prioridad::stats((int) substr($g['fecha'], 0, 4));
+        $apuntados = $this->te->inscritos($g)->map(fn ($i) => (int) $i->policia->id)->all();
+        $asignados = $g['asignadas']->map(fn ($v) => (int) $v->policia_asignado_id)->all();
+        $pueden = [];
+        $no = [];
+        foreach ($agentes as $pid => $p) {
+            $val = $this->validar($g, $p, $datos);
+            $motivo = match (true) {
+                in_array($pid, $asignados, true) => 'Ya tiene asignado este turno extra',
+                ! $val['ok'] => $val['motivo'],
+                in_array($pid, $g['rechazados'] ?? [], true) => 'Se rechazó su inscripción a este turno',
+                default => null,
+            };
+            $fila = ['policia' => $p, 'apuntado' => in_array($pid, $apuntados, true)];
+            if ($motivo === null) {
+                $pueden[] = $fila + ['horas' => (float) ($stats[$pid] ?? Prioridad::vacio())['total']];
+            } else {
+                $no[] = $fila + ['motivo' => $motivo];
+            }
+        }
+
+        return ['pueden' => array_values(Prioridad::ordenar($pueden, $stats, fn ($f) => $f['policia'])),
+            'no' => collect($no)->sortBy(fn ($f) => (string) $f['policia']->numero_interno, SORT_NATURAL)->values()->all()];
     }
 
     // ---------------------------------------------------------------- ¿hay gente suficiente?

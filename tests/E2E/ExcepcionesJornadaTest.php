@@ -213,7 +213,7 @@ class ExcepcionesJornadaTest extends E2ETestCase
 
         $this->soloExcepciones([]);
         $this->assertFalse($te()['ok']);
-        $this->assertStringContainsString('descanso insuficiente', (string) ($te()['motivo'] ?? ''));
+        $this->assertStringContainsString('olo habría 8 h de descanso después de la Tarde', (string) ($te()['motivo'] ?? ''));
 
         $this->soloExcepciones([['desde' => "{$siguiente} 00:00", 'hasta' => "{$siguiente} 23:59", 'minHorasDescanso' => 8]]);
         $this->assertTrue($te()['ok'], (string) ($te()['motivo'] ?? ''));

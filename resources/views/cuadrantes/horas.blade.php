@@ -12,7 +12,7 @@
 <div class="container">
     <x-cabecera titulo="Añadir horas extra" ayuda="Horas de más para un agente un día concreto. Se suman a sus horas extra." :volver="route('cuadrante', ['mes' => substr($fecha, 0, 7)])">
         <x-slot:mas>Es un turno extra que ya queda asignado: sale en el cuadrante, en el reporte y en sus turnos extra, y se le avisa. No se convoca a nadie ni se avisa a la plantilla. Vale para un día libre y para alargar o completar un día en que ya trabaja; en ese caso pon solo las horas de más.</x-slot:mas>
-        <x-slot:mas>Se comprueban el descanso y las horas máximas. Si no se cumplen, te lo dice y puedes marcar «Asignar igualmente». Lo que no se puede ni así es que las horas se pisen con otro servicio suyo ni juntar Día y Tarde el mismo día.</x-slot:mas>
+        <x-slot:mas>Se comprueban el descanso y las horas máximas. Si no se cumplen, te lo dice y puedes marcar «Asignar igualmente». Lo que no se puede ni así es que las horas se pisen con otro servicio suyo.</x-slot:mas>
     </x-cabecera>
 
     <div class="card mb-4"><div class="card-body">

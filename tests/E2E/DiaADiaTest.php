@@ -725,13 +725,13 @@ class DiaADiaTest extends E2ETestCase
         $caja = $this->cajaPocosAgentes(self::ADMIN);
         $this->assertStringContainsString($fila, $caja);
         $this->assertStringContainsString('Se pueden apuntar hasta el', $caja);
-        // Desde la lista: su ficha y, a quien gestiona el cuadrante, ir directo a apuntar a un agente.
+        // Desde la lista: su ficha y, a quien gestiona el cuadrante, quién puede hacerlo.
         $ficha = route('turnos-extra.show', "local-{$v->id}");
-        $this->assertStringContainsString('href="'.$ficha.'">Ver ficha', $caja);
-        $this->assertStringContainsString('href="'.$ficha.'#apuntar-agente">Apuntar agente', $caja);
+        $this->assertStringContainsString('href="'.$ficha.'">Ver y editar', $caja);
+        $this->assertStringContainsString('href="'.$ficha.'/quien-puede"', $caja);
         $cajaCreador = $this->cajaPocosAgentes(self::JEFE_EQUIPO);
-        $this->assertStringContainsString('href="'.$ficha.'">Ver ficha', $cajaCreador);
-        $this->assertStringNotContainsString('Apuntar agente', $cajaCreador, 'Quien solo puede crear turnos no apunta a otros');
+        $this->assertMatchesRegularExpression('/href="'.preg_quote($ficha, '/').'">Ver( y editar)?</', $cajaCreador);
+        $this->assertStringNotContainsString('Quién puede hacerlo', $cajaCreador, 'Quien solo puede crear turnos no apunta a otros');
 
         // Se asigna: ya son 3 y el día desaparece del aviso.
         $this->ok(self::AGENTE, "/turnos-extra/local-{$v->id}/apuntarse");

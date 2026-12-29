@@ -194,9 +194,9 @@ class AgendaAgentes
                 $seguidas = max($sale, $fin)->getTimestamp() - min($entra, $inicio)->getTimestamp();
                 $noCabe = ! $soloSiSePisan && $seguidas > $reglas['maxHoras'] * 3600;
                 $porque = match (true) {
-                    $descanso < 0 => 'se pisan',
-                    $descanso === 0 && $noCabe => 'serían '.$horas($seguidas)." seguidas (máximo {$reglas['maxHoras']} h)",
-                    $descanso < $reglas['minHorasDescanso'] * 3600 && $noCabe => 'solo quedarían '.$horas($descanso)." de descanso (mínimo {$reglas['minHorasDescanso']} h)",
+                    $descanso < 0 => 'las horas se pisan',
+                    $descanso === 0 && $noCabe => 'serían '.$horas($seguidas)." seguidas y el máximo son {$reglas['maxHoras']} h",
+                    $descanso < $reglas['minHorasDescanso'] * 3600 && $noCabe => 'solo habría '.$horas($descanso)." de descanso y hacen falta {$reglas['minHorasDescanso']} h",
                     default => null,
                 };
                 if ($porque) {
@@ -209,26 +209,29 @@ class AgendaAgentes
     }
 
     /**
-     * Lo que no se puede hacer ni por urgencia («Asignar igualmente»): pisarse con otro servicio o juntar 24 h seguidas el
-     * mismo día (Día y Tarde). Null si se puede.
+     * Lo que no se puede hacer ni por urgencia («Asignar igualmente»): estar en dos servicios a la vez. El descanso y las
+     * horas máximas sí se pueden saltar. Null si se puede.
      *
      * @param  array{string, int}|null  $salvo  ver choque()
      */
     public function imposible(int $pid, string $fecha, string $turno, ?array $salvo = null): ?string
     {
-        if ($choque = $this->choque($pid, $fecha, $turno, $salvo, true, true)) {
-            return ($choque['tutor'] ? 'Es ' : 'Tiene ').$choque['motivo'];
-        }
+        $choque = $this->choque($pid, $fecha, $turno, $salvo, true, true);
+
+        return $choque ? ($choque['tutor'] ? 'Es ' : 'Tiene ').$choque['motivo'] : null;
+    }
+
+    /** ¿Juntaría Día y Tarde el mismo día (24 h seguidas)? Para no ponerlo sin que nadie lo decida. */
+    public function juntaDiaYTarde(int $pid, string $fecha, string $turno): bool
+    {
         [$inicio, $fin] = Jornada::intervalo($fecha, $turno);
         $delDia = $this->agenda($pid, $fecha);
         foreach ($this->otrosServicios($pid, $fecha) as $s) {
-            if ($salvo !== [$s['tipo'], $s['id']]) {
-                $delDia[] = $s['turno'];
-            }
+            $delDia[] = $s['turno'];
         }
         [$inicio, $fin] = self::seguidas($inicio, $fin, array_map(fn (string $t) => Jornada::intervalo($fecha, $t), $delDia));
 
-        return $fin->getTimestamp() - $inicio->getTimestamp() >= 24 * 3600 ? 'El '.Fechas::corta($fecha).' haría Día y Tarde juntos (24 h seguidas)' : null;
+        return $fin->getTimestamp() - $inicio->getTimestamp() >= 24 * 3600;
     }
 
     /**
@@ -285,7 +288,7 @@ class AgendaAgentes
             return ['motivo' => ($choque['tutor'] ? 'Es ' : 'Tiene ').$choque['motivo'], 'forzable' => true];
         }
         try {
-            Jornada::assertAlAnadir($p, $fecha, $turno, 'el turno', $this);
+            Jornada::assertAlAnadir($p, $fecha, $turno, $this);
         } catch (ErrorNegocio $e) {
             return ['motivo' => ucfirst(rtrim((string) preg_replace('/^Nº [^:]+:\s*/u', '', $e->getMessage()), '.')), 'forzable' => true];
         }

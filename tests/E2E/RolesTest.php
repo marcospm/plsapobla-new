@@ -4,6 +4,7 @@ namespace Tests\E2E;
 
 use App\Models\Policia;
 use App\Services\MaterialService;
+use App\Services\SugerenciaService;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 
@@ -321,13 +322,33 @@ class RolesTest extends E2ETestCase
         $s = $this->ultimo('app_sugerencias');
         $this->puedeVer(self::BUZON, '/sugerencias');
         $this->puedeVer(self::BUZON, "/sugerencias/{$s->id}")->assertSee('linternas');
-        $this->puedeVer(self::ADMIN, "/sugerencias/{$s->id}");
         $this->puedeVer(self::RASO, "/sugerencias/{$s->id}");
-        foreach ([self::SUPERVISOR, self::AGENTE_DE_SUPERVISOR, self::JEFE_EQUIPO] as $ajeno) {
+        foreach ([self::ADMIN, self::SUPERVISOR, self::AGENTE_DE_SUPERVISOR, self::JEFE_EQUIPO] as $ajeno) {
             $this->noPuedeVer($ajeno, "/sugerencias/{$s->id}");
         }
         // Anónima: quien la recibe no ve el nombre del autor.
         $this->puedeVer(self::BUZON, "/sugerencias/{$s->id}")->assertDontSee('Agente 106');
+    }
+
+    /** Solo el subinspector las recibe: al administrador ni le llega aviso ni le sale el buzón. */
+    public function test_09b_las_sugerencias_solo_le_llegan_al_subinspector(): void
+    {
+        DB::table('app_sugerencias')->delete();
+        DB::table('app_notificaciones')->delete();
+        DB::table('policias')->where('id', self::BUZON)->update(['categoria' => 'Subinspector']);
+        $this->puedeVer(self::RASO, '/sugerencias?vista=nueva')->assertSee('Le llega <strong>al subinspector</strong>', false);
+        $this->ok(self::RASO, '/sugerencias', ['mensaje' => 'Faltan linternas en el coche 2', 'firma' => 'nombre']);
+        $s = $this->ultimo('app_sugerencias');
+        $this->assertSame([self::BUZON], DB::table('app_notificaciones')->pluck('user_id')->map(fn ($i) => (int) $i)->all());
+
+        $this->puedeVer(self::ADMIN, '/sugerencias?vista=recibidas')->assertSee('Mis sugerencias')->assertDontSee('Recibidas')->assertDontSee('linternas');
+        $this->puedeVer(self::BUZON, '/sugerencias')->assertSee('Recibidas (1)')->assertSee("/sugerencias/{$s->id}", false);
+
+        // Sin nadie elegido en Configuraciones, le llegan al subinspector.
+        $this->guardarReglas(['sugerencias' => ['destinatariosIds' => []]]);
+        $this->assertSame([self::BUZON], app(SugerenciaService::class)->destinatarios()->pluck('id')->map(fn ($i) => (int) $i)->all());
+        $this->guardarReglas(['sugerencias' => ['destinatariosIds' => [self::BUZON]]]);
+        DB::table('policias')->where('id', self::BUZON)->update(['categoria' => 'Policía']);
     }
 
     public function test_10_agente_sin_permisos_especiales(): void

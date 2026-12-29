@@ -12,7 +12,7 @@
     <h1>{{ $titulo }}</h1>
     @if ($modo === 'nueva')
         <p class="text-muted">Tienes {{ app(\App\Support\Reglas::class)->prolongacion()['maxHorasPlazoSolicitud'] }} horas desde que acaba el turno para comunicarlo.</p>
-        <x-ayuda>Se comunica cuando el turno ya se ha hecho, dentro de las {{ app(\App\Support\Reglas::class)->prolongacion()['maxHorasPlazoSolicitud'] }} horas siguientes a su fin (la cifra se cambia en Configuraciones). Queda pendiente hasta que la apruebe el administrador o un responsable del cuadrante, que decide si cuenta para las horas extra (por defecto, sí).</x-ayuda>
+        <x-ayuda>Se comunica cuando el turno ya se ha hecho, dentro de las {{ app(\App\Support\Reglas::class)->prolongacion()['maxHorasPlazoSolicitud'] }} horas siguientes a su fin (la cifra se cambia en Configuraciones). Queda pendiente hasta que la apruebe el administrador o un responsable del cuadrante, que decide si cuenta para las horas extra (normalmente no, porque suele ser por fuerza mayor).</x-ayuda>
         <div class="alert alert-info" id="aviso-plazo">
             @forelse ($enPlazo as $p)
                 @if ($loop->first)<strong>Aún estás a tiempo de comunicarla para:</strong><ul style="margin:0.25rem 0 0">@endif
@@ -57,8 +57,8 @@
             @if ($modo === 'asignar' || ($modo === 'editar' && $s && $s->estado === 'aprobada'))
                 <div class="form-group">
                     <input type="hidden" name="cuenta_para_prioridad" value="0">
-                    <label class="d-flex gap-2" style="align-items:center"><input type="checkbox" name="cuenta_para_prioridad" value="1" id="p-cuenta" @checked(old('cuenta_para_prioridad', $s ? (int) $s->cuenta_para_prioridad : 1) == 1)> Cuenta para horas extra</label>
-                    <p class="form-help">Por defecto cuenta: suma en sus horas extra. Desmárcalo si esta prolongación no debe sumar.</p>
+                    <label class="d-flex gap-2" style="align-items:center"><input type="checkbox" name="cuenta_para_prioridad" value="1" id="p-cuenta" @checked(old('cuenta_para_prioridad', $s ? (int) $s->cuenta_para_prioridad : 0) == 1)> Cuenta para horas extra</label>
+                    <p class="form-help">Normalmente no cuenta, porque suele ser por fuerza mayor. Márcalo solo si esta prolongación tiene que sumar en sus horas extra.</p>
                 </div>
             @endif
             <div class="form-actions">

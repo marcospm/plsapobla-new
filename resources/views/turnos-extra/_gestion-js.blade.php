@@ -196,6 +196,39 @@
         m.actualizar();
     })();
 
+    // ---- «Quién puede hacerlo»: se pide al abrirla y sale debajo de la fila.
+    lista(document, '.js-quien-puede').forEach(function (b) {
+        var caja = b.closest('.tg-turno').querySelector('.te-quien');
+        function abrir() {
+            caja.hidden = false;
+            b.setAttribute('aria-expanded', 'true');
+            caja.textContent = 'Cargando…';
+            fetch(b.href, { headers: { 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' }).then(function (r) {
+                if (!r.ok || r.redirected) { throw new Error(r.status); }
+                return r.text();
+            }).then(function (html) {
+                caja.innerHTML = html;
+                // En el teléfono, los que no pueden salen plegados.
+                if (window.matchMedia('(max-width: 640px)').matches) { lista(caja, '[data-te-plegar]').forEach(function (d) { d.open = false; }); }
+            }).catch(function () { caja.textContent = 'No se ha podido cargar. Recarga la página y vuelve a probar.'; });
+        }
+        function cerrar() {
+            caja.hidden = true;
+            b.setAttribute('aria-expanded', 'false');
+        }
+        b.addEventListener('click', function (e) {
+            e.preventDefault();
+            if (caja.hidden) { abrir(); } else { cerrar(); }
+        });
+        caja.addEventListener('click', function (e) {
+            if (!e.target.closest('.te-quien-cerrar')) { return; }
+            cerrar();
+            b.closest('.tg-turno').scrollIntoView({ block: 'nearest' });
+            b.focus({ preventScroll: true });
+        });
+        if (b.hasAttribute('data-abrir')) { abrir(); }
+    });
+
     // ---- Paso 2: turnos abiertos
     (function () {
         var form = document.getElementById('te-plazo'), seccion = document.getElementById('card-plazo');

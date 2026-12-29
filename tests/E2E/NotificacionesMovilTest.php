@@ -129,8 +129,8 @@ class NotificacionesMovilTest extends E2ETestCase
         foreach (['sugerencias', 'configuraciones', 'policias'] as $clave) {
             $agente->assertDontSee("name=\"app[{$clave}]\"", false);
         }
-        // El administrador recibe el buzón si no se ha elegido a nadie.
-        $this->puedeVer(1, '/notificaciones')->assertSee($mandos)->assertSee('name="app[sugerencias]"', false)->assertDontSee('name="app[configuraciones]"', false);
+        // El administrador no recibe el buzón: le llega al subinspector.
+        $this->puedeVer(1, '/notificaciones')->assertSee($mandos)->assertDontSee('name="app[sugerencias]"', false)->assertDontSee('name="app[configuraciones]"', false);
 
         // Lo que no ve no se guarda como desmarcado: si un día le toca, le llega.
         $this->marcar(self::OTRO, ['ap']);

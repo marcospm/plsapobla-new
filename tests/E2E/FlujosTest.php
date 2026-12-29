@@ -387,6 +387,7 @@ class FlujosTest extends E2ETestCase
 
     public function test_10_sugerencias(): void
     {
+        $this->guardarReglas(['sugerencias' => ['destinatariosIds' => [1]]]);
         $this->ok(3, '/sugerencias', ['mensaje' => 'Estaría bien tener chalecos nuevos', 'firma' => 'anonima']);
         $s = $this->ultimo('app_sugerencias');
         $this->como(1)->get("/sugerencias/{$s->id}")->assertOk()->assertSee('chalecos');

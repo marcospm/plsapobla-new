@@ -81,11 +81,6 @@ class Jornada
         return (new DateTimeImmutable($f))->modify(($n >= 0 ? '+' : '')."{$n} day")->format('Y-m-d');
     }
 
-    private static function hora(DateTimeImmutable $d): string
-    {
-        return $d->format('H:i');
-    }
-
     private static function duracion(int $s): string
     {
         $min = intdiv(max(0, $s), 60);
@@ -95,23 +90,61 @@ class Jornada
         return $h <= 0 ? "{$m} min" : ($m === 0 ? "{$h} h" : "{$h} h {$m} min");
     }
 
+    /** «la Tarde (18:00–06:00) del jueves 11/02/2027» */
     private static function describir(array $b): string
     {
-        [$ini, $fin, $fecha, $turno] = $b;
-        $label = CuadranteMensual::labelTurno($turno);
-        if ($fin->format('Y-m-d') !== substr($fecha, 0, 10)) {
-            return "{$label} (".self::hora($ini).' del '.Fechas::corta($fecha).' → '.self::hora($fin).' del '.Fechas::corta($fin->format('Y-m-d')).')';
-        }
+        $label = CuadranteMensual::labelTurno($b[3]);
 
-        return "{$label} del ".Fechas::corta($fecha);
+        return match (CuadranteMensual::normalizar($b[3])) {
+            'noche' => "la {$label}",
+            'extra' => 'el turno extra '.str_replace('Extra ', '', $label),
+            default => "el {$label}",
+        }.' del '.Fechas::conDia($b[2]);
+    }
+
+    /**
+     * Los turnos con los que choca el que se quiere añadir; si no se añade ninguno (o no es el que falla), todos.
+     *
+     * @param  non-empty-list<array{0: ?DateTimeImmutable, 1: ?DateTimeImmutable, 2: string, 3: string}>  $turnos
+     * @param  array{string, string}|null  $nuevo  [fecha, turno]
+     */
+    private static function conCuales(array $turnos, ?array $nuevo): string
+    {
+        $otros = array_filter($turnos, fn (array $b) => [$b[2], $b[3]] !== $nuevo);
+
+        return implode(' y ', array_map(self::describir(...), $otros ?: $turnos));
+    }
+
+    /**
+     * @param  non-empty-list<array{0: DateTimeImmutable, 1: DateTimeImmutable, 2: string, 3: string}>  $turnos  uno detrás de otro
+     * @param  array{string, string}|null  $nuevo  [fecha, turno]
+     */
+    private static function demasiadasSeguidas(int $total, int $max, array $turnos, ?array $nuevo): string
+    {
+        return 'serían '.self::duracion($total).' seguidas con '.self::conCuales($turnos, $nuevo).', y el máximo son '.self::duracion($max).'.';
+    }
+
+    /**
+     * @param  array{0: DateTimeImmutable, 1: DateTimeImmutable, 2: string, 3: string}  $antes
+     * @param  array{0: DateTimeImmutable, 1: DateTimeImmutable, 2: string, 3: string}  $despues
+     * @param  array{string, string}|null  $nuevo  [fecha, turno]
+     */
+    private static function pocoDescanso(int $descanso, int $minimo, array $antes, array $despues, ?array $nuevo): string
+    {
+        return 'solo habría '.self::duracion($descanso).' de descanso '.match ($nuevo) {
+            [$antes[2], $antes[3]] => 'antes de '.self::describir($despues),
+            [$despues[2], $despues[3]] => 'después de '.self::describir($antes),
+            default => 'entre '.self::describir($antes).' y '.self::describir($despues),
+        }.', y hacen falta '.self::duracion($minimo).'.';
     }
 
     /**
      * Valida la agenda de un agente en unas fechas con los turnos que devuelve $turnos($fecha).
      *
      * @param  callable(string): string[]  $turnos
+     * @param  array{string, string}|null  $nuevo  [fecha, turno] del que se quiere añadir: la razón solo dice con cuál choca
      */
-    public static function assertAgenda(string $quien, array $fechas, callable $turnos): void
+    public static function assertAgenda(string $quien, array $fechas, callable $turnos, ?array $nuevo = null): void
     {
         sort($fechas);
         $bloques = [];
@@ -125,11 +158,11 @@ class Jornada
         usort($bloques, fn ($a, $b) => [$a[0], $a[1]] <=> [$b[0], $b[1]]);
 
         $cadena = [];
-        $cerrar = function () use (&$cadena, $quien) {
+        $cerrar = function () use (&$cadena, $quien, $nuevo) {
             if (count($cadena) >= 2) {
                 $total = $cadena[count($cadena) - 1][1]->getTimestamp() - $cadena[0][0]->getTimestamp();
                 if ($total > ($max = self::maxJornada($cadena[0][0])) + 1) {
-                    throw new ErrorNegocio("Nº {$quien}: más de ".self::duracion($max).' seguidas ('.self::duracion($total).'): '.implode(' + ', array_map([self::class, 'describir'], $cadena)).'.');
+                    throw new ErrorNegocio("Nº {$quien}: ".self::demasiadasSeguidas($total, $max, $cadena, $nuevo));
                 }
             }
             $cadena = [];
@@ -138,7 +171,7 @@ class Jornada
         foreach ($bloques as $i => $cur) {
             $dur = $cur[1]->getTimestamp() - $cur[0]->getTimestamp();
             if ($dur > ($max = self::maxJornada($cur[0])) + 1) {
-                throw new ErrorNegocio("Nº {$quien}: la jornada no puede superar ".self::duracion($max).' (Art. 1). '.CuadranteMensual::labelTurno($cur[3]).' del '.Fechas::corta($cur[2]).' dura '.self::duracion($dur).'.');
+                throw new ErrorNegocio("Nº {$quien}: ".self::describir($cur).' dura '.self::duracion($dur).', y el máximo son '.self::duracion($max).'.');
             }
             if ($i === 0) {
                 $cadena = [$cur];
@@ -148,13 +181,13 @@ class Jornada
             $prev = $bloques[$i - 1];
             $solape = $prev[1]->getTimestamp() - $cur[0]->getTimestamp();
             if ($solape > self::TOQUE) {
-                throw new ErrorNegocio("Nº {$quien}: solape entre ".self::describir($prev).' y '.self::describir($cur).'.');
+                throw new ErrorNegocio("Nº {$quien}: ".($nuevo ? 'las horas se pisan con ' : 'se pisan ').self::conCuales([$prev, $cur], $nuevo).'.');
             }
             if ($solape >= -self::TOQUE) {
                 $cadena[] = $cur;
                 $total = $cur[1]->getTimestamp() - $cadena[0][0]->getTimestamp();
                 if ($total > ($max = self::maxJornada($cadena[0][0])) + 1) {
-                    throw new ErrorNegocio("Nº {$quien}: más de ".self::duracion($max).' seguidas ('.self::duracion($total).'): '.implode(' + ', array_map([self::class, 'describir'], $cadena)).'.');
+                    throw new ErrorNegocio("Nº {$quien}: ".self::demasiadasSeguidas($total, $max, $cadena, $nuevo));
                 }
 
                 continue;
@@ -162,9 +195,7 @@ class Jornada
             $cerrar();
             $descanso = $cur[0]->getTimestamp() - $prev[1]->getTimestamp();
             if ($descanso < ($minimo = self::minDescanso($cur[0])) - 1) {
-                throw new ErrorNegocio("Nº {$quien}: descanso insuficiente (".self::duracion($descanso).'; mínimo '.self::duracion($minimo).'). Tras '
-                    .CuadranteMensual::labelTurno($prev[3]).' del '.Fechas::corta($prev[2]).' (hasta '.self::hora($prev[1]).') no cabe '
-                    .CuadranteMensual::labelTurno($cur[3]).' del '.Fechas::corta($cur[2]).' (desde '.self::hora($cur[0]).').');
+                throw new ErrorNegocio("Nº {$quien}: ".self::pocoDescanso($descanso, $minimo, $prev, $cur, $nuevo));
             }
             $cadena = [$cur];
         }
@@ -176,15 +207,15 @@ class Jornada
             $norm = fn ($x) => array_map([CuadranteMensual::class, 'normalizar'], array_filter($turnos($x), fn ($t) => ! str_contains((string) $t, '@')));
             $hoy = $norm($f);
             if (in_array('dia', $hoy, true) && in_array('noche', $hoy, true)) {
-                throw new ErrorNegocio("Nº {$quien}: quedarían turnos de 24 horas el ".Fechas::corta($f).' (día 06:00–18:00 y tarde 18:00–06:00 el mismo día civil).');
+                throw new ErrorNegocio("Nº {$quien}: serían 24 h seguidas con ".self::conCuales([[null, null, $f, 'dia'], [null, null, $f, 'noche']], $nuevo).'.');
             }
             $manana = self::sumar($f, 1);
             if (in_array('noche', $hoy, true) && in_array('dia', $norm($manana), true)) {
-                throw new ErrorNegocio("Nº {$quien}: el cambio encadenaría tarde el ".Fechas::corta($f).' con día el '.Fechas::corta($manana).' (24 h seguidas).');
+                throw new ErrorNegocio("Nº {$quien}: serían 24 h seguidas con ".self::conCuales([[null, null, $f, 'noche'], [null, null, $manana, 'dia']], $nuevo).'.');
             }
             $ayer = self::sumar($f, -1);
             if (in_array('dia', $hoy, true) && in_array('noche', $norm($ayer), true)) {
-                throw new ErrorNegocio("Nº {$quien}: el cambio encadenaría tarde el ".Fechas::corta($ayer).' con día el '.Fechas::corta($f).' (24 h seguidas).');
+                throw new ErrorNegocio("Nº {$quien}: serían 24 h seguidas con ".self::conCuales([[null, null, $ayer, 'noche'], [null, null, $f, 'dia']], $nuevo).'.');
             }
         }
     }
@@ -223,18 +254,12 @@ class Jornada
      *
      * @param  AgendaAgentes|null  $datos  cuadrante ya leído (si no, se leen aquí sus días de una vez)
      */
-    public static function assertAlAnadir(object $p, string $fecha, string $turno, string $contexto = 'la asignación', ?AgendaAgentes $datos = null): void
+    public static function assertAlAnadir(object $p, string $fecha, string $turno, ?AgendaAgentes $datos = null): void
     {
         $pid = (int) $p->id;
         $datos = $datos?->cubre($pid, $fecha) ? $datos : new AgendaAgentes([$pid], [$fecha]);
         $fechas = [self::sumar($fecha, -2), self::sumar($fecha, -1), $fecha, self::sumar($fecha, 1), self::sumar($fecha, 2)];
-        try {
-            self::assertAgenda((string) ($p->numero_interno ?: $p->id), $fechas,
-                fn ($f) => $f === $fecha ? [...$datos->agenda($pid, $f), $turno] : $datos->agenda($pid, $f));
-        } catch (ErrorNegocio $e) {
-            $msg = preg_replace('/^Nº [^:]+:\s*/u', '', $e->getMessage());
-            $msg = str_replace('el cambio encadenaría', "{$contexto} encadenaría", $msg);
-            throw new ErrorNegocio('Nº '.($p->numero_interno ?: $p->id).': '.$msg);
-        }
+        self::assertAgenda((string) ($p->numero_interno ?: $p->id), $fechas,
+            fn ($f) => $f === $fecha ? [...$datos->agenda($pid, $f), $turno] : $datos->agenda($pid, $f), [$fecha, $turno]);
     }
 }

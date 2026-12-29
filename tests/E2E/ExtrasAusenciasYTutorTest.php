@@ -102,7 +102,7 @@ class ExtrasAusenciasYTutorTest extends E2ETestCase
     {
         $f = $this->diaLibreHolgado(self::AGENTE, $this->dia(80));
         $plaza = $this->extra($f, 'noche');
-        $this->assertStringContainsString('Día y Tarde juntos', $this->rechazado(1, '/cuadrantes/ajuste', ['policia_id' => self::AGENTE, 'fecha' => $f, 'modo' => 'dia', 'forzar' => 1]));
+        $this->assertStringContainsString('erían 24 h seguidas con la Tarde', $this->rechazado(1, '/cuadrantes/ajuste', ['policia_id' => self::AGENTE, 'fecha' => $f, 'modo' => 'dia']));
         $this->ok(1, '/cuadrantes/ajuste', ['policia_id' => self::AGENTE, 'fecha' => $f, 'modo' => 'libre']);
         $this->assertNull($this->asignadoA($plaza));
         $this->ok(1, '/cuadrantes/ajuste/quitar', ['policia_id' => self::AGENTE, 'fecha' => $f]);

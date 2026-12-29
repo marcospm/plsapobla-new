@@ -381,7 +381,7 @@
                     <div class="card cfg-card" data-cfg-card>
                         <div class="card-body">
                             <h3 class="cfg-card-titulo">Buzón de sugerencias</h3>
-                            <p class="form-help">Quién recibe las sugerencias de servicio. Si no marcas a nadie, solo las reciben los administradores. Cada destinatario solo puede marcarlas como leídas. Quien escribe elige si va con su nombre o anónima.</p>
+                            <p class="form-help">Quién recibe y puede leer las sugerencias de servicio. Si no marcas a nadie, le llegan al subinspector. Cada destinatario solo puede marcarlas como leídas. Quien escribe elige si va con su nombre o anónima.</p>
                             @include('configuraciones._personas', ['ruta' => 'sugerencias.destinatariosIds', 'label' => 'Destinatarios', 'lista' => $todos, 'extra' => function ($p) {
                                 $x = array_filter([$p->isAdmin() ? 'Admin' : null, $p->isSupervisor() ? 'Supervisor' : null, $p->categoria === 'Subinspector' ? 'Subinspector' : null]);
                                 return $x ? ' ('.implode(', ', $x).')' : '';

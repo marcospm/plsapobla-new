@@ -5,6 +5,7 @@ namespace Tests\E2E;
 use App\Models\Policia;
 use App\Services\TurnoExtraService;
 use App\Services\TurnoMunicipalService;
+use App\Support\Ausencias;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
 use Illuminate\Support\Facades\DB;
@@ -40,8 +41,8 @@ class TurnoExtraReglasOtrosServiciosTest extends E2ETestCase
         $svc->asignarManual(Policia::find(1), $this->municipal($f, '10:00', '14:00'), 5);
         $motivo = fn (string $turno) => app(TurnoExtraService::class)->validar($f, $turno, $agente)['motivo'] ?? null;
         $muro = 'Tiene un turno extra en Muro el '.Fechas::corta($f).' de 10:00 a 14:00: ';
-        $this->assertSame("{$muro}se pisan", $motivo('dia'));
-        $this->assertSame("{$muro}solo quedarían 4 h de descanso (mínimo 11 h)", $motivo('noche'));
+        $this->assertSame("{$muro}las horas se pisan", $motivo('dia'));
+        $this->assertSame("{$muro}solo habría 4 h de descanso y hacen falta 11 h", $motivo('noche'));
         $this->assertNull($motivo('extra@14:00-20:00'), 'Uno detrás de otro, 10 h');
 
         $otro = $svc->find($this->municipal($f, '12:00', '16:00'));
@@ -55,7 +56,32 @@ class TurnoExtraReglasOtrosServiciosTest extends E2ETestCase
         $svc = app(TurnoMunicipalService::class);
         $turno = $svc->find($this->municipal($f, '10:00', '14:00'));
         $this->ok(1, '/cuadrantes/ajuste', ['policia_id' => 6, 'fecha' => $f, 'modo' => 'vacaciones']);
-        $this->assertSame('No puedes apuntarte a este turno extra: vacaciones el '.Fechas::corta($f).'.', $svc->motivoNoPuedeApuntarse($turno, Policia::find(6)));
+        $this->assertSame('No puedes apuntarte a este turno extra: estás de vacaciones el '.Fechas::corta($f).'.', $svc->motivoNoPuedeApuntarse($turno, Policia::find(6)));
+    }
+
+    public function test_02b_las_razones_se_dicen_claras_y_a_quien_las_lee(): void
+    {
+        $te = app(TurnoExtraService::class);
+        // A quien está de vacaciones (prueba anterior), de «tú»; a quien reparte, hablando del agente.
+        $f = substr((string) DB::table('app_solicitudes_vacaciones')->where('solicitante_id', 6)->orderByDesc('id')->value('fecha_inicio'), 0, 10);
+        $val = $te->validar($f, 'dia', Policia::find(6));
+        $this->assertSame('Ese día estás de vacaciones.', $val['porque']);
+        $this->assertSame('No puedes apuntarte a este turno extra: ese día estás de vacaciones.', $val['self']);
+        $this->assertSame('Ese día está de vacaciones', $val['motivo']);
+
+        // Ponerle vacaciones a quien tiene un turno extra: el aviso habla del agente, no de quien lo lee.
+        $m = DB::table('turnos_municipales')->where('municipio', 'Muro')->orderBy('id')->first();
+        $dia = substr($m->fecha_inicio, 0, 10);
+        $aviso = fn (?string $deOtro) => $this->assertNegocioTexto(fn () => app(Ausencias::class)->assertSinConflictos('vacaciones', 5, $dia, $dia, deOtro: $deOtro));
+        $this->assertStringStartsWith('Nº 104 ya tiene un turno extra asignado', $aviso('104'));
+        $this->assertStringStartsWith('Ya tienes un turno extra asignado', $aviso(null));
+
+        // Sin cuadrante no se ofrece «Asignar igualmente», que tampoco serviría.
+        $horas = ['policia_id' => 5, 'fecha' => '2039-06-01', 'motivo' => 'Refuerzo', 'hora_inicio' => '10:00', 'hora_fin' => '12:00'];
+        $aviso = $this->rechazado(1, '/cuadrantes/ajuste/horas', $horas);
+        $this->assertStringContainsString('no tiene cuadrante el 01/06/2039', $aviso);
+        $this->assertStringNotContainsString('Asignar igualmente', $aviso);
+        $this->assertStringContainsString('son la misma', $this->rechazado(1, '/cuadrantes/ajuste/horas', ['hora_fin' => '10:00'] + $horas));
     }
 
     public function test_03_al_cambiar_la_fecha_de_un_turno_asignado_se_miran_sus_ausencias_y_sus_horas_de_tutor(): void
@@ -98,5 +124,15 @@ class TurnoExtraReglasOtrosServiciosTest extends E2ETestCase
         $svc->asignar($admin, $id, 6, true);
         $svc->actualizar($admin, $id, ['plazas' => 3] + $this->datos($f));
         $this->assertSame([7], array_keys(TurnoExtraService::apuntados($svc->grupo($id))));
+    }
+
+    private function assertNegocioTexto(\Closure $hacer): string
+    {
+        try {
+            $hacer();
+        } catch (ErrorNegocio $e) {
+            return $e->getMessage();
+        }
+        $this->fail('Debía rechazarse.');
     }
 }

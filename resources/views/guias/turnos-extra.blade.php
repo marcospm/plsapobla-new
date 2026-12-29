@@ -66,9 +66,15 @@
 </x-guia-paso>
 
 <div class="guia-caja guia-nota">
-    <p class="guia-caja-titulo">¿Por qué un turno dice «No puedes»?</p>
-    <p>Los turnos que no puedes hacer están al final de cada mes, plegados en <strong>Turnos que no puedes hacer</strong>. Tócalo para verlos y saber por qué: por ejemplo, porque ese día ya tienes turno, o porque no encaja con tus horas de policía tutor o con un turno extra que tienes en otro municipio.</p>
-    <p>La app comprueba tu cuadrante. Si ese día ya trabajas, o si hacer el turno supondría demasiadas horas seguidas, no te deja apuntarte y te explica el motivo.</p>
+    <p class="guia-caja-titulo">¿Por qué hay turnos que no puedo hacer?</p>
+    <p>Están al final de cada mes, plegados en <strong>Turnos que no puedes hacer</strong>. Tócalo para verlos: cada uno lleva un recuadro, <strong>Por qué no puedes hacerlo</strong>, con la razón y el turno con el que choca.</p>
+    <p>Las razones más habituales son:</p>
+    <ul>
+        <li><strong>Ya trabajas</strong> a esas horas, en Sa Pobla o en otro municipio.</li>
+        <li><strong>Estás de vacaciones</strong>, AP, baja, permiso o compensación.</li>
+        <li><strong>Demasiadas horas seguidas</strong>: juntando ese turno con los tuyos pasarías del máximo.</li>
+        <li><strong>Poco descanso</strong> entre ese turno y el tuyo de antes o de después.</li>
+    </ul>
     <p>Lo que sí puedes es apuntarte a <strong>dos turnos que no podrías hacer juntos</strong> (por ejemplo, la Tarde del 11 y el Día del 12). Pon delante el que prefieras en el paso 6: cuando te asignen uno, el otro deja de poder tocarte.</p>
     <figure class="guia-captura guia-captura-movil"><img src="{{ \App\Support\Recurso::url('images/guias/e03c-no-puedes.png') }}" alt="Turno al que no te puedes apuntar, con el motivo" loading="lazy"></figure>
 </div>
@@ -207,7 +213,7 @@
         <li><strong>Repartir:</strong> están los agentes por orden, uno por línea. Al que le toca sale abierto con sus turnos por preferencia: toca <strong>Asignar</strong> en el que le quieres dar y la lista se vuelve a ordenar sola. Para ver los turnos de otro agente, toca su línea. Quien ya tiene los turnos con los que se conforma pasa a <strong>Ya tienen los turnos que querían</strong> y no le toca más. Si te equivocas, toca <strong>Deshacer</strong>. Los turnos de otros municipios se reparten junto con los demás.</li>
     </ol>
     <ul class="mb-0">
-        <li>Mientras el plazo está abierto, puedes <strong>apuntar a un agente en su nombre</strong>: en <strong>Turnos abiertos</strong>, toca <strong>Apuntar agente</strong> (o <strong>Ver ficha</strong> para ver todo el turno), elige el agente y toca <strong>Apuntar</strong>. Se comprueban las mismas reglas que si se apuntara él y le llega un aviso. Él se puede quitar.</li>
+        <li>Mientras el plazo está abierto, puedes <strong>apuntar a un agente en su nombre</strong>: en <strong>Turnos abiertos</strong>, toca <strong>Quién puede hacerlo</strong> y verás quién puede y quién no, con la razón; toca <strong>Apuntar</strong> al lado del agente. Con <strong>Ver y editar</strong> ves todo el turno. Se comprueban las mismas reglas que si se apuntara él y le llega un aviso. Él se puede quitar.</li>
         <li>En <strong>Consultar turnos</strong> está <strong>Ver por agente</strong>: escribe el número o el nombre y elígelo de la lista para ver los turnos que han generado sus ausencias, los que faltan por publicar y dónde está asignado o apuntado. Debajo están <strong>Todos los turnos convocados</strong>; con el filtro <strong>Inscripción</strong> puedes ver solo los que están <strong>En plazo</strong> o con el <strong>Plazo cerrado</strong>.</li>
         <li><strong>Crear un turno a mano</strong>, debajo de los tres pasos, sirve para un día suelto o para otro municipio.</li>
         <li><strong>Cuadrar con las ausencias</strong> dice cuántos <strong>policías faltan en turnos bajo mínimo</strong> y por qué (vacaciones, AP…). La misma cuenta sale en <strong>Inicio</strong>. Para verlo turno por turno, toca <strong>Desglose</strong>, debajo de <strong>Publicar turnos</strong>: salen los motivos con cuántos policías faltan; toca uno para ver los meses y un mes para ver los turnos y quién falta. Con <strong>Por mes</strong> se agrupa primero por meses.</li>

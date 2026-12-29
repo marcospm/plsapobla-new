@@ -123,9 +123,64 @@ class CoberturaTurnosAbiertosTest extends E2ETestCase
         $f = $this->diaLibreHolgado(4, $this->dia(80));
         $id = (int) DB::table('turnos_municipales')->insertGetId(['municipio' => 'Campanet', 'plazas' => 1, 'fecha_inicio' => $f, 'fecha_fin' => $f,
             'hora_inicio' => '10:00', 'hora_fin' => '12:00', 'detalle' => 'Fira', 'activo' => true, 'inscripcion_hasta' => now()->addDays(2), 'creado_por_id' => 1, 'creado_en' => now()]);
-        $senal = fn () => (string) str($this->pantalla(1))->after('En Campanet')->before('Ver ficha');
+        $senal = fn () => (string) str($this->pantalla(1))->after('En Campanet')->before('Ver y editar');
         $this->assertStringContainsString('✕ Falta 1 agente', $senal());
         DB::table('turnos_municipales_inscripciones')->insert(['turno_municipal_id' => $id, 'policia_id' => 4, 'estado' => 'inscrito', 'inscrito_en' => now()]);
         $this->assertStringContainsString('✓ Gente suficiente', $senal());
+    }
+
+    /** «Quién puede hacerlo» de un turno, sin etiquetas: [pueden, no pueden]. */
+    private function quien(string $ref, int $quien = 1): array
+    {
+        $html = $this->como($quien)->get("/turnos-extra/{$ref}/quien-puede", ['X-Requested-With' => 'XMLHttpRequest'])->assertOk()->getContent();
+
+        return explode('No pueden (', trim(preg_replace('/\s+/', ' ', html_entity_decode(strip_tags($html)))));
+    }
+
+    private function num(int $pid): string
+    {
+        return 'Nº '.DB::table('policias')->where('id', $pid)->value('numero_interno').' ';
+    }
+
+    public function test_06_quien_puede_y_quien_no_con_la_razon(): void
+    {
+        $this->apuntar('B', 4);
+        $f = self::$f['B'];
+        $ref = 'local-'.DB::table('app_vacantes')->where('fecha', $f)->where('turno', 'dia')->min('id');
+        DB::table('app_solicitudes_baja')->insert(['solicitante_id' => 5, 'fecha_inicio' => $f, 'fecha_fin' => $f, 'estado' => 'pendiente_aprobacion']);
+        // Descanso: 3 hace la Tarde de la víspera, y eso sí se puede saltar por urgencia.
+        $vispera = date('Y-m-d', strtotime("{$f} -1 day"));
+        $this->ok(1, '/cuadrantes/ajuste', ['policia_id' => 3, 'fecha' => $vispera, 'modo' => 'noche']);
+
+        [$pueden, $no] = $this->quien($ref);
+        $this->assertStringContainsString($this->num(4), $pueden);
+        $this->assertStringContainsString('Ya apuntado', $pueden);
+        $this->assertStringContainsString('Cerrar lista', $no);
+        $de = fn (int $pid) => (string) str($no)->after($this->num($pid))->before(' Nº ');
+        $this->assertStringContainsString('baja', $de(5));
+        $this->assertStringContainsString('Serían 24 h seguidas con la Tarde (18:00–06:00) del ', $de(3), 'Solo dice con qué turno choca');
+        $this->assertStringNotContainsString('por urgencia', $de(3));
+
+        // Lo que dice la lista es lo que hace la app.
+        $this->rechazado(1, "/turnos-extra/{$ref}/asignar", ['manual' => 1, 'forzar' => 1, 'policia_id' => 5]);
+        $this->rechazado(1, "/turnos-extra/{$ref}/apuntar", ['policia_id' => 3, 'volver' => 'abiertos']);
+        DB::table('app_solicitudes_baja')->where('solicitante_id', 5)->delete();
+
+        // «Apuntar» desde la lista vuelve a «Turnos abiertos» con ella abierta.
+        $this->apuntar('B');
+        $this->como(1)->post("/turnos-extra/{$ref}/apuntar", ['policia_id' => 4, 'volver' => 'abiertos'])
+            ->assertRedirect(route('turnos-extra.index').'#card-plazo')->assertSessionHas('te_quien', $ref);
+        $this->assertStringContainsString('Ya apuntado', $this->quien($ref)[0]);
+        $this->ok(1, "/turnos-extra/{$ref}/asignar", ['manual' => 1, 'forzar' => 1, 'policia_id' => 3]);
+        $this->assertStringContainsString('Ya tiene asignado este turno extra', $this->quien($ref)[1]);
+    }
+
+    public function test_07_quien_puede_es_solo_para_quien_gestiona(): void
+    {
+        $ref = 'local-'.DB::table('app_vacantes')->where('fecha', self::$f['A'])->min('id');
+        $this->noPuedeVer(3, "/turnos-extra/{$ref}/quien-puede");
+        $this->como(1)->get("/turnos-extra/{$ref}/quien-puede")->assertRedirect(route('turnos-extra.show', $ref).'#apuntar-agente');
+        $mun = 'mun-'.DB::table('turnos_municipales')->max('id');
+        $this->assertStringContainsString($this->num(4), $this->quien($mun)[0]);
     }
 }

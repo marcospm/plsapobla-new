@@ -491,7 +491,7 @@ class VacacionesService extends AusenciaService
             $e = new ErrorCupo('', 'vacaciones', (int) $p['anio']);
             throw new ErrorNegocio("A Nº {$num} no le quedan días suficientes para {$p['anio']} (quedan ".max(0, $max - $usados)." de {$max}; se introducen {$servicios}). ".$e->pista());
         }
-        $this->ausencias->assertSinConflictos('vacaciones', (int) $agente->id, $p['inicio'], $p['fin']);
+        $this->ausencias->assertSinConflictos('vacaciones', (int) $agente->id, $p['inicio'], $p['fin'], deOtro: (string) $num);
 
         // Aprobadas al guardarlas (el aviso de aprobadas le llega al agente); si no caben, no se guarda nada.
         return ComoUsuario::transaccion(function () use ($autor, $agente, $p, $servicios) {

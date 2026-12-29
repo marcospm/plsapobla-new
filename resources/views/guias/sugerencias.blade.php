@@ -36,7 +36,7 @@
 </x-guia-paso>
 
 <x-guia-paso numero="3" titulo="Elige quién sale como autor" img="s03-formulario.png" movil alt="Formulario con las opciones Anónimo y Con mi nombre">
-    <p>Arriba en el formulario sale <strong>quién la recibirá</strong> (lo decide el administrador).</p>
+    <p>Los mensajes <strong>le llegan al subinspector</strong>: arriba en el formulario sale a quién le llega. Nadie más puede leerlos.</p>
     <ul>
         <li><strong>Anónimo</strong> (sale marcado): quien la lee ve «Anónimo». En la app no salen ni tu nombre ni tu número.</li>
         <li><strong>Con mi nombre</strong>: salen tu número y tu nombre.</li>
@@ -54,7 +54,7 @@
 
 <x-guia-paso numero="5" titulo="Mira si la han leído, en «Enviadas»" img="s05-enviadas.png" movil alt="Lista Mis sugerencias con el recuento de lecturas">
     <p>En <strong>Enviadas</strong> tienes todas tus sugerencias.</p>
-    <p>En <strong>Estado</strong> (en el ordenador, la columna <strong>Lecturas</strong>) verás cuántas personas la han leído, por ejemplo <strong>1/2 leída(s)</strong>.</p>
+    <p>En <strong>Estado</strong> (en el ordenador, la columna <strong>Lecturas</strong>) verás cuántas personas la han leído, por ejemplo <strong>1/1 leída(s)</strong>.</p>
 </x-guia-paso>
 
 <x-guia-paso numero="6" titulo="Corregirla o retirarla" img="s06-ver.png" movil alt="Sugerencia abierta con los botones Editar y Eliminar">
@@ -74,7 +74,7 @@
         <li>Las encontrarás en <strong>Recibidas</strong>. El número entre paréntesis es cuántas tienes <strong>sin leer</strong>.</li>
         <li>Toca <strong>Leer</strong> para abrir una. Al abrirla, queda marcada como leída y el autor lo ve en su recuento.</li>
         <li>Las anónimas salen como <strong>«Anónimo»</strong>: la app no te dice quién las ha escrito.</li>
-        <li>Quién recibe el buzón se elige en <strong>Configuraciones → Responsables</strong>. Si no hay nadie, las reciben los administradores.</li>
+        <li>Quién recibe el buzón se elige en <strong>Configuraciones → Responsables</strong>. Si no hay nadie, le llegan al subinspector.</li>
     </ul>
 </div>
 

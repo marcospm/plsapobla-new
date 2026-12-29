@@ -92,7 +92,7 @@
                 @foreach ($soloCompletos as $g)
                     <div class="tg-turno">
                         <div class="tg-turno-datos"><strong>{{ ucfirst($RE::cuando($g)) }}</strong> @include('turnos-extra._turno')</div>
-                        <a class="btn btn-volver" href="{{ route('turnos-extra.show', $g['ref']) }}">Ver ficha</a>
+                        <a class="btn btn-volver" href="{{ route('turnos-extra.show', $g['ref']) }}">{{ app(\App\Services\TurnoExtraService::class)->textoFicha(auth()->user()) }}</a>
                     </div>
                 @endforeach
             @endif
@@ -116,7 +116,7 @@
                                 <strong>{{ ucfirst($RE::cuando($g)) }}</strong> @include('turnos-extra._turno')
                                 <small>{{ $g['sinLimite'] ? 'Plazas sin límite' : ($g['pendientes']->count() === 1 ? '1 plaza libre' : $g['pendientes']->count().' plazas libres') }} · {{ $n === 1 ? '1 agente puede hacerlo' : "{$n} agentes pueden hacerlo" }}</small>
                             </div>
-                            <a class="btn btn-volver" href="{{ route('turnos-extra.show', $g['ref']) }}">Ver ficha</a>
+                            <a class="btn btn-volver" href="{{ route('turnos-extra.show', $g['ref']) }}">{{ app(\App\Services\TurnoExtraService::class)->textoFicha(auth()->user()) }}</a>
                         </div>
                     @endforeach
                 </details>
