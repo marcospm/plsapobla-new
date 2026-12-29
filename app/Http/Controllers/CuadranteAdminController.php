@@ -16,6 +16,7 @@ use App\Support\CuadranteMensual;
 use App\Support\Deshacer;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
+use App\Support\Prioridad;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -64,11 +65,19 @@ class CuadranteAdminController extends Controller
         $f = (string) $request->query('fecha', Fechas::hoy());
         $p = $pid ? Policia::find($pid) : null;
         $valida = $p && preg_match('/^\d{4}-\d{2}-\d{2}$/', $f);
+        $contexto = $valida ? $this->svc->contextoAjuste($pid, $f) : null;
+        $estado = CuadranteMensual::estadoDia(collect($contexto['alrededor'] ?? [])->firstWhere('elegido', true)['clase'] ?? null);
 
         return view('cuadrantes.ajuste', [
+            'accion' => $valida ? self::accion($request, $estado) : null, 'estado' => $estado,
+            'solicitud' => $valida && $estado === 'ausente' ? app(AusenciaDesdeCuadrante::class)->solicitudDelDia($pid, $f) : null,
+            'extras' => $valida ? TurnoExtraService::asignadosEl($pid, $f) : collect(),
+            'computo' => $valida ? Prioridad::textoDia(Prioridad::porDia($f, $f)["{$pid}|{$f}"] ?? null, $estado) : null,
             'plazasLibres' => $this->plazasPorAbrir($request),
             'p' => $p, 'fecha' => $f, 'dias' => $valida ? $this->svc->diasDe($pid, $f) : collect(), 'aj' => $valida ? $this->svc->ajuste($pid, $f) : null,
-            'contexto' => $valida ? $this->svc->contextoAjuste($pid, $f) : null,
+            'contexto' => $contexto,
+            // Día o Tarde en un día libre son horas extra, salvo que mueva un turno suyo de otro día.
+            'seriaExtra' => $valida && $this->svc->seriaExtra($pid, $f), 'paraMover' => $valida ? $this->svc->turnosParaMover($pid, $f) : [],
             'historial' => $valida ? $this->svc->historialDia($pid, $f) : [],
             'cupos' => $valida ? collect(['ap', 'vacaciones', 'compensacion'])->mapWithKeys(fn ($m) => [$m => $this->svc->cupo($p, $f, $m)])->all() : [],
             // AP y vacaciones: de qué año son los días que gasta (el de la fecha o el anterior) y cuántos quedan de cada uno.
@@ -81,6 +90,23 @@ class CuadranteAdminController extends Controller
             'agentes' => Policia::query()->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))->sinCuentaAdmin()->get()
                 ->sortBy(fn ($x) => str_pad((string) $x->numero_interno, 10, '0', STR_PAD_LEFT)),
         ]);
+    }
+
+    /** Qué se va a hacer con el día (sale solo esa parte), o null para elegirlo. Tras un error, la de lo que se intentó poner. */
+    private static function accion(Request $request, string $estado): ?string
+    {
+        $modo = $request->old('policias') ? '' : (string) $request->old('modo');
+        $accion = match (true) {
+            in_array($modo, ['dia', 'noche', 'tutor'], true) => 'trabajar',
+            $modo === 'libre' => 'libre',
+            AusenciaDesdeCuadrante::esAusencia($modo) => 'ausencia',
+            default => (string) $request->query('accion'),
+        };
+        if (in_array($accion, ['trabajar', 'turno'], true)) {
+            return $estado === 'trabaja' ? 'turno' : 'trabajar';
+        }
+
+        return in_array($accion, ['ausencia', 'libre'], true) ? $accion : null;
     }
 
     /**
@@ -156,6 +182,7 @@ class CuadranteAdminController extends Controller
         }
 
         $habiaAjuste = $this->svc->ajuste((int) $d['policia_id'], $d['fecha']) !== null;
+        $extrasAntes = TurnoExtraService::asignadosEl((int) $d['policia_id'], $d['fecha'])->pluck('id')->all();
         $habiaAusencia = $this->svc->diasDe((int) $d['policia_id'], $d['fecha'])->contains(fn ($x) => AusenciaDesdeCuadrante::esAusencia((string) $x->tipo));
         // Baja: ¿la cubre alguien por urgencia? Su turno se le asigna como turno extra.
         $cubrir = $d['modo'] === 'baja' && $request->boolean('cubrir');
@@ -167,7 +194,8 @@ class CuadranteAdminController extends Controller
             $medida = $request->boolean('horario_medida');
             $creadas = $this->svc->aplicarAjuste($request->user(), (int) $d['policia_id'], $d['fecha'], $d['modo'], $d['motivo'] ?? null,
                 $medida ? (string) $request->input('jornada_inicio') : null, $medida ? (string) $request->input('jornada_fin') : null, $request->integer('tipo_permiso_id') ?: null,
-                $d['turno'] ?? null, isset($d['anio']) ? (int) $d['anio'] : null, $sustitutos, $request->boolean('cubrir_forzar'));
+                $d['turno'] ?? null, isset($d['anio']) ? (int) $d['anio'] : null, $sustitutos, $request->boolean($d['modo'] === 'baja' ? 'cubrir_forzar' : 'forzar'),
+                in_array($d['modo'], ['dia', 'noche'], true) && $request->input('como') === 'mover' ? (string) $request->input('mover_de') : null);
         } catch (ErrorNegocio $e) {
             return $volver->withErrors(['ajuste' => $e->getMessage()])->withInput();
         }
@@ -183,6 +211,12 @@ class CuadranteAdminController extends Controller
             }
 
             return $volver;
+        }
+        if ($extra = $this->svc->extraPuesto) {
+            $nuevo = ! in_array($extra->id, $extrasAntes, true);
+
+            return $volver->with('status', $nuevo ? self::textoHoras($extra) : 'Horario del turno extra cambiado: ahora cuenta '.Prioridad::formatoHoras(Prioridad::horasExtraLocal($extra->turno)).' h. Se ha avisado al agente.')
+                ->with('deshacer', $nuevo ? self::deshacerHoras($extra) : null);
         }
         $volver->with('status', 'Día cambiado y registrado en auditoría.'.($this->svc->plazasLibres ? ' El turno extra que tenía asignado ha quedado libre y se le ha avisado.' : ''))
             ->with('plazas_libres', $this->svc->plazasLibres);
@@ -210,7 +244,7 @@ class CuadranteAdminController extends Controller
         $volver = redirect()->route('cuadrantes.ajuste', array_filter(['policia' => $request->input('volver_policia'), 'fecha' => $request->input('volver_fecha')]))->withFragment('ajuste-varios');
         try {
             $r = $this->svc->aplicarVarios($request->user(), array_map('intval', $d['policias']), $d['desde'], $d['hasta'], $d['modo'], $d['motivo'] ?? null,
-                $request->input('jornada_inicio'), $request->input('jornada_fin'), $request->integer('tipo_permiso_id') ?: null, $request->integer('anio') ?: null);
+                $request->input('jornada_inicio'), $request->input('jornada_fin'), $request->integer('tipo_permiso_id') ?: null, $request->integer('anio') ?: null, $request->boolean('forzar'));
         } catch (ErrorNegocio $e) {
             return $volver->withErrors(['ajuste' => $e->getMessage()])->withInput();
         }
@@ -222,13 +256,75 @@ class CuadranteAdminController extends Controller
         return $r['errores'] ? $volver->withErrors(['ajuste' => "No se han podido cambiar:\n".implode("\n", $r['errores'])])->withInput() : $volver;
     }
 
+    private static function textoHoras(object $extra): string
+    {
+        return 'Horas extra añadidas: '.CuadranteMensual::labelTurno($extra->turno).'. Se suman '.Prioridad::formatoHoras(Prioridad::horasExtraLocal($extra->turno)).' h a sus horas extra y se ha avisado al agente.';
+    }
+
+    /** @return array{url: string, campos: array<string, string|int>, pregunta: string, texto: string} */
+    private static function deshacerHoras(object $extra): array
+    {
+        return Deshacer::datos(route('cuadrantes.quitarHoras', $extra->id), [], '¿Deshacer? Se quitan estas horas extra, dejan de contar y se avisa al agente.');
+    }
+
+    /** «Añadir horas extra» a un agente un día: en un día libre o además de su turno. */
+    public function horas(Request $request)
+    {
+        abort_unless(CuadranteAdminService::puedeAjustar($request->user()), 403);
+        $d = $request->validate(['policia' => ['required', 'integer'], 'fecha' => ['required', 'date_format:Y-m-d']]);
+        $p = Policia::find($d['policia']) ?? abort(404);
+
+        return view('cuadrantes.horas', ['p' => $p, 'fecha' => $d['fecha'], 'alrededor' => $this->svc->contextoAjuste((int) $p->id, $d['fecha'])['alrededor'],
+            'extras' => TurnoExtraService::asignadosEl((int) $p->id, $d['fecha']),
+            'libre' => $this->svc->diasDe((int) $p->id, $d['fecha'])->every(fn ($x) => $x->tipo === 'libre')]);
+    }
+
+    /** Resumen de esas horas antes de guardarlas (JSON): cuánto trabajaría seguido, cuánto suma y si cumple las reglas. */
+    public function resumenHoras(Request $request)
+    {
+        abort_unless(CuadranteAdminService::puedeAjustar($request->user()), 403);
+        $d = $request->validate(['policia' => ['required', 'integer'], 'fecha' => ['required', 'date_format:Y-m-d'], 'hora_inicio' => ['required', 'date_format:H:i'], 'hora_fin' => ['required', 'date_format:H:i']]);
+        try {
+            return response()->json($this->svc->resumenHoras(Policia::findOrFail($d['policia']), $d['fecha'], $d['hora_inicio'], $d['hora_fin']));
+        } catch (ErrorNegocio $e) {
+            return response()->json(['texto' => '', 'problema' => $e->getMessage(), 'forzable' => false]);
+        }
+    }
+
+    public function anadirHoras(Request $request)
+    {
+        abort_unless(CuadranteAdminService::puedeAjustar($request->user()), 403);
+        $d = $request->validate(['policia_id' => ['required', 'integer'], 'fecha' => ['required', 'date_format:Y-m-d'], 'motivo' => ['required', 'string', 'max:300'],
+            'hora_inicio' => ['required', 'date_format:H:i'], 'hora_fin' => ['required', 'date_format:H:i']],
+            ['motivo.required' => 'Indica el motivo de las horas extra.', 'hora_inicio.*' => 'Indica la hora de inicio.', 'hora_fin.*' => 'Indica la hora de fin.']);
+        $volver = redirect()->route('cuadrantes.horas', ['policia' => $d['policia_id'], 'fecha' => $d['fecha']]);
+        try {
+            $id = $this->svc->anadirHoras($request->user(), (int) $d['policia_id'], $d['fecha'], $d['hora_inicio'], $d['hora_fin'], $d['motivo'], $request->boolean('forzar'));
+        } catch (ErrorNegocio $e) {
+            return $volver->withErrors(['ajuste' => $e->getMessage()])->withInput();
+        }
+        $extra = DB::table(TurnoExtraService::TABLA)->where('id', $id)->first();
+
+        return $volver->with('status', self::textoHoras($extra))->with('deshacer', self::deshacerHoras($extra));
+    }
+
+    public function quitarHoras(Request $request, int $vacante)
+    {
+        abort_unless(CuadranteAdminService::puedeAjustar($request->user()), 403);
+        $v = app(TurnoExtraService::class)->quitarHoras($request->user(), $vacante);
+
+        return redirect()->route('cuadrantes.horas', ['policia' => $v->policia_asignado_id, 'fecha' => substr((string) $v->fecha, 0, 10)])
+            ->with('status', 'Horas extra quitadas: '.CuadranteMensual::labelTurno($v->turno).'. Ya no cuentan y se ha avisado al agente.');
+    }
+
     /** Lo que ha pasado con un día de un agente (para el panel de la celda del cuadrante). */
     public function historial(Request $request)
     {
         abort_unless(CuadranteAdminService::puedeAjustar($request->user()), 403);
         $d = $request->validate(['policia' => ['required', 'integer'], 'fecha' => ['required', 'date_format:Y-m-d']]);
 
-        return response()->json(['items' => $this->svc->historialDia((int) $d['policia'], $d['fecha'])]);
+        return response()->json(['items' => $this->svc->historialDia((int) $d['policia'], $d['fecha']),
+            'solicitud' => app(AusenciaDesdeCuadrante::class)->solicitudDelDia((int) $d['policia'], $d['fecha'])]);
     }
 
     public function quitarAjuste(Request $request)
@@ -237,7 +333,7 @@ class CuadranteAdminController extends Controller
         $d = $request->validate(['policia_id' => ['required', 'integer'], 'fecha' => ['required', 'date_format:Y-m-d']]);
         $this->svc->quitarAjuste($request->user(), (int) $d['policia_id'], $d['fecha']);
 
-        return redirect()->route('cuadrantes.ajuste', ['policia' => $d['policia_id'], 'fecha' => $d['fecha']])->with('status', 'Ajuste quitado: el día vuelve a como estaba. Si antes tenía una ausencia ya anulada, queda su turno de trabajo.')
+        return redirect()->route('cuadrantes.ajuste', ['policia' => $d['policia_id'], 'fecha' => $d['fecha']])->with('status', 'Ajuste quitado: el día vuelve a como estaba. Si antes tenía una ausencia ya anulada, queda su turno de trabajo. Si era un turno movido, vuelve a su día.')
             ->with('plazas_libres', $this->svc->plazasLibres);
     }
 

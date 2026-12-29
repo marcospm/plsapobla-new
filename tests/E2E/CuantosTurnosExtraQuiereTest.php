@@ -88,8 +88,8 @@ class CuantosTurnosExtraQuiereTest extends E2ETestCase
         $this->puedeVer(self::CONFORME, '/inicio')->assertDontSee('sin ordenar por preferencia');
 
         $this->ok(self::CONFORME, '/turnos-extra/apuntarme', ['turnos' => [$this->rep(1), $this->rep(2)]]);
-        $this->puedeVer(self::CONFORME, '/turnos-extra')->assertSee('Hay 1 turno extra al que te puedes apuntar.')
-            ->assertSee('Tienes 3 turnos sin ordenar.')->assertSee('Ordenar mis turnos')->assertDontSee('Dejarlo el último');
+        $this->puedeVer(self::CONFORME, '/turnos-extra')->assertSeeText('1 turno al que te puedes apuntar')
+            ->assertSeeText('3 turnos sin ordenar')->assertSee('Ordenar mis turnos')->assertDontSee('Dejarlo el último');
         $this->puedeVer(self::CONFORME, '/inicio')->assertSee('urnos extra apuntados sin ordenar por preferencia');
         $this->assertSame(4, $this->numeroPestana(), 'Tres sin ordenar y la pregunta sin contestar');
 
@@ -104,11 +104,11 @@ class CuantosTurnosExtraQuiereTest extends E2ETestCase
         // Quien ordenó sus turnos antes de que fuera obligatorio contestar sigue viendo el aviso.
         DB::table(RepartoExtraService::MAXIMOS)->where('policia_id', self::CONFORME)->delete();
         $this->puedeVer(self::CONFORME, '/inicio')->assertDontSee('sin ordenar por preferencia')->assertSee('urnos extra apuntados: falta decir con cuántos te conformas');
-        $this->puedeVer(self::CONFORME, '/turnos-extra')->assertSee('Te falta decir con cuántos turnos te conformas')->assertSee('Contestar ↓');
+        $this->puedeVer(self::CONFORME, '/turnos-extra')->assertSee('¿Con cuántos turnos te conformas?')->assertSee('Contestar ↓');
 
         // Se apunta a otro: solo falta ordenar ese.
         $this->ok(self::CONFORME, '/turnos-extra/apuntarme', ['turnos' => [$this->rep(3)]]);
-        $this->puedeVer(self::CONFORME, '/turnos-extra')->assertSee('Tienes 1 turno sin ordenar.')->assertSee('Dejarlo el último');
+        $this->puedeVer(self::CONFORME, '/turnos-extra')->assertSeeText('1 turno sin ordenar')->assertSee('Dejarlo el último');
 
         // «Dejarlo el último» (lo cita la guía) le pone el último número, sin mover los demás.
         $orden = [$this->rep(0) => '1', $this->rep(1) => '2', $this->rep(2) => '3', $this->rep(3) => ''];

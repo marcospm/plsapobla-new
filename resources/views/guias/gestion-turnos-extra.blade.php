@@ -236,10 +236,11 @@
 <x-guia-si-no>
     <x-slot:si>
         <li>Asignar por urgencia con el plazo todavía abierto o con el turno ya cubierto (se añade una plaza).</li>
-        <li>Marcar <strong>Asignar igualmente</strong> cuando la app avisa de que el agente no cumple la jornada o el descanso. Es decisión y responsabilidad tuya: piénsalo antes. Queda guardado en Auditoría, con lo que avisaba la app. No sirve para quien ese día está de vacaciones, AP, compensación, baja o permiso.</li>
+        <li>Marcar <strong>Asignar igualmente</strong> cuando la app avisa de que el agente no cumple la jornada o el descanso. Es decisión y responsabilidad tuya: piénsalo antes. Queda guardado en Auditoría, con lo que avisaba la app. No sirve para quien ese día está de vacaciones, AP, compensación, baja o permiso, ni si las horas se pisan con otro servicio suyo.</li>
     </x-slot:si>
     <x-slot:no>
         <li>Asignar por urgencia a quien no tiene cuadrante ese día o ya hace ese mismo turno.</li>
+        <li>Asignar horas que se pisan con otro servicio del agente, o Día y Tarde el mismo día. Ni con <strong>Asignar igualmente</strong>.</li>
         <li>Asignar a quien está ausente ese día: primero cancela la ausencia y después asígnalo.</li>
         <li>Poner menos plazas que agentes asignados: primero tienes que desasignar a alguno.</li>
         <li>Cambiar la fecha o el horario si un agente asignado no puede hacer el nuevo: primero lo tienes que desasignar.</li>
@@ -251,8 +252,11 @@
     <ul class="mb-0">
         <li><strong>Se anula la ausencia</strong> (por ejemplo, el agente ya no hace vacaciones): repasa el turno. La convocatoria no siempre se borra sola; si ya no hace falta, elimínala.</li>
         <li><strong>Alguien no puede venir hoy y ya sabes quién lo cubre:</strong> no hace falta crear el turno. Al poner la baja en el cuadrante general, contesta que se cubre por urgencia y elige al agente: queda asignado como turno extra.</li>
+        <li><strong>Un agente hace horas de más y no hace falta convocarlas:</strong> en el cuadrante general, toca su día y elige <strong>Añadir horas extra</strong> (si ese día libra, <strong>Ponerle a trabajar</strong> y <strong>Otras horas</strong>). Pon a qué hora empieza y termina (solo las horas de más) y el motivo. Antes de guardar ves cuántas horas haría seguidas y cuántas se suman. Queda asignado como turno extra, cuenta sus horas y le llega un aviso; a la plantilla no. En la misma pantalla las puedes <strong>Quitar</strong>.</li>
         <li><strong>El agente asignado coge la baja:</strong> cuando la baja se aprueba, la plaza vuelve a quedar libre. No se avisa a la plantilla: tienes que decidir tú si la vuelves a abrir (paso 12) o la asignas por urgencia. Si el turno era de otro municipio, te llega un aviso para que lo comuniques allí.</li>
-        <li><strong>Cambias a mano en el cuadrante el día de un agente con un turno extra:</strong> se le quita el extra y la plaza queda libre. La misma pantalla te pide un <strong>plazo para apuntarse</strong>: ponlo, toca <strong>Abrir y avisar a la plantilla</strong> y el turno queda abierto.</li>
+        <li><strong>Cambias a mano en el cuadrante el día de un agente con un turno extra:</strong> si eliges <strong>Dejarlo libre</strong> se le quita el extra y la plaza queda libre. Si le cambias el horario, sigue siendo suyo y cuentan las horas nuevas. Al dejarlo libre, la misma pantalla te pide un <strong>plazo para apuntarse</strong>: ponlo, toca <strong>Abrir y avisar a la plantilla</strong> y el turno queda abierto.</li>
+        <li><strong>Un agente que libra viene a trabajar:</strong> toca su día y <strong>Ponerle a trabajar</strong>. Un Día o una Tarde cuenta como turno extra. Si es un turno suyo que pasa de un día a otro, marca <strong>Un turno suyo que se mueve de otro día</strong> y elige qué día deja de trabajar: ese día queda libre y no suma horas.</li>
+        <li><strong>Quieres saber si un día cuenta como horas extra:</strong> toca el día en el cuadrante general y sale arriba, por ejemplo <strong>Suma 12 h extra</strong> o <strong>No suma horas extra</strong>. Al ponerle a trabajar o cambiar su turno también lo ves en cuanto eliges, antes de guardar.</li>
         <li><strong>Un agente con un turno extra asignado quiere pedir vacaciones, AP, compensación o un permiso ese día:</strong> la app no le deja hasta que le quites el turno extra (<strong>Desasignar</strong>, en la ficha del turno).</li>
     </ul>
 </div>

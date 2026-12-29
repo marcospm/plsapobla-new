@@ -217,6 +217,20 @@ class TurnoMunicipalService
         }
     }
 
+    /** Ni por urgencia se asigna un turno que se pisa con otro servicio o que junta Día y Tarde el mismo día. */
+    private function assertPosible(object $t, Policia $p): void
+    {
+        $b = self::bloque($t);
+        $fin = substr($t->fecha_fin, 0, 10);
+        $datos = new AgendaAgentes([(int) $p->id], [substr($t->fecha_inicio, 0, 10), $fin]);
+        for ($f = substr($t->fecha_inicio, 0, 10), $i = 0; $b && $f <= $fin && $i < 31; $i++) {
+            if ($imposible = $datos->imposible((int) $p->id, $f, $b, ['municipal', (int) $t->id])) {
+                throw new ErrorNegocio('Nº '.($p->numero_interno ?: $p->id).": {$imposible}. No se puede asignar ni por urgencia.");
+            }
+            $f = (new DateTimeImmutable($f))->modify('+1 day')->format('Y-m-d');
+        }
+    }
+
     private static function validarDatos(array $d): array
     {
         $municipio = trim((string) ($d['municipio'] ?? ''));
@@ -587,6 +601,7 @@ class TurnoMunicipalService
                 $this->assertJornada($t, $p);
             } catch (ErrorNegocio $e) {
                 $saltado = rtrim((string) preg_replace('/^Nº [^:]+:\s*/u', '', $e->getMessage()), '.');
+                $this->assertPosible($t, $p);
                 if (! $forzar) {
                     throw new ErrorNegocio($e->getMessage().' Marca «Asignar igualmente» para hacerlo por urgencia.');
                 }

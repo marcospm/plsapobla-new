@@ -20,19 +20,18 @@ class RevisionManualTest extends E2ETestCase
         $this->guardarReglas(['prolongacion' => ['maxHorasPlazoSolicitud' => 720]]);
     }
 
-    /** Una prolongación por defecto no cuenta para las horas extra: lo decide quien la aprueba con la casilla. */
-    public function test_prolongacion_solo_cuenta_para_horas_extra_si_quien_aprueba_lo_marca(): void
+    /** Una prolongación cuenta para las horas extra salvo que quien la aprueba desmarque la casilla. */
+    public function test_prolongacion_cuenta_para_horas_extra_salvo_que_quien_aprueba_lo_desmarque(): void
     {
         [$fecha, $turno] = $this->diaTrabajo(3, $this->dia(-20));
         $anio = (int) substr($fecha, 0, 4);
         $this->ok(3, '/prolongacion', ['fecha' => $fecha, 'turno' => $turno, ...$this->trasTurno($turno, 120), 'motivo' => 'Detenido al final del turno']);
         $p = $this->ultimo('app_solicitudes_prolongacion');
         $this->assertSame('pendiente_aprobacion', $p->estado);
-        $this->assertFalse((bool) $p->cuenta_para_prioridad);
-        $this->puedeVer(1, "/prolongacion/{$p->id}")->assertSee('Cuenta para horas extra')->assertDontSee('name="cuenta_para_prioridad" value="1" id="p-cuenta" checked', false);
+        $this->puedeVer(1, "/prolongacion/{$p->id}")->assertSee('Cuenta para horas extra')->assertSee('name="cuenta_para_prioridad" value="1" id="p-cuenta" checked', false);
 
-        // Sin marcar la casilla: aprobada, pero no suma.
-        $this->ok(1, "/prolongacion/{$p->id}/aprobar");
+        // Con la casilla desmarcada (el formulario manda 0): aprobada, pero no suma.
+        $this->ok(1, "/prolongacion/{$p->id}/aprobar", ['cuenta_para_prioridad' => 0]);
         $this->assertStringContainsString('No cuenta para las horas extra', $this->ultimoAviso);
         $p = $this->ultimo('app_solicitudes_prolongacion');
         $this->assertSame('aprobada', $p->estado);
@@ -45,11 +44,11 @@ class RevisionManualTest extends E2ETestCase
         $this->assertTrue((bool) DB::table('app_solicitudes_prolongacion')->where('id', $p->id)->value('cuenta_para_prioridad'));
         $this->assertEquals(2, Prioridad::stats($anio)[3]['prol']);
 
-        // Aprobada marcando la casilla, suma desde el principio.
+        // Aprobada sin tocar nada, suma desde el principio.
         [$f2, $t2] = $this->diaTrabajo(3, $this->dia(-20), 1);
         $this->ok(3, '/prolongacion', ['fecha' => $f2, 'turno' => $t2, ...$this->trasTurno($t2, 60), 'motivo' => 'Accidente al relevo']);
         $p2 = $this->ultimo('app_solicitudes_prolongacion');
-        $this->ok(1, "/prolongacion/{$p2->id}/aprobar", ['cuenta_para_prioridad' => 1]);
+        $this->ok(1, "/prolongacion/{$p2->id}/aprobar");
         $this->assertTrue((bool) DB::table('app_solicitudes_prolongacion')->where('id', $p2->id)->value('cuenta_para_prioridad'));
         $this->assertEquals(3, Prioridad::stats($anio)[3]['prol']);
 

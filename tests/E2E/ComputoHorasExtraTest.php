@@ -41,4 +41,13 @@ class ComputoHorasExtraTest extends E2ETestCase
         $this->assertSame($anio + 1, $elegido('/prioridad'));
         $this->assertSame($anio, $elegido("/prioridad?anio={$anio}"), 'Se puede consultar otro año');
     }
+
+    public function test_cada_agente_abre_su_historico_desde_turnos_extra(): void
+    {
+        $this->puedeVer(4, '/turnos-extra')->assertSee('Mi histórico de turnos extra')->assertSee('href="'.route('prioridad.show', 4).'"', false);
+        $this->puedeVer(4, '/prioridad/4')->assertSee('Registros (');
+
+        $this->guardarReglas(['dashboard' => ['modulos' => ['prioridadExtra' => false]]]);
+        $this->puedeVer(4, '/turnos-extra')->assertDontSee('Mi histórico de turnos extra');
+    }
 }

@@ -442,6 +442,10 @@ Route::middleware('auth')->group(function () {
         Route::get('/', 'ajuste')->name('ajuste');
         Route::post('/', 'aplicarAjuste')->name('aplicarAjuste');
         Route::post('/quitar', 'quitarAjuste')->name('quitarAjuste');
+        Route::get('/horas', 'horas')->name('horas');
+        Route::post('/horas', 'anadirHoras')->name('anadirHoras');
+        Route::get('/horas/resumen', 'resumenHoras')->name('resumenHoras');
+        Route::post('/horas/{vacante}/quitar', 'quitarHoras')->whereNumber('vacante')->name('quitarHoras');
         Route::post('/abrir-plaza/{vacante}', 'abrirPlaza')->whereNumber('vacante')->name('abrirPlaza');
         Route::post('/varios', 'aplicarVarios')->name('aplicarVarios');
         Route::get('/historial', 'historial')->name('historial');

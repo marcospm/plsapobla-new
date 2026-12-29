@@ -37,8 +37,9 @@
             @if ($puedeAprobar)
                 <form method="POST" action="{{ route('prolongacion.aprobar', $s->id) }}" class="d-flex gap-2" style="align-items:center;flex-wrap:wrap">
                     @csrf
-                    <label class="d-flex gap-2" style="align-items:center;width:100%"><input type="checkbox" name="cuenta_para_prioridad" value="1" id="p-cuenta"> Cuenta para horas extra</label>
-                    <p class="form-help" style="margin:0;width:100%">Por defecto no cuenta. Márcalo solo si esta prolongación debe sumar en la prioridad de horas extra.</p>
+                    <input type="hidden" name="cuenta_para_prioridad" value="0">
+                    <label class="d-flex gap-2" style="align-items:center;width:100%"><input type="checkbox" name="cuenta_para_prioridad" value="1" id="p-cuenta" checked> Cuenta para horas extra</label>
+                    <p class="form-help" style="margin:0;width:100%">Por defecto cuenta: suma en sus horas extra. Desmárcalo si esta prolongación no debe sumar.</p>
                     <button class="btn btn-primary" type="submit">Aprobar</button>
                 </form>
                 <details class="accion-motivo">

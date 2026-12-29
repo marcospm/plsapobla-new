@@ -33,7 +33,7 @@ class BajaCubiertaPorUrgenciaTest extends E2ETestCase
         for ($i = 0; $i < 60; $i++) {
             [$f, $t] = $this->diaTrabajo(self::AGENTE, $this->dia($desde), $i);
             $val = app(TurnoExtraService::class)->validar($f, $t, Policia::find(self::SUSTITUTO));
-            if ($val['ok'] === $puede && ($puede || ! in_array("trabajo:{$t}", $this->tiposDia(self::SUSTITUTO, $f), true))) {
+            if ($val['ok'] === $puede && ($puede || $this->tiposDia(self::SUSTITUTO, $f) === ['libre'])) {
                 return [$f, $t];
             }
         }
@@ -88,8 +88,8 @@ class BajaCubiertaPorUrgenciaTest extends E2ETestCase
 
     public function test_si_no_se_puede_asignar_tampoco_se_guarda_la_baja_salvo_que_se_fuerce(): void
     {
-        // Con los ciclos seguidos, el sustituto trabaja pegado al turno del agente y no le quedaría descanso.
-        $this->ok(1, '/cuadrantes/generar', ['grupo' => 2, 'desde' => $this->dia(-5), 'hasta' => $this->dia(120), 'fase' => 1, 'forzar' => 1]);
+        // El sustituto entra de Día justo al acabar la Tarde del agente: no le quedaría descanso.
+        $this->ok(1, '/cuadrantes/generar', ['grupo' => 2, 'desde' => $this->dia(-5), 'hasta' => $this->dia(120), 'fase' => 4, 'forzar' => 1]);
         [$f, $t] = $this->turnoPara(false);
         $n = [DB::table('app_solicitudes_baja')->count(), DB::table('app_vacantes')->count()];
         $this->assertStringContainsString('Elige quién', $this->rechazado(1, '/cuadrantes/ajuste', $this->ajuste($f, ['cubrir' => '1'])));
@@ -103,7 +103,13 @@ class BajaCubiertaPorUrgenciaTest extends E2ETestCase
         $this->assertContains("trabajo:{$t}", $this->tiposDia(self::SUSTITUTO, $f));
         $this->assertTrue(DB::table('app_auditoria')->where('accion', 'turno_extra_igualmente')->exists());
 
-        // Quien está ausente ese día, ni así.
+        // Día y Tarde el mismo día, o quien está ausente ese día, ni así.
+        $this->ok(1, '/cuadrantes/generar', ['grupo' => 2, 'desde' => $this->dia(-5), 'hasta' => $this->dia(120), 'fase' => 1, 'forzar' => 1]);
+        for ($i = 0, $junto = null; $i < 60 && $junto === null; $i++) {
+            [$x, $tx] = $this->diaTrabajo(self::AGENTE, date('Y-m-d', strtotime("{$f} +4 days")), $i);
+            $junto = $this->tiposDia(self::SUSTITUTO, $x) === ['trabajo:'.($tx === 'dia' ? 'noche' : 'dia')] ? $x : null;
+        }
+        $this->assertStringContainsString('ni por urgencia', $this->rechazado(1, '/cuadrantes/ajuste', $this->ajuste((string) $junto, ['cubrir' => '1', 'cubrir_forzar' => '1', 'sustitutos' => [$tx => self::SUSTITUTO]])));
         for ($i = 0, $d = null; $i < 60 && $d === null; $i++) {
             [$x, $tx] = $this->diaTrabajo(self::AGENTE, date('Y-m-d', strtotime("{$f} +4 days")), $i);
             $d = str_starts_with($this->tiposDia(self::SUSTITUTO, $x)[0] ?? '', 'trabajo') ? $x : null;

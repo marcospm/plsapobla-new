@@ -453,6 +453,7 @@ class CapturasGuiasTest extends E2ETestCase
         $this->ok(1, '/turnos-extra', ['modalidad' => 'turno12', 'fecha' => $fNo, 'turno' => $tNo === 'dia' ? 'noche' : 'dia', 'plazas' => 1, 'motivo' => 'Refuerzo de tráfico', 'inscripcion_hasta' => $this->dia(7).'T15:00']);
         $no = $this->ultimo('app_vacantes')->id;
         $this->volcar('extra-tarjetas', '/turnos-extra');
+        $this->foto('e02-que-hacer', '.te-que-hacer a[href="#te-abiertos"] .te-parte-ir', '.te-que-hacer', separacion: 0, antes: $estilo('.te-que-hacer'));
         $this->foto('e03-tarjeta', "#te-turno-{$ids[0]} button", "#te-turno-{$ids[0]}", antes: $estilo("#te-turno-{$ids[0]}"));
         $sinPuede = $this->ultimoHtml;
         $this->volcar('extra-semana', "/turnos-extra/local-{$ids[0]}?semana=1");
@@ -464,7 +465,7 @@ class CapturasGuiasTest extends E2ETestCase
         $this->volcar('extra-orden', '/turnos-extra');
         $this->foto('e04-apuntado', "#te-turno-{$ids[0]} .te-ok", "#te-turno-{$ids[0]}", antes: $estilo("#te-turno-{$ids[0]}"));
         $this->foto('e05-orden', '.js-orden-item:last-child .js-subir', '#mi-orden', antes: $estilo('#mi-orden'), alto: 2800);
-        $this->foto('e05b-aviso', '.te-falta-ordenar a', '.te-falta-ordenar', antes: $estilo('.te-falta-ordenar'));
+        $this->foto('e05b-aviso', '.te-parte-aviso .te-parte-ir', '.te-que-hacer', separacion: 0, antes: $estilo('.te-que-hacer'));
         $this->ok(self::AGENTE, '/turnos-extra/mi-orden', ['quiere' => '2']);
         $this->volcar('extra-cuantos', '/turnos-extra');
         $this->foto('e09-cuantos', '.te-cuantos select', '.te-cuantos', antes: $estilo('.te-cuantos'));

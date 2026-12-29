@@ -58,11 +58,17 @@ class RevisionGeneralTest extends E2ETestCase
 
     public function test_asignar_igualmente_queda_en_auditoria_con_lo_que_se_ha_saltado(): void
     {
-        [$f, $turno] = $this->diaTrabajo(self::AGENTE, $this->dia(50));
-        $otro = $turno === 'dia' ? 'noche' : 'dia';
-        $this->publicar('Sa Pobla', $f, ['modalidad' => 'turno12', 'turno' => $otro]);
-        $local = '/turnos-extra/local-'.DB::table('app_vacantes')->where('fecha', $f)->where('turno', $otro)->value('id').'/asignar';
-        $this->publicar('Muro', $f, ['modalidad' => 'rango', 'hora_inicio' => $turno === 'dia' ? '10:00' : '20:00', 'hora_fin' => $turno === 'dia' ? '14:00' : '23:00']);
+        // Al salir de una Tarde (06:00) no le queda descanso para un Día ni para unas horas en Muro.
+        $salidas = [];
+        for ($i = 0; count($salidas) < 2; $i++) {
+            [$f, $turno] = $this->diaTrabajo(self::AGENTE, $this->dia(50), $i);
+            if ($turno === 'noche') {
+                $salidas[] = date('Y-m-d', strtotime("{$f} +1 day"));
+            }
+        }
+        $this->publicar('Sa Pobla', $salidas[0], ['modalidad' => 'turno12', 'turno' => 'dia']);
+        $local = '/turnos-extra/local-'.DB::table('app_vacantes')->where('fecha', $salidas[0])->where('turno', 'dia')->value('id').'/asignar';
+        $this->publicar('Muro', $salidas[1], ['modalidad' => 'rango', 'hora_inicio' => '10:00', 'hora_fin' => '14:00']);
         $municipal = '/turnos-extra/mun-'.DB::table('turnos_municipales')->max('id').'/asignar';
         $registro = fn () => DB::table('app_auditoria')->where('accion', 'turno_extra_igualmente')->where('objetivo_id', self::AGENTE)->orderBy('id')->pluck('detalle')->all();
 

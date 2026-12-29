@@ -91,6 +91,30 @@ class AgendaAgentes
         return $copia;
     }
 
+    /**
+     * La misma agenda como si ese día el agente tuviera solo esos turnos (no se guarda nada).
+     *
+     * @param  list<string>  $turnos  con su horario, como agenda()
+     */
+    public function conDia(int $pid, string $fecha, array $turnos): self
+    {
+        $this->delDia($pid, $fecha);
+        $copia = clone $this;
+        $copia->dias = $this->dias->collect()->put($pid.'|'.$fecha, collect($turnos)->map(fn (string $t) => (object) ['policia_id' => $pid, 'fecha' => $fecha, 'tipo' => 'trabajo', 'turno' => $t, 'hora_inicio' => null, 'hora_fin' => null])->values());
+
+        return $copia;
+    }
+
+    /** La misma agenda sin las horas de policía tutor: van dentro del turno del agente, no se pisan con él. */
+    public function sinTutor(): self
+    {
+        $this->leerServicios();
+        $copia = clone $this;
+        $copia->servicios = $this->servicios->map(fn (Collection $s) => $s->where('tipo', '!=', 'tutor')->values());
+
+        return $copia;
+    }
+
     /** @return Collection<int, object> */
     private function trabajo(int $pid, string $fecha): Collection
     {
@@ -179,6 +203,91 @@ class AgendaAgentes
                     return ['tutor' => $s['tipo'] === 'tutor', 'motivo' => "{$s['que']} el ".Fechas::corta($dia).' de '.$entra->format('H:i').' a '.$sale->format('H:i').": {$porque}"];
                 }
             }
+        }
+
+        return null;
+    }
+
+    /**
+     * Lo que no se puede hacer ni por urgencia («Asignar igualmente»): pisarse con otro servicio o juntar 24 h seguidas el
+     * mismo día (Día y Tarde). Null si se puede.
+     *
+     * @param  array{string, int}|null  $salvo  ver choque()
+     */
+    public function imposible(int $pid, string $fecha, string $turno, ?array $salvo = null): ?string
+    {
+        if ($choque = $this->choque($pid, $fecha, $turno, $salvo, true, true)) {
+            return ($choque['tutor'] ? 'Es ' : 'Tiene ').$choque['motivo'];
+        }
+        [$inicio, $fin] = Jornada::intervalo($fecha, $turno);
+        $delDia = $this->agenda($pid, $fecha);
+        foreach ($this->otrosServicios($pid, $fecha) as $s) {
+            if ($salvo !== [$s['tipo'], $s['id']]) {
+                $delDia[] = $s['turno'];
+            }
+        }
+        [$inicio, $fin] = self::seguidas($inicio, $fin, array_map(fn (string $t) => Jornada::intervalo($fecha, $t), $delDia));
+
+        return $fin->getTimestamp() - $inicio->getTimestamp() >= 24 * 3600 ? 'El '.Fechas::corta($fecha).' haría Día y Tarde juntos (24 h seguidas)' : null;
+    }
+
+    /**
+     * De cuándo a cuándo trabaja sin parar si a esas horas se les juntan las que empiezan o acaban justo ahí.
+     *
+     * @param  list<array{0: DateTimeImmutable, 1: DateTimeImmutable}>  $tramos  los demás turnos, como Jornada::intervalo()
+     * @return array{DateTimeImmutable, DateTimeImmutable}
+     */
+    private static function seguidas(DateTimeImmutable $inicio, DateTimeImmutable $fin, array $tramos): array
+    {
+        do {
+            $crece = false;
+            foreach ($tramos as [$entra, $sale]) {
+                if ($sale->getTimestamp() === $inicio->getTimestamp()) {
+                    [$inicio, $crece] = [$entra, true];
+                } elseif ($entra->getTimestamp() === $fin->getTimestamp()) {
+                    [$fin, $crece] = [$sale, true];
+                }
+            }
+        } while ($crece);
+
+        return [$inicio, $fin];
+    }
+
+    /** Horas que haría sin parar con ese turno, contando lo que tiene pegado antes y después. */
+    public function horasSeguidas(int $pid, string $fecha, string $turno): float
+    {
+        [$inicio, $fin] = Jornada::intervalo($fecha, $turno);
+        $tramos = [];
+        foreach ([-1, 0, 1] as $n) {
+            $dia = (new DateTimeImmutable($fecha))->modify("{$n} day")->format('Y-m-d');
+            foreach ([...$this->agenda($pid, $dia), ...array_column($this->otrosServicios($pid, $dia), 'turno')] as $t) {
+                $tramos[] = Jornada::intervalo($dia, $t);
+            }
+        }
+        [$inicio, $fin] = self::seguidas($inicio, $fin, $tramos);
+
+        return ($fin->getTimestamp() - $inicio->getTimestamp()) / 3600;
+    }
+
+    /**
+     * Por qué ese turno no cabe con lo demás que tiene el agente (se pisa, descanso, horas máximas) y si se puede poner
+     * igualmente. Null si cabe.
+     *
+     * @return array{motivo: string, forzable: bool}|null
+     */
+    public function motivoNoCabe(Policia $p, string $fecha, string $turno): ?array
+    {
+        $pid = (int) $p->id;
+        if ($motivo = $this->imposible($pid, $fecha, $turno)) {
+            return ['motivo' => $motivo, 'forzable' => false];
+        }
+        if ($choque = $this->choque($pid, $fecha, $turno)) {
+            return ['motivo' => ($choque['tutor'] ? 'Es ' : 'Tiene ').$choque['motivo'], 'forzable' => true];
+        }
+        try {
+            Jornada::assertAlAnadir($p, $fecha, $turno, 'el turno', $this);
+        } catch (ErrorNegocio $e) {
+            return ['motivo' => ucfirst(rtrim((string) preg_replace('/^Nº [^:]+:\s*/u', '', $e->getMessage()), '.')), 'forzable' => true];
         }
 
         return null;

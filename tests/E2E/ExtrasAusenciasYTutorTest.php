@@ -3,6 +3,7 @@
 namespace Tests\E2E;
 
 use App\Models\Policia;
+use App\Support\Prioridad;
 use Illuminate\Support\Facades\DB;
 
 /** Turnos extra asignados y ausencias no pueden coincidir, y las vacaciones quitan los días de policía tutor. */
@@ -73,9 +74,12 @@ class ExtrasAusenciasYTutorTest extends E2ETestCase
         $plaza = $this->extra($f);
         $ajuste = ['policia_id' => self::AGENTE, 'fecha' => $f];
 
-        // Si el día sigue llevando ese mismo turno, el extra se queda.
+        // Con otro horario, el extra sigue siendo suyo y cuentan las horas nuevas.
         $this->ok(1, '/cuadrantes/ajuste', $ajuste + ['modo' => 'dia', 'horario_medida' => 1, 'jornada_inicio' => '08:00', 'jornada_fin' => '18:00']);
         $this->assertSame(self::AGENTE, $this->asignadoA($plaza));
+        $this->assertSame('extra@08:00-18:00', DB::table('app_vacantes')->where('id', $plaza)->value('turno'));
+        $this->assertSame(['trabajo:extra@08:00-18:00'], $this->tiposDia(self::AGENTE, $f));
+        $this->assertSame(10.0, Prioridad::stats((int) substr($f, 0, 4))[self::AGENTE]['extra']);
 
         $this->ok(1, '/cuadrantes/ajuste', $ajuste + ['modo' => 'libre']);
         $this->assertNull($this->asignadoA($plaza));
@@ -98,7 +102,8 @@ class ExtrasAusenciasYTutorTest extends E2ETestCase
     {
         $f = $this->diaLibreHolgado(self::AGENTE, $this->dia(80));
         $plaza = $this->extra($f, 'noche');
-        $this->ok(1, '/cuadrantes/ajuste', ['policia_id' => self::AGENTE, 'fecha' => $f, 'modo' => 'dia']);
+        $this->assertStringContainsString('Día y Tarde juntos', $this->rechazado(1, '/cuadrantes/ajuste', ['policia_id' => self::AGENTE, 'fecha' => $f, 'modo' => 'dia', 'forzar' => 1]));
+        $this->ok(1, '/cuadrantes/ajuste', ['policia_id' => self::AGENTE, 'fecha' => $f, 'modo' => 'libre']);
         $this->assertNull($this->asignadoA($plaza));
         $this->ok(1, '/cuadrantes/ajuste/quitar', ['policia_id' => self::AGENTE, 'fecha' => $f]);
         $this->assertSame(['libre'], $this->tiposDia(self::AGENTE, $f));
@@ -109,7 +114,8 @@ class ExtrasAusenciasYTutorTest extends E2ETestCase
         [$f, $t] = $this->diaTrabajo(self::AGENTE, $this->dia(30));
         $this->ok(1, '/ap', ['policia_id' => self::AGENTE, 'fecha' => $f, 'turno' => $t, 'motivo' => '']);
         $ap = (int) $this->ultimo('app_solicitudes_ap')->id;
-        $plaza = $this->extra($f, $t === 'dia' ? 'noche' : 'dia', false);
+        $this->ok(1, '/turnos-extra', ['municipio' => 'Sa Pobla', 'modalidad' => 'rango', 'fecha' => $f, 'hora_inicio' => $t === 'dia' ? '18:00' : '14:00', 'hora_fin' => $t === 'dia' ? '23:00' : '18:00', 'plazas' => 1, 'motivo' => 'Refuerzo', 'inscripcion_hasta' => $this->plazo()]);
+        $plaza = (int) $this->ultimo('app_vacantes')->id;
         $muro = $this->extraEnMuro($f);
         $datos = ['policia_id' => self::AGENTE, 'manual' => 1, 'forzar' => 1];
         foreach (["local-{$plaza}", "mun-{$muro}"] as $ref) {

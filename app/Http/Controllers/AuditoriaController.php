@@ -24,6 +24,7 @@ class AuditoriaController extends Controller
         'vaciar_logs' => 'Vaciar el registro de errores',
         'turno_extra_fuera_orden' => 'Turno extra asignado fuera de orden',
         'baja_cubierta' => 'Baja cubierta por urgencia', 'turno_extra_igualmente' => 'Turno extra asignado sin cumplir la jornada',
+        'ajuste_horas_extra' => 'Horas extra desde el cuadrante', 'ajuste_quitar_horas' => 'Horas extra quitadas desde el cuadrante',
         'ajuste_compensacion' => 'Ajuste manual · Compensación', 'ajuste_permiso' => 'Ajuste manual · Permiso',
         'generar_cuadrante_todo' => 'Generar cuadrante · Todo el plantel', 'generar_cuadrante_grupo' => 'Generar cuadrante · Grupo',
         'restablecer_pruebas' => 'Empezar de cero', 'borrar_notificaciones' => 'Borrar notificaciones enviadas', 'extra_apuntar_otro' => 'Apuntar a otro a un turno extra',

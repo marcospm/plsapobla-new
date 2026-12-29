@@ -41,17 +41,17 @@ class AjusteHorarioJornadaTest extends E2ETestCase
     public function test_la_ventanita_del_dia_lleva_directo_a_cambiar_el_horario(): void
     {
         $f = $this->tardeConLibreDespues();
-        $this->puedeVer(1, '/cuadrante?mes='.substr($f, 0, 7))->assertSee('id="pc-horario"', false)->assertSee('Cambiar horario de la jornada')->assertSee("'&horario=1'", false);
+        $this->puedeVer(1, '/cuadrante?mes='.substr($f, 0, 7))->assertSee('id="pc-turno"', false)->assertSee('Cambiar turno u horario')->assertSee("'&accion=turno'", false);
 
-        // Con ?horario=1 la tarde ya está elegida, la casilla marcada y las horas a la vista.
-        $html = $this->puedeVer(1, '/cuadrantes/ajuste?policia='.self::AGENTE."&fecha={$f}&horario=1")->getContent();
+        // Con ?accion=turno la tarde ya está elegida, la casilla marcada y las horas a la vista.
+        $html = $this->puedeVer(1, '/cuadrantes/ajuste?policia='.self::AGENTE."&fecha={$f}&accion=turno")->getContent();
         preg_match('/<input type="radio" name="modo" value="noche"[^>]*>/', $html, $radio);
         $this->assertStringContainsString('checked', $radio[0] ?? '', $radio[0] ?? 'sin radio de tarde');
         $this->assertMatchesRegularExpression('/id="aj-horario-medida" checked/', $html);
-        $this->assertMatchesRegularExpression('/id="aj-horario" class="mb-3"\s+data-enfocar/', $html);
+        $this->assertDoesNotMatchRegularExpression('/id="aj-horario"[^>]*hidden/', $html);
         // Sin el parámetro, nada preseleccionado.
         $sin = $this->puedeVer(1, '/cuadrantes/ajuste?policia='.self::AGENTE."&fecha={$f}")->getContent();
-        $this->assertDoesNotMatchRegularExpression('/id="aj-horario"[^>]*data-enfocar/', $sin);
+        $this->assertMatchesRegularExpression('/id="aj-accion"\s+hidden/', $sin);
         $this->assertDoesNotMatchRegularExpression('/id="aj-horario-medida" checked/', $sin);
     }
 
@@ -64,10 +64,10 @@ class AjusteHorarioJornadaTest extends E2ETestCase
         $this->assertFalse($te->validar($manana, 'dia', $agente)['ok'], 'Con la tarde normal (hasta las 06:00) no cabe un Día a las 06:00');
 
         $base = ['policia_id' => self::AGENTE, 'fecha' => $f, 'modo' => 'noche', 'horario_medida' => 1, 'motivo' => 'Jornada reducida'];
-        // Un agente no puede; ni horas iguales, ni más de 16 h, ni horario en un día libre.
+        // Un agente no puede; ni horas iguales, ni más de 12 h, ni horario en un día libre.
         $this->rechazado(self::AGENTE, '/cuadrantes/ajuste', $base + ['jornada_inicio' => '14:00', 'jornada_fin' => '18:00']);
         $this->rechazado(1, '/cuadrantes/ajuste', $base + ['jornada_inicio' => '14:00', 'jornada_fin' => '14:00']);
-        $this->rechazado(1, '/cuadrantes/ajuste', $base + ['jornada_inicio' => '06:00', 'jornada_fin' => '23:30']);
+        $this->assertStringContainsString('Añadir horas extra', $this->rechazado(1, '/cuadrantes/ajuste', $base + ['jornada_inicio' => '14:00', 'jornada_fin' => '02:30']));
         $this->rechazado(1, '/cuadrantes/ajuste', ['modo' => 'libre'] + $base + ['jornada_inicio' => '14:00', 'jornada_fin' => '18:00']);
         $this->assertNull(DB::table('app_cuadrante_dias')->where('fecha', $f)->whereNotNull('hora_inicio')->value('id'));
 

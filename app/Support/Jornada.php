@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Services\TurnoExtraService;
 use DateTimeImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -191,9 +192,11 @@ class Jornada
     /** Simula el cuadrante tras un intercambio (o cobertura) y valida a los dos agentes. */
     public static function assertTrasCambio(object $sol, object $dest, string $fSol, string $tSol, ?string $fDest, ?string $tDest, bool $cobertura = false): void
     {
+        // Las horas extra que tenga además ese día no se ceden: siguen contando.
+        $extras = fn (int $pid, string $f) => TurnoExtraService::asignadosEl($pid, $f)->keys()->diff([$pid === (int) $sol->id ? $tSol : $tDest])->all();
         $overlay = [];
-        $poner = function (int $pid, string $f, array $t) use (&$overlay) {
-            $overlay["{$pid}|{$f}"] = array_values(array_filter($t, fn ($x) => $x && $x !== 'libre'));
+        $poner = function (int $pid, string $f, array $t) use (&$overlay, $extras) {
+            $overlay["{$pid}|{$f}"] = array_values(array_filter([...$extras($pid, $f), ...$t], fn ($x) => $x && $x !== 'libre'));
         };
         if ($cobertura) {
             $poner((int) $sol->id, $fSol, []);

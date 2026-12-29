@@ -67,13 +67,14 @@ class GuiasAlDiaTest extends E2ETestCase
         ],
         'turnos-extra' => [
             '/inicio' => ['Turnos extra', 'por rellenar y enviar', 'Rellenar hoja'],
-            '/turnos-extra' => ['Turnos extra', 'Apuntados (1): tú', 'De momento eres el único apuntado', 'Tu orden de preferencia', 'Sin ordenar', 'turnos sin ordenar', 'Ordenar mis turnos', '▲ Subir', '▼ Bajar', 'Sí, guardar este orden', 'Quitarme', '¿Con cuántos te conformas?', 'te lo volveremos a preguntar', 'Todos los que me toquen', 'Te falta contestar', 'Hasta que no contestes no puedes guardar el orden', 'Se guarda solo', 'Ver detalles', 'Turnos que no puedes hacer', 'No puedes:'],
+            '/turnos-extra' => ['Turnos extra', 'Mi histórico de turnos extra', 'Apuntados (1): tú', 'De momento eres el único apuntado', 'Tu orden de preferencia', 'Sin ordenar', 'turnos sin ordenar', 'Ordenar mis turnos', '▲ Subir', '▼ Bajar', 'Sí, guardar este orden', 'Quitarme', '¿Con cuántos te conformas?', 'te lo volveremos a preguntar', 'Todos los que me toquen', 'Te falta contestar', 'Hasta que no contestes no puedes guardar el orden', 'Se guarda solo', 'Ver detalles', 'Turnos que no puedes hacer', 'No puedes:'],
             '/turnos-extra/local-{ultimo}' => ['Ver mi semana en el cuadrante'],
             '/hojas-horas-extra' => ['Mis hojas de horas extra', 'desde que empieza el turno', 'Editar', 'Cancelar envío'],
         ],
         'prioridad' => [
             '/inicio' => ['Refuerzos y horas', 'Cómputo actual horas extra'],
             '/prioridad' => ['Tu posición', 'Año natural', 'Buscar'],
+            '/turnos-extra' => ['Mi histórico de turnos extra'],
         ],
         'prolongacion' => [
             '/inicio' => ['Refuerzos y horas', 'Prolongación'],
@@ -172,7 +173,8 @@ class GuiasAlDiaTest extends E2ETestCase
             '/permisos/tipos' => ['Tipos de permiso', 'Añadir tipo', 'Guardar nombre', 'Eliminar'],
             '/reportes/permisos-ausencias-cambios' => ['Permisos, ausencias y cambios', 'Permiso', 'Tipos de permiso', 'Ninguno'],
             '/permisos/nueva' => ['Agente'],
-            '/cuadrantes/ajuste' => ['Ajustar días a mano', 'Permiso', 'Tipo de permiso'],
+            '/cuadrante' => ['Poner una ausencia'],
+            '/cuadrantes/ajuste?policia=4&accion=ausencia' => ['Poner una ausencia', 'Permiso', 'Tipo de permiso'],
         ],
         'turnos-extra' => [
             '/turnos-extra' => ['Gestión', 'Publicar turnos', 'Seleccionar todos los de', 'Continuar', '3 días', '1 semana', '10 días', 'O escribe los días', 'antes del turno', 'desde hoy', 'Apuntarse hasta', 'Turnos abiertos', 'Cambiar plazo', 'Cerrar ya', 'Avisar de los turnos sin asignar desde estos días antes',

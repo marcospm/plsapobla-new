@@ -82,7 +82,7 @@
     <tr><td>T</td><td>Tarde (noche), de 18:00 a 06:00.</td></tr>
     <tr><td>L</td><td>Libre de ciclo.</td></tr>
     <tr><td>E · D* · T*</td><td>Turno extra: por horas (E), de día (D*) o de tarde (T*).</td></tr>
-    <tr><td>D+E · E+T · D+T</td><td>Dos cosas el mismo día: un turno y unas horas extra, o día y tarde. La casilla sale con los dos colores.</td></tr>
+    <tr><td>D+E · E+T</td><td>Dos cosas el mismo día: un turno y unas horas extra. La casilla sale con los dos colores.</td></tr>
     <tr><td>V</td><td>Vacaciones.</td></tr>
     <tr><td>AP</td><td>Asuntos propios.</td></tr>
     <tr><td>DC</td><td>Día de compensación.</td></tr>

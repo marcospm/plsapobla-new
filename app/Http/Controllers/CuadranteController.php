@@ -13,6 +13,7 @@ use App\Support\AppState;
 use App\Support\CuadranteMensual;
 use App\Support\CuadranteRepository;
 use App\Support\PinVista;
+use App\Support\Prioridad;
 use App\Support\Reglas;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -88,6 +89,7 @@ class CuadranteController extends Controller
         return view('cuadrante.mensual', $datos + [
             'puedeCrearExtra' => app(TurnoExtraService::class)->puedeEnlaceDotacion($user),
             'puedeAjustar' => CuadranteAdminService::puedeAjustar($user),
+            'computoDia' => CuadranteAdminService::puedeAjustar($user) ? Prioridad::porDia($vista['mes'].'-01', date('Y-m-t', strtotime($vista['mes'].'-01'))) : [],
             'puedeBaja' => BajaService::puedeRegistrarDeOtros($user) && ($user->isAdmin() || $state->moduloVisible('bajas')),
         ]);
     }

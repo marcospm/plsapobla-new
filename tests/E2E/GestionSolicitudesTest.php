@@ -72,19 +72,19 @@ class GestionSolicitudesTest extends E2ETestCase
 
     // ------------------------------------------------------------ 1 y 2: bandeja
 
-    public function test_01_prolongacion_aprobada_desde_la_bandeja_no_cuenta_para_horas_extra(): void
+    public function test_01_prolongacion_aprobada_desde_la_bandeja_cuenta_para_horas_extra(): void
     {
         [$f, $t] = $this->diaTrabajo(self::AGENTE, $this->dia(-20));
         $this->ok(self::AGENTE, '/prolongacion', ['fecha' => $f, 'turno' => $t, ...$this->trasTurno($t, 60), 'motivo' => 'Detenido al final del turno']);
         $p = $this->ultimo('app_solicitudes_prolongacion');
         $this->assertSame('pendiente_aprobacion', $p->estado);
 
-        $this->puedeVer(self::ADMIN, '/pendientes')->assertSee('Si la apruebas aquí, no cuenta para las horas extra.');
+        $this->puedeVer(self::ADMIN, '/pendientes')->assertSee('Si la apruebas aquí, cuenta para las horas extra.');
         $this->ok(self::ADMIN, "/pendientes/prolongacion/{$p->id}/aprobar");
         $p = DB::table('app_solicitudes_prolongacion')->where('id', $p->id)->first();
         $this->assertSame('aprobada', $p->estado);
-        $this->assertFalse((bool) $p->cuenta_para_prioridad, 'Desde la bandeja no debe contar para las horas extra');
-        $this->assertStringContainsString('No cuenta', $this->ultimoAviso);
+        $this->assertTrue((bool) $p->cuenta_para_prioridad, 'Desde la bandeja debe contar para las horas extra');
+        $this->assertStringContainsString('Cuenta para', $this->ultimoAviso);
     }
 
     public function test_02_lo_propio_sale_en_la_bandeja_de_quien_se_lo_puede_aprobar(): void

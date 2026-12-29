@@ -36,6 +36,9 @@ class TurnoExtraService
      */
     public const COLA = 'turnos-extra-asignar';
 
+    /** Marca de las horas extra añadidas a un agente desde el cuadrante: no son una convocatoria y, al quitarlas, la plaza desaparece. */
+    private const VIA_CUADRANTE = 'cuadrante';
+
     public function __construct(private Reglas $reglas, private Ausencias $ausencias, private Avisos $avisos) {}
 
     // ---------------------------------------------------------------- permisos
@@ -755,8 +758,9 @@ class TurnoExtraService
      *
      * @param  array<string, int>  $enBlanco  plazas que la propuesta deja sin asignar (RepartoExtraService::estado())
      * @param  bool  $estaPlaza  por urgencia: justo la plaza $vacanteId, no otra libre del mismo turno
+     * @param  string  $via  por urgencia: cómo se le ha asignado (VIA_CUADRANTE si son horas añadidas desde el cuadrante)
      */
-    public function asignar(Policia $u, int $vacanteId, int $pid, bool $manual = false, bool $forzar = false, ?string $motivoFueraDeOrden = null, array $enBlanco = [], bool $estaPlaza = false): void
+    public function asignar(Policia $u, int $vacanteId, int $pid, bool $manual = false, bool $forzar = false, ?string $motivoFueraDeOrden = null, array $enBlanco = [], bool $estaPlaza = false, string $via = 'urgencia'): void
     {
         if (! $this->puedeAsignar($u)) {
             throw new ErrorNegocio('No tienes permiso para asignar turnos extra.');
@@ -766,7 +770,7 @@ class TurnoExtraService
             throw new ErrorNegocio('El policía indicado no existe o no está activo.');
         }
         $motivoFueraDeOrden = trim((string) $motivoFueraDeOrden);
-        $res = ComoUsuario::autorizado($u, function () use ($u, $vacanteId, $p, $manual, $forzar, $motivoFueraDeOrden, $enBlanco, $estaPlaza) {
+        $res = ComoUsuario::autorizado($u, function () use ($u, $vacanteId, $p, $manual, $forzar, $motivoFueraDeOrden, $enBlanco, $estaPlaza, $via) {
             Bloqueo::tomar(self::COLA);
             $fueraDeOrden = null;
             $g = $this->grupo($vacanteId, true) ?? throw new ErrorNegocio('Turno extra no encontrado.');
@@ -797,6 +801,9 @@ class TurnoExtraService
             } else {
                 self::assertSinAusencia($p, $g['fecha'], $g['fecha']);
                 $val = $this->validar($g['fecha'], $g['turno'], $p);
+                if (! $val['ok'] && ($imposible = (new AgendaAgentes([(int) $p->id], [$g['fecha']]))->imposible((int) $p->id, $g['fecha'], $g['turno']))) {
+                    throw new ErrorNegocio('Nº '.self::num($p).": {$imposible}. No se puede asignar ni por urgencia.");
+                }
                 if (! $val['ok'] && ! $forzar) {
                     throw new ErrorNegocio($val['error'].' Marca «Asignar igualmente» para hacerlo por urgencia.');
                 }
@@ -829,7 +836,7 @@ class TurnoExtraService
                     $i['estado'] = 'asignado';
                     $hay = true;
                     if ($manual) {
-                        $i['via'] ??= 'urgencia';
+                        $i['via'] ??= $via;
                     }
                     if ($fueraDeOrden) {
                         $i['via'] = 'fuera_orden';
@@ -840,7 +847,7 @@ class TurnoExtraService
             }
             unset($i);
             if (! $hay) {
-                $l[] = ['policiaId' => (int) $p->id, 'estado' => 'asignado', 'inscritoEn' => date(DATE_ATOM)] + ($manual ? ['via' => 'urgencia'] : []);
+                $l[] = ['policiaId' => (int) $p->id, 'estado' => 'asignado', 'inscritoEn' => date(DATE_ATOM)] + ($manual ? ['via' => $via] : []);
             }
             DB::table(self::TABLA)->where('id', $plaza->id)->whereNull('policia_asignado_id')->update([
                 'policia_asignado_id' => $p->id, 'asignado_por_id' => $u->id, 'asignado_en' => now(), 'inscripciones' => json_encode($l), 'actualizado_en' => now(),
@@ -875,7 +882,11 @@ class TurnoExtraService
                 'Turno extra asignado igualmente · Nº '.self::num($p)." · {$label} ".Fechas::corta($g['fecha']),
                 'Asignado por urgencia aunque la app avisaba: '.$res['saltado'].'.');
         }
-        $this->avisos->campana($pid, 'success', ($manual ? 'Te han asignado por urgencia un turno extra: ' : 'Te han asignado un turno extra: ')."{$label} el ".Fechas::corta($g['fecha']).'.', "/turnos-extra/local-{$vacanteId}", 'turnos-extra');
+        $this->avisos->campana($pid, 'success', (match (true) {
+            ! $manual => 'Te han asignado un turno extra: ',
+            $via === self::VIA_CUADRANTE => 'Te han añadido horas extra: ',
+            default => 'Te han asignado por urgencia un turno extra: ',
+        })."{$label} el ".Fechas::corta($g['fecha']).'.', "/turnos-extra/local-{$vacanteId}", 'turnos-extra');
     }
 
     /**
@@ -890,9 +901,8 @@ class TurnoExtraService
             $g = $this->grupoDe($fecha, $turno, true);
             $id = $libre !== null && $g && $g['vacantes']->contains(fn ($v) => (int) $v->id === $libre && $v->policia_asignado_id === null) ? $libre : null;
             if ($id === null) {
-                $id = $this->insertarPlaza($fecha, $turno, 'Cobertura por baja · Nº '.self::num($deBaja).' · id '.$deBaja->id, (int) $u->id,
-                    $g ? $g['limite'] : self::ahoraCerrado(), $g['sinLimite'] ?? false, false);
-                DB::table(self::TABLA)->where('id', $id)->update(['solicitud_baja_id' => $baja->id, 'cubierto_manual' => $g['cubiertoManual'] ?? false]);
+                $id = $this->plazaPropia($u, $g, $fecha, $turno, 'Cobertura por baja · Nº '.self::num($deBaja).' · id '.$deBaja->id);
+                DB::table(self::TABLA)->where('id', $id)->update(['solicitud_baja_id' => $baja->id]);
             }
             $this->asignar($u, $id, $pid, true, $forzar, estaPlaza: true);
         });
@@ -900,6 +910,126 @@ class TurnoExtraService
         $label = CuadranteMensual::labelTurno($turno);
         $this->auditar($u, 'baja_cubierta', $pid, self::num($p), 'Baja cubierta por urgencia · Nº '.self::num($p)." · {$label} ".Fechas::corta($fecha),
             'Nº '.self::num($p)." cubre como turno extra {$label} del ".Fechas::corta($fecha).' por la baja de Nº '.self::num($deBaja).'.');
+    }
+
+    /** Plaza para un agente concreto, con el plazo ya cerrado: no gasta ni reabre la convocatoria ($g) que hubiera del mismo turno. */
+    private function plazaPropia(Policia $u, ?array $g, string $fecha, string $turno, string $motivo): int
+    {
+        $id = $this->insertarPlaza($fecha, $turno, $motivo, (int) $u->id, $g ? $g['limite'] : self::ahoraCerrado(), $g['sinLimite'] ?? false, false);
+        if ($g['cubiertoManual'] ?? false) {
+            DB::table(self::TABLA)->where('id', $id)->update(['cubierto_manual' => true]);
+        }
+
+        return $id;
+    }
+
+    /**
+     * Añade horas extra a un agente desde el cuadrante, en un día libre o además de su turno. Es un turno extra ya asignado:
+     * sale en el cuadrante, suma en el cómputo y en el reporte y lleva su hoja, pero no se convoca a nadie.
+     *
+     * @return int la plaza creada
+     */
+    public function anadirHoras(Policia $u, int $pid, string $fecha, string $turno, string $motivo, bool $forzar = false): int
+    {
+        $id = ComoUsuario::autorizado($u, function () use ($u, $pid, $fecha, $turno, $motivo, $forzar) {
+            Bloqueo::tomar(self::COLA);
+            $id = $this->plazaPropia($u, $this->grupoDe($fecha, $turno, true), $fecha, $turno, trim($motivo) ?: 'Horas extra');
+            $this->asignar($u, $id, $pid, true, $forzar, estaPlaza: true, via: self::VIA_CUADRANTE);
+
+            return $id;
+        });
+        $p = Policia::find($pid);
+        $label = CuadranteMensual::labelTurno($turno);
+        $this->auditar($u, 'ajuste_horas_extra', $pid, self::num($p), 'Horas extra añadidas · '.self::num($p)." · {$label} · {$fecha}",
+            'Añadidas desde el cuadrante a Nº '.self::num($p).": {$label}, día {$fecha}. ".(trim($motivo) !== '' ? 'Motivo: '.trim($motivo) : 'Sin motivo.'));
+
+        return $id;
+    }
+
+    /** ¿Son horas añadidas al agente desde el cuadrante (y no una plaza de una convocatoria)? */
+    public static function esDelCuadrante(object $plaza): bool
+    {
+        return $plaza->policia_asignado_id !== null && collect(self::inscripciones($plaza))
+            ->contains(fn ($i) => (int) ($i['policiaId'] ?? 0) === (int) $plaza->policia_asignado_id && ($i['via'] ?? null) === self::VIA_CUADRANTE);
+    }
+
+    /** Quita unas horas añadidas desde el cuadrante: salen del día y dejan de contar. No queda ninguna plaza por cubrir. */
+    public function quitarHoras(Policia $u, int $vacanteId): object
+    {
+        if (! $this->puedeAsignar($u)) {
+            throw new ErrorNegocio('No tienes permiso para quitar horas extra.');
+        }
+        $v = ComoUsuario::autorizado($u, function () use ($vacanteId) {
+            Bloqueo::tomar(self::COLA);
+            $v = DB::table(self::TABLA)->where('id', $vacanteId)->lockForUpdate()->first();
+            if (! $v || ! self::esDelCuadrante($v)) {
+                throw new ErrorNegocio('Esas horas extra ya no están o son de una convocatoria: quítalas desde Turnos extra.');
+            }
+            $this->quitarDeCuadrante((int) $v->policia_asignado_id, substr((string) $v->fecha, 0, 10), (string) $v->turno);
+            DB::table(self::TABLA)->where('id', $vacanteId)->delete();
+
+            return $v;
+        });
+        $fecha = substr((string) $v->fecha, 0, 10);
+        $p = Policia::find($v->policia_asignado_id);
+        $label = CuadranteMensual::labelTurno($v->turno);
+        $this->avisos->campana((int) $v->policia_asignado_id, 'warning', "Te han quitado las horas extra: {$label} el ".Fechas::corta($fecha).'.', '/turnos-extra', 'turnos-extra');
+        $this->auditar($u, 'ajuste_quitar_horas', (int) $p->id, self::num($p), 'Horas extra quitadas · '.self::num($p)." · {$label} · {$fecha}",
+            'Quitadas desde el cuadrante a Nº '.self::num($p).": {$label}, día {$fecha}.");
+
+        return $v;
+    }
+
+    /**
+     * Cambia el horario de un turno extra ya asignado: esa plaza pasa a tener esas horas y son las que suman.
+     *
+     * @param  object  $plaza  fila de app_vacantes asignada
+     */
+    public function cambiarHorarioExtra(Policia $u, object $plaza, string $turno, bool $forzar = false): void
+    {
+        $pid = (int) $plaza->policia_asignado_id;
+        $fecha = substr((string) $plaza->fecha, 0, 10);
+        $viejo = (string) $plaza->turno;
+        $p = Policia::findOrFail($pid);
+        ComoUsuario::autorizado($u, function () use ($plaza, $p, $pid, $fecha, $viejo, $turno, $forzar) {
+            Bloqueo::tomar(self::COLA);
+            $datos = new AgendaAgentes([$pid], [$fecha]);
+            $resto = $datos->agenda($pid, $fecha);
+            if (($i = array_search($viejo, $resto, true)) !== false) {
+                unset($resto[$i]);
+            }
+            self::assertCabeEnCuadrante($datos->conDia($pid, $fecha, array_values($resto)), $p, $fecha, $turno, $forzar);
+            DB::table('app_cuadrante_dias')->whereIn('cuadrante_id', DB::table('app_cuadrantes')->where('policia_id', $pid)->select('id'))
+                ->where('fecha', $fecha)->where('tipo', 'trabajo')->where('turno', $viejo)
+                ->update(['turno' => $turno, 'hora_inicio' => null, 'hora_fin' => null, 'actualizado_en' => now()]);
+            // Sale de su convocatoria: las demás plazas siguen como estaban. Si ya hay otra a esas horas, sigue con su plazo.
+            $g = $this->grupoDe($fecha, $turno, true);
+            DB::table(self::TABLA)->where('id', $plaza->id)->update(['turno' => $turno, 'sin_limite_plazas' => $g['sinLimite'] ?? false, 'cubierto_manual' => $g['cubiertoManual'] ?? false,
+                'inscripcion_hasta' => $g ? $g['limite'] : self::ahoraCerrado(), 'prioridad_snapshot' => null, 'actualizado_en' => now()]);
+        });
+        $this->avisos->campana($pid, 'info', 'Ha cambiado el horario de tu turno extra del '.Fechas::corta($fecha).': ahora es '.CuadranteMensual::labelTurno($turno).'.', "/turnos-extra/local-{$plaza->id}", 'turnos-extra');
+        $this->auditar($u, 'ajuste_horas_extra', $pid, self::num($p), 'Turno extra con otro horario · '.self::num($p).' · '.CuadranteMensual::labelTurno($turno)." · {$fecha}",
+            'Nº '.self::num($p).", día {$fecha}: de ".CuadranteMensual::labelTurno($viejo).' a '.CuadranteMensual::labelTurno($turno).'.');
+    }
+
+    /** Las reglas de poner un turno desde el cuadrante: $forzar solo salta el descanso y las horas máximas. */
+    public static function assertCabeEnCuadrante(AgendaAgentes $datos, Policia $p, string $fecha, string $turno, bool $forzar): void
+    {
+        $no = $datos->motivoNoCabe($p, $fecha, $turno);
+        if (! $no || ($no['forzable'] && $forzar)) {
+            return;
+        }
+        throw new ErrorNegocio('Nº '.self::num($p).": {$no['motivo']}.".($no['forzable'] ? ' Marca «Asignar igualmente» para ponerlo de todas formas.' : ' No se puede poner ni por urgencia.'));
+    }
+
+    /**
+     * Turnos extra que tiene asignados el agente ese día: lo que en su cuadrante no es su turno.
+     *
+     * @return Collection<string, object> por turno, tal como sale en el cuadrante
+     */
+    public static function asignadosEl(int $pid, string $fecha): Collection
+    {
+        return DB::table(self::TABLA)->where('policia_asignado_id', $pid)->where('fecha', $fecha)->orderBy('id')->get()->keyBy(fn ($v) => trim((string) $v->turno));
     }
 
     /** Ni por urgencia se asigna a quien está ausente: primero se cancela la ausencia y después se asigna. */
@@ -1003,6 +1133,12 @@ class TurnoExtraService
         if ($v->policia_asignado_id === null) {
             throw new ErrorNegocio('Esta plaza no tiene agente asignado.');
         }
+        // Horas añadidas desde el cuadrante: no eran de ninguna convocatoria, así que no queda una plaza por cubrir.
+        if (self::esDelCuadrante($v)) {
+            $this->quitarHoras($u, $vacanteId);
+
+            return;
+        }
         $pid = (int) $v->policia_asignado_id;
         $propio = (int) $u->id === $pid;
         // El agente no puede renunciar por su cuenta: desasigna el administrador o un responsable.
@@ -1067,18 +1203,18 @@ class TurnoExtraService
     }
 
     /**
-     * Día cambiado a mano en el cuadrante: se le quitan los turnos extra que tenía asignados ese día, salvo los que
-     * siguen estando en el día ($quedan). Los avisos piden a los responsables un plazo nuevo para que se apunten.
+     * Día cambiado a mano en el cuadrante: se le quitan los turnos extra que tenía asignados ese día. Los avisos piden a los
+     * responsables un plazo nuevo para que se apunten; las horas añadidas desde el cuadrante se quitan sin más.
      *
-     * @param  list<?string>  $quedan  turnos con los que se queda el día
      * @return list<int> una plaza de cada turno que ha quedado libre
      */
-    public function liberarPorAjuste(Policia $autor, Policia $agente, string $fecha, array $quedan): array
+    public function liberarPorAjuste(Policia $autor, Policia $agente, string $fecha): array
     {
         $libres = [];
-        $quedan = array_map(fn ($t) => trim((string) $t), $quedan);
-        foreach (DB::table(self::TABLA)->where('fecha', $fecha)->where('policia_asignado_id', $agente->id)->pluck('turno')->unique() as $turno) {
-            if (! in_array(trim((string) $turno), $quedan, true) && ($id = $this->liberar($autor, $agente, $fecha, (string) $turno, 'Por un cambio en tu cuadrante', 'ya no lo hace por un cambio en su cuadrante', true)) !== null) {
+        foreach (self::asignadosEl((int) $agente->id, $fecha) as $turno => $plaza) {
+            if (self::esDelCuadrante($plaza)) {
+                $this->quitarHoras($autor, (int) $plaza->id);
+            } elseif (($id = $this->liberar($autor, $agente, $fecha, (string) $turno, 'Por un cambio en tu cuadrante', 'ya no lo hace por un cambio en su cuadrante', true)) !== null) {
                 $libres[] = $id;
             }
         }

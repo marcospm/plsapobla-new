@@ -56,7 +56,7 @@ class BajaController extends AusenciaController
         $deOtro = $agenteId > 0 && $agenteId !== (int) $user->id;
         if (request()->boolean('cubrir')) {
             if (! $deOtro) {
-                throw new ErrorNegocio('Para cubrir tu propia baja por urgencia, ponla desde el cuadrante general, en «Ajustar este día».');
+                throw new ErrorNegocio('Para cubrir tu propia baja por urgencia, ponla desde el cuadrante general, en «Poner una ausencia».');
             }
             if (! BajaService::puedeRegistrarDeOtros($user)) {
                 throw new ErrorNegocio('Solo el administrador o un responsable del cuadrante puede registrar bajas de otros agentes.');

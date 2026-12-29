@@ -1,19 +1,27 @@
 @extends('layouts.app')
 
-@section('title', 'Ajuste manual · Policía Local de Sa Pobla')
-
 @php
     $tipoTxt = ['libre' => 'Libre', 'ap' => 'AP', 'baja' => 'Baja', 'vacaciones' => 'Vacaciones', 'compensacion' => 'Compensación', 'permiso' => 'Permiso'];
     $F = \App\Support\Fechas::class;
     $CM = \App\Support\CuadranteMensual::class;
     $modos = \App\Services\CuadranteAdminService::MODOS;
+    $titulos = ['trabajar' => 'Ponerle a trabajar', 'turno' => 'Cambiar turno u horario', 'ausencia' => 'Poner una ausencia', 'libre' => 'Dejarlo libre'];
+    $titulo = $titulos[$accion] ?? ($p ? 'Cambiar un día' : 'Ajustar días a mano');
+    $datosDia = ['policia' => $p?->id, 'fecha' => $fecha];
 @endphp
+
+@section('title', $titulo.' · Policía Local de Sa Pobla')
 
 @section('content')
 <div class="container">
-    <x-cabecera titulo="Ajustar días a mano" ayuda="Cambia lo que hace un agente un día concreto." :volver="route('cuadrante', ['mes' => substr($fecha, 0, 7)])">
-        <x-slot:mas>Día, Tarde, Día y tarde o Libre sustituyen el día sin cupos, descansos ni antelación: solo cambian el cuadrante y quedan en auditoría. AP, vacaciones, compensación, baja y permiso se registran como si los pidieras en nombre del agente desde su apartado.</x-slot:mas>
-        <x-slot:mas>AP, vacaciones, compensación, baja y permiso siguen las mismas reglas que en su apartado (antelación, días que le quedan, dotación mínima, otras ausencias…): si no se cumple alguna, no se pone y te dice por qué. Si se cumplen, quedan aprobadas, salen en su lista, gastan días y se avisa al agente; para quitarlas, cancélalas desde la lista. El AP y la baja piden motivo (mínimo 5 caracteres); el permiso, su tipo (el documento no hace falta). Si pones otra cosa en un día que tenía un AP, vacaciones, compensación o baja aprobada, esa solicitud deja de cubrir ese día. Si el día ya tenía un ajuste, «Quitar ajuste» lo devuelve a como estaba antes del primero; si entonces tenía una ausencia que ya se ha anulado, vuelve su turno de trabajo. Si el día tiene varios turnos, elige de cuál es el AP o la compensación; en las vacaciones puedes elegir también de qué año son los días; en el AP lo pone la app: primero los que le quedan del año anterior. Al poner Día o Tarde puedes cambiar el horario de la jornada (por ejemplo, una tarde de 14:00 a 18:00): la jornada y los descansos se comprueban con esas horas, así que deja más margen para turnos extra. Para varios días o varios agentes a la vez, usa «Ajustar varios días o agentes» al final.</x-slot:mas>
+    <x-cabecera :titulo="$titulo" ayuda="Cambia lo que hace un agente un día concreto." :volver="route('cuadrante', ['mes' => substr($fecha, 0, 7)])">
+        @if (in_array($accion, ['trabajar', 'turno', null], true))
+            <x-slot:mas>Día o Tarde cambian el turno que tiene ese día. Si ese día libra, cuenta como turno extra (12 h, o las del horario que pongas), salvo que sea un turno suyo que mueves de otro día: eliges cuál y ese día queda libre. Para sumarle horas a un día en que ya trabaja, usa «Añadir horas extra». Puedes cambiar el horario de la jornada (por ejemplo, una tarde de 14:00 a 18:00), sin pasar de 12 h. Se comprueban el descanso y las horas máximas: si no se cumplen, te lo dice y puedes marcar «Asignar igualmente».</x-slot:mas>
+        @endif
+        @if (in_array($accion, ['ausencia', null], true))
+            <x-slot:mas>AP, vacaciones, compensación, baja y permiso se registran como si los pidieras en nombre del agente desde su apartado, con las mismas reglas (antelación, días que le quedan, dotación mínima, otras ausencias…): si no se cumple alguna, no se pone y te dice por qué. Si se cumplen, quedan aprobadas, salen en su lista, gastan días y se avisa al agente; para quitarlas, cancélalas desde la lista. El AP y la baja piden motivo (mínimo 5 caracteres); el permiso, su tipo (el documento no hace falta). Si el día tiene varios turnos, elige de cuál es el AP o la compensación. En las vacaciones puedes elegir de qué año son los días; en el AP lo pone la app: primero los que le quedan del año anterior.</x-slot:mas>
+        @endif
+        <x-slot:mas>Todo queda en auditoría. Si pones otra cosa en un día que tenía un AP, vacaciones, compensación o baja aprobada, esa solicitud deja de cubrir ese día. «Quitar ajuste» devuelve el día a como estaba antes del primer cambio; si entonces tenía una ausencia que ya se ha anulado, vuelve su turno de trabajo.</x-slot:mas>
     </x-cabecera>
     @foreach ($plazasLibres as $libre)
         <div class="alert alert-warning mb-4" id="plaza-libre-{{ $libre['id'] }}">
@@ -27,16 +35,11 @@
             </form>
         </div>
     @endforeach
-    <form method="GET" class="card mb-4"><div class="card-body d-flex gap-2 flex-wrap items-end">
-        <div class="form-group"><label class="form-label" for="aj-agente">Agente</label><select class="form-control" id="aj-agente" name="policia" required><option value="">— Elige —</option>@foreach ($agentes as $a)<option value="{{ $a->id }}" @selected($p && $p->id === $a->id)>Nº {{ $a->numero_interno }} {{ $a->nombre }}</option>@endforeach</select></div>
-        <div class="form-group"><label class="form-label" for="aj-fecha">Fecha</label><input class="form-control" type="date" id="aj-fecha" name="fecha" value="{{ $fecha }}" required></div>
-        <button class="btn btn-secondary" type="submit">Ver día</button>
-    </div></form>
 
     @if ($p)
-        <div class="card"><div class="card-body">
-            <p><strong>Nº {{ $p->numero_interno }}</strong> · {{ $F::conDia($fecha) }} · Ahora:
-                {{ $dias->isEmpty() ? 'sin cuadrante' : $dias->map(fn ($d) => $d->tipo === 'trabajo' ? $CM::labelTurno($CM::conHorario($d->turno, $d->hora_inicio ?? null, $d->hora_fin ?? null)) : ($tipoTxt[$d->tipo] ?? $d->tipo))->implode(' + ') }}
+        <div class="card mb-4"><div class="card-body">
+            <p><strong>Nº {{ $p->numero_interno }}</strong> {{ $p->nombre }} · {{ $F::conDia($fecha) }} · Ahora:
+                <strong>{{ $dias->isEmpty() ? 'sin cuadrante' : $dias->map(fn ($d) => $d->tipo === 'trabajo' ? $CM::labelTurno($CM::conHorario($d->turno, $d->hora_inicio ?? null, $d->hora_fin ?? null)) : ($tipoTxt[$d->tipo] ?? $d->tipo))->implode(' + ') }}</strong>
                 @if ($aj)<span class="badge badge-warning">Ajuste manual{{ $aj['motivo'] ? ': '.$aj['motivo'] : '' }}</span>@endif
                 @if ($tutor)<span class="badge badge-warning">Policía tutor {{ $tutor->hora_inicio }}–{{ $tutor->hora_fin }}</span>@endif
                 @if ($esp = app(\App\Support\Reglas::class)->etiquetaDiaEspecial($fecha))<span class="badge-dia-especial">★ {{ $esp }}</span>@endif</p>
@@ -44,69 +47,105 @@
             @if ($contexto && count($contexto['alrededor']))
                 <h2 class="tarjeta-titulo mt-3">Sus días alrededor</h2>
                 <table class="mini-cuadrante" aria-label="Nº {{ $p->numero_interno }}: 3 días antes y 3 después">
-                    <tr>@foreach ($contexto['alrededor'] as $c)<th>{{ $F::corta($c['fecha']) }}</th>@endforeach</tr>
+                    <tr>@foreach ($contexto['alrededor'] as $c)<th>{{ substr($F::corta($c['fecha']), 0, 5) }}</th>@endforeach</tr>
                     <tr>@foreach ($contexto['alrededor'] as $c)<td class="{{ $c['clase'] }} {{ $c['elegido'] ? 'es-dia-elegido' : '' }}" @if ($c['elegido']) aria-current="date" @endif>{{ $c['codigo'] }}</td>@endforeach</tr>
                 </table>
             @endif
 
-            @if ($contexto && count($contexto['dotacion']))
-                <div id="aj-impacto" class="mb-3" data-dotacion='@json($contexto['dotacion'])' data-cuenta='@json($contexto['cuenta'])'>
-                    <h2 class="tarjeta-titulo">Dotación de ese día</h2>
-                    <table class="tabla-dotacion">
-                        <thead><tr><th>Turno</th><th>Ahora</th><th>Con el ajuste</th></tr></thead>
-                        <tbody>
-                        @foreach ($contexto['dotacion'] as $t => $d)
-                            <tr data-turno="{{ $t }}"><td>{{ $CM::labelTurno($t) }}</td>
-                                <td>@if ($d['programado'])<span class="cifra-dotacion dotacion-{{ \App\Services\PanelInicioService::estado($d['disponibles'], $d['minimo']) }}">{{ $d['disponibles'] }}/{{ $d['minimo'] }}</span>@else<span class="text-muted" title="Nadie programado en este turno">—</span>@endif</td>
-                                <td class="aj-despues text-muted">Elige qué poner</td></tr>
-                        @endforeach
-                        </tbody>
-                    </table>
+            @if ($computo)<p class="computo-dia mt-3 {{ str_starts_with($computo, 'Suma') ? 'suma' : '' }}" id="aj-computo-ahora">Ahora: {{ $computo }}</p>@endif
+
+            {{-- Qué se puede hacer con el día según lo que lleva; cada opción abre solo lo suyo. --}}
+            @if (! $accion)
+                <h2 class="tarjeta-titulo mt-3">¿Qué quieres hacer?</h2>
+                <div class="acciones-dia" id="aj-acciones">
+                    @if ($estado === 'sin')
+                        <p class="m-0">No tiene cuadrante ese día: no se puede cambiar.</p>
+                    @endif
+                    @if ($solicitud)<a class="btn btn-primary" href="{{ $solicitud }}">Ver la solicitud<small>Para consultarla o cancelarla</small></a>@endif
+                    @if ($estado === 'trabaja')
+                        <a class="btn btn-primary" id="aj-anadir-horas" href="{{ route('cuadrantes.horas', $datosDia) }}">Añadir horas extra<small>Horas de más, además de su turno</small></a>
+                        <a class="btn btn-secondary" href="{{ route('cuadrantes.ajuste', $datosDia + ['accion' => 'turno']) }}">Cambiar turno u horario<small>Día, Tarde u otras horas</small></a>
+                    @elseif ($estado !== 'sin')
+                        <a class="btn {{ $solicitud ? 'btn-secondary' : 'btn-primary' }}" href="{{ route('cuadrantes.ajuste', $datosDia + ['accion' => 'trabajar']) }}">Ponerle a trabajar<small>Turno extra, horas sueltas o un turno que se mueve</small></a>
+                    @endif
+                    {{-- En un día libre no: ninguna ausencia se puede poner donde no hay turno. --}}
+                    @if (in_array($estado, ['trabaja', 'ausente'], true))
+                        <a class="btn btn-secondary" href="{{ route('cuadrantes.ajuste', $datosDia + ['accion' => 'ausencia']) }}">Poner {{ $estado === 'ausente' ? 'otra' : 'una' }} ausencia<small>Baja, AP, vacaciones, compensación o permiso</small></a>
+                    @endif
+                    @if (in_array($estado, ['trabaja', 'ausente'], true))
+                        <a class="btn btn-secondary" href="{{ route('cuadrantes.ajuste', $datosDia + ['accion' => 'libre']) }}">Dejarlo libre<small>Sin servicio ese día</small></a>
+                    @endif
                 </div>
             @endif
 
-            @if ($tutor)
-                <form method="POST" action="{{ route('cuadrantes.quitarTutor', $tutor->id) }}" class="d-flex gap-2 items-center flex-wrap mb-3">@csrf
-                    <input type="hidden" name="fecha" value="{{ $fecha }}">
-                    <span class="text-muted">Policía tutor
-                        @if (substr($tutor->fecha_inicio, 0, 10) !== substr($tutor->fecha_fin, 0, 10)) del {{ $F::corta($tutor->fecha_inicio) }} al {{ $F::corta($tutor->fecha_fin) }}@endif.</span>
-                    <button class="btn btn-sm btn-secondary" type="submit" data-confirmar="¿Quitar el policía tutor de este día? Su turno vuelve a contar." data-confirmar-peligro>Quitar policía tutor este día</button>
-                </form>
-            @endif
-            <p class="text-muted">Restantes {{ substr($fecha, 0, 4) }}: AP {{ $cupos['ap']['restantes'] ?? \App\Support\AnioCupo::gastados($cupos['ap']['usados']).' ('.\App\Support\AnioCupo::SIN_CUPO.')' }} · vacaciones {{ $cupos['vacaciones']['restantes'] ?? \App\Support\AnioCupo::gastados($cupos['vacaciones']['usados']).' ('.\App\Support\AnioCupo::SIN_CUPO.')' }} · compensación (no caduca) {{ isset($cupos['compensacion']) ? \App\Services\DiasCompensacionService::texto($cupos['compensacion']['restantes'], $cupos['compensacion']['minutos']) : '—' }}</p>
-            <form method="POST" action="{{ route('cuadrantes.aplicarAjuste') }}" id="form-ajuste">
+            <div id="aj-accion" @if (! $accion) hidden @endif>
+            <form method="POST" action="{{ route('cuadrantes.aplicarAjuste') }}" id="form-ajuste" class="mt-3">
                 @csrf
                 <input type="hidden" name="policia_id" value="{{ $p->id }}"><input type="hidden" name="fecha" value="{{ $fecha }}">
                 @php
-                    // Desde «Cambiar horario de la jornada» (ventanita del día): el turno que tiene ya elegido y las horas a la vista.
                     $trabajos = $dias->where('tipo', 'trabajo');
                     $turnoHoy = $trabajos->count() === 1 ? $CM::normalizar($trabajos->first()->turno) : null;
-                    $pideHorario = request('horario') === '1' && in_array($turnoHoy, ['dia', 'noche'], true);
-                    $modoInicial = old('modo', $pideHorario ? $turnoHoy : ($aj['modo'] ?? null));
+                    // «Cambiar turno u horario»: el turno que tiene ya elegido y las horas a la vista.
+                    $pideHorario = $accion === 'turno' && in_array($turnoHoy, ['dia', 'noche'], true);
+                    $modoInicial = old('policias') ? null : old('modo', $pideHorario ? $turnoHoy : ($accion === 'libre' ? 'libre' : null));
+                    $conHorario = $dias->first(fn ($d) => $d->tipo === 'trabajo' && ! empty($d->hora_inicio));
+                    $medida = old('horario_medida', old('modo') ? null : ($pideHorario ? '1' : null)) === '1';
+                    $deTrabajo = in_array($accion, ['trabajar', 'turno'], true);
+                    // Solo si la app ya ha dicho que no cumple el descanso o las horas máximas.
+                    $haceFaltaForzar = ! old('policias') && str_contains((string) $errors->first('ajuste'), 'Asignar igualmente');
                 @endphp
-                <fieldset class="form-group"><legend class="form-label">Poner</legend>
-                    <div class="d-flex gap-2 flex-wrap">
-                        @foreach ($modos as $k => [$l, $det])
-                            <label class="d-flex gap-2 items-center opcion-caja"><input type="radio" name="modo" value="{{ $k }}" required @checked($modoInicial === $k)> <span><strong>{{ $l }}</strong><br><small class="text-muted">{{ $det }}</small></span></label>
+                <fieldset class="form-group" id="aj-grupo-turno" @if (! $deTrabajo) hidden disabled @endif><legend class="form-label">Turno</legend>
+                    <div class="opciones-dia">
+                        @foreach (['dia', 'noche'] as $k)
+                            <label class="opcion-caja"><input type="radio" name="modo" value="{{ $k }}" required @checked($modoInicial === $k)> <span><strong>{{ $modos[$k][0] }}</strong><br><small class="text-muted">{{ $modos[$k][1] }}</small></span></label>
                         @endforeach
                         @if (! $tutor && $esTutor)
-                            <label class="d-flex gap-2 items-center opcion-caja"><input type="radio" name="modo" value="tutor" required @checked(old('modo') === 'tutor')> <span><strong>Policía tutor</strong><br><small class="text-muted">Se ve «PT» y el turno deja de contar</small></span></label>
+                            <label class="opcion-caja"><input type="radio" name="modo" value="tutor" required @checked($modoInicial === 'tutor')> <span><strong>Policía tutor</strong><br><small class="text-muted">Se ve «PT» y el turno deja de contar</small></span></label>
+                        @endif
+                        @if ($accion === 'trabajar' && $estado === 'libre')
+                            <a class="opcion-caja" id="aj-otras-horas" href="{{ route('cuadrantes.horas', $datosDia) }}"><span><strong>Otras horas</strong><br><small class="text-muted">De qué hora a qué hora</small></span></a>
                         @endif
                     </div>
                 </fieldset>
-                @php
-                    $conHorario = $dias->first(fn ($d) => $d->tipo === 'trabajo' && ! empty($d->hora_inicio));
-                    $medida = old('horario_medida', $conHorario || $pideHorario ? '1' : null) === '1';
-                @endphp
-                <div id="aj-horario" class="mb-3" @if (! in_array($modoInicial, ['dia', 'noche'], true)) hidden @endif @if ($pideHorario) data-enfocar @endif>
-                    <label class="d-flex gap-2 items-center"><input type="checkbox" name="horario_medida" value="1" id="aj-horario-medida" @checked($medida)> Cambiar el horario de la jornada (por ejemplo, una tarde de 14:00 a 18:00)</label>
+                <fieldset class="form-group" id="aj-grupo-ausencia" @if ($accion !== 'ausencia') hidden disabled @endif><legend class="form-label">Ausencia</legend>
+                    <div class="opciones-dia">
+                        @foreach (['baja', 'ap', 'vacaciones', 'compensacion', 'permiso'] as $k)
+                            <label class="opcion-caja"><input type="radio" name="modo" value="{{ $k }}" required @checked($modoInicial === $k)> <strong>{{ $modos[$k][0] }}</strong></label>
+                        @endforeach
+                    </div>
+                    <p class="form-help">Restantes {{ substr($fecha, 0, 4) }}: AP {{ $cupos['ap']['restantes'] ?? \App\Support\AnioCupo::gastados($cupos['ap']['usados']).' ('.\App\Support\AnioCupo::SIN_CUPO.')' }} · vacaciones {{ $cupos['vacaciones']['restantes'] ?? \App\Support\AnioCupo::gastados($cupos['vacaciones']['usados']).' ('.\App\Support\AnioCupo::SIN_CUPO.')' }} · compensación (no caduca) {{ isset($cupos['compensacion']) ? \App\Services\DiasCompensacionService::texto($cupos['compensacion']['restantes'], $cupos['compensacion']['minutos']) : '—' }}</p>
+                </fieldset>
+                <fieldset id="aj-grupo-libre" class="form-group" style="border:0;padding:0;margin-inline:0" @if ($accion !== 'libre') hidden disabled @endif>
+                    <input type="radio" name="modo" value="libre" hidden @checked($modoInicial === 'libre')>
+                    <p class="m-0">Ese día queda <strong>{{ $modos['libre'][0] }}</strong>, sin servicio.
+                        @if ($extras->isNotEmpty())<strong class="texto-error">Pierde también el turno extra {{ $extras->keys()->map(fn ($t) => $CM::labelTurno($t))->implode(' y ') }}</strong> y se le avisa.@endif
+                        @if ($solicitud) La ausencia que tiene aprobada deja de cubrir ese día.@endif</p>
+                </fieldset>
+                <div id="aj-horario" class="mb-3" @if (! in_array($modoInicial, ['dia', 'noche'], true)) hidden @endif>
+                    <label class="d-flex gap-2 casilla-texto"><input type="checkbox" name="horario_medida" value="1" id="aj-horario-medida" @checked($medida)> Cambiar el horario de la jornada (por ejemplo, una tarde de 14:00 a 18:00)</label>
                     <div class="d-flex gap-2 flex-wrap mt-2" id="aj-horario-horas" @unless ($medida) hidden @endunless>
-                        <div class="form-group"><label class="form-label" for="aj-ji">Empieza</label><input class="form-control" type="time" id="aj-ji" name="jornada_inicio" value="{{ old('jornada_inicio', $conHorario->hora_inicio ?? '') }}"></div>
-                        <div class="form-group"><label class="form-label" for="aj-jf">Termina</label><input class="form-control" type="time" id="aj-jf" name="jornada_fin" value="{{ old('jornada_fin', $conHorario->hora_fin ?? '') }}"></div>
+                        <div class="form-group"><label class="form-label" for="aj-ji">Empieza</label><input class="form-control" type="time" id="aj-ji" name="jornada_inicio" value="{{ old('policias') ? '' : old('jornada_inicio', $conHorario->hora_inicio ?? '') }}"></div>
+                        <div class="form-group"><label class="form-label" for="aj-jf">Termina</label><input class="form-control" type="time" id="aj-jf" name="jornada_fin" value="{{ old('policias') ? '' : old('jornada_fin', $conHorario->hora_fin ?? '') }}"></div>
                     </div>
                     <p class="form-help" id="aj-horario-ayuda" @unless ($medida) hidden @endunless>Si termina antes de empezar, acaba al día siguiente. Con menos horas de jornada, el agente tiene más margen de descanso para turnos extra.</p>
                 </div>
-                <div id="aj-permiso" class="form-group" @if (old('modo', $modoInicial) !== 'permiso') hidden @endif>
+                @if ($seriaExtra && $estado !== 'trabaja')
+                    <fieldset id="aj-extra" class="form-group" @if (! in_array($modoInicial, ['dia', 'noche'], true)) hidden @endif><legend class="form-label">Ese día libra. ¿Qué es?</legend>
+                        <label class="d-flex gap-2 casilla-texto mb-2"><input type="radio" name="como" value="extra" @checked(old('como', 'extra') === 'extra')> Un turno extra: se suma a sus horas extra</label>
+                        <label class="d-flex gap-2 casilla-texto mb-2"><input type="radio" name="como" value="mover" @checked(old('como') === 'mover') @disabled(! $paraMover)> Un turno suyo que se mueve de otro día: no suma horas extra</label>
+                        <div id="aj-mover" @if (old('como') !== 'mover') hidden @endif>
+                            <label class="form-label" for="aj-mover-de">Qué día deja de trabajar</label>
+                            <select class="form-control" id="aj-mover-de" name="mover_de"><option value="">— Elige —</option>
+                                @foreach ($paraMover as $dia => $t)<option value="{{ $dia }}" @selected(old('mover_de') === $dia)>{{ $F::conDia($dia) }} · {{ $CM::labelTurno($t) }}</option>@endforeach
+                            </select>
+                            <p class="form-help">Ese día queda libre.</p>
+                        </div>
+                    </fieldset>
+                @endif
+                @if ($haceFaltaForzar)
+                    <label class="d-flex gap-2 casilla-texto mb-3" id="aj-forzar"><input type="checkbox" name="forzar" value="1" @checked(old('forzar'))> Asignar igualmente aunque no cumpla el descanso o las horas máximas</label>
+                @endif
+                <div id="aj-permiso" class="form-group" @if ($modoInicial !== 'permiso') hidden @endif>
                     <label class="form-label" for="aj-tipo-permiso">Tipo de permiso</label>
                     <select class="form-control" id="aj-tipo-permiso" name="tipo_permiso_id">
                         <option value="">— Elige —</option>
@@ -147,30 +186,60 @@
                         @endif
                     </div>
                 @endisset
-                <div id="aj-tutor" @if (old('modo') !== 'tutor') hidden @endif>
+                <div id="aj-tutor" @if ($modoInicial !== 'tutor') hidden @endif>
                     <div class="d-flex gap-2 flex-wrap">
                         <div class="form-group"><label class="form-label" for="aj-hi">Hora inicio</label><input class="form-control" type="time" id="aj-hi" name="hora_inicio" value="{{ old('hora_inicio', '08:00') }}"></div>
                         <div class="form-group"><label class="form-label" for="aj-hf">Hora fin</label><input class="form-control" type="time" id="aj-hf" name="hora_fin" value="{{ old('hora_fin', '15:00') }}"></div>
                     </div>
-                    <label class="d-flex gap-2 items-center mb-3"><input type="checkbox" name="publicar_extras" value="1"> Si tapa un turno de trabajo, crear ahora el turno extra para cubrirlo</label>
+                    <label class="d-flex gap-2 casilla-texto mb-3"><input type="checkbox" name="publicar_extras" value="1"> Si tapa un turno de trabajo, crear ahora el turno extra para cubrirlo</label>
                 </div>
                 @if ($trabajos->isNotEmpty())
                     @include('partials.cubrir-baja', ['agentes' => $agentes, 'excluir' => $p->id, 'delDia' => $turnosDelDia,
                         'turnos' => $trabajos->map(fn ($d) => $CM::conHorario($d->turno, $d->hora_inicio ?? null, $d->hora_fin ?? null))->unique()->mapWithKeys(fn ($t) => [$t => $CM::labelTurno($t)])->all()])
                 @endif
-                <div class="form-group"><label class="form-label" for="aj-motivo">Motivo <small class="text-muted">(obligatorio para baja)</small></label><input class="form-control" id="aj-motivo" name="motivo" maxlength="300" value="{{ old('motivo') }}"></div>
+                {{-- Al elegir, antes de guardar: si suma horas extra y cuántas. --}}
+                <p class="computo-dia mb-3" id="aj-computo" role="status" data-seria-extra="{{ $seriaExtra ? 1 : 0 }}"
+                    data-extras="{{ $extras->isEmpty() ? '' : \App\Support\Prioridad::formatoHoras($extras->sum(fn ($v) => \App\Support\Prioridad::horasExtraLocal($v->turno))) }}" hidden></p>
+                <div class="form-group"><label class="form-label" for="aj-motivo">Motivo <small class="text-muted">{{ $accion === 'ausencia' ? '(obligatorio para baja y AP)' : '(opcional)' }}</small></label><input class="form-control" id="aj-motivo" name="motivo" maxlength="300" value="{{ old('policias') ? '' : old('motivo') }}"></div>
                 <div class="actions d-flex gap-2 flex-wrap">
                     <button class="btn btn-primary" type="submit">Aplicar</button>
+                    <a class="btn btn-secondary" href="{{ route('cuadrantes.ajuste', $datosDia) }}">Otras opciones</a>
                 </div>
             </form>
-            @if ($aj)
-                <form method="POST" action="{{ route('cuadrantes.quitarAjuste') }}" class="mt-3">@csrf
+
+            @if ($contexto && count($contexto['dotacion']))
+                <div id="aj-impacto" class="mt-4" data-dotacion='@json($contexto['dotacion'])' data-cuenta='@json($contexto['cuenta'])'>
+                    <h2 class="tarjeta-titulo">Dotación de ese día</h2>
+                    <table class="tabla-dotacion">
+                        <thead><tr><th>Turno</th><th>Ahora</th><th>Con el ajuste</th></tr></thead>
+                        <tbody>
+                        @foreach ($contexto['dotacion'] as $t => $d)
+                            <tr data-turno="{{ $t }}"><td>{{ $CM::labelTurno($t) }}</td>
+                                <td>@if ($d['programado'])<span class="cifra-dotacion dotacion-{{ \App\Services\PanelInicioService::estado($d['disponibles'], $d['minimo']) }}">{{ $d['disponibles'] }}/{{ $d['minimo'] }}</span>@else<span class="text-muted" title="Nadie programado en este turno">—</span>@endif</td>
+                                <td class="aj-despues text-muted">Elige qué poner</td></tr>
+                        @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+            </div>
+
+            @if ($tutor)
+                <form method="POST" action="{{ route('cuadrantes.quitarTutor', $tutor->id) }}" class="d-flex gap-2 items-center flex-wrap mt-4">@csrf
+                    <input type="hidden" name="fecha" value="{{ $fecha }}">
+                    <span class="text-muted">Policía tutor
+                        @if (substr($tutor->fecha_inicio, 0, 10) !== substr($tutor->fecha_fin, 0, 10)) del {{ $F::corta($tutor->fecha_inicio) }} al {{ $F::corta($tutor->fecha_fin) }}@endif.</span>
+                    <button class="btn btn-sm btn-secondary" type="submit" data-confirmar="¿Quitar el policía tutor de este día? Su turno vuelve a contar." data-confirmar-peligro>Quitar policía tutor este día</button>
+                </form>
+            @endif
+            @if ($aj && ! $accion)
+                <form method="POST" action="{{ route('cuadrantes.quitarAjuste') }}" class="mt-4">@csrf
                     <input type="hidden" name="policia_id" value="{{ $p->id }}"><input type="hidden" name="fecha" value="{{ $fecha }}">
-                    <button class="btn btn-secondary" type="submit" data-confirmar="¿Quitar el ajuste y devolver el día a como estaba?" data-confirmar-peligro>Quitar ajuste (volver al ciclo)</button>
+                    <button class="btn btn-sm btn-outline-danger" type="submit" data-confirmar="¿Quitar el ajuste y devolver el día a como estaba?" data-confirmar-peligro>Quitar ajuste (volver al ciclo)</button>
                 </form>
             @endif
 
-            <details class="ayuda-plegable mt-4" id="historial-dia" @if (count($historial)) open @endif>
+            <details class="ayuda-plegable mt-4" id="historial-dia" @if (count($historial) && ! $accion) open @endif>
                 <summary>Historial de este día ({{ count($historial) }})</summary>
                 <div class="ayuda-plegable-cuerpo">
                     @forelse ($historial as $h)
@@ -183,7 +252,17 @@
         </div></div>
     @endif
 
+    <details class="card mb-4 te-plegable" id="aj-buscar" @if (! $p) open @endif>
+        <summary><span>{{ $p ? 'Cambiar agente o fecha' : 'Elige agente y fecha' }}</span></summary>
+        <form method="GET" class="te-plegable-body d-flex gap-2 flex-wrap items-end">
+            <div class="form-group"><label class="form-label" for="aj-agente">Agente</label><select class="form-control" id="aj-agente" name="policia" required><option value="">— Elige —</option>@foreach ($agentes as $a)<option value="{{ $a->id }}" @selected($p && $p->id === $a->id)>Nº {{ $a->numero_interno }} {{ $a->nombre }}</option>@endforeach</select></div>
+            <div class="form-group"><label class="form-label" for="aj-fecha">Fecha</label><input class="form-control" type="date" id="aj-fecha" name="fecha" value="{{ $fecha }}" required></div>
+            <button class="btn btn-secondary" type="submit">Ver día</button>
+        </form>
+    </details>
+
     {{-- Varios a la vez: mismos agentes y/o un tramo de días. --}}
+    @if (! $accion)
     <details class="card mt-4 te-plegable" id="ajuste-varios" @if (old('policias')) open @endif>
         <summary><span>Ajustar varios días o agentes</span> <span class="text-muted te-plegable-meta">El mismo cambio para un tramo de días y uno o varios agentes</span></summary>
         <div class="te-plegable-body">
@@ -212,11 +291,13 @@
                         <select class="form-control" id="av-anio" name="anio"><option value="">El de la fecha</option>@foreach ($aniosVarios as $y)<option value="{{ $y }}" @selected(old('policias') && (int) old('anio') === $y)>{{ $y }}</option>@endforeach</select></div>
                     <div class="form-group flex-1"><label class="form-label" for="av-motivo">Motivo</label><input class="form-control" id="av-motivo" name="motivo" maxlength="300" value="{{ old('policias') ? old('motivo') : '' }}"></div>
                 </div>
+                <label class="d-flex gap-2 casilla-texto mt-2" id="av-forzar" @if (! old('policias') || ! in_array(old('modo'), ['dia', 'noche'], true)) hidden @endif><input type="checkbox" name="forzar" value="1" @checked(old('policias') && old('forzar'))> Asignar igualmente aunque no cumpla el descanso o las horas máximas</label>
                 <button class="btn btn-primary mt-2" type="submit">Aplicar a todos</button>
-                <p class="form-help mt-2">Con Día o Tarde puedes poner otro horario de jornada (por ejemplo, 14:00–18:00); vacío, el horario normal. Como mucho 62 días seguidos. Si una baja la va a cubrir otro agente por urgencia, ponla arriba, en su día. Si un día no se puede (por ejemplo, sin cuadrante), se salta y se avisa al terminar. Vacaciones, baja y permiso se registran como una sola solicitud del tramo para cada agente; AP y compensación, una por cada día de trabajo (los días libres se saltan; los que tienen varios turnos se ponen de uno en uno, eligiendo el turno). Cada compensación gasta un día de la cuenta del agente: si no le quedan, ese día se salta y se avisa. En vacaciones, los días son del año de la fecha si no eliges otro; los AP gastan primero los que quedan del año anterior. Todas con las reglas de su apartado.</p>
+                <p class="form-help mt-2">Con Día o Tarde puedes poner otro horario de jornada (por ejemplo, 14:00–18:00); vacío, el horario normal. Día y Tarde se saltan los días libres y te avisa, así que no suman horas extra: si alguien va a trabajar un día libre, toca su día en el cuadrante y elige «Ponerle a trabajar». Como mucho 62 días seguidos. Si una baja la va a cubrir otro agente por urgencia, ponla desde su día. Si un día no se puede (por ejemplo, sin cuadrante), se salta y se avisa al terminar. Vacaciones, baja y permiso se registran como una sola solicitud del tramo para cada agente; AP y compensación, una por cada día de trabajo (los días libres se saltan; los que tienen varios turnos se ponen de uno en uno, eligiendo el turno). Cada compensación gasta un día de la cuenta del agente: si no le quedan, ese día se salta y se avisa. En vacaciones, los días son del año de la fecha si no eliges otro; los AP gastan primero los que quedan del año anterior. Todas con las reglas de su apartado.</p>
             </form>
         </div>
     </details>
+    @endif
 
     @if (auth()->user()->isAdmin())<p class="mt-4"><a href="{{ route('cuadrantes.admin') }}" class="btn btn-secondary">Gestión de cuadrantes</a></p>@endif
 </div>
@@ -230,7 +311,39 @@
     var dot = impacto ? JSON.parse(impacto.getAttribute('data-dotacion')) : null;
     var cuenta = impacto ? JSON.parse(impacto.getAttribute('data-cuenta')) : null;
     // Qué turnos pasa a cubrir cada opción.
-    var pone = { dia: ['dia'], noche: ['noche'], doble: ['dia', 'noche'] };
+    var pone = { dia: ['dia'], noche: ['noche'] };
+    // Si lo elegido suma horas extra (las mismas horas que cuenta Prioridad al guardarlo).
+    function pintarComputo(marcado) {
+        var caja = document.getElementById('aj-computo');
+        if (!caja) return;
+        var modo = marcado ? marcado.value : '', texto = '', suma = false, yaTiene = caja.dataset.extras;
+        var mover = document.querySelector('#aj-extra input[value=mover]');
+        if (modo === 'dia' || modo === 'noche') {
+            if (caja.dataset.seriaExtra !== '1') {
+                texto = 'No suma horas extra: es su turno de ese día.' + (yaTiene ? ' Las ' + yaTiene + ' h extra que ya tiene siguen contando.' : '');
+            } else if (mover && mover.checked) {
+                texto = 'No suma horas extra: es un turno suyo que cambia de día.';
+            } else {
+                var minutos = 720;
+                if (document.getElementById('aj-horario-medida').checked) {
+                    var m = function (id) { var h = document.getElementById(id).value.split(':'); return h.length < 2 ? NaN : h[0] * 60 + Number(h[1]); };
+                    minutos = (m('aj-jf') - m('aj-ji') + 1440) % 1440;
+                }
+                suma = minutos > 0;
+                texto = suma ? 'Suma horas extra: este turno cuenta ' + String(Math.round(minutos / 6) / 10).replace('.', ',') + ' h.' : '';
+            }
+        } else if (modo === 'tutor') {
+            texto = 'No suma horas extra: es servicio de policía tutor.';
+        } else if (modo === 'libre') {
+            texto = yaTiene ? 'Deja de sumar las ' + yaTiene + ' h extra que tenía ese día.' : 'No cambia sus horas extra.';
+        } else if (modo === 'baja' && document.querySelector('#cubrir-baja input[name=cubrir][value="1"]:checked')) {
+            texto = 'A quien la cubre le suma horas extra.';
+            suma = true;
+        }
+        caja.textContent = texto;
+        caja.hidden = !texto;
+        caja.classList.toggle('suma', suma);
+    }
     function pintar() {
         var marcado = document.querySelector('#form-ajuste input[name=modo]:checked');
         var caja = document.getElementById('aj-tutor');
@@ -256,6 +369,14 @@
         });
         var horario = document.getElementById('aj-horario');
         if (horario) horario.hidden = !marcado || (marcado.value !== 'dia' && marcado.value !== 'noche');
+        var esTurno = !!marcado && (marcado.value === 'dia' || marcado.value === 'noche');
+        var extra = document.getElementById('aj-extra');
+        if (extra) {
+            extra.hidden = !esTurno;
+            var mover = extra.querySelector('input[value=mover]').checked;
+            document.getElementById('aj-mover').hidden = !mover;
+            document.getElementById('aj-mover-de').required = esTurno && mover;
+        }
         var medida = document.getElementById('aj-horario-medida');
         if (medida) {
             var ver = medida.checked && !horario.hidden;
@@ -268,6 +389,7 @@
                 jf.value = marcado.value === 'dia' ? '18:00' : '06:00';
             }
         }
+        pintarComputo(marcado);
         if (!impacto || !marcado) return;
         // Una baja cubierta por otro agente no baja la dotación de su turno.
         var cubierta = marcado.value === 'baja' && !!document.querySelector('#cubrir-baja input[name=cubrir][value="1"]:checked');
@@ -282,22 +404,33 @@
                 + (despues < d.minimo ? ' <strong class="texto-error">bajo mínimo</strong>' : (despues === d.disponibles ? ' <span class="text-muted">sin cambios</span>' : ''));
         });
     }
-    radios.forEach(function (r) { r.addEventListener('change', pintar); });
+    radios.forEach(function (r) {
+        r.addEventListener('change', function () {
+            // Al cambiar de turno, las horas vuelven a las normales del nuevo.
+            document.getElementById('aj-ji').value = document.getElementById('aj-jf').value = '';
+            pintar();
+        });
+    });
     document.querySelectorAll('#cubrir-baja input[name=cubrir]').forEach(function (r) { r.addEventListener('change', pintar); });
+    document.querySelectorAll('#aj-extra input[name=como]').forEach(function (r) { r.addEventListener('change', pintar); });
     var medidaCaja = document.getElementById('aj-horario-medida');
-    if (medidaCaja) medidaCaja.addEventListener('change', pintar);
+    if (medidaCaja) {
+        medidaCaja.addEventListener('change', pintar);
+        ['aj-ji', 'aj-jf'].forEach(function (id) {
+            document.getElementById(id).addEventListener('input', function () { pintarComputo(document.querySelector('#form-ajuste input[name=modo]:checked')); });
+        });
+    }
     pintar();
-    // Venía de «Cambiar horario de la jornada»: directo a las horas.
-    var enfocar = document.querySelector('#aj-horario[data-enfocar]');
-    if (enfocar) {
-        enfocar.scrollIntoView({ block: 'center' });
-        document.getElementById('aj-ji').focus();
+    if (location.hash === '#ajuste-varios') {
+        var varios = document.getElementById('ajuste-varios');
+        if (varios) { varios.open = true; varios.scrollIntoView(); }
     }
     var avModo = document.getElementById('av-modo'), avPermiso = document.getElementById('av-permiso');
     if (avModo && avPermiso) {
         var verAvPermiso = function () {
             avPermiso.hidden = avModo.value !== 'permiso';
             document.getElementById('av-tipo-permiso').required = !avPermiso.hidden;
+            document.getElementById('av-forzar').hidden = avModo.value !== 'dia' && avModo.value !== 'noche';
             var avAnio = document.getElementById('av-anio-caja');
             avAnio.hidden = avModo.value !== 'vacaciones';
             document.getElementById('av-anio').disabled = avAnio.hidden;

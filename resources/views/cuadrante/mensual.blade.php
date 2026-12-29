@@ -90,7 +90,7 @@
                                 @if (! preg_match('/\bcelda-(libre|vacia|vacaciones|baja|permiso|ap|compensacion)\b/', $celda['clase'])) data-trabaja="1" @endif
                                 class="col-celda {{ $celda['clase'] }}{{ count($celda['partes'] ?? []) > 1 ? ' is-combo' : '' }}{{ ! empty($celda['manual']) ? ' celda-ajuste-manual' : '' }}"
                                 @if ($estilo = \App\Support\CuadranteMensual::estiloCombo($celda)) style="{{ $estilo }}" @endif
-                                title="{{ $celda['title'] }}">@if ($conPanel)<a href="{{ $puedeAjustar ? route('cuadrantes.ajuste', ['policia' => $fila['policiaId'], 'fecha' => $col['fecha']]) : '#' }}" class="celda-enlace js-celda" data-policia="{{ $fila['policiaId'] }}" data-numero="{{ $fila['numeroInterno'] }}" data-fecha="{{ $col['fecha'] }}" data-codigo="{{ $celda['codigo'] }}" data-detalle="{{ trim($celda['title'] ?? '') }}">{{ $celda['codigo'] }}</a>@else{{ $celda['codigo'] }}@endif</td>
+                                title="{{ $celda['title'] }}">@if ($conPanel)<a href="{{ $puedeAjustar ? route('cuadrantes.ajuste', ['policia' => $fila['policiaId'], 'fecha' => $col['fecha']]) : '#' }}" class="celda-enlace js-celda" data-policia="{{ $fila['policiaId'] }}" data-numero="{{ $fila['numeroInterno'] }}" data-fecha="{{ $col['fecha'] }}" data-codigo="{{ $celda['codigo'] }}" data-estado="{{ \App\Support\CuadranteMensual::estadoDia($celda['clase']) }}" data-detalle="{{ trim($celda['title'] ?? '') }}" @if ($puedeAjustar && $computo = \App\Support\Prioridad::textoDia($computoDia[$fila['policiaId'].'|'.$col['fecha']] ?? null, \App\Support\CuadranteMensual::estadoDia($celda['clase']))) data-computo="{{ $computo }}" @endif>{{ $celda['codigo'] }}</a>@else{{ $celda['codigo'] }}@endif</td>
                         @endif
                     @endforeach
                 </tr>
@@ -149,15 +149,28 @@
                 <button type="button" class="panel-celda-cerrar" id="panel-celda-cerrar" aria-label="Cerrar">×</button>
             </div>
             <div class="panel-celda-cuerpo">
-                <div class="panel-celda-acciones">
-                    @if ($puedeAjustar)<a class="btn btn-primary" id="pc-ajustar" href="#">Ajustar este día</a>@endif
-                    @if ($puedeAjustar)<a class="btn btn-secondary" id="pc-horario" href="#" hidden>Cambiar horario de la jornada</a>@endif
-                    @if ($puedeBaja)<a class="btn btn-secondary" id="pc-baja" href="#">Registrar baja</a>@endif
-                    @if ($puedeCrearExtra)<a class="btn btn-secondary" id="pc-extra" href="#">Crear turno extra</a>@endif
+                <p class="computo-dia" id="pc-computo" hidden></p>
+                {{-- Solo sale lo que se puede hacer según lo que lleva el día (data-para). --}}
+                <div class="acciones-dia panel-celda-acciones">
+                    @if ($puedeAjustar)
+                        <a class="btn btn-primary" id="pc-solicitud" href="#" hidden>Ver la solicitud<small>Para consultarla o cancelarla</small></a>
+                        <a class="btn btn-secondary" id="pc-ajustar" data-para="ausente" href="#">Cambiar este día<small>Ponerle a trabajar, otra ausencia o libre</small></a>
+                        <a class="btn btn-primary" id="pc-trabajar" data-para="libre" href="#">Ponerle a trabajar<small>Turno extra, horas sueltas o un turno que se mueve</small></a>
+                        <a class="btn btn-primary" id="pc-horas" data-para="trabaja" href="#">Añadir horas extra<small>Horas de más, además de su turno</small></a>
+                        <a class="btn btn-secondary" id="pc-turno" data-para="trabaja" href="#">Cambiar turno u horario<small>Día, Tarde u otras horas</small></a>
+                        <a class="btn btn-secondary" id="pc-ausencia" data-para="trabaja" href="#">Poner una ausencia<small>Baja, AP, vacaciones, compensación o permiso</small></a>
+                        <a class="btn btn-secondary" id="pc-libre" data-para="trabaja" href="#">Dejarlo libre<small>Sin servicio ese día</small></a>
+                    @elseif ($puedeBaja)
+                        <a class="btn btn-primary" id="pc-baja" data-para="trabaja" href="#">Registrar baja</a>
+                    @endif
+                    @if ($puedeCrearExtra)<a class="btn btn-secondary" id="pc-extra" href="#">Convocar un turno extra para la plantilla<small>Se apunta quien quiera hacerlo</small></a>@endif
                 </div>
                 @if ($puedeAjustar)
-                    <h3 class="tarjeta-titulo">Historial de este día</h3>
-                    <ul class="panel-celda-historial" id="pc-historial"></ul>
+                    <div class="panel-celda-pie">
+                        <details id="pc-historial-caja"><summary>Historial de este día <span id="pc-historial-n"></span></summary>
+                            <ul class="panel-celda-historial" id="pc-historial"></ul>
+                        </details>
+                    </div>
                 @endif
             </div>
         </dialog>
@@ -220,12 +233,13 @@
     }
 })();
 
-// Panel de una celda: ajustar, registrar baja, crear turno extra y ver lo que ha pasado ese día.
+// Panel de una celda: lo que se puede hacer con ese día según lo que lleva, y lo que ha pasado en él.
 (function () {
     var panel = document.getElementById('panel-celda');
     if (!panel || typeof panel.showModal !== 'function') return; // sin <dialog>, el enlace lleva al ajuste como siempre
     var urls = {
         ajuste: @json(route('cuadrantes.ajuste')),
+        horas: @json(route('cuadrantes.horas')),
         baja: @json(route('bajas.create')),
         extra: @json(route('turnos-extra.index')),
         historial: @json(route('cuadrantes.historial'))
@@ -238,20 +252,31 @@
         a.addEventListener('click', function (e) {
             e.preventDefault();
             var pid = a.getAttribute('data-policia'), f = a.getAttribute('data-fecha'), cod = a.getAttribute('data-codigo');
-            document.getElementById('panel-celda-titulo').textContent = 'Nº ' + a.getAttribute('data-numero') + ' · ' + fechaLarga(f) + ' · ' + cod;
-            document.getElementById('panel-celda-detalle').textContent = a.getAttribute('data-detalle') || '';
+            document.getElementById('panel-celda-titulo').textContent = 'Nº ' + a.getAttribute('data-numero') + ' · ' + fechaLarga(f);
+            document.getElementById('panel-celda-detalle').textContent = a.getAttribute('data-detalle') || cod;
             var q = '?policia=' + encodeURIComponent(pid) + '&fecha=' + encodeURIComponent(f);
-            var aj = document.getElementById('pc-ajustar'); if (aj) aj.href = urls.ajuste + q;
-            // Solo en un día con un único turno de Día o Tarde.
-            var ho = document.getElementById('pc-horario');
-            if (ho) { ho.hidden = cod !== 'D' && cod !== 'T'; ho.href = urls.ajuste + q + '&horario=1'; }
+            var estado = a.getAttribute('data-estado');
+            var computo = document.getElementById('pc-computo');
+            computo.textContent = a.getAttribute('data-computo') || '';
+            computo.hidden = !computo.textContent;
+            computo.classList.toggle('suma', computo.textContent.indexOf('Suma') === 0);
+            panel.querySelectorAll('[data-para]').forEach(function (b) { b.hidden = b.getAttribute('data-para').split(' ').indexOf(estado) < 0; });
+            var destinos = { 'pc-ajustar': urls.ajuste + q, 'pc-horas': urls.horas + q, 'pc-trabajar': urls.ajuste + q + '&accion=trabajar',
+                'pc-turno': urls.ajuste + q + '&accion=turno', 'pc-ausencia': urls.ajuste + q + '&accion=ausencia', 'pc-libre': urls.ajuste + q + '&accion=libre' };
+            Object.keys(destinos).forEach(function (id) { var b = document.getElementById(id); if (b) b.href = destinos[id]; });
+            var sol = document.getElementById('pc-solicitud'); if (sol) sol.hidden = true;
             var bj = document.getElementById('pc-baja'); if (bj) bj.href = urls.baja + '?policia=' + encodeURIComponent(pid) + '&fecha=' + encodeURIComponent(f);
             var turno = /^D/.test(cod) ? 'dia' : (/^T/.test(cod) ? 'noche' : '');
             var ex = document.getElementById('pc-extra'); if (ex) ex.href = urls.extra + '?crearFecha=' + encodeURIComponent(f) + (turno ? '&crearTurno=' + turno : '') + '#card-publicar-extra';
             var lista = document.getElementById('pc-historial');
             if (lista) {
+                var caja = document.getElementById('pc-historial-caja'), n = document.getElementById('pc-historial-n'), pedido = panel.dataset.pedido = q;
+                caja.open = false; n.textContent = '';
                 lista.innerHTML = '<li class="text-muted">Cargando…</li>';
                 fetch(urls.historial + q, { headers: { 'Accept': 'application/json' } }).then(function (r) { return r.json(); }).then(function (d) {
+                    if (panel.dataset.pedido !== pedido) return; // ya se ha abierto otro día
+                    n.textContent = '(' + (d.items || []).length + ')';
+                    if (d.solicitud && estado === 'ausente') { sol.href = d.solicitud; sol.hidden = false; }
                     lista.innerHTML = d.items && d.items.length ? d.items.map(function (h) {
                         return '<li><span class="text-muted">' + esc(h.cuando) + '</span> · ' + (h.url ? '<a href="' + esc(h.url) + '">' + esc(h.texto) + '</a>' : esc(h.texto)) + '</li>';
                     }).join('') : '<li class="text-muted">Sin ajustes ni solicitudes para este día.</li>';

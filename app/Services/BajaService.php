@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Policia;
+use App\Support\AgendaAgentes;
 use App\Support\Ausencias;
 use App\Support\ComoUsuario;
 use App\Support\CuadranteMensual;
@@ -142,7 +143,7 @@ class BajaService extends AusenciaService
         }
         if (is_int($sustitutos)) {
             if (count($turnos) > 1) {
-                throw new ErrorNegocio("Nº {$num} tiene varios turnos el ".Fechas::corta($ini).'. Pon la baja desde el cuadrante general, en «Ajustar este día», y elige quién cubre cada uno.');
+                throw new ErrorNegocio("Nº {$num} tiene varios turnos el ".Fechas::corta($ini).'. Pon la baja desde el cuadrante general, en «Poner una ausencia», y elige quién cubre cada uno.');
             }
             $sustitutos = [$turnos[0] => $sustitutos];
         }
@@ -330,7 +331,8 @@ class BajaService extends AusenciaService
             }
 
             // Art. 10: si el turno lo tenía por un cambio, avisar al agente original y reponerle el turno.
-            if ($orig = $this->agenteOriginalTrasCambio((int) $sol->id, $fecha)) {
+            // Unas horas extra que tuviera además ese día no venían del cambio: no se le pasan.
+            if (! TurnoExtraService::asignadosEl((int) $sol->id, $fecha)->has(trim((string) $d->turno)) && ($orig = $this->agenteOriginalTrasCambio((int) $sol->id, $fecha))) {
                 $this->avisos->campana($orig, 'warning',
                     "Nº {$num} causa baja el ".Fechas::corta($fecha).' en un turno que asumió por cambio contigo. Si puedes, debes cubrirlo (Art. 10).',
                     "/bajas/{$bajaId}", 'bajas');
@@ -405,6 +407,17 @@ class BajaService extends AusenciaService
         $cuad = DB::table('app_cuadrantes')->where('policia_id', $origId)
             ->where('fecha_inicio', '<=', $fecha)->where('fecha_fin', '>=', $fecha)->orderBy('id')->first();
         if (! $cuad) {
+            return;
+        }
+        // Si no cumple el descanso o las horas máximas no se le pone solo: lo decide el responsable.
+        if ($no = (new AgendaAgentes([$origId], [$fecha]))->motivoNoCabe($orig, $fecha, $turno)) {
+            $num = $orig->numero_interno ?: $orig->username;
+            foreach (Policia::query()->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))->get()->filter(fn ($p) => $p->gestionaCuadrante()) as $gestor) {
+                $this->avisos->campana((int) $gestor->id, 'warning',
+                    'El turno de '.CuadranteMensual::labelTurno($turno).' del '.Fechas::corta($fecha)." queda por cubrir: volvía a Nº {$num} por una baja tras un cambio (Art. 10), pero no se le ha puesto. {$no['motivo']}.",
+                    '/cuadrante?mes='.substr($fecha, 0, 7), 'cuadrante');
+            }
+
             return;
         }
         DB::table('app_cuadrante_dias')->whereIn('id', $dias->where('tipo', 'libre')->pluck('id'))->delete();

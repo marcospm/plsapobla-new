@@ -110,6 +110,58 @@ class Prioridad
         return $out;
     }
 
+    /**
+     * Lo que suma cada día a las horas extra de cada agente, con lo mismo que cuenta statsEntre(). Un servicio de varios días
+     * en otro municipio sale en cada uno con sus horas completas. En «sinContar», las prolongaciones que no suman.
+     *
+     * @return array<string, array{suma: float, sinContar: float}> por «agente|fecha»
+     */
+    public static function porDia(string $ini, string $fin): array
+    {
+        $out = [];
+        $sumar = function (int $pid, string $fecha, string $k, float $h) use (&$out) {
+            $clave = $pid.'|'.substr($fecha, 0, 10);
+            $out[$clave] ??= ['suma' => 0.0, 'sinContar' => 0.0];
+            $out[$clave][$k] = self::redondear($out[$clave][$k] + $h);
+        };
+        foreach (DB::table('app_vacantes')->whereNotNull('policia_asignado_id')->whereBetween('fecha', [$ini, $fin])->get(['policia_asignado_id', 'fecha', 'turno']) as $v) {
+            $sumar((int) $v->policia_asignado_id, (string) $v->fecha, 'suma', self::horasExtraLocal($v->turno));
+        }
+        foreach (DB::table('turnos_municipales_inscripciones as i')->join('turnos_municipales as t', 't.id', '=', 'i.turno_municipal_id')
+            ->where('i.estado', 'asignado')->where('t.fecha_inicio', '<=', $fin)->where('t.fecha_fin', '>=', $ini)
+            ->get(['i.policia_id', 't.fecha_inicio', 't.fecha_fin', 't.hora_inicio', 't.hora_fin']) as $t) {
+            $hasta = min($fin, substr((string) $t->fecha_fin, 0, 10));
+            for ($f = max($ini, substr((string) $t->fecha_inicio, 0, 10)); $f <= $hasta; $f = date('Y-m-d', strtotime("{$f} +1 day"))) {
+                $sumar((int) $t->policia_id, $f, 'suma', self::horasMunicipal($t));
+            }
+        }
+        foreach (DB::table('app_solicitudes_prolongacion')->where('estado', 'aprobada')->whereBetween('fecha', [$ini, $fin])->get(['solicitante_id', 'fecha', 'minutos', 'cuenta_para_prioridad']) as $s) {
+            $sumar((int) $s->solicitante_id, (string) $s->fecha, $s->cuenta_para_prioridad ? 'suma' : 'sinContar', self::redondear(((int) $s->minutos) / 60));
+        }
+        foreach (DB::table('app_solicitudes_turno_especifico')->where('estado', 'aprobada')->whereBetween('fecha', [$ini, $fin])->get(['solicitante_id', 'fecha', 'minutos']) as $s) {
+            $sumar((int) $s->solicitante_id, (string) $s->fecha, 'suma', self::redondear(((int) $s->minutos) / 60));
+        }
+
+        return $out;
+    }
+
+    /**
+     * Si lo que lleva un día cuenta como horas extra, para quien gestiona el cuadrante. Un día sin servicio no dice nada.
+     *
+     * @param  array{suma: float, sinContar: float}|null  $dia  de porDia()
+     */
+    public static function textoDia(?array $dia, string $estado): ?string
+    {
+        $suma = $dia['suma'] ?? 0;
+        $sinContar = $dia['sinContar'] ?? 0;
+        if ($suma <= 0 && $sinContar <= 0 && $estado !== 'trabaja') {
+            return null;
+        }
+
+        return ($suma > 0 ? 'Suma '.self::formatoHoras($suma).' h extra.' : 'No suma horas extra.')
+            .($sinContar > 0 ? ' La prolongación de '.self::formatoHoras($sinContar).' h no cuenta.' : '');
+    }
+
     public static function vacio(): array
     {
         return ['extra' => 0.0, 'mun' => 0.0, 'prol' => 0.0, 'esp' => 0.0, 'total' => 0.0];

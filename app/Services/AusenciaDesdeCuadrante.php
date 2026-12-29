@@ -207,6 +207,18 @@ class AusenciaDesdeCuadrante
         return $this->cubren($modo, $pid, $f)->where('estado', 'aprobada')->exists();
     }
 
+    /** Página de la solicitud aprobada que cubre ese día, o null. */
+    public function solicitudDelDia(int $pid, string $f): ?string
+    {
+        foreach (self::TIPOS as $modo => $tipo) {
+            if ($id = $this->cubren($modo, $pid, $f)->where('estado', 'aprobada')->orderByDesc('id')->value('id')) {
+                return route($tipo['ruta'].'.show', $id);
+            }
+        }
+
+        return null;
+    }
+
     private function servicio(string $modo): AusenciaService
     {
         return app(match ($modo) {

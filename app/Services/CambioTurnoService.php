@@ -251,7 +251,7 @@ class CambioTurnoService
                     if (! $this->cumpleAntelacion($dia['fecha'], $turnoDest, $limite)) {
                         continue;
                     }
-                    if (! $this->jornadaTrasIntercambio($solId, $destId, $fecha, $turno, $dia['fecha'], $turnoDest, $idx['trabajo'], self::num($sol), self::num($colega))) {
+                    if (! $this->jornadaTrasIntercambio($solId, $destId, $fecha, $turno, $dia['fecha'], $turnoDest, $idx['trabajo'], self::num($sol), self::num($colega), $idx['extras'])) {
                         continue;
                     }
                     $num = (string) ($colega->numero_interno ?: $colega->username ?: $colega->id);
@@ -417,11 +417,13 @@ class CambioTurnoService
         }
     }
 
-    private function jornadaTrasIntercambio(int $solId, int $destId, string $fSol, string $tSol, string $fDest, string $tDest, array $trabajo, string $numSol, string $numDest): bool
+    private function jornadaTrasIntercambio(int $solId, int $destId, string $fSol, string $tSol, string $fDest, string $tDest, array $trabajo, string $numSol, string $numDest, array $extras = []): bool
     {
+        // Las horas extra que tenga además ese día no se ceden: siguen contando.
+        $quedan = fn (int $pid, string $f) => array_filter($trabajo["{$pid}|{$f}"] ?? [], fn ($t) => $t !== ($pid === $solId ? $tSol : $tDest) && $this->marcadoExtra($extras, $pid, $f, (string) $t));
         $overlay = [];
-        $poner = function (int $pid, string $f, array $turnos) use (&$overlay) {
-            $overlay["{$pid}|{$f}"] = array_values(array_filter($turnos, fn ($t) => $t && $t !== 'libre'));
+        $poner = function (int $pid, string $f, array $turnos) use (&$overlay, $quedan) {
+            $overlay["{$pid}|{$f}"] = array_values(array_filter([...$quedan($pid, $f), ...$turnos], fn ($t) => $t && $t !== 'libre'));
         };
         $poner($solId, $fSol, []);
         $poner($solId, $fDest, [$tDest]);
@@ -1062,12 +1064,20 @@ class CambioTurnoService
         return (int) $id;
     }
 
-    /** Deja al agente ese día solo con la asignación $recibe (libre o un turno). */
-    private function ponerSolo(object $p, string $f, string $recibe): void
+    /**
+     * Deja al agente ese día con la asignación $recibe (libre o un turno) y las horas extra que tuviera además.
+     *
+     * @param  string|null  $cede  turno que deja de hacer ese día (también si era un extra)
+     */
+    private function ponerSolo(object $p, string $f, string $recibe, ?string $cede = null): void
     {
         $cuad = $this->cuadranteVigente($p, $f);
-        DB::table('app_cuadrante_dias')->whereIn('cuadrante_id', DB::table('app_cuadrantes')->where('policia_id', $p->id)->select('id'))
-            ->where('fecha', $f)->delete();
+        $extras = TurnoExtraService::asignadosEl((int) $p->id, $f)->keys()->diff([$cede, $recibe])->values()->all();
+        $dias = fn () => DB::table('app_cuadrante_dias')->whereIn('cuadrante_id', DB::table('app_cuadrantes')->where('policia_id', $p->id)->select('id'))->where('fecha', $f);
+        $dias()->where(fn ($q) => $q->where('tipo', '!=', 'trabajo')->orWhereNull('turno')->orWhereNotIn('turno', $extras))->delete();
+        if ($recibe === 'libre' && $dias()->exists()) {
+            return;
+        }
         DB::table('app_cuadrante_dias')->insert([
             'id' => $this->ausencias->siguienteId('app_cuadrante_dias', 'cuadranteDias'),
             'cuadrante_id' => $cuad, 'fecha' => $f,
@@ -1093,12 +1103,12 @@ class CambioTurnoService
         $solExtra = $this->esExtra((int) $sol->id, $fSol, $s->turno_solicitante);
         $destExtra = $this->esExtra((int) $dest->id, $fDest, $s->turno_destinatario);
         if ($fSol === $fDest) {
-            $this->ponerSolo($sol, $fSol, $s->turno_destinatario);
-            $this->ponerSolo($dest, $fDest, $s->turno_solicitante);
+            $this->ponerSolo($sol, $fSol, $s->turno_destinatario, $s->turno_solicitante);
+            $this->ponerSolo($dest, $fDest, $s->turno_solicitante, $s->turno_destinatario);
         } else {
             // Cada uno deja su fecha (queda libre) y pasa a cubrir la del otro.
-            $this->ponerSolo($sol, $fSol, 'libre');
-            $this->ponerSolo($dest, $fDest, 'libre');
+            $this->ponerSolo($sol, $fSol, 'libre', $s->turno_solicitante);
+            $this->ponerSolo($dest, $fDest, 'libre', $s->turno_destinatario);
             $this->ponerSolo($sol, $fDest, $s->turno_destinatario);
             $this->ponerSolo($dest, $fSol, $s->turno_solicitante);
         }
@@ -1130,11 +1140,11 @@ class CambioTurnoService
         $extraSol = $this->esExtra((int) $dest->id, $fSol, $s->turno_solicitante);
         $extraDest = $this->esExtra((int) $sol->id, $fDest, $s->turno_destinatario);
         if ($fSol === $fDest) {
-            $this->ponerSolo($sol, $fSol, $s->turno_solicitante);
-            $this->ponerSolo($dest, $fDest, $s->turno_destinatario);
+            $this->ponerSolo($sol, $fSol, $s->turno_solicitante, $s->turno_destinatario);
+            $this->ponerSolo($dest, $fDest, $s->turno_destinatario, $s->turno_solicitante);
         } else {
-            $this->ponerSolo($sol, $fDest, 'libre');
-            $this->ponerSolo($dest, $fSol, 'libre');
+            $this->ponerSolo($sol, $fDest, 'libre', $s->turno_destinatario);
+            $this->ponerSolo($dest, $fSol, 'libre', $s->turno_solicitante);
             $this->ponerSolo($sol, $fSol, $s->turno_solicitante);
             $this->ponerSolo($dest, $fDest, $s->turno_destinatario);
         }
@@ -1263,11 +1273,15 @@ class CambioTurnoService
         $nuevo[$recibe['fecha']] = ['codigo' => CuadranteMensual::codigo($turno), 'clase' => 'celda-'.$turno];
         $filas = array_map(fn (array $v) => collect($v['filas'])->firstWhere('policiaId', $pid), $vistas);
 
-        return array_map(function (string $f) use ($filas, $nuevo): array {
+        return array_map(function (string $f) use ($filas, $nuevo, $cede, $recibe): array {
             $c = $filas[substr($f, 0, 7)]['celdas'][(int) substr($f, 8, 2)] ?? null;
             $antes = ['codigo' => (string) ($c['codigo'] ?? '—'), 'clase' => (string) ($c['clase'] ?? 'celda-vacia')];
 
-            return ['fecha' => $f, 'antes' => $antes, 'despues' => $nuevo[$f] ?? $antes, 'cambia' => isset($nuevo[$f])];
+            // El día que cede puede llevar además horas extra, que siguen siendo suyas.
+            $quedan = $f === $cede['fecha'] && $f !== $recibe['fecha'] ? array_values(array_filter($c['partes'] ?? [], fn (array $p) => $p['turno'] !== $cede['turno'])) : [];
+            $despues = $quedan ? ['codigo' => implode('+', array_column($quedan, 'codigo')), 'clase' => 'celda-extra'] : ($nuevo[$f] ?? $antes);
+
+            return ['fecha' => $f, 'antes' => $antes, 'despues' => $despues, 'cambia' => isset($nuevo[$f])];
         }, $fechas);
     }
 

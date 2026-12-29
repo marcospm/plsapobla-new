@@ -256,7 +256,7 @@ class ExcepcionesJornadaTest extends E2ETestCase
         $this->addToAssertionCount(1);
     }
 
-    public function test_la_jornada_de_la_excepcion_manda_en_el_horario_a_medida_del_cuadrante(): void
+    public function test_la_jornada_de_la_excepcion_manda_en_las_horas_extra_del_cuadrante(): void
     {
         $dentro = $this->diaLibreHolgado(4, $this->dia(10));
         $fuera = $this->diaLibreHolgado(4, date('Y-m-d', strtotime("{$dentro} +3 days")));
@@ -265,17 +265,9 @@ class ExcepcionesJornadaTest extends E2ETestCase
         $admin = Policia::find(1);
 
         // 06:00 a 00:00 son 18 h: valen el día de la excepción y no fuera.
-        $cuadrante->aplicarAjuste($admin, 4, $dentro, 'dia', 'Refuerzo de fiestas', '06:00', '00:00');
-        $this->assertSame(['trabajo:dia'], $this->tiposDia(4, $dentro));
-        $this->assertNegocio('no puede pasar de 16 h', fn () => $cuadrante->aplicarAjuste($admin, 4, $fuera, 'dia', 'Refuerzo', '06:00', '00:00'));
-
-        // Varios días a la vez: se aplica dentro y se rechaza fuera, sin parar en la comprobación previa.
-        $res = $cuadrante->aplicarVarios($admin, [4], $dentro, $fuera, 'dia', 'Refuerzo', '06:00', '00:00');
-        $this->assertGreaterThanOrEqual(1, $res['hechos']);
-        $this->assertNotEmpty($res['errores']);
-        foreach ($res['errores'] as $e) {
-            $this->assertStringNotContainsString(Fechas::corta($dentro), $e);
-        }
+        $cuadrante->anadirHoras($admin, 4, $dentro, '06:00', '00:00', 'Refuerzo de fiestas');
+        $this->assertSame(['trabajo:extra@06:00-00:00'], $this->tiposDia(4, $dentro));
+        $this->assertNegocio('no puede superar 16 horas', fn () => $cuadrante->anadirHoras($admin, 4, $fuera, '06:00', '00:00', 'Refuerzo'));
     }
 
     private function assertNegocio(string $texto, callable $fn): void

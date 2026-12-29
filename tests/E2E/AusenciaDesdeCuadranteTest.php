@@ -75,7 +75,7 @@ class AusenciaDesdeCuadranteTest extends E2ETestCase
         $this->assertSame(['aprobada', 1, 0], [$c->estado, (int) $c->registrado_por_id, (int) $c->desde_cuadrante]);
         $this->assertSame(["compensacion:{$turno}"], $this->tiposDia(self::AGENTE, $f));
 
-        $this->ok(1, '/cuadrantes/ajuste', ['policia_id' => self::AGENTE, 'fecha' => $f, 'modo' => 'doble']);
+        $this->ok(1, '/cuadrantes/ajuste', ['policia_id' => self::AGENTE, 'fecha' => $f, 'modo' => 'libre']);
         $this->assertSame('cancelada', DB::table('app_solicitudes_compensacion')->where('id', $c->id)->value('estado'));
     }
 

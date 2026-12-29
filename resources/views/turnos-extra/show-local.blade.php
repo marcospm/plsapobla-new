@@ -41,6 +41,7 @@
             <div class="d-flex gap-2" style="align-items:center;flex-wrap:wrap;margin-bottom:0.4rem">
                 <span>Nº {{ $nums[$v->policia_asignado_id] ?? $v->policia_asignado_id }}</span>
                 @if (collect(\App\Services\TurnoExtraService::inscripciones($v))->contains(fn ($i) => ($i['via'] ?? null) === 'urgencia'))<span class="badge badge-warning">Urgencia</span>@endif
+                @if (\App\Services\TurnoExtraService::esDelCuadrante($v))<span class="badge badge-warning">Desde el cuadrante</span>@endif
                 @include('turnos-extra._fuera-de-orden')
                 @if ($puedeAsignar)
                     <form method="POST" action="{{ route('turnos-extra.accion', [$ref, 'desasignar']) }}">@csrf {!! $oculto !!}

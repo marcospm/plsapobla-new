@@ -27,29 +27,40 @@
 
     @include('partials.hojas-por-rellenar')
 
-    {{-- Qué hay que hacer, en una frase --}}
+    {{-- Lo que hay para el agente, en un cuadro: en el ordenador, por columnas; en el móvil, por filas. Se toca la parte entera. --}}
     <div class="te-que-hacer" role="status">
-        @if ($nParaMi)
-            <p><strong>{{ $nParaMi === 1 ? 'Hay 1 turno extra al que te puedes apuntar.' : "Hay {$nParaMi} turnos extra a los que te puedes apuntar." }}</strong></p>
-            <a href="#te-abiertos" class="btn btn-primary btn-grande">Ver los turnos ↓</a>
-        @elseif ($nSinOrden || $faltaDecir)
-            <p>@if ($nSinOrden)<strong>{{ $nSinOrden === 1 ? 'Tienes 1 turno sin ordenar.' : "Tienes {$nSinOrden} turnos sin ordenar." }}</strong> Dinos cuál prefieres. @endif
-                @if ($faltaDecir)<strong>Te falta decir con cuántos turnos te conformas.</strong>@endif</p>
-            <a href="{{ $nSinOrden ? '#mi-orden' : '#te-quiere' }}" class="btn btn-primary btn-grande">{{ $nSinOrden ? 'Ordenar mis turnos ↓' : 'Contestar ↓' }}</a>
+        @if ($nSinOrden || $faltaDecir)
+            <a class="te-parte te-parte-aviso" href="{{ $nSinOrden ? '#mi-orden' : '#te-quiere' }}">
+                <span class="te-parte-num">{{ $nSinOrden ?: '?' }}</span> <strong>{{ $nSinOrden ? ($nSinOrden === 1 ? 'turno sin ordenar' : 'turnos sin ordenar') : '¿Con cuántos turnos te conformas?' }}</strong>
+                <span class="te-parte-texto">{{ $faltaDecir ? ($nSinOrden ? 'Y te falta decir con cuántos turnos te conformas.' : 'Te falta contestarlo.') : 'Los que no ordenes van al final de tu lista.' }}</span>
+                <span class="te-parte-ir">{{ $nSinOrden ? 'Ordenar mis turnos ↓' : 'Contestar ↓' }}</span>
+            </a>
         @elseif ($lista->isNotEmpty())
-            <p><strong>Todo hecho.</strong> Cuando termine el plazo se reparten los turnos y te avisamos.</p>
+            <a class="te-parte te-parte-hecho" href="#mi-orden">
+                <span class="te-parte-num" aria-hidden="true">✓</span> <strong>Todo hecho</strong>
+                <span class="te-parte-texto">Cuando termine el plazo se reparten los turnos y te avisamos.</span>
+                <span class="te-parte-ir">Ver mi orden ↓</span>
+            </a>
+        @endif
+        @if ($nParaMi)
+            <a class="te-parte" href="#te-abiertos">
+                <span class="te-parte-num">{{ $nParaMi }}</span> <strong>{{ $nParaMi === 1 ? 'turno al que te puedes apuntar' : 'turnos a los que te puedes apuntar' }}</strong>
+                <span class="te-parte-ir">Ver los turnos ↓</span>
+            </a>
         @else
-            <p><strong>Ahora no hay turnos extra nuevos para ti.</strong> Te avisaremos cuando se publique alguno.</p>
+            <div class="te-parte">
+                <span class="te-parte-num">0</span> <strong>turnos extra nuevos para ti</strong>
+                <span class="te-parte-texto">Te avisaremos cuando se publique alguno.</span>
+            </div>
+        @endif
+        @if ($verComputo)
+            <a class="te-parte" href="{{ route('prioridad.show', auth()->id()) }}">
+                <span class="te-parte-num" aria-hidden="true">≡</span> <strong>Mi histórico de turnos extra</strong>
+                <span class="te-parte-texto">Los del año, con su fecha y su horario.</span>
+                <span class="te-parte-ir">Ver el histórico ›</span>
+            </a>
         @endif
     </div>
-    {{-- Aunque queden turnos nuevos, que no se le pase ordenar los que ya tiene en la lista. --}}
-    @if (($nSinOrden || $faltaDecir) && $nParaMi)
-        <div class="te-que-hacer te-falta-ordenar" role="status">
-            <p>@if ($nSinOrden)<strong>{{ $nSinOrden === 1 ? 'Tienes 1 turno sin ordenar.' : "Tienes {$nSinOrden} turnos sin ordenar." }}</strong> Los que no ordenes van al final de tu lista. @endif
-                @if ($faltaDecir)<strong>Te falta decir con cuántos turnos te conformas.</strong>@endif</p>
-            <a href="{{ $nSinOrden ? '#mi-orden' : '#te-quiere' }}" class="btn btn-primary btn-grande">{{ $nSinOrden ? 'Ordenar mis turnos ↓' : 'Contestar ↓' }}</a>
-        </div>
-    @endif
 
     @if ($misProximos->isNotEmpty())
         <div class="card mb-4 te-proximos" id="te-proximos"><div class="card-body">

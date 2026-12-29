@@ -22,7 +22,7 @@
         ['P Permiso', '', 'background:var(--cuad-permiso-bg);color:var(--cuad-permiso-text)', 'Permiso aprobado (familiar, mudanza…). No gasta días.', 'permiso'],
         ['D* Día extra', 'turno-manana', '', 'Turno de día que el agente hace por un turno extra.', null],
         ['T* Tarde extra', 'turno-noche', '', 'Turno de tarde que el agente hace por un turno extra.', null],
-        ['D+E Dos turnos', '', 'background:linear-gradient(135deg, var(--cuad-manana-bg) 50%, var(--cuad-extra-bg) 50%) border-box;color:#111', 'Dos cosas el mismo día, cada una con su color: por ejemplo, un turno y unas horas extra (D+E, E+T) o día y tarde (D+T).', null],
+        ['D+E Dos turnos', '', 'background:linear-gradient(135deg, var(--cuad-manana-bg) 50%, var(--cuad-extra-bg) 50%) border-box;color:#111', 'Dos cosas el mismo día, cada una con su color: por ejemplo, un turno y unas horas extra (D+E, E+T).', null],
     ]);
     if (\App\Support\ColoresCuadrante::hayTutor(auth()->user())) {
         $leyenda[] = ['PT Policía tutor', 'turno-tutor', '', 'Día en que el agente hace de policía tutor.', 'tutor'];

@@ -125,7 +125,7 @@ class ProlongacionController extends Controller
     {
         $d = $this->datos($request);
         $s = $this->pro->asignar($request->user(), (int) ($d['policia_id'] ?? 0), $d['fecha'], $d['turno'], $d['hora_inicio'], $d['hora_fin'], $d['motivo'],
-            $request->boolean('cuenta_para_prioridad'));
+            $request->boolean('cuenta_para_prioridad', true));
 
         return redirect()->route('prolongacion.show', $s->id)->with('status', 'Prolongación asignada.');
     }
@@ -169,7 +169,7 @@ class ProlongacionController extends Controller
 
     public function aprobar(Request $request, int $id)
     {
-        $cuenta = $request->boolean('cuenta_para_prioridad');
+        $cuenta = $request->boolean('cuenta_para_prioridad', true);
 
         return $this->accion(fn () => $this->pro->aprobar($request->user(), $id, $cuenta), $id,
             $cuenta ? 'Prolongación aprobada. Cuenta para las horas extra.' : 'Prolongación aprobada. No cuenta para las horas extra.');

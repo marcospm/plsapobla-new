@@ -70,9 +70,8 @@ class ReporteService
         $out = [];
         $q = DB::table('app_vacantes')->when($desde, fn ($q) => $q->where('fecha', '>=', $desde))->when($hasta, fn ($q) => $q->where('fecha', '<=', $hasta))->orderByDesc('fecha')->orderBy('id');
         foreach ($q->get()->groupBy(fn ($v) => substr($v->fecha, 0, 10).'|'.$v->turno) as $k => $vs) {
-            $pend = $vs->filter(fn ($v) => $v->policia_asignado_id === null && ! self::bool($v->cubierto_manual));
             $asig = $vs->pluck('policia_asignado_id')->filter()->map(fn ($x) => (int) $x)->values()->all();
-            if (! $asig || ! ($pend->isEmpty() || $vs->contains(fn ($v) => self::bool($v->cubierto_manual)))) {
+            if (! $asig) {
                 continue;
             }
             [$fecha, $turno] = explode('|', $k, 2);
@@ -87,8 +86,7 @@ class ReporteService
         $insc = DB::table('turnos_municipales_inscripciones')->whereIn('turno_municipal_id', $ts->pluck('id')->all() ?: [0])->where('estado', 'asignado')->get()->groupBy('turno_municipal_id');
         foreach ($ts as $t) {
             $asig = collect($insc[$t->id] ?? [])->pluck('policia_id')->map(fn ($x) => (int) $x)->unique()->values()->all();
-            $cub = $t->cubierto_en || ($t->plazas !== null && count($asig) >= (int) $t->plazas);
-            if (! $asig || ! $cub) {
+            if (! $asig) {
                 continue;
             }
             $d0 = substr($t->fecha_inicio, 0, 10);

@@ -3692,9 +3692,19 @@ td .te-ojo dl > div { grid-template-columns: 1fr; }
 .te-sencillo { font-size: 1.05rem; }
 .te-sencillo .btn { min-height: 2.75rem; }
 .te-sencillo .btn-grande { min-height: 3rem; padding: 0.6rem 1.4rem; font-size: 1.05rem; font-weight: 700; }
-.te-que-hacer { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 1.25rem; padding: 1rem 1.15rem; border: 2px solid #93c5fd; border-radius: 12px; background: #eff6ff; color: #1e3a8a; }
-.te-que-hacer p { margin: 0; font-size: 1.15rem; }
-.te-que-hacer.te-falta-ordenar { border-color: #fcd34d; background: #fffbeb; color: #78350f; }
+.te-que-hacer { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin-bottom: 1.25rem; border: 1px solid #cbd5e1; border-radius: 12px; background: #fff; overflow: hidden; }
+.te-parte { display: flex; flex-direction: column; gap: 0.15rem; padding: 1rem 1.15rem; color: #1f2937; text-decoration: none; line-height: 1.35; }
+.te-parte + .te-parte { border-left: 1px solid #cbd5e1; }
+.te-parte strong { font-size: 1.1rem; }
+.te-parte-num { font-size: 1.75rem; font-weight: 700; line-height: 1.2; color: #1a4480; }
+.te-parte-texto { color: #4b5563; }
+.te-parte-ir { margin-top: auto; padding-top: 0.6rem; font-weight: 700; color: #1a4480; }
+a.te-parte:hover { background: #f1f5f9; }
+a.te-parte:hover .te-parte-ir { text-decoration: underline; }
+a.te-parte:focus-visible { outline: 3px solid #1a4480; outline-offset: -3px; }
+.te-parte-aviso, a.te-parte-aviso:hover { background: #fffbeb; }
+.te-parte-aviso, .te-parte-aviso .te-parte-num, .te-parte-aviso .te-parte-texto, .te-parte-aviso .te-parte-ir { color: #78350f; }
+.te-parte-hecho .te-parte-num { color: #15803d; }
 .te-cuantos { margin: 0.25rem 0 1rem; padding: 0.85rem 1rem; border: 1px solid #93c5fd; border-radius: 12px; background: #eff6ff; }
 .te-cuantos.te-cuantos-falta { border-color: #fcd34d; background: #fffbeb; color: #78350f; }
 .te-cuantos select { max-width: 20rem; margin: 0.4rem 0; }
@@ -3734,7 +3744,12 @@ td .te-ojo dl > div { grid-template-columns: 1fr; }
 @media (max-width: 640px) {
     .te-tarjeta-accion { align-items: stretch; width: 100%; text-align: center; }
     .te-tarjeta-accion .btn, .te-tarjeta-accion form, .te-tarjeta-accion form .btn { width: 100%; }
-    .te-que-hacer .btn { width: 100%; }
+    .te-que-hacer { display: block; }
+    .te-parte { display: grid; grid-template-columns: 2.75rem minmax(0, 1fr); column-gap: 0.75rem; align-items: center; padding: 0.85rem 1rem; }
+    .te-parte + .te-parte { border-left: 0; border-top: 1px solid #cbd5e1; }
+    .te-parte > :not(.te-parte-num) { grid-column: 2; }
+    .te-parte-num { grid-row: 1 / span 3; text-align: center; }
+    .te-parte-ir { margin: 0; padding-top: 0.15rem; }
     .te-sencillo .te-orden-item { flex-wrap: wrap; }
     .te-sencillo .te-orden-flechas { flex-direction: row; width: 100%; }
     .te-sencillo .te-orden-flechas .btn { flex: 1; }

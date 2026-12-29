@@ -129,7 +129,12 @@ class AusenciaMismasReglasPorLasDosViasTest extends E2ETestCase
     public function test_con_varios_turnos_hay_que_elegir_cual_y_solo_se_pone_ese(): void
     {
         [$f] = $this->diaCompensable(self::AGENTE, $this->dia(5));
-        $this->ok(self::RESPONSABLE, '/cuadrantes/ajuste', $this->ajuste('doble', $f));
+        // Día y Tarde el mismo día ya no se pueden poner desde la app: queda por si viene de antes.
+        $cuadrante = DB::table('app_cuadrante_dias as d')->join('app_cuadrantes as c', 'c.id', '=', 'd.cuadrante_id')->where('c.policia_id', self::AGENTE)->where('d.fecha', $f)->value('d.cuadrante_id');
+        DB::table('app_cuadrante_dias')->where('cuadrante_id', $cuadrante)->where('fecha', $f)->delete();
+        foreach (['dia', 'noche'] as $turno) {
+            DB::table('app_cuadrante_dias')->insert(['cuadrante_id' => $cuadrante, 'fecha' => $f, 'tipo' => 'trabajo', 'turno' => $turno]);
+        }
         $this->guardarReglas(['ap' => ['minAgentesEnTurno' => 0], 'compensacion' => ['minAgentesEnTurno' => 0]]);
         $this->puedeVer(self::RESPONSABLE, '/cuadrantes/ajuste?policia='.self::AGENTE."&fecha={$f}")->assertSee('id="aj-turno-elegido"', false);
 

@@ -214,7 +214,7 @@ class MisCalendariosTest extends E2ETestCase
 
         // Un cambio en el cuadrante sale la próxima vez que lo leen, sin tocar el enlace ni contar el motivo.
         $this->ok(1, '/cuadrantes/ajuste', ['policia_id' => 6, 'fecha' => $libre, 'modo' => 'dia', 'motivo' => 'Motivo privado']);
-        $this->assertSame(['Turno de día 06:00–18:00'], array_column($delDia($libre), 'titulo'));
+        $this->assertSame(['Turno extra de día 06:00–18:00'], array_column($delDia($libre), 'titulo'));
         $this->assertStringNotContainsString('Motivo privado', (string) $this->get($url)->getContent());
 
         // Una ausencia sale de todo el día, sin horas.

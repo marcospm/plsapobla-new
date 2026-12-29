@@ -36,7 +36,7 @@
 </x-guia-paso>
 
 <x-guia-paso numero="2" titulo="Toca «Ver los turnos»" img="e02-que-hacer.png" alt="Recuadro con los turnos disponibles">
-    <p>Arriba, el recuadro azul te dice <strong>cuántos turnos hay</strong> a los que te puedes apuntar.</p>
+    <p>Arriba, el cuadro te dice <strong>cuántos turnos hay</strong> a los que te puedes apuntar.</p>
     <p>Toca <strong>Ver los turnos</strong> y la pantalla bajará hasta la lista.</p>
 </x-guia-paso>
 
@@ -92,7 +92,7 @@
 
 <div class="guia-caja guia-nota">
     <p class="guia-caja-titulo">El aviso de turnos sin ordenar</p>
-    <p>Si te queda alguno por ordenar, arriba de la pantalla sale un aviso que dice cuántos son, aunque ya hayas ordenado los demás. Toca <strong>Ordenar mis turnos</strong> para ir a la lista. También sale en <strong>Inicio</strong>.</p>
+    <p>Si te queda alguno por ordenar, en el cuadro de arriba sale en amarillo cuántos son, aunque ya hayas ordenado los demás. Toca <strong>Ordenar mis turnos</strong> para ir a la lista. También sale en <strong>Inicio</strong>.</p>
     <p>El día antes de que acabe el plazo te llega además una notificación si te falta ordenar algún turno o decir con cuántos te conformas.</p>
     <figure class="guia-captura guia-captura-movil"><img src="{{ \App\Support\Recurso::url('images/guias/e05b-aviso.png') }}" alt="Aviso de turnos sin ordenar con el botón Ordenar mis turnos" loading="lazy"></figure>
 </div>
@@ -161,6 +161,7 @@
 
 <x-guia-paso numero="9" titulo="Consulta tu posición" img="e08-prioridad.png" movil alt="Pantalla Cómputo actual horas extra con tu posición">
     <p>En <strong>Inicio → Cómputo actual horas extra</strong> verás tu <strong>posición</strong> y las horas que llevas este año.</p>
+    <p>Para ver una por una tus horas extra del año, con su fecha y su horario, entra en <strong>Turnos extra</strong> y toca <strong>Mi histórico de turnos extra</strong>, en el cuadro de arriba.</p>
     <p>Cada <strong>1 de enero</strong> todos vuelven a empezar de cero.</p>
 </x-guia-paso>
 

@@ -270,6 +270,21 @@ class CuadranteMensual
     }
 
     /**
+     * Qué se puede hacer con un día según la clase de su casilla: libra, trabaja, está ausente o no tiene cuadrante.
+     *
+     * @return 'libre'|'trabaja'|'ausente'|'sin'
+     */
+    public static function estadoDia(?string $clase): string
+    {
+        return match (true) {
+            (bool) preg_match('/\bcelda-(vacaciones|baja|permiso|ap|compensacion)\b/', (string) $clase) => 'ausente',
+            (bool) preg_match('/\bcelda-libre\b/', (string) $clase) => 'libre',
+            $clase === null || (bool) preg_match('/\bcelda-vacia\b/', $clase) => 'sin',
+            default => 'trabaja',
+        };
+    }
+
+    /**
      * Turno del cuadrante con su horario a medida (ajuste manual), p. ej. «noche@14:00-18:00».
      * Sin horario, o si no es día ni tarde, el turno tal cual.
      */

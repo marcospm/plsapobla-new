@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Http\Controllers\OrdenServicioController;
 use App\Models\Policia;
+use App\Support\AgendaAgentes;
 use App\Support\AnioCupo;
 use App\Support\AppState;
 use App\Support\Ausencias;
@@ -14,6 +15,8 @@ use App\Support\CuadranteRepository;
 use App\Support\ErrorNegocio;
 use App\Support\Estados;
 use App\Support\Fechas;
+use App\Support\Jornada;
+use App\Support\Prioridad;
 use App\Support\Reglas;
 use DateTimeImmutable;
 use Illuminate\Support\Collection;
@@ -96,8 +99,11 @@ class CuadranteAdminService
     /** Al conservar estas cosas, los días del cuadrante con ese tipo se quedan como están. */
     private const TIPO_DIA_CONSERVABLE = ['vacaciones' => 'vacaciones', 'ap' => 'ap', 'bajas' => 'baja', 'permisos' => 'permiso', 'compensaciones' => 'compensacion'];
 
+    /** Horas de un Día o una Tarde: lo que pase de aquí no es cambiar el horario, son horas extra. */
+    private const MAX_HORAS_TURNO = 12;
+
     public const MODOS = [
-        'dia' => ['Día', 'Cambio de turno · 06:00–18:00'], 'noche' => ['Tarde', 'Cambio de turno · 18:00–06:00'], 'doble' => ['Día y tarde', 'Dos turnos seguidos, sin límite'],
+        'dia' => ['Día', '06:00–18:00'], 'noche' => ['Tarde', '18:00–06:00'],
         'libre' => ['Libre', 'Sin servicio'], 'vacaciones' => ['Vacaciones', 'Se registra en Vacaciones, con sus reglas'], 'ap' => ['AP', 'Se registra en AP, con sus reglas'],
         'compensacion' => ['Compensación', 'Se registra en Compensación, con sus reglas'], 'baja' => ['Baja', 'Se registra en Bajas, con sus reglas'],
         'permiso' => ['Permiso', 'Se registra en Permisos, con el tipo que elijas'],
@@ -527,7 +533,7 @@ class CuadranteAdminService
     private static function filas(string $modo): array
     {
         return match ($modo) {
-            'dia' => [['trabajo', 'dia']], 'noche' => [['trabajo', 'noche']], 'doble' => [['trabajo', 'dia'], ['trabajo', 'noche']],
+            'dia' => [['trabajo', 'dia']], 'noche' => [['trabajo', 'noche']],
             'libre' => [['libre', null]], 'vacaciones' => [['vacaciones', null]], 'ap' => [['ap', null]],
             'compensacion' => [['compensacion', null]], 'baja' => [['baja', null]], 'permiso' => [['permiso', null]],
             default => throw new ErrorNegocio('Elige qué poner en ese día.'),
@@ -539,7 +545,60 @@ class CuadranteAdminService
         return DB::table('app_cuadrante_dias as d')->join('app_cuadrantes as c', 'c.id', '=', 'd.cuadrante_id')->where('c.policia_id', $pid)->where('d.fecha', $f)->orderBy('d.id')->get(['d.*']);
     }
 
-    /** Ajuste guardado que sigue siendo el contenido real del día (si otro flujo lo cambió, ya no cuenta). */
+    /**
+     * Lo que lleva el día sin contar los turnos extra asignados: su turno, su ausencia o nada.
+     *
+     * @return Collection<int, object>
+     */
+    private function diasPropios(int $pid, string $f): Collection
+    {
+        $extras = TurnoExtraService::asignadosEl($pid, $f);
+
+        return $this->diasDe($pid, $f)->reject(fn ($d) => $d->tipo === 'trabajo' && $extras->has(trim((string) $d->turno)))->values();
+    }
+
+    /**
+     * ¿Ese día le toca trabajar por su cuadrante? También si está de AP, de baja… con un turno debajo o si se le puso
+     * libre a mano: volver a ponerle el turno no es un turno extra. Si ese turno se movió a otro día, ya no lo tiene.
+     */
+    private function tieneTurnoPropio(int $pid, string $f): bool
+    {
+        if ($this->diasPropios($pid, $f)->contains(fn ($d) => $d->turno && $d->turno !== 'libre')) {
+            return true;
+        }
+        $aj = $this->ajuste($pid, $f);
+
+        return ($aj['modo'] ?? null) === 'libre' && empty($aj['movido'])
+            && collect((array) $aj['antes'])->contains(fn ($r) => ! empty($r['turno']) && $r['tipo'] !== 'libre');
+    }
+
+    /**
+     * Turnos del agente que se pueden mover a un día libre: los de un mes antes y después, sin horas extra ese día.
+     *
+     * @return array<string, string> fecha => turno con su horario
+     */
+    public function turnosParaMover(int $pid, string $f): array
+    {
+        $f = self::fecha($f, 'Fecha no válida.');
+        $rango = [(new DateTimeImmutable($f))->modify('-30 days')->format('Y-m-d'), (new DateTimeImmutable($f))->modify('+30 days')->format('Y-m-d')];
+        $conExtra = DB::table(TurnoExtraService::TABLA)->where('policia_asignado_id', $pid)->whereBetween('fecha', $rango)->pluck('fecha')->map(fn ($x) => substr((string) $x, 0, 10))->all();
+        $ajustes = (array) ($this->state->meta()['ajustesManuales'] ?? []);
+
+        return DB::table('app_cuadrante_dias as d')->join('app_cuadrantes as c', 'c.id', '=', 'd.cuadrante_id')->where('c.policia_id', $pid)
+            ->whereBetween('d.fecha', $rango)->orderBy('d.fecha')->get(['d.fecha', 'd.tipo', 'd.turno', 'd.hora_inicio', 'd.hora_fin'])
+            ->groupBy(fn ($d) => substr((string) $d->fecha, 0, 10))
+            ->filter(fn ($dias, $x) => $x !== $f && $dias->count() === 1 && $dias[0]->tipo === 'trabajo' && in_array(CuadranteMensual::normalizar($dias[0]->turno), ['dia', 'noche'], true)
+                && ! in_array($x, $conExtra, true) && (empty($ajustes["{$pid}|{$x}"]['movido']) || ! $this->ajuste($pid, $x)))
+            ->map(fn ($dias) => (string) CuadranteMensual::conHorario($dias[0]->turno, $dias[0]->hora_inicio, $dias[0]->hora_fin))->all();
+    }
+
+    /** ¿Poner Día o Tarde ese día suma horas extra? (día libre, sin turno propio) */
+    public function seriaExtra(int $pid, string $f): bool
+    {
+        return ! $this->tieneTurnoPropio($pid, self::fecha($f, 'Fecha no válida.'));
+    }
+
+    /** Ajuste guardado que sigue siendo el contenido real del día, sin contar los turnos extra (si otro flujo lo cambió, ya no cuenta). */
     public function ajuste(int $pid, string $f): ?array
     {
         $aj = $this->state->meta()['ajustesManuales']["{$pid}|{$f}"] ?? null;
@@ -548,7 +607,10 @@ class CuadranteAdminService
         }
         $firma = fn ($rows) => collect($rows)->map(fn ($r) => $r[0].'|'.($r[1] ?? ''))->sort()->values()->all();
 
-        return $firma(self::filas($aj['modo'])) === $firma($this->diasDe($pid, $f)->map(fn ($d) => [$d->tipo, $d->turno])) ? $aj : null;
+        // Con un turno extra asignado el día ya no lleva «libre», pero sigue siendo libre aparte de ese extra.
+        $propios = $this->diasPropios($pid, $f)->map(fn ($d) => [$d->tipo, $d->turno])->all() ?: [['libre', null]];
+
+        return $firma(self::filas($aj['modo'])) === $firma($propios) ? $aj : null;
     }
 
     /** Aviso de cupo (AP, vacaciones, compensación) antes de un ajuste manual. Si la app no lleva el cupo de ese año, restantes es null y quedan los gastados. */
@@ -568,11 +630,11 @@ class CuadranteAdminService
 
     /**
      * Horario a medida para un día o una tarde puestos a mano: ['14:00', '18:00'] o null (horario normal).
-     * Puede cruzar medianoche y no puede pasar de la jornada máxima.
+     * Puede cruzar medianoche y no puede pasar de lo que dura un turno: lo que sobre son horas extra.
      *
      * @return array{0: string, 1: string}|null
      */
-    public function horarioAMedida(string $modo, ?string $inicio, ?string $fin, ?string $fecha = null): ?array
+    public function horarioAMedida(string $modo, ?string $inicio, ?string $fin): ?array
     {
         $inicio = trim((string) $inicio);
         $fin = trim((string) $fin);
@@ -590,10 +652,8 @@ class CuadranteAdminService
         }
         $min = fn ($h) => (int) substr($h, 0, 2) * 60 + (int) substr($h, 3, 2);
         $dur = ($min($fin) - $min($inicio) + 1440) % 1440;
-        // Sin fecha (comprobación previa de un ajuste de varios días) vale la jornada más alta posible: cada día se vuelve a mirar con la suya.
-        $max = $fecha !== null ? $this->reglas()->jornada("{$fecha} {$inicio}")['maxHoras'] : $this->reglas()->maxHorasPosible();
-        if ($dur > $max * 60) {
-            throw new ErrorNegocio("La jornada no puede pasar de {$max} h (Art. 1).");
+        if ($dur > self::MAX_HORAS_TURNO * 60) {
+            throw new ErrorNegocio('El turno no puede pasar de '.self::MAX_HORAS_TURNO.' h. Las horas de más ponlas con «Añadir horas extra», que se suman a sus horas extra.');
         }
         $normal = $modo === 'dia' ? ['06:00', '18:00'] : ['18:00', '06:00'];
 
@@ -603,21 +663,27 @@ class CuadranteAdminService
     /** @var list<int> plazas de turnos extra que han quedado libres con los ajustes de esta petición */
     public array $plazasLibres = [];
 
+    /** Turno extra que ha puesto o cambiado el último ajuste (un Día o una Tarde en un día libre), o null. */
+    public ?object $extraPuesto = null;
+
     /**
      * Pone a mano lo que lleva un día. AP, vacaciones, compensación y baja no se ponen a mano: se registran como si se
      * pidieran en nombre del agente desde su apartado (mismas reglas, aprobadas, en su lista) y se devuelven las
-     * solicitudes creadas. Lo demás (día, tarde, doble, libre) solo cambia el cuadrante y devuelve una lista vacía.
+     * solicitudes creadas. Lo demás (día, tarde, libre) devuelve una lista vacía. Día o tarde donde le toca trabajar cambia
+     * su turno; en un día libre es un turno extra, salvo que sea un turno suyo que se mueve desde $moverDe, que queda libre.
      * $turno (AP y compensación en un día con varios turnos) y $anio (de qué año son los días de vacaciones), como en el formulario del apartado.
      *
      * @param  array<string, int>  $sustitutos  baja que se cubre por urgencia: quién hace cada turno, como turno extra
+     * @param  bool  $forzar  «Asignar igualmente»: aunque no cumpla el descanso o las horas máximas
      * @return list<object>
      */
-    public function aplicarAjuste(Policia $u, int $pid, string $f, string $modo, ?string $motivo, ?string $horaInicio = null, ?string $horaFin = null, ?int $tipoPermisoId = null, ?string $turno = null, ?int $anio = null, array $sustitutos = [], bool $forzar = false): array
+    public function aplicarAjuste(Policia $u, int $pid, string $f, string $modo, ?string $motivo, ?string $horaInicio = null, ?string $horaFin = null, ?int $tipoPermisoId = null, ?string $turno = null, ?int $anio = null, array $sustitutos = [], bool $forzar = false, ?string $moverDe = null): array
     {
         $this->assertAjustar($u);
+        $this->extraPuesto = null;
         $f = self::fecha($f, 'Fecha no válida.');
         $nuevas = self::filas($modo);
-        $horario = $this->horarioAMedida($modo, $horaInicio, $horaFin, $f);
+        $horario = $this->horarioAMedida($modo, $horaInicio, $horaFin);
         $p = Policia::find($pid);
         if (! $p || $p->eliminado) {
             throw new ErrorNegocio('Ese agente no existe.');
@@ -631,13 +697,139 @@ class CuadranteAdminService
 
             return $creadas;
         }
-        // El turno extra que tuviera asignado y ya no esté en el día queda libre (y no vuelve al quitar el ajuste).
-        array_push($this->plazasLibres, ...app(TurnoExtraService::class)->liberarPorAjuste($u, $p, $f, array_column($nuevas, 1)));
+        if ($modo !== 'libre') {
+            $nuevo = $horario ? "{$modo}@{$horario[0]}-{$horario[1]}" : $modo;
+            if ($moverDe !== null) {
+                $this->moverTurno($u, $p, $moverDe, $f, $modo, $nuevo, $horario, $nota, $forzar);
+
+                return [];
+            }
+            if (! $this->tieneTurnoPropio($pid, $f)) {
+                $this->ponerExtra($u, $p, $f, $horario ? self::turnoDeHoras($horario[0], $horario[1], $f) : $modo, $nota, $forzar);
+
+                return [];
+            }
+            $datos = new AgendaAgentes([$pid], [$f]);
+            TurnoExtraService::assertCabeEnCuadrante($datos->conDia($pid, $f, TurnoExtraService::asignadosEl($pid, $f)->keys()->all())->sinTutor(), $p, $f, $nuevo, $forzar);
+        } else {
+            // El turno extra que tuviera asignado ese día queda libre (y no vuelve al quitar el ajuste).
+            array_push($this->plazasLibres, ...app(TurnoExtraService::class)->liberarPorAjuste($u, $p, $f));
+        }
+        $this->sustituirDia($u, $p, $f, $modo, $horario, $nota);
+
+        return [];
+    }
+
+    /** Un Día o una Tarde en un día libre: horas extra, o el nuevo horario del turno extra que ya tenía a esas horas. */
+    private function ponerExtra(Policia $u, Policia $p, string $f, string $turno, string $nota, bool $forzar): void
+    {
+        $pid = (int) $p->id;
+        $te = app(TurnoExtraService::class);
+        $extras = TurnoExtraService::asignadosEl($pid, $f);
+        if ($extras->has($turno)) {
+            throw new ErrorNegocio("Nº {$p->numero_interno} ya tiene ".CuadranteMensual::labelTurno($turno).' el '.Fechas::corta($f).' como turno extra.');
+        }
+        [$ini, $fin] = Jornada::intervalo($f, $turno);
+        $unico = $extras->count() === 1 ? $extras->first() : null;
+        [$entra, $sale] = $unico ? Jornada::intervalo($f, (string) $unico->turno) : [$fin, $ini];
+        if ($unico && $entra < $fin && $ini < $sale) {
+            $te->cambiarHorarioExtra($u, $unico, $turno, $forzar);
+            $id = (int) $unico->id;
+        } else {
+            $id = $te->anadirHoras($u, $pid, $f, $turno, $nota, $forzar);
+        }
+        $this->extraPuesto = DB::table(TurnoExtraService::TABLA)->where('id', $id)->first();
+    }
+
+    /**
+     * Un turno suyo que pasa de un día a otro que tenía libre: no suma horas extra, porque el día de antes queda libre.
+     *
+     * @param  array{0: string, 1: string}|null  $horario
+     */
+    private function moverTurno(Policia $u, Policia $p, string $de, string $f, string $modo, string $nuevo, ?array $horario, string $nota, bool $forzar): void
+    {
+        $pid = (int) $p->id;
+        $de = self::fecha($de, 'Elige qué día deja de trabajar.');
+        if ($this->tieneTurnoPropio($pid, $f) || TurnoExtraService::asignadosEl($pid, $f)->isNotEmpty() || ! empty($this->ajuste($pid, $f)['movido'])) {
+            throw new ErrorNegocio('Un turno solo se puede mover a un día libre sin horas extra. Si ese día ya se movió otro turno, quita antes ese ajuste.');
+        }
+        if ($ausencia = (new AgendaAgentes([$pid], [$f]))->ausencia($pid, $f)) {
+            throw new ErrorNegocio("Nº {$p->numero_interno} está de {$ausencia} el ".Fechas::corta($f).'.');
+        }
+        $viejo = $this->turnosParaMover($pid, $f)[$de] ?? throw new ErrorNegocio('Elige qué día deja de trabajar: uno suyo, sin horas extra y a menos de 30 días.');
+        $dura = fn (string $turno, string $dia) => Jornada::intervalo($dia, $turno)[1]->getTimestamp() - Jornada::intervalo($dia, $turno)[0]->getTimestamp();
+        if ($dura($nuevo, $f) > $dura($viejo, $de)) {
+            throw new ErrorNegocio('El turno que se mueve no puede durar más que el que deja ('.CuadranteMensual::labelTurno($viejo).' del '.Fechas::corta($de).'). Las horas de más ponlas con «Añadir horas extra».');
+        }
+        TurnoExtraService::assertCabeEnCuadrante((new AgendaAgentes([$pid], [$f, $de]))->conDia($pid, $de, []), $p, $f, $nuevo, $forzar);
+        ComoUsuario::transaccion(function () use ($u, $p, $de, $f, $modo, $horario, $nota) {
+            $this->sustituirDia($u, $p, $de, 'libre', null, trim('Turno movido al '.Fechas::corta($f).'. '.$nota), $f);
+            $this->sustituirDia($u, $p, $f, $modo, $horario, trim('Turno movido del '.Fechas::corta($de).'. '.$nota), $de);
+        });
+    }
+
+    /** Turno extra de una hora a otra; las 12 h de un Día o una Tarde son ese turno. */
+    public static function turnoDeHoras(?string $inicio, ?string $fin, string $f): string
+    {
+        return match ([$inicio, $fin]) {
+            ['06:00', '18:00'] => 'dia', ['18:00', '06:00'] => 'noche',
+            default => TurnoExtraService::turnoDe('rango', null, $inicio, $fin, $f),
+        };
+    }
+
+    /**
+     * Añade horas extra a un agente, en un día libre o además de su turno.
+     *
+     * @return int la plaza de turno extra creada
+     */
+    public function anadirHoras(Policia $u, int $pid, string $f, ?string $inicio, ?string $fin, ?string $motivo, bool $forzar = false): int
+    {
+        $this->assertAjustar($u);
+        $f = self::fecha($f, 'Fecha no válida.');
+
+        return app(TurnoExtraService::class)->anadirHoras($u, $pid, $f, self::turnoDeHoras($inicio, $fin, $f), mb_substr(trim((string) $motivo), 0, 300), $forzar);
+    }
+
+    /**
+     * Lo que pasaría al añadirle esas horas, para verlo antes de guardar.
+     *
+     * @return array{texto: string, problema: ?string, forzable: bool}
+     */
+    public function resumenHoras(Policia $p, string $f, ?string $inicio, ?string $fin): array
+    {
+        $pid = (int) $p->id;
+        $f = self::fecha($f, 'Fecha no válida.');
+        $turno = self::turnoDeHoras($inicio, $fin, $f);
+        $datos = new AgendaAgentes([$pid], [$f]);
+        $hace = $datos->agenda($pid, $f);
+        $ausencia = $datos->ausencia($pid, $f);
+        $no = match (true) {
+            $ausencia !== null => ['motivo' => 'Ese día está de '.$ausencia.': primero hay que cancelar esa ausencia', 'forzable' => false],
+            $datos->cuadrante($pid, $f) === null => ['motivo' => 'No tiene cuadrante ese día', 'forzable' => false],
+            default => $datos->motivoNoCabe($p, $f, $turno),
+        };
+        $suma = Prioridad::formatoHoras(Prioridad::horasExtraLocal($turno));
+        $texto = ($hace ? 'Hace '.implode(' + ', array_map([CuadranteMensual::class, 'labelTurno'], $hace)).'. ' : ($ausencia === null ? 'Ese día libra. ' : ''))
+            .(! $no || $no['forzable'] ? "Con {$inicio}–{$fin} serán ".Prioridad::formatoHoras($datos->horasSeguidas($pid, $f, $turno))." h seguidas. Se suman {$suma} h extra." : '');
+
+        return ['texto' => trim($texto), 'problema' => $no ? $no['motivo'].'.' : null, 'forzable' => $no['forzable'] ?? false];
+    }
+
+    /**
+     * Cambia el turno del día por $modo, sin tocar las horas extra que tenga además, y guarda cómo estaba para «Quitar ajuste».
+     *
+     * @param  array{0: string, 1: string}|null  $horario
+     * @param  string|null  $movido  turno que se mueve: el otro día (de dónde viene o a dónde va)
+     */
+    private function sustituirDia(Policia $u, Policia $p, string $f, string $modo, ?array $horario, string $nota, ?string $movido = null): void
+    {
+        $pid = (int) $p->id;
+        $nuevas = self::filas($modo);
         $antes = null;
         ComoUsuario::run($u, function () use ($pid, $f, $nuevas, $horario, &$antes) {
             $cuad = DB::table('app_cuadrantes')->where('policia_id', $pid)->where('fecha_inicio', '<=', $f)->where('fecha_fin', '>=', $f)->orderBy('id')->value('id')
                 ?? throw new ErrorNegocio('Ese agente no tiene cuadrante en esa fecha.');
-            $existentes = $this->diasDe($pid, $f);
+            $existentes = $this->diasPropios($pid, $f);
             $antes = $existentes->map(fn ($d) => ['cuadranteId' => (int) $d->cuadrante_id, 'tipo' => $d->tipo, 'turno' => $d->turno,
                 'horaInicio' => $d->hora_inicio ?? null, 'horaFin' => $d->hora_fin ?? null])->all();
             DB::table('app_cuadrante_dias')->whereIn('id', $existentes->pluck('id'))->delete();
@@ -647,11 +839,12 @@ class CuadranteAdminService
                     'hora_inicio' => $horario[0] ?? null, 'hora_fin' => $horario[1] ?? null, 'actualizado_en' => now()]);
             }
         });
-        $this->state->actualizar($u, function (array &$pl) use ($pid, $f, $modo, $nota, $u, $antes, $horario) {
+        $this->state->actualizar($u, function (array &$pl) use ($pid, $f, $modo, $nota, $u, $antes, $horario, $movido) {
             $k = "{$pid}|{$f}";
             $previo = $pl['meta']['ajustesManuales'][$k] ?? null;
             $pl['meta']['ajustesManuales'][$k] = ['modo' => $modo, 'motivo' => $nota, 'at' => date(DATE_ATOM), 'actorId' => (int) $u->id,
-                'antes' => $previo['antes'] ?? $antes] + ($horario ? ['horaInicio' => $horario[0], 'horaFin' => $horario[1]] : []);
+                'antes' => $previo['antes'] ?? $antes] + ($horario ? ['horaInicio' => $horario[0], 'horaFin' => $horario[1]] : [])
+                + (($movido ??= $previo['movido'] ?? null) ? ['movido' => $movido] : []);
             $pl['meta']['cuadranteUpdatedAt'] = date(DATE_ATOM);
         });
         $label = self::MODOS[$modo][0].($horario ? " {$horario[0]}–{$horario[1]}" : '');
@@ -659,8 +852,6 @@ class CuadranteAdminService
             "Tipo de cambio: {$label}".($horario ? ' (horario a medida)' : '').". Agente {$p->numero_interno}, día {$f}. ".($nota !== '' ? "Motivo: {$nota}" : 'Sin motivo.'));
         // Un AP, vacaciones, compensación o baja aprobada de ese día deja de cubrirlo.
         app(AusenciaDesdeCuadrante::class)->liberarDia($u, $pid, $f);
-
-        return [];
     }
 
     /**
@@ -682,18 +873,27 @@ class CuadranteAdminService
 
     /**
      * Devuelve el día a como estaba antes del primer ajuste manual. Lo puesto desde el cuadrante deja de cubrir ese día:
-     * si antes había una ausencia, su solicitud ya no está aprobada y vuelve el turno de trabajo.
+     * si antes había una ausencia, su solicitud ya no está aprobada y vuelve el turno de trabajo. Las horas extra de ese
+     * día se quedan. Un turno que se movió vuelve entero: los dos días.
      */
     public function quitarAjuste(Policia $u, int $pid, string $f): void
     {
         $this->assertAjustar($u);
         $f = self::fecha($f, 'Fecha no válida.');
         $aj = $this->state->meta()['ajustesManuales']["{$pid}|{$f}"] ?? throw new ErrorNegocio('Ese día no tiene un ajuste manual.');
-        if ($p = Policia::find($pid)) {
-            array_push($this->plazasLibres, ...app(TurnoExtraService::class)->liberarPorAjuste($u, $p, $f, array_column((array) $aj['antes'], 'turno')));
+        $dias = [$f];
+        if ($otro = $aj['movido'] ?? null) {
+            if (($this->ajuste($pid, $otro)['movido'] ?? null) !== $f) {
+                throw new ErrorNegocio('Ese turno se movió con el '.Fechas::corta($otro).', que ha cambiado después. Pon a mano lo que haga cada día.');
+            }
+            $dias[] = $otro;
         }
-        app(AusenciaDesdeCuadrante::class)->liberarDia($u, $pid, $f);
-        $this->restaurarDia($u, $pid, $f);
+        ComoUsuario::transaccion(function () use ($u, $pid, $dias) {
+            foreach ($dias as $dia) {
+                app(AusenciaDesdeCuadrante::class)->liberarDia($u, $pid, $dia);
+                $this->restaurarDia($u, $pid, $dia);
+            }
+        });
     }
 
     /**
@@ -714,17 +914,25 @@ class CuadranteAdminService
     {
         $aj = $this->state->meta()['ajustesManuales']["{$pid}|{$f}"] ?? throw new ErrorNegocio('Ese día no tiene un ajuste manual.');
         ComoUsuario::run($u, function () use ($pid, $f, $aj) {
-            $existentes = $this->diasDe($pid, $f);
+            $existentes = $this->diasPropios($pid, $f);
+            $extras = TurnoExtraService::asignadosEl($pid, $f)->keys()->all();
             $cuad = DB::table('app_cuadrantes')->where('policia_id', $pid)->where('fecha_inicio', '<=', $f)->where('fecha_fin', '>=', $f)->orderBy('id')->value('id');
             if (! $cuad && $aj['antes']) {
                 throw new ErrorNegocio('No hay cuadrante que cubra esa fecha.');
             }
+            $soloExtras = (new AgendaAgentes([$pid], [$f]))->conDia($pid, $f, $extras)->sinTutor();
             DB::table('app_cuadrante_dias')->whereIn('id', $existentes->pluck('id'))->delete();
             $id = $this->ausencias->siguienteId('app_cuadrante_dias', 'cuadranteDias');
             foreach ((array) $aj['antes'] as $r) {
                 // Una ausencia que ya no tiene solicitud aprobada no vuelve al cuadrante: vuelve su turno de trabajo.
                 if (AusenciaDesdeCuadrante::esAusencia((string) $r['tipo']) && ! app(AusenciaDesdeCuadrante::class)->aprobadaCubre((string) $r['tipo'], $pid, $f)) {
                     $r['tipo'] = empty($r['turno']) ? 'libre' : 'trabajo';
+                }
+                if ($extras && $r['tipo'] === 'libre') {
+                    continue;
+                }
+                if ($extras && ! empty($r['turno']) && ($no = $soloExtras->imposible($pid, $f, (string) CuadranteMensual::conHorario($r['turno'], $r['horaInicio'] ?? null, $r['horaFin'] ?? null)))) {
+                    throw new ErrorNegocio('Su turno de antes no cabe con las horas extra que tiene ese día: '.lcfirst($no).'. Quita primero las horas extra.');
                 }
                 $c = DB::table('app_cuadrantes')->where('id', $r['cuadranteId'] ?? 0)->exists() ? $r['cuadranteId'] : $cuad;
                 DB::table('app_cuadrante_dias')->insert(['id' => $id++, 'cuadrante_id' => $c, 'fecha' => $f, 'tipo' => $r['tipo'], 'turno' => $r['turno'] ?? null,
@@ -745,10 +953,12 @@ class CuadranteAdminService
      * AP, vacaciones, compensación y baja: se registran como en nombre de cada agente desde su apartado (vacaciones y
      * bajas, una solicitud del tramo; AP y compensación, una por turno de trabajo) y se cuentan en «solicitudes».
      *
+     * Día y Tarde se saltan los días libres: esos serían turnos extra y se ponen de uno en uno.
+     *
      * @param  list<int>  $pids
      * @return array{hechos: int, solicitudes: int, errores: list<string>}
      */
-    public function aplicarVarios(Policia $u, array $pids, string $desde, string $hasta, string $modo, ?string $motivo, ?string $horaInicio = null, ?string $horaFin = null, ?int $tipoPermisoId = null, ?int $anio = null): array
+    public function aplicarVarios(Policia $u, array $pids, string $desde, string $hasta, string $modo, ?string $motivo, ?string $horaInicio = null, ?string $horaFin = null, ?int $tipoPermisoId = null, ?int $anio = null, bool $forzar = false): array
     {
         $this->horarioAMedida($modo, $horaInicio, $horaFin);
         $this->assertAjustar($u);
@@ -787,7 +997,10 @@ class CuadranteAdminService
             }
             for ($d = new DateTimeImmutable($desde); $d->format('Y-m-d') <= $hasta; $d = $d->modify('+1 day')) {
                 try {
-                    $this->aplicarAjuste($u, $pid, $d->format('Y-m-d'), $modo, $motivo, $horaInicio, $horaFin);
+                    if ($modo !== 'libre' && ! $this->tieneTurnoPropio($pid, $d->format('Y-m-d'))) {
+                        throw new ErrorNegocio('libra ese día y se ha saltado. Si va a trabajar, ponlo con «Añadir horas extra».');
+                    }
+                    $this->aplicarAjuste($u, $pid, $d->format('Y-m-d'), $modo, $motivo, $horaInicio, $horaFin, forzar: $forzar);
                     $hechos++;
                 } catch (ErrorNegocio $e) {
                     $errores[] = 'Nº '.$num.' · '.Fechas::corta($d->format('Y-m-d')).': '.$e->getMessage();

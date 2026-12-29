@@ -44,7 +44,8 @@ class FlujosTest extends E2ETestCase
         $libre = $this->diaLibre(4, $this->dia(80));
         $this->ok(1, '/cuadrantes/ajuste', ['policia_id' => 4, 'fecha' => $libre, 'modo' => 'dia', 'motivo' => 'Refuerzo fiestas']);
         $this->assertSame(['trabajo:dia'], $this->tiposDia(4, $libre));
-        $this->ok(1, '/cuadrantes/ajuste/quitar', ['policia_id' => 4, 'fecha' => $libre]);
+        // En un día libre es un turno extra: se quita como tal.
+        $this->ok(1, '/cuadrantes/ajuste/horas/'.$this->ultimo('app_vacantes')->id.'/quitar');
         $this->assertSame(['libre'], $this->tiposDia(4, $libre));
 
         // «Policía tutor» desde el ajuste de un día: crea un periodo de ese día y el turno se conserva.
@@ -78,12 +79,12 @@ class FlujosTest extends E2ETestCase
         $periodos = DB::table('app_policia_tutor')->where('policia_id', 4)->orderBy('fecha_inicio')->get(['fecha_inicio', 'fecha_fin'])
             ->map(fn ($r) => substr($r->fecha_inicio, 0, 10).'/'.substr($r->fecha_fin, 0, 10))->all();
         $this->assertSame([$this->dia(89).'/'.$this->dia(89), $this->dia(91).'/'.$this->dia(91)], $periodos);
-        $this->ok(3, '/cuadrantes/ajuste', ['policia_id' => 4, 'fecha' => $libre, 'modo' => 'dia', 'motivo' => 'Responsable del cuadrante']);
-        $this->assertSame(['trabajo:dia'], $this->tiposDia(4, $libre));
+        $this->ok(3, '/cuadrantes/ajuste', ['policia_id' => 4, 'fecha' => $trabajo, 'modo' => 'libre', 'motivo' => 'Responsable del cuadrante']);
+        $this->assertSame(['libre'], $this->tiposDia(4, $trabajo));
         // El controlador de «quitar» ya se usó arriba y guarda el estado de entonces: se deshace con un servicio nuevo.
         $this->app->forgetScopedInstances();
-        app(CuadranteAdminService::class)->quitarAjuste(Policia::findOrFail(3), 4, $libre);
-        $this->assertSame(['libre'], $this->tiposDia(4, $libre));
+        app(CuadranteAdminService::class)->quitarAjuste(Policia::findOrFail(3), 4, $trabajo);
+        $this->assertSame(["trabajo:{$turno}"], $this->tiposDia(4, $trabajo));
         DB::table('app_policia_tutor')->where('policia_id', 4)->delete();
         $this->guardarReglas(['cuadrante' => ['ajustadoresIds' => null]]);
 

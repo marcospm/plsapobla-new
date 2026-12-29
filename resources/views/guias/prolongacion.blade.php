@@ -45,7 +45,7 @@
 
 <x-guia-paso numero="4" titulo="Queda «Pendiente de aprobación»" img="p04-pendiente.png" movil alt="Prolongación pendiente de aprobación">
     <p>El administrador y los responsables del cuadrante reciben un aviso y uno de ellos la aprueba o la rechaza. Tú no puedes aprobar la tuya (el administrador y los responsables del cuadrante sí pueden aprobar la suya).</p>
-    <p>Al aprobarla, quien la aprueba marca la casilla <strong>Cuenta para horas extra</strong> si tiene que contar para las horas extra. <strong>Por defecto no cuenta.</strong> En la prolongación aprobada sale si cuenta o no.</p>
+    <p>Al aprobarla, <strong>por defecto cuenta</strong> para las horas extra. Quien la aprueba puede desmarcar la casilla <strong>Cuenta para horas extra</strong> si no tiene que contar. En la prolongación aprobada sale si cuenta o no.</p>
     <p>Mientras está pendiente, la puedes corregir con <strong>Editar</strong> o retirar con <strong>Retirar solicitud</strong> (sin motivo).</p>
 </x-guia-paso>
 
@@ -64,7 +64,7 @@
 <div class="guia-caja guia-info">
     <p class="guia-caja-titulo">Para qué sirve</p>
     <ul class="mb-0">
-        <li>Las prolongaciones aprobadas <strong>solo</strong> cuentan como <strong>horas de cobertura</strong> en el <strong>Cómputo actual horas extra</strong> si quien la aprueba ha marcado <strong>Cuenta para horas extra</strong>.</li>
+        <li>Las prolongaciones aprobadas cuentan como <strong>horas de cobertura</strong> en el <strong>Cómputo actual horas extra</strong>, salvo que quien la aprueba haya desmarcado <strong>Cuenta para horas extra</strong>.</li>
         <li>También salen en <strong>Reportes</strong> → <strong>Horas extra</strong>, junto a los turnos extra y los servicios especiales. Con <strong>Qué incluir</strong> eliges qué quieres ver.</li>
         <li>El administrador o un responsable del cuadrante también puede ponerte una prolongación directamente. En ese caso recibes un aviso.</li>
         <li>En la lista, cada agente ve <strong>solo las suyas</strong>. El administrador y los responsables del cuadrante ven las de todos: encima de la lista, <strong>Lo mío</strong> tiene las suyas y <strong>De todos</strong>, las de la plantilla. Ahí, en <strong>Agente</strong>, se elige a uno.</li>

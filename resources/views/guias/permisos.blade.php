@@ -66,7 +66,7 @@
     <ul class="mb-0">
         <li>En <strong>Permisos</strong> tienes el botón <strong>Tipos de permiso</strong>: ahí puedes añadir tipos (<strong>Añadir tipo</strong>), cambiarles el nombre (<strong>Guardar nombre</strong>) y eliminarlos (<strong>Eliminar</strong>). Un tipo que ya tiene permisos no se puede eliminar, solo cambiarle el nombre.</li>
         <li>En el formulario puedes elegir otro <strong>Agente</strong> y pedirlo en su nombre: el documento no es obligatorio, queda <strong>aprobado y aplicado</strong> al guardarlo y le llega un aviso.</li>
-        <li>También lo puedes poner desde el <strong>cuadrante general</strong> (<strong>Ajustar días a mano</strong>, opción <strong>Permiso</strong>, eligiendo el tipo): es lo mismo que registrarlo en su nombre, sin documento.</li>
+        <li>También lo puedes poner desde el <strong>cuadrante general</strong> (toca su día, <strong>Poner una ausencia</strong> y <strong>Permiso</strong>, eligiendo el tipo): es lo mismo que registrarlo en su nombre, sin documento.</li>
         <li>Los días de permiso cuentan para la dotación mínima como cualquier ausencia, pero no impiden aprobarlo.</li>
         <li>En la lista de <strong>Permisos</strong>, <strong>Lo mío</strong> tiene los tuyos y <strong>De todos</strong>, los de la plantilla. Con <strong>Tipo</strong> los puedes filtrar por tipo.</li>
         <li>Los permisos salen en el informe <strong>Permisos, ausencias y cambios</strong>, que se puede imprimir. Si marcas <strong>Permiso</strong>, en <strong>Tipos de permiso</strong> salen todos los tipos marcados: desmarca los que no quieras (o <strong>Ninguno</strong> y elige solo uno).</li>
