@@ -108,6 +108,19 @@
                                     <button type="submit" class="btn btn-secondary" form="form-forzar-codigo">Pedir el código a todos</button>
                                     <p class="form-help">Todos tendrán que poner un código la próxima vez que inicien sesión, también desde los dispositivos ya recordados. No cierra las sesiones abiertas.@if ($loginForzado) Última vez: {{ (new DateTimeImmutable('@'.$loginForzado))->setTimezone(\App\Support\Fechas::tz())->format('d/m/Y H:i') }}.@endif</p>
                                 @endif
+                                @if ($leer('login.segundoPaso') === true)
+                                    <div class="form-group" style="margin-top:1rem">
+                                        <label class="form-label" for="login-forzar-agente">Pedir el código a un solo agente</label>
+                                        <div class="d-flex gap-2" style="flex-wrap:wrap">
+                                            <select class="form-control" id="login-forzar-agente" name="agente" form="form-forzar-codigo-agente" required style="width:auto;max-width:100%">
+                                                <option value="">Elige un agente…</option>
+                                                @foreach ($todos->reject(fn ($p) => $sinEmail->contains('id', $p->id)) as $p)<option value="{{ $p->id }}">Nº {{ $p->etiqueta() }}</option>@endforeach
+                                            </select>
+                                            <button type="submit" class="btn btn-secondary" form="form-forzar-codigo-agente">Pedir el código a este agente</button>
+                                        </div>
+                                        <p class="form-help">Solo se le pedirá a él la próxima vez que inicie sesión, también desde los dispositivos ya recordados.</p>
+                                    </div>
+                                @endif
                                 @if ($sinEmail->isNotEmpty())
                                     <p class="form-help" id="login-sin-email"><strong>Sin email en su ficha ({{ $sinEmail->count() }}):</strong> {{ $sinEmail->map(fn ($p) => 'Nº '.$p->etiqueta())->implode(', ') }}. Entran solo con la contraseña; el código se les pedirá cuando tengan email.</p>
                                 @endif
@@ -500,6 +513,7 @@
         </div>
     </form>
     <form method="POST" action="{{ route('configuraciones.forzar-codigo') }}" id="form-forzar-codigo" data-confirmar="¿Pedir el código a todos en su próximo inicio de sesión?{{ $sinEmail->isNotEmpty() ? ' Hay '.$sinEmail->count().' sin email en su ficha: a ellos no se les pedirá.' : '' }}" data-confirmar-boton="Pedir a todos">@csrf</form>
+    <form method="POST" action="{{ route('configuraciones.forzar-codigo-agente') }}" id="form-forzar-codigo-agente" data-confirmar="¿Pedir el código a este agente en su próximo inicio de sesión?" data-confirmar-boton="Pedir el código">@csrf</form>
     @if ($esAdmin)<form method="POST" action="{{ route('configuraciones.restablecer') }}" id="form-restablecer">@csrf</form>
         @foreach (array_keys(\App\Support\DestinatariosAvisos::APARTADOS) as $apartadoAv)<form method="POST" action="{{ route('destinatarios-avisos.guardar', $apartadoAv) }}" id="form-destinatarios-{{ $apartadoAv }}">@csrf</form>@endforeach
     @endif

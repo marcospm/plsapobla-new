@@ -609,9 +609,10 @@ class CuadranteAdminService
      * solicitudes creadas. Lo demás (día, tarde, doble, libre) solo cambia el cuadrante y devuelve una lista vacía.
      * $turno (AP y compensación en un día con varios turnos) y $anio (de qué año son los días de vacaciones), como en el formulario del apartado.
      *
+     * @param  array<string, int>  $sustitutos  baja que se cubre por urgencia: quién hace cada turno, como turno extra
      * @return list<object>
      */
-    public function aplicarAjuste(Policia $u, int $pid, string $f, string $modo, ?string $motivo, ?string $horaInicio = null, ?string $horaFin = null, ?int $tipoPermisoId = null, ?string $turno = null, ?int $anio = null): array
+    public function aplicarAjuste(Policia $u, int $pid, string $f, string $modo, ?string $motivo, ?string $horaInicio = null, ?string $horaFin = null, ?int $tipoPermisoId = null, ?string $turno = null, ?int $anio = null, array $sustitutos = []): array
     {
         $this->assertAjustar($u);
         $f = self::fecha($f, 'Fecha no válida.');
@@ -623,7 +624,9 @@ class CuadranteAdminService
         }
         $nota = mb_substr(trim((string) $motivo), 0, 300);
         if (AusenciaDesdeCuadrante::esAusencia($modo)) {
-            $creadas = app(AusenciaDesdeCuadrante::class)->poner($u, $pid, $modo, $f, $f, $nota, $tipoPermisoId, $turno, $anio)['creadas'];
+            $creadas = $modo === 'baja' && $sustitutos
+                ? [app(BajaService::class)->registrarCubierta($u, $pid, $f, $f, $nota, $sustitutos)]
+                : app(AusenciaDesdeCuadrante::class)->poner($u, $pid, $modo, $f, $f, $nota, $tipoPermisoId, $turno, $anio)['creadas'];
             $this->auditarAusencia($u, $p, $modo, $f, $f, $nota, $creadas);
 
             return $creadas;

@@ -168,18 +168,20 @@ class LoginController extends Controller
         return app(Reglas::class)->diasCodigoEntrar();
     }
 
-    /** Cuándo se pulsó por última vez «Pedir el código a todos»: no vale nada anterior. 0 si nunca. */
-    public static function forzadoEn(): int
+    /** Cuándo se forzó por última vez a todos o, si se indica, a este agente: no vale nada anterior. 0 si nunca. */
+    public static function forzadoEn(?Policia $policia = null): int
     {
-        return (int) (app(AppState::class)->rules()['login']['codigoForzado'] ?? 0);
+        $login = app(AppState::class)->rules()['login'] ?? [];
+
+        return max((int) ($login['codigoForzado'] ?? 0), $policia ? (int) ($login['codigoForzadoAgentes'][$policia->id] ?? 0) : 0);
     }
 
     /** Hasta cuándo entran sin código quienes ya habían entrado alguna vez, o null si no hay margen. */
-    public static function finDelMargen(): ?int
+    public static function finDelMargen(?Policia $policia = null): ?int
     {
         $desde = (int) (app(AppState::class)->rules()['login']['codigoDesde'] ?? 0);
 
-        return $desde > self::forzadoEn() ? $desde + self::dias() * 86400 : null;
+        return $desde > self::forzadoEn($policia) ? $desde + self::dias() * 86400 : null;
     }
 
     /** Las cookies de la verificación antigua (nº de agente) guardaban una fecha futura: no valen. */
@@ -187,12 +189,12 @@ class LoginController extends Controller
     {
         $en = (int) $request->cookie(self::cookieDispositivo($policia));
 
-        return $en > 0 && $en <= time() && $en >= self::forzadoEn() && time() < $en + self::dias() * 86400;
+        return $en > 0 && $en <= time() && $en >= self::forzadoEn($policia) && time() < $en + self::dias() * 86400;
     }
 
     private static function enMargen(Policia $policia): bool
     {
-        return $policia->ultimo_login !== null && time() < (int) self::finDelMargen();
+        return $policia->ultimo_login !== null && time() < (int) self::finDelMargen($policia);
     }
 
     /** En la sesión no se guarda el código, solo su huella. */

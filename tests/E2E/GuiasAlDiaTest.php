@@ -157,6 +157,9 @@ class GuiasAlDiaTest extends E2ETestCase
             '/prolongacion?ver=otros' => ['Asignar', 'Agente', 'Todos'],
             '/prolongacion/asignar' => ['Agente', 'Cuenta para horas extra'],
         ],
+        'bajas' => [
+            '/bajas/nueva' => ['Agente', '¿Se va a cubrir por urgencia?', 'Sí, la cubre otro agente'],
+        ],
         'ap' => [
             '/cuadrantes/ajuste?policia=4' => ['Año de los AP'],
             '/policias' => ['Gestión de policías', 'AP', 'Vac.'],

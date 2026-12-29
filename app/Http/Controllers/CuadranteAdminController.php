@@ -5,12 +5,14 @@ namespace App\Http\Controllers;
 use App\Models\Policia;
 use App\Services\ApService;
 use App\Services\AusenciaDesdeCuadrante;
+use App\Services\BajaService;
 use App\Services\CuadranteAdminService;
 use App\Services\PoliciaTutorService;
 use App\Services\TipoPermisoService;
 use App\Services\TurnoExtraService;
 use App\Services\VacacionesService;
 use App\Support\AnioCupo;
+use App\Support\CuadranteMensual;
 use App\Support\Deshacer;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
@@ -75,9 +77,25 @@ class CuadranteAdminController extends Controller
             'esTutor' => PoliciaTutorService::esTutor($p),
             'tiposPermiso' => TipoPermisoService::nombres(),
             'tutor' => $valida ? DB::table('app_policia_tutor')->where('policia_id', $pid)->where('fecha_inicio', '<=', $f)->where('fecha_fin', '>=', $f)->first() : null,
+            'turnosDelDia' => $valida ? $this->turnosDelDia($f) : [],
             'agentes' => Policia::query()->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))->sinCuentaAdmin()->get()
                 ->sortBy(fn ($x) => str_pad((string) $x->numero_interno, 10, '0', STR_PAD_LEFT)),
         ]);
+    }
+
+    /**
+     * Lo que tiene cada agente ese día («Libre», «Día»…), para elegir quién cubre una baja.
+     *
+     * @return array<int, string>
+     */
+    private function turnosDelDia(string $f): array
+    {
+        $nombres = ['libre' => 'Libre', 'ap' => 'AP', 'baja' => 'Baja', 'vacaciones' => 'Vacaciones', 'compensacion' => 'Compensación', 'permiso' => 'Permiso'];
+
+        return DB::table('app_cuadrante_dias as d')->join('app_cuadrantes as c', 'c.id', '=', 'd.cuadrante_id')->where('d.fecha', $f)->orderBy('d.id')
+            ->get(['c.policia_id', 'd.tipo', 'd.turno', 'd.hora_inicio', 'd.hora_fin'])->groupBy('policia_id')
+            ->map(fn ($dias) => $dias->map(fn ($d) => $d->tipo === 'trabajo' ? CuadranteMensual::labelTurno(CuadranteMensual::conHorario($d->turno, $d->hora_inicio, $d->hora_fin)) : ($nombres[$d->tipo] ?? $d->tipo))->unique()->implode(' + '))
+            ->all();
     }
 
     /**
@@ -139,21 +157,29 @@ class CuadranteAdminController extends Controller
 
         $habiaAjuste = $this->svc->ajuste((int) $d['policia_id'], $d['fecha']) !== null;
         $habiaAusencia = $this->svc->diasDe((int) $d['policia_id'], $d['fecha'])->contains(fn ($x) => AusenciaDesdeCuadrante::esAusencia((string) $x->tipo));
+        // Baja: ¿la cubre alguien por urgencia? Su turno se le asigna como turno extra.
+        $cubrir = $d['modo'] === 'baja' && $request->boolean('cubrir');
+        $sustitutos = $cubrir ? array_filter(array_map('intval', (array) $request->input('sustitutos', []))) : [];
+        if ($cubrir && ! $sustitutos) {
+            return $volver->withErrors(['ajuste' => 'Elige quién cubre el turno.'])->withInput();
+        }
         try {
             $medida = $request->boolean('horario_medida');
             $creadas = $this->svc->aplicarAjuste($request->user(), (int) $d['policia_id'], $d['fecha'], $d['modo'], $d['motivo'] ?? null,
                 $medida ? (string) $request->input('jornada_inicio') : null, $medida ? (string) $request->input('jornada_fin') : null, $request->integer('tipo_permiso_id') ?: null,
-                $d['turno'] ?? null, isset($d['anio']) ? (int) $d['anio'] : null);
+                $d['turno'] ?? null, isset($d['anio']) ? (int) $d['anio'] : null, $sustitutos);
         } catch (ErrorNegocio $e) {
             return $volver->withErrors(['ajuste' => $e->getMessage()])->withInput();
         }
         // AP, vacaciones, compensación, baja o permiso: registrado como en nombre del agente; deshacer es cancelarlo.
         if ($creadas) {
             $tipo = AusenciaDesdeCuadrante::TIPOS[$d['modo']];
-            $volver->with('status', 'Registrado y aprobado como si se hubiera pedido en nombre del agente: ya sale en la lista de '.$tipo['nombre'].'.');
+            $volver->with('status', 'Registrado y aprobado como si se hubiera pedido en nombre del agente: ya sale en la lista de '.$tipo['nombre'].'.'
+                .($sustitutos ? ' '.BajaService::textoCubierta($sustitutos) : ''));
             if (count($creadas) === 1) {
                 $volver->with('deshacer', Deshacer::datos(route($tipo['ruta'].'.cancelar', $creadas[0]->id), ['motivo' => Deshacer::MOTIVO],
-                    '¿Deshacer? La solicitud quedará cancelada y el día volverá a como estaba. Se avisará al agente.'));
+                    '¿Deshacer? La solicitud quedará cancelada y el día volverá a como estaba. Se avisará al agente.'
+                        .($sustitutos ? ' El turno extra de quien la cubre no se quita solo: quítaselo desde Turnos extra.' : '')));
             }
 
             return $volver;

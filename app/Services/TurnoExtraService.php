@@ -754,8 +754,9 @@ class TurnoExtraService
      * reparto: el motivo queda en la plaza y en la auditoría.
      *
      * @param  array<string, int>  $enBlanco  plazas que la propuesta deja sin asignar (RepartoExtraService::estado())
+     * @param  bool  $estaPlaza  por urgencia: justo la plaza $vacanteId, no otra libre del mismo turno
      */
-    public function asignar(Policia $u, int $vacanteId, int $pid, bool $manual = false, bool $forzar = false, ?string $motivoFueraDeOrden = null, array $enBlanco = []): void
+    public function asignar(Policia $u, int $vacanteId, int $pid, bool $manual = false, bool $forzar = false, ?string $motivoFueraDeOrden = null, array $enBlanco = [], bool $estaPlaza = false): void
     {
         if (! $this->puedeAsignar($u)) {
             throw new ErrorNegocio('No tienes permiso para asignar turnos extra.');
@@ -765,7 +766,7 @@ class TurnoExtraService
             throw new ErrorNegocio('El policía indicado no existe o no está activo.');
         }
         $motivoFueraDeOrden = trim((string) $motivoFueraDeOrden);
-        $res = ComoUsuario::autorizado($u, function () use ($u, $vacanteId, $p, $manual, $forzar, $motivoFueraDeOrden, $enBlanco) {
+        $res = ComoUsuario::autorizado($u, function () use ($u, $vacanteId, $p, $manual, $forzar, $motivoFueraDeOrden, $enBlanco, $estaPlaza) {
             Bloqueo::tomar(self::COLA);
             $fueraDeOrden = null;
             $g = $this->grupo($vacanteId, true) ?? throw new ErrorNegocio('Turno extra no encontrado.');
@@ -809,7 +810,7 @@ class TurnoExtraService
                 if (! $val['ok']) {
                     Log::notice('Turno extra asignado por urgencia saltando validación', ['vacante' => $vacanteId, 'agente' => $p->id, 'por' => $u->id, 'motivo' => $val['motivo']]);
                 }
-                $plaza = $g['pendientes']->first();
+                $plaza = $estaPlaza ? $g['vacantes']->first(fn ($v) => (int) $v->id === $vacanteId && $v->policia_asignado_id === null) : $g['pendientes']->first();
                 if (! $plaza) { // Plaza de urgencia aunque el turno esté cubierto.
                     $base = $g['vacantes']->first();
                     $nid = $this->insertarPlaza($g['fecha'], $g['turno'], $base->motivo, (int) $u->id, $base->inscripcion_hasta, $g['sinLimite'], false);
@@ -875,6 +876,35 @@ class TurnoExtraService
                 'Asignado por urgencia aunque la app avisaba: '.$res['saltado'].'.');
         }
         $this->avisos->campana($pid, 'success', ($manual ? 'Te han asignado por urgencia un turno extra: ' : 'Te han asignado un turno extra: ')."{$label} el ".Fechas::corta($g['fecha']).'.', "/turnos-extra/local-{$vacanteId}", 'turnos-extra');
+    }
+
+    /**
+     * El turno de un agente de baja lo hace otro por urgencia: se le asigna como turno extra (cuenta sus horas como
+     * cualquier otro) en una plaza propia de esa baja, sin gastar otra que ya estuviera publicada para el mismo turno.
+     * Si el de baja lo hacía como turno extra, se da esa misma plaza ($libre), que la baja ha dejado sin asignar.
+     */
+    public function cubrirBaja(Policia $u, object $baja, Policia $deBaja, string $fecha, string $turno, int $pid, ?int $libre = null): void
+    {
+        ComoUsuario::autorizado($u, function () use ($u, $baja, $deBaja, $fecha, $turno, $pid, $libre) {
+            Bloqueo::tomar(self::COLA);
+            // Aquí no se puede «asignar igualmente»: si no cumple las reglas, tiene que ser otra persona.
+            $val = $this->validar($fecha, $turno, Policia::find($pid));
+            if (! $val['ok']) {
+                throw new ErrorNegocio($val['error'].' Elige a otra persona.');
+            }
+            $g = $this->grupoDe($fecha, $turno, true);
+            $id = $libre !== null && $g && $g['vacantes']->contains(fn ($v) => (int) $v->id === $libre && $v->policia_asignado_id === null) ? $libre : null;
+            if ($id === null) {
+                $id = $this->insertarPlaza($fecha, $turno, 'Cobertura por baja · Nº '.self::num($deBaja).' · id '.$deBaja->id, (int) $u->id,
+                    $g ? $g['limite'] : self::ahoraCerrado(), $g['sinLimite'] ?? false, false);
+                DB::table(self::TABLA)->where('id', $id)->update(['solicitud_baja_id' => $baja->id, 'cubierto_manual' => $g['cubiertoManual'] ?? false]);
+            }
+            $this->asignar($u, $id, $pid, true, estaPlaza: true);
+        });
+        $p = Policia::find($pid);
+        $label = CuadranteMensual::labelTurno($turno);
+        $this->auditar($u, 'baja_cubierta', $pid, self::num($p), 'Baja cubierta por urgencia · Nº '.self::num($p)." · {$label} ".Fechas::corta($fecha),
+            'Nº '.self::num($p)." cubre como turno extra {$label} del ".Fechas::corta($fecha).' por la baja de Nº '.self::num($deBaja).'.');
     }
 
     /** Ni por urgencia se asigna a quien está ausente: primero se cancela la ausencia y después se asigna. */

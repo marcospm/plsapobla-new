@@ -150,6 +150,37 @@ class CodigoEntrarTest extends E2ETestCase
         $this->assertStringContainsString('Enciende antes', $this->rechazado(1, '/configuraciones/forzar-codigo'));
     }
 
+    public function test_se_puede_forzar_a_un_solo_agente(): void
+    {
+        DB::table('policias')->whereIn('id', [self::AGENTE, 5])->update(['ultimo_login' => now()->subDays(3)]);
+        DB::table('policias')->where('id', 5)->update(['email' => 'agente104@ejemplo.com', 'password' => password_hash('desarrollo123', PASSWORD_BCRYPT)]);
+        $this->encendidoHace(5);
+        $ruta = '/configuraciones/forzar-codigo-agente';
+        $this->rechazado(self::AGENTE, $ruta, ['agente' => self::AGENTE]);
+        $this->puedeVer(1, '/configuraciones')->assertSee('Pedir el código a este agente');
+        $this->assertStringContainsString('Elige el agente', $this->rechazado(1, $ruta, ['agente' => '']));
+        $this->ok(1, $ruta, ['agente' => self::AGENTE]);
+
+        // A él, aunque esté en el margen y con el dispositivo recordado; a los demás, no.
+        $this->salir();
+        $this->withCookie('login_verificado_'.self::AGENTE, (string) (time() - 3600));
+        $this->entrar()->assertRedirect(route('login'));
+        $this->assertGuest();
+        $this->post('/login/verificar', ['codigo' => $this->codigo()])->assertCookie('login_verificado_'.self::AGENTE);
+        $this->assertAuthenticatedAs(Policia::find(self::AGENTE));
+        $this->salir();
+        $this->post('/login', ['username' => '104', 'password' => 'desarrollo123']);
+        $this->assertAuthenticatedAs(Policia::find(5));
+        Mail::assertSent(CodigoEntrar::class, 1);
+
+        // Guardar Configuraciones no lo olvida, y sin email no se puede forzar.
+        $this->ok(1, '/configuraciones', ['login_segundo_paso' => 1]);
+        $this->assertArrayHasKey(self::AGENTE, $this->reglasLogin()['codigoForzadoAgentes']);
+        DB::table('policias')->where('id', 5)->update(['email' => null]);
+        $this->assertStringContainsString('no tiene email', $this->rechazado(1, $ruta, ['agente' => 5]));
+        $this->guardarReglas(['login' => ['codigoForzadoAgentes' => [self::AGENTE => 0]]]);
+    }
+
     public function test_el_codigo_caduca_y_el_anterior_no_vale_si_se_pide_otro(): void
     {
         $this->entrar();

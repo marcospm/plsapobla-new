@@ -8,6 +8,7 @@ use App\Support\ComoUsuario;
 use App\Support\CuadranteMensual;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
+use App\Support\Jornada;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -111,6 +112,69 @@ class BajaService extends AusenciaService
 
             return $this->aprobarYAplicar($autor, $id, 'registrada');
         });
+    }
+
+    /** @param  array<string, int>  $sustitutos */
+    public static function textoCubierta(array $sustitutos): string
+    {
+        $nums = Policia::query()->whereIn('id', $sustitutos)->get()->map(fn ($p) => 'Nº '.$p->etiqueta())->implode(' y ');
+
+        return "Turno cubierto por {$nums}: cuenta como turno extra y se le ha avisado.";
+    }
+
+    /** @var list<string> turnos («fecha|turno») que ya tienen sustituto: no se avisa de que quedan por cubrir */
+    private array $conSustituto = [];
+
+    /**
+     * Baja que otro agente cubre por urgencia: queda aprobada y el turno de su primer día se le asigna al sustituto como
+     * turno extra. Todo o nada: si no se le puede asignar, tampoco se guarda la baja.
+     *
+     * @param  array<string, int>|int  $sustitutos  quién hace cada turno de ese día (con su horario, como Jornada::agenda()); un solo agente si solo hay un turno
+     */
+    public function registrarCubierta(Policia $autor, int $agenteId, string $ini, string $fin, string $motivo, array|int $sustitutos): object
+    {
+        $this->validarDatos($ini, $fin, $motivo);
+        $deBaja = Policia::find($agenteId) ?? throw new ErrorNegocio('Agente no encontrado o inactivo.');
+        $num = $deBaja->numero_interno ?: $deBaja->username;
+        $turnos = array_values(array_unique(Jornada::agenda($agenteId, $ini)));
+        if (! $turnos) {
+            throw new ErrorNegocio("Nº {$num} no tiene turno de trabajo el ".Fechas::corta($ini).': no hay nada que cubrir.');
+        }
+        if (is_int($sustitutos)) {
+            if (count($turnos) > 1) {
+                throw new ErrorNegocio("Nº {$num} tiene varios turnos el ".Fechas::corta($ini).'. Pon la baja desde el cuadrante general, en «Ajustar este día», y elige quién cubre cada uno.');
+            }
+            $sustitutos = [$turnos[0] => $sustitutos];
+        }
+        $sustitutos = array_filter(array_intersect_key($sustitutos, array_flip($turnos)));
+        if (! $sustitutos) {
+            throw new ErrorNegocio('Elige quién cubre el turno.');
+        }
+        if (in_array($agenteId, $sustitutos, true)) {
+            throw new ErrorNegocio('El turno lo tiene que cubrir otro agente.');
+        }
+        $this->conSustituto = array_map(fn ($t) => "{$ini}|".CuadranteMensual::normalizar($t), array_keys($sustitutos));
+
+        try {
+            return ComoUsuario::transaccion(function () use ($autor, $deBaja, $ini, $fin, $motivo, $sustitutos) {
+                // Los que ya hacía como turno extra: la baja deja libre esa plaza y es la que se da.
+                $extras = DB::table(TurnoExtraService::TABLA)->where('fecha', $ini)->where('policia_asignado_id', $deBaja->id)->pluck('id', 'turno');
+                $s = $this->registrarDeOtro($autor, (int) $deBaja->id, $ini, $fin, $motivo);
+                if ($s->estado === 'pendiente_aprobacion') {
+                    $s = $this->aprobar($autor, (int) $s->id);
+                }
+                foreach ($sustitutos as $turno => $pid) {
+                    // Con horario a medida, el sustituto hace (y suma) esas horas y no las 12 del turno normal.
+                    $horario = CuadranteMensual::horario($turno);
+                    app(TurnoExtraService::class)->cubrirBaja($autor, $s, $deBaja, $ini, $horario ? "extra@{$horario[0]}-{$horario[1]}" : (string) $turno,
+                        (int) $pid, isset($extras[$turno]) ? (int) $extras[$turno] : null);
+                }
+
+                return $s;
+            });
+        } finally {
+            $this->conSustituto = [];
+        }
     }
 
     /**
@@ -299,7 +363,7 @@ class BajaService extends AusenciaService
             // Art. 25: si quedan menos de 2 agentes, el turno queda por cubrir. No se abre ningún turno extra:
             // lo publica el admin o un responsable del cuadrante desde «Publicar turnos».
             $clave = "{$fecha}|{$turno}";
-            if (! isset($porCubrir[$clave]) && count($this->ausencias->agentesEnTurno($fecha, $turno, [(int) $sol->id])) < 2) {
+            if (! isset($porCubrir[$clave]) && ! in_array($clave, $this->conSustituto, true) && count($this->ausencias->agentesEnTurno($fecha, $turno, [(int) $sol->id])) < 2) {
                 $porCubrir[$clave] = Fechas::corta($fecha).' '.CuadranteMensual::labelTurno($turno);
             }
         }

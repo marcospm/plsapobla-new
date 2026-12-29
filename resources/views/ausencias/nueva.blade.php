@@ -148,6 +148,9 @@
                           @if ($cfg['motivoObligatorio'] ?? true) required minlength="5" @endif>{{ old('motivo', $s->motivo ?? '') }}</textarea>
             </div>
             @endunless
+            @if (! $s && ! empty($agentes) && $cfg['ruta'] === 'bajas')
+                @include('partials.cubrir-baja', ['agentes' => $agentes, 'turnos' => null])
+            @endif
             <div class="form-actions">
                 <button class="btn btn-primary" type="submit" id="f-enviar">{{ $s ? 'Guardar' : 'Enviar' }}</button>
                 <a href="{{ $s ? route($cfg['ruta'].'.show', $s->id) : route($cfg['ruta'].'.index') }}" class="btn btn-secondary">Cancelar</a>
@@ -189,6 +192,7 @@
         if (avisoPropia) avisoPropia.hidden = !!nombre;
         document.getElementById('aviso-otro-agente').textContent = nombre;
         enviar.textContent = nombre ? 'Registrar y aprobar' : textoEnviar;
+        if (window.verCubrirBaja) verCubrirBaja(!!nombre);
     }
     if (agente && agente.tagName === 'SELECT') agente.addEventListener('change', modoAgente);
     modoAgente();

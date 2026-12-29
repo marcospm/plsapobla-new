@@ -11,6 +11,9 @@ use Illuminate\Http\Request;
 
 class BajaController extends AusenciaController
 {
+    /** Lo que se añade al mensaje si otro agente la cubre por urgencia. */
+    private string $cubierta = '';
+
     public function __construct(private BajaService $bajas) {}
 
     protected function servicio(): AusenciaService
@@ -28,7 +31,7 @@ class BajaController extends AusenciaController
             // Una baja se suele registrar después: si te pones enfermo hoy, la registras mañana.
             'fechasPasadas' => true,
             'creada' => 'Solicitud de baja creada. Queda pendiente hasta que la apruebe el administrador o un responsable del cuadrante.',
-            'creadaAprobada' => 'Baja creada y aprobada.',
+            'creadaAprobada' => 'Baja creada y aprobada.'.$this->cubierta,
             'eligeAgente' => 'Si eliges a otro agente, la baja queda aprobada y aplicada al guardarla (sin paso de aprobación) y se le avisa.',
             'aprobada' => 'Baja aprobada y aplicada.', 'confirmarAprobar' => '¿Aprobar y aplicar esta baja?',
             'confirmarCancelarAprobada' => '¿Cancelar la baja aprobada? Se restaurarán los turnos de trabajo.',
@@ -50,7 +53,21 @@ class BajaController extends AusenciaController
     protected function crear(Policia $user, array $data): object
     {
         $agenteId = (int) ($data['policia_id'] ?? 0);
-        if ($agenteId > 0 && $agenteId !== (int) $user->id) {
+        $deOtro = $agenteId > 0 && $agenteId !== (int) $user->id;
+        if (request()->boolean('cubrir')) {
+            if (! $deOtro) {
+                throw new ErrorNegocio('Para cubrir tu propia baja por urgencia, ponla desde el cuadrante general, en «Ajustar este día».');
+            }
+            if (! BajaService::puedeRegistrarDeOtros($user)) {
+                throw new ErrorNegocio('Solo el administrador o un responsable del cuadrante puede registrar bajas de otros agentes.');
+            }
+            $sustituto = (int) request()->input('sustituto');
+            $s = $this->bajas->registrarCubierta($user, $agenteId, $data['fecha_inicio'], $data['fecha_fin'], $data['motivo'], $sustituto);
+            $this->cubierta = ' '.BajaService::textoCubierta([$sustituto]);
+
+            return $s;
+        }
+        if ($deOtro) {
             return $this->bajas->registrarDeOtro($user, $agenteId, $data['fecha_inicio'], $data['fecha_fin'], $data['motivo']);
         }
 

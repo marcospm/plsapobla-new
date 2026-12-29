@@ -250,6 +250,7 @@
     <p class="guia-caja-titulo">Si una ausencia cambia después de publicar</p>
     <ul class="mb-0">
         <li><strong>Se anula la ausencia</strong> (por ejemplo, el agente ya no hace vacaciones): repasa el turno. La convocatoria no siempre se borra sola; si ya no hace falta, elimínala.</li>
+        <li><strong>Alguien no puede venir hoy y ya sabes quién lo cubre:</strong> no hace falta crear el turno. Al poner la baja en el cuadrante general, contesta que se cubre por urgencia y elige al agente: queda asignado como turno extra.</li>
         <li><strong>El agente asignado coge la baja:</strong> cuando la baja se aprueba, la plaza vuelve a quedar libre. No se avisa a la plantilla: tienes que decidir tú si la vuelves a abrir (paso 12) o la asignas por urgencia. Si el turno era de otro municipio, te llega un aviso para que lo comuniques allí.</li>
         <li><strong>Cambias a mano en el cuadrante el día de un agente con un turno extra:</strong> se le quita el extra y la plaza queda libre. La misma pantalla te pide un <strong>plazo para apuntarse</strong>: ponlo, toca <strong>Abrir y avisar a la plantilla</strong> y el turno queda abierto.</li>
         <li><strong>Un agente con un turno extra asignado quiere pedir vacaciones, AP, compensación o un permiso ese día:</strong> la app no le deja hasta que le quites el turno extra (<strong>Desasignar</strong>, en la ficha del turno).</li>

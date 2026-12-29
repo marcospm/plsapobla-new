@@ -154,6 +154,10 @@
                     </div>
                     <label class="d-flex gap-2 items-center mb-3"><input type="checkbox" name="publicar_extras" value="1"> Si tapa un turno de trabajo, crear ahora el turno extra para cubrirlo</label>
                 </div>
+                @if ($trabajos->isNotEmpty())
+                    @include('partials.cubrir-baja', ['agentes' => $agentes, 'excluir' => $p->id, 'delDia' => $turnosDelDia,
+                        'turnos' => $trabajos->map(fn ($d) => $CM::conHorario($d->turno, $d->hora_inicio ?? null, $d->hora_fin ?? null))->unique()->mapWithKeys(fn ($t) => [$t => $CM::labelTurno($t)])->all()])
+                @endif
                 <div class="form-group"><label class="form-label" for="aj-motivo">Motivo <small class="text-muted">(obligatorio para baja)</small></label><input class="form-control" id="aj-motivo" name="motivo" maxlength="300" value="{{ old('motivo') }}"></div>
                 <div class="actions d-flex gap-2 flex-wrap">
                     <button class="btn btn-primary" type="submit">Aplicar</button>
@@ -209,7 +213,7 @@
                     <div class="form-group flex-1"><label class="form-label" for="av-motivo">Motivo</label><input class="form-control" id="av-motivo" name="motivo" maxlength="300" value="{{ old('policias') ? old('motivo') : '' }}"></div>
                 </div>
                 <button class="btn btn-primary mt-2" type="submit">Aplicar a todos</button>
-                <p class="form-help mt-2">Con Día o Tarde puedes poner otro horario de jornada (por ejemplo, 14:00–18:00); vacío, el horario normal. Como mucho 62 días seguidos. Si un día no se puede (por ejemplo, sin cuadrante), se salta y se avisa al terminar. Vacaciones, baja y permiso se registran como una sola solicitud del tramo para cada agente; AP y compensación, una por cada día de trabajo (los días libres se saltan; los que tienen varios turnos se ponen de uno en uno, eligiendo el turno). Cada compensación gasta un día de la cuenta del agente: si no le quedan, ese día se salta y se avisa. En vacaciones, los días son del año de la fecha si no eliges otro; los AP gastan primero los que quedan del año anterior. Todas con las reglas de su apartado.</p>
+                <p class="form-help mt-2">Con Día o Tarde puedes poner otro horario de jornada (por ejemplo, 14:00–18:00); vacío, el horario normal. Como mucho 62 días seguidos. Si una baja la va a cubrir otro agente por urgencia, ponla arriba, en su día. Si un día no se puede (por ejemplo, sin cuadrante), se salta y se avisa al terminar. Vacaciones, baja y permiso se registran como una sola solicitud del tramo para cada agente; AP y compensación, una por cada día de trabajo (los días libres se saltan; los que tienen varios turnos se ponen de uno en uno, eligiendo el turno). Cada compensación gasta un día de la cuenta del agente: si no le quedan, ese día se salta y se avisa. En vacaciones, los días son del año de la fecha si no eliges otro; los AP gastan primero los que quedan del año anterior. Todas con las reglas de su apartado.</p>
             </form>
         </div>
     </details>
@@ -236,6 +240,7 @@
             permiso.hidden = !marcado || marcado.value !== 'permiso';
             document.getElementById('aj-tipo-permiso').required = !permiso.hidden;
         }
+        if (window.verCubrirBaja) verCubrirBaja(!!marcado && marcado.value === 'baja');
         var comp = document.getElementById('aj-compensacion');
         if (comp) comp.hidden = !marcado || marcado.value !== 'compensacion';
         var turno = document.getElementById('aj-turno');
@@ -264,9 +269,11 @@
             }
         }
         if (!impacto || !marcado) return;
+        // Una baja cubierta por otro agente no baja la dotación de su turno.
+        var cubierta = marcado.value === 'baja' && !!document.querySelector('#cubrir-baja input[name=cubrir][value="1"]:checked');
         impacto.querySelectorAll('tr[data-turno]').forEach(function (tr) {
             var t = tr.getAttribute('data-turno'), d = dot[t];
-            var despues = d.disponibles - (cuenta[t] ? 1 : 0) + ((pone[marcado.value] || []).indexOf(t) >= 0 ? 1 : 0);
+            var despues = d.disponibles - (cuenta[t] && !cubierta ? 1 : 0) + ((pone[marcado.value] || []).indexOf(t) >= 0 ? 1 : 0);
             var tono = despues < d.minimo ? 'bajo' : (despues === d.minimo ? 'justo' : 'ok');
             var celda = tr.querySelector('.aj-despues');
             celda.className = 'aj-despues';
@@ -276,6 +283,7 @@
         });
     }
     radios.forEach(function (r) { r.addEventListener('change', pintar); });
+    document.querySelectorAll('#cubrir-baja input[name=cubrir]').forEach(function (r) { r.addEventListener('change', pintar); });
     var medidaCaja = document.getElementById('aj-horario-medida');
     if (medidaCaja) medidaCaja.addEventListener('change', pintar);
     pintar();

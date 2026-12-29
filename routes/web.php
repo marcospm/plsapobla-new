@@ -453,6 +453,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/configuraciones', [ConfiguracionController::class, 'index'])->name('configuraciones');
         Route::post('/configuraciones', [ConfiguracionController::class, 'guardar'])->name('configuraciones.guardar');
         Route::post('/configuraciones/forzar-codigo', [ConfiguracionController::class, 'forzarCodigo'])->middleware('throttle:5,1,configuraciones.forzar-codigo')->name('configuraciones.forzar-codigo');
+        Route::post('/configuraciones/forzar-codigo-agente', [ConfiguracionController::class, 'forzarCodigoAgente'])->middleware('throttle:20,1,configuraciones.forzar-codigo-agente')->name('configuraciones.forzar-codigo-agente');
     });
 
     // Solo admin

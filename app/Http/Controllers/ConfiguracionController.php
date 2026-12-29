@@ -230,6 +230,29 @@ class ConfiguracionController extends Controller
         return redirect()->route('configuraciones')->with('status', 'Hecho: a todos los que tienen email se les pedirá el código la próxima vez que inicien sesión.');
     }
 
+    /** «Pedir el código a este agente»: lo mismo que a todos, pero solo a uno. */
+    public function forzarCodigoAgente(Request $request, AppState $state)
+    {
+        $u = $request->user();
+        if (! LoginController::segundoPasoActivo()) {
+            throw new ErrorNegocio('Enciende antes el código por correo al entrar y guarda.');
+        }
+        $agente = Policia::find((int) $request->input('agente'));
+        if (! $agente || $agente->eliminado || ! $agente->activo) {
+            throw new ErrorNegocio('Elige el agente al que se le pedirá el código.');
+        }
+        if (! ContrasenaOlvidadaController::emailReal($agente->email)) {
+            throw new ErrorNegocio("Nº {$agente->etiqueta()} no tiene email en su ficha: no se le puede enviar el código.");
+        }
+        $state->actualizar($u, function (array &$pl) use ($agente) {
+            $pl['meta']['rules']['login']['codigoForzadoAgentes'][$agente->id] = time();
+        });
+        DB::table('app_auditoria')->insert(['accion' => 'configuraciones', 'actor_id' => $u->id, 'actor_label' => $u->nombre ?: $u->username,
+            'resumen' => "Código por correo pedido a Nº {$agente->etiqueta()} en su próximo inicio de sesión", 'detalle' => null, 'canal' => 'app']);
+
+        return redirect()->route('configuraciones')->with('status', "Hecho: a Nº {$agente->etiqueta()} se le pedirá el código la próxima vez que inicie sesión.");
+    }
+
     /** Valida y guarda el formulario completo (separado de la petición para poder probarlo). */
     public function aplicar(Policia $u, array $in, AppState $state): void
     {
