@@ -47,7 +47,7 @@
 </x-guia-paso>
 
 <x-guia-paso numero="2" titulo="Toca «Nuevo cambio»" img="c02-lista.png" alt="Botón Nuevo cambio">
-    <p>Verás la lista de tus cambios de turno (si tienes). Si eres supervisor, administrador o responsable del cuadrante, encima de la lista tienes <strong>Lo mío</strong> y <strong>De todos</strong>.</p>
+    <p>Verás la lista de tus cambios de turno (si tienes). Si alguno espera tu respuesta, el botón <strong>Ver pendientes</strong> te lleva a ellos, debajo de la lista. Si eres supervisor, administrador o responsable del cuadrante, encima de la lista tienes <strong>Lo mío</strong> y <strong>De todos</strong>.</p>
     <p>Toca el botón azul <strong>Nuevo cambio</strong>.</p>
 </x-guia-paso>
 

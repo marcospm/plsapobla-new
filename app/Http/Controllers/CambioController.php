@@ -53,15 +53,14 @@ class CambioController extends Controller
     {
         [$u, $q, $query] = $this->base($request);
         $pestanas = new PestanasLista($request, $u, $u->gestionaCuadrante() || $u->isSupervisor() ? 'De todos' : null);
-        // Arriba, lo que espera una acción tuya (aceptar como compañero o aprobar como administrador o responsable del cuadrante).
+        // Debajo de la lista, lo que espera una acción tuya (aceptar como compañero o aprobar como administrador o responsable del cuadrante).
         $pendientesMios = (clone $query)->whereIn('s.estado', ['pendiente_destinatario', 'pendiente_aprobaciones'])->orderByDesc('s.id')->get()
             ->filter(fn ($s) => $this->cambios->puedeAceptar($s, $u) || $this->cambios->puedeAprobar($s, $u))->values();
-        // Al supervisor, arriba también los que esperan aprobación y no ha marcado como leídos.
+        // Al supervisor, también los que esperan aprobación y no ha marcado como leídos.
         $sinLeer = array_column(app(PendientesService::class)->cambiosParaLeer($u), 'id');
         $paraLeer = $sinLeer ? (clone $query)->whereIn('s.id', $sinLeer)->orderByDesc('s.id')->get() : collect();
-        // La lista, según la pestaña. Con pestañas, en «Lo mío» sale todo lo suyo aunque también esté arriba.
+        // La lista, según la pestaña: sale todo, aunque también esté en lo pendiente de abajo.
         $lista = $query->when(! $pestanas->otros, fn ($w) => $w->where(fn ($w) => $w->where('s.solicitante_id', $u->id)->orWhere('s.destinatario_id', $u->id)))
-            ->when($pestanas->otros || ! $pestanas->etiqueta, fn ($w) => $w->whereNotIn('s.id', $pendientesMios->concat($paraLeer)->pluck('id')))
             ->orderByDesc('s.id')->paginate(10)->withQueryString();
 
         return view('cambios.index', ['lista' => $lista, 'pendientes' => $pendientesMios, 'paraLeer' => $paraLeer, 'pestanas' => $pestanas, 'q' => $q, 'historial' => false, 'agentes' => [],

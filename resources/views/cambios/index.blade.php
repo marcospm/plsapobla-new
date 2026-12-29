@@ -31,41 +31,9 @@
         @if (! $historial && ($puedeManual ?? false))<a href="{{ route('cambios.manual') }}" class="btn btn-gestion" id="btn-cambio-manual">Cambio manual entre dos agentes</a>@endif
     </x-cabecera>
 
-    @if ($pendientes->count())
-        <x-aviso tipo="accion" titulo="Acción requerida" class="aviso-arriba">Tienes {{ $pendientes->count() }} cambio(s) pendientes de tu respuesta.</x-aviso>
-        <div class="card mb-4"><div class="card-body">
-            <h2 class="tarjeta-titulo">Pendientes de tu respuesta</h2>
-            <table class="table table-stack-mobile">
-                <thead><tr><th>Resumen</th><th>Estado</th><th></th></tr></thead>
-                <tbody>
-                @foreach ($pendientes as $s)
-                    <tr>
-                        <td data-label="Resumen">{!! $resumen($s) !!}</td>
-                        <td data-label="Estado"><x-estado :valor="$deshecha($s) ? 'deshecha' : $s->estado" tipo="cambio" /></td>
-                        <td data-label="" class="nowrap"><a href="{{ route('cambios.show', $s->id) }}" class="btn btn-sm btn-primary">Ver y responder</a></td>
-                    </tr>
-                @endforeach
-                </tbody>
-            </table>
-        </div></div>
-    @endif
-
-    @if ($paraLeer->count())
-        <div class="card mb-4" id="cambios-para-leer"><div class="card-body">
-            <h2 class="tarjeta-titulo">Pendientes de aprobación</h2>
-            <table class="table table-stack-mobile">
-                <thead><tr><th>Resumen</th><th>Estado</th><th></th></tr></thead>
-                <tbody>
-                @foreach ($paraLeer as $s)
-                    <tr>
-                        <td data-label="Resumen">{!! $resumen($s) !!}</td>
-                        <td data-label="Estado"><x-estado :valor="$s->estado" tipo="cambio" /></td>
-                        <td data-label="" class="nowrap"><a href="{{ route('cambios.show', $s->id) }}" class="btn btn-sm btn-primary">Ver</a>@include('partials.marcar-leida', ['tipo' => 'cambios', 'id' => $s->id])</td>
-                    </tr>
-                @endforeach
-                </tbody>
-            </table>
-        </div></div>
+    {{-- Primero la lista con lo suyo; lo que espera respuesta va debajo y desde aquí se llega con un toque. --}}
+    @if ($pendientes->count() || $paraLeer->count())
+        <p class="cambios-ir-pendientes"><a class="btn btn-volver" href="{{ $pendientes->count() ? '#cambios-por-responder' : '#cambios-para-leer' }}">Ver pendientes ({{ $pendientes->count() + $paraLeer->count() }}) ↓</a></p>
     @endif
 
     @unless ($historial)@include('partials.pestanas-lista')@endunless
@@ -114,7 +82,6 @@
                 </tbody>
             </table>
         @else
-            @if (($pendientes->count() || $paraLeer->count()) && ($pestanas->otros || ! $pestanas->etiqueta))<h2 class="tarjeta-titulo">Resto de solicitudes</h2>@endif
             <table class="table table-stack-mobile">
                 <thead><tr><th>Resumen</th><th>Estado</th><th></th></tr></thead>
                 <tbody>
@@ -122,7 +89,7 @@
                     <tr>
                         <td data-label="Resumen">{!! $resumen($s) !!}</td>
                         <td data-label="Estado"><x-estado :valor="$deshecha($s) ? 'deshecha' : $s->estado" tipo="cambio" /></td>
-                        <td data-label="" class="nowrap"><a href="{{ route('cambios.show', $s->id) }}" class="btn btn-sm btn-secondary">Ver</a></td>
+                        <td data-label="" class="nowrap"><a href="{{ route('cambios.show', $s->id) }}" class="btn btn-sm {{ $pendientes->contains('id', $s->id) ? 'btn-primary' : 'btn-secondary' }}">{{ $pendientes->contains('id', $s->id) ? 'Ver y responder' : 'Ver' }}</a></td>
                     </tr>
                 @empty
                     <tr><td colspan="3">Sin solicitudes.</td></tr>
@@ -132,5 +99,41 @@
         @endif
         @include('partials.paginador', ['p' => $lista])
     </div></div>
+
+    @if ($pendientes->count())
+        <div class="card" id="cambios-por-responder"><div class="card-body">
+            <h2 class="tarjeta-titulo">Pendientes de tu respuesta</h2>
+            <table class="table table-stack-mobile">
+                <thead><tr><th>Resumen</th><th>Estado</th><th></th></tr></thead>
+                <tbody>
+                @foreach ($pendientes as $s)
+                    <tr>
+                        <td data-label="Resumen">{!! $resumen($s) !!}</td>
+                        <td data-label="Estado"><x-estado :valor="$deshecha($s) ? 'deshecha' : $s->estado" tipo="cambio" /></td>
+                        <td data-label="" class="nowrap"><a href="{{ route('cambios.show', $s->id) }}" class="btn btn-sm btn-primary">Ver y responder</a></td>
+                    </tr>
+                @endforeach
+                </tbody>
+            </table>
+        </div></div>
+    @endif
+
+    @if ($paraLeer->count())
+        <div class="card" id="cambios-para-leer"><div class="card-body">
+            <h2 class="tarjeta-titulo">Pendientes de aprobación</h2>
+            <table class="table table-stack-mobile">
+                <thead><tr><th>Resumen</th><th>Estado</th><th></th></tr></thead>
+                <tbody>
+                @foreach ($paraLeer as $s)
+                    <tr>
+                        <td data-label="Resumen">{!! $resumen($s) !!}</td>
+                        <td data-label="Estado"><x-estado :valor="$s->estado" tipo="cambio" /></td>
+                        <td data-label="" class="nowrap"><a href="{{ route('cambios.show', $s->id) }}" class="btn btn-sm btn-primary">Ver</a>@include('partials.marcar-leida', ['tipo' => 'cambios', 'id' => $s->id])</td>
+                    </tr>
+                @endforeach
+                </tbody>
+            </table>
+        </div></div>
+    @endif
 </div>
 @endsection

@@ -3662,7 +3662,9 @@ td .te-ojo dl > div { grid-template-columns: 1fr; }
 }
 
 /* Recién apuntado a turnos extra: aviso junto a «Mi orden de preferencia» y los nuevos resaltados. */
-#mi-orden, .te-recien { scroll-margin-top: 5rem; }
+#mi-orden, .te-recien, #cambios-por-responder, #cambios-para-leer { scroll-margin-top: 5rem; }
+.cambios-ir-pendientes { margin: 0 0 1rem; }
+#cambios-por-responder, #cambios-para-leer { margin-top: 1.5rem; }
 .te-recien {
     margin: 0 0 0.75rem;
     padding: 0.75rem 1rem;
