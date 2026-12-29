@@ -59,8 +59,11 @@ class CambioController extends Controller
         // Al supervisor, también los que esperan aprobación y no ha marcado como leídos.
         $sinLeer = array_column(app(PendientesService::class)->cambiosParaLeer($u), 'id');
         $paraLeer = $sinLeer ? (clone $query)->whereIn('s.id', $sinLeer)->orderByDesc('s.id')->get() : collect();
-        // La lista, según la pestaña: sale todo, aunque también esté en lo pendiente de abajo.
-        $lista = $query->when(! $pestanas->otros, fn ($w) => $w->where(fn ($w) => $w->where('s.solicitante_id', $u->id)->orWhere('s.destinatario_id', $u->id)))
+        // La lista, según la pestaña, sin lo que ya está abajo. En la suya, primero lo que ha pedido y sigue en marcha.
+        $abajo = $pestanas->otros ? $pendientesMios->concat($paraLeer) : $pendientesMios->where('solicitante_id', '!=', $u->id);
+        $lista = $query->whereNotIn('s.id', $abajo->pluck('id'))
+            ->when(! $pestanas->otros, fn ($w) => $w->where(fn ($w) => $w->where('s.solicitante_id', $u->id)->orWhere('s.destinatario_id', $u->id))
+                ->orderByRaw("case when s.estado in ('pendiente_destinatario', 'pendiente_aprobaciones') then 0 else 1 end"))
             ->orderByDesc('s.id')->paginate(10)->withQueryString();
 
         return view('cambios.index', ['lista' => $lista, 'pendientes' => $pendientesMios, 'paraLeer' => $paraLeer, 'pestanas' => $pestanas, 'q' => $q, 'historial' => false, 'agentes' => [],

@@ -47,7 +47,7 @@
 </x-guia-paso>
 
 <x-guia-paso numero="2" titulo="Toca «Nuevo cambio»" img="c02-lista.png" alt="Botón Nuevo cambio">
-    <p>Verás la lista de tus cambios de turno (si tienes). Si alguno espera tu respuesta, el botón <strong>Ver pendientes de otros agentes</strong> te lleva a ellos, debajo de la lista. Si eres supervisor, administrador o responsable del cuadrante, encima de la lista tienes <strong>Lo mío</strong> y <strong>De todos</strong>.</p>
+    <p>En <strong>Mis cambios</strong> están los tuyos, con los que siguen en marcha primero y a quién se espera. Si otro agente te pide un cambio, sale aparte, debajo, en amarillo: el botón <strong>Ver pendientes de otros agentes</strong> te lleva a él. Si eres supervisor, administrador o responsable del cuadrante, encima de la lista tienes <strong>Lo mío</strong> y <strong>De todos</strong>.</p>
     <p>Toca el botón azul <strong>Nuevo cambio</strong>.</p>
 </x-guia-paso>
 

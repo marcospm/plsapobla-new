@@ -35,7 +35,7 @@ class GuiasAlDiaTest extends E2ETestCase
         ],
         'cambio-de-turno' => [
             '/inicio' => ['Cambios de turno'],
-            '/cambios' => ['Cambios de turno', 'Nuevo cambio'],
+            '/cambios' => ['Cambios de turno', 'Nuevo cambio', 'Mis cambios'],
             '/cambios/nueva' => ['Tu día', 'Tus próximos días con turno', 'Tu turno ese día', 'Ver combinaciones', 'Solo con el agente nº', 'O rellénalo a mano', 'Revisa y envía', 'Dejas de hacer', 'Haces a cambio', 'Motivo (opcional)', 'Enviar propuesta'],
         ],
         'ap' => [

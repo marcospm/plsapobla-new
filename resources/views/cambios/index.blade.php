@@ -22,6 +22,23 @@
             .$especiales->map(fn ($e) => '<span class="badge-dia-especial">★ '.e($e).'</span>')->implode(' ');
     };
     $deshecha = fn ($s) => $s->estado === 'cancelada' && ($s->deshecha ?? false);
+    $yo = (int) auth()->id();
+    $pide = fn ($s) => str_starts_with((string) $s->estado, 'pendiente') ? 'pide' : 'pidió';
+    // En amarillo solo lo que sigue pendiente.
+    $tono = fn ($s) => str_starts_with((string) $s->estado, 'pendiente') ? 'cambio-de-otro' : 'cambio-cerrado';
+    // De quién es cada cambio, dicho para quien lo mira, y a quién se espera.
+    $deQuien = fn ($s) => match (true) {
+        ! empty($s->registrado_por_id) => ['Lo registró un responsable', 'cambio-cerrado'],
+        (int) $s->solicitante_id === $yo => ['Lo pediste tú', 'cambio-mio'],
+        (int) $s->destinatario_id === $yo => ['Te lo '.$pide($s).' Nº '.($s->num_sol ?: '—'), $tono($s)],
+        default => ['Nº '.($s->num_sol ?: '—').' se lo '.$pide($s).' a Nº '.($s->num_dest ?: '—'), $tono($s)],
+    };
+    $falta = fn ($s) => match (true) {
+        $s->estado === 'pendiente_destinatario' => (int) $s->destinatario_id === $yo ? 'Falta que respondas tú' : 'Falta que responda Nº '.($s->num_dest ?: '—'),
+        $s->estado === 'pendiente_aprobaciones' => $pendientes->contains('id', $s->id) ? 'Falta que lo apruebes tú' : 'Falta que lo apruebe un responsable del cuadrante',
+        default => null,
+    };
+    $nPendientes = $pendientes->count() + $paraLeer->count();
 @endphp
 
 @section('content')
@@ -32,8 +49,8 @@
     </x-cabecera>
 
     {{-- Primero la lista con lo suyo; lo que espera respuesta va debajo y desde aquí se llega con un toque. --}}
-    @if ($pendientes->count() || $paraLeer->count())
-        <p class="cambios-ir-pendientes"><a class="btn btn-volver" href="{{ $pendientes->count() ? '#cambios-por-responder' : '#cambios-para-leer' }}">Ver pendientes de otros agentes ({{ $pendientes->count() + $paraLeer->count() }}) ↓</a></p>
+    @if ($nPendientes)
+        <p class="cambios-ir-pendientes"><a class="btn" href="{{ $pendientes->count() ? '#cambios-por-responder' : '#cambios-para-leer' }}">Ver pendientes de otros agentes ({{ $nPendientes }}) ↓</a></p>
     @endif
 
     @unless ($historial)@include('partials.pestanas-lista')@endunless
@@ -82,17 +99,18 @@
                 </tbody>
             </table>
         @else
+            <h2 class="cambios-titulo">{{ $pestanas->otros ? 'Cambios de todos' : 'Mis cambios' }}</h2>
             <table class="table table-stack-mobile">
                 <thead><tr><th>Resumen</th><th>Estado</th><th></th></tr></thead>
                 <tbody>
                 @forelse ($lista as $s)
                     <tr>
-                        <td data-label="Resumen">{!! $resumen($s) !!}</td>
-                        <td data-label="Estado"><x-estado :valor="$deshecha($s) ? 'deshecha' : $s->estado" tipo="cambio" /></td>
+                        <td data-label="Resumen"><span class="cambio-quien {{ $deQuien($s)[1] }}">{{ $deQuien($s)[0] }}</span>{!! $resumen($s) !!}</td>
+                        <td data-label="Estado"><x-estado :valor="$deshecha($s) ? 'deshecha' : $s->estado" tipo="cambio" />@if ($falta($s))<small class="cambio-falta">{{ $falta($s) }}</small>@endif</td>
                         <td data-label="" class="nowrap"><a href="{{ route('cambios.show', $s->id) }}" class="btn btn-sm {{ $pendientes->contains('id', $s->id) ? 'btn-primary' : 'btn-secondary' }}">{{ $pendientes->contains('id', $s->id) ? 'Ver y responder' : 'Ver' }}</a></td>
                     </tr>
                 @empty
-                    <tr><td colspan="3">Sin solicitudes.</td></tr>
+                    <tr><td colspan="3">{{ $pestanas->otros ? 'Sin solicitudes.' : 'No tienes cambios de turno aquí.' }}{{ $nPendientes ? ' Abajo tienes los pendientes de otros agentes.' : '' }}</td></tr>
                 @endforelse
                 </tbody>
             </table>
@@ -102,14 +120,14 @@
 
     @if ($pendientes->count())
         <div class="card" id="cambios-por-responder"><div class="card-body">
-            <h2 class="tarjeta-titulo">Pendientes de tu respuesta</h2>
+            <h2 class="cambios-titulo">De otros agentes: esperan tu respuesta ({{ $pendientes->count() }})</h2>
             <table class="table table-stack-mobile">
                 <thead><tr><th>Resumen</th><th>Estado</th><th></th></tr></thead>
                 <tbody>
                 @foreach ($pendientes as $s)
                     <tr>
-                        <td data-label="Resumen">{!! $resumen($s) !!}</td>
-                        <td data-label="Estado"><x-estado :valor="$deshecha($s) ? 'deshecha' : $s->estado" tipo="cambio" /></td>
+                        <td data-label="Resumen"><span class="cambio-quien {{ $deQuien($s)[1] }}">{{ $deQuien($s)[0] }}</span>{!! $resumen($s) !!}</td>
+                        <td data-label="Estado"><x-estado :valor="$s->estado" tipo="cambio" :etiqueta="$s->estado === 'pendiente_destinatario' ? 'Espera tu respuesta' : 'Espera tu aprobación'" /></td>
                         <td data-label="" class="nowrap"><a href="{{ route('cambios.show', $s->id) }}" class="btn btn-sm btn-primary">Ver y responder</a></td>
                     </tr>
                 @endforeach
@@ -120,14 +138,14 @@
 
     @if ($paraLeer->count())
         <div class="card" id="cambios-para-leer"><div class="card-body">
-            <h2 class="tarjeta-titulo">Pendientes de aprobación</h2>
+            <h2 class="cambios-titulo">De otros agentes: pendientes de aprobación ({{ $paraLeer->count() }})</h2>
             <table class="table table-stack-mobile">
                 <thead><tr><th>Resumen</th><th>Estado</th><th></th></tr></thead>
                 <tbody>
                 @foreach ($paraLeer as $s)
                     <tr>
-                        <td data-label="Resumen">{!! $resumen($s) !!}</td>
-                        <td data-label="Estado"><x-estado :valor="$s->estado" tipo="cambio" /></td>
+                        <td data-label="Resumen"><span class="cambio-quien {{ $deQuien($s)[1] }}">{{ $deQuien($s)[0] }}</span>{!! $resumen($s) !!}</td>
+                        <td data-label="Estado"><x-estado :valor="$s->estado" tipo="cambio" />@if ($falta($s))<small class="cambio-falta">{{ $falta($s) }}</small>@endif</td>
                         <td data-label="" class="nowrap"><a href="{{ route('cambios.show', $s->id) }}" class="btn btn-sm btn-primary">Ver</a>@include('partials.marcar-leida', ['tipo' => 'cambios', 'id' => $s->id])</td>
                     </tr>
                 @endforeach

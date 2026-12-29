@@ -269,9 +269,9 @@ class FlujosTest extends E2ETestCase
             'fecha_destinatario' => $fDest, 'turno_destinatario' => $tDest, 'motivo' => 'Boda de un familiar']);
         $c = $this->ultimo('app_solicitudes_cambio');
         $this->rechazado(4, "/cambios/{$c->id}/aceptar");
-        // El compañero ve primero su lista, con el cambio, y debajo lo pendiente, al que lleva el botón de arriba.
-        $this->puedeVer(5, '/cambios')->assertSeeInOrder(['Ver pendientes de otros agentes (1)', 'data-autofiltro-zona="lista"', "/cambios/{$c->id}\"", 'Ver y responder', 'id="cambios-por-responder"', 'Pendientes de tu respuesta', "/cambios/{$c->id}\""], false);
-        $this->puedeVer(3, '/cambios')->assertSee("/cambios/{$c->id}\"", false)->assertDontSee('Ver pendientes de otros agentes (');
+        // El compañero ve primero lo suyo y debajo, aparte, lo que le piden otros, al que lleva el botón de arriba.
+        $this->puedeVer(5, '/cambios')->assertSeeInOrder(['Ver pendientes de otros agentes (1)', 'data-autofiltro-zona="lista"', 'Mis cambios', 'id="cambios-por-responder"', 'De otros agentes: esperan tu respuesta (1)', 'Te lo pide Nº 102', 'Espera tu respuesta', "/cambios/{$c->id}\""], false);
+        $this->puedeVer(3, '/cambios')->assertSeeInOrder(['Mis cambios', 'Lo pediste tú', 'Falta que responda Nº 104'])->assertDontSee('Ver pendientes de otros agentes (')->assertDontSee('De otros agentes:');
         // Por defecto, después de aceptar el compañero falta que lo apruebe un responsable (ninguno de los dos agentes).
         $this->ok(5, "/cambios/{$c->id}/aceptar");
         $this->assertSame('pendiente_aprobaciones', DB::table('app_solicitudes_cambio')->where('id', $c->id)->value('estado'));

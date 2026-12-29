@@ -3663,8 +3663,16 @@ td .te-ojo dl > div { grid-template-columns: 1fr; }
 
 /* Recién apuntado a turnos extra: aviso junto a «Mi orden de preferencia» y los nuevos resaltados. */
 #mi-orden, .te-recien, #cambios-por-responder, #cambios-para-leer { scroll-margin-top: 5rem; }
+/* Cambios de turno: en azul lo que pides tú y en ámbar lo que te piden otros, también el botón que lleva a ello. */
 .cambios-ir-pendientes { margin: 0 0 1rem; }
-#cambios-por-responder, #cambios-para-leer { margin-top: 1.5rem; }
+.cambios-ir-pendientes .btn { background: #fef3c7; color: #78350f; border: 1px solid #f59e0b; }
+#cambios-por-responder, #cambios-para-leer { margin-top: 1.5rem; border: 1px solid #f59e0b; border-top-width: 5px; }
+.cambios-titulo { margin: 0 0 0.75rem; font-size: 1.15rem; }
+.cambio-quien { display: block; width: fit-content; justify-self: start; margin: 0 0 0.45rem; padding: 0.1rem 0.6rem; border-radius: 999px; font-size: 0.85rem; font-weight: 600; }
+.cambio-mio { background: #dbeafe; color: #1e3a8a; }
+.cambio-de-otro { background: #fef3c7; color: #78350f; }
+.cambio-cerrado { background: #e5e7eb; color: #1f2937; }
+.cambio-falta { display: block; margin-top: 0.3rem; color: #4b5563; font-size: 0.875rem; }
 .te-recien {
     margin: 0 0 0.75rem;
     padding: 0.75rem 1rem;
