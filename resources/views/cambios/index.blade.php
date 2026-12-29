@@ -33,7 +33,7 @@
 
     {{-- Primero la lista con lo suyo; lo que espera respuesta va debajo y desde aquí se llega con un toque. --}}
     @if ($pendientes->count() || $paraLeer->count())
-        <p class="cambios-ir-pendientes"><a class="btn btn-volver" href="{{ $pendientes->count() ? '#cambios-por-responder' : '#cambios-para-leer' }}">Ver pendientes ({{ $pendientes->count() + $paraLeer->count() }}) ↓</a></p>
+        <p class="cambios-ir-pendientes"><a class="btn btn-volver" href="{{ $pendientes->count() ? '#cambios-por-responder' : '#cambios-para-leer' }}">Ver pendientes de otros agentes ({{ $pendientes->count() + $paraLeer->count() }}) ↓</a></p>
     @endif
 
     @unless ($historial)@include('partials.pestanas-lista')@endunless
