@@ -19,7 +19,7 @@
         </div>
     @elseif ($vista === 'pendientes')
         <h1>Pendientes de {{ $tipo }}</h1>
-        <p class="text-muted">Solo visibles para el responsable de {{ $tipo }}.</p>
+        <p class="text-muted">Las aprueba o rechaza el responsable de {{ $tipo }}. El administrador y los responsables del cuadrante también las ven.</p>
     @else
         <h1>Historial de {{ $tipo }}</h1>
         <p class="text-muted">Visible para responsable de {{ $tipo }}, responsables del cuadrante y administradores.</p>
@@ -47,7 +47,7 @@
                     @if ($conAgente)<td data-label="Agente">{{ $nums[$s->solicitante_id] ?? '—' }}</td>@endif
                     <td data-label="Artículos">{{ $art($s) }}</td>
                     @if ($conEstado)<td data-label="Estado">@include('partials.estado', ['estado' => $s->estado])</td>@endif
-                    <td data-label=""><a class="btn btn-sm {{ $vista === 'pendientes' ? 'btn-primary' : 'btn-secondary' }}" href="{{ route('material.show', [$tipo, $s->id]) }}">{{ $vista === 'pendientes' ? 'Revisar' : 'Ver' }}</a></td>
+                    <td data-label=""><a class="btn btn-sm {{ $puedeResolver($s) ? 'btn-primary' : 'btn-secondary' }}" href="{{ route('material.show', [$tipo, $s->id]) }}">{{ $puedeResolver($s) ? 'Revisar' : 'Ver' }}</a></td>
                 </tr>
             @empty
                 <tr><td colspan="{{ $cols }}" class="text-muted">{{ ['mias' => 'Aún no tienes peticiones.', 'pendientes' => 'No hay peticiones pendientes.', 'historial' => 'Sin historial.'][$vista] }}</td></tr>

@@ -424,6 +424,16 @@ class GestionSolicitudesTest extends E2ETestCase
         $this->ok(self::AGENTE, '/vestuario', ['fecha' => Fechas::hoy(), 'firma' => 1, 'lineas' => [['articulo' => $articulo, 'cantidad' => 1, 'talla' => 'S', 'detalle' => 'Gorra']]]);
         $m = $this->ultimo('app_solicitudes_vestuario');
         $this->puedeVer(self::RESPONSABLE_CUADRANTE, "/vestuario/{$m->id}")->assertSee('Cancelar solicitud');
+        // Las pendientes las ven también el administrador y los responsables del cuadrante, pero solo las aprueba su responsable.
+        foreach ([1, self::RESPONSABLE_CUADRANTE] as $consulta) {
+            $this->puedeVer($consulta, '/vestuario')->assertSee('vista=pendientes', false);
+            $this->puedeVer($consulta, '/vestuario?vista=pendientes')->assertSee("/vestuario/{$m->id}\"", false)->assertDontSee('Revisar');
+            $this->puedeVer($consulta, "/vestuario/{$m->id}")->assertDontSee("/vestuario/{$m->id}/aprobar", false);
+            $this->rechazado($consulta, "/vestuario/{$m->id}/aprobar");
+        }
+        $this->puedeVer(self::JEFE, '/vestuario?vista=pendientes')->assertSee("/vestuario/{$m->id}\"", false)->assertSee('Revisar');
+        $this->puedeVer(self::AGENTE, '/vestuario')->assertDontSee('vista=pendientes', false);
+        $this->como(self::AGENTE)->get('/vestuario?vista=pendientes')->assertRedirect();
 
         // Sigue sin ser administrador: Configuraciones y generar cuadrantes, no.
         $this->noPuedeVer(self::RESPONSABLE_CUADRANTE, '/cuadrantes');

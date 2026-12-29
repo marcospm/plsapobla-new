@@ -45,6 +45,6 @@
 
 <div class="guia-caja guia-info">
     <p class="guia-caja-titulo">Quién las resuelve</p>
-    <p class="mb-0">Los responsables de vestuario y de armamento los elige el administrador o un responsable del cuadrante en <strong>Configuraciones</strong>. Si todavía no hay ninguno, la pantalla te lo dice. Cada responsable cambia la lista de su material con el botón <strong>Artículos</strong> de esa misma pantalla.</p>
+    <p class="mb-0">Los responsables de vestuario y de armamento los elige el administrador o un responsable del cuadrante en <strong>Configuraciones</strong>. Si todavía no hay ninguno, la pantalla te lo dice. Cada responsable cambia la lista de su material con el botón <strong>Artículos</strong> de esa misma pantalla. El administrador y los responsables del cuadrante también ven las peticiones pendientes, pero las aprueba el responsable de ese material.</p>
 </div>
 @endsection

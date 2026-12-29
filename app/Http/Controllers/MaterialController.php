@@ -25,7 +25,7 @@ class MaterialController extends Controller
         $u = $request->user();
         $tabla = MaterialService::TIPOS[$t]['tabla'];
         $vista = in_array($request->query('vista'), ['pendientes', 'historial'], true) ? $request->query('vista') : 'mias';
-        if (($vista === 'pendientes' && ! $this->svc->esResponsable($t, $u)) || ($vista === 'historial' && ! $this->svc->puedeVerHistorial($t, $u))) {
+        if ($vista !== 'mias' && ! $this->svc->puedeVerTodas($t, $u)) {
             return redirect()->route('material.index', $t)->withErrors(['permiso' => "No tienes acceso a esa lista de {$t}."]);
         }
         $fecha = fn ($v) => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $v) ? (string) $v : '';
@@ -40,7 +40,8 @@ class MaterialController extends Controller
             ->when($vista === 'pendientes', fn ($w) => $w->orderBy('s.fecha'), fn ($w) => $w->orderByDesc('s.id'))->paginate(10)->withQueryString();
 
         return view('material.index', ['tipo' => $t, 'vista' => $vista, 'q' => $q, 'lista' => $lista,
-            'nums' => Policia::pluck('numero_interno', 'id'), 'hayResponsables' => $this->svc->responsables($t)->isNotEmpty()]);
+            'nums' => Policia::pluck('numero_interno', 'id'), 'hayResponsables' => $this->svc->responsables($t)->isNotEmpty(),
+            'puedeResolver' => fn (object $s) => $this->svc->puedeResolver($t, $s, $u)]);
     }
 
     public function create(Request $request)

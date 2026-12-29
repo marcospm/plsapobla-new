@@ -68,7 +68,8 @@ class MaterialService
         return $this->responsables($tipo)->contains('id', $u->id);
     }
 
-    public function puedeVerHistorial(string $tipo, Policia $u): bool
+    /** Ver las peticiones de todos, pendientes y resueltas. Aprobarlas es solo del responsable de ese material. */
+    public function puedeVerTodas(string $tipo, Policia $u): bool
     {
         return $this->esResponsable($tipo, $u) || $u->gestionaCuadrante();
     }
