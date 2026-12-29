@@ -68,12 +68,23 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Una lista donde se espera un texto («?texto[]=x»): solo pasa si se manipula la dirección o el formulario.
         $exceptions->render(function (Throwable $e, Request $request) {
-            $deEntrada = str_contains($e->getMessage(), 'Array to string conversion') || str_contains($e->getMessage(), 'array given');
+            $deEntrada = str_contains($e->getMessage(), 'Array to string conversion') || str_contains($e->getMessage(), 'array given') || str_contains($e->getMessage(), 'offset of type array');
             if (! $deEntrada || $request->expectsJson() || ! array_filter($request->isMethod('GET') ? $request->query() : $request->all(), 'is_array')) {
                 return null;
             }
 
             return ($request->isMethod('GET') ? redirect($request->url()) : back())->withErrors(['error' => 'Los datos enviados no son válidos.']);
+        });
+
+        // Un día que no existe en la dirección («?fecha=2027-13-01»): se avisa en vez de dar un error.
+        $exceptions->render(function (Throwable $e, Request $request) {
+            $imposible = fn ($v) => is_string($v) && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $v, $m) && ! checkdate((int) $m[2], (int) $m[3], (int) $m[1]);
+            if ($e instanceof HttpException || ! $request->isMethod('GET') || ! array_filter($request->query(), $imposible)) {
+                return null;
+            }
+            $aviso = 'Esa fecha no existe. Revisa el día y el mes.';
+
+            return $request->expectsJson() ? response()->json(['message' => $aviso], 422) : redirect($request->url())->withErrors(['error' => $aviso]);
         });
 
         $exceptions->render(function (HttpException $e, Request $request) {

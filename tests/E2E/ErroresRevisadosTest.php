@@ -267,4 +267,22 @@ class ErroresRevisadosTest extends E2ETestCase
             }
         }
     }
+
+    public function test_12_una_direccion_con_datos_imposibles_avisa_y_no_rompe(): void
+    {
+        $parametros = ['estado', 'tipo', 'agente', 'texto'];
+        $rutas = collect(app('router')->getRoutes()->getRoutes())->filter(fn ($r) => in_array('GET', $r->methods(), true) && ! str_contains($r->uri(), '{') && str_starts_with($r->getActionName(), 'App\\'))
+            ->map(fn ($r) => '/'.ltrim($r->uri(), '/'))->unique()->push('/reportes/turnos-extra');
+        $rotas = [];
+        foreach ($rutas as $ruta) {
+            $casos = ['fecha=2027-13-01&policia=3', 'desde=2027-13-01&hasta=2027-02-31', 'mes=2027-13&dia=2027-13-01&crearFecha=2027-13-01', ...array_map(fn ($p) => "{$p}[]=x", $parametros)];
+            foreach ($casos as $caso) {
+                if (($codigo = $this->como(1)->get("{$ruta}?{$caso}")->getStatusCode()) >= 500) {
+                    $rotas[] = "{$ruta}?{$caso} ({$codigo})";
+                }
+            }
+        }
+        $this->assertSame([], $rotas);
+        $this->como(1)->getJson('/ap/turnos?fecha=2027-13-01')->assertStatus(422)->assertJson(['message' => 'Esa fecha no existe. Revisa el día y el mes.']);
+    }
 }
