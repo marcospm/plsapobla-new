@@ -31,7 +31,7 @@ class GuiasAlDiaTest extends E2ETestCase
         'cuadrante' => [
             '/inicio' => ['Mi cuadrante', 'Ver cuadrante completo', 'Cambios de turno'],
             '/cuadrante?mine=1' => ['Mi cuadrante', 'Plantilla', 'Más ▾', 'Descargar PDF', 'Ver leyenda', 'D* Día extra', 'T* Tarde extra', 'D+E Dos turnos', '✎ Notas', 'Pasa el ratón o toca un color para ver qué significa.', 'Puedes elegir tus propios colores', 'Pedir cambio de turno', 'Pedir AP', 'Pedir permiso', 'Quién trabaja ese día', 'Mis notas de este día', '+ Nota', 'Recordármelo', 'Días antes', 'A las', 'Añadir nota', 'Guardar nota', 'Editar', 'Borrar', 'Compartir', 'Generar link'],
-            '/cuadrante' => ['Cuadrante mensual', 'Descargar PDF', 'Pasa el ratón o toca un color para ver qué significa.', 'Puedes elegir tus propios colores', 'Toca un día para ver solo esa columna', 'Día 06–18', 'Tarde 18–06', 'Libre de ciclo', 'Vacaciones', 'Asuntos propios', 'Compensación', 'Baja', 'Permiso'],
+            '/cuadrante' => ['Cuadrante mensual', 'Descargar PDF', 'Pasa el ratón o toca un color para ver qué significa.', 'Puedes elegir tus propios colores', 'Toca un día para ver solo esa columna', 'Toca la casilla de un agente', 'Día 06–18', 'Tarde 18–06', 'Libre de ciclo', 'Vacaciones', 'Asuntos propios', 'Compensación', 'Baja', 'Permiso'],
         ],
         'cambio-de-turno' => [
             '/inicio' => ['Cambios de turno'],
@@ -135,7 +135,7 @@ class GuiasAlDiaTest extends E2ETestCase
         ],
         'notificaciones' => [
             '/inicio' => ['Mi cuenta', 'Mis notificaciones'],
-            '/notificaciones' => ['Mis notificaciones', 'Avisos recibidos', 'Borrar leídas', 'Sin leer', 'Qué avisos quiero recibir', 'Recibir avisos en la aplicación', 'App', 'Guardar preferencias',
+            '/notificaciones' => ['Mis notificaciones', 'Ajustes de las notificaciones', 'Avisos recibidos', 'Borrar leídas', 'Sin leer', 'Qué avisos quiero recibir', 'Recibir avisos en la aplicación', 'App', 'Guardar preferencias',
                 'Avisos en el móvil', 'Activar en este móvil', 'Móvil', 'Desmarcar todos los del móvil', 'Probar en 1 minuto', 'Dispositivos activados', 'Quitar'],
             '/perfil' => ['Avisos en el móvil', 'Activar en este móvil'],
         ],

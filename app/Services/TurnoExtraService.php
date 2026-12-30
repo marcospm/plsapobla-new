@@ -1543,7 +1543,7 @@ class TurnoExtraService
         $this->avisos->campanaPlantel('info', "Turno extra actualizado: {$label} el ".Fechas::corta($g['fecha'])." ({$plz}).", "/turnos-extra/local-{$rep}", 'turnos-extra', (int) $u->id);
         if ($cambioHorario) {
             foreach ($g['asignadas'] as $v) {
-                $this->avisos->campana((int) $v->policia_asignado_id, 'info', 'Han actualizado tu turno extra asignado al '.Fechas::corta($g['fecha'])." ({$label}).", '/turnos-extra', 'turnos-extra');
+                $this->avisos->campana((int) $v->policia_asignado_id, 'info', 'Han actualizado tu turno extra asignado al '.Fechas::corta($g['fecha'])." ({$label}).", "/turnos-extra/local-{$v->id}", 'turnos-extra');
             }
         }
 

@@ -97,7 +97,7 @@ class CuadranteAdminController extends Controller
     {
         $modo = $request->old('policias') ? '' : (string) $request->old('modo');
         $accion = match (true) {
-            in_array($modo, ['dia', 'noche', 'tutor'], true) => 'trabajar',
+            in_array($modo, ['dia', 'noche', 'horario', 'tutor'], true) => 'trabajar',
             $modo === 'libre' => 'libre',
             AusenciaDesdeCuadrante::esAusencia($modo) => 'ausencia',
             default => (string) $request->query('accion'),
@@ -166,8 +166,15 @@ class CuadranteAdminController extends Controller
     {
         abort_unless(CuadranteAdminService::puedeAjustar($request->user()), 403);
         $d = $request->validate(['policia_id' => ['required', 'integer'], 'fecha' => ['required', 'date_format:Y-m-d'], 'modo' => ['required', 'string'], 'motivo' => ['nullable', 'string', 'max:300'],
-            'turno' => ['nullable', 'string', 'max:40'], 'anio' => ['nullable', 'integer']]);
+            'turno' => ['nullable', 'string', 'max:40'], 'anio' => ['nullable', 'integer'],
+            'horario_turno' => ['nullable', 'required_if:modo,horario', 'in:dia,noche'], 'jornada_inicio' => ['nullable', 'required_if:modo,horario'], 'jornada_fin' => ['nullable', 'required_if:modo,horario']],
+            ['horario_turno.required_if' => 'Elige si ese horario cuenta como Día o como Tarde.', 'jornada_inicio.required_if' => 'Pon a qué hora empieza.', 'jornada_fin.required_if' => 'Pon a qué hora termina.']);
         $volver = redirect()->route('cuadrantes.ajuste', ['policia' => $d['policia_id'], 'fecha' => $d['fecha']]);
+        // «Otro horario»: un Día o una Tarde (lo que diga «Cuenta como») con las horas que se ponen.
+        $medida = $d['modo'] === 'horario' || $request->boolean('horario_medida');
+        if ($d['modo'] === 'horario') {
+            $d['modo'] = $d['horario_turno'];
+        }
 
         // Policía tutor no sustituye el día: crea un periodo de un día (en el cuadrante se ve «PT»).
         if ($d['modo'] === 'tutor') {
@@ -191,7 +198,6 @@ class CuadranteAdminController extends Controller
             return $volver->withErrors(['ajuste' => 'Elige quién cubre el turno.'])->withInput();
         }
         try {
-            $medida = $request->boolean('horario_medida');
             $creadas = $this->svc->aplicarAjuste($request->user(), (int) $d['policia_id'], $d['fecha'], $d['modo'], $d['motivo'] ?? null,
                 $medida ? (string) $request->input('jornada_inicio') : null, $medida ? (string) $request->input('jornada_fin') : null, $request->integer('tipo_permiso_id') ?: null,
                 $d['turno'] ?? null, isset($d['anio']) ? (int) $d['anio'] : null, $sustitutos, $request->boolean($d['modo'] === 'baja' ? 'cubrir_forzar' : 'forzar'),

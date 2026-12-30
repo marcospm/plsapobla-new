@@ -4,6 +4,7 @@ use App\Http\Middleware\AgenteActivo;
 use App\Http\Middleware\Inactividad;
 use App\Http\Middleware\ModuloActivo;
 use App\Http\Middleware\Rol;
+use App\Support\AvisoPendiente;
 use App\Support\ErrorNegocio;
 use App\Support\RegistroErrores;
 use Illuminate\Foundation\Application;
@@ -21,7 +22,11 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->redirectGuestsTo('/login');
+        $middleware->redirectGuestsTo(function (Request $request) {
+            AvisoPendiente::recordar($request);
+
+            return '/login';
+        });
         $middleware->redirectUsersTo('/inicio');
         // Wasmer sirve la app detrás de un proxy HTTPS.
         $middleware->trustProxies(at: '*');

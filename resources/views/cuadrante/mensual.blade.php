@@ -8,8 +8,9 @@
     $uid = (int) $user?->id;
     $hayGrupo = collect($vista['filas'])->contains(fn ($f) => $f['grupoId'] !== null);
     $ultimoGrupo = false;
-    // Quien gestiona: al tocar una celda se abre un panel con lo que puede hacer en ese día.
-    $conPanel = $puedeAjustar || $puedeCrearExtra || $puedeBaja;
+    // Con sesión, al tocar una celda se abre un panel con el detalle de ese día; quien gestiona, además, con lo que puede hacer en él.
+    $conPanel = ! $publica;
+    $gestionaDias = $puedeAjustar || $puedeCrearExtra || $puedeBaja;
     // Los avisos «!» de dotación baja, solo para quien gestiona (supervisor, admin, responsable del cuadrante o quien crea turnos extra);
     // la fila de totales (p. ej. 2/3) la ve todo el mundo.
     $verAvisosDotacion = ! $publica && ($puedeAjustar || $puedeCrearExtra || $user->isSupervisor());
@@ -36,7 +37,7 @@
     @include('partials.selector-mes', $publica ? ['accionMes' => route('vista'), 'urlMes' => fn (string $mes) => route('vista', ['mes' => $mes])] : [])
 
     <p class="cuadrante-scroll-hint no-print">↔ Desliza horizontalmente para ver todos los días del mes.</p>
-    <p class="text-muted no-print cuadrante-dia-filter-help">Toca un día para ver solo esa columna y quién trabaja ese día. Vuelve a tocarlo para mostrar todo.</p>
+    <p class="text-muted no-print cuadrante-dia-filter-help">Toca un día para ver solo esa columna y quién trabaja ese día. Vuelve a tocarlo para mostrar todo.@if ($conPanel) Toca la casilla de un agente para ver su turno de ese día.@endif</p>
 
     <div class="cuadrante-mensual-wrapper">
         <h2 class="cuadrante-mensual-titulo">{{ $vista['monthLabel'] }}</h2>
@@ -145,12 +146,13 @@
     @if ($conPanel)
         <dialog class="panel-celda" id="panel-celda" aria-labelledby="panel-celda-titulo">
             <div class="panel-celda-cab">
-                <div><h2 id="panel-celda-titulo"></h2><p class="text-muted texto-peq m-0" id="panel-celda-detalle"></p></div>
+                <div><h2 id="panel-celda-titulo"></h2><p @class(['m-0', 'text-muted texto-peq' => $gestionaDias]) id="panel-celda-detalle"></p></div>
                 <button type="button" class="panel-celda-cerrar" id="panel-celda-cerrar" aria-label="Cerrar">×</button>
             </div>
             <div class="panel-celda-cuerpo">
                 <p class="computo-dia" id="pc-computo" hidden></p>
                 {{-- Solo sale lo que se puede hacer según lo que lleva el día (data-para). --}}
+                @if ($gestionaDias)
                 <div class="acciones-dia panel-celda-acciones">
                     @if ($puedeAjustar)
                         <a class="btn btn-primary" id="pc-solicitud" href="#" hidden>Ver la solicitud<small>Para consultarla o cancelarla</small></a>
@@ -165,6 +167,7 @@
                     @endif
                     @if ($puedeCrearExtra)<a class="btn btn-secondary" id="pc-extra" href="#">Convocar un turno extra para la plantilla<small>Se apunta quien quiera hacerlo</small></a>@endif
                 </div>
+                @endif
                 @if ($puedeAjustar)
                     <div class="panel-celda-pie">
                         <details id="pc-historial-caja"><summary>Historial de este día <span id="pc-historial-n"></span></summary>
@@ -233,7 +236,7 @@
     }
 })();
 
-// Panel de una celda: lo que se puede hacer con ese día según lo que lleva, y lo que ha pasado en él.
+// Panel de una celda: qué turno lleva ese día y, para quien gestiona, lo que se puede hacer con él y lo que ha pasado.
 (function () {
     var panel = document.getElementById('panel-celda');
     if (!panel || typeof panel.showModal !== 'function') return; // sin <dialog>, el enlace lleva al ajuste como siempre
@@ -244,7 +247,10 @@
         extra: @json(route('turnos-extra.index')),
         historial: @json(route('cuadrantes.historial'))
     };
-    var fechaLarga = function (f) { var p = f.split('-'); return p[2] + '/' + p[1] + '/' + p[0]; };
+    var fechaLarga = function (f) {
+        var p = f.split('-');
+        return ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'][new Date(p[0], p[1] - 1, p[2]).getDay()] + ' ' + p[2] + '/' + p[1] + '/' + p[0];
+    };
     function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
     document.getElementById('panel-celda-cerrar').addEventListener('click', function () { panel.close(); });
     panel.addEventListener('click', function (e) { if (e.target === panel) panel.close(); });

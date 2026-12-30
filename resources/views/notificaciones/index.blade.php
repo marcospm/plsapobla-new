@@ -19,6 +19,10 @@
         @if ($sinLeer)<a class="btn btn-secondary" href="#lista-notificaciones">Ver {{ $sinLeer }} sin leer ↓</a>@endif
     </x-cabecera>
 
+    {{-- Plegado para que la lista de avisos quede arriba. --}}
+    <details class="card mb-4 te-plegable" id="ajustes-avisos">
+    <summary><span>Ajustes de las notificaciones</span></summary>
+    <div class="te-plegable-body">
     @include('partials.avisos-movil', ['movilMarcados' => count(array_filter($prefs['movilByKey']))])
 
     <details class="card mb-4" id="preferencias"><summary class="card-body" style="cursor:pointer"><strong style="font-size:1.1rem">Qué avisos quiero recibir</strong>
@@ -41,6 +45,8 @@
             <p class="form-help">Los del móvil solo llegan a los dispositivos activados en <a href="#movil">Avisos en el móvil</a>.</p>
             <button class="btn btn-primary" type="submit">Guardar preferencias</button>
         </form>
+    </details>
+    </div>
     </details>
 
     <div class="card" id="lista-notificaciones"><div class="card-body">
@@ -83,9 +89,15 @@
 
 @push('scripts')
 <script>
-// Al llegar desde un enlace a las preferencias, se abren.
+// Al llegar desde un enlace a los ajustes (#movil o #preferencias), se despliegan.
 (function () {
-    function abrir() { if (location.hash === '#preferencias') { document.getElementById('preferencias').open = true; } }
+    function abrir() {
+        if (['#ajustes-avisos', '#movil', '#preferencias'].indexOf(location.hash) < 0) return;
+        var destino = document.querySelector(location.hash);
+        document.getElementById('ajustes-avisos').open = true;
+        if (location.hash === '#preferencias') { destino.open = true; }
+        destino.scrollIntoView();
+    }
     abrir();
     window.addEventListener('hashchange', abrir);
 })();

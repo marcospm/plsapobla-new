@@ -43,16 +43,16 @@ class AjusteHorarioJornadaTest extends E2ETestCase
         $f = $this->tardeConLibreDespues();
         $this->puedeVer(1, '/cuadrante?mes='.substr($f, 0, 7))->assertSee('id="pc-turno"', false)->assertSee('Cambiar turno u horario')->assertSee("'&accion=turno'", false);
 
-        // Con ?accion=turno la tarde ya está elegida, la casilla marcada y las horas a la vista.
+        // Con ?accion=turno sale elegido «Otro horario», con sus horas a la vista: ni Día ni Tarde quedan marcados.
         $html = $this->puedeVer(1, '/cuadrantes/ajuste?policia='.self::AGENTE."&fecha={$f}&accion=turno")->getContent();
-        preg_match('/<input type="radio" name="modo" value="noche"[^>]*>/', $html, $radio);
-        $this->assertStringContainsString('checked', $radio[0] ?? '', $radio[0] ?? 'sin radio de tarde');
-        $this->assertMatchesRegularExpression('/id="aj-horario-medida" checked/', $html);
+        $marcado = fn (string $modo) => preg_match('/<input type="radio" name="modo" value="'.$modo.'"[^>]*checked/', $html) === 1;
+        $this->assertSame([false, false, true], array_map($marcado, ['dia', 'noche', 'horario']));
+        $this->assertMatchesRegularExpression('/<option value="noche"\s+selected/', $html, 'Cuenta como Tarde, el turno que tiene');
         $this->assertDoesNotMatchRegularExpression('/id="aj-horario"[^>]*hidden/', $html);
         // Sin el parámetro, nada preseleccionado.
         $sin = $this->puedeVer(1, '/cuadrantes/ajuste?policia='.self::AGENTE."&fecha={$f}")->getContent();
         $this->assertMatchesRegularExpression('/id="aj-accion"\s+hidden/', $sin);
-        $this->assertDoesNotMatchRegularExpression('/id="aj-horario-medida" checked/', $sin);
+        $this->assertDoesNotMatchRegularExpression('/name="modo" value="(dia|noche|horario)"[^>]*checked/', $sin);
     }
 
     public function test_una_tarde_de_14_a_18_se_ve_en_el_cuadrante_y_deja_hacer_un_extra_de_dia_al_dia_siguiente(): void
@@ -97,6 +97,24 @@ class AjusteHorarioJornadaTest extends E2ETestCase
         // Poner el horario normal del turno no deja marca de horario a medida.
         $this->ok(1, '/cuadrantes/ajuste', $base + ['jornada_inicio' => '18:00', 'jornada_fin' => '06:00']);
         $this->assertSame(['noche'], Jornada::agenda(self::AGENTE, $f));
+    }
+
+    public function test_otro_horario_se_guarda_como_el_turno_en_el_que_cuenta(): void
+    {
+        $f = $this->tardeConLibreDespues();
+        $url = '/cuadrantes/ajuste?policia='.self::AGENTE."&fecha={$f}&accion=turno";
+        $base = ['policia_id' => self::AGENTE, 'fecha' => $f, 'modo' => 'horario', 'jornada_inicio' => '10:00', 'jornada_fin' => '16:00'];
+        $this->assertStringContainsString('cuenta como Día o como Tarde', $this->rechazado(1, '/cuadrantes/ajuste', $base));
+        $this->assertStringContainsString('a qué hora termina', $this->rechazado(1, '/cuadrantes/ajuste', ['jornada_fin' => '', 'horario_turno' => 'dia'] + $base));
+        // Si no se puede (horas iguales), vuelve con lo que se había puesto.
+        $this->como(1)->from($url)->post('/cuadrantes/ajuste', ['jornada_fin' => '10:00', 'horario_turno' => 'dia'] + $base)->assertSessionHasErrors();
+        $html = $this->get($url)->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('/name="modo" value="horario"[^>]*checked/', $html);
+        $this->assertMatchesRegularExpression('/<option value="dia"\s+selected/', $html);
+
+        $this->ok(1, '/cuadrantes/ajuste', $base + ['horario_turno' => 'dia']);
+        $this->assertSame(['dia@10:00-16:00'], Jornada::agenda(self::AGENTE, $f));
+        $this->ok(1, '/cuadrantes/ajuste/quitar', ['policia_id' => self::AGENTE, 'fecha' => $f]);
     }
 
     public function test_sin_cuadrante_este_mes_se_abre_el_primer_mes_que_lo_tiene(): void

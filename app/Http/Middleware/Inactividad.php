@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\AvisoPendiente;
 use App\Support\Reglas;
 use Closure;
 use Illuminate\Http\Request;
@@ -42,7 +43,11 @@ class Inactividad
                 return response()->json(['message' => self::mensaje()], 401);
             }
 
-            return redirect()->route('login')->withErrors(['username' => self::mensaje()]);
+            AvisoPendiente::recordar($request);
+            // Al volver a entrar se abre lo que se quería ver (p. ej. un aviso tocado en el móvil).
+            $login = $request->isMethod('GET') ? redirect()->guest(route('login')) : redirect()->route('login');
+
+            return $login->withErrors(['username' => self::mensaje()]);
         }
 
         $request->session()->put(self::CLAVE, time());

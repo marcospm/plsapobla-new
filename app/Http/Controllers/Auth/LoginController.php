@@ -7,6 +7,7 @@ use App\Http\Middleware\Inactividad;
 use App\Mail\CodigoEntrar;
 use App\Models\Policia;
 use App\Support\AppState;
+use App\Support\AvisoPendiente;
 use App\Support\Reglas;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -233,6 +234,13 @@ class LoginController extends Controller
             DB::table('policias')->where('id', $policia->id)->update(['ultimo_login' => now()]);
         } catch (\Throwable $e) {
             report($e);
+        }
+
+        // Había tocado un aviso sin la sesión abierta: se va a él.
+        if ($aviso = AvisoPendiente::recoger($request, $policia)) {
+            $request->session()->forget('url.intended');
+
+            return redirect($aviso);
         }
 
         // Al entrar se ve el cuadrante propio (o el completo si no tiene ninguno, p. ej. la jefatura);

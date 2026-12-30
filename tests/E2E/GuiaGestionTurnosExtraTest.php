@@ -88,6 +88,9 @@ class GuiaGestionTurnosExtraTest extends E2ETestCase
         $this->sigueEnLaApp("/cuadrantes/ajuste/horas?policia=3&fecha={$libre}", ['Añadir horas extra', 'Empieza', 'Termina', 'Motivo', 'Asignar igualmente']);
         $this->sigueEnLaApp("/cuadrantes/ajuste?policia=3&fecha={$libre}&accion=trabajar", ['Ponerle a trabajar', 'Otras horas', 'Un turno suyo que se mueve de otro día', 'Qué día deja de trabajar', 'No suma horas extra']);
 
+        $trabaja = $this->diaTrabajo(3, $this->dia(45))[0];
+        $this->sigueEnLaApp("/cuadrantes/ajuste?policia=3&fecha={$trabaja}&accion=turno", ['Cambiar turno u horario', 'Otro horario', 'Empieza', 'Termina', 'Cuenta como']);
+
         // Publicar desde el paso 1, con el turno del 102 (grupo 1) y el del 105 (grupo 2).
         $filas = array_column(app(TurnoExtraService::class)->turnosPorCubrir(), 'valor');
         $this->assertGreaterThanOrEqual(2, count($filas));

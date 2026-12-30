@@ -139,7 +139,7 @@ class NotificacionController extends Controller
         if (preg_match('#^/turnos-extra/(\d+)$#', $h, $m)) {
             $h = "/turnos-extra/local-{$m[1]}";
         }
-        $validas = '#^/(ap|bajas|compensacion|vacaciones|cambios|prolongacion|turnos-especificos|turnos-extra|hojas-horas-extra|cuadrante|perfil|prioridad|notificaciones|sugerencias|ordenes-servicio|vestuario|armamento|policias|configuraciones|inicio|informes-fin-de-semana|hojas-servicio|avisos-aemet)(/[\w-]+)*$#';
+        $validas = '#^/(ap|bajas|compensacion|vacaciones|permisos|cambios|prolongacion|turnos-especificos|turnos-extra|hojas-horas-extra|cuadrante|perfil|prioridad|notificaciones|sugerencias|ordenes-servicio|vestuario|armamento|policias|configuraciones|inicio|informes-fin-de-semana|hojas-servicio|avisos-aemet)(/[\w-]+)*$#';
         if (preg_match($validas, $h)) {
             return url($h).$ancla;
         }
@@ -182,6 +182,10 @@ class NotificacionController extends Controller
             ComoUsuario::run($request->user(), fn () => DB::table('app_notificaciones')->where('id', $id)->update(['read' => true, 'read_at' => now()]));
         }
 
+        // Desde el móvil, el texto del aviso sale arriba en la pantalla que se abre: a veces es una lista y no se sabría qué era.
+        if ($request->boolean('movil')) {
+            $request->session()->flash('avisoAbierto', $n->message);
+        }
         $url = self::url($n->hash);
         if ($lista = self::listaSiSeBorro($url)) {
             return redirect($lista)->with('status', 'Ese aviso es de algo que ya no existe: se borró después de avisarte.');

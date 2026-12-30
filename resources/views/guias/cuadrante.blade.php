@@ -73,6 +73,7 @@
     <p>Salen todos los agentes, por grupos, y todos los días del mes. En el móvil, desliza de lado para ver todos los días.</p>
     <p>Con <strong>Descargar PDF</strong> lo descargas en una sola hoja, con el mes arriba.</p>
     <p><strong>Toca un día</strong> para ver solo esa columna y quién trabaja. Tócalo otra vez para verlo todo.</p>
+    <p><strong>Toca la casilla de un agente</strong> en un día para ver su turno: si es Día o Tarde, el horario, si es extra o si está ausente.</p>
     <p>Cuando alguien está de vacaciones, de baja, tiene un cambio de turno o un turno extra, ya sale reflejado aquí.</p>
 </x-guia-paso>
 

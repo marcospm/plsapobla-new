@@ -416,12 +416,13 @@ class CapturasGuiasTest extends E2ETestCase
         $this->foto('n05-mensaje-general', '.mensaje-general button', '.mensaje-general');
         $this->volcar('notificaciones', '/notificaciones');
         $this->foto('n03-lista', 'a[href*="ver=nuevas"], form[action*="leer-todas"] button', '#lista-notificaciones');
-        $this->ultimoHtml = str_replace('id="preferencias"', 'id="preferencias" open', $this->ultimoHtml);
+        $this->ultimoHtml = str_replace(['id="ajustes-avisos"', 'id="preferencias"'], ['id="ajustes-avisos" open', 'id="preferencias" open'], $this->ultimoHtml);
         $this->foto('n04-preferencias', 'button[type="submit"]', '#preferencias, details.notif-preferencias, form[action$="/preferencias"]');
         $estado = fn (string $e) => 'document.querySelectorAll("#movil [data-estado]").forEach(function(d){d.hidden=d.dataset.estado!=="'.$e.'"});';
         $this->foto('n07-activar-movil', '.js-movil-activar', '#movil', null, 400, 3, $estado('inactivo'));
         $movil = DB::table(PushMovilService::MOVILES)->insertGetId(['policia_id' => $a, 'huella' => str_repeat('a', 64), 'endpoint' => 'https://fcm.googleapis.com/a', 'p256dh' => 'a', 'auth' => 'a', 'nombre' => 'Chrome en Android', 'creado_en' => now()]);
         $this->volcar('notificaciones-movil', '/notificaciones');
+        $this->ultimoHtml = str_replace('id="ajustes-avisos"', 'id="ajustes-avisos" open', $this->ultimoHtml);
         $this->foto('n08-probar-movil', '.js-movil-probar', '#movil', null, 400, 3, $estado('activo').'document.querySelector(".js-movil-este").hidden=false;');
         DB::table(PushMovilService::MOVILES)->where('id', $movil)->delete();
         $this->ok(1, '/mensajes-generales/'.DB::table('app_mensajes_generales')->max('id').'/leer');

@@ -31,7 +31,7 @@
 </x-guia-paso>
 
 <x-guia-paso numero="3" titulo="La lista de avisos" img="n03-lista.png" movil alt="Lista Mis notificaciones con filtros">
-    <p>Arriba están las opciones para elegir qué recibes. Debajo, en <strong>Avisos recibidos</strong>, tienes la lista. Si te queda alguno por leer, el botón <strong>Ver … sin leer</strong> te lleva directo.</p>
+    <p>En <strong>Avisos recibidos</strong> tienes la lista. Arriba, plegado, está <strong>Ajustes de las notificaciones</strong>: tócalo para elegir qué recibes. Si te queda alguno por leer, el botón <strong>Ver … sin leer</strong> te lleva directo.</p>
     <p>Los avisos salen agrupados por día, los más nuevos arriba. Los que no has leído llevan la marca <strong>Nueva</strong>.</p>
     <p><strong>Toca un aviso</strong> para ir a la pantalla donde está lo que te explica (por ejemplo, tu solicitud de vacaciones). Al abrirlo, queda leído.</p>
     <p>Con <strong>Sin leer</strong> ves solo los que no has leído, y con los botones de cada tipo (Vacaciones, Turnos extra…) los filtras por tema.</p>
@@ -41,7 +41,7 @@
 <h2 class="guia-part">Elegir qué avisos quieres recibir</h2>
 
 <x-guia-paso numero="4" titulo="«Qué avisos quiero recibir»" img="n04-preferencias.png" movil alt="Tabla de preferencias de avisos con las columnas App y Móvil">
-    <p>Arriba en <strong>Mis notificaciones</strong>, toca <strong>Qué avisos quiero recibir</strong> para desplegarlo. Solo salen los temas que te afectan a ti, con dos columnas:</p>
+    <p>Arriba en <strong>Mis notificaciones</strong>, toca <strong>Ajustes de las notificaciones</strong> y, dentro, <strong>Qué avisos quiero recibir</strong>. Solo salen los temas que te afectan a ti, con dos columnas:</p>
     <ul>
         <li><strong>App</strong>: la campana.</li>
         <li><strong>Móvil</strong>: solo llegan si has activado tu móvil (parte siguiente). Con <strong>Desmarcar todos los del móvil</strong> los quitas de golpe y marcas solo los que quieras.</li>
@@ -64,14 +64,14 @@
 </div>
 
 <x-guia-paso numero="5" titulo="Toca «Activar en este móvil»" img="n07-activar-movil.png" movil alt="Apartado Avisos en el móvil con el botón Activar en este móvil">
-    <p>En <strong>Mis notificaciones</strong> o en <strong>Mi perfil</strong>, busca el apartado <strong>Avisos en el móvil</strong> y toca <strong>Activar en este móvil</strong>.</p>
+    <p>En <strong>Mis notificaciones</strong> → <strong>Ajustes de las notificaciones</strong>, o en <strong>Mi perfil</strong>, busca el apartado <strong>Avisos en el móvil</strong> y toca <strong>Activar en este móvil</strong>.</p>
     <p>El móvil te pregunta si dejas que la web te envíe avisos: toca <strong>Permitir</strong>.</p>
     <p>Ya está: desde ese momento te llegan <strong>todos</strong> los avisos (a los supervisores, menos los cambios de turno de los demás). Si alguno no lo quieres, desmárcalo en la columna <strong>Móvil</strong> (paso 4).</p>
 </x-guia-paso>
 
 <x-guia-paso numero="6" titulo="Haz la prueba" img="n08-probar-movil.png" movil alt="Botón Probar en 1 minuto y lista de dispositivos activados">
     <p>Toca <strong>Probar en 1 minuto</strong> y bloquea el móvil o cambia de app. En menos de un minuto te llega un aviso de prueba.</p>
-    <p>Al tocar un aviso se abre la app en lo que te explica. Si la sesión se ha cerrado, primero tendrás que entrar.</p>
+    <p>Al tocar un aviso se abre la app en lo que te explica, con el texto del aviso arriba (<strong>Tu aviso</strong>). Si la sesión se ha cerrado, primero tendrás que entrar y después se abre el aviso.</p>
     <p>En <strong>Dispositivos activados</strong> ves dónde los recibes. Con <strong>Quitar</strong> dejas de recibirlos en ese dispositivo.</p>
 </x-guia-paso>
 

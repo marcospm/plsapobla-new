@@ -110,7 +110,14 @@ class MejorasGestionTest extends E2ETestCase
         $this->assertStringNotContainsString('leyenda-dotacion', $agente);
         $supervisor = $this->puedeVer(2, "/cuadrante?mes={$mes}")->getContent();
         $this->assertMatchesRegularExpression('/dia-dotacion-(link|marca)/', $supervisor, 'El supervisor ve los avisos «!»');
-        $this->assertStringNotContainsString('id="panel-celda"', $agente);
+        // Cualquier agente ve el detalle del día de otro, sin nada de gestión.
+        $this->assertStringContainsString('id="panel-celda"', $agente);
+        $this->assertMatchesRegularExpression('/class="celda-enlace js-celda" data-policia="5"[^>]*data-detalle="(Día|Tarde) \(/', $agente);
+        foreach (['panel-celda-acciones', 'id="pc-', 'data-computo'] as $gestion) {
+            $this->assertStringNotContainsString($gestion === 'id="pc-' ? 'id="pc-turno"' : 'class="'.$gestion, $agente);
+        }
+        $this->assertStringNotContainsString('id="pc-historial"', $agente);
+        $this->assertDoesNotMatchRegularExpression('/data-computo="/', $agente);
 
         // Historial del día: solo quien puede ajustar.
         $this->como(self::AGENTE)->getJson('/cuadrantes/ajuste/historial?policia='.self::AGENTE.'&fecha='.self::$festivo)->assertForbidden();

@@ -16,7 +16,7 @@
 <div class="container">
     <x-cabecera :titulo="$titulo" ayuda="Cambia lo que hace un agente un día concreto." :volver="route('cuadrante', ['mes' => substr($fecha, 0, 7)])">
         @if (in_array($accion, ['trabajar', 'turno', null], true))
-            <x-slot:mas>Día o Tarde cambian el turno que tiene ese día. Si ese día libra, cuenta como turno extra (12 h, o las del horario que pongas), salvo que sea un turno suyo que mueves de otro día: eliges cuál y ese día queda libre. Puedes cambiar el horario de la jornada (por ejemplo, una tarde de 14:00 a 18:00): hasta 12 h no suma horas extra; lo que pase de 12 h se suma solo a sus horas extra. Se comprueban el descanso y las horas máximas: si no se cumplen, te lo dice y puedes marcar «Asignar igualmente».</x-slot:mas>
+            <x-slot:mas>Día o Tarde cambian el turno que tiene ese día. Si ese día libra, cuenta como turno extra (12 h, o las del horario que pongas), salvo que sea un turno suyo que mueves de otro día: eliges cuál y ese día queda libre. Con «Otro horario» pones las horas de la jornada (por ejemplo, de 14:00 a 18:00) y si cuenta como Día o como Tarde: hasta 12 h no suma horas extra; lo que pase de 12 h se suma solo a sus horas extra. Se comprueban el descanso y las horas máximas: si no se cumplen, te lo dice y puedes marcar «Asignar igualmente».</x-slot:mas>
         @endif
         @if (in_array($accion, ['ausencia', null], true))
             <x-slot:mas>AP, vacaciones, compensación, baja y permiso se registran como si los pidieras en nombre del agente desde su apartado, con las mismas reglas (antelación, días que le quedan, dotación mínima, otras ausencias…): si no se cumple alguna, no se pone y te dice por qué. Si se cumplen, quedan aprobadas, salen en su lista, gastan días y se avisa al agente; para quitarlas, cancélalas desde la lista. El AP y la baja piden motivo (mínimo 5 caracteres); el permiso, su tipo (el documento no hace falta). Si el día tiene varios turnos, elige de cuál es el AP o la compensación. En las vacaciones puedes elegir de qué año son los días; en el AP lo pone la app: primero los que le quedan del año anterior.</x-slot:mas>
@@ -88,11 +88,13 @@
                     $propios = $trabajos->reject(fn ($d) => $extras->has(trim((string) $d->turno)));
                     $turnoHoy = $propios->count() === 1 ? $CM::normalizar($propios->first()->turno) : null;
                     $jornada = $deMas->isNotEmpty() ? ($aj['jornada'] ?? null) : null;
-                    // «Cambiar turno u horario»: el turno que tiene ya elegido y las horas a la vista.
+                    // «Cambiar turno u horario»: «Otro horario» ya elegido, con las horas que tiene a la vista.
                     $pideHorario = $accion === 'turno' && in_array($turnoHoy, ['dia', 'noche'], true);
-                    $modoInicial = old('policias') ? null : old('modo', $pideHorario ? $turnoHoy : ($accion === 'libre' ? 'libre' : null));
+                    $modoInicial = old('policias') ? null : old('modo', $pideHorario ? 'horario' : ($accion === 'libre' ? 'libre' : null));
                     $conHorario = $dias->first(fn ($d) => $d->tipo === 'trabajo' && ! empty($d->hora_inicio));
-                    $medida = old('horario_medida', old('modo') ? null : ($pideHorario ? '1' : null)) === '1';
+                    $esTurno = in_array($modoInicial, ['dia', 'noche', 'horario'], true);
+                    // Con otro horario, si cuenta como Día o como Tarde: de entrada, el turno que tiene.
+                    $cuentaComo = old('policias') ? $turnoHoy : old('horario_turno', $turnoHoy);
                     $deTrabajo = in_array($accion, ['trabajar', 'turno'], true);
                     // Solo si la app ya ha dicho que no cumple el descanso o las horas máximas.
                     $haceFaltaForzar = ! old('policias') && str_contains((string) $errors->first('ajuste'), 'Asignar igualmente');
@@ -102,11 +104,12 @@
                         @foreach (['dia', 'noche'] as $k)
                             <label class="opcion-caja"><input type="radio" name="modo" value="{{ $k }}" required @checked($modoInicial === $k)> <span><strong>{{ $modos[$k][0] }}</strong><br><small class="text-muted">{{ $modos[$k][1] }}</small></span></label>
                         @endforeach
+                        <label class="opcion-caja"><input type="radio" name="modo" value="horario" required @checked($modoInicial === 'horario')> <span><strong>Otro horario</strong><br><small class="text-muted">Un Día o una Tarde con otras horas</small></span></label>
                         @if (! $tutor && $esTutor)
                             <label class="opcion-caja"><input type="radio" name="modo" value="tutor" required @checked($modoInicial === 'tutor')> <span><strong>Policía tutor</strong><br><small class="text-muted">Se ve «PT» y el turno deja de contar</small></span></label>
                         @endif
                         @if ($accion === 'trabajar' && $estado === 'libre')
-                            <a class="opcion-caja" id="aj-otras-horas" href="{{ route('cuadrantes.horas', $datosDia) }}"><span><strong>Otras horas</strong><br><small class="text-muted">De qué hora a qué hora</small></span></a>
+                            <a class="opcion-caja" id="aj-otras-horas" href="{{ route('cuadrantes.horas', $datosDia) }}"><span><strong>Otras horas</strong><br><small class="text-muted">Horas extra sueltas</small></span></a>
                         @endif
                     </div>
                 </fieldset>
@@ -124,16 +127,19 @@
                         @if ($extras->isNotEmpty())<strong class="texto-error">Pierde también el turno extra {{ $extras->keys()->map(fn ($t) => $CM::labelTurno($t))->implode(' y ') }}</strong> y se le avisa.@endif
                         @if ($solicitud) La ausencia que tiene aprobada deja de cubrir ese día.@endif</p>
                 </fieldset>
-                <div id="aj-horario" class="mb-3" @if (! in_array($modoInicial, ['dia', 'noche'], true)) hidden @endif>
-                    <label class="d-flex gap-2 casilla-texto"><input type="checkbox" name="horario_medida" value="1" id="aj-horario-medida" @checked($medida)> Cambiar el horario de la jornada (por ejemplo, una tarde de 14:00 a 18:00)</label>
-                    <div class="d-flex gap-2 flex-wrap mt-2" id="aj-horario-horas" @unless ($medida) hidden @endunless>
+                <div id="aj-horario" class="mb-3" @if ($modoInicial !== 'horario') hidden @endif>
+                    <div class="d-flex gap-2 flex-wrap">
                         <div class="form-group"><label class="form-label" for="aj-ji">Empieza</label><input class="form-control" type="time" id="aj-ji" name="jornada_inicio" value="{{ old('policias') ? '' : old('jornada_inicio', $jornada[0] ?? $conHorario->hora_inicio ?? '') }}"></div>
                         <div class="form-group"><label class="form-label" for="aj-jf">Termina</label><input class="form-control" type="time" id="aj-jf" name="jornada_fin" value="{{ old('policias') ? '' : old('jornada_fin', $jornada[1] ?? $conHorario->hora_fin ?? '') }}"></div>
+                        <div class="form-group"><label class="form-label" for="aj-horario-turno">Cuenta como</label>
+                            <select class="form-control" id="aj-horario-turno" name="horario_turno"><option value="">— Elige —</option>
+                                @foreach (['dia' => 'Día', 'noche' => 'Tarde'] as $k => $nombreTurno)<option value="{{ $k }}" @selected($cuentaComo === $k)>{{ $nombreTurno }}</option>@endforeach
+                            </select></div>
                     </div>
-                    <p class="form-help" id="aj-horario-ayuda" @unless ($medida) hidden @endunless>Si termina antes de empezar, acaba al día siguiente. Lo que pase de 12 h son horas extra. Con menos horas de jornada, el agente tiene más margen de descanso para turnos extra.</p>
+                    <p class="form-help">«Cuenta como»: si en el cuadrante sale como D o como T (letra y color) y en qué turno suma como policía de servicio. Si termina antes de empezar, acaba al día siguiente. Lo que pase de 12 h son horas extra. Con menos horas de jornada, el agente tiene más margen de descanso para turnos extra.</p>
                 </div>
                 @if ($seriaExtra && $estado !== 'trabaja')
-                    <fieldset id="aj-extra" class="form-group" @if (! in_array($modoInicial, ['dia', 'noche'], true)) hidden @endif><legend class="form-label">Ese día libra. ¿Qué es?</legend>
+                    <fieldset id="aj-extra" class="form-group" @if (! $esTurno) hidden @endif><legend class="form-label">Ese día libra. ¿Qué es?</legend>
                         <label class="d-flex gap-2 casilla-texto mb-2"><input type="radio" name="como" value="extra" @checked(old('como', 'extra') === 'extra')> Un turno extra: se suma a sus horas extra</label>
                         <label class="d-flex gap-2 casilla-texto mb-2"><input type="radio" name="como" value="mover" @checked(old('como') === 'mover') @disabled(! $paraMover)> Un turno suyo que se mueve de otro día: no suma horas extra</label>
                         <div id="aj-mover" @if (old('como') !== 'mover') hidden @endif>
@@ -317,12 +323,18 @@
     var cuenta = impacto ? JSON.parse(impacto.getAttribute('data-cuenta')) : null;
     // Qué turnos pasa a cubrir cada opción.
     var pone = { dia: ['dia'], noche: ['noche'] };
+    // Día o Tarde, también cuando se elige «Otro horario» (el de «Cuenta como»); si no, lo que se haya marcado.
+    var cuentaComo = document.getElementById('aj-horario-turno');
+    function modoDe(marcado) {
+        if (!marcado) return '';
+        return marcado.value === 'horario' ? cuentaComo.value : marcado.value;
+    }
     // Si lo elegido suma horas extra (las mismas horas que cuenta Prioridad al guardarlo).
     function pintarComputo(marcado) {
         var caja = document.getElementById('aj-computo');
         if (!caja) return;
-        var modo = marcado ? marcado.value : '', texto = '', suma = false, yaTiene = caja.dataset.extras, minutos = 720;
-        if (document.getElementById('aj-horario-medida').checked) {
+        var modo = modoDe(marcado), texto = '', suma = false, yaTiene = caja.dataset.extras, minutos = 720;
+        if (marcado && marcado.value === 'horario') {
             var m = function (id) { var h = document.getElementById(id).value.split(':'); return h.length < 2 ? NaN : h[0] * 60 + Number(h[1]); };
             minutos = (m('aj-jf') - m('aj-ji') + 1440) % 1440;
         }
@@ -376,9 +388,8 @@
             var elige = caja.querySelector('select');
             if (elige) elige.disabled = caja.hidden;
         });
-        var horario = document.getElementById('aj-horario');
-        if (horario) horario.hidden = !marcado || (marcado.value !== 'dia' && marcado.value !== 'noche');
-        var esTurno = !!marcado && (marcado.value === 'dia' || marcado.value === 'noche');
+        var otroHorario = !!marcado && marcado.value === 'horario';
+        var esTurno = !!marcado && ['dia', 'noche', 'horario'].indexOf(marcado.value) >= 0;
         var extra = document.getElementById('aj-extra');
         if (extra) {
             extra.hidden = !esTurno;
@@ -386,17 +397,16 @@
             document.getElementById('aj-mover').hidden = !mover;
             document.getElementById('aj-mover-de').required = esTurno && mover;
         }
-        var medida = document.getElementById('aj-horario-medida');
-        if (medida) {
-            var ver = medida.checked && !horario.hidden;
-            document.getElementById('aj-horario-horas').hidden = !ver;
-            document.getElementById('aj-horario-ayuda').hidden = !ver;
-            // Al marcar, propone el horario normal del turno elegido para editarlo.
+        var horario = document.getElementById('aj-horario');
+        if (horario) {
+            horario.hidden = !otroHorario;
+            // Propone el horario normal del turno que tiene, para editarlo.
             var ji = document.getElementById('aj-ji'), jf = document.getElementById('aj-jf');
-            if (ver && !ji.value && !jf.value) {
-                ji.value = marcado.value === 'dia' ? '06:00' : '18:00';
-                jf.value = marcado.value === 'dia' ? '18:00' : '06:00';
+            if (otroHorario && cuentaComo.value && !ji.value && !jf.value) {
+                ji.value = cuentaComo.value === 'dia' ? '06:00' : '18:00';
+                jf.value = cuentaComo.value === 'dia' ? '18:00' : '06:00';
             }
+            ji.required = jf.required = cuentaComo.required = otroHorario;
         }
         pintarComputo(marcado);
         if (!impacto || !marcado) return;
@@ -404,7 +414,7 @@
         var cubierta = marcado.value === 'baja' && !!document.querySelector('#cubrir-baja input[name=cubrir][value="1"]:checked');
         impacto.querySelectorAll('tr[data-turno]').forEach(function (tr) {
             var t = tr.getAttribute('data-turno'), d = dot[t];
-            var despues = d.disponibles - (cuenta[t] && !cubierta ? 1 : 0) + ((pone[marcado.value] || []).indexOf(t) >= 0 ? 1 : 0);
+            var despues = d.disponibles - (cuenta[t] && !cubierta ? 1 : 0) + ((pone[modoDe(marcado)] || []).indexOf(t) >= 0 ? 1 : 0);
             var tono = despues < d.minimo ? 'bajo' : (despues === d.minimo ? 'justo' : 'ok');
             var celda = tr.querySelector('.aj-despues');
             celda.className = 'aj-despues';
@@ -414,17 +424,12 @@
         });
     }
     radios.forEach(function (r) {
-        r.addEventListener('change', function () {
-            // Al cambiar de turno, las horas vuelven a las normales del nuevo.
-            document.getElementById('aj-ji').value = document.getElementById('aj-jf').value = '';
-            pintar();
-        });
+        r.addEventListener('change', pintar);
     });
     document.querySelectorAll('#cubrir-baja input[name=cubrir]').forEach(function (r) { r.addEventListener('change', pintar); });
     document.querySelectorAll('#aj-extra input[name=como]').forEach(function (r) { r.addEventListener('change', pintar); });
-    var medidaCaja = document.getElementById('aj-horario-medida');
-    if (medidaCaja) {
-        medidaCaja.addEventListener('change', pintar);
+    if (cuentaComo) {
+        cuentaComo.addEventListener('change', pintar);
         ['aj-ji', 'aj-jf'].forEach(function (id) {
             document.getElementById(id).addEventListener('input', function () { pintarComputo(document.querySelector('#form-ajuste input[name=modo]:checked')); });
         });

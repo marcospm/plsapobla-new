@@ -759,10 +759,10 @@ class FlujosTest extends E2ETestCase
         $tabla = function (string $html): string {
             $this->assertSame(1, preg_match('~<div class="cuadrante-mensual-wrapper">.*?</table>~s', $html, $m));
 
-            // Lo único propio del agente: su fila resaltada y la marca de ajuste a mano, que lleva el motivo.
+            // Lo único propio del agente: su fila resaltada, la marca de ajuste a mano, que lleva el motivo, y poder tocar cada casilla.
             $sin = str_replace([' class="fila-mia"', ' class=""', ' celda-ajuste-manual'], '', $m[0]);
 
-            return (string) preg_replace(['~ title="[^"]*"~', '~\s+~'], ['', ' '], $sin);
+            return (string) preg_replace(['~<a [^>]*js-celda[^>]*>([^<]*)</a>~', '~ title="[^"]*"~', '~\s+~'], ['$1', '', ' '], $sin);
         };
         $mes = $this->mes(30);
         $agente = (string) $this->puedeVer(3, "/cuadrante?mes={$mes}")->getContent();
