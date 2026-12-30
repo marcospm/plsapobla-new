@@ -52,16 +52,19 @@ class RevisionManualTest extends E2ETestCase
         $this->assertTrue((bool) DB::table('app_solicitudes_prolongacion')->where('id', $p2->id)->value('cuenta_para_prioridad'));
         $this->assertEquals(3, Prioridad::stats($anio)[3]['prol']);
 
-        // El reporte de horas extra dice si cada prolongación cuenta para las horas extra (pantalla, reporte generado y CSV).
+        // En el reporte de horas extra solo salen las que cuentan; las demás, en «Permisos, ausencias y cambios».
         $this->ok(1, "/prolongacion/{$p->id}/editar", ['fecha' => $fecha, 'turno' => $turno, ...$this->trasTurno($turno, 120), 'motivo' => 'Detenido al final del turno', 'cuenta_para_prioridad' => 0]);
-        $html = $this->puedeVer(1, "/reportes/turnos-extra?tipos[]=prolongaciones&generar=1&sel[]=P{$p->id}&sel[]=P{$p2->id}")->getContent();
-        $this->assertStringContainsString('Cuenta para horas extra', $html);
-        $this->assertStringContainsString('<td data-label="Cuenta para horas extra">No</td>', $html);
-        $this->assertStringContainsString('<td data-label="Cuenta para horas extra">Sí</td>', $html);
-        $this->assertStringContainsString('1 h de prolongación cuentan para horas extra', $html);
+        $this->puedeVer(1, '/reportes/turnos-extra')->assertSee('Prolongaciones marcadas como horas extra')->assertSee("value=\"P{$p2->id}\"", false)->assertDontSee("value=\"P{$p->id}\"", false);
+        $this->puedeVer(1, "/reportes/turnos-extra?tipos[]=prolongaciones&generar=1&modo=detallado&sel[]=P{$p->id}&sel[]=P{$p2->id}")->assertSee('1 línea(s) · 1 asignación(es)');
         $csv = $this->como(1)->get('/reportes/turnos-extra?tipos[]=prolongaciones&formato=csv')->streamedContent();
-        $this->assertStringContainsString('Cuenta para horas extra', $csv);
         $this->assertStringContainsString('Accidente al relevo', $csv);
+        $this->assertStringNotContainsString('Detenido al final del turno', $csv);
+
+        $otro = '/reportes/permisos-ausencias-cambios?tipos[]=prolongaciones';
+        $this->puedeVer(1, $otro)->assertSee('Solicitudes (1)')->assertSee("value=\"prolongaciones-{$p->id}\"", false)->assertSee('2 h · ')->assertDontSee('Accidente al relevo');
+        $this->puedeVer(1, $otro."&generar=1&sel[]=prolongaciones-{$p->id}")->assertSee('Prolongación que no cuenta para horas extra 1');
+        $this->puedeVer(1, $otro.'&agente=4')->assertSee('Solicitudes (0)');
+        $this->assertStringContainsString('Detenido al final del turno', $this->como(1)->get($otro.'&formato=csv')->streamedContent());
     }
 
     public function test_historial_de_cambios_apagado_se_oculta_al_supervisor_pero_no_al_admin(): void

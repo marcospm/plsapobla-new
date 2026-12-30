@@ -80,8 +80,8 @@
                 return;
             }
             texto.textContent = 'Ojo: ya hay ' + (todos.length === 1 ? 'otro turno abierto' : 'otros ' + todos.length + ' turnos abiertos') + (plazos.length === 1 ? ' hasta el ' + cuando(plazos[0]) : ' con plazos distintos (el último acaba el ' + cuando(plazos[plazos.length - 1]) + ')')
-                + '. Con otro plazo se repartirán por separado, y a un agente le pueden tocar turnos que prefería menos. '
-                + (valen.length ? 'Lo mejor es que acaben todos a la vez.' : 'No te puedes unir a ninguno: acaban después de que empiece este turno.');
+                + '. Si los agentes se van a apuntar a unos y a otros, lo mejor es repartirlos a la vez: con otro plazo, a un agente le pueden tocar turnos que prefería menos. '
+                + (valen.length ? 'Únete a un plazo ya abierto para que acaben todos a la vez.' : 'No te puedes unir a ninguno: acaban después de que empiece este turno.');
         };
     }
 
@@ -257,9 +257,22 @@
             form.hidden = false; plazo.actualizar();
             form.scrollIntoView({ block: 'center' }); titulo.focus({ preventScroll: true });
         }
+        var comprobando = false;
         function cerrar() {
-            var sel = marcadas(todas());
-            confirmarDialogo((sel.length === 1 ? '¿Cerrar ya el plazo del ' + sel[0].getAttribute('data-texto') + '?' : '¿Cerrar ya el plazo de estos ' + sel.length + ' turnos?') + ' Nadie más podrá apuntarse y se podrá repartir.', { boton: 'Cerrar ya' }).then(function (si) {
+            var sel = marcadas(todas()), url = @json(route('turnos-extra.alCerrar')) + '?' + sel.map(function (c) { return 'turnos[]=' + encodeURIComponent(c.value); }).join('&');
+            if (comprobando) { return; }
+            comprobando = true;
+            // Antes de preguntar, a quién afecta repartirlos sin esperar a los que siguen abiertos.
+            fetch(url, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' }).then(function (r) {
+                if (!r.ok || r.redirected) { throw new Error(r.status); }
+                return r.json();
+            }).catch(function () {
+                return { aviso: '\n\nNo se ha podido comprobar si afecta a los turnos que siguen abiertos.', afecta: false };
+            }).then(function (d) { comprobando = false; preguntarCerrar(sel, d); });
+        }
+        function preguntarCerrar(sel, d) {
+            todas().forEach(function (c) { c.checked = sel.indexOf(c) !== -1; }); // los que se han comprobado
+            confirmarDialogo((sel.length === 1 ? '¿Cerrar ya el plazo del ' + sel[0].getAttribute('data-texto') + '?' : '¿Cerrar ya el plazo de estos ' + sel.length + ' turnos?') + ' Nadie más podrá apuntarse y se podrá repartir.' + d.aviso, { boton: d.afecta ? 'Cerrar igualmente' : 'Cerrar ya' }).then(function (si) {
                 if (!si) { soltarUno(); return; }
                 document.getElementById('te-plazo-cerrar').value = 'marcados';
                 form.submit();

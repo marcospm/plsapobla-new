@@ -6,12 +6,13 @@ use App\Models\Policia;
 use App\Support\Ausencias;
 use App\Support\CuadranteMensual;
 use App\Support\Fechas;
+use App\Support\Prioridad;
 use DateTimeImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Reporte «Permisos, ausencias y cambios»: AP, vacaciones, cambios de turno, compensación, bajas y permisos de toda la
+ * Reporte «Permisos, ausencias y cambios»: AP, vacaciones, cambios de turno, compensación, bajas, permisos y prolongaciones que no cuentan para las horas extra de toda la
  * plantilla en un solo listado, filtrable por tipo, agente, estado y fechas. Como los demás reportes, devuelve
  * líneas seleccionables y un resumen por agente. Solo lo ven el administrador y los responsables del
  * cuadrante (las bajas son datos delicados).
@@ -26,6 +27,7 @@ class ReporteSolicitudesService
         'compensacion' => ['Compensación', 'app_solicitudes_compensacion'],
         'bajas' => ['Baja', 'app_solicitudes_baja'],
         'permisos' => ['Permiso', 'app_solicitudes_permiso'],
+        'prolongaciones' => ['Prolongación que no cuenta para horas extra', ProlongacionService::TABLA],
     ];
 
     /** @var array<string, string> Estados del filtro: los «pendiente…» de cada tipo cuentan como «pendiente». */
@@ -38,7 +40,7 @@ class ReporteSolicitudesService
 
     public const TITULO = 'Permisos, ausencias y cambios';
 
-    public const DESCRIPCION = 'AP, vacaciones, cambios de turno, compensación, bajas y permisos. Filtra por agente, estado y fechas.';
+    public const DESCRIPCION = 'AP, vacaciones, cambios de turno, compensación, bajas, permisos y prolongaciones que no cuentan para las horas extra. Filtra por agente, estado y fechas.';
 
     public static function puedeVer(Policia $user): bool
     {
@@ -72,6 +74,7 @@ class ReporteSolicitudesService
                 'ap', 'compensacion' => $this->deUnDia($q, $tipo, $agente, $desde, $hasta),
                 'vacaciones', 'bajas', 'permisos' => $this->dePeriodo($q, $tipo, $agente, $desde, $hasta),
                 'cambios' => $this->cambios($q, $agente, $desde, $hasta, $nums->all()),
+                'prolongaciones' => $this->prolongaciones($q, $agente, $desde, $hasta),
             };
             array_push($out, ...$lineas);
         }
@@ -89,6 +92,24 @@ class ReporteSolicitudesService
 
         return $q->get()->map(fn ($s) => $this->linea($s, $tipo, substr($s->fecha, 0, 10), Fechas::corta($s->fecha),
             trim(CuadranteMensual::labelTurno($s->turno).($s->motivo ? ' · '.$s->motivo : '')), 1, [(int) $s->solicitante_id]))->all();
+    }
+
+    /**
+     * Todas menos las aprobadas que cuentan para las horas extra, que salen en el reporte de horas extra. No gastan días:
+     * las horas van en el detalle.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function prolongaciones(Builder $q, ?int $agente, ?string $desde, ?string $hasta): array
+    {
+        $q->where(fn ($w) => $w->where('estado', '<>', 'aprobada')->orWhereNull('cuenta_para_prioridad')->orWhere('cuenta_para_prioridad', false))
+            ->when($agente, fn ($w) => $w->where('solicitante_id', $agente))
+            ->when($desde, fn ($w) => $w->where('fecha', '>=', $desde))
+            ->when($hasta, fn ($w) => $w->where('fecha', '<=', $hasta));
+
+        return $q->get()->map(fn ($s) => $this->linea($s, 'prolongaciones', substr($s->fecha, 0, 10), Fechas::corta($s->fecha),
+            implode(' · ', array_filter([Prioridad::formatoHoras(((int) $s->minutos) / 60).' h', ProlongacionService::horario($s) ?? CuadranteMensual::labelTurno($s->turno), trim((string) $s->motivo)])),
+            null, [(int) $s->solicitante_id]))->all();
     }
 
     /**

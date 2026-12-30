@@ -804,6 +804,81 @@ class RepartoExtraService
     }
 
     /**
+     * Qué pasa si esos turnos se reparten sin esperar a los que siguen en plazo: qué apuntados prefieren uno de los que se
+     * quedan para después y qué arriesgan (primero, los que se quedarían sin él). Solo informa. Null si no queda ninguno abierto.
+     *
+     * @param  Collection<int, array<string, mixed>>  $abiertas  abiertas()
+     * @param  list<string>  $claves  «clave» de los que se reparten antes
+     * @return array{turnos: int, hasta: string, agentes: list<string>}|null
+     */
+    public function siSeRepartenAparte(Collection $abiertas, array $claves): ?array
+    {
+        [$antes, $resto] = $abiertas->partition(fn ($g) => in_array($g['clave'], $claves, true));
+        $despues = $resto->reject(fn ($g) => self::plazoTerminado($g));
+        if ($antes->isEmpty() || $despues->isEmpty()) {
+            return null;
+        }
+        $agentes = $this->te->agentesApuntados($antes)->filter(fn (Policia $p) => $p->activo && ! $p->esCuentaAdmin())->sortBy('numero_interno', SORT_NATURAL);
+        $pids = $agentes->keys()->map(fn ($i) => (int) $i)->all();
+        $ordenes = $this->ordenes($pids, $abiertas);
+        $maximos = $this->maximos($pids);
+        $asignados = $this->asignadosDe(array_keys($maximos), $maximos);
+        $datos = $pids ? new AgendaAgentes($pids, self::fechasDe($abiertas)) : null;
+
+        $pierden = []; // se quedarían sin él
+        $bajan = []; // solo perderían puesto
+        foreach ($agentes as $pid => $p) {
+            $quedan = isset($maximos[$pid]) ? (int) $maximos[$pid]->maximo - self::cuentan($asignados[$pid] ?? [], $maximos[$pid]) : null;
+            if ($quedan !== null && $quedan < 1) {
+                continue; // ya tiene los que quería
+            }
+            $suyos = fn (Collection $grupos) => $this->enSuOrden((int) $pid, $grupos->filter(fn ($g) => array_key_exists($pid, TurnoExtraService::apuntados($g)) && $this->validar($g, $p, $datos)['ok']), $ordenes);
+            $primero = $suyos($antes);
+            $prefiere = $suyos($despues)->first();
+            $peores = $primero->filter(fn ($x) => $x['orden'] === null || $x['orden'] > ($prefiere['orden'] ?? PHP_INT_MAX));
+            if (($prefiere['orden'] ?? null) === null || $peores->isEmpty()) {
+                continue; // no ha dicho que prefiera uno de los que se quedan
+            }
+            $choca = $peores->first(fn ($x) => self::cerca($prefiere['g'], $x['g']) && ! $this->validar($prefiere['g'], $p, self::conTurno($datos, (int) $pid, $x['g']))['ok']);
+            $llega = $quedan !== null && $quedan <= $peores->count();
+            $linea = 'Nº '.($p->numero_interno ?: $p->username).' prefiere el '.self::turnoCorto($prefiere['g'])." (su {$prefiere['orden']}.ª opción). ".match (true) {
+                $llega => ($quedan === 1 ? 'Si antes le toca otro turno' : "Si antes le tocan otros {$quedan} turnos").', ya tendrá los que quiere y se quedará sin él.',
+                $choca !== null => 'Si antes le toca el '.self::turnoCorto($choca['g']).', no podrá hacer los dos y se quedará sin él.',
+                default => 'Si antes le toca otro turno, bajará en el orden y se lo puede llevar otro agente.',
+            };
+            if ($llega || $choca !== null) {
+                $pierden[] = $linea;
+            } else {
+                $bajan[] = $linea;
+            }
+        }
+
+        return ['turnos' => $despues->count(), 'agentes' => [...$pierden, ...$bajan],
+            'hasta' => (new DateTimeImmutable($despues->max('limite')))->setTimezone(Fechas::tz())->format('d/m \a \l\a\s H:i')];
+    }
+
+    /**
+     * siSeRepartenAparte() en texto, para la pregunta de cerrar el plazo.
+     *
+     * @param  array{turnos: int, hasta: string, agentes: list<string>}|null  $aparte
+     */
+    public static function avisoAlCerrar(?array $aparte): string
+    {
+        if ($aparte === null) {
+            return '';
+        }
+        $texto = "\n\nOJO: ".($aparte['turnos'] === 1 ? 'queda 1 turno abierto' : "quedan {$aparte['turnos']} turnos abiertos")." hasta el {$aparte['hasta']}. ";
+        if (! $aparte['agentes']) {
+            return $texto.'De momento no cambia nada: ningún apuntado ha dicho que prefiera uno de esos.';
+        }
+        $lineas = array_slice($aparte['agentes'], 0, 6);
+        $mas = count($aparte['agentes']) - count($lineas);
+
+        return $texto."Lo más justo es repartirlos a la vez: cancela y, en «Cambiar plazo», pon a todos el mismo.\n\nSi repartes por separado, a estos agentes puede no tocarles el turno que prefieren:\n\n· ".implode("\n\n· ", $lineas)
+            .($mas ? "\n\n· Y a ".($mas === 1 ? '1 agente más' : "{$mas} agentes más").' le puede pasar algo parecido.' : '');
+    }
+
+    /**
      * Para la ficha de un turno: qué puesto ocupa en la lista de cada apuntado, entre los que le quedan
      * pendientes. Con uno solo es su primero; sin ordenar, «puesto» es null. Solo informa: no cambia a quién le toca.
      *

@@ -31,9 +31,9 @@ class ReporteTurnosExtraTest extends E2ETestCase
         return 'E'.DB::table('app_solicitudes_turno_especifico')->insertGetId(['especialidad_id' => $esp, 'solicitante_id' => $pid, 'creado_por_id' => $pid, 'fecha' => $fecha, 'minutos' => 150, 'motivo' => 'Seguimiento', 'estado' => 'aprobada', 'creado_en' => now()]);
     }
 
-    private function prolongacion(string $fecha, int $pid): string
+    private function prolongacion(string $fecha, int $pid, bool $cuenta = true): string
     {
-        return 'P'.DB::table('app_solicitudes_prolongacion')->insertGetId(['solicitante_id' => $pid, 'creado_por_id' => $pid, 'fecha' => $fecha, 'turno' => 'dia', 'minutos' => 60, 'motivo' => 'Relevo tarde', 'cuenta_para_prioridad' => 0, 'estado' => 'aprobada', 'creado_en' => now()]);
+        return 'P'.DB::table('app_solicitudes_prolongacion')->insertGetId(['solicitante_id' => $pid, 'creado_por_id' => $pid, 'fecha' => $fecha, 'turno' => 'dia', 'minutos' => 60, 'motivo' => 'Relevo tarde', 'cuenta_para_prioridad' => $cuenta, 'estado' => 'aprobada', 'creado_en' => now()]);
     }
 
     public function test_resumido_es_la_hoja_mensual_y_se_filtra_por_tipo(): void
@@ -43,7 +43,7 @@ class ReporteTurnosExtraTest extends E2ETestCase
         $m = DB::table('turnos_municipales')->insertGetId(['municipio' => 'Muro', 'plazas' => 1, 'fecha_inicio' => '2027-06-12', 'fecha_fin' => '2027-06-12', 'hora_inicio' => '09:00', 'hora_fin' => '14:00',
             'activo' => true, 'inscripcion_hasta' => now(), 'creado_por_id' => 1, 'creado_en' => now()]);
         DB::table('turnos_municipales_inscripciones')->insert(['turno_municipal_id' => $m, 'policia_id' => 4, 'estado' => 'asignado', 'inscrito_en' => now(), 'asignado_por_id' => 1, 'asignado_en' => now()]);
-        $sel = [...$sel, "M{$m}", $this->especial('2027-06-11', 3, 'VioGén'), $this->prolongacion('2027-06-14', 3)];
+        $sel = [...$sel, "M{$m}", $this->especial('2027-06-11', 3, 'VioGén'), $this->prolongacion('2027-06-14', 3), $this->prolongacion('2027-06-16', 3, false)]; // la última no cuenta: no sale
         $q = self::URL.'?desde=2027-06-01&hasta=2027-06-30&generar=1&'.http_build_query(['sel' => $sel]);
 
         $html = (string) $this->puedeVer(1, $q)->getContent();
@@ -71,7 +71,7 @@ class ReporteTurnosExtraTest extends E2ETestCase
         $this->assertCount(4, $this->filas($this->resultado($extra)));
         $this->assertStringContainsString('<input type="hidden" name="tipos[]" value="extra">', $extra, 'Al generar se conserva el filtro');
         $csv = $this->como(1)->get(self::URL.'?formato=csv&tipos[]=prolongaciones')->streamedContent();
-        $this->assertStringContainsString(';Prolongaciones;No', $csv);
+        $this->assertStringContainsString(';"Prolongaciones marcadas como horas extra"', $csv);
         $this->assertStringNotContainsString('VioGén', $csv);
     }
 

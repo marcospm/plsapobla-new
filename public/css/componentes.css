@@ -142,7 +142,7 @@
 .dlg-confirmar-cuerpo { padding: 1.25rem 1.25rem .75rem; }
 .dlg-confirmar-titulo { margin: 0 0 .5rem; font-size: 1.1rem; }
 .dlg-confirmar-texto { margin: 0; white-space: pre-line; line-height: 1.5; color: #374151; }
-.dlg-confirmar-pie { display: flex; justify-content: flex-end; gap: .5rem; padding: .75rem 1.25rem 1.1rem; flex-wrap: wrap; }
+.dlg-confirmar-pie { display: flex; justify-content: flex-end; gap: .5rem; padding: .75rem 1.25rem 1.1rem; flex-wrap: wrap; position: sticky; bottom: 0; background: #fff; }
 .dlg-confirmar-pie .btn { min-width: 7rem; justify-content: center; }
 @media (max-width: 480px) { .dlg-confirmar-pie .btn { flex: 1 1 0; } }
 

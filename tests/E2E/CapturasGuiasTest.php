@@ -554,6 +554,26 @@ class CapturasGuiasTest extends E2ETestCase
                 DB::table(RepartoExtraService::PREFERENCIAS)->updateOrInsert(['policia_id' => $pid, 'fecha' => substr($v->fecha, 0, 10), 'turno' => $v->turno], ['orden' => $n + 1, 'actualizado_en' => now()]);
             }
         }
+        // Al cerrar solo uno de los turnos: a quién afecta. La respuesta, que se pide al tocar «Cerrar ya», va ya puesta.
+        $aviso = null;
+        foreach ($turnos as $v) {
+            $valor = 'tur|'.substr($v->fecha, 0, 10)."|{$v->turno}";
+            $aviso = $this->como($resp)->get('/turnos-extra/al-cerrar?'.http_build_query(['turnos' => [$valor]]))->json();
+            if ($aviso['afecta']) {
+                break;
+            }
+        }
+        $this->assertTrue($aviso['afecta']);
+        $this->volcar('gestion-extra-cerrar', $url, $resp);
+        $this->foto('t07b-aviso-cerrar', '#dlg-confirmar-si', '#dlg-confirmar form', null, 560, 3, $vista('card-plazo')
+            .'function yaEsta(v){return {then:function(f){return yaEsta(f(v))},catch:function(){return this}}}window.fetch=function(){return yaEsta({ok:true,json:function(){return '.json_encode($aviso, JSON_HEX_TAG).'}})};'
+            .'document.querySelector(".js-plazo-cerrar-uno[data-valor=\''.$valor.'\']").click();');
+        // Se reparte antes solo ese: el aviso de arriba.
+        $plazo = DB::table('app_vacantes')->where('id', $v->id)->value('inscripcion_hasta');
+        $this->terminarPlazo("local-{$v->id}");
+        $this->volcar('gestion-extra-reparto-antes', '/turnos-extra/reparto?anio='.(int) substr($mes, 0, 7), $resp);
+        $this->foto('t09b-aviso-repartir', '.sin-marca', '#te-otros-en-plazo', null, $ancho);
+        DB::table('app_vacantes')->where('fecha', $v->fecha)->where('turno', $v->turno)->update(['inscripcion_hasta' => $plazo]);
         foreach ($turnos as $v) {
             $this->terminarPlazo("local-{$v->id}");
         }

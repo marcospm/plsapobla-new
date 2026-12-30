@@ -292,6 +292,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/reparto/propuesta', 'confirmarPropuesta')->middleware('throttle:60,1,turnos-extra.confirmarPropuesta')->name('confirmarPropuesta');
         Route::post('/', 'store')->middleware('throttle:20,1,turnos-extra.store')->name('store');
         Route::get('/{ref}', 'show')->where('ref', '(local|mun)-\d+')->name('show');
+        Route::get('/al-cerrar', 'alCerrar')->name('alCerrar');
         Route::get('/{ref}/quien-puede', 'quienPuede')->where('ref', '(local|mun)-\d+')->name('quienPuede');
         Route::get('/{ref}/editar', 'edit')->where('ref', '(local|mun)-\d+')->name('edit');
         Route::post('/{ref}/editar', 'update')->where('ref', '(local|mun)-\d+')->name('update');

@@ -3,7 +3,7 @@
 @section('title', 'Reporte · '.$titulo)
 
 @section('content')
-@php $P = \App\Support\Prioridad::class; $tutor = $tipo === 'policia-tutor'; $extra = $tipo === 'turnos-extra'; $prol = collect($partidas)->contains(fn ($it) => isset($it['cuentaExtra'])); $cols = ($tutor || $prol) ? 5 : 4; $siNo = fn ($it) => isset($it['cuentaExtra']) ? ($it['cuentaExtra'] ? 'Sí' : 'No') : '—'; @endphp
+@php $P = \App\Support\Prioridad::class; $tutor = $tipo === 'policia-tutor'; $extra = $tipo === 'turnos-extra'; $cols = $tutor ? 5 : 4; @endphp
 @include('reportes._print')
 <div class="container">
     <div class="d-flex justify-content-between mb-4 page-actions no-print">
@@ -52,16 +52,16 @@
             </div>
             <div style="font-family:Arial,Helvetica,sans-serif">
                 <div @class(['no-print' => $resumido]) style="font-size:16px;font-weight:700;margin:0 0 4px;color:#1a3a5c">Reporte {{ mb_strtolower($titulo) }}</div>
-                <div @class(['no-print' => $resumido]) style="font-size:12px;color:#444;margin:0 0 10px">{{ $resumen['partidas'] }} línea(s) · {{ $resumen['asignaciones'] }} asignación(es) · {{ count($resumen['agentes']) }} agente(s) · <b>{{ $P::formatoHoras($resumen['totalHoras']) }} h</b> en total @if ($extra) · {{ $P::formatoHoras($resumen['hechas']) }} h hechas · {{ $P::formatoHoras($resumen['totalHoras'] - $resumen['hechas']) }} h por hacer @endif @if ($prol) · <span id="rep-cuentan">{{ $P::formatoHoras(collect($resumen['agentes'])->flatMap(fn ($a) => $a['lineas'])->filter(fn ($l) => $l['cuentaExtra'] ?? false)->sum('horas')) }} h de prolongación cuentan para horas extra</span> @endif @if ($desde || $hasta) · {{ $desde ? \App\Support\Fechas::corta($desde) : '…' }} → {{ $hasta ? \App\Support\Fechas::corta($hasta) : '…' }}@endif</div>
+                <div @class(['no-print' => $resumido]) style="font-size:12px;color:#444;margin:0 0 10px">{{ $resumen['partidas'] }} línea(s) · {{ $resumen['asignaciones'] }} asignación(es) · {{ count($resumen['agentes']) }} agente(s) · <b>{{ $P::formatoHoras($resumen['totalHoras']) }} h</b> en total @if ($extra) · {{ $P::formatoHoras($resumen['hechas']) }} h hechas · {{ $P::formatoHoras($resumen['totalHoras'] - $resumen['hechas']) }} h por hacer @endif @if ($desde || $hasta) · {{ $desde ? \App\Support\Fechas::corta($desde) : '…' }} → {{ $hasta ? \App\Support\Fechas::corta($hasta) : '…' }}@endif</div>
                 @if ($resumido)
                     @include('reportes._resumido')
                 @else
                 <div class="rep-scroll"><table class="rep-tabla">
-                    <thead><tr><th style="width:26%">Agente</th><th style="width:22%">{{ $tutor ? 'Concepto' : 'Lugar' }}</th><th style="width:22%">Fecha</th><th style="width:18%">Horario</th>@if ($prol)<th style="width:10%">Cuenta para horas extra</th>@endif @if ($tutor)<th class="num" style="width:8%">Días</th>@endif<th class="num" style="width:12%">Horas</th></tr></thead>
+                    <thead><tr><th style="width:26%">Agente</th><th style="width:22%">{{ $tutor ? 'Concepto' : 'Lugar' }}</th><th style="width:22%">Fecha</th><th style="width:18%">Horario</th>@if ($tutor)<th class="num" style="width:8%">Días</th>@endif<th class="num" style="width:12%">Horas</th></tr></thead>
                     <tbody>
                     @foreach ($resumen['agentes'] as $a)
                         @foreach ($a['lineas'] as $l)
-                            <tr><td>{{ $a['label'] }}</td><td>{{ $l['lugar'] }}</td><td>{{ $l['fecha'] }}@if (! ($l['hecha'] ?? true)) · <b>por hacer</b>@endif</td><td>{{ $l['horario'] }}</td>@if ($prol)<td>{{ $siNo($l) }}</td>@endif @if ($tutor)<td class="num">{{ $l['dias'] }}</td>@endif<td class="num">{{ $P::formatoHoras($l['horas']) }}</td></tr>
+                            <tr><td>{{ $a['label'] }}</td><td>{{ $l['lugar'] }}</td><td>{{ $l['fecha'] }}@if (! ($l['hecha'] ?? true)) · <b>por hacer</b>@endif</td><td>{{ $l['horario'] }}</td>@if ($tutor)<td class="num">{{ $l['dias'] }}</td>@endif<td class="num">{{ $P::formatoHoras($l['horas']) }}</td></tr>
                         @endforeach
                         <tr class="sub"><td colspan="{{ $cols }}"><b>Total {{ $a['label'] }}</b> · {{ $a['total'] }} {{ $tutor ? 'periodo(s)' : 'línea(s)' }}@if ($extra) · {{ $P::formatoHoras($a['hechas']) }} h hechas · {{ $P::formatoHoras($a['horas'] - $a['hechas']) }} h por hacer @endif</td>@if ($tutor)<td class="num"><b>{{ $a['dias'] }}</b></td>@endif<td class="num"><b>{{ $P::formatoHoras($a['horas']) }} h</b></td></tr>
                     @endforeach
@@ -93,7 +93,7 @@
                 </div>
             </div>
             <table class="table table-stack-mobile">
-                <thead><tr><th style="width:2.5rem"></th><th>{{ $tutor ? 'Agente' : 'Lugar' }}</th><th>Fecha</th><th>Horario</th>@if (! $tutor)<th>Agente(s)</th>@endif<th>Horas</th>@if ($prol)<th>Cuenta para horas extra</th>@endif</tr></thead>
+                <thead><tr><th style="width:2.5rem"></th><th>{{ $tutor ? 'Agente' : 'Lugar' }}</th><th>Fecha</th><th>Horario</th>@if (! $tutor)<th>Agente(s)</th>@endif<th>Horas</th></tr></thead>
                 <tbody>
                 @forelse ($partidas as $it)
                     <tr>
@@ -104,7 +104,6 @@
                         <td data-label="Horario">{{ $it['horario'] }}@if ($tutor) · {{ $it['dias'] }} día(s)@endif</td>
                         @if (! $tutor)<td data-label="Agente(s)">{{ collect($it['agentes'])->map(fn ($p) => $nums[$p] ?? $p)->implode(', ') }}@if (array_key_exists('plazas', $it))<div class="text-muted" style="font-size:.8rem">{{ count($it['agentes']) }}/{{ $it['plazas'] ?? '∞' }}</div>@endif</td>@endif
                         <td data-label="Horas">{{ $P::formatoHoras($it['horas']) }} h</td>
-                        @if ($prol)<td data-label="Cuenta para horas extra">{{ $siNo($it) }}</td>@endif
                     </tr>
                 @empty
                     <tr><td colspan="7" class="text-muted" style="text-align:center;padding:1.5rem">No hay datos en este periodo.</td></tr>

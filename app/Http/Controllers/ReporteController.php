@@ -39,12 +39,12 @@ class ReporteController extends Controller
         if ($request->query('formato') === 'csv') {
             $nums = Policia::pluck('numero_interno', 'id');
 
-            // En horas extra, además, de qué son y, en las prolongaciones, si contaban para las horas extra.
+            // En horas extra, además, de qué son.
             $extra = $tipo === 'turnos-extra';
 
-            return Csv::descargar('reporte-'.$tipo.'-'.date('Y-m-d'), ['Fecha', 'Lugar', 'Detalle', 'Horario', 'Horas', 'Agentes', ...($extra ? ['Tipo', 'Cuenta para horas extra'] : [])],
+            return Csv::descargar('reporte-'.$tipo.'-'.date('Y-m-d'), ['Fecha', 'Lugar', 'Detalle', 'Horario', 'Horas', 'Agentes', ...($extra ? ['Tipo'] : [])],
                 array_map(fn ($p) => [$p['fecha'], $p['lugar'], $p['detalle'], $p['horario'], (float) $p['horas'],
-                    collect($p['agentes'])->map(fn ($id) => 'Nº '.($nums[$id] ?? $id))->implode(', '), ...($extra ? [ReporteService::CLASES_EXTRA[$p['clase']], isset($p['cuentaExtra']) ? ($p['cuentaExtra'] ? 'Sí' : 'No') : ''] : [])], $partidas));
+                    collect($p['agentes'])->map(fn ($id) => 'Nº '.($nums[$id] ?? $id))->implode(', '), ...($extra ? [ReporteService::CLASES_EXTRA[$p['clase']]] : [])], $partidas));
         }
         $resumen = null;
         $sel = null;

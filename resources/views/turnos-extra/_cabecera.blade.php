@@ -8,7 +8,7 @@
             <p class="mb-0"><strong>Apuntarse hasta:</strong> {{ (new DateTimeImmutable($item['limite']))->setTimezone(\App\Support\Fechas::tz())->format('d/m/Y H:i') }}@unless ($plazoAbierto) <span class="badge badge-secondary">Plazo terminado</span>@endunless</p>
             {{-- Cerrar ya el plazo para poder repartir, sin tener que cambiar la fecha. --}}
             @if ($plazoAbierto && ($puedeCerrarPlazo ?? false) && $item['estado'] === 'abierto')
-                <form method="POST" action="{{ route('turnos-extra.accion', [$ref, 'cerrarplazo']) }}" data-confirmar="¿Cerrar ya el periodo de inscripción? Nadie más podrá apuntarse y podrás asignar las plazas entre los apuntados." data-confirmar-boton="Cerrar periodo">@csrf
+                <form method="POST" action="{{ route('turnos-extra.accion', [$ref, 'cerrarplazo']) }}" data-confirmar="¿Cerrar ya el periodo de inscripción? Nadie más podrá apuntarse y podrás asignar las plazas entre los apuntados.{{ $alCerrar ?? '' }}" data-confirmar-boton="Cerrar periodo">@csrf
                     <button class="btn btn-sm btn-gestion" type="submit">Cerrar periodo de inscripción</button>
                 </form>
             @endif

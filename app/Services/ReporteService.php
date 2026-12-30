@@ -19,12 +19,12 @@ use Illuminate\Support\Facades\DB;
 class ReporteService
 {
     public const TIPOS = [
-        'turnos-extra' => ['Horas extra', 'Turnos extra cubiertos (Sa Pobla y otros municipios), servicios especiales (VioGén, etc.) y prolongaciones aprobadas, juntos o por separado.'],
+        'turnos-extra' => ['Horas extra', 'Turnos extra cubiertos (Sa Pobla y otros municipios), servicios especiales (VioGén, etc.) y prolongaciones marcadas como horas extra, juntos o por separado.'],
         'policia-tutor' => ['Policía tutor', 'Horas de policía tutor. Filtra por fechas, selecciona periodos y genera el resumen.'],
     ];
 
     /** Lo que junta el reporte de horas extra: su filtro «Qué incluir». */
-    public const CLASES_EXTRA = ['extra' => 'Turnos extra', 'especiales' => 'Servicios especiales', 'prolongaciones' => 'Prolongaciones'];
+    public const CLASES_EXTRA = ['extra' => 'Turnos extra', 'especiales' => 'Servicios especiales', 'prolongaciones' => 'Prolongaciones marcadas como horas extra'];
 
     private static function bool(mixed $v): bool
     {
@@ -100,15 +100,14 @@ class ReporteService
         return $out;
     }
 
+    /** Solo las que cuentan para las horas extra; las demás salen en ReporteSolicitudesService. */
     private function prolongaciones(?string $desde, ?string $hasta): array
     {
-        $q = DB::table('app_solicitudes_prolongacion')->where('estado', 'aprobada')->when($desde, fn ($q) => $q->where('fecha', '>=', $desde))->when($hasta, fn ($q) => $q->where('fecha', '<=', $hasta))->orderByDesc('fecha')->orderByDesc('id');
+        $q = DB::table('app_solicitudes_prolongacion')->where('estado', 'aprobada')->where('cuenta_para_prioridad', true)->when($desde, fn ($q) => $q->where('fecha', '>=', $desde))->when($hasta, fn ($q) => $q->where('fecha', '<=', $hasta))->orderByDesc('fecha')->orderByDesc('id');
 
-        // cuentaExtra: si quien la aprobó marcó «Cuenta para horas extra» (solo esas suman en la prioridad).
         return $q->get()->map(fn ($s) => ['id' => 'P'.$s->id, 'lugar' => 'Prolongación', 'detalle' => trim((string) $s->motivo),
             'fecha' => Fechas::corta($s->fecha), 'horario' => ProlongacionService::horario($s) ?? CuadranteMensual::labelTurno($s->turno), 'horas' => Prioridad::redondear(((int) $s->minutos) / 60), 'agentes' => [(int) $s->solicitante_id],
-            'clase' => 'prolongaciones', 'ini' => substr($s->fecha, 0, 10), 'fin' => substr($s->fecha, 0, 10), 'torn' => 'PROLONGACIÓ', 'hecha' => HojaHorasExtraService::terminado(HojaHorasExtraService::asigProlongacion($s)),
-            'cuentaExtra' => self::bool($s->cuenta_para_prioridad ?? false)])->all();
+            'clase' => 'prolongaciones', 'ini' => substr($s->fecha, 0, 10), 'fin' => substr($s->fecha, 0, 10), 'torn' => 'PROLONGACIÓ', 'hecha' => HojaHorasExtraService::terminado(HojaHorasExtraService::asigProlongacion($s))])->all();
     }
 
     private function especificos(?string $desde, ?string $hasta): array
