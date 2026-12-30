@@ -20,7 +20,13 @@
         @if ($nCambios)<a class="btn btn-volver" id="te-deshacer-cambios" href="{{ route('turnos-extra.propuesta', ['anio' => $p['anio']]) }}">Deshacer mis cambios</a>@endif
     </div>
     @if ($p['enPlazo'])
-        <p class="alert alert-warning">{{ $p['enPlazo'] === 1 ? 'Queda 1 turno' : "Quedan {$p['enPlazo']} turnos" }} todavía en plazo para apuntarse. No {{ $p['enPlazo'] === 1 ? 'entra' : 'entran' }} en la propuesta: es más justo esperar y repartirlos todos juntos.</p>
+        <div class="te-aparte mb-4">
+            <div class="te-aparte-quedan">
+                <strong class="te-aparte-num">{{ $p['enPlazo'] }}</strong>
+                <span><strong>{{ $p['enPlazo'] === 1 ? 'Queda 1 turno' : "Quedan {$p['enPlazo']} turnos" }}</strong> todavía en plazo para apuntarse. No {{ $p['enPlazo'] === 1 ? 'entra' : 'entran' }} en la propuesta.</span>
+            </div>
+            <p class="te-aparte-consejo"><strong>Lo más justo es esperar y repartirlos todos a la vez.</strong> En el reparto normal ves a qué agentes les afecta.</p>
+        </div>
     @endif
 
     @if ($p['sinNinguno'])

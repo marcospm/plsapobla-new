@@ -11,8 +11,8 @@
     function n(c, uno, muchos) { return c + ' ' + (c === 1 ? uno : muchos); }
     function marcadas(cs) { return cs.filter(function (c) { return c.checked; }); }
 
-    /** Pestañas de mes y «Seleccionar todos los de…» de una lista; avisa con alCambiar() cada vez que cambia lo marcado. */
-    function meses(caja, clase, alCambiar) {
+    /** Pestañas de mes y «Seleccionar todos los de…» de una lista; avisa con alCambiar() cada vez que cambia lo marcado. Con «marcan», tocar un mes marca o desmarca sus turnos. */
+    function meses(caja, clase, alCambiar, marcan) {
         var listas = lista(caja, '[data-te-mes-lista]'), cuenta = caja.querySelector('[data-te-cuenta]');
         function casillas(raiz) { return lista(raiz || caja, 'input.' + clase); }
         function actualizar() {
@@ -27,8 +27,14 @@
         }
         lista(caja, '[data-te-mes]').forEach(function (b) {
             b.addEventListener('click', function () {
-                lista(caja, '[data-te-mes]').forEach(function (o) { o.setAttribute('aria-pressed', o === b ? 'true' : 'false'); });
-                listas.forEach(function (l) { l.hidden = l.getAttribute('data-te-mes-lista') !== b.getAttribute('data-te-mes'); });
+                var suya = listas.filter(function (l) { return l.getAttribute('data-te-mes-lista') === b.getAttribute('data-te-mes'); })[0], seVeia = !suya.hidden;
+                lista(caja, '[data-te-mes]').forEach(function (o) {
+                    if (marcan) { o.classList.toggle('tg-mes-visible', o === b); } else { o.setAttribute('aria-pressed', o === b ? 'true' : 'false'); }
+                });
+                listas.forEach(function (l) { l.hidden = l !== suya; });
+                var todos = marcan ? suya.querySelector('.js-todos') : null;
+                // Ya marcado entero: si se estaba viendo se desmarca; si no, solo se enseña.
+                if (todos && (seVeia || !todos.checked)) { todos.checked = !todos.checked; todos.dispatchEvent(new Event('change', { bubbles: true })); }
             });
         });
         caja.addEventListener('change', function (e) {
@@ -42,6 +48,28 @@
 
     /** Los turnos que ya están abiertos con plazo (las casillas de «Turnos abiertos»). */
     function abiertos() { return lista(document, '#card-plazo input.js-plazo[data-limite]'); }
+
+    /** Aviso de los turnos que siguen abiertos, con el mismo aspecto que al cerrar un plazo (turnos-extra/_aparte). Cada texto: [en negrita, lo demás]. */
+    function aviso(caja, bien, numero, quedan, consejo) {
+        function pon(padre, etiqueta, clase, texto) {
+            var e = document.createElement(etiqueta);
+            if (clase) { e.className = clase; }
+            if (texto) { e.textContent = texto; }
+            return padre.appendChild(e);
+        }
+        caja.className = 'te-aparte';
+        caja.textContent = '';
+        var fila = pon(caja, 'span', 'te-aparte-quedan' + (bien ? ' te-aparte-bien' : ''));
+        pon(fila, 'strong', 'te-aparte-num', bien ? '✓' : String(numero));
+        var texto = pon(fila, 'span');
+        pon(texto, 'strong', '', quedan[0]);
+        texto.appendChild(document.createTextNode(quedan[1]));
+        if (consejo) {
+            var c = pon(caja, 'span', 'te-aparte-consejo');
+            pon(c, 'strong', '', consejo[0]);
+            c.appendChild(document.createTextNode(consejo[1]));
+        }
+    }
 
     /**
      * Ofrece los plazos de los turnos ya abiertos (los que valen para estos turnos) para unirse con un toque, y avisa si se
@@ -73,15 +101,11 @@
                 });
             }
             lista(botones, 'button').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-plazo') === campo.value ? 'true' : 'false'); });
-            texto.className = 'alert ' + (unido ? 'alert-success' : 'alert-warning');
-            if (unido) {
-                var c = cuantos(campo.value), resto = todos.length - c;
-                texto.textContent = 'Acaba a la vez que ' + (c === 1 ? 'otro turno abierto' : 'otros ' + c + ' turnos abiertos') + ': se repartirán juntos.' + (resto ? ' ' + (resto === 1 ? 'Queda 1 turno' : 'Quedan ' + resto + ' turnos') + ' con otro plazo.' : '');
-                return;
-            }
-            texto.textContent = 'Ojo: ya hay ' + (todos.length === 1 ? 'otro turno abierto' : 'otros ' + todos.length + ' turnos abiertos') + (plazos.length === 1 ? ' hasta el ' + cuando(plazos[0]) : ' con plazos distintos (el último acaba el ' + cuando(plazos[plazos.length - 1]) + ')')
-                + '. Si los agentes se van a apuntar a unos y a otros, lo mejor es repartirlos a la vez: con otro plazo, a un agente le pueden tocar turnos que prefería menos. '
-                + (valen.length ? 'Únete a un plazo ya abierto para que acaben todos a la vez.' : 'No te puedes unir a ninguno: acaban después de que empiece este turno.');
+            var c = unido ? cuantos(campo.value) : todos.length, resto = todos.length - c;
+            aviso(texto, unido, c, unido
+                ? ['Acaba a la vez que ' + (c === 1 ? 'otro turno abierto' : 'otros ' + c + ' turnos abiertos'), ': se repartirán juntos.' + (resto ? ' ' + (resto === 1 ? 'Queda 1 turno' : 'Quedan ' + resto + ' turnos') + ' con otro plazo.' : '')]
+                : ['Ojo: ya hay ' + (c === 1 ? 'otro turno abierto' : 'otros ' + c + ' turnos abiertos'), plazos.length === 1 ? ' hasta el ' + cuando(plazos[0]) : ' con plazos distintos (el último acaba el ' + cuando(plazos[plazos.length - 1]) + ')'],
+                unido ? null : ['Lo más justo es repartirlos a la vez.', ' Con otro plazo, a un agente le pueden tocar turnos que prefería menos. ' + (valen.length ? 'Únete a un plazo ya abierto para que acaben todos a la vez.' : 'No te puedes unir a ninguno: acaban después de que empiece este turno.')]);
         };
     }
 
@@ -236,9 +260,19 @@
         var titulo = document.getElementById('te-plazo-titulo'), guardar = document.getElementById('te-plazo-boton');
         var caja = seccion.querySelector('[data-te-meses]');
         function todas() { return lista(seccion, 'input.js-plazo'); }
+        /** Los turnos de un botón de mes o de plazo. */
+        function suyos(b) {
+            var dato = b.hasAttribute('data-te-mes') ? 'data-mes' : 'data-grupo', valor = b.getAttribute('data-te-mes') || b.getAttribute('data-grupo');
+            return lista(caja, 'input.js-plazo').filter(function (c) { return c.getAttribute(dato) === valor; });
+        }
         var m = caja ? meses(caja, 'js-plazo', function (total) {
             lista(caja, '.js-plazo-cambiar, .js-plazo-cerrar').forEach(function (b) { b.disabled = total === 0; });
-        }) : { actualizar: function () {} };
+            // En azul, los meses y plazos con todos sus turnos marcados.
+            lista(caja, '[data-te-mes], .js-plazo-dia').forEach(function (b) {
+                var cs = suyos(b);
+                b.setAttribute('aria-pressed', cs.length > 0 && marcadas(cs).length === cs.length ? 'true' : 'false');
+            });
+        }, true) : { actualizar: function () {} };
         // Un plazo ya pasado cierra las inscripciones: para eso está «Cerrar ya», así que aquí no se admite.
         var plazo = elegirPlazo(form, function () { return marcadas(todas()); }, false, function () { return abiertos().filter(function (c) { return !c.checked; }); }, function (v) { guardar.disabled = !v; });
         // Con alguno marcado sale la barra para todos ellos y se esconden los botones de plazo de cada fila.
@@ -267,12 +301,12 @@
                 if (!r.ok || r.redirected) { throw new Error(r.status); }
                 return r.json();
             }).catch(function () {
-                return { aviso: '\n\nNo se ha podido comprobar si afecta a los turnos que siguen abiertos.', afecta: false };
+                return { html: '<p class="te-aparte-consejo">No se ha podido comprobar si afecta a los turnos que siguen abiertos.</p>', afecta: false };
             }).then(function (d) { comprobando = false; preguntarCerrar(sel, d); });
         }
         function preguntarCerrar(sel, d) {
             todas().forEach(function (c) { c.checked = sel.indexOf(c) !== -1; }); // los que se han comprobado
-            confirmarDialogo((sel.length === 1 ? '¿Cerrar ya el plazo del ' + sel[0].getAttribute('data-texto') + '?' : '¿Cerrar ya el plazo de estos ' + sel.length + ' turnos?') + ' Nadie más podrá apuntarse y se podrá repartir.' + d.aviso, { boton: d.afecta ? 'Cerrar igualmente' : 'Cerrar ya' }).then(function (si) {
+            confirmarDialogo((sel.length === 1 ? '¿Cerrar ya el plazo del ' + sel[0].getAttribute('data-texto') + '?' : '¿Cerrar ya el plazo de estos ' + sel.length + ' turnos?') + ' Nadie más podrá apuntarse y se podrá repartir.', { html: d.html, boton: d.afecta ? 'Cerrar igualmente' : 'Cerrar ya', no: d.afecta ? 'No cerrar' : null, peligro: d.afecta }).then(function (si) {
                 if (!si) { soltarUno(); return; }
                 document.getElementById('te-plazo-cerrar').value = 'marcados';
                 form.submit();
@@ -286,7 +320,8 @@
             if (b.classList.contains('js-plazo-cambiar')) { abrir(); }
             if (b.classList.contains('js-plazo-cerrar')) { form.hidden = true; cerrar(); }
             if (b.classList.contains('js-plazo-dia')) {
-                lista(caja, 'input.js-plazo').forEach(function (c) { if (c.getAttribute('data-grupo') === b.getAttribute('data-grupo')) { c.checked = true; } });
+                var cs = suyos(b), marcar = marcadas(cs).length < cs.length;
+                cs.forEach(function (c) { c.checked = marcar; });
                 alMarcar(); m.actualizar();
             }
         });

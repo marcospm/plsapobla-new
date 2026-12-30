@@ -4,11 +4,12 @@
        En un botón, enlace o formulario: data-confirmar="¿Pregunta?" · data-confirmar-boton="Aprobar" · data-confirmar-peligro (botón rojo).
     2) Los errores de un campo concreto salen también junto a ese campo.
 --}}
-<dialog class="dlg-confirmar" id="dlg-confirmar" aria-labelledby="dlg-confirmar-titulo" aria-describedby="dlg-confirmar-texto">
+<dialog class="dlg-confirmar" id="dlg-confirmar" aria-labelledby="dlg-confirmar-titulo" aria-describedby="dlg-confirmar-texto dlg-confirmar-extra">
     <form method="dialog">
         <div class="dlg-confirmar-cuerpo">
             <h2 class="dlg-confirmar-titulo" id="dlg-confirmar-titulo">Confirmar</h2>
             <p class="dlg-confirmar-texto" id="dlg-confirmar-texto"></p>
+            <div id="dlg-confirmar-extra" hidden></div>
         </div>
         <div class="dlg-confirmar-pie">
             <button type="submit" value="cancelar" class="btn btn-volver" id="dlg-confirmar-no">Cancelar</button>
@@ -22,6 +23,7 @@
     var texto = document.getElementById('dlg-confirmar-texto');
     var si = document.getElementById('dlg-confirmar-si');
     var no = document.getElementById('dlg-confirmar-no');
+    var extra = document.getElementById('dlg-confirmar-extra');
     var alAceptar = null;
 
     /** Abre el diálogo; si el navegador no tiene <dialog>, usa el confirm() de siempre. */
@@ -33,6 +35,12 @@
         }
         texto.textContent = pregunta;
         si.textContent = origen.getAttribute('data-confirmar-boton') || 'Aceptar';
+        no.textContent = origen.getAttribute('data-confirmar-no') || 'Cancelar';
+        // Explicación con formato: la de un <template> de la página o la que ha dado el servidor.
+        var plantilla = document.getElementById(origen.getAttribute('data-confirmar-plantilla') || '');
+        extra.innerHTML = plantilla ? plantilla.innerHTML : (origen.explicacion || '');
+        extra.hidden = !extra.innerHTML;
+        dlg.classList.toggle('dlg-confirmar-ancha', !extra.hidden);
         var peligro = origen.hasAttribute('data-confirmar-peligro');
         si.className = 'btn ' + (peligro ? 'btn-danger' : 'btn-primary');
         alAceptar = accion;
@@ -41,13 +49,15 @@
         (peligro ? no : si).focus();
     }
     /**
-     * Para los scripts de cada pantalla: confirmarDialogo('¿Pregunta?', { boton: 'Publicar', peligro: false }).then(function (si) { … }).
+     * Para los scripts de cada pantalla: confirmarDialogo('¿Pregunta?', { boton: 'Publicar', no: 'Cancelar', peligro: false, html: '' }).then(function (si) { … }).
      */
     window.confirmarDialogo = function (pregunta, opciones) {
         opciones = opciones || {};
         var origen = document.createElement('span');
         origen.setAttribute('data-confirmar', pregunta);
         if (opciones.boton) { origen.setAttribute('data-confirmar-boton', opciones.boton); }
+        if (opciones.no) { origen.setAttribute('data-confirmar-no', opciones.no); }
+        origen.explicacion = opciones.html || '';
         if (opciones.peligro) { origen.setAttribute('data-confirmar-peligro', ''); }
         return new Promise(function (resolver) {
             var respondido = false;

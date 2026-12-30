@@ -263,7 +263,7 @@ class TurnoExtraController extends Controller
         $abiertas = $this->reparto->abiertas();
         $aparte = $this->reparto->siSeRepartenAparte($abiertas, $abiertas->filter(fn ($g) => in_array(self::valor($g), $marcados, true))->pluck('clave')->all());
 
-        return response()->json(['aviso' => RepartoExtraService::avisoAlCerrar($aparte), 'afecta' => (bool) ($aparte['agentes'] ?? [])]);
+        return response()->json(['html' => $aparte ? view('turnos-extra._aparte', ['aparte' => $aparte])->render() : '', 'afecta' => (bool) ($aparte['agentes'] ?? [])]);
     }
 
     /**
@@ -721,7 +721,7 @@ class TurnoExtraController extends Controller
                 'g' => $g, 'item' => $item, 'candidatos' => $candidatos, 'stats' => $stats,
                 'miValidacion' => $puedeApuntarse ? $this->local->validar($g['fecha'], $g['turno'], $u) : null, 'empezado' => $empezado,
                 'plazoAbierto' => $plazoAbierto, 'puedeCerrarPlazo' => $this->local->puedeEliminar($u), 'otrosAsignados' => $otros,
-                'alCerrar' => $plazoAbierto && $g['estado'] === 'abierto' && $this->local->puedeEliminar($u) ? RepartoExtraService::avisoAlCerrar($this->reparto->siSeRepartenAparte($this->reparto->abiertas(), [$g['clave']])) : '',
+                'alCerrar' => $plazoAbierto && $g['estado'] === 'abierto' && $this->local->puedeEliminar($u) ? $this->reparto->siSeRepartenAparte($this->reparto->abiertas(), [$g['clave']]) : null,
                 'puedeReanunciar' => $base['puedeAsignar'] && $this->local->sePuedeReanunciar($g), 'plazasLibres' => $g['sinLimite'] ? null : $g['pendientes']->count(),
                 'nums' => self::nums($g['asignadas']->pluck('policia_asignado_id')->merge($otros->pluck('policia_asignado_id'))->push($g['creadoPorId'])
                     ->merge($g['asignadas']->pluck('asignado_por_id'))->merge($g['asignadas']->map(fn ($v) => TurnoExtraService::fueraDeOrden($v)['tocabaId'] ?? null))->filter()),
@@ -749,7 +749,7 @@ class TurnoExtraController extends Controller
             'miBloqueo' => $puedeApuntarse ? $this->mun->motivoNoPuedeApuntarse($t, $u) : null,
             'empezado' => $empezado,
             'plazoAbierto' => $plazoAbierto, 'puedeCerrarPlazo' => $this->mun->puedeCrear($u),
-            'alCerrar' => $plazoAbierto && $estado === 'abierto' && $this->mun->puedeCrear($u) ? RepartoExtraService::avisoAlCerrar($this->reparto->siSeRepartenAparte($this->reparto->abiertas(), [$g['clave']])) : '',
+            'alCerrar' => $plazoAbierto && $estado === 'abierto' && $this->mun->puedeCrear($u) ? $this->reparto->siSeRepartenAparte($this->reparto->abiertas(), [$g['clave']]) : null,
             'puedeReanunciar' => $this->mun->puedeAsignar($u) && $this->mun->sePuedeReanunciar($t), 'plazasLibres' => $this->mun->plazasLibres($t),
             'nums' => self::nums($insc->pluck('policia_id')->merge($insc->pluck('asignado_por_id'))->merge($insc->pluck('tocaba_id'))->push($t->creado_por_id)),
         ]);

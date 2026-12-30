@@ -118,9 +118,9 @@
 
 <x-guia-paso numero="7" titulo="Cambia el plazo o ciérralo" img="t07-cambiar-plazo.png" ancha alt="Formulario Cambiar el plazo de un turno abierto">
     <p><strong>Cambiar plazo:</strong> elige los días o la fecha nueva y toca <strong>Guardar el plazo</strong>. Sirve para alargarlo o para acortarlo.</p>
-    <p><strong>Cerrar ya:</strong> el plazo acaba en ese momento y el turno pasa a <strong>Repartir</strong>. La app te pide que lo confirmes. Si quedan otros turnos abiertos, antes te dice <strong>qué agentes prefieren uno de esos</strong> y qué les puede pasar si repartes por separado. Para repartirlos a la vez, cancela y pon a todos el mismo plazo con <strong>Cambiar plazo</strong>; si tienes prisa, toca <strong>Cerrar igualmente</strong>.</p>
+    <p><strong>Cerrar ya:</strong> el plazo acaba en ese momento y el turno pasa a <strong>Repartir</strong>. La app te pide que lo confirmes. Si quedan otros turnos abiertos, antes te dice <strong>a cuántos agentes les afecta</strong>, porque prefieren uno de esos. Toca <strong>Ver cómo afecta a los agentes</strong> para saber quiénes son y qué les puede pasar si repartes por separado: en <strong>rojo</strong>, los que se quedarían sin él; en <strong>naranja</strong>, los que podrían perderlo. Para repartirlos a la vez, toca <strong>No cerrar</strong> y pon a todos el mismo plazo con <strong>Cambiar plazo</strong>; si tienes prisa, toca <strong>Cerrar igualmente</strong>.</p>
     <figure class="guia-captura"><img src="{{ \App\Support\Recurso::url('images/guias/t07b-aviso-cerrar.png') }}" alt="Pregunta al cerrar un plazo, con los agentes que prefieren un turno que sigue abierto" loading="lazy"></figure>
-    <p>Para hacerlo con más de un turno, márcalos y usa los mismos botones en la barra de abajo.</p>
+    <p>Para hacerlo con más de un turno, márcalos y usa los mismos botones en la barra de abajo. Si tocas arriba un <strong>mes</strong> o uno de los plazos (<strong>Los que terminan el…</strong>), se marcan todos sus turnos; si lo tocas otra vez, se desmarcan. En azul están los que tienen todos sus turnos marcados.</p>
 </x-guia-paso>
 <x-guia-si-no>
     <x-slot:si>
@@ -169,7 +169,7 @@
 <div class="guia-caja guia-nota">
     <p class="guia-caja-titulo">Antes de repartir, espera a que hayan acabado todos los plazos</p>
     <p>La mañana después de que acabe un plazo te llega un aviso si quedan turnos por repartir.</p>
-    <p>Si queda alguno abierto, la app te lo dice arriba, en amarillo, con los agentes a los que les afecta: los que prefieren un turno que sigue abierto. Puedes repartir los que ya están a punto, pero lo que des ya cuenta para el número que ha dicho cada agente: si llega a su número, no le tocarán los que se repartan después, aunque los prefiera. Es más justo hacerlos todos juntos.</p>
+    <p>Si queda alguno abierto, la app te lo dice arriba, con cuántos agentes prefieren un turno que sigue abierto. Toca <strong>Ver cómo afecta a los agentes</strong> para ver quiénes son. Puedes repartir los que ya están a punto, pero lo que des ya cuenta para el número que ha dicho cada agente: si llega a su número, no le tocarán los que se repartan después, aunque los prefiera. Es más justo hacerlos todos juntos.</p>
     <figure class="guia-captura"><img src="{{ \App\Support\Recurso::url('images/guias/t09b-aviso-repartir.png') }}" alt="Aviso de los turnos que siguen abiertos y los agentes que prefieren uno de ellos" loading="lazy"></figure>
 </div>
 <div class="guia-caja guia-nota">

@@ -567,7 +567,7 @@ class CapturasGuiasTest extends E2ETestCase
         $this->volcar('gestion-extra-cerrar', $url, $resp);
         $this->foto('t07b-aviso-cerrar', '#dlg-confirmar-si', '#dlg-confirmar form', null, 560, 3, $vista('card-plazo')
             .'function yaEsta(v){return {then:function(f){return yaEsta(f(v))},catch:function(){return this}}}window.fetch=function(){return yaEsta({ok:true,json:function(){return '.json_encode($aviso, JSON_HEX_TAG).'}})};'
-            .'document.querySelector(".js-plazo-cerrar-uno[data-valor=\''.$valor.'\']").click();');
+            .'document.querySelector(".js-plazo-cerrar-uno[data-valor=\''.$valor.'\']").click();document.querySelector("#dlg-confirmar details").open=true;');
         // Se reparte antes solo ese: el aviso de arriba.
         $plazo = DB::table('app_vacantes')->where('id', $v->id)->value('inscripcion_hasta');
         $this->terminarPlazo("local-{$v->id}");

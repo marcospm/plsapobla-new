@@ -50,7 +50,7 @@ class AvisoPlazosDistintosTest extends E2ETestCase
 
     /**
      * @param  list<int>  $turnos
-     * @return array{aviso: string, afecta: bool}
+     * @return array{html: string, afecta: bool}
      */
     private function alCerrar(array $turnos): array
     {
@@ -65,39 +65,42 @@ class AvisoPlazosDistintosTest extends E2ETestCase
         $this->apuntar(3, [0 => '2', 1 => '1'], '1');
         $r = $this->alCerrar([0]);
         $this->assertTrue($r['afecta']);
-        $this->assertStringContainsString('quedan 3 turnos abiertos', $r['aviso']);
-        $this->assertMatchesRegularExpression('/Nº 102 prefiere el .+ \(su 1\.ª opción\)\. Si antes le toca otro turno, ya tendrá los que quiere y se quedará sin él\./u', $r['aviso']);
-        $this->assertStringContainsString('Lo más justo es repartirlos a la vez', $r['aviso']);
-        if (getenv('VER_AVISOS')) {
-            fwrite(STDERR, $r['aviso']."\n");
-        }
+        $this->assertStringContainsString('Quedan 3 turnos abiertos', $r['html']);
+        $this->assertMatchesRegularExpression('/Se quedarían sin el turno que prefieren.+Nº 102<.+prefiere el.+Su 1\.ª opción.+Si antes le toca otro turno, ya tendrá los que quiere y se quedará sin él\./su', $r['html']);
+        $this->assertStringNotContainsString('Podrían perder', $r['html']);
+        $this->assertStringContainsString('le afecta a 1 agente:', $r['html']);
+        $this->assertStringContainsString('1 se quedaría sin el turno que prefiere.', $r['html']);
+        $this->assertStringContainsString('<summary>Ver cómo afecta a los agentes</summary>', $r['html'], 'Quiénes son, solo si se abre');
+        $this->assertStringContainsString('Lo más justo es repartirlos a la vez.', $r['html']);
 
         // Si los quiere todos, no lo pierde seguro, pero baja en el orden.
         $this->ok(3, '/turnos-extra/mi-orden', ['orden' => [self::$reps[0] => '2', self::$reps[1] => '1'], 'quiere' => 'todos']);
-        $this->assertStringContainsString('bajará en el orden y se lo puede llevar otro agente.', $this->alCerrar([0])['aviso']);
+        $this->assertStringContainsString('bajará en el orden y se lo puede llevar otro agente.', $this->alCerrar([0])['html']);
+
+        $this->assertStringContainsString('1 podría perder el turno que prefiere.', $this->alCerrar([0])['html']);
 
         // Cerrando los dos a la vez se comparan juntos: no afecta.
         $this->assertFalse($this->alCerrar([0, 1])['afecta']);
         // Y si el que se cierra es su preferido, tampoco.
         $this->assertFalse($this->alCerrar([1])['afecta']);
-        $this->assertStringContainsString('De momento no cambia nada', $this->alCerrar([1])['aviso']);
+        $this->assertStringContainsString('De momento no afecta a nadie', $this->alCerrar([1])['html']);
         // Sin otros abiertos, se pregunta como siempre.
-        $this->assertSame(['aviso' => '', 'afecta' => false], $this->alCerrar([0, 1, 2, 3]));
+        $this->assertSame(['html' => '', 'afecta' => false], $this->alCerrar([0, 1, 2, 3]));
     }
 
     public function test_primero_salen_los_que_se_quedarian_sin_su_preferido(): void
     {
         $this->apuntar(3, [0 => '2', 1 => '1']);
         $this->apuntar(4, [0 => '2', 1 => '1'], '1');
-        $aviso = $this->alCerrar([0])['aviso'];
-        $this->assertLessThan(strpos($aviso, 'Nº 102 '), strpos($aviso, 'Nº 103 '), 'El 103 ya tendría los que quiere; el 102 solo baja en el orden');
+        $aviso = $this->alCerrar([0])['html'];
+        $this->assertLessThan(strpos($aviso, 'Nº 102<'), strpos($aviso, 'Nº 103<'), 'El 103 ya tendría los que quiere; el 102 solo baja en el orden');
     }
 
     public function test_avisa_si_no_puede_hacer_los_dos_y_sale_en_la_ficha_y_al_repartir(): void
     {
         $this->apuntar(3, [2 => '2', 3 => '1']);
         $aviso = 'no podrá hacer los dos y se quedará sin él.';
-        $this->assertStringContainsString($aviso, $this->alCerrar([2])['aviso']);
+        $this->assertStringContainsString($aviso, $this->alCerrar([2])['html']);
         $ref = 'local-'.self::$reps[2];
         $this->puedeVer(1, "/turnos-extra/{$ref}")->assertSee('Cerrar periodo de inscripción')->assertSee($aviso);
 
@@ -105,7 +108,7 @@ class AvisoPlazosDistintosTest extends E2ETestCase
         $antes = DB::table('app_vacantes')->where('id', self::$reps[2])->value('inscripcion_hasta');
         $this->terminarPlazo($ref);
         $this->puedeVer(1, '/turnos-extra/reparto?anio='.substr(self::$fechas[2], 0, 4))->assertSee('id="te-otros-en-plazo"', false)
-            ->assertSee('Además, hay 1 agente que prefiere uno de los que siguen abiertos')->assertSee($aviso);
+            ->assertSee('Se quedarían sin el turno que prefieren')->assertSee($aviso);
         DB::table('app_vacantes')->where('id', self::$reps[2])->update(['inscripcion_hasta' => $antes]);
     }
 
@@ -114,6 +117,6 @@ class AvisoPlazosDistintosTest extends E2ETestCase
         $this->apuntar(3, [2 => '2', 3 => '1']);
         $this->como(3)->get('/turnos-extra/al-cerrar?turnos[]=x')->assertRedirect()->assertSessionHasErrors();
         $this->puedeVer(3, '/turnos-extra/local-'.self::$reps[2])->assertDontSee('se quedará sin él');
-        $this->puedeVer(1, '/turnos-extra')->assertSee('al-cerrar')->assertSee('lo mejor es repartirlos a la vez');
+        $this->puedeVer(1, '/turnos-extra')->assertSee('al-cerrar')->assertSee('Lo más justo es repartirlos a la vez.');
     }
 }

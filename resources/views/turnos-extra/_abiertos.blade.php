@@ -28,15 +28,16 @@
 
     @if ($enPlazo->isNotEmpty())
         <div data-te-meses>
+            <p class="text-muted mb-2">Toca un mes o un plazo para marcar todos sus turnos. Tócalo otra vez para desmarcarlos.</p>
             <div class="tg-botones mb-2" role="group" aria-label="Mes">
                 @foreach ($mesesAbiertos as $ym => $filas)
-                    <button type="button" class="btn btn-volver" data-te-mes="{{ $ym }}" aria-pressed="{{ $ym === $mesAbierto ? 'true' : 'false' }}">{{ ucfirst($nombreMes($ym)) }} ({{ $filas->count() }})</button>
+                    <button type="button" @class(['btn btn-volver', 'tg-mes-visible' => $ym === $mesAbierto]) data-te-mes="{{ $ym }}" aria-pressed="false">{{ ucfirst($nombreMes($ym)) }} ({{ $filas->count() }})</button>
                 @endforeach
             </div>
             @if ($porDia->count() > 1)
                 <div class="tg-botones mb-2" role="group" aria-label="Seleccionar por el día en que termina el plazo">
                     @foreach ($porDia as $dia => $delDia)
-                        <button type="button" class="btn btn-sm btn-volver js-plazo-dia" data-grupo="{{ $dia }}">{{ $dia === 'sin' ? 'Los que no tienen plazo' : 'Los que terminan el '.$F::conDia($dia) }} ({{ $delDia->count() }})</button>
+                        <button type="button" class="btn btn-sm btn-volver js-plazo-dia" data-grupo="{{ $dia }}" aria-pressed="false">{{ $dia === 'sin' ? 'Los que no tienen plazo' : 'Los que terminan el '.$F::conDia($dia) }} ({{ $delDia->count() }})</button>
                     @endforeach
                 </div>
             @endif

@@ -3309,6 +3309,9 @@ tr.extra-prioridad-primero > td {
 .tg-cab p { margin: 0; color: #4b5563; }
 .tg-botones { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
 .tg-botones .btn[aria-pressed="true"] { background: var(--color-primary); color: #fff; box-shadow: none; }
+#card-plazo .tg-botones .btn[aria-pressed="true"]::before { content: "✓"; margin-right: .35rem; }
+/* Con varios meses, el que se está viendo. */
+.tg-mes-visible:not(:only-child):not([aria-pressed="true"]) { box-shadow: inset 0 0 0 2px var(--color-primary); color: var(--color-primary); }
 .tg-caja { padding: 1.1rem 1.25rem; margin-bottom: 1rem; border: 1px solid #e5e7eb; border-radius: 12px; background: #fff; }
 .tg-caja h3 { margin: 0 0 0.6rem; font-size: 1.1rem; }
 .tg-caja summary, .tg-cuadre summary { cursor: pointer; font-weight: 600; padding: 0.35rem 0; }

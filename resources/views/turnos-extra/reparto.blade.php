@@ -29,15 +29,7 @@
             </div>
         @endif
         @if ($aparte)
-            <div class="alert alert-warning" id="te-otros-en-plazo">
-                <p><strong>{{ $aparte['turnos'] === 1 ? 'Queda 1 turno abierto' : "Quedan {$aparte['turnos']} turnos abiertos" }} hasta el {{ $aparte['hasta'] }}.</strong> Lo más justo es esperar y repartirlos todos a la vez: así se respeta lo que prefiere cada agente. Si repartes ahora, los que toquen ya cuentan para el número que ha dicho cada agente. <a href="{{ route('turnos-extra.index') }}#card-plazo">Ver turnos abiertos</a></p>
-                @if ($aparte['agentes'])
-                    <p class="mb-1"><strong>Además, {{ count($aparte['agentes']) === 1 ? 'hay 1 agente que prefiere' : 'hay '.count($aparte['agentes']).' agentes que prefieren' }} uno de los que siguen abiertos:</strong></p>
-                    <ul class="mb-0">@foreach ($aparte['agentes'] as $linea)<li>{{ $linea }}</li>@endforeach</ul>
-                @else
-                    <p class="mb-0">De momento no cambia nada: ningún apuntado ha dicho que prefiera uno de los que siguen abiertos.</p>
-                @endif
-            </div>
+            @include('turnos-extra._aparte', ['repartiendo' => true])
         @endif
 
         @php
