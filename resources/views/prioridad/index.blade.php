@@ -12,7 +12,7 @@
         <a href="{{ route('prioridad.index', array_filter(['anio' => $anio, 'cat' => $cat !== 'all' ? $cat : null, 'q' => $texto]) + ['formato' => 'csv']) }}" class="btn btn-secondary">Descargar CSV</a>
         <x-slot:mas>
             Es el orden de la plantilla del Art. 12.
-            <strong>Cómo se ordena ({{ $anio }}):</strong> primero quien tiene <strong>menos horas de cobertura en ese año natural</strong> (turnos extra, otro municipio, prolongaciones y servicios especiales).
+            <strong>Cómo se ordena ({{ $anio }}):</strong> primero quien tiene <strong>menos horas de cobertura en ese año natural</strong> (turnos extra, otro municipio, prolongaciones que cuentan como extra y servicios especiales).
             Si empatan, gana quien tiene <strong>más antigüedad</strong>: la fecha de antigüedad más antigua si los dos la tienen; si a alguno de los dos le falta o coincide, el <strong>número de agente más bajo</strong>. Si aún empatan, quien <strong>no está en prácticas</strong>.
             El contador <strong>se reinicia a 0 cada 1 de enero</strong> (no se arrastran horas de {{ $anio === $actual ? $anio - 1 : 'años anteriores' }}).
             El <strong>administrador</strong> y la categoría <strong>subinspector</strong> no cuentan en este ranking.
@@ -32,7 +32,7 @@
             <div class="balance-stat-grid">
                 <div class="balance-stat-card"><span class="balance-stat-value">{{ $h($mias['extra']) }}</span><span class="balance-stat-label">Extras</span></div>
                 <div class="balance-stat-card"><span class="balance-stat-value">{{ $h($mias['mun']) }}</span><span class="balance-stat-label">Otro municipio</span></div>
-                <div class="balance-stat-card"><span class="balance-stat-value">{{ $h($mias['prol']) }}</span><span class="balance-stat-label">Prolongación</span></div>
+                <div class="balance-stat-card"><span class="balance-stat-value">{{ $h($mias['prol']) }}</span><span class="balance-stat-label">Prolongación que cuenta como extra</span></div>
                 <div class="balance-stat-card"><span class="balance-stat-value">{{ $h($mias['esp']) }}</span><span class="balance-stat-label">Servicios especiales</span></div>
                 <div class="balance-stat-card balance-stat-card-accent"><span class="balance-stat-value">{{ $h($mias['total']) }} h</span><span class="balance-stat-label">Total cobertura</span></div>
             </div>
@@ -64,7 +64,7 @@
 
     <div class="table-responsive balance-table-wrap" data-autofiltro-zona="lista">
         <table class="table table-balance table-stack-mobile" id="prio-table">
-            <thead><tr><th>#</th><th>Agente</th><th>Categoría</th><th>Extra</th><th>Otro mun.</th><th>Prolong.</th><th>Específ.</th><th>Total</th><th>Antigüedad</th></tr></thead>
+            <thead><tr><th>#</th><th>Agente</th><th>Categoría</th><th>Extra</th><th>Otro mun.</th><th style="white-space:normal;min-width:9rem">Prolongación que cuenta como extra</th><th>Específ.</th><th>Total</th><th>Antigüedad</th></tr></thead>
             <tbody>
             @forelse ($filas as $f)
                 @php $p = $f['p']; $s = $f['s']; $mia = (int) $p->id === (int) auth()->id(); @endphp
@@ -76,7 +76,7 @@
                     <td data-label="Categoría"><span class="balance-cat-tag">{{ $p->categoria ?: '—' }}</span></td>
                     <td data-label="Extra">{{ $h($s['extra']) }} h</td>
                     <td data-label="Otro mun.">{{ $h($s['mun']) }} h</td>
-                    <td data-label="Prolong.">{{ $h($s['prol']) }} h</td>
+                    <td data-label="Prolongación que cuenta como extra">{{ $h($s['prol']) }} h</td>
                     <td data-label="Específ.">{{ $h($s['esp']) }} h</td>
                     <td data-label="Total"><strong>{{ $h($s['total']) }} h</strong></td>
                     <td data-label="Antigüedad">{{ preg_match('/^\d{4}-\d{2}-\d{2}/', (string) $p->fecha_antiguedad) ? \App\Support\Fechas::corta($p->fecha_antiguedad) : '—' }}</td>

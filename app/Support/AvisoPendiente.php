@@ -34,7 +34,7 @@ class AvisoPendiente
         }
         Cookie::queue(Cookie::forget(self::COOKIE));
 
-        return DB::table('app_notificaciones')->where('id', $id)->where('user_id', $policia->id)->exists()
+        return DB::table('app_notificaciones')->where('id', $id)->where('user_id', $policia->id)->whereNull('borrada_en')->exists()
             ? route('notificaciones.abrir', ['id' => $id, 'movil' => 1]) : null;
     }
 }

@@ -15,7 +15,7 @@
         <h1>Coberturas · {{ $p->numero_interno ?: $p->username }}{{ $p->nombre ? ' · '.$p->nombre : '' }}</h1>
         <p class="text-muted">Detalle de turnos extra, otros municipios, prolongaciones y servicios especiales en {{ $anio }}.</p>
         <p><strong>{{ $h($st['total']) }} h</strong> · extra {{ $h($st['extra']) }} h · otro mun. {{ $h($st['mun']) }} h ·
-            prol. {{ $h($st['prol']) }} h ·
+            prolongación que cuenta como extra {{ $h($st['prol']) }} h ·
             esp. {{ $h($st['esp']) }} h
             · antigüedad {{ preg_match('/^\d{4}-\d{2}-\d{2}/', (string) $p->fecha_antiguedad) ? \App\Support\Fechas::corta($p->fecha_antiguedad) : '—' }}</p>
         @if (auth()->user()->gestionaCuadrante())

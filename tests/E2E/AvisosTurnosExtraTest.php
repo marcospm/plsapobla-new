@@ -38,7 +38,7 @@ class AvisosTurnosExtraTest extends E2ETestCase
         $this->app->forgetScopedInstances();
         $this->artisan('turnos-extra:avisos')->assertSuccessful();
 
-        return DB::table('app_notificaciones')->where('user_id', $pid)->where('message', 'like', 'Mañana a las%')->orderBy('created_at')->pluck('message')->all();
+        return DB::table('app_notificaciones')->where('user_id', $pid)->where('message', 'like', '%hasta mañana a las%')->orderBy('created_at')->pluck('message')->all();
     }
 
     private function plazoEn(int $dias): void
@@ -57,11 +57,11 @@ class AvisosTurnosExtraTest extends E2ETestCase
         $this->plazoEn(2);
         $this->assertSame([], $this->recordar(self::A), 'Dos días antes, todavía no');
         $this->plazoEn(1);
-        $texto = 'Mañana a las 15:00 acaba el plazo de tus turnos extra de '.RepartoExtraService::nombreMes($mes).'. Te falta ordenar 2 turnos y decir con cuántos te conformas.';
+        $texto = 'Turnos extra de '.RepartoExtraService::nombreMes($mes).' a los que te puedes apuntar hasta mañana a las 15:00: te falta ordenar 2 turnos y decir con cuántos te conformas.';
         $this->assertSame([$texto], $this->recordar(self::A));
         $this->assertSame([$texto], $this->recordar(self::A), 'Aunque se lance otra vez, no se repite');
         $this->assertSame([], $this->recordar(self::B), 'Ya lo tiene todo contestado');
-        $this->assertSame('/turnos-extra#mi-orden', DB::table('app_notificaciones')->where('message', $texto)->value('hash'));
+        $this->assertSame('/turnos-extra#te-periodo-'.$this->periodoDe($this->rep(0)), DB::table('app_notificaciones')->where('message', $texto)->value('hash'));
     }
 
     public function test_02_el_intercambio_no_cambia_los_turnos_que_cuentan_para_su_numero(): void
@@ -79,7 +79,7 @@ class AvisosTurnosExtraTest extends E2ETestCase
         DB::table('app_vacantes')->where('policia_asignado_id', self::B)->update(['asignado_en' => now()->subHour()]);
         DB::table(RepartoExtraService::MAXIMOS)->delete();
         foreach ([self::A, self::B] as $pid) {
-            DB::table(RepartoExtraService::MAXIMOS)->insert(['policia_id' => $pid, 'maximo' => 2, 'actualizado_en' => now()->subHours(2)]);
+            DB::table(RepartoExtraService::MAXIMOS)->insert(['policia_id' => $pid, 'periodo_id' => $this->periodoDe($this->rep(2)), 'maximo' => 2, 'actualizado_en' => now()->subHours(2)]);
         }
         $cuentan = function () use ($mes): array {
             $this->app->forgetScopedInstances();
@@ -107,7 +107,8 @@ class AvisosTurnosExtraTest extends E2ETestCase
         // Quien reparte: el plazo del tercero acaba de terminar y nadie lo ha repartido.
         $fin = $de(1, 'Ha terminado el plazo de%');
         $this->assertCount(1, $fin);
-        $this->assertStringContainsString('1 turno extra de '.RepartoExtraService::nombreMes($mes).'. Ya lo puedes repartir.', $fin[0]);
+        $this->assertStringContainsString('1 turno extra de '.RepartoExtraService::nombreMes($mes).' (acabó el ', $fin[0]);
+        $this->assertStringEndsWith('). Ya lo puedes repartir.', $fin[0]);
         $this->assertCount(1, $de(1, 'Ha terminado el plazo de%'), 'Una sola vez');
         $this->assertSame([], $de(self::A, 'Ha terminado el plazo de%'));
 

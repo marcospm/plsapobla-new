@@ -235,7 +235,7 @@ class Reglas
     }
 
     /**
-     * Recordatorio de hacer el informe semanal: si se envía, qué día (0 = domingo) y a qué hora. Por defecto, el domingo a las 19:30.
+     * Recordatorio de hacer el informe de fin de semana: si se envía, qué día (0 = domingo) y a qué hora. Por defecto, el domingo a las 19:30.
      *
      * @return array{enviar: bool, dia: int, hora: string}
      */
@@ -270,7 +270,7 @@ class Reglas
     {
         $dia = self::intEnRango($in['dia'] ?? null, 0, 6);
         if ($dia === null || ! in_array($in['hora'] ?? null, self::horasRecordatorio(), true)) {
-            throw new ErrorNegocio('Recordatorio del informe semanal: elige un día de la semana y una hora de la lista.');
+            throw new ErrorNegocio('Recordatorio del informe de fin de semana: elige un día de la semana y una hora de la lista.');
         }
 
         return ['enviar' => ! empty($in['enviar']), 'dia' => $dia, 'hora' => $in['hora']];

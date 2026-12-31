@@ -3,6 +3,7 @@
 use App\Http\Middleware\AgenteActivo;
 use App\Http\Middleware\Inactividad;
 use App\Http\Middleware\ModuloActivo;
+use App\Http\Middleware\RegistrarAccion;
 use App\Http\Middleware\Rol;
 use App\Support\AvisoPendiente;
 use App\Support\ErrorNegocio;
@@ -13,6 +14,7 @@ use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Illuminate\Session\TokenMismatchException;
 use Illuminate\Support\Facades\Log;
+use Illuminate\View\Middleware\ShareErrorsFromSession;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -33,6 +35,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias(['rol' => Rol::class, 'modulo' => ModuloActivo::class]);
         $middleware->appendToGroup('web', AgenteActivo::class);
         $middleware->appendToGroup('web', Inactividad::class);
+        // Antes que el control de sesión y los límites de intentos, para guardar también lo que rechazan.
+        $middleware->appendToGroup('web', RegistrarAccion::class);
+        $middleware->appendToPriorityList(ShareErrorsFromSession::class, RegistrarAccion::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

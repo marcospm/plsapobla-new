@@ -95,10 +95,10 @@ class GuiaGestionTurnosExtraTest extends E2ETestCase
         $filas = array_column(app(TurnoExtraService::class)->turnosPorCubrir(), 'valor');
         $this->assertGreaterThanOrEqual(2, count($filas));
         $this->ok(self::RESPONSABLE, '/turnos-extra/lote', ['turnos' => $filas, 'inscripcion_hasta' => $this->plazo()]);
-        $this->sigueEnLaApp('/turnos-extra', ['Ver apuntados', 'Turnos abiertos', '✕ Falta 1 agente', 'Cambiar plazo', 'Cerrar ya', 'Guardar el plazo', 'Quién puede hacerlo', 'Ver y editar', 'Generar texto para WhatsApp',
+        $this->sigueEnLaApp('/turnos-extra', ['Ver apuntados', 'Turnos abiertos', '✕ Falta 1 agente', 'Cambiar plazo', 'Cerrar este plazo', 'Historial de plazos', 'Guardar el plazo', 'Quién puede hacerlo', 'Ver y editar', 'Generar texto para WhatsApp',
             'Avisar de los turnos sin asignar desde estos días antes']);
         $turnos = DB::table('app_vacantes')->orderBy('fecha')->get();
-        $this->sigueEnLaApp("/turnos-extra/local-{$turnos[0]->id}", ['Apuntar a un agente', 'Apuntar', 'Asignar por urgencia', 'Asignar igualmente', 'Editar', 'Eliminar']);
+        $this->sigueEnLaApp("/turnos-extra/local-{$turnos[0]->id}", ['Cerrar plazo (', 'Apuntar a un agente', 'Apuntar', 'Asignar por urgencia', 'Asignar igualmente', 'Editar', 'Eliminar']);
 
         // Se apuntan los que pueden al primero y se cierran todos: el reparto, con uno que no puede hacer nadie.
         $apuntados = array_filter([2, 3, 4, 6, 7], function (int $pid) use ($turnos): bool {
@@ -131,10 +131,10 @@ class GuiaGestionTurnosExtraTest extends E2ETestCase
         // Quien ya tiene los que quería sale aparte.
         $pid = (int) $sig['policia']->id;
         $f = $this->diaLibreHolgado($pid, date('Y-m-d', strtotime($sig['g']['fecha'].' +3 days')));
-        DB::table('app_vacantes')->insert(['fecha' => $f, 'turno' => 'dia', 'creado_por_id' => 1, 'creado_en' => now(), 'inscripcion_hasta' => gmdate('Y-m-d H:i:s', time() - 3600),
+        DB::table('app_vacantes')->insert(['fecha' => $f, 'turno' => 'dia', 'creado_por_id' => 1, 'creado_en' => now(), 'inscripcion_hasta' => gmdate('Y-m-d H:i:s', time() - 3 * 3600), 'periodo_id' => $this->periodoDe((int) $turnos[0]->id),
             'inscripciones' => json_encode([['policiaId' => $pid, 'estado' => 'inscrito', 'inscritoEn' => date(DATE_ATOM)]])]);
-        DB::table('app_vacantes')->insert(['fecha' => $f, 'turno' => 'noche', 'policia_asignado_id' => $pid, 'asignado_en' => now(), 'creado_por_id' => 1, 'creado_en' => now()]);
-        DB::table(RepartoExtraService::MAXIMOS)->insert(['policia_id' => $pid, 'maximo' => 1]);
+        DB::table('app_vacantes')->insert(['fecha' => $f, 'turno' => 'noche', 'policia_asignado_id' => $pid, 'periodo_id' => $this->periodoDe((int) $turnos[0]->id), 'asignado_en' => now(), 'creado_por_id' => 1, 'creado_en' => now()]);
+        DB::table(RepartoExtraService::MAXIMOS)->insert(['policia_id' => $pid, 'periodo_id' => $this->periodoDe((int) $turnos[0]->id), 'maximo' => 1]);
         $this->sigueEnLaApp('/turnos-extra/reparto?anio='.(int) substr($f, 0, 7), ['que quiere', 'Ya tienen los turnos que querían', 'Turnos que solo pueden hacer agentes que ya tienen los que querían']);
     }
 
@@ -149,13 +149,18 @@ class GuiaGestionTurnosExtraTest extends E2ETestCase
 
         $this->ok(self::RESPONSABLE, "/turnos-extra/local-{$id}/cerrarplazo");
         $this->ok(self::RESPONSABLE, '/turnos-extra/lote/plazo', ['plazo_turnos' => ["tur|{$fecha}|dia"], 'nuevo_plazo' => $this->plazo()]);
-        $this->assertSame($antes + 1, $avisos(4), 'Cerrar o cambiar el plazo no avisa a nadie');
+        $this->assertSame($antes + 1, $avisos(4), 'Sin nadie apuntado, cerrar o cambiar el plazo no avisa a nadie');
 
         $otro = $avisos(3);
         $this->ok(self::RESPONSABLE, "/turnos-extra/local-{$id}/apuntar", ['policia_id' => 4]);
         $this->assertSame([$antes + 2, $otro], [$avisos(4), $avisos(3)], 'Apuntar avisa solo a ese agente');
 
+        $this->ok(self::RESPONSABLE, '/turnos-extra/lote/plazo', ['plazo_turnos' => ["tur|{$fecha}|dia"], 'nuevo_plazo' => $this->dia(12).'T10:00']);
+        $this->assertSame([$antes + 3, $otro], [$avisos(4), $avisos(3)], 'Cambiar el plazo avisa solo a los apuntados');
+        $this->ok(self::RESPONSABLE, "/turnos-extra/local-{$id}/cerrarplazo");
+        $this->assertSame([$antes + 4, $otro], [$avisos(4), $avisos(3)], 'Cerrarlo antes de tiempo, también');
+
         $this->ok(self::RESPONSABLE, "/turnos-extra/local-{$id}/eliminar");
-        $this->assertSame([$antes + 3, $otro + 1], [$avisos(4), $avisos(3)], 'Eliminar avisa a la plantilla');
+        $this->assertSame([$antes + 5, $otro + 1], [$avisos(4), $avisos(3)], 'Eliminar avisa a la plantilla');
     }
 }

@@ -60,8 +60,9 @@ class PendientesService
             if ($n = RepartoExtraService::sinOrdenar($lista)) {
                 $out[] = ['tipo' => 'turnosPorOrdenar', 'titulo' => 'Turnos extra por ordenar', 'detalle' => $n === 1 ? '1 turno sin ordenar' : "{$n} turnos sin ordenar", 'url' => $orden, 'cuantas' => $n];
             }
-            if (RepartoExtraService::sinContestar($reparto->cuantosQuiere($u, $lista))) {
-                $out[] = ['tipo' => 'cuantosTurnos', 'titulo' => 'Decir con cuántos turnos extra te conformas', 'detalle' => 'Elige un número o «Todos los que me toquen»', 'url' => $orden];
+            foreach (collect($reparto->porPeriodo($u, $lista))->where('sinContestar', true) as $p) {
+                $out[] = ['tipo' => 'cuantosTurnos', 'titulo' => 'Decir con cuántos turnos extra te conformas',
+                    'detalle' => PeriodosExtraService::paraApuntarse($p['limite']).'. '.'Elige un número o «Todos los que me toquen»', 'url' => route('turnos-extra.index').'#te-quiere-'.$p['periodo']];
             }
 
             return $out;

@@ -24,7 +24,7 @@ class NotificacionController extends Controller
     public const CLAVES = [
         'cuadrante' => 'Cuadrante', 'cambios' => 'Cambios de turno', 'cambios-demas' => 'Cambios de turno de los demás', 'ap' => 'AP', 'bajas' => 'Bajas', 'compensacion' => 'Días de compensación', 'vacaciones' => 'Vacaciones', 'permisos' => 'Permisos',
         'prolongacion' => 'Prolongación', 'turnos-especificos' => 'Horas de servicios especiales', 'turnos-extra' => 'Turnos extra',
-        'hojas-servicio' => 'Hojas de servicio', 'informes-fds' => 'Informe semanal', 'ordenes-servicio' => 'Órdenes de servicio', 'vestuario' => 'Vestuario',
+        'hojas-servicio' => 'Hojas de servicio', 'informes-fds' => 'Informe de fin de semana', 'ordenes-servicio' => 'Órdenes de servicio', 'vestuario' => 'Vestuario',
         'armamento' => 'Armamento', 'sugerencias' => 'Buzón de sugerencias', 'avisos-aemet' => 'Avisos de AEMET',
     ];
 
@@ -98,7 +98,7 @@ class NotificacionController extends Controller
         $u = $request->user();
         $soloNuevas = $request->query('ver') === 'nuevas';
         $tipo = (string) $request->query('tipo', '');
-        $base = DB::table('app_notificaciones')->where('user_id', $u->id);
+        $base = DB::table('app_notificaciones')->where('user_id', $u->id)->whereNull('borrada_en');
         // Tipos que tiene este usuario (para los filtros), con cuántas sin leer.
         $porTipo = [];
         foreach ((clone $base)->get(['hash', 'read']) as $n) {
@@ -173,7 +173,7 @@ class NotificacionController extends Controller
 
     public function abrir(Request $request, string $id)
     {
-        $n = DB::table('app_notificaciones')->where('id', $id)->where('user_id', $request->user()->id)->first();
+        $n = DB::table('app_notificaciones')->where('id', $id)->where('user_id', $request->user()->id)->whereNull('borrada_en')->first();
         if (! $n) {
             // Desde el móvil se puede tocar un aviso que ya se borró de la campana: se ve la lista.
             return $request->boolean('movil') ? redirect()->route('notificaciones') : abort(404);
@@ -211,9 +211,10 @@ class NotificacionController extends Controller
         return redirect()->route($request->input('volver') === 'inicio' ? 'dashboard' : 'notificaciones')->with('status', 'Todas marcadas como leídas.');
     }
 
+    /** Dejan de salirle a él; el administrador las sigue viendo en «Notificaciones enviadas». */
     public function borrarLeidas(Request $request)
     {
-        ComoUsuario::run($request->user(), fn () => DB::table('app_notificaciones')->where('user_id', $request->user()->id)->where('read', true)->delete());
+        ComoUsuario::run($request->user(), fn () => DB::table('app_notificaciones')->where('user_id', $request->user()->id)->where('read', true)->whereNull('borrada_en')->update(['borrada_en' => now()]));
 
         return redirect()->route('notificaciones')->with('status', 'Notificaciones leídas borradas.');
     }

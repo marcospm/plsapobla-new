@@ -176,10 +176,10 @@ class AvisosEnLaAppTest extends E2ETestCase
         $this->puedeVer(self::SOL, $url)->assertSee('¿Has terminado el informe?')->assertSee('id="fds-notificar"', false);
         $this->puedeVer(3, $url)->assertDontSee('id="fds-notificar"', false);
         $this->rechazado(3, "{$url}/notificar");
-        $this->assertSame([], $this->avisados('ha terminado el informe semanal'));
+        $this->assertSame([], $this->avisados('ha terminado el informe de fin de semana'));
 
         $this->ok(self::SOL, "{$url}/notificar");
-        $this->assertSame([self::DEST], $this->avisados('ha terminado el informe semanal'));
+        $this->assertSame([self::DEST], $this->avisados('ha terminado el informe de fin de semana'));
         $this->puedeVer(self::SOL, $url)->assertSee('Ya notificado el')->assertSee('Notificar otra vez');
     }
 

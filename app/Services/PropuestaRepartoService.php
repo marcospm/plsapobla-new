@@ -9,7 +9,7 @@ use App\Support\Fechas;
 use App\Support\Prioridad;
 
 /**
- * «Proponer reparto»: propone de una vez un agente para cada turno por cubrir de un año, sea del mes que sea, con las mismas reglas que la lista (RepartoExtraService):
+ * «Proponer reparto»: propone de una vez un agente para cada turno por cubrir de un periodo de inscripción terminado (y un año), sea del mes que sea, con las mismas reglas que la lista (RepartoExtraService):
  * menos horas, más antigüedad y el turno preferido de cada uno. Es un borrador: quien reparte puede cambiar plazas (quedan
  * fijas y el resto se recalcula) y no se asigna nada hasta que confirma.
  */
@@ -19,11 +19,12 @@ class PropuestaRepartoService
 
     /**
      * @param  array<string, int>  $cambios  plaza («fecha|turno|n») => agente elegido a mano (0 = dejar sin asignar)
-     * @return array{nombre: string, anio: int, enPlazo: int, plazas: array<string, array<string, mixed>>, agentes: list<array<string, mixed>>, orden: list<string>, enBlanco: array<string, int>, sinNinguno: array<string, ?string>, errores: int, huella: string}
+     * @param  int|null  $periodo  como en RepartoExtraService::estado()
+     * @return array{nombre: string, anio: int, periodo: int, limite: ?string, plazas: array<string, array<string, mixed>>, agentes: list<array<string, mixed>>, orden: list<string>, enBlanco: array<string, int>, sinNinguno: array<string, ?string>, errores: int, huella: string}
      */
-    public function calcular(int $anio, array $cambios = []): array
+    public function calcular(int $anio, array $cambios = [], ?int $periodo = null): array
     {
-        $estado = $this->reparto->estado($anio);
+        $estado = $this->reparto->estado($anio, periodo: $periodo);
         $stats = $estado['stats'];
         $datos = $estado['datos'];
         $agentes = collect($estado['agentes'])->keyBy(fn ($a) => (int) $a['policia']->id)->map(fn ($a) => $a + ['suman' => 0])->all();
@@ -125,7 +126,7 @@ class PropuestaRepartoService
             'suman' => $a['suman'], 'quiere' => $a['quiere'], 'tiene' => $a['tiene'], 'sinContestar' => $a['sinContestar']])
             ->sortBy(fn ($a) => Antiguedad::numero($a['policia']))->values()->all();
 
-        return ['nombre' => $estado['nombre'], 'anio' => $estado['anio'], 'enPlazo' => $estado['enPlazo']->count(), 'plazas' => $plazas,
+        return ['nombre' => $estado['nombre'], 'anio' => $estado['anio'], 'periodo' => $estado['periodo'], 'limite' => $estado['limite'], 'plazas' => $plazas,
             'agentes' => $resumen, 'orden' => $orden, 'enBlanco' => $enBlanco, 'sinNinguno' => $this->sinNinguno($estado, $plazas), 'errores' => collect($plazas)->whereNotNull('error')->count(),
             'huella' => md5((string) json_encode([$orden, array_map(fn ($p) => [$p['agente'], $p['cambiada'], $p['error']], $plazas)]))];
     }
@@ -147,9 +148,7 @@ class PropuestaRepartoService
                 $libres[$x['clave']]--;
             }
         }
-        // Con turno: los de la propuesta y los que aún pueden tener uno de los que siguen en plazo.
-        $enPlazo = $estado['enPlazo']->pluck('clave')->all();
-        $con = array_filter($puede, fn ($claves, $pid) => isset($van[$pid]) || array_intersect($claves, $enPlazo), ARRAY_FILTER_USE_BOTH);
+        $con = array_intersect_key($puede, $van);
         $caben = RepartoExtraService::cuantosConTurno($con, $libres);
         $out = [];
         foreach (array_diff_key($puede, $con) as $pid => $claves) {
@@ -174,9 +173,9 @@ class PropuestaRepartoService
      * @param  string  $huella  la de la propuesta que ha visto quien confirma
      * @return int plazas asignadas
      */
-    public function confirmar(Policia $u, int $anio, array $cambios, array $motivos, string $huella): int
+    public function confirmar(Policia $u, int $anio, array $cambios, array $motivos, string $huella, ?int $periodo = null): int
     {
-        $p = $this->calcular($anio, $cambios);
+        $p = $this->calcular($anio, $cambios, $periodo);
         if (! hash_equals($p['huella'], $huella)) {
             throw new ErrorNegocio('La propuesta ha cambiado mientras la revisabas. No se ha asignado nada: vuelve a mirarla y confirma otra vez.');
         }

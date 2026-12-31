@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Policia;
 use App\Services\HojaHorasExtraService;
+use App\Services\PeriodosExtraService;
 use App\Services\PropuestaRepartoService;
 use App\Services\RepartoExtraService;
 use App\Services\TurnoExtraService;
@@ -16,7 +17,6 @@ use App\Support\Deshacer;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
 use App\Support\Prioridad;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -27,7 +27,7 @@ use Illuminate\Support\Facades\DB;
  */
 class TurnoExtraController extends Controller
 {
-    public function __construct(private TurnoExtraService $local, private TurnoMunicipalService $mun, private RepartoExtraService $reparto) {}
+    public function __construct(private TurnoExtraService $local, private TurnoMunicipalService $mun, private RepartoExtraService $reparto, private PeriodosExtraService $periodos) {}
 
     private static function ref(string $ref): array
     {
@@ -159,7 +159,7 @@ class TurnoExtraController extends Controller
         $resumenAgente = $agente ? self::resumenAgente($items, $agente, $porCubrir) : null;
 
         $puedeRepartir = $this->local->puedeAsignar($u);
-        $gestionAbiertos = $puedeRepartir || $this->local->puedeEnlaceDotacion($u) ? $this->gestionAbiertos() : ['enPlazo' => [], 'terminados' => [], 'sinContestar' => []];
+        $gestionAbiertos = $puedeRepartir || $this->local->puedeEnlaceDotacion($u) ? $this->gestionAbiertos() : ['enPlazo' => [], 'terminados' => [], 'periodos' => [], 'sinContestar' => []];
 
         $visibles = $items->slice(($pagina - 1) * 10, 10)->map(fn ($it) => $it + ['bloqueo' => $this->bloqueo($it, $u, $municipales, $agenda)])->values();
 
@@ -205,19 +205,17 @@ class TurnoExtraController extends Controller
     /** «viernes 25 de diciembre a las 14:00», en hora local. */
     public static function plazoTexto(string $limite): string
     {
-        $d = (new \DateTimeImmutable($limite))->setTimezone(Fechas::tz());
-
-        return explode(' ', Fechas::conDia($d->format('Y-m-d')))[0].' '.$d->format('j').' de '.mb_strtolower(CuadranteMensual::MESES[(int) $d->format('n')]).' a las '.$d->format('H:i');
+        return PeriodosExtraService::texto($limite);
     }
 
     /**
      * Turnos publicados que aún no han empezado y tienen plazas libres, con quién se ha apuntado: los que
-     * siguen en plazo (paso 2 de la gestión) y los que ya se pueden repartir (paso 3). «valor» es lo que se marca para
-     * cambiarles el plazo; los de un rango de horas de Sa Pobla no lo llevan y se cambian desde su ficha.
+     * siguen en plazo (paso 2 de la gestión), también agrupados por periodo («periodos», del que antes acaba al último), y los que
+     * ya se pueden repartir (paso 3). «valor» es lo que se marca para cambiarles el plazo.
      *
-     * «sinContestar» son los números de los apuntados a más de un turno que no han dicho con cuántos se conforman.
+     * «sinContestar» son los números de los apuntados a más de un turno del mismo plazo abierto que no han dicho con cuántos se conforman.
      *
-     * @return array{enPlazo: list<array<string, mixed>>, terminados: list<array<string, mixed>>, sinContestar: list<string>}
+     * @return array{enPlazo: list<array<string, mixed>>, terminados: list<array<string, mixed>>, periodos: list<array{periodo: int, limite: ?string, filas: Collection}>, sinContestar: list<string>}
      */
     private function gestionAbiertos(): array
     {
@@ -230,40 +228,28 @@ class TurnoExtraController extends Controller
         $filas = $grupos->map(fn ($g, $k) => [
             'cobertura' => $cobertura[$k],
             'ref' => $g['ref'], 'fecha' => $g['fecha'], 'fechaFin' => $g['fechaFin'], 'turno' => $g['turno'], 'municipio' => $g['municipio'], 'mes' => substr($g['fecha'], 0, 7), 'limite' => $g['limite'],
-            'valor' => self::valor($g),
+            'valor' => self::valor($g), 'periodo' => $g['periodo'],
 
             'inicio' => Fechas::inicioTurno($g['fecha'], $g['turno'])->format('Y-m-d\TH:i'), 'libres' => $g['sinLimite'] ? null : $g['pendientes']->count(),
             'apuntados' => $apuntados[$k]->map(fn ($i) => $nums[$i] ?? null)->filter()->values()->all(), 'terminado' => RepartoExtraService::plazoTerminado($g),
-            'sinContestar' => $apuntados[$k]->intersect($faltan)->map(fn ($i) => $nums[$i] ?? null)->filter()->values()->all(),
+            'sinContestar' => $apuntados[$k]->intersect($faltan[$g['periodo']] ?? [])->map(fn ($i) => $nums[$i] ?? null)->filter()->values()->all(),
         ]);
 
-        return ['enPlazo' => $filas->where('terminado', false)->values()->all(), 'terminados' => $filas->where('terminado', true)->values()->all(),
-            'sinContestar' => $filas->pluck('sinContestar')->flatten()->unique()->sort(SORT_NATURAL)->values()->all()];
+        [$terminados, $enPlazo] = $filas->partition(fn ($f) => $f['terminado']);
+
+        return ['enPlazo' => $enPlazo->values()->all(), 'terminados' => $terminados->values()->all(),
+            'periodos' => $enPlazo->groupBy('periodo')->map(fn ($suyas, $periodo) => ['periodo' => (int) $periodo, 'limite' => $suyas->max('limite'), 'filas' => $suyas->values()])->sortBy('limite')->values()->all(),
+            'sinContestar' => $enPlazo->pluck('sinContestar')->flatten()->unique()->sort(SORT_NATURAL)->values()->all()];
     }
 
     /**
-     * Lo que se marca en «Turnos abiertos» para cambiarle el plazo (null si solo se cambia desde su ficha).
+     * Lo que se marca en «Turnos abiertos» para cambiarle el plazo.
      *
      * @param  array<string, mixed>  $g
      */
-    private static function valor(array $g): ?string
+    private static function valor(array $g): string
     {
-        return match (true) {
-            $g['municipal'] !== null => "mun|{$g['municipal']->id}",
-            in_array($g['turno'], ['dia', 'noche'], true) => "tur|{$g['fecha']}|{$g['turno']}",
-            default => null,
-        };
-    }
-
-    /** Antes de cerrar el plazo de los turnos marcados: a quién afecta repartirlos sin esperar a los que siguen abiertos. */
-    public function alCerrar(Request $request): JsonResponse
-    {
-        abort_unless($this->local->puedeEliminar($request->user()), 403);
-        $marcados = array_filter((array) $request->query('turnos', []), 'is_string');
-        $abiertas = $this->reparto->abiertas();
-        $aparte = $this->reparto->siSeRepartenAparte($abiertas, $abiertas->filter(fn ($g) => in_array(self::valor($g), $marcados, true))->pluck('clave')->all());
-
-        return response()->json(['html' => $aparte ? view('turnos-extra._aparte', ['aparte' => $aparte])->render() : '', 'afecta' => (bool) ($aparte['agentes'] ?? [])]);
+        return $g['municipal'] !== null ? "mun|{$g['municipal']->id}" : "tur|{$g['fecha']}|{$g['turno']}";
     }
 
     /**
@@ -372,7 +358,7 @@ class TurnoExtraController extends Controller
         } catch (ErrorNegocio $e) {
             return $volver->withErrors(['mis' => $e->getMessage()]);
         }
-        session()->flash('avisoNumero', $r['apuntados'] ? $this->reparto->avisoNumero($request->user(), $r['ronda']) : null);
+        session()->flash('avisoNumero', $r['apuntados'] ? $this->reparto->avisoNumero($request->user(), $r['ronda'], $r['ids']) : null);
         // Apuntado a uno solo: vuelve a ese turno, que ya sale como «Estás apuntado», para seguir apuntándose.
         if ($r['apuntados'] === 1 && count($r['ids']) === 1 && ! $r['errores']) {
             return redirect()->to(route('turnos-extra.index').'#te-turno-'.$r['ids'][0])
@@ -386,28 +372,32 @@ class TurnoExtraController extends Controller
         return $r['errores'] ? $volver->withErrors(['mis' => "No te has podido apuntar a:\n".implode("\n", $r['errores'])]) : $volver;
     }
 
-    /** @return array<string, mixed> RepartoExtraService::misTurnos() con cuántos quiere y lo que le falta ordenar */
+    /** @return array<string, mixed> RepartoExtraService::misTurnos() con su lista de cada periodo y lo que le falta por hacer */
     private function misTurnos(Policia $u): array
     {
         $mis = $this->reparto->misTurnos($u);
         $mis['puestos'] = $this->reparto->puestos($u, $mis['abiertos']);
 
-        $cuantos = $this->reparto->cuantosQuiere($u, $mis['lista']);
+        $periodos = $this->reparto->porPeriodo($u, $mis['lista']);
 
-        return $mis + ['cuantos' => $cuantos, 'sinContestar' => RepartoExtraService::sinContestar($cuantos), 'sinOrdenar' => RepartoExtraService::sinOrdenar($mis['lista'])];
+        return $mis + ['periodos' => $periodos, 'sinContestar' => collect($periodos)->where('sinContestar', true)->count(), 'sinOrdenar' => (int) collect($periodos)->sum('sinOrdenar')];
     }
 
-    /** El agente guarda el orden de preferencia de sus turnos y con cuántos se conforma. */
+    /** El agente guarda el orden de preferencia de sus turnos de un periodo y con cuántos se conforma. */
     public function guardarOrden(Request $request)
     {
-        $volver = redirect()->to(route('turnos-extra.index').'#mi-orden');
+        $volver = redirect()->to(route('turnos-extra.index').($request->filled('periodo') ? '#te-periodo-'.(int) $request->input('periodo') : '#mi-orden'));
         try {
-            $numero = $this->reparto->guardarCuantosQuiere($request->user(), $request->input('quiere'));
+            if (! $request->filled('quiere') && ! $request->filled('orden')) {
+                throw new ErrorNegocio('Elige con cuántos turnos te conformas, o «Todos los que me toquen».');
+            }
+            $numero = $this->reparto->guardarCuantosQuiere($request->user(), $request->input('quiere'), $request->filled('periodo') ? (int) $request->input('periodo') : null);
             $this->reparto->guardarOrden($request->user(), (array) $request->input('orden', []), $request->boolean('tal_cual'));
         } catch (ErrorNegocio $e) {
             return $volver->withErrors(['mis' => $e->getMessage()]);
         }
 
+        $volver = $volver->with('guardadoPeriodo', (int) $request->input('periodo'));
         if ($numero) {
             $n = $numero['quiere'];
 
@@ -437,14 +427,13 @@ class TurnoExtraController extends Controller
     }
 
     /**
-     * Nuevo plazo para apuntarse a los turnos convocados marcados en «Turnos por cubrir», o cerrarlo ya con los botones
-     * «Cerrar periodo» (cerrar = día del grupo) y «Cerrar periodo de inscripción» (cerrar = marcados).
+     * Nuevo plazo para apuntarse a los turnos marcados en «Turnos abiertos», o cerrar ya un periodo entero (cerrar = su clave).
      */
     public function cambiarPlazoLote(Request $request)
     {
         $volver = redirect()->to(route('turnos-extra.index').'#card-plazo');
         if ($request->filled('cerrar')) {
-            return $this->cerrarPlazoLote($request, $volver);
+            return $this->cerrarPeriodo($request, $volver);
         }
         try {
             $r = $this->local->cambiarPlazoLote($request->user(), (array) $request->input('plazo_turnos', []), $request->input('nuevo_plazo'), (array) $request->input('plazo_grupo', []), $request->filled('aplicar_grupo') ? (string) $request->input('aplicar_grupo') : null);
@@ -452,7 +441,7 @@ class TurnoExtraController extends Controller
             return $volver->withErrors(['plazo' => $e->getMessage()])->withInput();
         }
         $n = $r['cambiados'];
-        $volver = $n ? $volver->with('status', $n === 1 ? 'Plazo para apuntarse cambiado en 1 turno.' : "Plazo para apuntarse cambiado en {$n} turnos.") : $volver;
+        $volver = $n ? $volver->with('status', ($n === 1 ? 'Plazo para apuntarse cambiado en 1 turno.' : "Plazo para apuntarse cambiado en {$n} turnos.").' Se ha avisado a los apuntados.')->with('te_movidos', (array) $request->input('plazo_turnos', [])) : $volver;
 
         return $r['errores'] ? $volver->withErrors(['plazo' => "No se ha podido cambiar el plazo de:\n".implode("\n", $r['errores'])])->withInput() : $volver;
     }
@@ -476,39 +465,44 @@ class TurnoExtraController extends Controller
         return $volver->with('status', $dias === 0 ? 'Ya no se avisa de los turnos sin asignar.' : 'Se avisará de los turnos sin asignar desde '.($dias === 1 ? '1 día' : "{$dias} días").' antes.');
     }
 
-    /** Cierra ya la inscripción de los convocados marcados (todos o los de un grupo). */
-    private function cerrarPlazoLote(Request $request, RedirectResponse $volver): RedirectResponse
+    /** Cierra ya un periodo de inscripción, entero: nunca turnos sueltos ni dos periodos a la vez. */
+    private function cerrarPeriodo(Request $request, RedirectResponse $volver): RedirectResponse
     {
-        $grupo = (string) $request->input('cerrar');
         try {
-            $r = $this->local->cerrarPlazoLote($request->user(), (array) $request->input('plazo_turnos', []), $grupo === 'marcados' ? null : $grupo);
+            $n = $this->periodos->cerrar($request->user(), (int) $request->input('cerrar'));
         } catch (ErrorNegocio $e) {
-            return $volver->withErrors(['plazo' => $e->getMessage()])->withInput();
+            return $volver->withErrors(['plazo' => $e->getMessage()]);
         }
-        $n = $r['cerrados'];
-        $volver = $n ? $volver->with('status', 'Periodo de inscripción cerrado en '.($n === 1 ? '1 turno' : "{$n} turnos").'. Ya puedes repartir las plazas entre los apuntados.') : $volver;
 
-        return $r['errores'] ? $volver->withErrors(['plazo' => "No se ha podido cerrar el periodo de:\n".implode("\n", $r['errores'])])->withInput() : $volver;
+        return $volver->with('status', 'Plazo cerrado, con '.($n === 1 ? 'su turno' : "sus {$n} turnos").'. Se ha avisado a los apuntados. Ya puedes repartirlo.');
     }
 
-    /** Reparto de todos los turnos con el plazo terminado (por años, si los hay de dos). */
+    /** Historial de plazos: quién los ha cerrado o cambiado y cómo quedó la lista de cada agente. */
+    public function plazos(Request $request)
+    {
+        $u = $request->user();
+        if (! $this->local->puedeAsignar($u) && ! $this->local->puedeEnlaceDotacion($u)) {
+            return redirect()->route('turnos-extra.index')->withErrors(['permiso' => 'Solo el administrador o un responsable de turnos extra pueden ver los plazos.']);
+        }
+
+        return view('turnos-extra.plazos', ['plazos' => $this->periodos->historial()]);
+    }
+
+    /** Un reparto por cada periodo terminado (y por año, si tiene turnos de dos), empezando por el que antes acabó. */
     public function reparto(Request $request)
     {
         $u = $request->user();
         if (! $this->local->puedeAsignar($u)) {
             return redirect()->route('turnos-extra.index')->withErrors(['permiso' => 'Solo el administrador o un responsable de turnos extra pueden repartir.']);
         }
-        $anios = $this->reparto->anios();
-        $anio = (int) $request->query('anio');
-        if (! isset($anios[$anio])) {
-            $anio = collect($anios)->filter(fn ($a) => $a['repartibles'] > 0)->keys()->first() ?? array_key_first($anios);
-        }
-
-        $estado = $anio ? $this->reparto->estado($anio) : null;
+        $abiertas = $this->reparto->abiertas();
+        $repartos = $this->reparto->repartos($abiertas);
+        $este = RepartoExtraService::elegido($repartos, (int) $request->query('anio') ?: null, $request->filled('periodo') ? (int) $request->query('periodo') : null);
+        $estado = $este ? $this->reparto->estado($este['anio'], periodo: $este['periodo']) : null;
 
         return view('turnos-extra.reparto', [
-            'aparte' => $estado ? $this->reparto->siSeRepartenAparte($estado['abiertas'], $estado['repartibles']->pluck('clave')->all()) : null,
-            'anios' => $anios, 'anio' => $anio, 'estado' => $estado, 'pierde' => $estado ? $this->reparto->pierdeSiSeLeDa($estado) : [],
+            'repartos' => $repartos, 'este' => $este, 'nEnPlazo' => $abiertas->reject(fn ($g) => RepartoExtraService::plazoTerminado($g))->count(),
+            'estado' => $estado, 'pierde' => $estado ? $this->reparto->pierdeSiSeLeDa($estado) : [],
             'sinNinguno' => $estado ? $this->reparto->dejaSinNinguno($estado) : [],
         ]);
     }
@@ -516,9 +510,10 @@ class TurnoExtraController extends Controller
     /** Asigna al agente al que le toca uno de sus turnos posibles (la app comprueba que sea él y que pueda hacerlo). */
     public function repartoAsignar(Request $request)
     {
-        $d = $request->validate(['anio' => ['required', 'integer'], 'vacante_id' => ['required', 'integer'], 'policia_id' => ['required', 'integer'],
+        $d = $request->validate(['anio' => ['required', 'integer'], 'periodo' => ['nullable', 'integer'], 'vacante_id' => ['required', 'integer'], 'policia_id' => ['required', 'integer'],
             'motivo' => ['nullable', 'string', 'max:500']], ['motivo.max' => 'El motivo no puede pasar de 500 caracteres.']);
-        $volver = redirect()->route('turnos-extra.reparto', ['anio' => $d['anio']]);
+        $periodo = isset($d['periodo']) ? (int) $d['periodo'] : null;
+        $volver = redirect()->route('turnos-extra.reparto', ['anio' => $d['anio'], 'periodo' => $periodo]);
         try {
             $this->reparto->asignar($request->user(), (int) $d['vacante_id'], (int) $d['policia_id'], $d['motivo'] ?? null);
         } catch (ErrorNegocio $e) {
@@ -530,7 +525,19 @@ class TurnoExtraController extends Controller
 
         return $volver->with('status', 'Asignado a Nº '.($p?->numero_interno ?: $d['policia_id']).': suma '.Prioridad::formatoHoras(RepartoExtraService::horas($g))
             .' h y ahora lleva '.Prioridad::formatoHoras($total).' h este año. Se le ha avisado y la lista se ha reordenado.')
-            ->with('deshacer', $this->deshacerAsignacion((int) $d['vacante_id'], (int) $d['policia_id'], (int) $d['anio']));
+            ->with('deshacer', $this->deshacerAsignacion((int) $d['vacante_id'], (int) $d['policia_id'], (int) $d['anio'], $periodo));
+    }
+
+    /**
+     * El reparto que se pide en la dirección o en el formulario; null si ya no queda nada en él. Sin periodo, el primero de ese año.
+     *
+     * @return array{periodo: int, anio: int}|null
+     */
+    private function repartoPedido(Request $request): ?array
+    {
+        $repartos = collect($this->reparto->repartos())->where('anio', (int) $request->input('anio'));
+
+        return $request->filled('periodo') ? $repartos->firstWhere('periodo', (int) $request->input('periodo')) : $repartos->first();
     }
 
     /** Borrador con todo el reparto, que se puede cambiar antes de confirmarlo. No asigna nada. */
@@ -539,12 +546,12 @@ class TurnoExtraController extends Controller
         if (! $this->local->puedeAsignar($request->user())) {
             return redirect()->route('turnos-extra.index')->withErrors(['permiso' => 'Solo el administrador o un responsable de turnos extra pueden repartir.']);
         }
-        $anio = (int) $request->query('anio');
-        if (! ($this->reparto->anios()[$anio]['repartibles'] ?? 0)) {
+        $este = $this->repartoPedido($request);
+        if (! $este) {
             return redirect()->route('turnos-extra.reparto')->withErrors(['reparto' => 'No hay turnos listos para repartir.']);
         }
 
-        return view('turnos-extra.propuesta', ['p' => $propuestas->calcular($anio), 'motivos' => []]);
+        return view('turnos-extra.propuesta', ['p' => $propuestas->calcular($este['anio'], [], $este['periodo']), 'diaPrevisto' => $este['diaPrevisto'], 'motivos' => []]);
     }
 
     /**
@@ -553,28 +560,29 @@ class TurnoExtraController extends Controller
      */
     public function confirmarPropuesta(Request $request, PropuestaRepartoService $propuestas)
     {
-        $d = $request->validate(['anio' => ['required', 'integer'], 'huella' => ['nullable', 'string', 'max:64'], 'agente' => ['nullable', 'array'], 'agente.*' => ['nullable', 'integer'],
+        $d = $request->validate(['anio' => ['required', 'integer'], 'periodo' => ['nullable', 'integer'], 'huella' => ['nullable', 'string', 'max:64'], 'agente' => ['nullable', 'array'], 'agente.*' => ['nullable', 'integer'],
             'propuesto' => ['nullable', 'array'], 'fija' => ['nullable', 'array'], 'motivos' => ['nullable', 'array'], 'motivos.*' => ['nullable', 'string', 'max:500']], ['motivos.*.max' => 'El motivo no puede pasar de 500 caracteres.']);
         $u = $request->user();
         if (! $this->local->puedeAsignar($u)) {
             return redirect()->route('turnos-extra.index')->withErrors(['permiso' => 'Solo el administrador o un responsable de turnos extra pueden repartir.']);
         }
-        $anio = (int) $d['anio'];
-        $cambios = self::cambiosPropuesta($d['agente'] ?? [], $d['propuesto'] ?? [], $d['fija'] ?? []);
-        $propuesta = fn () => view('turnos-extra.propuesta', ['p' => $propuestas->calcular($anio, $cambios), 'motivos' => $d['motivos'] ?? []]);
-        if (! ($this->reparto->anios()[$anio]['repartibles'] ?? 0)) {
+        $este = $this->repartoPedido($request);
+        if (! $este) {
             return redirect()->route('turnos-extra.reparto')->withErrors(['reparto' => 'No hay turnos listos para repartir.']);
         }
+        ['anio' => $anio, 'periodo' => $periodo] = $este;
+        $cambios = self::cambiosPropuesta($d['agente'] ?? [], $d['propuesto'] ?? [], $d['fija'] ?? []);
+        $propuesta = fn () => view('turnos-extra.propuesta', ['p' => $propuestas->calcular($anio, $cambios, $periodo), 'diaPrevisto' => $este['diaPrevisto'], 'motivos' => $d['motivos'] ?? []]);
         if ($request->input('hacer') === 'recalcular') {
             return $propuesta();
         }
         try {
-            $n = $propuestas->confirmar($u, $anio, $cambios, $d['motivos'] ?? [], (string) ($d['huella'] ?? ''));
+            $n = $propuestas->confirmar($u, $anio, $cambios, $d['motivos'] ?? [], (string) ($d['huella'] ?? ''), $periodo);
         } catch (ErrorNegocio $e) {
             return response($propuesta()->withErrors(['reparto' => $e->getMessage()]), 422);
         }
 
-        return redirect()->route('turnos-extra.reparto', ['anio' => $anio])->with('status', ($n === 1 ? 'Se ha asignado 1 turno' : "Se han asignado {$n} turnos")
+        return redirect()->route('turnos-extra.reparto', ['anio' => $anio, 'periodo' => $periodo])->with('status', ($n === 1 ? 'Se ha asignado 1 turno' : "Se han asignado {$n} turnos")
             .' y se ha avisado a los agentes. Si tienes que corregir alguno, abre su ficha y toca «Desasignar».');
     }
 
@@ -594,13 +602,13 @@ class TurnoExtraController extends Controller
      * @param  int  $vacanteId  la plaza o, de otro municipio, el id del turno en negativo
      * @return array{url: string, campos: array<string, string|int>, pregunta: string, texto: string}|null
      */
-    private function deshacerAsignacion(int $vacanteId, int $pid, ?int $anio = null): ?array
+    private function deshacerAsignacion(int $vacanteId, int $pid, ?int $anio = null, ?int $periodo = null): ?array
     {
         if ($vacanteId < 0) {
             $inscripcion = DB::table(TurnoMunicipalService::I)->where('turno_municipal_id', -$vacanteId)->where('policia_id', $pid)->where('estado', 'asignado')->value('id');
 
             return $inscripcion ? Deshacer::datos(route('turnos-extra.accion', ['mun-'.-$vacanteId, 'desasignar']),
-                array_filter(['deshacer' => 1, 'inscripcion_id' => (int) $inscripcion, 'volver_anio' => $anio]),
+                array_filter(['deshacer' => 1, 'inscripcion_id' => (int) $inscripcion, 'volver_anio' => $anio, 'volver_periodo' => $periodo]),
                 '¿Deshacer la asignación? El agente volverá a quedar apuntado.') : null;
         }
         $rep = DB::table(TurnoExtraService::TABLA)->where('id', $vacanteId)->first(['fecha', 'turno']);
@@ -610,7 +618,7 @@ class TurnoExtraController extends Controller
         }
 
         return Deshacer::datos(route('turnos-extra.accion', ['local-'.$plaza, 'desasignar']),
-            array_filter(['deshacer' => 1, 'vacante_id' => (int) $plaza, '_fecha' => (string) $rep->fecha, '_turno' => (string) $rep->turno, 'volver_anio' => $anio]),
+            array_filter(['deshacer' => 1, 'vacante_id' => (int) $plaza, '_fecha' => (string) $rep->fecha, '_turno' => (string) $rep->turno, 'volver_anio' => $anio, 'volver_periodo' => $periodo]),
             '¿Deshacer la asignación? Se quitará del cuadrante del agente y volverá a quedar apuntado.');
     }
 
@@ -721,7 +729,7 @@ class TurnoExtraController extends Controller
                 'g' => $g, 'item' => $item, 'candidatos' => $candidatos, 'stats' => $stats,
                 'miValidacion' => $puedeApuntarse ? $this->local->validar($g['fecha'], $g['turno'], $u) : null, 'empezado' => $empezado,
                 'plazoAbierto' => $plazoAbierto, 'puedeCerrarPlazo' => $this->local->puedeEliminar($u), 'otrosAsignados' => $otros,
-                'alCerrar' => $plazoAbierto && $g['estado'] === 'abierto' && $this->local->puedeEliminar($u) ? $this->reparto->siSeRepartenAparte($this->reparto->abiertas(), [$g['clave']]) : null,
+                'delPlazo' => $plazoAbierto && $g['estado'] === 'abierto' && $this->local->puedeEliminar($u) ? $this->reparto->abiertas()->where('periodo', $g['periodo'])->count() : 0,
                 'puedeReanunciar' => $base['puedeAsignar'] && $this->local->sePuedeReanunciar($g), 'plazasLibres' => $g['sinLimite'] ? null : $g['pendientes']->count(),
                 'nums' => self::nums($g['asignadas']->pluck('policia_asignado_id')->merge($otros->pluck('policia_asignado_id'))->push($g['creadoPorId'])
                     ->merge($g['asignadas']->pluck('asignado_por_id'))->merge($g['asignadas']->map(fn ($v) => TurnoExtraService::fueraDeOrden($v)['tocabaId'] ?? null))->filter()),
@@ -749,7 +757,7 @@ class TurnoExtraController extends Controller
             'miBloqueo' => $puedeApuntarse ? $this->mun->motivoNoPuedeApuntarse($t, $u) : null,
             'empezado' => $empezado,
             'plazoAbierto' => $plazoAbierto, 'puedeCerrarPlazo' => $this->mun->puedeCrear($u),
-            'alCerrar' => $plazoAbierto && $estado === 'abierto' && $this->mun->puedeCrear($u) ? $this->reparto->siSeRepartenAparte($this->reparto->abiertas(), [$g['clave']]) : null,
+            'delPlazo' => $plazoAbierto && $estado === 'abierto' && $this->mun->puedeCrear($u) ? $this->reparto->abiertas()->where('periodo', $g['periodo'])->count() : 0,
             'puedeReanunciar' => $this->mun->puedeAsignar($u) && $this->mun->sePuedeReanunciar($t), 'plazasLibres' => $this->mun->plazasLibres($t),
             'nums' => self::nums($insc->pluck('policia_id')->merge($insc->pluck('asignado_por_id'))->merge($insc->pluck('tocaba_id'))->push($t->creado_por_id)),
         ]);
@@ -767,9 +775,9 @@ class TurnoExtraController extends Controller
         $plazoTerminado = RepartoExtraService::plazoTerminado($g);
         $abierto = $puedeAsignar && $g['estado'] === 'abierto' && ! $empezado;
         $anio = (int) substr($g['fecha'], 0, 4);
-        $estado = $abierto && $plazoTerminado ? $this->reparto->estado($anio, $stats) : null;
+        $estado = $abierto && $plazoTerminado ? $this->reparto->estado($anio, $stats, periodo: $g['periodo']) : null;
 
-        return ['seReparte' => $estado !== null, 'datos' => $estado['datos'] ?? null, 'plazoTerminado' => $plazoTerminado, 'anioReparto' => $anio,
+        return ['seReparte' => $estado !== null, 'datos' => $estado['datos'] ?? null, 'plazoTerminado' => $plazoTerminado, 'esteReparto' => ['anio' => $anio, 'periodo' => $g['periodo']],
             'repartoSiguiente' => $estado['siguiente'] ?? null, 'preferencias' => $abierto ? $this->reparto->preferenciasEn($g, $estado['abiertas'] ?? null) : [],
             'pierde' => $estado ? $this->reparto->pierdeSiSeLeDa($estado, $g['clave']) : [],
             'sinNinguno' => $estado ? $this->reparto->dejaSinNinguno($estado)[$g['clave']] ?? null : null];
@@ -834,7 +842,7 @@ class TurnoExtraController extends Controller
 
     private const ANULADA = 'Asignación anulada. La plaza ha quedado libre y no se ha avisado a nadie: si quieres que la plantilla se apunte, pulsa «Avisar de nuevo a la plantilla».';
 
-    private const PLAZO_CERRADO = 'Periodo de inscripción cerrado. Ya puedes asignar las plazas entre los apuntados.';
+    private const PLAZO_CERRADO = 'Plazo cerrado, con todos los turnos que acababan a la vez. Se ha avisado a los apuntados. Ya puedes repartirlo.';
 
     /** Acciones POST sobre una convocatoria; los errores de negocio vuelven al detalle. */
     public function accion(Request $request, string $ref, string $accion)
@@ -851,7 +859,7 @@ class TurnoExtraController extends Controller
             'reanunciar' => [fn () => $this->local->reanunciar($u, $id, $request->input('inscripcion_hasta')), 'Se ha avisado de nuevo a la plantilla para que se apunte.'],
             'cubrir' => [fn () => $this->local->cubrir($u, $id), 'Turno extra marcado como cubierto.'],
             'cerrarplazo' => [fn () => $this->local->cerrarPlazo($u, $id), self::PLAZO_CERRADO],
-            'intercambiar' => [fn () => $this->local->intercambiar($u, $this->plazaDe($id, (int) $request->input('vacante_id')), (int) $request->input('otra_id')), 'Intercambio realizado (Art. 13).'],
+            'intercambiar' => [fn () => $this->local->intercambiar($u, $this->plazaDe($id, (int) $request->input('vacante_id')), (int) $request->input('otra_id')), 'Intercambio realizado.'],
             'eliminar' => [fn () => $this->local->eliminar($u, $id), null],
         ] : [
             'apuntarse' => [fn () => $this->mun->inscribirse($u, $id), 'Te has apuntado. Se asignará por prioridad entre los apuntados.'],
@@ -880,12 +888,12 @@ class TurnoExtraController extends Controller
         if ($enAbiertos) {
             return $enAbiertos->with('status', $ok);
         }
-        if ($accion === 'apuntarse' && ($numero = $this->reparto->avisoNumero($u, (bool) $r))) {
-            $ok .= ' '.$numero.' Lo tienes en «Turnos extra», debajo de tu lista.';
+        if ($accion === 'apuntarse' && ($numero = $this->reparto->avisoNumero($u, (bool) $r, [$origen === 'local' ? $id : -$id]))) {
+            $ok .= ' '.$numero.' Lo tienes en «Turnos extra», debajo de tu orden de ese plazo.';
         }
         // «Quitarme» desde la pantalla del agente: se queda en ella, en sus turnos.
         if ($accion === 'desapuntarse' && $request->input('volver') === 'mis') {
-            return redirect()->to(route('turnos-extra.index').'#te-abiertos')->with('status', $ok);
+            return redirect()->to(route('turnos-extra.index').($request->filled('periodo') ? '#te-plazo-'.(int) $request->input('periodo') : '#te-abiertos'))->with('status', $ok);
         }
         if ($accion === 'eliminar') {
             return redirect()->route('turnos-extra.index')->with('status', "Turno extra eliminado ({$r['eliminadas']} plaza(s); {$r['desasignados']} asignación(es) anulada(s)).");
@@ -893,7 +901,7 @@ class TurnoExtraController extends Controller
         // «Deshacer» desde el reparto: volver allí.
         $volverAnio = (int) $request->input('volver_anio');
         if ($accion === 'desasignar' && $volverAnio > 0) {
-            return redirect()->route('turnos-extra.reparto', ['anio' => $volverAnio])->with('status', 'Asignación deshecha: la plaza vuelve a estar libre y el agente sigue apuntado.');
+            return redirect()->route('turnos-extra.reparto', array_filter(['anio' => $volverAnio, 'periodo' => (int) $request->input('volver_periodo')]))->with('status', 'Asignación deshecha: la plaza vuelve a estar libre y el agente sigue apuntado.');
         }
         if ($accion === 'asignar' && $pid) {
             session()->flash('deshacer', $this->deshacerAsignacion($origen === 'local' ? $id : -$id, $pid));

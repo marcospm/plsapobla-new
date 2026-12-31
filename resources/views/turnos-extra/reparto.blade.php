@@ -13,24 +13,29 @@
 <div class="container">
 <div class="turnos-extra-page tg-reparto">
     <x-cabecera titulo="Repartir turnos extra" ayuda="Los agentes salen por orden. Asigna un turno al primero y la lista se reordena sola. Pulsa en otro agente para ver sus turnos." :volver="route('turnos-extra.index').'#te-inicio'">
-        <x-slot:mas>Le toca siempre a quien va primero en el orden de prioridad: menos horas; si empatan, más antigüedad; después, número de agente más bajo; y después, quien no está en prácticas. Cada turno que asignas le suma horas y la lista se vuelve a ordenar, así que a un mismo agente le pueden tocar dos seguidos si sigue teniendo menos horas. El número es su orden de preferencia; si falta alguno, ese turno sigue en plazo o ya está asignado. Se resalta su preferido, pero puedes darle cualquiera de los suyos que siga libre y pueda hacer. Al asignar, el agente suma las horas y el turno desaparece de las listas de los demás cuando tiene todas sus plazas cubiertas. Si hace falta, con «Asignar fuera de orden» puedes dar un turno a otro apuntado aunque no le toque, indicando el motivo: queda registrado en el turno y en la auditoría. Se reparten juntos todos los turnos con el plazo terminado, sean del mes que sean; solo se separan por años, porque las horas empiezan de cero cada 1 de enero. Si un agente ha dicho con cuántos turnos se conforma, al tenerlos deja de tocarle y pasa a «Ya tienen los turnos que querían».</x-slot:mas>
+        <x-slot:mas>Le toca siempre a quien va primero en el orden de prioridad: menos horas; si empatan, más antigüedad; después, número de agente más bajo; y después, quien no está en prácticas. Cada turno que asignas le suma horas y la lista se vuelve a ordenar, así que a un mismo agente le pueden tocar dos seguidos si sigue teniendo menos horas. El número es su orden de preferencia; si falta alguno, ese turno ya está asignado. Se resalta su preferido, pero puedes darle cualquiera de los suyos que siga libre y pueda hacer. Al asignar, el agente suma las horas y el turno desaparece de las listas de los demás cuando tiene todas sus plazas cubiertas. Si hace falta, con «Asignar fuera de orden» puedes dar un turno a otro apuntado aunque no le toque, indicando el motivo: queda registrado en el turno y en la auditoría. Cada plazo se reparte por separado, con las listas que hizo cada agente para ese plazo, empezando por el que antes acabó. Si un plazo tiene turnos de dos años, también se separan por años, porque las horas empiezan de cero cada 1 de enero. Si un agente ha dicho con cuántos turnos de ese plazo se conforma, al tenerlos deja de tocarle y pasa a «Ya tienen los turnos que querían».</x-slot:mas>
     </x-cabecera>
 
-    @if (! $anios)
-        <div class="tg-caja">No hay ningún turno para repartir.</div>
+    @if (! $este)
+        <div class="tg-caja">Ahora no hay ningún turno listo para repartir.</div>
+        @if ($nEnPlazo)<p class="text-muted">{{ $nEnPlazo === 1 ? '1 turno sigue' : "{$nEnPlazo} turnos siguen" }} en plazo para apuntarse. <a href="{{ route('turnos-extra.index') }}#card-plazo">Ver turnos abiertos</a></p>@endif
     @endif
 
-    @if ($anios)
-        @if (count($anios) > 1)
-            <div class="tg-botones mb-4" role="group" aria-label="Año">
-                @foreach ($anios as $a => $m)
-                    <a href="{{ route('turnos-extra.reparto', ['anio' => $a]) }}" class="btn {{ $a === $anio ? 'btn-primary' : 'btn-volver' }}" @if ($a === $anio) aria-current="page" @endif>Turnos de {{ $a }} ({{ $m['repartibles'] }})</a>
+    @if ($este)
+        @php
+            $variosAnios = collect($repartos)->countBy('periodo');
+            $nombreReparto = fn ($r) => ($r['limite'] ? \App\Services\PeriodosExtraService::titulo($r['limite'], $r['diaPrevisto']) : 'Turnos sin plazo').($variosAnios[$r['periodo']] > 1 ? " · turnos de {$r['anio']}" : '');
+        @endphp
+        @if (count($repartos) > 1)
+            <p class="mb-2">Hay {{ count($repartos) }} repartos pendientes. Cada plazo se reparte por separado: empieza por el primero.</p>
+            <div class="tg-botones mb-4" role="group" aria-label="Repartos pendientes" id="te-repartos">
+                @foreach ($repartos as $r)
+                    @php $esEste = $r === $este; @endphp
+                    <a href="{{ route('turnos-extra.reparto', ['anio' => $r['anio'], 'periodo' => $r['periodo']]) }}" class="btn {{ $esEste ? 'btn-primary' : 'btn-volver' }}" @if ($esEste) aria-current="page" @endif>{{ $nombreReparto($r) }} ({{ $r['turnos'] }})</a>
                 @endforeach
             </div>
         @endif
-        @if ($aparte)
-            @include('turnos-extra._aparte', ['repartiendo' => true])
-        @endif
+        <p id="te-este-reparto"><strong>{{ $nombreReparto($este) }}</strong> · {{ $este['turnos'] === 1 ? '1 turno' : "{$este['turnos']} turnos" }} de {{ $este['nombre'] }}</p>
 
         @php
             $sig = $estado['siguiente'];
@@ -44,10 +49,10 @@
         @endphp
 
         @if ($estado['agentes'])
-            @include('turnos-extra._sin-contestar', ['faltan' => collect($estado['agentes'])->where('sinContestar', true)->map(fn ($a) => $a['policia']->numero_interno)->sort(SORT_NATURAL)->values()->all()])
+            @include('turnos-extra._sin-contestar', ['faltan' => collect($estado['agentes'])->where('sinContestar', true)->map(fn ($a) => $a['policia']->numero_interno)->sort(SORT_NATURAL)->values()->all(), 'cerrado' => $este['limite'] !== null])
             <h2 class="turnos-extra-h2">Agentes, por orden</h2>
             @if ($sig)
-                <p class="te-proponer"><a class="btn btn-volver" id="te-proponer" href="{{ route('turnos-extra.propuesta', ['anio' => $anio]) }}">Proponer reparto</a> <span class="text-muted">Te propone un agente para cada turno que hay por cubrir. Es solo una propuesta: no asigna nada ni avisa a nadie, y puedes cambiar lo que quieras antes de confirmar.</span></p>
+                <p class="te-proponer"><a class="btn btn-volver" id="te-proponer" href="{{ route('turnos-extra.propuesta', ['anio' => $este['anio'], 'periodo' => $este['periodo']]) }}">Proponer reparto</a> <span class="text-muted">Te propone un agente para cada turno que hay por cubrir. Es solo una propuesta: no asigna nada ni avisa a nadie, y puedes cambiar lo que quieras antes de confirmar.</span></p>
                 <p>Siguiente asignación: le toca a <strong>Nº {{ $sig['policia']->numero_interno }}</strong>. Pulsa «Asignar» en uno de sus turnos.</p>
             @else
                 <p class="alert alert-info">Reparto terminado: ninguno de los apuntados puede hacer los turnos que quedan{{ $completos->isNotEmpty() ? ' o ya tienen los que querían' : '' }}.</p>
@@ -120,15 +125,10 @@
                     @endforeach
                 </details>
             @endif
-        @else
-            <div class="tg-caja">Todavía no hay ningún turno listo para repartir.</div>
-        @endif
-
-        @if ($estado['enPlazo']->isNotEmpty() && $estado['repartibles']->isEmpty())
-            <p class="text-muted">{{ $estado['enPlazo']->count() === 1 ? '1 turno sigue' : $estado['enPlazo']->count().' turnos siguen' }} en plazo para apuntarse. <a href="{{ route('turnos-extra.index') }}#card-plazo">Ver turnos abiertos</a></p>
         @endif
     @endif
 
+    <p class="mt-4"><a class="btn btn-volver" href="{{ route('turnos-extra.plazos') }}">Historial de plazos</a></p>
 </div>
 </div>
 @endsection

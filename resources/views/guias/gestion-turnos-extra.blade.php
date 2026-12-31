@@ -13,7 +13,7 @@
     <ol>
         <li><strong>Publicar:</strong> la app te dice en qué turnos faltan policías. Tú eliges cuáles publicas y hasta cuándo se pueden apuntar.</li>
         <li><strong>Esperar:</strong> los agentes se apuntan. Normalmente no tienes que hacer nada.</li>
-        <li><strong>Repartir:</strong> cuando acaba el plazo, la app te dice a quién le toca y tú asignas.</li>
+        <li><strong>Repartir:</strong> cuando acaba el plazo, la app te dice a quién le toca y tú asignas. Cada plazo se reparte por separado.</li>
     </ol>
     <p class="mb-0">Ten claro que <strong>apuntarse no es tener el turno</strong>. El agente solo lo tiene cuando tú se lo asignas en el paso 3.</p>
 </div>
@@ -72,8 +72,9 @@
 </x-guia-paso>
 <div class="guia-caja guia-nota">
     <p class="guia-caja-titulo">Únete al plazo de los turnos que ya están abiertos</p>
-    <p>Si ya hay otros turnos abiertos, arriba sale <strong>Unirse a un plazo ya abierto</strong>, con cada plazo y cuántos turnos tiene. Toca uno y la fecha se rellena sola: se repartirán juntos. Solo salen los que acaban antes de que empiece el turno.</p>
-    <p>Si los agentes se van a apuntar a unos y a otros, lo mejor es <strong>repartirlos a la vez</strong>: así se respeta lo que prefiere cada uno. Con plazos distintos se reparten por separado, y a un agente le pueden tocar turnos que prefería menos: por eso sale el aviso <strong>Ojo: ya hay otros turnos abiertos</strong>. Si quieres otro plazo, ponlo en <strong>O elige otro plazo</strong>. Si queda poco tiempo para apuntarse, pon un plazo más largo y cambia también el de los que ya estaban abiertos (paso 7). Es solo un aviso: puedes publicar igualmente.</p>
+    <p>Los turnos que acaban <strong>el mismo día</strong> son un mismo plazo: cada agente los ordena en una sola lista, dice un solo número y se reparten juntos. Los de días distintos llevan <strong>listas separadas</strong> y se reparten aparte.</p>
+    <p>Si ya hay otros turnos abiertos, arriba sale <strong>Unirse a un plazo ya abierto</strong>, con cada plazo y cuántos turnos tiene. Toca uno y la fecha se rellena sola. Solo salen los que acaban antes de que empiece el turno. Debajo de la fecha, la app te dice si se une a un plazo abierto o empieza uno nuevo.</p>
+    <p>Si puedes, <strong>júntalos en el mismo plazo</strong>: es más fácil para los agentes y haces un solo reparto. Si el turno corre prisa, ponle un plazo más corto: tendrá su propia lista y lo podrás repartir antes, sin tocar los demás.</p>
 </div>
 <div class="guia-caja guia-alerta">
     <p class="guia-caja-titulo">Al publicar se avisa a toda la plantilla</p>
@@ -81,7 +82,7 @@
 </div>
 <x-guia-si-no>
     <x-slot:si>
-        <li>Poner un plazo corto (de unas horas) si el turno corre prisa.</li>
+        <li>Poner un plazo corto (de unas horas) si el turno corre prisa. Se reparte aparte de los demás.</li>
         <li>Cambiar el plazo después de publicar (paso 7).</li>
     </x-slot:si>
     <x-slot:no>
@@ -109,26 +110,32 @@
 </div>
 <div class="guia-caja guia-nota">
     <p class="guia-caja-titulo">Quién no ha dicho cuántos turnos quiere</p>
-    <p>Si un agente está apuntado a más de un turno y no ha contestado con cuántos se conforma, arriba sale un aviso con su número para que se lo puedas recordar. En cada turno, al lado de los apuntados, pone cuántos están <strong>sin contestar</strong>; al tocar el número de apuntados ves quién es: <strong>No ha dicho cuántos quiere</strong>. El mismo aviso sale arriba en <strong>Repartir</strong>. La app no le avisa desde aquí. Cuando contesta, desaparece solo; mientras no lo haga, se cuenta que los quiere todos.</p>
+    <p>Si un agente está apuntado a más de un turno del mismo plazo y no ha contestado con cuántos se conforma, arriba sale un aviso con su número para que se lo puedas recordar; si hay varios plazos abiertos, dice en cuál le falta. En cada turno, al lado de los apuntados, pone cuántos están <strong>sin contestar</strong>; al tocar el número de apuntados ves quién es: <strong>No ha dicho cuántos quiere</strong>. El mismo aviso sale arriba en <strong>Repartir</strong>. La app no le avisa desde aquí. Cuando contesta, desaparece solo; mientras no lo haga, se cuenta que los quiere todos.</p>
 </div>
 <div class="guia-caja guia-nota">
     <p class="guia-caja-titulo">El aviso «Ojo: se acercan y siguen sin asignar»</p>
-    <p>Sale cuando a un turno abierto le faltan pocos días y todavía no está asignado. Puedes esperar a que acabe el plazo o tocar <strong>Cerrar ya</strong> para repartirlo antes. Los días se cambian al final de esta pantalla, en <strong>Avisar de los turnos sin asignar desde estos días antes</strong>: el cambio vale para todos los que gestionan, y con un 0 no se avisa.</p>
+    <p>Sale cuando a un turno abierto le faltan pocos días y todavía no está asignado. Puedes esperar a que acabe el plazo o tocar <strong>Cerrar este plazo</strong> para repartir antes todos sus turnos. Si solo te corre prisa ese, ponle antes un plazo más corto con <strong>Cambiar plazo</strong>. Los días se cambian al final de esta pantalla, en <strong>Avisar de los turnos sin asignar desde estos días antes</strong>: el cambio vale para todos los que gestionan, y con un 0 no se avisa.</p>
 </div>
 
 <x-guia-paso numero="7" titulo="Cambia el plazo o ciérralo" img="t07-cambiar-plazo.png" ancha alt="Formulario Cambiar el plazo de un turno abierto">
-    <p><strong>Cambiar plazo:</strong> elige los días o la fecha nueva y toca <strong>Guardar el plazo</strong>. Sirve para alargarlo o para acortarlo.</p>
-    <p><strong>Cerrar ya:</strong> el plazo acaba en ese momento y el turno pasa a <strong>Repartir</strong>. La app te pide que lo confirmes. Si quedan otros turnos abiertos, antes te dice <strong>a cuántos agentes les afecta</strong>, porque prefieren uno de esos. Toca <strong>Ver cómo afecta a los agentes</strong> para saber quiénes son y qué les puede pasar si repartes por separado: en <strong>rojo</strong>, los que se quedarían sin él; en <strong>naranja</strong>, los que podrían perderlo. Para repartirlos a la vez, toca <strong>No cerrar</strong> y pon a todos el mismo plazo con <strong>Cambiar plazo</strong>; si tienes prisa, toca <strong>Cerrar igualmente</strong>.</p>
-    <figure class="guia-captura"><img src="{{ \App\Support\Recurso::url('images/guias/t07b-aviso-cerrar.png') }}" alt="Pregunta al cerrar un plazo, con los agentes que prefieren un turno que sigue abierto" loading="lazy"></figure>
-    <p>Para hacerlo con más de un turno, márcalos y usa los mismos botones en la barra de abajo. Si tocas arriba un <strong>mes</strong> o uno de los plazos (<strong>Los que terminan el…</strong>), se marcan todos sus turnos; si lo tocas otra vez, se desmarcan. En azul están los que tienen todos sus turnos marcados.</p>
+    <p>Los turnos están agrupados por plazo: toca arriba uno de los botones <strong>Se cierra el…</strong> para ver los suyos. En azul sale el que estás viendo.</p>
+    <p><strong>Cambiar plazo:</strong> elige los días o la fecha nueva y toca <strong>Guardar el plazo</strong>. Sirve para alargarlo o para acortarlo. Para cambiar más de un turno de ese plazo, márcalos y usa el botón de la barra de abajo; si pasas a otro plazo, se quitan las marcas. A los apuntados les llega un aviso.</p>
+    <ul>
+        <li>Si mueves <strong>el plazo entero</strong> a un día en que no acaba ningún otro, los agentes conservan su orden y su número.</li>
+        <li>Si mueves <strong>solo algunos turnos</strong>, o los pasas a un día en que ya acaba otro plazo, entran en la otra lista <strong>sin ordenar</strong> y a los apuntados se les vuelve a preguntar con cuántos se conforman de ese plazo.</li>
+    </ul>
+    <p><strong>Cerrar este plazo:</strong> acaba en ese momento, <strong>con todos sus turnos</strong>, y pasan a <strong>Repartir</strong>. Los demás plazos no se tocan. La app te pide que lo confirmes. Desde entonces los agentes ya no pueden cambiar ni su orden ni su número de ese plazo.</p>
+    <p>En <strong>Historial de plazos</strong>, al final de la lista, está quién cerró o cambió cada plazo y cuándo, y cómo tenía su lista cada agente al cerrarse. Te sirve si alguien pregunta por un reparto.</p>
 </x-guia-paso>
 <x-guia-si-no>
     <x-slot:si>
-        <li>Volver a abrir un turno con el plazo acabado: está en <strong>Con el plazo ya terminado</strong>, al final de la lista. Toca <strong>Cambiar plazo</strong>.</li>
+        <li>Volver a abrir un turno con el plazo acabado: está en <strong>Con el plazo ya terminado</strong>, al final de la lista. Toca <strong>Cambiar plazo</strong>. Nunca vuelve al plazo que ya se cerró.</li>
         <li>Cambiar el plazo sin perder a nadie: los apuntados siguen apuntados.</li>
     </x-slot:si>
     <x-slot:no>
-        <li>Confiar en que la plantilla lo sabrá: cuando cambias o cierras un plazo, <strong>no se avisa a nadie</strong>. Si quieres que todos lo sepan, usa <strong>Avisar de nuevo a la plantilla</strong> (paso 12).</li>
+        <li>Cerrar <strong>solo un turno</strong> de un plazo: se cierra entero. Si uno corre prisa, cámbialo antes a un plazo más corto.</li>
+        <li>Cerrar dos plazos a la vez, ni cerrarlo poniendo una fecha que ya ha pasado.</li>
+        <li>Confiar en que toda la plantilla lo sabrá: cuando cambias o cierras un plazo, <strong>solo se avisa a los apuntados</strong>. Si quieres que todos lo sepan, usa <strong>Avisar de nuevo a la plantilla</strong> (paso 12).</li>
         <li>Poner un plazo posterior al comienzo del turno.</li>
     </x-slot:no>
 </x-guia-si-no>
@@ -153,10 +160,10 @@
 <div class="guia-caja guia-info">
     <p class="guia-caja-titulo">Cómo decide la app a quién le toca</p>
     <ol>
-        <li><strong>Todos juntos:</strong> se reparten a la vez todos los turnos que tienen el plazo acabado, aunque sean de meses distintos. Solo si hay turnos de dos años (diciembre y enero) salen en dos repartos, porque las horas empiezan de cero cada 1 de enero.</li>
+        <li><strong>Plazo a plazo:</strong> se reparten juntos los turnos del <strong>mismo plazo</strong>, aunque sean de meses distintos. Si han acabado dos plazos, son dos repartos: arriba sale un botón por cada uno, y se empieza por el que antes acabó. Solo si hay turnos de dos años (diciembre y enero) salen en dos repartos, porque las horas empiezan de cero cada 1 de enero.</li>
         <li><strong>Por prioridad:</strong> va siempre primero quien tiene <strong>menos horas</strong> ese año (turnos extra, otros municipios, prolongaciones y horas de servicios especiales). Si empatan, quien tiene más antigüedad; después, el número de agente más bajo; y después, quien no está en prácticas.</li>
         <li><strong>De uno en uno:</strong> cada turno que asignas suma sus horas y la lista se vuelve a ordenar. A un mismo agente le pueden tocar dos seguidos si sigue teniendo menos horas. De los turnos de repartos anteriores solo cuentan las horas.</li>
-        <li><strong>Hasta los que quiere cada uno:</strong> cada agente dice con cuántos se conforma, de todos los que tiene por repartir. En su línea sale, por ejemplo, <strong>1 asignado de 2 que quiere</strong>. Solo cuentan los asignados desde que eligió el número: los anteriores no salen aquí ni restan, pero sí suman horas. Dentro de su línea, <strong>En este reparto ya tiene</strong> te dice cuáles son. Si se apunta a más turnos, tiene que volver a contestar. Si pone <strong>No ha dicho cuántos quiere</strong>, cuenta como que los quiere todos: pregúntale si tienes dudas. Cuando tiene los que quería, deja de tocarle y pasa a <strong>Ya tienen los turnos que querían</strong>.</li>
+        <li><strong>Hasta los que quiere cada uno:</strong> cada agente dice con cuántos se conforma en cada plazo. En su línea sale, por ejemplo, <strong>1 asignado de 2 que quiere</strong>. Solo cuentan los de ese plazo: los de otros no restan, pero sí suman horas. Dentro de su línea, <strong>En este reparto ya tiene</strong> te dice cuáles son. Si se apunta a más turnos de ese plazo, tiene que volver a contestar. Si pone <strong>No ha dicho cuántos quiere</strong>, cuenta como que los quiere todos: pregúntale si tienes dudas. Cuando tiene los que quería, deja de tocarle y pasa a <strong>Ya tienen los turnos que querían</strong>.</li>
     </ol>
     <p class="mb-0">No tienes que calcular nada: quien sale arriba del todo con <strong>Le toca ahora</strong> es a quien le toca.</p>
 </div>
@@ -167,15 +174,16 @@
     <p>Toca <strong>Asignar</strong> y confirma. El turno entra en su cuadrante, se le suman las horas, recibe un aviso y la lista se vuelve a ordenar. Sigue con el siguiente hasta que salga <strong>Reparto terminado</strong> o no queden turnos.</p>
 </x-guia-paso>
 <div class="guia-caja guia-nota">
-    <p class="guia-caja-titulo">Antes de repartir, espera a que hayan acabado todos los plazos</p>
+    <p class="guia-caja-titulo">Si hay más de un plazo por repartir</p>
     <p>La mañana después de que acabe un plazo te llega un aviso si quedan turnos por repartir.</p>
-    <p>Si queda alguno abierto, la app te lo dice arriba, con cuántos agentes prefieren un turno que sigue abierto. Toca <strong>Ver cómo afecta a los agentes</strong> para ver quiénes son. Puedes repartir los que ya están a punto, pero lo que des ya cuenta para el número que ha dicho cada agente: si llega a su número, no le tocarán los que se repartan después, aunque los prefiera. Es más justo hacerlos todos juntos.</p>
-    <figure class="guia-captura"><img src="{{ \App\Support\Recurso::url('images/guias/t09b-aviso-repartir.png') }}" alt="Aviso de los turnos que siguen abiertos y los agentes que prefieren uno de ellos" loading="lazy"></figure>
+    <p>Cada plazo es un reparto distinto, con el orden y el número que cada agente puso <strong>en ese plazo</strong>. Arriba, los botones <strong>Plazo que acabó el…</strong> te dejan cambiar de uno a otro. Si lo cerraste antes de tiempo, sale con la fecha que tenía. Empieza por el que antes acabó: las horas que des ahí ya cuentan para la prioridad del siguiente.</p>
+    <p>No hace falta esperar a los plazos que siguen abiertos: no cambian este reparto.</p>
+    <figure class="guia-captura"><img src="{{ \App\Support\Recurso::url('images/guias/t09b-repartos.png') }}" alt="Dos plazos por repartir, con un botón para cada uno" loading="lazy"></figure>
 </div>
 <div class="guia-caja guia-nota">
     <p class="guia-caja-titulo">Si debajo de un turno pone «Ojo si le das este turno»</p>
     <p>Es un recuadro amarillo con todo lo que conviene mirar antes de dar ese turno. Puede tener un motivo o los dos:</p>
-    <p><strong>Su preferencia:</strong> dándole ese turno, el agente se quedaría sin otro que <strong>prefiere</strong>: porque no puede hacer los dos (por ejemplo, la Tarde de un día y el Día del siguiente) o porque con ese ya tendría los que quería. Te dice cuál perdería y qué opción es para él. También avisa si el que prefiere sigue en plazo. Es solo un aviso: si lo tienes claro, toca <strong>Asignar igualmente</strong>.</p>
+    <p><strong>Su preferencia:</strong> dándole ese turno, el agente se quedaría sin otro que <strong>prefiere</strong>: porque no puede hacer los dos (por ejemplo, la Tarde de un día y el Día del siguiente) o porque con ese ya tendría los que quería. Te dice cuál perdería y qué opción es para él. Es solo un aviso: si lo tienes claro, toca <strong>Asignar igualmente</strong>.</p>
     <p><strong>Otro agente sin turno:</strong> dándole ese turno a quien le toca, otro apuntado se quedaría sin ningún turno de este reparto, y dándole otro o dejándolo pasar no. Por ejemplo: el primero puede hacer el 10 y el 11, y el otro solo se apuntó al 10. Si al primero le puedes dar otro turno sin dejar a nadie sin nada, te dice cuál.</p>
     <p>Es solo información: no cambia a quién le toca ni te pide nada más al asignar. Si quieres dárselo al otro agente aunque no le toque, usa <strong>Asignar fuera de orden</strong> en su línea. El aviso se vuelve a calcular con cada turno que asignas, y no sale si no hay forma de que todos tengan alguno.</p>
     <p>Los mismos avisos salen en la ficha del turno.</p>
@@ -187,7 +195,8 @@
         <li>Dejar el reparto a medias y continuar otro día.</li>
     </x-slot:si>
     <x-slot:no>
-        <li>Repartir un turno con el plazo todavía abierto. Si corre prisa, ciérralo primero con <strong>Cerrar ya</strong> (paso 7).</li>
+        <li>Repartir un turno con el plazo todavía abierto. Si corre prisa, cierra primero su plazo con <strong>Cerrar este plazo</strong> (paso 7).</li>
+        <li>Repartir juntos turnos de plazos distintos.</li>
         <li>Asignar un turno a quien sale con <strong>No puede</strong>: la app dice el motivo (ya trabaja, está de vacaciones, haría demasiadas horas…).</li>
         <li>Asignar aquí un turno a alguien que <strong>no se ha apuntado</strong>. Para eso está <strong>Asignar por urgencia</strong> (paso 13).</li>
     </x-slot:no>
@@ -195,7 +204,7 @@
 
 <h3 id="proponer-reparto">Más rápido: «Proponer reparto»</h3>
 <div class="guia-caja guia-info">
-    <p>Encima de la lista, <strong>Proponer reparto</strong> te propone de una vez un agente para cada turno que hay por cubrir, con las mismas reglas, y debajo de cada turno te dice <strong>por qué le toca a ese agente</strong>. Es un <strong>borrador</strong>: míralo sin miedo, porque no asigna nada ni avisa a nadie hasta que confirmas. No es obligatorio: puedes seguir asignando de uno en uno, o asignar unos cuantos y pedir la propuesta para el resto.</p>
+    <p>Encima de la lista, <strong>Proponer reparto</strong> te propone de una vez un agente para cada turno de ese plazo que hay por cubrir, con las mismas reglas, y debajo de cada turno te dice <strong>por qué le toca a ese agente</strong>. Es un <strong>borrador</strong>: míralo sin miedo, porque no asigna nada ni avisa a nadie hasta que confirmas. No es obligatorio: puedes seguir asignando de uno en uno, o asignar unos cuantos y pedir la propuesta para el resto.</p>
     <figure class="guia-captura"><img src="{{ \App\Support\Recurso::url('images/guias/t17-propuesta.png') }}" alt="Propuesta de reparto con el agente de cada turno y un cambio con su motivo" loading="lazy"></figure>
     <ul class="mb-0">
         <li><strong>Para cambiar un turno</strong>, elige a otro agente en su lista o <strong>Dejar sin asignar</strong>. Tu cambio se queda fijo y el resto se recalcula. Si eliges a otro agente, escribe el <strong>motivo</strong>.</li>
@@ -217,7 +226,7 @@
 </x-guia-paso>
 
 <x-guia-paso numero="12" titulo="Si un turno se queda sin nadie, vuelve a abrirlo" img="t12-reabrir.png" ancha alt="Aviso de plazas libres con un plazo nuevo y el botón Avisar de nuevo a la plantilla">
-    <p>En el reparto salen en <strong>Turnos que nadie puede hacer</strong>. Toca <strong>Volver a abrir</strong>: en la ficha, pon un plazo nuevo y toca <strong>Avisar de nuevo a la plantilla</strong>. Todos vuelven a recibir el aviso para apuntarse.</p>
+    <p>En el reparto salen en <strong>Turnos que nadie puede hacer</strong>. Toca <strong>Volver a abrir</strong>: en la ficha, pon un plazo nuevo y toca <strong>Avisar de nuevo a la plantilla</strong>. Todos vuelven a recibir el aviso para apuntarse. El turno se une al plazo que ya acabe ese día o empieza uno nuevo, nunca vuelve al que se cerró.</p>
     <p>Si solo lo pueden hacer agentes que ya tienen los que querían, sale aparte, en <strong>Turnos que solo pueden hacer agentes que ya tienen los que querían</strong>. Decides tú: vuelve a abrirlo o dáselo a uno de ellos fuera de orden (paso 11).</p>
     <p>Si no hay tiempo, usa <strong>Asignar por urgencia</strong> (paso siguiente).</p>
 </x-guia-paso>
@@ -230,7 +239,7 @@
     <figure class="guia-captura"><img src="{{ \App\Support\Recurso::url('images/guias/t13b-preferencias.png') }}" alt="Aviso y apuntados con la opción que es este turno para cada uno" loading="lazy"></figure>    <figure class="guia-captura"><a href="{{ \App\Support\Recurso::url('images/guias/t16-ficha-botones.png') }}" target="_blank" rel="noopener" title="Ver la foto más grande"><img src="{{ \App\Support\Recurso::url('images/guias/t16-ficha-botones.png') }}" alt="Botones Asignar por urgencia, Editar y Eliminar al final de la ficha" loading="lazy"></a></figure>
     <table class="guia-estados">
         <tr><td>Desasignar</td><td>Quita el turno al agente y de su cuadrante. Él recibe un aviso; el resto, no. La plaza queda libre y él sigue apuntado.</td></tr>
-        <tr><td>Intercambiar (Art. 13)</td><td>Cambia los turnos extra de dos agentes que ya los tienen asignados. Solo sale si hay otro turno extra asignado con el que cambiar. No altera los turnos que cuentan para el número con el que se conforma cada uno.</td></tr>
+        <tr><td>Intercambiar</td><td>Cambia los turnos extra de dos agentes que ya los tienen asignados. Solo sale si hay otro turno extra asignado con el que cambiar. No altera los turnos que cuentan para el número con el que se conforma cada uno.</td></tr>
         <tr><td>Asignar por urgencia</td><td>Da el turno a cualquier agente, aunque no se haya apuntado y sin seguir el orden.</td></tr>
         <tr><td>Editar</td><td>Cambia la fecha, el horario, las plazas, el motivo o el plazo. <strong>Se avisa a la plantilla.</strong></td></tr>
         <tr><td>Eliminar</td><td>Borra la convocatoria entera. Si alguien la tenía asignada, el turno sale de su cuadrante. <strong>Se avisa a la plantilla.</strong></td></tr>
@@ -276,7 +285,7 @@
     </ol>
     <ul>
         <li><strong>Plazas vacías:</strong> no hay límite. El turno no se cierra solo: cuando tengas suficientes, toca <strong>Marcar cubierto</strong> en la ficha.</li>
-        <li><strong>Otro municipio:</strong> no entra en el cuadrante, pero en todo lo demás es igual que uno de Sa Pobla: lleva plazo, los agentes lo ordenan con los suyos, se reparte junto con los demás y las horas cuentan para la prioridad. Lo reconocerás porque lleva el nombre del municipio.</li>
+        <li><strong>Otro municipio:</strong> no entra en el cuadrante, pero en todo lo demás es igual que uno de Sa Pobla: lleva plazo, los agentes lo ordenan con los suyos, se reparte junto con los demás de su plazo y las horas cuentan para la prioridad. Lo reconocerás porque lleva el nombre del municipio.</li>
     </ul>
 </x-guia-paso>
 
@@ -305,7 +314,7 @@
 <h2 class="guia-part">Quién recibe un aviso cada vez</h2>
 <table class="guia-estados">
     <tr><td>Publicar</td><td><strong>Toda la plantilla</strong>, menos quien publica. Un solo aviso si publicas varios turnos juntos.</td></tr>
-    <tr><td>Cambiar plazo · Cerrar ya</td><td>Nadie.</td></tr>
+    <tr><td>Cambiar plazo · Cerrar plazo</td><td>Solo los apuntados a esos turnos. Cuando un plazo acaba en su fecha, nadie.</td></tr>
     <tr><td>Apuntar a un agente</td><td>Solo ese agente.</td></tr>
     <tr><td>Asignar</td><td>Solo ese agente. Los que no reciben el turno no reciben ningún aviso.</td></tr>
     <tr><td>Deshacer · Desasignar</td><td>Solo ese agente.</td></tr>
@@ -334,7 +343,7 @@
 <div class="guia-caja guia-ok">
     <p class="guia-caja-titulo">Resumen: lo que tienes que hacer cada mes</p>
     <ol class="mb-0">
-        <li>Entra en <strong>Gestión</strong> y publica <strong>todos los turnos del mes juntos</strong>, con el mismo plazo.</li>
+        <li>Entra en <strong>Gestión</strong> y publica <strong>todos los turnos del mes juntos</strong>, con el mismo plazo: así hay una sola lista y un solo reparto.</li>
         <li>Espera a que acabe el plazo.</li>
         <li>Entra en <strong>Repartir</strong> y asigna, uno por uno, a quien sale con <strong>Le toca ahora</strong>.</li>
         <li>Vuelve a abrir los que se hayan quedado sin nadie.</li>

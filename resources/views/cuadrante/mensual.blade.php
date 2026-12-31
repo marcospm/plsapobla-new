@@ -91,7 +91,7 @@
                                 @if (! preg_match('/\bcelda-(libre|vacia|vacaciones|baja|permiso|ap|compensacion)\b/', $celda['clase'])) data-trabaja="1" @endif
                                 class="col-celda {{ $celda['clase'] }}{{ count($celda['partes'] ?? []) > 1 ? ' is-combo' : '' }}{{ ! empty($celda['manual']) ? ' celda-ajuste-manual' : '' }}"
                                 @if ($estilo = \App\Support\CuadranteMensual::estiloCombo($celda)) style="{{ $estilo }}" @endif
-                                title="{{ $celda['title'] }}">@if ($conPanel)<a href="{{ $puedeAjustar ? route('cuadrantes.ajuste', ['policia' => $fila['policiaId'], 'fecha' => $col['fecha']]) : '#' }}" class="celda-enlace js-celda" data-policia="{{ $fila['policiaId'] }}" data-numero="{{ $fila['numeroInterno'] }}" data-fecha="{{ $col['fecha'] }}" data-codigo="{{ $celda['codigo'] }}" data-estado="{{ \App\Support\CuadranteMensual::estadoDia($celda['clase']) }}" data-detalle="{{ trim($celda['title'] ?? '') }}" @if ($puedeAjustar && $computo = \App\Support\Prioridad::textoDia($computoDia[$fila['policiaId'].'|'.$col['fecha']] ?? null, \App\Support\CuadranteMensual::estadoDia($celda['clase']))) data-computo="{{ $computo }}" @endif>{{ $celda['codigo'] }}</a>@else{{ $celda['codigo'] }}@endif</td>
+                                title="{{ $celda['title'] }}">@if ($conPanel)<a href="{{ $puedeAjustar ? route('cuadrantes.ajuste', ['policia' => $fila['policiaId'], 'fecha' => $col['fecha']]) : '#' }}" class="celda-enlace js-celda" data-policia="{{ $fila['policiaId'] }}" data-numero="{{ $fila['numeroInterno'] }}" data-fecha="{{ $col['fecha'] }}" data-codigo="{{ $celda['codigo'] }}" data-estado="{{ \App\Support\CuadranteMensual::estadoDia($celda['clase']) }}" data-detalle="{{ trim($celda['title'] ?? '') }}" @if ($aj = $celda['ajuste'] ?? null) data-antes="{{ $aj['antes'] }}" data-ahora="{{ trim(str_replace(' · Ajuste manual'.($aj['motivo'] !== '' ? ': '.$aj['motivo'] : ''), '', $celda['title'] ?? '')) }}" data-motivo="{{ $aj['motivo'] }}" data-movido="{{ $aj['movido'] }}" @endif @if ($puedeAjustar && $computo = \App\Support\Prioridad::textoDia($computoDia[$fila['policiaId'].'|'.$col['fecha']] ?? null, \App\Support\CuadranteMensual::estadoDia($celda['clase']))) data-computo="{{ $computo }}" @endif>{{ $celda['codigo'] }}</a>@else{{ $celda['codigo'] }}@endif</td>
                         @endif
                     @endforeach
                 </tr>
@@ -146,7 +146,8 @@
     @if ($conPanel)
         <dialog class="panel-celda" id="panel-celda" aria-labelledby="panel-celda-titulo">
             <div class="panel-celda-cab">
-                <div><h2 id="panel-celda-titulo"></h2><p @class(['m-0', 'text-muted texto-peq' => $gestionaDias]) id="panel-celda-detalle"></p></div>
+                <div><h2 id="panel-celda-titulo"></h2><p @class(['m-0', 'text-muted texto-peq' => $gestionaDias]) id="panel-celda-detalle"></p>
+                    <dl class="panel-celda-ajuste" id="pc-ajuste" hidden><dt>Antes</dt><dd id="pc-antes"></dd><dt>Ahora</dt><dd id="pc-ahora"></dd><dt>Motivo</dt><dd id="pc-motivo"></dd><dt>Turno movido</dt><dd id="pc-movido"></dd></dl></div>
                 <button type="button" class="panel-celda-cerrar" id="panel-celda-cerrar" aria-label="Cerrar">×</button>
             </div>
             <div class="panel-celda-cuerpo">
@@ -259,7 +260,13 @@
             e.preventDefault();
             var pid = a.getAttribute('data-policia'), f = a.getAttribute('data-fecha'), cod = a.getAttribute('data-codigo');
             document.getElementById('panel-celda-titulo').textContent = 'Nº ' + a.getAttribute('data-numero') + ' · ' + fechaLarga(f);
-            document.getElementById('panel-celda-detalle').textContent = a.getAttribute('data-detalle') || cod;
+            document.getElementById('panel-celda-detalle').textContent = a.hasAttribute('data-antes') ? 'Cambiado a mano' : (a.getAttribute('data-detalle') || cod);
+            document.getElementById('pc-ajuste').hidden = !a.hasAttribute('data-antes');
+            ['antes', 'ahora', 'motivo', 'movido'].forEach(function (d) {
+                var dd = document.getElementById('pc-' + d), texto = a.getAttribute('data-' + d) || '';
+                dd.textContent = d === 'movido' && texto ? 'Con el ' + texto : (d === 'motivo' && !texto ? 'Sin motivo' : texto);
+                dd.hidden = dd.previousElementSibling.hidden = !dd.textContent;
+            });
             var q = '?policia=' + encodeURIComponent(pid) + '&fecha=' + encodeURIComponent(f);
             var estado = a.getAttribute('data-estado');
             var computo = document.getElementById('pc-computo');

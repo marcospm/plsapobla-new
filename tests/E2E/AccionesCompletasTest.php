@@ -111,7 +111,7 @@ class AccionesCompletasTest extends E2ETestCase
         $this->guardarReglas(['informeFinDeSemana' => ['destinatariosIds' => [5]]]);
         $this->rechazado(4, "/informes-fin-de-semana/{$id}/notificar");
         $this->ok(self::AGENTE, "/informes-fin-de-semana/{$id}/notificar");
-        $this->assertSame(1, DB::table('app_notificaciones')->where('user_id', 5)->where('message', 'like', '%ha terminado el informe semanal%')->count());
+        $this->assertSame(1, DB::table('app_notificaciones')->where('user_id', 5)->where('message', 'like', '%ha terminado el informe de fin de semana%')->count());
     }
 
     public function test_los_tipos_del_mapa_se_cambian_y_se_eliminan(): void

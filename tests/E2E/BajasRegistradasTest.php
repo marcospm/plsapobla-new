@@ -207,7 +207,7 @@ class BajasRegistradasTest extends E2ETestCase
         $this->puedeVer(7, '/turnos-extra')->assertSee('Cubrir baja (');
         $lista = (string) str($this->puedeVer(4, '/turnos-extra')->getContent())->after('id="card-por-cubrir"')->before('<!-- fin turnos por cubrir -->');
         $this->assertStringNotContainsString('name="turnos[]" value="'.$valor.'"', $lista, 'Ya publicado: no se puede volver a publicar');
-        $this->assertStringContainsString('Se pueden apuntar hasta el', $lista);
+        $this->assertStringContainsString('Se cierra el', $lista);
 
         // Se equivocó de plazo: lo marca de nuevo (como convocado) y le pone otro, sin volver a publicarlo.
         $this->assertStringContainsString('class="js-plazo" form="te-plazo" name="plazo_turnos[]" value="'.$valor.'"', $lista);
@@ -216,9 +216,10 @@ class BajasRegistradasTest extends E2ETestCase
         $antes = (string) DB::table('app_vacantes')->where('fecha', $f)->value('inscripcion_hasta');
         $this->rechazado(7, '/turnos-extra/lote/plazo', ['plazo_turnos' => [$valor], 'nuevo_plazo' => $this->dia(42).'T09:00']);
         $this->assertStringContainsString('después de que empiece', $this->rechazado(4, '/turnos-extra/lote/plazo', ['plazo_turnos' => [$valor], 'nuevo_plazo' => $this->dia(60).'T09:00']));
-        // Una fecha ya pasada vale: cierra las inscripciones (luego se vuelve a abrir con otro plazo).
-        $this->ok(4, '/turnos-extra/lote/plazo', ['plazo_turnos' => [$valor], 'nuevo_plazo' => $this->dia(-1).'T09:00']);
-        $this->assertStringStartsWith($this->dia(-1), (string) DB::table('app_vacantes')->where('fecha', $f)->value('inscripcion_hasta'));
+        // Una fecha ya pasada no vale: para acabar ya, se cierra el plazo entero (luego se puede volver a abrir con otro).
+        $this->assertStringContainsString('usa «Cerrar plazo»', $this->rechazado(4, '/turnos-extra/lote/plazo', ['plazo_turnos' => [$valor], 'nuevo_plazo' => $this->dia(-1).'T09:00']));
+        $this->ok(4, '/turnos-extra/lote/plazo', ['cerrar' => $this->periodoDe((int) DB::table('app_vacantes')->where('fecha', $f)->min('id'))]);
+        $this->assertLessThanOrEqual(gmdate('Y-m-d H:i:s'), (string) DB::table('app_vacantes')->where('fecha', $f)->value('inscripcion_hasta'));
         $this->ok(4, '/turnos-extra/lote/plazo', ['plazo_turnos' => [$valor], 'nuevo_plazo' => $this->dia(42).'T09:00']);
         $this->assertStringContainsString('Plazo para apuntarse cambiado en 1 turno', $this->ultimoAviso);
         $limites = DB::table('app_vacantes')->where('fecha', $f)->pluck('inscripcion_hasta')->unique();
@@ -226,7 +227,7 @@ class BajasRegistradasTest extends E2ETestCase
         $nuevo = (string) $limites->first();
         $this->assertNotSame($antes, $nuevo);
         $this->assertStringStartsWith($this->dia(42), $nuevo);
-        $this->puedeVer(4, '/turnos-extra')->assertSee('Se pueden apuntar hasta el '.TurnoExtraController::plazoTexto($nuevo));
+        $this->puedeVer(4, '/turnos-extra')->assertSee('Se cierra el '.TurnoExtraController::plazoTexto($nuevo));
         $this->assertSame($plazas, DB::table('app_vacantes')->where('fecha', $f)->count(), 'No se publica nada nuevo');
         // Las que abrieron solas bajas de antes: se quitan las libres; las asignadas y las publicadas por alguien se quedan.
         $baja = (int) $this->ultimaBaja(5)->id;

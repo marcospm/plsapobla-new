@@ -94,7 +94,7 @@
                         <strong>¿Has terminado el informe?</strong>
                         <p class="form-help" style="margin:.2rem 0 0">
                             @if ($destinatarios->isEmpty())
-                                Nadie configurado para recibirlo (Configuraciones → Informe semanal).
+                                Nadie configurado para recibirlo (Configuraciones → Informe de fin de semana).
                             @else
                                 Avisa a {{ $destinatarios->map(fn ($p) => 'Nº '.($p->numero_interno ?: $p->username))->implode(', ') }}.
                             @endif

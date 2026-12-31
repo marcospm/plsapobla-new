@@ -296,6 +296,33 @@ class RevisionManualTest extends E2ETestCase
         $this->assertTrue(DB::table('app_auditoria')->where('accion', 'borrar_notificaciones')->exists());
     }
 
+    /** «Borrar leídas» las quita de la lista del agente, pero el administrador sigue viendo que se le enviaron y cuándo las leyó. */
+    public function test_las_que_borra_el_agente_se_quedan_en_notificaciones_enviadas(): void
+    {
+        $avisos = app(Avisos::class);
+        $avisos->campana(3, 'info', 'Aviso leído y borrado', '/ap', null);
+        $id = DB::table('app_notificaciones')->where('message', 'Aviso leído y borrado')->value('id');
+        $this->ok(3, '/notificaciones/leer-todas');
+        $avisos->campana(3, 'info', 'Aviso todavía sin leer', '/ap', null);
+        $this->ok(3, '/notificaciones/borrar-leidas');
+
+        $this->puedeVer(3, '/notificaciones')->assertDontSee('Aviso leído y borrado')->assertSee('Aviso todavía sin leer');
+        $this->como(3)->get("/notificaciones/{$id}/abrir")->assertNotFound();
+        $this->como(3)->get("/notificaciones/{$id}/abrir?movil=1")->assertRedirect(route('notificaciones'));
+        $html = (string) $this->puedeVer(1, '/notificaciones-enviadas?agente=3')->assertSee('Aviso leído y borrado')->assertSee('Aviso todavía sin leer')->getContent();
+        $grupo = (string) str($html)->after('Aviso leído y borrado')->before('</ul>');
+        $this->assertStringContainsString('Borrada por el agente ', $grupo);
+        $this->assertStringContainsString('Leída ', $grupo);
+        $this->assertSame(1, substr_count((string) str($html)->after('ne-grupo'), 'Borrada por el agente ') - DB::table('app_notificaciones')->where('user_id', 3)->whereNotNull('borrada_en')->where('id', '!=', $id)->count());
+
+        // Volver a pulsar no cambia cuándo la borró, y el administrador sí la puede quitar del todo.
+        DB::table('app_notificaciones')->where('id', $id)->update(['borrada_en' => '2026-01-02 03:04:05']);
+        $this->ok(3, '/notificaciones/borrar-leidas');
+        $this->assertSame('2026-01-02 03:04:05', DB::table('app_notificaciones')->where('id', $id)->value('borrada_en'));
+        $this->ok(1, '/notificaciones-enviadas/borrar', ['ids' => [$id]]);
+        $this->assertFalse(DB::table('app_notificaciones')->where('id', $id)->exists());
+    }
+
     public function test_reportes_esta_siempre_en_administracion_para_el_admin(): void
     {
         $this->guardarReglas(['dashboard' => ['modulos' => ['reportes' => false]]]);

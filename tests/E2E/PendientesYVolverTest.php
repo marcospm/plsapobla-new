@@ -20,7 +20,7 @@ class PendientesYVolverTest extends E2ETestCase
     {
         $this->puedeVer(self::RESPONSABLE, '/cuadrante?mine=1')->assertDontSee('id="mi-pendientes"', false);
 
-        [$f, $t] = $this->diaTrabajo(4, $this->dia(8));
+        [$f, $t] = $this->diaCompensable(4, $this->dia(8));
         $this->ok(4, '/ap', ['fecha' => $f, 'turno' => $t, 'motivo' => 'Asunto']);
         $this->puedeVer(self::RESPONSABLE, '/cuadrante?mine=1')->assertSee('Tienes 1 cosa pendiente: 1 AP.')->assertSee('Ver pendientes')->assertSee('href="'.route('pendientes.index').'"', false);
 
@@ -38,7 +38,7 @@ class PendientesYVolverTest extends E2ETestCase
 
     public function test_cada_pendiente_tiene_su_boton_de_ver_detalle_y_desde_el_se_puede_volver(): void
     {
-        [$f, $t] = $this->diaTrabajo(4, $this->dia(24));
+        [$f, $t] = $this->diaCompensable(4, $this->dia(24));
         $this->ok(4, '/ap', ['fecha' => $f, 'turno' => $t, 'motivo' => 'Asunto']);
         [$g] = $this->diaTrabajo(4, $this->dia(32));
         $this->ok(4, '/bajas', ['fecha_inicio' => $g, 'fecha_fin' => $g, 'motivo' => 'Gripe']);

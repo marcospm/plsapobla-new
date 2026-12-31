@@ -36,6 +36,42 @@ class PanelAgenteService
         return $avisos;
     }
 
+    /**
+     * Los plazos abiertos en los que le falta ordenar sus turnos extra o decir con cuántos se conforma, del que antes acaba al
+     * último. Sale arriba del todo en Inicio.
+     *
+     * @return list<array{plazo: string, urgente: bool, faltan: list<string>, url: string}>
+     */
+    public function porTerminar(Policia $u): array
+    {
+        if ($u->esCuentaAdmin() || ! $this->state->moduloVisible('turnosExtra')) {
+            return [];
+        }
+
+        $faltan = array_filter($this->reparto->porPeriodo($u, $this->misTurnos($u)['lista']), fn (array $p) => $p['sinOrdenar'] || $p['sinContestar']);
+
+        return array_values(array_map(function (array $p): array {
+            return [
+                'plazo' => PeriodosExtraService::paraApuntarse($p['limite']),
+                'urgente' => PeriodosExtraService::acabaHoy($p['limite']),
+                'faltan' => array_values(array_filter([
+                    $p['sinOrdenar'] ? 'Ordenar '.($p['sinOrdenar'] === 1 ? '1 turno' : "{$p['sinOrdenar']} turnos") : null,
+                    $p['sinContestar'] ? 'Decir con cuántos te conformas' : null,
+                ])),
+                'url' => route('turnos-extra.index').($p['sinOrdenar'] ? '#te-periodo-' : '#te-quiere-').$p['periodo'],
+            ];
+        }, $faltan));
+    }
+
+    /** @var array<int, array<string, mixed>> misTurnos() de cada agente: lo usan los dos avisos de Inicio. */
+    private array $mis = [];
+
+    /** @return array<string, mixed> */
+    private function misTurnos(Policia $u): array
+    {
+        return $this->mis[(int) $u->id] ??= $this->reparto->misTurnos($u);
+    }
+
     /** Días que se avisa de una solicitud rechazada. */
     public const DIAS_RECHAZOS = 7;
 
@@ -120,35 +156,13 @@ class PanelAgenteService
     private function turnosExtra(Policia $u): array
     {
         $avisos = [];
-        $mis = $this->reparto->misTurnos($u);
+        $mis = $this->misTurnos($u);
         $index = route('turnos-extra.index');
 
         $paraMi = collect($mis['abiertos'])->filter(fn (array $a) => ! $a['apuntado'] && $a['puede']);
         if ($paraMi->isNotEmpty()) {
-            $avisos[] = self::avisoParaApuntarse($paraMi->count(), count($mis['lista']), $paraMi->pluck('g.limite')->filter()->min())
+            $avisos[] = self::avisoParaApuntarse($paraMi->count(), count($mis['lista']), $paraMi->pluck('g.limite')->filter()->min(), $paraMi->pluck('g.periodo')->unique()->count() > 1)
                 + ['url' => "{$index}#te-abiertos", 'destacado' => true];
-        }
-
-        $sinOrden = RepartoExtraService::sinOrdenar($mis['lista']);
-        if ($sinOrden) {
-            $avisos[] = [
-                'num' => $sinOrden,
-                'texto' => $sinOrden === 1 ? 'turno extra apuntado sin ordenar por preferencia' : 'turnos extra apuntados sin ordenar por preferencia',
-                'detalle' => 'Los que no ordenes van al final de tu lista',
-                'url' => "{$index}#mi-orden",
-                'destacado' => false,
-            ];
-        }
-
-        $cuantos = $this->reparto->cuantosQuiere($u, $mis['lista']);
-        if (RepartoExtraService::sinContestar($cuantos)) {
-            $avisos[] = [
-                'num' => $cuantos['tope'],
-                'texto' => 'turnos extra apuntados: falta decir con cuántos te conformas',
-                'detalle' => 'Elige un número o «Todos los que me toquen»',
-                'url' => "{$index}#mi-orden",
-                'destacado' => false,
-            ];
         }
 
         return $avisos;
@@ -159,16 +173,16 @@ class PanelAgenteService
      *
      * @return array{num: int, texto: string, detalle: string}
      */
-    private static function avisoParaApuntarse(int $n, int $apuntados, ?string $limite): array
+    private static function avisoParaApuntarse(int $n, int $apuntados, ?string $limite, bool $variosPlazos): array
     {
         $plazo = $limite ? (new DateTimeImmutable($limite))->setTimezone(Fechas::tz())->format('d/m \a \l\a\s H:i') : null;
         if ($apuntados === 0) {
             return ['num' => $n, 'texto' => 'Hay '.($n === 1 ? '1 turno extra al' : "{$n} turnos extra a los").' que puedes apuntarte',
-                'detalle' => ($plazo ? "Hasta el {$plazo}. " : '').'Es voluntario.'];
+                'detalle' => ($plazo ? ($variosPlazos ? "El primer plazo acaba el {$plazo}. " : "Hasta el {$plazo}. ") : '').'Es voluntario.'];
         }
 
         return ['num' => $n, 'texto' => 'Ya estás apuntado a '.($apuntados === 1 ? '1 turno extra' : "{$apuntados} turnos extra")
             .'. Hay '.($n === 1 ? '1 más al' : "{$n} más a los").' que no te has apuntado',
-            'detalle' => 'Si te interesa'.($n === 1 ? '' : ' alguno').', apúntate'.($plazo ? " antes del {$plazo}" : '').'. Si no, no tienes que hacer nada.'];
+            'detalle' => 'Si te interesa'.($n === 1 ? '' : ' alguno').', apúntate'.($plazo ? ($variosPlazos ? ": el primer plazo acaba el {$plazo}" : " antes del {$plazo}") : '').'. Si no, no tienes que hacer nada.'];
     }
 }

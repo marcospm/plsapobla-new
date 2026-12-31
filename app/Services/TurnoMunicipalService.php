@@ -103,7 +103,7 @@ class TurnoMunicipalService
         $fecha = substr($t->fecha_inicio, 0, 10);
         $abierto = self::estado($t, $insc) === 'abierto';
         $asignadas = $insc->where('estado', 'asignado')->map(fn ($i) => (object) ['id' => (int) $i->id, 'policia_asignado_id' => (int) $i->policia_id,
-            'asignado_por_id' => $i->asignado_por_id, 'asignado_en' => $i->asignado_en, 'inscripciones' => [['policiaId' => (int) $i->policia_id, 'estado' => 'asignado']
+            'asignado_por_id' => $i->asignado_por_id, 'asignado_en' => $i->asignado_en, 'periodo_id' => $i->periodo_id, 'inscripciones' => [['policiaId' => (int) $i->policia_id, 'estado' => 'asignado']
                 + ($i->motivo_fuera_orden === null ? [] : ['via' => 'fuera_orden', 'motivoAsignacion' => $i->motivo_fuera_orden, 'tocabaId' => $i->tocaba_id])]])->values();
         $apuntados = $insc->where('estado', 'inscrito')->map(fn ($i) => ['policiaId' => (int) $i->policia_id, 'estado' => 'inscrito', 'inscritoEn' => $i->inscrito_en])->values()->all();
         $libres = ! $abierto ? 0 : ($t->plazas === null ? 1 : (int) $t->plazas - $asignadas->count());
@@ -114,7 +114,7 @@ class TurnoMunicipalService
             'fecha' => $fecha, 'fechaFin' => substr($t->fecha_fin, 0, 10), 'turno' => (string) self::bloque($t),
             'vacantes' => $asignadas->concat($pendientes), 'pendientes' => $pendientes, 'asignadas' => $asignadas,
             'sinLimite' => $t->plazas === null, 'cubiertoManual' => $t->cubierto_en !== null, 'urgente' => (bool) $t->urgente,
-            'motivo' => (string) $t->detalle, 'limite' => $t->inscripcion_hasta, 'plazasTotales' => $t->plazas === null ? null : (int) $t->plazas,
+            'motivo' => (string) $t->detalle, 'limite' => $t->inscripcion_hasta, 'periodo' => PeriodosExtraService::clave($t->periodo_id === null ? null : (int) $t->periodo_id, $t->inscripcion_hasta), 'plazasTotales' => $t->plazas === null ? null : (int) $t->plazas,
             'estado' => $abierto ? 'abierto' : 'cubierto', 'rep' => -$id, 'creadoPorId' => $t->creado_por_id ? (int) $t->creado_por_id : null,
             'snapshot' => is_string($t->prioridad_snapshot) ? json_decode($t->prioridad_snapshot, true) : $t->prioridad_snapshot,
             'rechazados' => $insc->where('estado', 'rechazado')->map(fn ($i) => (int) $i->policia_id)->values()->all(),
@@ -135,15 +135,15 @@ class TurnoMunicipalService
     }
 
     /**
-     * Turnos asignados a esos agentes desde un día o desde un momento, con las columnas de las plazas de Sa Pobla.
+     * Turnos asignados a esos agentes en el reparto de un periodo, con las columnas de las plazas de Sa Pobla.
      *
      * @param  list<int>  $pids
      * @return Collection<int, object>
      */
-    public function asignadosA(array $pids, ?string $fecha, ?string $asignadoDesde): Collection
+    public function asignadosA(array $pids, int $periodo): Collection
     {
         return DB::table(self::I.' as i')->join(self::T.' as t', 't.id', '=', 'i.turno_municipal_id')->whereIn('i.policia_id', $pids)->where('i.estado', 'asignado')
-            ->where(fn ($q) => $q->when($fecha, fn ($w) => $w->where('t.fecha_inicio', '>=', $fecha))->when($asignadoDesde, fn ($w) => $w->orWhere('i.asignado_en', '>=', $asignadoDesde)))
+            ->where('i.periodo_id', $periodo)->when($periodo === 0, fn ($q) => $q->where('t.fecha_inicio', '>=', Fechas::hoy()))
             ->get(['i.policia_id', 'i.asignado_en', 't.fecha_inicio', 't.hora_inicio', 't.hora_fin', 't.municipio'])
             ->map(fn ($r) => (object) ['policia_asignado_id' => (int) $r->policia_id, 'fecha' => $r->fecha_inicio, 'turno' => (string) self::bloque($r), 'asignado_en' => $r->asignado_en, 'municipio' => $r->municipio]);
     }
@@ -276,10 +276,14 @@ class TurnoMunicipalService
         }
         $limite = TurnoExtraService::limite($d['inscripcion_hasta'] ?? null, $inicio, true, true);
         $urgente = (bool) ($d['urgente'] ?? false);
-        $id = ComoUsuario::run($u, fn () => DB::table(self::T)->insertGetId([
-            'municipio' => $municipio, 'plazas' => $plazas, 'fecha_inicio' => $ini, 'fecha_fin' => $fin, 'hora_inicio' => $hi, 'hora_fin' => $hf,
-            'detalle' => $detalle, 'activo' => true, 'inscripcion_hasta' => $limite, 'urgente' => $urgente, 'creado_por_id' => $u->id, 'creado_en' => now(),
-        ]));
+        $id = ComoUsuario::run($u, function () use ($u, $municipio, $plazas, $ini, $fin, $hi, $hf, $detalle, $limite, $inicio, $urgente) {
+            $periodo = app(PeriodosExtraService::class)->para($limite, $inicio, (int) $u->id);
+
+            return DB::table(self::T)->insertGetId([
+                'municipio' => $municipio, 'plazas' => $plazas, 'fecha_inicio' => $ini, 'fecha_fin' => $fin, 'hora_inicio' => $hi, 'hora_fin' => $hf,
+                'detalle' => $detalle, 'activo' => true, 'inscripcion_hasta' => $periodo['limite'], 'periodo_id' => $periodo['id'], 'urgente' => $urgente, 'creado_por_id' => $u->id, 'creado_en' => now(),
+            ]);
+        });
         $this->anunciar($this->find($id), $plazas, (int) $u->id);
 
         return $id;
@@ -307,7 +311,7 @@ class TurnoMunicipalService
         }
         [$municipio, $plazas, $ini, $fin, $hi, $hf, $detalle] = self::validarDatos($d);
         $limite = TurnoExtraService::limite($d['inscripcion_hasta'] ?? null, new DateTimeImmutable("{$ini} {$hi}", Fechas::tz()), false, true);
-        [$antes, $asignados] = ComoUsuario::run($u, function () use ($id, $municipio, $plazas, $ini, $fin, $hi, $hf, $detalle, $limite, $d) {
+        [$antes, $asignados] = ComoUsuario::run($u, function () use ($u, $id, $municipio, $plazas, $ini, $fin, $hi, $hf, $detalle, $limite, $d) {
             Bloqueo::tomar(TurnoExtraService::COLA);
             $t = $this->find($id, true) ?? throw new ErrorNegocio('Turno extra en otro municipio no encontrado.');
             $asig = $this->inscripciones($id)->where('estado', 'asignado');
@@ -331,11 +335,15 @@ class TurnoMunicipalService
             }
             DB::table(self::T)->where('id', $id)->update([
                 'municipio' => $municipio, 'plazas' => $plazas, 'fecha_inicio' => $ini, 'fecha_fin' => $fin, 'hora_inicio' => $hi, 'hora_fin' => $hf,
-                'detalle' => $detalle, 'inscripcion_hasta' => $limite, 'urgente' => (bool) ($d['urgente'] ?? false),
+                'detalle' => $detalle, 'urgente' => (bool) ($d['urgente'] ?? false),
             ] + ($plazas !== null ? ['cubierto_en' => null] : []));
             if ($ini !== substr($t->fecha_inicio, 0, 10)) {
                 // El orden de preferencia de los apuntados sigue al turno.
                 DB::table(RepartoExtraService::PREFERENCIAS)->where('turno', "mun-{$id}")->update(['fecha' => $ini]);
+            }
+            if (! PeriodosExtraService::mismo($t->inscripcion_hasta, $limite)) {
+                PeriodosExtraService::assertFuturo($limite);
+                app(PeriodosExtraService::class)->poner($u, [$this->grupo($id)], $limite);
             }
 
             return [$cambio ? $t : null, $asig];
@@ -404,7 +412,7 @@ class TurnoMunicipalService
         }
         $t = $this->find($id);
         $quien = $autor->numero_interno ?: $autor->username;
-        $numero = app(RepartoExtraService::class)->avisoNumero($agente, $ronda);
+        $numero = app(RepartoExtraService::class)->avisoNumero($agente, $ronda, [-$id]);
         $this->avisos->campana((int) $agente->id, 'info', "Nº {$quien} te ha apuntado al turno extra en {$t->municipio} del ".Fechas::corta($t->fecha_inicio).'. Se asignará por prioridad entre los apuntados. Si no puedes, desapúntate.'.($numero ? " {$numero}" : ''),
             "/turnos-extra/mun-{$id}", 'turnos-extra');
         try {
@@ -454,7 +462,7 @@ class TurnoMunicipalService
                 DB::table(self::I)->insert(['turno_municipal_id' => $id, 'policia_id' => $u->id, 'estado' => 'inscrito', 'inscrito_en' => now()]);
             }
 
-            return app(RepartoExtraService::class)->empezarRonda((int) $u->id);
+            return app(RepartoExtraService::class)->empezarRonda((int) $u->id, self::armar($t, $insc)['periodo']);
         });
     }
 
@@ -470,6 +478,7 @@ class TurnoMunicipalService
             return;
         }
         ComoUsuario::run($u, function () use ($u, $ins, $id) {
+            app(PeriodosExtraService::class)->guardarCopia($this->grupo($id)['periodo']);
             DB::table(self::I)->where('id', $ins->id)->where('estado', 'inscrito')->update(['estado' => 'cancelado']);
             DB::table(RepartoExtraService::PREFERENCIAS)->where('policia_id', $u->id)->where('turno', "mun-{$id}")->delete();
         });
@@ -509,9 +518,11 @@ class TurnoMunicipalService
                 throw new ErrorNegocio('El plazo para apuntarse todavía no ha terminado (hasta el '.(new DateTimeImmutable($t->inscripcion_hasta))->setTimezone(Fechas::tz())->format('d/m/Y H:i').'). Se reparte cuando termine.');
             }
             $this->assertJornada($t, $p);
+            $periodo = self::armar($t, $insc)['periodo'];
+            app(PeriodosExtraService::class)->guardarCopia($periodo);
             $fueraDeOrden = app(RepartoExtraService::class)->comprobarOrden(self::armar($t, $insc), $p, $motivoFueraDeOrden, $enBlanco);
             $stats = Prioridad::stats((int) substr($t->fecha_inicio, 0, 4));
-            DB::table(self::I)->where('id', $inscripcionId)->where('estado', 'inscrito')->update(['estado' => 'asignado', 'asignado_por_id' => $u->id, 'asignado_en' => now(),
+            DB::table(self::I)->where('id', $inscripcionId)->where('estado', 'inscrito')->update(['estado' => 'asignado', 'asignado_por_id' => $u->id, 'asignado_en' => now(), 'periodo_id' => $periodo,
                 'motivo_fuera_orden' => $fueraDeOrden['motivo'] ?? null, 'tocaba_id' => isset($fueraDeOrden['tocaba']) ? (int) $fueraDeOrden['tocaba']->id : null])
                 || throw new ErrorNegocio('La inscripción ha cambiado mientras tanto. Recarga la página.');
             $insc = $this->inscripciones((int) $t->id);
@@ -610,7 +621,10 @@ class TurnoMunicipalService
                 }
                 Log::notice('Turno municipal asignado por urgencia saltando la jornada', ['turno' => $id, 'agente' => $pid, 'por' => $u->id]);
             }
-            $datos = ['estado' => 'asignado', 'asignado_por_id' => $u->id, 'asignado_en' => now(), 'motivo_fuera_orden' => null, 'tocaba_id' => null];
+            $periodo = self::armar($t, $insc)['periodo'];
+            app(PeriodosExtraService::class)->guardarCopia($periodo);
+            // Por urgencia solo cuenta para su número si estaba apuntado.
+            $datos = ['estado' => 'asignado', 'asignado_por_id' => $u->id, 'asignado_en' => now(), 'periodo_id' => $ya?->estado === 'inscrito' ? $periodo : null, 'motivo_fuera_orden' => null, 'tocaba_id' => null];
             $ya ? DB::table(self::I)->where('id', $ya->id)->update($datos)
                 : DB::table(self::I)->insert($datos + ['turno_municipal_id' => $id, 'policia_id' => $pid, 'inscrito_en' => now()]);
 
@@ -655,19 +669,13 @@ class TurnoMunicipalService
         });
     }
 
-    /** Cierra ya el periodo para apuntarse (como si el plazo terminara ahora). Lo puede quien puede editar el turno. */
+    /** Cierra ya el periodo de inscripción de este turno, entero: con todos los turnos que acaban a la vez. */
     public function cerrarPlazo(Policia $u, int $id): void
     {
         if (! $this->puedeCrear($u)) {
             throw new ErrorNegocio('Solo el administrador o un responsable del cuadrante pueden cerrar el periodo de inscripción.');
         }
-        ComoUsuario::autorizado($u, function () use ($id) {
-            $t = $this->find($id, true) ?? throw new ErrorNegocio('Turno no encontrado.');
-            if (! $t->inscripcion_hasta || ! TurnoExtraService::plazoAbierto($t->inscripcion_hasta)) {
-                throw new ErrorNegocio('El periodo de inscripción ya está cerrado.');
-            }
-            DB::table(self::T)->where('id', $id)->update(['inscripcion_hasta' => TurnoExtraService::ahoraCerrado()]);
-        });
+        app(PeriodosExtraService::class)->cerrar($u, ($this->grupo($id) ?? throw new ErrorNegocio('Turno no encontrado.'))['periodo']);
     }
 
     /** Quita una asignación. Si quien la quita es el propio agente, renuncia; con $deshacer («Deshacer» tras asignar), sigue apuntado. */
@@ -687,11 +695,11 @@ class TurnoMunicipalService
         $t = ComoUsuario::autorizado($u, function () use ($inscripcionId, $renuncia, $t) {
             $t = $this->find((int) $t->id, true);
             DB::table(self::I)->where('id', $inscripcionId)->where('estado', 'asignado')->update(['estado' => $renuncia ? 'cancelado' : 'inscrito', 'asignado_por_id' => null, 'asignado_en' => null,
-                'motivo_fuera_orden' => null, 'tocaba_id' => null])
+                'periodo_id' => null, 'motivo_fuera_orden' => null, 'tocaba_id' => null])
                 || throw new ErrorNegocio('La inscripción ha cambiado mientras tanto. Recarga la página.');
             $patch = ['prioridad_snapshot' => null, 'cubierto_en' => null];
             if ($renuncia && ! TurnoExtraService::plazoAbierto($t->inscripcion_hasta)) {
-                $patch['inscripcion_hasta'] = null;
+                $patch['inscripcion_hasta'] = $patch['periodo_id'] = null;
             }
             DB::table(self::T)->where('id', $t->id)->update($patch);
 
@@ -716,7 +724,7 @@ class TurnoMunicipalService
             ->get(['i.id', 'i.asignado_por_id', 't.id as turno_id', 't.municipio', 't.fecha_inicio', 't.creado_por_id']);
         foreach ($asignados as $a) {
             ComoUsuario::autorizado($autor, function () use ($a) {
-                DB::table(self::I)->where('id', $a->id)->update(['estado' => 'cancelado', 'asignado_por_id' => null, 'asignado_en' => null, 'motivo_fuera_orden' => null, 'tocaba_id' => null]);
+                DB::table(self::I)->where('id', $a->id)->update(['estado' => 'cancelado', 'asignado_por_id' => null, 'asignado_en' => null, 'periodo_id' => null, 'motivo_fuera_orden' => null, 'tocaba_id' => null]);
                 DB::table(self::T)->where('id', $a->turno_id)->update(['prioridad_snapshot' => null, 'cubierto_en' => null]);
             });
             $dia = Fechas::corta($a->fecha_inicio);
@@ -756,7 +764,7 @@ class TurnoMunicipalService
         }
         if (trim((string) $plazo) !== '' || ! TurnoExtraService::plazoAbierto($t->inscripcion_hasta)) {
             $limite = TurnoExtraService::limite($plazo, new DateTimeImmutable(substr($t->fecha_inicio, 0, 10)." {$t->hora_inicio}", Fechas::tz()), true, true);
-            DB::table(self::T)->where('id', $id)->update(['inscripcion_hasta' => $limite]);
+            app(PeriodosExtraService::class)->poner($u, [$this->grupo($id)], $limite);
         }
         $this->anunciar($t, $this->plazasLibres($t), (int) $u->id, true);
     }

@@ -54,7 +54,7 @@ class ConfiguracionController extends Controller
         'cuadrante.ajustadoresIds' => 'Responsables del cuadrante (además del admin)',
         'ordenesServicio.gestoresIds' => 'Gestionan órdenes de servicio',
         'sugerencias.destinatariosIds' => 'Reciben las sugerencias del buzón',
-        'informeFinDeSemana.destinatariosIds' => 'Reciben el aviso del informe semanal',
+        'informeFinDeSemana.destinatariosIds' => 'Reciben el aviso del informe de fin de semana',
         'vestuario.destinatariosIds' => 'Reciben las peticiones de vestuario',
         'armamento.destinatariosIds' => 'Reciben las peticiones de armamento',
     ];

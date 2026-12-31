@@ -20,7 +20,7 @@
                             @foreach (array_unique([...array_diff(\App\Services\TurnoMunicipalService::MUNICIPIOS, ['Sa Pobla']), ...($municipio === 'Sa Pobla' ? [] : [$municipio])]) as $m)<option value="{{ $m }}" @selected($municipio === $m)>{{ $m }}</option>@endforeach
                         </optgroup>
                     </select>
-                    <p class="form-help">«Sa Pobla» entra en el cuadrante. Otro municipio no entra en el cuadrante, pero cuenta horas y se reparte junto con los demás.</p>
+                    <p class="form-help">«Sa Pobla» entra en el cuadrante. Otro municipio no entra en el cuadrante, pero cuenta horas y se reparte junto con los demás de su plazo.</p>
                 @elseif ($modo === 'nuevo')
                     <input class="form-control" id="te-mun" value="Sa Pobla" disabled><input type="hidden" name="municipio" value="Sa Pobla">
                     <p class="form-help">Los turnos en otros municipios los crea el administrador o un responsable del cuadrante.</p>

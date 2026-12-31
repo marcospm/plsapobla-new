@@ -159,6 +159,7 @@ class DashboardController extends Controller
             'dotacion' => $verPanel ? $panel->dotacion() : [],
             'alertas' => $alertas,
             'paraTi' => $panelAgente->avisos($user),
+            'extraPorTerminar' => $panelAgente->porTerminar($user),
             'hayPendientesMigrar' => collect($todos)->contains(fn ($b) => ! $b['migrado']),
         ]);
     }

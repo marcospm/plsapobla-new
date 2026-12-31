@@ -55,6 +55,30 @@ class AjusteHorarioJornadaTest extends E2ETestCase
         $this->assertDoesNotMatchRegularExpression('/name="modo" value="(dia|noche|horario)"[^>]*checked/', $sin);
     }
 
+    /** Al tocar un día cambiado a mano se dice qué había y qué hay; tras un segundo cambio, «antes» sigue siendo lo primero que hubo. */
+    public function test_la_ventanita_de_un_dia_cambiado_a_mano_dice_lo_que_habia_y_lo_que_hay(): void
+    {
+        $f = $this->tardeConLibreDespues();
+        $celda = function (int $quien) use ($f): string {
+            $html = $this->puedeVer($quien, '/cuadrante?mes='.substr($f, 0, 7))->getContent();
+            $this->assertSame(1, preg_match('/<a [^>]*data-policia="'.self::AGENTE.'"[^>]*data-fecha="'.$f.'"[^>]*>/', $html, $m));
+
+            return $m[0];
+        };
+        $this->assertStringNotContainsString('data-antes', $celda(1), 'Sin ajuste no cambia nada');
+
+        $ajuste = ['policia_id' => self::AGENTE, 'fecha' => $f, 'motivo' => 'VISPERA'];
+        $this->ok(1, '/cuadrantes/ajuste', ['modo' => 'dia'] + $ajuste);
+        foreach ([1, self::AGENTE, 5] as $quien) {
+            $this->assertStringContainsString('data-antes="Tarde (18:00–06:00)" data-ahora="Día (06:00–18:00)" data-motivo="VISPERA" data-movido=""', $celda($quien));
+        }
+        $this->ok(1, '/cuadrantes/ajuste', ['modo' => 'libre'] + $ajuste);
+        $this->assertMatchesRegularExpression('/data-antes="Tarde \(18:00–06:00\)" data-ahora="[^"]*[Ll]ibre[^"]*" data-motivo="VISPERA"/', $celda(1));
+
+        $this->ok(1, '/cuadrantes/ajuste/quitar', ['policia_id' => self::AGENTE, 'fecha' => $f]);
+        $this->assertStringNotContainsString('data-antes', $celda(1));
+    }
+
     public function test_una_tarde_de_14_a_18_se_ve_en_el_cuadrante_y_deja_hacer_un_extra_de_dia_al_dia_siguiente(): void
     {
         $f = $this->tardeConLibreDespues();

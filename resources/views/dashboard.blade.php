@@ -6,6 +6,22 @@
 <div class="container inicio">
     <h1 class="inicio-saludo">Hola, {{ $numero }}</h1>
 
+    {{-- Lo primero: sus turnos extra sin ordenar o sin decir con cuántos se conforma, con un botón por cada plazo. --}}
+    @if (count($extraPorTerminar))
+        <section @class(['inicio-terminar', 'inicio-terminar-urgente' => $extraPorTerminar[0]['urgente']]) id="extra-por-terminar" aria-labelledby="extra-por-terminar-titulo">
+            <h2 id="extra-por-terminar-titulo"><x-icono nombre="aviso" /> Te falta terminar tus turnos extra</h2>
+            @foreach ($extraPorTerminar as $p)
+                <div class="inicio-terminar-plazo">
+                    <div>
+                        <strong>{{ $p['plazo'] }}</strong>
+                        <ul>@foreach ($p['faltan'] as $falta)<li>{{ $falta }}</li>@endforeach</ul>
+                    </div>
+                    <a class="btn btn-primary" href="{{ $p['url'] }}" aria-label="Terminar ahora. {{ $p['plazo'] }}">Terminar ahora</a>
+                </div>
+            @endforeach
+        </section>
+    @endif
+
     @include('partials.inicio-notificaciones')
 
     @include('partials.hojas-por-rellenar')

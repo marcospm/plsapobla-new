@@ -49,7 +49,7 @@
                         <button class="btn btn-sm btn-gestion" type="submit" data-confirmar="¿Desasignar a este agente? Se quitará de su cuadrante." data-confirmar-peligro>Desasignar</button>
                     </form>
                     @if ($otrosAsignados->isNotEmpty())
-                        <details class="accion-motivo"><summary class="btn btn-sm btn-gestion">Intercambiar (Art. 13)</summary>
+                        <details class="accion-motivo"><summary class="btn btn-sm btn-gestion">Intercambiar</summary>
                             <form method="POST" action="{{ route('turnos-extra.accion', [$ref, 'intercambiar']) }}" class="card" style="margin-top:0.5rem"><div class="card-body">
                                 @csrf {!! $oculto !!}<input type="hidden" name="vacante_id" value="{{ $v->id }}">
                                 <label class="form-label">Con el extra de</label>

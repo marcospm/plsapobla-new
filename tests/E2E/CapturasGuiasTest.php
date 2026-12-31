@@ -339,7 +339,7 @@ class CapturasGuiasTest extends E2ETestCase
 
         $a = self::AGENTE;
 
-        // Hojas de servicio e informe semanal.
+        // Hojas de servicio e informe de fin de semana.
         $this->volcar('hojas-servicio', '/hojas-servicio');
         $this->foto('h02-nueva', 'form[action$="/hojas-servicio"] button[type="submit"]', $main);
         $this->ok($a, '/hojas-servicio', ['fecha' => $this->dia(0), 'turno' => 'dia']);
@@ -479,8 +479,10 @@ class CapturasGuiasTest extends E2ETestCase
         $this->ok(self::AGENTE, '/turnos-extra/apuntarme', ['turnos' => array_slice($ids, 0, 3)]);
         $this->volcar('extra-orden', '/turnos-extra');
         $this->foto('e04-apuntado', "#te-turno-{$ids[0]} .te-ok", "#te-turno-{$ids[0]}", antes: $estilo("#te-turno-{$ids[0]}"));
-        $this->foto('e05-orden', '.js-orden-item:last-child .js-subir', '#mi-orden', antes: $estilo('#mi-orden'), alto: 2800);
+        $this->foto('e05-orden', '.js-orden-item:last-child .js-subir', '.te-periodo', antes: $estilo('.te-periodo'), alto: 2800);
         $this->foto('e05b-aviso', '.te-parte-aviso .te-parte-ir', '.te-que-hacer', separacion: 0, antes: $estilo('.te-que-hacer'));
+        $this->volcar('extra-por-terminar', '/inicio');
+        $this->foto('e05d-inicio', '#extra-por-terminar .btn', '#extra-por-terminar', separacion: 0);
         $this->ok(self::AGENTE, '/turnos-extra/mi-orden', ['quiere' => '2']);
         $this->volcar('extra-cuantos', '/turnos-extra');
         $this->foto('e09-cuantos', '.te-cuantos select', '.te-cuantos', antes: $estilo('.te-cuantos'));
@@ -489,6 +491,10 @@ class CapturasGuiasTest extends E2ETestCase
         $this->ok(self::AGENTE, '/turnos-extra/apuntarme', ['turnos' => [$ids[3]]]);
         $this->volcar('extra-ultimo', '/turnos-extra');
         $this->foto('e06b-ultimo', '.js-ultimo', '.te-orden-lista', antes: $estilo('.te-orden-lista').'document.querySelectorAll(".js-orden-item:nth-child(-n+2)").forEach(function(li){li.remove()});');
+        // Dos plazos a la vez: un recuadro por cada uno.
+        $this->ok(1, '/turnos-extra/lote/plazo', ['plazo_turnos' => array_map(fn ($id) => 'tur|'.substr((string) DB::table('app_vacantes')->where('id', $id)->value('fecha'), 0, 10).'|'.DB::table('app_vacantes')->where('id', $id)->value('turno'), array_slice($ids, 2)), 'nuevo_plazo' => $this->dia(12).'T15:00']);
+        $this->volcar('extra-plazos', '/turnos-extra');
+        $this->foto('e05c-plazos', '.te-periodo h3', '.te-dos-plazos', antes: 'var c=document.createElement("div");c.className="te-dos-plazos te-sencillo";var s=[].slice.call(document.querySelectorAll(".te-plazo-abierto")).filter(function(x){return x.querySelector(".te-periodo")});s[0].parentNode.insertBefore(c,s[0]);s.forEach(function(x){x.querySelectorAll(".te-tarjetas li:nth-child(n+2), .te-no-puedes").forEach(function(l){l.remove()});c.appendChild(x)});', alto: 3600);
         $this->assertTrue(true);
     }
 
@@ -535,11 +541,12 @@ class CapturasGuiasTest extends E2ETestCase
         }
         $turnos = DB::table('app_vacantes')->whereIn('id', $turnos->pluck('id'))->orderBy('fecha')->get();
         // Todos han dicho con cuántos se conforman menos uno.
+        $periodo = $this->periodoDe((int) $turnos[0]->id);
         foreach ([2 => 2, 3 => 1, 6 => 0, 7 => 2] as $pid => $maximo) {
-            DB::table(RepartoExtraService::MAXIMOS)->updateOrInsert(['policia_id' => $pid], ['maximo' => $maximo, 'actualizado_en' => now()]);
+            DB::table(RepartoExtraService::MAXIMOS)->updateOrInsert(['policia_id' => $pid, 'periodo_id' => $periodo], ['maximo' => $maximo, 'actualizado_en' => now()]);
         }
         $this->volcar('gestion-extra-abiertos', $url, $resp);
-        $this->foto('t06-abiertos', '#card-plazo .tg-turno:nth-of-type(1) .js-plazo-uno, #card-plazo .tg-turno:nth-of-type(1) .js-plazo-cerrar-uno', '#card-plazo', null, $ancho, 3, $vista('card-plazo'));
+        $this->foto('t06-abiertos', '#card-plazo .tg-turno:nth-of-type(1) .js-plazo-uno, #card-plazo form[data-confirmar-boton="Cerrar plazo"] button', '#card-plazo', null, $ancho, 3, $vista('card-plazo'));
         $this->foto('t07-cambiar-plazo', '#te-plazo-boton', '#te-plazo', null, $ancho, 3, $vista('card-plazo').'document.querySelector("#card-plazo .js-plazo-uno").click();document.querySelector("#te-plazo [data-dias=\'10\']").click();');
         $this->volcar('gestion-extra-ficha', "/turnos-extra/local-{$sinNadie->id}", $resp);
         // «Quién puede hacerlo» se pide al abrirla: en la foto va ya puesta en su fila.
@@ -555,29 +562,21 @@ class CapturasGuiasTest extends E2ETestCase
                 DB::table(RepartoExtraService::PREFERENCIAS)->updateOrInsert(['policia_id' => $pid, 'fecha' => substr($v->fecha, 0, 10), 'turno' => $v->turno], ['orden' => $n + 1, 'actualizado_en' => now()]);
             }
         }
-        // Al cerrar solo uno de los turnos: a quién afecta. La respuesta, que se pide al tocar «Cerrar ya», va ya puesta.
-        $aviso = null;
-        foreach ($turnos as $v) {
-            $valor = 'tur|'.substr($v->fecha, 0, 10)."|{$v->turno}";
-            $aviso = $this->como($resp)->get('/turnos-extra/al-cerrar?'.http_build_query(['turnos' => [$valor]]))->json();
-            if ($aviso['afecta']) {
-                break;
-            }
-        }
-        $this->assertTrue($aviso['afecta']);
-        $this->volcar('gestion-extra-cerrar', $url, $resp);
-        $this->foto('t07b-aviso-cerrar', '#dlg-confirmar-si', '#dlg-confirmar form', null, 560, 3, $vista('card-plazo')
-            .'function yaEsta(v){return {then:function(f){return yaEsta(f(v))},catch:function(){return this}}}window.fetch=function(){return yaEsta({ok:true,json:function(){return '.json_encode($aviso, JSON_HEX_TAG).'}})};'
-            .'document.querySelector(".js-plazo-cerrar-uno[data-valor=\''.$valor.'\']").click();document.querySelector("#dlg-confirmar details").open=true;');
-        // Se reparte antes solo ese: el aviso de arriba.
-        $plazo = DB::table('app_vacantes')->where('id', $v->id)->value('inscripcion_hasta');
-        $this->terminarPlazo("local-{$v->id}");
-        $this->volcar('gestion-extra-reparto-antes', '/turnos-extra/reparto?anio='.(int) substr($mes, 0, 7), $resp);
-        $this->foto('t09b-aviso-repartir', '.sin-marca', '#te-otros-en-plazo', null, $ancho);
-        DB::table('app_vacantes')->where('fecha', $v->fecha)->where('turno', $v->turno)->update(['inscripcion_hasta' => $plazo]);
+        // Dos de los turnos acabaron antes, en otro plazo: dos repartos, con un botón para cada uno.
+        $dos = $turnos->take(2);
+        $this->ok($resp, '/turnos-extra/lote/plazo', ['plazo_turnos' => $dos->map(fn ($v) => 'tur|'.substr($v->fecha, 0, 10)."|{$v->turno}")->values()->all(), 'nuevo_plazo' => $this->dia(4).'T14:00']);
         foreach ($turnos as $v) {
             $this->terminarPlazo("local-{$v->id}");
         }
+        $otro = $this->periodoDe((int) $turnos[0]->id);
+        $antes = now()->subDays(3)->format('Y-m-d H:i:s');
+        DB::table('app_vacantes')->where('periodo_id', $otro)->update(['inscripcion_hasta' => $antes]);
+        DB::table('app_turnos_extra_periodos')->where('id', $otro)->update(['limite' => $antes]);
+        $this->volcar('gestion-extra-reparto-dos', '/turnos-extra/reparto', $resp);
+        $this->foto('t09b-repartos', '#te-repartos .btn', '#te-repartos', null, $ancho);
+        // El resto de la guía, con todos en el mismo plazo.
+        $limite = DB::table('app_turnos_extra_periodos')->where('id', $periodo)->value('limite');
+        DB::table('app_vacantes')->where('periodo_id', $otro)->update(['periodo_id' => $periodo, 'inscripcion_hasta' => $limite]);
         $reparto = '/turnos-extra/reparto?anio='.(int) substr($mes, 0, 7);
         $this->volcar('gestion-extra-reparto', $reparto, $resp);
         $this->foto('t09-repartir', '#te-asignar-siguiente', $pagina, null, $ancho);

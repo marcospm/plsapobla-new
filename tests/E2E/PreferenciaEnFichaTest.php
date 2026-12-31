@@ -94,8 +94,8 @@ class PreferenciaEnFichaTest extends E2ETestCase
 
         // Si el de detrás ya tiene los que quería, no se propone como mejor opción.
         $mes = substr(self::$f[2], 0, 7);
-        DB::table(RepartoExtraService::MAXIMOS)->insert(['policia_id' => self::DETRAS, 'maximo' => 1]);
-        DB::table(TurnoExtraService::TABLA)->insert(['fecha' => $mes.'-28', 'turno' => 'noche', 'policia_asignado_id' => self::DETRAS, 'asignado_en' => now(), 'creado_por_id' => 1, 'creado_en' => now()]);
+        DB::table(RepartoExtraService::MAXIMOS)->insert(['policia_id' => self::DETRAS, 'periodo_id' => $this->periodoDe($this->id(2)), 'maximo' => 1]);
+        DB::table(TurnoExtraService::TABLA)->insert(['fecha' => $mes.'-28', 'turno' => 'noche', 'policia_asignado_id' => self::DETRAS, 'periodo_id' => $this->periodoDe($this->id(2)), 'asignado_en' => now(), 'creado_por_id' => 1, 'creado_en' => now()]);
         $texto = $this->ficha(2);
         $this->assertStringContainsString('Ya tiene los turnos que quería.', $texto);
         $this->assertStringNotContainsString('va delante en el orden de prioridad', $texto);

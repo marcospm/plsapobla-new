@@ -1,4 +1,4 @@
-{{-- Si se recuerda el informe semanal, qué día y a qué hora. En Configuraciones y en la pantalla del informe. --}}
+{{-- Si se recuerda el informe de fin de semana, qué día y a qué hora. En Configuraciones y en la pantalla del informe. --}}
 @php($rec = app(\App\Support\Reglas::class)->recordatorioInforme())
 <p class="form-help">Se avisa a los agentes que están trabajando a esa hora de que hay que hacer el informe, salvo que el de ese fin de semana ya esté notificado. De lunes a jueves cuenta el fin de semana que acaba de pasar.</p>
 <div class="form-group"><label class="d-flex gap-1" style="align-items:center;margin:0"><input type="checkbox" name="recordatorio[enviar]" value="1" @checked($rec['enviar'])> Enviar el recordatorio</label></div>

@@ -20,8 +20,8 @@ use Illuminate\Support\Str;
  *    (Hojas de servicio → Planificar). Solo si hay alguna.
  *  - «parte»: X minutos antes de acabar, el recordatorio de rellenar el parte diario de servicio.
  *  - «informe»: el día y a la hora elegidos (por defecto, el domingo a las 19:30), a quien está de turno, el recordatorio de
- *    hacer el informe semanal. Se puede desactivar.
- * Los dos primeros solo salen con el módulo «Hojas de servicio» activado en Configuraciones; el tercero, con «Informe semanal».
+ *    hacer el informe de fin de semana. Se puede desactivar.
+ * Los dos primeros solo salen con el módulo «Hojas de servicio» activado en Configuraciones; el tercero, con «Informe de fin de semana».
  * Los lanza la tarea programada (php artisan avisos:turno). Cada aviso sale una sola vez (tabla app_avisos_turno).
  * Si la tarea se retrasa, se envía igual hasta MARGEN minutos después del inicio o del fin.
  */
@@ -32,7 +32,7 @@ class AvisosTurnoService
     /** Minutos de margen tras el inicio o el fin en los que el aviso aún se envía si la tarea se retrasó. */
     public const MARGEN = 15;
 
-    /** Minutos en los que aún se envía el recordatorio del informe semanal si la tarea se retrasa. */
+    /** Minutos en los que aún se envía el recordatorio del informe de fin de semana si la tarea se retrasa. */
     public const MARGEN_INFORME = 150;
 
     public function __construct(private Reglas $reglas, private Avisos $avisos, private HojaServicioService $hojas, private AppState $state) {}
@@ -83,7 +83,7 @@ class AvisosTurnoService
     }
 
     /**
-     * El recordatorio del informe semanal, si es su día y su hora y todavía no se ha notificado el de ese fin de semana (de lunes
+     * El recordatorio del informe de fin de semana, si es su día y su hora y todavía no se ha notificado el de ese fin de semana (de lunes
      * a jueves, el que acaba de pasar). Va a quien trabaja a esa hora.
      *
      * @return list<array{0: string, 1: string, 2: string}> tipo, fecha y turno
@@ -154,7 +154,7 @@ class AvisosTurnoService
     private function mensaje(string $tipo, string $f, string $turno): ?array
     {
         if ($tipo === 'informe') {
-            return ['Hoy toca hacer el informe semanal del fin de semana. Cuando esté terminado, pulsa «Notificar».', '/informes-fin-de-semana', 'informes-fds'];
+            return ['Hoy toca hacer el informe de fin de semana. Cuando esté terminado, pulsa «Notificar».', '/informes-fin-de-semana', 'informes-fds'];
         }
         $hojaId = DB::table(HojaServicioService::TABLA)->where('fecha', $f)->where('turno', $turno)->value('id');
         $hash = $hojaId ? "/hojas-servicio/{$hojaId}" : '/hojas-servicio';

@@ -24,7 +24,7 @@
 
 <h2 class="guia-part">Cómo se ordena</h2>
 <ol>
-    <li>Primero quien tiene <strong>menos horas de cobertura</strong> este año: turnos extra, turnos en otro municipio, prolongaciones y horas de especialidad aprobadas.</li>
+    <li>Primero quien tiene <strong>menos horas de cobertura</strong> este año: turnos extra, turnos en otro municipio, prolongaciones que cuentan como extra y horas de especialidad aprobadas. En la lista salen como <strong>Prolongación que cuenta como extra</strong>: las demás prolongaciones no suman.</li>
     <li>Si empatan, quien tiene <strong>más antigüedad</strong>: la fecha de antigüedad más antigua, si los dos la tienen.</li>
     <li>Si a alguno de los dos le falta la fecha de antigüedad, o coincide, el <strong>número de agente más bajo</strong>.</li>
     <li>Si todavía empatan, quien <strong>no está en prácticas</strong>.</li>

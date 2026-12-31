@@ -46,7 +46,7 @@
     @if (auth()->user()->gestionaCuadrante())
         <div class="card card-gestion mt-4" id="recordatorio-informe"><div class="card-body">
             <details @if (session('recordatorio_guardado')) open @endif>
-                <summary><span class="etiqueta-gestion">Administración</span> <strong>Recordatorio del informe semanal</strong> <span class="form-help" style="margin:0">(solo lo ven el administrador y los responsables del cuadrante)</span></summary>
+                <summary><span class="etiqueta-gestion">Administración</span> <strong>Recordatorio del informe de fin de semana</strong> <span class="form-help" style="margin:0">(solo lo ven el administrador y los responsables del cuadrante)</span></summary>
                 <form method="POST" action="{{ route('informes-fds.recordatorio') }}" style="margin-top:.5rem">
                     @csrf
                     @include('informes-fds._recordatorio')

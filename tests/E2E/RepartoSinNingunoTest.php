@@ -134,7 +134,7 @@ class RepartoSinNingunoTest extends E2ETestCase
         $this->assertSame([], $this->avisos());
 
         $this->turnos([0 => [self::A, self::B], 1 => [self::A], 2 => [self::B]], [2]);
-        $this->assertSame([], $this->avisos(), 'El otro que le queda sigue en plazo');
+        $this->assertSame([0], array_keys($this->avisos()), 'El otro que le queda es de otro plazo: en este reparto se queda sin nada');
     }
 
     public function test_04_con_tres_agentes_mira_a_todos_a_la_vez(): void

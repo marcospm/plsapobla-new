@@ -50,7 +50,7 @@ class CoberturaTurnosAbiertosTest extends E2ETestCase
     {
         DB::table(RepartoExtraService::MAXIMOS)->where('policia_id', $pid)->delete();
         if ($n) {
-            DB::table(RepartoExtraService::MAXIMOS)->insert(['policia_id' => $pid, 'maximo' => $n, 'actualizado_en' => now()]);
+            DB::table(RepartoExtraService::MAXIMOS)->insert(['policia_id' => $pid, 'periodo_id' => DB::table('app_vacantes')->where('fecha', self::$f['A'])->max('periodo_id'), 'maximo' => $n, 'actualizado_en' => now()]);
         }
     }
 

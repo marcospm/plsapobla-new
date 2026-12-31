@@ -214,7 +214,7 @@ class InformeFdsService
     }
 
     /**
-     * Destinatarios del aviso del informe semanal (Configuraciones), activos.
+     * Destinatarios del aviso del informe de fin de semana (Configuraciones), activos.
      *
      * @return Collection<int, Policia>
      */
@@ -238,7 +238,7 @@ class InformeFdsService
         }
         $dest = $this->destinatarios()->reject(fn ($p) => (int) $p->id === (int) $u->id);
         if ($dest->isEmpty()) {
-            throw new ErrorNegocio('No hay nadie configurado para recibir el informe semanal (Configuraciones → Informe semanal). No se ha avisado a nadie.');
+            throw new ErrorNegocio('No hay nadie configurado para recibir el informe de fin de semana (Configuraciones → Informe de fin de semana). No se ha avisado a nadie.');
         }
         ComoUsuario::autorizado($u, fn () => DB::table(self::TABLA)->where('id', $id)->update(['notificado_en' => now(), 'notificado_por_id' => $u->id]));
 
@@ -246,7 +246,7 @@ class InformeFdsService
         $periodo = $doc['f1'].' – '.$doc['f2'];
         $avisos = app(Avisos::class);
         foreach ($dest as $p) {
-            $avisos->campana((int) $p->id, 'info', "Nº {$u->etiqueta()} ha terminado el informe semanal ({$periodo}).", "/informes-fin-de-semana/{$id}", 'informes-fds');
+            $avisos->campana((int) $p->id, 'info', "Nº {$u->etiqueta()} ha terminado el informe de fin de semana ({$periodo}).", "/informes-fin-de-semana/{$id}", 'informes-fds');
         }
 
         return $dest->count();

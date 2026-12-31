@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\RegistroAcciones;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -14,6 +15,7 @@ class AgenteActivo
     {
         $user = $request->user();
         if ($user && ($user->eliminado || ! $user->activo)) {
+            RegistroAcciones::sesionCerrada($request, $user, 'Su usuario está desactivado.');
             Auth::logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();

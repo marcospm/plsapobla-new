@@ -30,7 +30,7 @@ class AppState
         'prioridadExtra' => ['Cómputo actual horas extra', 'Refuerzos y horas', null],
         'hojasServicio' => ['Hojas de servicio', 'Documentación e informes', null],
         'ordenesServicio' => ['Órdenes de servicio', 'Documentación e informes', null],
-        'informeFinDeSemana' => ['Informe semanal', 'Documentación e informes', null],
+        'informeFinDeSemana' => ['Informe de fin de semana', 'Documentación e informes', null],
         'reportes' => ['Reportes', 'Documentación e informes', null],
         'mapa' => ['Mapa policial', 'Documentación e informes', null],
         'normativa' => ['Normativa', 'Documentación e informes', null],

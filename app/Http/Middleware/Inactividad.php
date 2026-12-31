@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Support\AvisoPendiente;
+use App\Support\RegistroAcciones;
 use App\Support\Reglas;
 use Closure;
 use Illuminate\Http\Request;
@@ -35,6 +36,7 @@ class Inactividad
 
         $ultimo = (int) $request->session()->get(self::CLAVE, 0);
         if ($ultimo > 0 && (time() - $ultimo) > self::horas() * 3600) {
+            RegistroAcciones::sesionCerrada($request, $user, self::mensaje());
             Auth::logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();

@@ -27,7 +27,7 @@
             'pie' => $nPorPublicar ? $sinPublicar->groupBy('mes')->map(fn ($filas, $ym) => ucfirst($nombreMes($ym)).': '.$policias((int) $filas->sum('pendientes')).' en '.$turnos($filas->count()))->implode(' · ') : 'Todos los turnos tienen gente o ya están publicados.'];
         $pasos[2] = ['nombre' => 'Esperar a que se apunten', 'n' => $nAbiertos, 'boton' => 'Ver apuntados', 'url' => '#card-plazo',
             'frase' => $nAbiertos ? ($nAbiertos === 1 ? '1 turno abierto' : "{$nAbiertos} turnos abiertos") : 'Ningún turno abierto',
-            'pie' => $nAbiertos ? ($primerCierre ? 'El primer plazo termina el '.$plazoTexto($primerCierre).'. ' : '').($cercanos ? 'Si no quieres esperar, puedes cerrar el plazo y repartirlos ya.' : 'No tienes que hacer nada hasta entonces.') : 'Cuando publiques, aquí verás quién se apunta.'];
+            'pie' => $nAbiertos ? ($primerCierre ? 'El primer plazo termina el '.$plazoTexto($primerCierre).'. ' : '').($cercanos ? 'Si no quieres esperar, puedes cerrar un plazo y repartir ya sus turnos.' : 'No tienes que hacer nada hasta entonces.') : 'Cuando publiques, aquí verás quién se apunta.'];
     }
     if ($puedeRepartir) {
         $pasos[3] = ['nombre' => 'Repartir', 'n' => $nPorRepartir, 'boton' => 'Repartir', 'url' => route('turnos-extra.reparto'),

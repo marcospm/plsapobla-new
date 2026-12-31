@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\AccionesAuditoria;
 use App\Support\Csv;
 use App\Support\Fechas;
 use DateTimeImmutable;
@@ -28,14 +29,18 @@ class AuditoriaController extends Controller
         'ajuste_compensacion' => 'Ajuste manual · Compensación', 'ajuste_permiso' => 'Ajuste manual · Permiso',
         'generar_cuadrante_todo' => 'Generar cuadrante · Todo el plantel', 'generar_cuadrante_grupo' => 'Generar cuadrante · Grupo',
         'restablecer_pruebas' => 'Empezar de cero', 'borrar_notificaciones' => 'Borrar notificaciones enviadas', 'extra_apuntar_otro' => 'Apuntar a otro a un turno extra',
+        'extra_plazo_cerrar' => 'Cerrar un plazo de turnos extra', 'extra_plazo_cambiar' => 'Cambiar un plazo de turnos extra',
         'cambiar_anio_ap' => 'Cambiar el año de un AP', 'cambiar_anio_vacaciones' => 'Cambiar el año de unas vacaciones', 'ap_pendientes' => 'AP pendientes del año anterior',
         'cambiar_antiguedad' => 'Cambiar la antigüedad', 'hoja_extra_corregir' => 'Corregir una hoja de horas extra procesada',
         'compensacion_dias' => 'Añadir o quitar días de compensación', 'compensacion_anular' => 'Anular días de compensación',
     ];
 
+    /** Cómo acabó: las filas de antes no lo guardaban. */
+    public const RESULTADOS = ['hecho' => 'Hecho', 'rechazado' => 'Rechazado', 'error' => 'Error de la aplicación'];
+
     public static function etiqueta(?string $a): string
     {
-        return self::ACCIONES[strtolower((string) $a)] ?? ($a ?: 'Evento');
+        return self::ACCIONES[strtolower((string) $a)] ?? AccionesAuditoria::ETIQUETAS[strtolower((string) $a)] ?? ($a ?: 'Evento');
     }
 
     /**
@@ -53,16 +58,18 @@ class AuditoriaController extends Controller
     public function index(Request $request)
     {
         $q = ['texto' => trim((string) $request->query('texto', '')), 'accion' => (string) $request->query('accion', ''), 'desde' => (string) $request->query('desde', ''),
-            'hasta' => (string) $request->query('hasta', ''), 'agente' => ctype_digit((string) $request->query('agente', '')) ? (string) $request->query('agente') : ''];
+            'hasta' => (string) $request->query('hasta', ''), 'agente' => ctype_digit((string) $request->query('agente', '')) ? (string) $request->query('agente') : '',
+            'resultado' => isset(self::RESULTADOS[(string) $request->query('resultado', '')]) ? (string) $request->query('resultado') : ''];
         $consulta = $this->consulta($q);
 
         if ($request->query('formato') === 'csv') {
-            return Csv::descargar('auditoria-'.date('Y-m-d'), ['Cuándo', 'Acción', 'Quién', 'Agente', 'Resumen', 'Detalle', 'Canal'],
+            return Csv::descargar('auditoria-'.date('Y-m-d'), ['Cuándo', 'Acción', 'Quién', 'Agente', 'Resumen', 'Detalle', 'Resultado', 'Lo hizo el administrador', 'Dispositivo', 'Conexión (IP)', 'Canal'],
                 (function () use ($consulta) {
+                    $admins = DB::table('policias')->whereIn('id', DB::table('app_auditoria')->whereNotNull('impersonador_id')->distinct()->pluck('impersonador_id'))->pluck('nombre', 'id');
                     foreach ($consulta->limit(20000)->cursor() as $r) {
-                        yield [(new DateTimeImmutable($r->creado_en))->setTimezone(Fechas::tz())->format('d/m/Y H:i'), self::etiqueta($r->accion),
+                        yield [(new DateTimeImmutable($r->creado_en))->setTimezone(Fechas::tz())->format('d/m/Y H:i:s'), self::etiqueta($r->accion),
                             $r->actor_label ?: ($r->actor_id ? '#'.$r->actor_id : ''), $r->canal === 'trigger' ? '' : ($r->objetivo_label ?: ($r->objetivo_id ? '#'.$r->objetivo_id : '')),
-                            $r->resumen, $r->detalle, $r->canal];
+                            $r->resumen, $r->detalle, self::RESULTADOS[$r->resultado] ?? '', $r->impersonador_id ? ($admins[$r->impersonador_id] ?? '#'.$r->impersonador_id) : '', $r->dispositivo, $r->ip, $r->canal];
                     }
                 })());
         }
@@ -79,6 +86,9 @@ class AuditoriaController extends Controller
                 $r->impersonando = (int) $m[1];
                 $ids[] = $r->impersonando;
             }
+            if ($r->impersonador_id) {
+                $ids[] = (int) $r->impersonador_id;
+            }
             if (! $r->actor_label && $r->actor_id) {
                 $ids[] = (int) $r->actor_id;
             }
@@ -89,17 +99,18 @@ class AuditoriaController extends Controller
             ->orderByRaw('CAST(numero_interno AS UNSIGNED)')->get(['id', 'numero_interno', 'username', 'nombre']);
 
         return view('auditoria.index', ['lista' => $lista, 'q' => $q, 'nombres' => $nombres, 'agentes' => $agentes,
-            'acciones' => DB::table('app_auditoria')->distinct()->orderBy('accion')->pluck('accion')]);
+            'acciones' => DB::table('app_auditoria')->distinct()->pluck('accion')->mapWithKeys(fn ($a) => [$a => self::etiqueta($a)])->sort(SORT_LOCALE_STRING)->all()]);
     }
 
-    /** @param  array{texto: string, accion: string, desde: string, hasta: string, agente: string}  $q */
+    /** @param  array{texto: string, accion: string, desde: string, hasta: string, agente: string, resultado: string}  $q */
     private function consulta(array $q): Builder
     {
         $f = fn ($v) => preg_match('/^\d{4}-\d{2}-\d{2}$/', $v);
 
         return DB::table('app_auditoria')
             ->when($q['accion'] !== '', fn ($w) => $w->where('accion', $q['accion']))
-            ->when($q['agente'] !== '', fn ($w) => $w->where(fn ($w) => $w->where('actor_id', (int) $q['agente'])
+            ->when($q['resultado'] !== '', fn ($w) => $w->where('resultado', $q['resultado']))
+            ->when($q['agente'] !== '', fn ($w) => $w->where(fn ($w) => $w->where('actor_id', (int) $q['agente'])->orWhere('impersonador_id', (int) $q['agente'])
                 ->orWhere(fn ($w) => $w->where('objetivo_id', (int) $q['agente'])->where(fn ($w) => $w->whereNull('canal')->orWhere('canal', '<>', 'trigger')))))
             ->when($f($q['desde']), fn ($w) => $w->where('creado_en', '>=', $q['desde']))
             ->when($f($q['hasta']), fn ($w) => $w->where('creado_en', '<', date('Y-m-d', strtotime($q['hasta'].' +1 day'))))

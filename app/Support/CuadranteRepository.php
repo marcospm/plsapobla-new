@@ -278,12 +278,32 @@ class CuadranteRepository
                 // AP, vacaciones, compensación, baja y permiso son solicitudes de su lista: solo su color, sin marca de ajuste.
                 if (isset($ajustes["{$pid}|{$f}"]) && ! $publica && ! in_array($c['clase'] ?? '', ['celda-ap', 'celda-compensacion', 'celda-baja', 'celda-vacaciones', 'celda-permiso'], true)) {
                     $c['manual'] = true;
+                    $c['ajuste'] = self::detalleAjuste((array) $ajustes["{$pid}|{$f}"]);
                     $c['title'] = ($c['title'] ?? '').' · Ajuste manual'.(! empty($ajustes["{$pid}|{$f}"]['motivo']) ? ': '.$ajustes["{$pid}|{$f}"]['motivo'] : '');
                 }
             }
             unset($c);
         }
         unset($fila);
+    }
+
+    /**
+     * Qué había ese día antes del primer ajuste a mano, para enseñarlo al lado de lo que hay ahora.
+     *
+     * @param  array<string, mixed>  $ajuste
+     * @return array{antes: string, motivo: string, movido: string}
+     */
+    private static function detalleAjuste(array $ajuste): array
+    {
+        $ausencias = ['ap' => 'AP', 'baja' => 'Baja', 'vacaciones' => 'Vacaciones', 'compensacion' => 'Compensación', 'permiso' => 'Permiso'];
+        $antes = collect((array) ($ajuste['antes'] ?? []))->map(function ($r) use ($ausencias) {
+            $turno = empty($r['turno']) || $r['turno'] === 'libre' ? null : CuadranteMensual::labelTurno(CuadranteMensual::conHorario($r['turno'], $r['horaInicio'] ?? null, $r['horaFin'] ?? null));
+            $ausencia = $ausencias[$r['tipo'] ?? ''] ?? null;
+
+            return $ausencia !== null ? $ausencia.($turno ? " en su turno de {$turno}" : '') : ($turno ?? 'Día libre');
+        })->unique()->implode(' + ');
+
+        return ['antes' => $antes ?: 'No consta', 'motivo' => trim((string) ($ajuste['motivo'] ?? '')), 'movido' => empty($ajuste['movido']) ? '' : Fechas::conDia((string) $ajuste['movido'])];
     }
 
     /** @return array<string, array<string, true>> «agente|fecha» => turnos extra que tiene asignados ese día (dia o noche) */

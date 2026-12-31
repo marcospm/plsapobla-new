@@ -116,14 +116,21 @@ class TurnoExtraReglasOtrosServiciosTest extends E2ETestCase
         $svc = app(TurnoExtraService::class);
         $admin = Policia::find(1);
         $f = $this->diaLibreHolgado(5, $this->dia(30));
-        $id = $svc->crear($admin, ['plazas' => 2] + $this->datos($f));
+        $datos = $this->datos($f);
+        $id = $svc->crear($admin, ['plazas' => 2] + $datos);
         foreach ([5, 6, 7] as $pid) {
             $svc->inscribirse(Policia::find($pid), $id);
         }
         $svc->asignar($admin, $id, 5, true);
         $svc->asignar($admin, $id, 6, true);
-        $svc->actualizar($admin, $id, ['plazas' => 3] + $this->datos($f));
+        $svc->actualizar($admin, $id, ['plazas' => 3] + $datos);
         $this->assertSame([7], array_keys(TurnoExtraService::apuntados($svc->grupo($id))));
+
+        // Bajar las plazas a los ya asignados lo da por cubierto, aunque su plazo siga abierto.
+        $this->assertSame('abierto', $svc->grupo($id)['estado']);
+        $svc->actualizar($admin, $id, ['plazas' => 2] + $datos);
+        $this->assertSame('cubierto', $svc->grupo($id)['estado']);
+        $this->assertStringContainsString('cubierto', $this->assertNegocioTexto(fn () => $svc->inscribirse(Policia::find(4), $id)));
     }
 
     private function assertNegocioTexto(\Closure $hacer): string

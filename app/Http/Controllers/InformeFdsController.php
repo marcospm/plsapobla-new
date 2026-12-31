@@ -48,7 +48,7 @@ class InformeFdsController extends Controller
             $pl['meta']['rules']['informeFinDeSemana']['recordatorio'] = $elegido;
         });
         DB::table('app_auditoria')->insert(['accion' => 'configuraciones', 'actor_id' => $u->id, 'actor_label' => $u->nombre ?: $u->username,
-            'resumen' => 'Recordatorio del informe semanal actualizado', 'detalle' => json_encode($elegido), 'canal' => 'app']);
+            'resumen' => 'Recordatorio del informe de fin de semana actualizado', 'detalle' => json_encode($elegido), 'canal' => 'app']);
 
         return redirect()->to(route('informes-fds.index').'#recordatorio-informe')->with('status', 'Recordatorio guardado.')->with('recordatorio_guardado', true);
     }
@@ -106,7 +106,7 @@ class InformeFdsController extends Controller
             ->header('Content-Type', 'application/msword; charset=utf-8')->header('Content-Disposition', 'attachment; filename="'.$doc['archivo'].'.doc"');
     }
 
-    /** Avisa a los destinatarios del informe semanal. */
+    /** Avisa a los destinatarios del informe de fin de semana. */
     public function notificar(Request $request, int $id)
     {
         $n = $this->svc->notificar($request->user(), $id);

@@ -16,7 +16,7 @@ class ComputoHorasExtraTest extends E2ETestCase
         $this->ponerRoles(3, ['ROLE_ADMIN']);
         $anio = (int) substr(Fechas::hoy(), 0, 4);
         foreach ([$anio, $anio + 1] as $a) {
-            $html = (string) $this->puedeVer(3, "/prioridad?anio={$a}")->assertSee('Cómputo actual horas extra')->getContent();
+            $html = (string) $this->puedeVer(3, "/prioridad?anio={$a}")->assertSee('Cómputo actual horas extra')->assertSee('Prolongación que cuenta como extra')->getContent();
             $this->assertStringNotContainsString('/prioridad/1?', $html);
             $this->assertStringContainsString('/prioridad/3?', $html);
         }

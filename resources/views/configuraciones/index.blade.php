@@ -66,7 +66,7 @@
                     <div class="card cfg-card" data-cfg-card>
                         <div class="card-body">
                             <h3 class="cfg-card-titulo">Menú del inicio</h3>
-                            <p class="form-help">Encendido se ve en el inicio; apagado no. Por defecto están encendidos el buzón de sugerencias, el informe semanal, las órdenes de servicio y la auditoría. El administrador ve siempre sus accesos (Policías, Configuraciones…).</p>
+                            <p class="form-help">Encendido se ve en el inicio; apagado no. Por defecto están encendidos el buzón de sugerencias, el informe de fin de semana, las órdenes de servicio y la auditoría. El administrador ve siempre sus accesos (Policías, Configuraciones…).</p>
                             @foreach ($modGrupos as $grupo => $items)
                                 <div class="form-group">
                                     <p class="form-label">{{ $grupo }}</p>
@@ -391,9 +391,9 @@
 
                     <div class="card cfg-card" data-cfg-card>
                         <div class="card-body">
-                            <h3 class="cfg-card-titulo">Informe semanal</h3>
-                            <p class="form-help">Quién recibe el informe semanal. Cuando quien lo hace pulsa «Notificar», les llega un aviso con el enlace para abrirlo.</p>
-                            @include('configuraciones._personas', ['ruta' => 'informeFinDeSemana.destinatariosIds', 'label' => 'Destinatarios del informe semanal', 'lista' => $agentes, 'extra' => null])
+                            <h3 class="cfg-card-titulo">Informe de fin de semana</h3>
+                            <p class="form-help">Quién recibe el informe de fin de semana. Cuando quien lo hace pulsa «Notificar», les llega un aviso con el enlace para abrirlo.</p>
+                            @include('configuraciones._personas', ['ruta' => 'informeFinDeSemana.destinatariosIds', 'label' => 'Destinatarios del informe de fin de semana', 'lista' => $agentes, 'extra' => null])
                         </div>
                     </div>
                 </section>
@@ -448,8 +448,8 @@
 
                     <div class="card cfg-card" data-cfg-card>
                         <div class="card-body">
-                            <h3 class="cfg-card-titulo">Recordatorio del informe semanal</h3>
-                            <p class="form-help">Se envía solo si «Informe semanal» está activado en General → Inicio{{ $visible('informeFinDeSemana') ? '' : ' (ahora está desactivado: no se envía)' }}. Los responsables del cuadrante también lo pueden cambiar, en la pantalla «Informe semanal».</p>
+                            <h3 class="cfg-card-titulo">Recordatorio del informe de fin de semana</h3>
+                            <p class="form-help">Se envía solo si «Informe de fin de semana» está activado en General → Inicio{{ $visible('informeFinDeSemana') ? '' : ' (ahora está desactivado: no se envía)' }}. Los responsables del cuadrante también lo pueden cambiar, en la pantalla «Informe de fin de semana».</p>
                             @include('informes-fds._recordatorio')
                         </div>
                     </div>

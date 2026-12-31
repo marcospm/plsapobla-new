@@ -9,7 +9,7 @@
 @endphp
 <div class="container">
     <x-cabecera titulo="Notificaciones enviadas" ayuda="Los avisos que la app ha mandado a los agentes." :volver="route('dashboard')">
-        <x-slot:mas>Los avisos de la campana que la app ha mandado a los agentes en los últimos {{ \App\Http\Controllers\NotificacionEnviadaController::DIAS }} días. Si borras uno, ya no le sale al agente (ni en la campana ni en Notificaciones).</x-slot:mas>
+        <x-slot:mas>Los avisos de la campana que la app ha mandado a los agentes en los últimos {{ \App\Http\Controllers\NotificacionEnviadaController::DIAS }} días. Los que un agente borra de su lista siguen aquí, con la marca «Borrada por el agente». Si borras tú uno, desaparece del todo y ya no le sale al agente (ni en la campana ni en Notificaciones).</x-slot:mas>
     </x-cabecera>
 
     <form method="GET" action="{{ route('notificaciones-enviadas.index') }}" class="card mb-4"><div class="card-body d-flex gap-2" style="flex-wrap:wrap;align-items:flex-end">
@@ -59,6 +59,7 @@
                         <li style="margin-bottom:.25rem">
                             {{ $etiquetas[$n->user_id] ?? 'Agente '.$n->user_id }}
                             @if ($n->read)<span class="badge badge-secondary">Leída{{ $n->read_at ? ' '.$hora($n->read_at) : '' }}</span>@else<span class="badge badge-warning">Sin leer</span>@endif
+                            @if ($n->borrada_en)<span class="badge badge-secondary">Borrada por el agente {{ $hora($n->borrada_en) }}</span>@endif
                             <form method="POST" action="{{ route('notificaciones-enviadas.destroy') }}" style="display:inline"
                                   data-confirmar="¿Borrar esta notificación a {{ $etiquetas[$n->user_id] ?? 'este agente' }}? Ya no le saldrá. No se puede deshacer." data-confirmar-boton="Borrar">
                                 @csrf<input type="hidden" name="ids[]" value="{{ $n->id }}">

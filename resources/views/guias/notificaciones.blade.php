@@ -35,7 +35,7 @@
     <p>Los avisos salen agrupados por día, los más nuevos arriba. Los que no has leído llevan la marca <strong>Nueva</strong>.</p>
     <p><strong>Toca un aviso</strong> para ir a la pantalla donde está lo que te explica (por ejemplo, tu solicitud de vacaciones). Al abrirlo, queda leído.</p>
     <p>Con <strong>Sin leer</strong> ves solo los que no has leído, y con los botones de cada tipo (Vacaciones, Turnos extra…) los filtras por tema.</p>
-    <p><strong>Marcar todo leído</strong> los marca todos como leídos, y <strong>Borrar leídas</strong> borra los que ya has leído.</p>
+    <p><strong>Marcar todo leído</strong> los marca todos como leídos, y <strong>Borrar leídas</strong> quita de tu lista los que ya has leído. A ti dejan de salirte; la administración sigue viendo que se te enviaron.</p>
 </x-guia-paso>
 
 <h2 class="guia-part">Elegir qué avisos quieres recibir</h2>

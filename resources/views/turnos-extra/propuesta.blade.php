@@ -13,22 +13,12 @@
 @section('content')
 <div class="container">
 <div class="turnos-extra-page tg-reparto">
-    <x-cabecera titulo="Propuesta de reparto · {{ $p['nombre'] }}" ayuda="Es un borrador: nadie recibe nada hasta que confirmes. Si no te convence un turno, elige a otro agente y el resto se recalcula." />
+    <x-cabecera titulo="Propuesta de reparto · {{ $p['nombre'] }}{{ $p['limite'] ? ' · '.lcfirst(\App\Services\PeriodosExtraService::titulo($p['limite'], $diaPrevisto)) : '' }}" ayuda="Es un borrador: nadie recibe nada hasta que confirmes. Si no te convence un turno, elige a otro agente y el resto se recalcula." />
 
     <div class="tg-botones mb-4">
-        <a class="btn btn-volver" id="te-al-reparto" href="{{ route('turnos-extra.reparto', ['anio' => $p['anio']]) }}">← Volver al reparto normal</a>
-        @if ($nCambios)<a class="btn btn-volver" id="te-deshacer-cambios" href="{{ route('turnos-extra.propuesta', ['anio' => $p['anio']]) }}">Deshacer mis cambios</a>@endif
+        <a class="btn btn-volver" id="te-al-reparto" href="{{ route('turnos-extra.reparto', ['anio' => $p['anio'], 'periodo' => $p['periodo']]) }}">← Volver al reparto normal</a>
+        @if ($nCambios)<a class="btn btn-volver" id="te-deshacer-cambios" href="{{ route('turnos-extra.propuesta', ['anio' => $p['anio'], 'periodo' => $p['periodo']]) }}">Deshacer mis cambios</a>@endif
     </div>
-    @if ($p['enPlazo'])
-        <div class="te-aparte mb-4">
-            <div class="te-aparte-quedan">
-                <strong class="te-aparte-num">{{ $p['enPlazo'] }}</strong>
-                <span><strong>{{ $p['enPlazo'] === 1 ? 'Queda 1 turno' : "Quedan {$p['enPlazo']} turnos" }}</strong> todavía en plazo para apuntarse. No {{ $p['enPlazo'] === 1 ? 'entra' : 'entran' }} en la propuesta.</span>
-            </div>
-            <p class="te-aparte-consejo"><strong>Lo más justo es esperar y repartirlos todos a la vez.</strong> En el reparto normal ves a qué agentes les afecta.</p>
-        </div>
-    @endif
-
     @if ($p['sinNinguno'])
         <x-aviso tipo="aviso" titulo="{{ count($p['sinNinguno']) === 1 ? '1 agente se queda sin turno y se puede evitar' : count($p['sinNinguno']).' agentes se quedan sin turno y se puede evitar' }}" class="te-sin-ninguno">
             <ul>
@@ -39,9 +29,10 @@
         </x-aviso>
     @endif
 
-    <form method="POST" action="{{ route('turnos-extra.confirmarPropuesta', ['anio' => $p['anio']]) }}" id="te-propuesta" autocomplete="off">
+    <form method="POST" action="{{ route('turnos-extra.confirmarPropuesta', ['anio' => $p['anio'], 'periodo' => $p['periodo']]) }}" id="te-propuesta" autocomplete="off">
         @csrf
         <input type="hidden" name="anio" value="{{ $p['anio'] }}">
+        <input type="hidden" name="periodo" value="{{ $p['periodo'] }}">
         <input type="hidden" name="huella" value="{{ $p['huella'] }}">
         <input type="hidden" name="hacer" value="confirmar">
         @foreach ($p['plazas'] as $k => $x)

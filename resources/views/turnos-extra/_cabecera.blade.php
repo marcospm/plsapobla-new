@@ -8,9 +8,8 @@
             <p class="mb-0"><strong>Apuntarse hasta:</strong> {{ (new DateTimeImmutable($item['limite']))->setTimezone(\App\Support\Fechas::tz())->format('d/m/Y H:i') }}@unless ($plazoAbierto) <span class="badge badge-secondary">Plazo terminado</span>@endunless</p>
             {{-- Cerrar ya el plazo para poder repartir, sin tener que cambiar la fecha. --}}
             @if ($plazoAbierto && ($puedeCerrarPlazo ?? false) && $item['estado'] === 'abierto')
-                <form method="POST" action="{{ route('turnos-extra.accion', [$ref, 'cerrarplazo']) }}" data-confirmar="¿Cerrar ya el periodo de inscripción? Nadie más podrá apuntarse y podrás asignar las plazas entre los apuntados." @if ($alCerrar ?? null) data-confirmar-plantilla="te-al-cerrar" @endif @if ($alCerrar['agentes'] ?? []) data-confirmar-boton="Cerrar igualmente" data-confirmar-no="No cerrar" data-confirmar-peligro @else data-confirmar-boton="Cerrar periodo" @endif>@csrf
-                    @if ($alCerrar ?? null)<template id="te-al-cerrar">@include('turnos-extra._aparte', ['aparte' => $alCerrar])</template>@endif
-                    <button class="btn btn-sm btn-gestion" type="submit">Cerrar periodo de inscripción</button>
+                <form method="POST" action="{{ route('turnos-extra.accion', [$ref, 'cerrarplazo']) }}" data-confirmar="¿Cerrar ya el plazo que acaba el {{ \App\Services\PeriodosExtraService::dia($item['limite']) }}? {{ $delPlazo > 1 ? "Se cierra entero, con sus {$delPlazo} turnos. " : '' }}Nadie más podrá apuntarse ni cambiar su orden, y se avisará a los apuntados." data-confirmar-boton="Cerrar plazo">@csrf
+                    <button class="btn btn-sm btn-gestion" type="submit">{{ $delPlazo > 1 ? "Cerrar plazo ({$delPlazo} turnos)" : 'Cerrar plazo' }}</button>
                 </form>
             @endif
         </div>

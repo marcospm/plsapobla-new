@@ -32,7 +32,7 @@ class NotificacionEnviadaController extends Controller
             ->when($soloSinLeer, fn ($q) => $q->where('read', false))
             ->orderByDesc('created_at')->orderByDesc('id')
             ->limit(self::MAXIMO)
-            ->get(['id', 'user_id', 'type', 'message', 'hash', 'created_at', 'read', 'read_at']);
+            ->get(['id', 'user_id', 'type', 'message', 'hash', 'created_at', 'read', 'read_at', 'borrada_en']);
 
         $agentes = Policia::query()->get(['id', 'username', 'nombre', 'numero_interno'])->keyBy('id');
 

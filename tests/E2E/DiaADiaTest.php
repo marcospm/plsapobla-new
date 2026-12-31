@@ -536,13 +536,13 @@ class DiaADiaTest extends E2ETestCase
 
         // Con el plazo abierto todavía no se reparte; al terminar, se asigna a uno: entra en su cuadrante y el turno queda cubierto.
         $this->rechazado(self::ADMIN, "/turnos-extra/{$ref}/asignar", ['policia_id' => self::AGENTE_DE_JEFE_EQUIPO]);
-        // «Cerrar periodo de inscripción» lo termina ya, sin tocar la fecha (un agente no puede).
-        $this->puedeVer(self::ADMIN, "/turnos-extra/{$ref}")->assertSee('Cerrar periodo de inscripción');
-        $this->puedeVer(self::AGENTE, "/turnos-extra/{$ref}")->assertDontSee('Cerrar periodo de inscripción');
+        // «Cerrar plazo» lo termina ya, sin tocar la fecha (un agente no puede).
+        $this->puedeVer(self::ADMIN, "/turnos-extra/{$ref}")->assertSee('/cerrarplazo', false)->assertSee('Cerrar plazo');
+        $this->puedeVer(self::AGENTE, "/turnos-extra/{$ref}")->assertDontSee('Cerrar plazo');
         $this->rechazado(self::AGENTE, "/turnos-extra/{$ref}/cerrarplazo");
         $this->ok(self::ADMIN, "/turnos-extra/{$ref}/cerrarplazo");
-        $this->assertStringContainsString('Periodo de inscripción cerrado', $this->ultimoAviso);
-        $this->puedeVer(self::ADMIN, "/turnos-extra/{$ref}")->assertSee('Plazo terminado')->assertDontSee('Cerrar periodo de inscripción');
+        $this->assertStringContainsString('Plazo cerrado', $this->ultimoAviso);
+        $this->puedeVer(self::ADMIN, "/turnos-extra/{$ref}")->assertSee('Plazo terminado')->assertDontSee('/cerrarplazo', false);
         $this->rechazado(self::ADMIN, "/turnos-extra/{$ref}/cerrarplazo");
         $this->ok(self::ADMIN, "/turnos-extra/{$ref}/asignar", ['policia_id' => self::AGENTE_DE_JEFE_EQUIPO]);
         $this->assertSame(self::AGENTE_DE_JEFE_EQUIPO, (int) DB::table('app_vacantes')->where('id', $v->id)->value('policia_asignado_id'));
@@ -724,7 +724,7 @@ class DiaADiaTest extends E2ETestCase
         $v = $this->ultimo('app_vacantes');
         $caja = $this->cajaPocosAgentes(self::ADMIN);
         $this->assertStringContainsString($fila, $caja);
-        $this->assertStringContainsString('Se pueden apuntar hasta el', $caja);
+        $this->assertStringContainsString('Se cierra el', $caja);
         // Desde la lista: su ficha y, a quien gestiona el cuadrante, quién puede hacerlo.
         $ficha = route('turnos-extra.show', "local-{$v->id}");
         $this->assertStringContainsString('href="'.$ficha.'">Ver y editar', $caja);

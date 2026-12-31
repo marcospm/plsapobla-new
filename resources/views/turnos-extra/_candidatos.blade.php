@@ -11,11 +11,11 @@
     @if ($puedeAsignar && $item['estado'] === 'abierto')
         <p class="form-help extra-prioridad-ayuda">Prioridad: menos <strong>horas</strong> de cobertura en <strong>{{ $anioP }}</strong> (extra, otro municipio, prolongaciones y servicios especiales). Si empatan, más antigüedad: la fecha más antigua si los dos la tienen; si a alguno le falta o coincide, número de agente más bajo; y si aún empatan, quien no está en prácticas.</p>
         @if (! $plazoTerminado)
-            <p class="extra-prioridad-resumen">Se reparte cuando termine el plazo para apuntarse, en <a href="{{ route('turnos-extra.reparto', ['anio' => $anioReparto]) }}">Repartir turnos extra</a>.</p>
+            <p class="extra-prioridad-resumen">Se reparte cuando termine el plazo para apuntarse, en <a href="{{ route('turnos-extra.reparto', $esteReparto) }}">Repartir turnos extra</a>.</p>
         @elseif ($repartoSiguiente)
-            <p class="extra-prioridad-resumen">Este turno se reparte junto con todos los que tienen el plazo terminado, por orden de prioridad y según la preferencia de cada agente.
+            <p class="extra-prioridad-resumen">Este turno se reparte con los de su mismo plazo{{ $g['limite'] ? ', que acabó el '.\App\Services\PeriodosExtraService::dia($g['limite']) : '' }}, por orden de prioridad y según la preferencia de cada agente.
                 @if ($esAqui)Ahora toca un turno a Nº {{ $repartoSiguiente['policia']->numero_interno }} y puedes darle este.@else La siguiente asignación del reparto es para Nº {{ $repartoSiguiente['policia']->numero_interno }} (su preferido: {{ \App\Support\Fechas::corta($repartoSiguiente['g']['fecha']) }} · {{ \App\Services\RepartoExtraService::nombreTurno($repartoSiguiente['g']) }}).@endif
-                <a href="{{ route('turnos-extra.reparto', ['anio' => $anioReparto]) }}">Ir al reparto</a>.</p>
+                <a href="{{ route('turnos-extra.reparto', $esteReparto) }}">Ir al reparto</a>.</p>
         @endif
     @endif
     @if ($avisoPreferencias)
@@ -23,7 +23,7 @@
             <strong>Ojo:</strong> {{ $avisoPreferencias }}
             @if ($plazoTerminado)
                 Mejor repártelo desde la lista, que tiene en cuenta lo que prefiere cada uno.
-                <p class="mb-0 mt-2"><a class="btn btn-sm btn-volver" href="{{ route('turnos-extra.reparto', ['anio' => $anioReparto]) }}">Ir al reparto</a></p>
+                <p class="mb-0 mt-2"><a class="btn btn-sm btn-volver" href="{{ route('turnos-extra.reparto', $esteReparto) }}">Ir al reparto</a></p>
             @else
                 Mientras el plazo siga abierto, pueden cambiar su orden.
             @endif

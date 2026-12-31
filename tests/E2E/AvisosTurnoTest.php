@@ -14,7 +14,7 @@ use Illuminate\Testing\TestResponse;
 
 /**
  * Avisos automáticos de cada turno, en la app: órdenes e instrucciones previstas X minutos antes de empezar (solo si hay
- * alguna), recordatorio del parte diario X minutos antes de acabar y, el domingo a las 19:30, el del informe semanal.
+ * alguna), recordatorio del parte diario X minutos antes de acabar y, el domingo a las 19:30, el del informe de fin de semana.
  * Cada uno sale una sola vez y solo con su módulo activado en Configuraciones.
  */
 class AvisosTurnoTest extends E2ETestCase
@@ -152,7 +152,7 @@ class AvisosTurnoTest extends E2ETestCase
 
     public function test_04_configuraciones_guarda_los_minutos(): void
     {
-        $this->como(1)->get('/configuraciones')->assertOk()->assertSee('Avisos automáticos del turno')->assertSee('Recordatorio del informe semanal');
+        $this->como(1)->get('/configuraciones')->assertOk()->assertSee('Avisos automáticos del turno')->assertSee('Recordatorio del informe de fin de semana');
         $this->guardarMinutos('20', '45');
         $this->app->forgetScopedInstances();
         $this->assertSame(['minutosAntesInicio' => 20, 'minutosAntesFin' => 45], app(Reglas::class)->avisosTurno());
@@ -171,7 +171,7 @@ class AvisosTurnoTest extends E2ETestCase
         [$f, $otro, $tercero] = $domingos;
         $agentes = $this->deTurno($f, 'noche');
 
-        // Ni antes de la hora, ni otro día, ni con el botón «Informe semanal» apagado.
+        // Ni antes de la hora, ni otro día, ni con el botón «Informe de fin de semana» apagado.
         $this->assertSame([], $this->enviar("{$f} 19:29", 'informe'));
         $this->assertSame([], $this->enviar(date('Y-m-d', strtotime("{$f} -1 day")).' 19:30', 'informe'));
         $this->modulo('informeFinDeSemana', false);
@@ -179,7 +179,7 @@ class AvisosTurnoTest extends E2ETestCase
 
         $this->modulo('informeFinDeSemana', true);
         $this->assertSame([['tipo' => 'informe', 'fecha' => $f, 'turno' => 'noche', 'destinatarios' => count($agentes)]], $this->enviar("{$f} 19:30", 'informe'));
-        $this->assertSame($agentes, $this->avisados('Hoy toca hacer el informe semanal'));
+        $this->assertSame($agentes, $this->avisados('Hoy toca hacer el informe de fin de semana'));
         $this->assertSame([], $this->enviar("{$f} 20:30", 'informe'), 'Una sola vez');
 
         // Si el de ese fin de semana ya está notificado, no se recuerda; si está a medias, sí.
@@ -207,13 +207,13 @@ class AvisosTurnoTest extends E2ETestCase
         };
 
         // Lo ve y lo cambia el administrador o un responsable del cuadrante; un agente, no.
-        $this->puedeVer(4, '/informes-fin-de-semana')->assertDontSee('Recordatorio del informe semanal');
+        $this->puedeVer(4, '/informes-fin-de-semana')->assertDontSee('Recordatorio del informe de fin de semana');
         $this->rechazado(4, $url, $elegir(['enviar' => '1', 'dia' => '3', 'hora' => '10:00']));
         foreach ([['dia' => '7', 'hora' => '10:00'], ['dia' => '3', 'hora' => '10:15'], ['dia' => '3'], []] as $mal) {
             $this->rechazado($responsable, $url, $elegir($mal));
         }
         $this->assertSame(['enviar' => true, 'dia' => 0, 'hora' => '19:30'], $reglas());
-        $this->puedeVer($responsable, '/informes-fin-de-semana')->assertSee('Recordatorio del informe semanal');
+        $this->puedeVer($responsable, '/informes-fin-de-semana')->assertSee('Recordatorio del informe de fin de semana');
         $this->ok($responsable, $url, $elegir(['enviar' => '1', 'dia' => '3', 'hora' => '10:00']));
         $this->assertSame(['enviar' => true, 'dia' => 3, 'hora' => '10:00'], $reglas());
 

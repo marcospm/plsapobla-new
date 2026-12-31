@@ -22,6 +22,7 @@
 .mb-3 { margin-bottom: .75rem; }
 .nowrap { white-space: nowrap; }
 .pre-line { white-space: pre-line; }
+.auditoria-detalle { min-width: 0; overflow-wrap: anywhere; }
 .pre-wrap { white-space: pre-wrap; }
 .texto-peq { font-size: .85rem; }
 .texto-centro { text-align: center; }
@@ -146,29 +147,23 @@
 .dlg-confirmar-pie .btn { min-width: 7rem; justify-content: center; }
 .dlg-confirmar-ancha { width: min(35rem, calc(100vw - 1.25rem)); }
 
-/* Turnos que siguen abiertos al cerrar un plazo o al repartir: a quién afecta. */
-.te-aparte { margin: .9rem 0 0; color: #1f2937; line-height: 1.45; }
-.te-aparte p { margin: 0; }
-#te-otros-en-plazo { margin: 0 0 1.25rem; padding: 1rem; background: #fff; border: 1px solid #fcd34d; border-radius: 12px; }
-.te-aparte-quedan { display: flex; align-items: center; gap: .75rem; padding: .7rem .85rem; background: #fef3c7; border: 1px solid #fcd34d; border-radius: 10px; color: #78350f; }
-.te-aparte-num { flex: none; display: grid; place-items: center; min-width: 2.4rem; height: 2.4rem; padding: 0 .4rem; border-radius: 999px; background: #b45309; color: #fff; font-size: 1.15rem; }
-.te-aparte .te-aparte-consejo { display: block; margin-top: .6rem; padding: .7rem .85rem; background: #eff6ff; border: 1px solid #93c5fd; border-radius: 10px; color: #1e3a8a; }
-.te-aparte .te-aparte-bien { background: #f0fdf4; border-color: #86efac; color: #14532d; }
-.te-aparte-bien .te-aparte-num { background: #15803d; }
-[data-te-otros-texto].te-aparte { margin: .75rem 0 1rem; }
-.te-aparte .te-aparte-titulo { margin-top: 1rem; font-weight: 700; }
-.te-aparte .te-aparte-grupo { margin-top: .6rem; font-weight: 700; }
-.te-aparte-grupo > span { display: inline-grid; place-items: center; width: 1.35rem; height: 1.35rem; margin-right: .2rem; border-radius: 999px; color: #fff; font-size: .8rem; }
-.te-aparte-falta { color: #991b1b; }
-.te-aparte-falta > span { background: #dc2626; }
-.te-aparte-justo { color: #92400e; }
-.te-aparte-justo > span { background: #b45309; }
-.te-aparte-lista { list-style: none; margin: .4rem 0 0; padding: 0; display: grid; gap: .45rem; }
-.te-aparte-lista > li { padding: .55rem .75rem; background: #f9fafb; border-top: 1px solid #e5e7eb; border-right: 1px solid #e5e7eb; border-bottom: 1px solid #e5e7eb; border-radius: 8px; }
-.te-aparte-lista small { display: block; margin-top: .2rem; font-size: .875rem; color: #4b5563; }
-.te-aparte-detalle { margin-top: .7rem; }
-.te-aparte-detalle > summary { padding: .65rem .85rem; border: 1px solid #d1d5db; border-radius: 10px; background: #fff; color: #1a3a5c; font-weight: 700; cursor: pointer; }
-.te-aparte-detalle > summary:hover { background: #f3f4f6; }
+/* Turnos extra de un mismo plazo: la lista del agente y los turnos abiertos de la gestión. */
+.te-periodo { margin-top: 1.25rem; padding: 1rem; border: 1px solid #bfdbfe; border-top: 4px solid var(--color-primary); border-radius: 12px; scroll-margin-top: 5rem; }
+.te-periodo h3 { margin: 0 0 .6rem; font-size: 1.1rem; }
+.te-periodo h3 small { display: block; }
+.te-periodo h3 small, .te-plazo-cab h2 small { color: #4b5563; font-size: .875rem; font-weight: 400; }
+.te-periodo-cerrado { border-color: #d1d5db; border-top-color: #6b7280; background: #f9fafb; }
+.te-periodo-cab { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; margin-bottom: .6rem; }
+.te-periodo-cab h3 { margin: 0; }
+.te-plazo-cab { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; margin-bottom: .6rem; }
+.te-plazo-abierto { border-top: 6px solid var(--color-primary); scroll-margin-top: 5rem; }
+.te-plazo-abierto .te-periodo { background: #f5f9ff; }
+.te-plazo-cab h2 { display: block; margin: 0; }
+.te-plazo-cab h2 .te-paso-num { margin-right: .25rem; }
+.te-plazo-cab h2 small { display: block; }
+.te-plazo-estado { margin: 0 0 .75rem; padding: .5rem .75rem; border-radius: 8px; background: #f0fdf4; color: #14532d; }
+.te-plazo-estado-falta { background: #ffedd5; color: #7c2d12; }
+@media (max-width: 480px) { .te-periodo { padding: .75rem; } }
 @media (max-width: 480px) { .dlg-confirmar-pie .btn { flex: 1 1 0; } }
 
 /* ---------- Inicio: accesos con lo pendiente ---------- */
@@ -291,6 +286,11 @@
 .panel-celda::backdrop { background: rgba(15, 23, 42, .35); }
 .panel-celda-cab { display: flex; justify-content: space-between; align-items: flex-start; gap: .5rem; padding: 1rem 1.1rem .5rem; }
 .panel-celda-cab h2 { margin: 0; font-size: 1.05rem; }
+/* Día cambiado a mano: qué había antes y qué hay ahora. */
+.panel-celda-ajuste { display: grid; grid-template-columns: auto 1fr; gap: .2rem .75rem; margin: .4rem 0 0; }
+.panel-celda-ajuste[hidden], .panel-celda-ajuste [hidden] { display: none; }
+.panel-celda-ajuste dt { font-weight: 600; }
+.panel-celda-ajuste dd { margin: 0; overflow-wrap: anywhere; }
 .panel-celda-cuerpo { padding: 0 1.1rem 1.1rem; }
 .panel-celda-acciones { margin: .75rem 0; }
 .panel-celda-acciones [hidden] { display: none !important; }

@@ -100,7 +100,7 @@ class PropuestaRepartoTest extends E2ETestCase
         foreach ([0, 1, 2, 3] as $i) {
             $this->terminarPlazo('local-'.$this->rep($i));
         }
-        DB::table(RepartoExtraService::MAXIMOS)->insert(['policia_id' => self::B, 'maximo' => 1, 'actualizado_en' => now()->subHour()]);
+        DB::table(RepartoExtraService::MAXIMOS)->insert(['policia_id' => self::B, 'periodo_id' => $this->periodoDe($this->rep(0)), 'maximo' => 1, 'actualizado_en' => now()->subHour()]);
         // A (más antiguo) su 1.ª; B, el siguiente que prefiere y ya no quiere más; el resto, A.
         $p = $this->propuesta();
         $this->assertSame([self::B, self::A, self::A, self::A], self::agentes($p));

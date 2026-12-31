@@ -15,8 +15,8 @@
 
 <h2 class="guia-part">Crear el informe</h2>
 
-<x-guia-paso numero="1" titulo="Toca «Informe semanal»" img="i01-inicio.png" alt="Inicio con el botón Informe semanal">
-    <p>En la pantalla de <strong>Inicio</strong>, en <strong>Documentación e informes</strong>, toca <strong>Informe semanal</strong>.</p>
+<x-guia-paso numero="1" titulo="Toca «Informe de fin de semana»" img="i01-inicio.png" alt="Inicio con el botón Informe de fin de semana">
+    <p>En la pantalla de <strong>Inicio</strong>, en <strong>Documentación e informes</strong>, toca <strong>Informe de fin de semana</strong>.</p>
 </x-guia-paso>
 
 <x-guia-paso numero="2" titulo="Toca «Nuevo informe»" img="i02-lista.png" movil alt="Lista de informes de fin de semana">
@@ -39,7 +39,7 @@
 
 <x-guia-paso numero="5" titulo="Descárgalo o notifícalo">
     <p><strong>Descargar PDF</strong> o <strong>Word</strong> lo descargan. <strong>Copiar texto</strong> copia el texto para pegarlo donde quieras.</p>
-    <p><strong>Notificar</strong> avisa a las personas que lo reciben (se eligen en <strong>Configuraciones → Informe semanal</strong>). Les llega en la app y, si lo tienen activado, en el móvil. Lo puede notificar quien lo ha hecho o un mando.</p>
+    <p><strong>Notificar</strong> avisa a las personas que lo reciben (se eligen en <strong>Configuraciones → Informe de fin de semana</strong>). Les llega en la app y, si lo tienen activado, en el móvil. Lo puede notificar quien lo ha hecho o un mando.</p>
 </x-guia-paso>
 
 <div class="guia-caja guia-info">
@@ -49,6 +49,6 @@
 
 <div class="guia-caja guia-info">
     <p class="guia-caja-titulo">Si eres administrador o responsable del cuadrante</p>
-    <p class="mb-0">En <strong>Informe semanal</strong>, abre <strong>Recordatorio del informe semanal</strong>: puedes quitar el aviso o elegir el <strong>día</strong> y la <strong>hora</strong>, y tocar <strong>Guardar recordatorio</strong>.</p>
+    <p class="mb-0">En <strong>Informe de fin de semana</strong>, abre <strong>Recordatorio del informe de fin de semana</strong>: puedes quitar el aviso o elegir el <strong>día</strong> y la <strong>hora</strong>, y tocar <strong>Guardar recordatorio</strong>.</p>
 </div>
 @endsection

@@ -45,7 +45,7 @@ class PrioridadController extends Controller
             $filas = $filas->filter(fn ($f) => str_contains(mb_strtolower("{$f['p']->numero_interno} {$f['p']->nombre} {$f['p']->username}"), mb_strtolower($texto)));
         }
         if ($request->query('formato') === 'csv') {
-            return Csv::descargar("prioridad-{$anio}", ['Prioridad', 'Nº', 'Nombre', 'Categoría', 'Grupo', 'Turnos extra (h)', 'Otro municipio (h)', 'Prolongaciones (h)', 'Servicios especiales (h)', 'Total (h)'],
+            return Csv::descargar("prioridad-{$anio}", ['Prioridad', 'Nº', 'Nombre', 'Categoría', 'Grupo', 'Turnos extra (h)', 'Otro municipio (h)', 'Prolongación que cuenta como extra (h)', 'Servicios especiales (h)', 'Total (h)'],
                 $filas->map(fn ($f) => [$f['prioridad'], $f['p']->numero_interno, $f['p']->nombre, $f['p']->categoria, $f['p']->grupo,
                     (float) $f['s']['extra'], (float) $f['s']['mun'], (float) $f['s']['prol'], (float) $f['s']['esp'], (float) $f['s']['total']])->all());
         }
@@ -88,7 +88,7 @@ class PrioridadController extends Controller
         return back()->with('status', "Antigüedad de Nº {$num} guardada: {$txt($nueva)}.");
     }
 
-    public const TIPOS = ['all' => 'Todos', 'extra' => 'Turno extra (Sa Pobla)', 'municipal' => 'Otro municipio', 'prolongacion' => 'Prolongación', 'especifico' => 'Servicio especial'];
+    public const TIPOS = ['all' => 'Todos', 'extra' => 'Turno extra (Sa Pobla)', 'municipal' => 'Otro municipio', 'prolongacion' => 'Prolongación que cuenta como extra', 'especifico' => 'Servicio especial'];
 
     /** Detalle de coberturas de un agente (renderCoberturaAgente). */
     public function show(Request $request, int $id)

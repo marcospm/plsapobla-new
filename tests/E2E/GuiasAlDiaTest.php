@@ -31,7 +31,7 @@ class GuiasAlDiaTest extends E2ETestCase
         'cuadrante' => [
             '/inicio' => ['Mi cuadrante', 'Ver cuadrante completo', 'Cambios de turno'],
             '/cuadrante?mine=1' => ['Mi cuadrante', 'Plantilla', 'Más ▾', 'Descargar PDF', 'Ver leyenda', 'D* Día extra', 'T* Tarde extra', 'D+E Dos turnos', '✎ Notas', 'Pasa el ratón o toca un color para ver qué significa.', 'Puedes elegir tus propios colores', 'Pedir cambio de turno', 'Pedir AP', 'Pedir permiso', 'Quién trabaja ese día', 'Mis notas de este día', '+ Nota', 'Recordármelo', 'Días antes', 'A las', 'Añadir nota', 'Guardar nota', 'Editar', 'Borrar', 'Compartir', 'Generar link'],
-            '/cuadrante' => ['Cuadrante mensual', 'Descargar PDF', 'Pasa el ratón o toca un color para ver qué significa.', 'Puedes elegir tus propios colores', 'Toca un día para ver solo esa columna', 'Toca la casilla de un agente', 'Día 06–18', 'Tarde 18–06', 'Libre de ciclo', 'Vacaciones', 'Asuntos propios', 'Compensación', 'Baja', 'Permiso'],
+            '/cuadrante' => ['Cuadrante mensual', 'Descargar PDF', 'Pasa el ratón o toca un color para ver qué significa.', 'Puedes elegir tus propios colores', 'Toca un día para ver solo esa columna', 'Toca la casilla de un agente', 'Cambiado a mano', 'Día 06–18', 'Tarde 18–06', 'Libre de ciclo', 'Vacaciones', 'Asuntos propios', 'Compensación', 'Baja', 'Permiso'],
         ],
         'cambio-de-turno' => [
             '/inicio' => ['Cambios de turno'],
@@ -66,14 +66,14 @@ class GuiasAlDiaTest extends E2ETestCase
             '/compensacion/nueva' => ['Tus próximos días con turno', 'Turno', 'Motivo (opcional)', 'Enviar'],
         ],
         'turnos-extra' => [
-            '/inicio' => ['Turnos extra', 'por rellenar y enviar', 'Rellenar hoja'],
-            '/turnos-extra' => ['Turnos extra', 'Mi histórico de turnos extra', 'Apuntados (1): tú', 'De momento eres el único apuntado', 'Tu orden de preferencia', 'Sin ordenar', 'turnos sin ordenar', 'Ordenar mis turnos', '▲ Subir', '▼ Bajar', 'Sí, guardar este orden', 'Quitarme', '¿Con cuántos te conformas?', 'te lo volveremos a preguntar', 'Todos los que me toquen', 'Te falta contestar', 'Hasta que no contestes no puedes guardar el orden', 'Se guarda solo', 'Ver detalles', 'Turnos que no puedes hacer', 'Por qué no puedes hacerlo'],
+            '/inicio' => ['Turnos extra', 'por rellenar y enviar', 'Rellenar hoja', 'Te falta terminar tus turnos extra', 'Terminar ahora'],
+            '/turnos-extra' => ['Turnos extra', 'Mi histórico de turnos extra', 'Apuntados (1): tú', 'De momento eres el único apuntado', 'Turnos a los que te puedes apuntar hasta el', 'Ver mi lista de este plazo', 'Tu orden de preferencia', 'Sin ordenar', 'turnos sin ordenar', 'Ordenar mis turnos', '▲ Subir', '▼ Bajar', 'Sí, guardar este orden', 'Quitarme', '¿Con cuántos te conformas?', 'te lo volveremos a preguntar', 'Todos los que me toquen', 'Te falta contestar', 'Hasta que no contestes no puedes guardar el orden', 'Se guarda solo', 'Ver detalles', 'Turnos que no puedes hacer', 'Por qué no puedes hacerlo'],
             '/turnos-extra/local-{ultimo}' => ['Ver mi semana en el cuadrante'],
             '/hojas-horas-extra' => ['Mis hojas de horas extra', 'desde que empieza el turno', 'Editar', 'Cancelar envío'],
         ],
         'prioridad' => [
             '/inicio' => ['Refuerzos y horas', 'Cómputo actual horas extra'],
-            '/prioridad' => ['Tu posición', 'Año natural', 'Buscar'],
+            '/prioridad' => ['Tu posición', 'Prolongación que cuenta como extra', 'Año natural', 'Buscar'],
             '/turnos-extra' => ['Mi histórico de turnos extra'],
         ],
         'prolongacion' => [
@@ -118,7 +118,7 @@ class GuiasAlDiaTest extends E2ETestCase
             '/normativa/bon-govern' => ['Sí, está en la ordenanza', 'No sale en la ordenanza', 'Modificat', 'Modificados', 'Derogados'],
         ],
         'informe-semanal' => [
-            '/inicio' => ['Documentación e informes', 'Informe semanal'],
+            '/inicio' => ['Documentación e informes', 'Informe de fin de semana'],
             '/informes-fin-de-semana' => ['Nuevo informe'],
             '/informes-fin-de-semana/nuevo' => ['Fin de semana', 'Idioma', 'Agente que redacta', 'Nombre (opcional)', 'Crear informe'],
         ],
@@ -148,7 +148,7 @@ class GuiasAlDiaTest extends E2ETestCase
      */
     public const PANTALLAS_GESTOR = [
         'informe-semanal' => [
-            '/informes-fin-de-semana' => ['Recordatorio del informe semanal', 'Día de la semana', 'Hora', 'Guardar recordatorio'],
+            '/informes-fin-de-semana' => ['Recordatorio del informe de fin de semana', 'Día de la semana', 'Hora', 'Guardar recordatorio'],
         ],
         'cambio-de-turno' => [
             '/cambios' => ['Nuevo cambio', 'Cambio manual entre dos agentes'],
@@ -179,7 +179,7 @@ class GuiasAlDiaTest extends E2ETestCase
             '/cuadrantes/ajuste?policia=4&accion=ausencia' => ['Poner una ausencia', 'Permiso', 'Tipo de permiso'],
         ],
         'turnos-extra' => [
-            '/turnos-extra' => ['Gestión', 'Publicar turnos', 'Seleccionar todos los de', 'Continuar', '3 días', '1 semana', '10 días', 'O escribe los días', 'antes del turno', 'desde hoy', 'Apuntarse hasta', 'Turnos abiertos', 'Cambiar plazo', 'Cerrar ya', 'Cerrar igualmente', 'No cerrar', 'Toca un mes o un plazo para marcar todos sus turnos', 'Ojo: ya hay ', 'Avisar de los turnos sin asignar desde estos días antes',
+            '/turnos-extra' => ['Gestión', 'Publicar turnos', 'Seleccionar todos los de', 'Continuar', '3 días', '1 semana', '10 días', 'O escribe los días', 'antes del turno', 'desde hoy', 'Apuntarse hasta', 'Turnos abiertos', 'Cambiar plazo', 'Cerrar este plazo', 'Historial de plazos', 'Se cierra el ', 'Avisar de los turnos sin asignar desde estos días antes',
                 'Quién puede hacerlo', 'Ver y editar', 'Consultar turnos', 'Inscripción', 'En plazo', 'Plazo cerrado', 'Crear un turno a mano', 'Crear turno', 'Cuando lo necesites', 'Cuadrar con las ausencias', 'policías faltan en turnos bajo mínimo', 'Ver por agente', 'Desglose'],
             '/turnos-extra?agente=6' => ['generados por sus ausencias', 'ausencias suyas por publicar', 'Todos los turnos convocados'],
         ],
@@ -261,10 +261,12 @@ class GuiasAlDiaTest extends E2ETestCase
             $this->ok(self::AGENTE, "/hojas-horas-extra/local/{$enviada}", ['accion' => 'enviar', 'd' => ['motivoTareas' => 'Refuerzo']]);
             // Apuntado a dos turnos del mismo mes y sin ordenar, para que salga la segunda parte de la guía.
             $desde = date('Y-m-01', strtotime(date('Y-m-01').' +1 month'));
+            $plazo = null;
             foreach ([1, 2] as $_) {
                 $f = $this->diaLibreHolgado(self::AGENTE, $desde);
                 $desde = date('Y-m-d', strtotime("{$f} +4 days"));
-                $this->ok(1, '/turnos-extra', ['modalidad' => 'turno12', 'fecha' => $f, 'turno' => 'noche', 'plazas' => 1, 'motivo' => 'Refuerzo', 'inscripcion_hasta' => $f.'T12:00']);
+                $plazo ??= $f.'T12:00';
+                $this->ok(1, '/turnos-extra', ['modalidad' => 'turno12', 'fecha' => $f, 'turno' => 'noche', 'plazas' => 1, 'motivo' => 'Refuerzo', 'inscripcion_hasta' => $plazo]);
                 $this->ok(self::AGENTE, '/turnos-extra/apuntarme', ['turnos' => [$this->ultimo('app_vacantes')->id]]);
             }
             // Y uno que no puede hacer, porque ese día trabaja.

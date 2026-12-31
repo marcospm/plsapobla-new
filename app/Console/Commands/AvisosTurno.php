@@ -10,7 +10,7 @@ use Illuminate\Console\Command;
 use Throwable;
 
 #[Signature('avisos:turno')]
-#[Description('Envía los avisos automáticos que tocan ahora: órdenes e instrucciones antes del turno, parte diario antes de acabar, informe semanal el día y a la hora elegidos y hojas de horas extra pendientes de enviar.')]
+#[Description('Envía los avisos automáticos que tocan ahora: órdenes e instrucciones antes del turno, parte diario antes de acabar, informe de fin de semana el día y a la hora elegidos y hojas de horas extra pendientes de enviar.')]
 class AvisosTurno extends Command
 {
     public function handle(AvisosTurnoService $servicio, HojaHorasExtraService $hojas): int

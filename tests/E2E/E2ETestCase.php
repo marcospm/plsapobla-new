@@ -101,23 +101,37 @@ abstract class E2ETestCase extends TestCase
         return date('Y-m-d', strtotime(Fechas::hoy()." {$dias} days"));
     }
 
+    /** @var array<class-string, string> Por clase, el mismo en todas sus pruebas, que comparten la base: si cambiara el minuto entre crear un turno y editarlo, sería otro plazo. */
+    private static array $plazos = [];
+
     /** Plazo para apuntarse a un turno extra (obligatorio): mañana a esta hora. */
     protected function plazo(): string
     {
-        return (new DateTimeImmutable('+1 day', Fechas::tz()))->format('Y-m-d\TH:i');
+        return self::$plazos[static::class] ??= (new DateTimeImmutable('+1 day', Fechas::tz()))->format('Y-m-d\TH:i');
     }
 
     /** Da por terminado el plazo para apuntarse a un turno extra («local-ID» o, de otro municipio, «mun-ID»), para poder repartirlo. */
     protected function terminarPlazo(string $ref): void
     {
+        $limite = gmdate('Y-m-d H:i:s', time() - 3 * 3600);
         if (str_starts_with($ref, 'mun-')) {
-            DB::table('turnos_municipales')->where('id', (int) Str::after($ref, 'mun-'))->update(['inscripcion_hasta' => gmdate('Y-m-d H:i:s', time() - 3 * 3600)]);
-
-            return;
+            $v = DB::table('turnos_municipales')->where('id', (int) Str::after($ref, 'mun-'))->first();
+            DB::table('turnos_municipales')->where('id', $v->id)->update(['inscripcion_hasta' => $limite]);
+        } else {
+            $v = DB::table('app_vacantes')->where('id', (int) Str::after($ref, 'local-'))->first();
+            DB::table('app_vacantes')->where('fecha', $v->fecha)->where('turno', $v->turno)->update(['inscripcion_hasta' => $limite]);
         }
-        $v = DB::table('app_vacantes')->where('id', (int) Str::after($ref, 'local-'))->first();
-        DB::table('app_vacantes')->where('fecha', $v->fecha)->where('turno', $v->turno)
-            ->update(['inscripcion_hasta' => gmdate('Y-m-d H:i:s', time() - 3 * 3600)]);
+        // El periodo acaba con el último de sus turnos.
+        $sigue = fn (string $tabla) => DB::table($tabla)->where('periodo_id', $v->periodo_id)->where('inscripcion_hasta', '>', gmdate('Y-m-d H:i:s'))->exists();
+        if ($v->periodo_id && ! $sigue('app_vacantes') && ! $sigue('turnos_municipales')) {
+            DB::table('app_turnos_extra_periodos')->where('id', $v->periodo_id)->update(['limite' => $limite]);
+        }
+    }
+
+    /** Periodo de inscripción (plazo) de una plaza de turno extra de Sa Pobla. */
+    protected function periodoDe(int $vacanteId): int
+    {
+        return (int) DB::table('app_vacantes')->where('id', $vacanteId)->value('periodo_id');
     }
 
     /** Pasa un turno extra asignado al pasado (la hoja de horas se rellena desde que empieza). Devuelve la fecha que tenía. */
