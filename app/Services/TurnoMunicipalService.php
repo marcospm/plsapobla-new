@@ -289,6 +289,7 @@ class TurnoMunicipalService
         return $id;
     }
 
+    /** Avisa de un turno de otro municipio a toda la plantilla, a cada uno con el turno que tiene ese día. */
     private function anunciar(object $t, ?int $plazasLibres, ?int $excluir, bool $reabierto = false): void
     {
         $urg = (bool) $t->urgente;
@@ -296,10 +297,7 @@ class TurnoMunicipalService
         $f = substr($t->fecha_inicio, 0, 10);
         $base = ($urg ? '🚨 URGENTE · ' : '').($reabierto ? 'Plaza libre de nuevo en turno extra en otro municipio' : 'Nuevo turno extra en otro municipio')
             ." ({$t->municipio}): ".Fechas::corta($f).($t->fecha_fin !== $t->fecha_inicio ? '–'.Fechas::corta($t->fecha_fin) : '')." ({$plz}).";
-        $plantel = Policia::query()->where(fn ($q) => $q->whereNull('activo')->orWhere('activo', true))
-            ->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))
-            ->sinCuentaAdmin()->get()->reject(fn ($p) => (int) $p->id === $excluir);
-        foreach ($plantel as $p) {
+        foreach ($this->avisos->plantel($excluir) as $p) {
             $this->avisos->campana((int) $p->id, $urg ? 'warning' : 'info', "{$base} Tu turno ese día: ".TurnoExtraService::resumenDia((int) $p->id, $f).'. '.($urg ? 'Se necesita cobertura lo antes posible. Apúntate si puedes.' : 'Apúntate si puedes cubrirlo.'), "/turnos-extra/mun-{$t->id}", 'turnos-extra');
         }
     }
@@ -311,7 +309,7 @@ class TurnoMunicipalService
         }
         [$municipio, $plazas, $ini, $fin, $hi, $hf, $detalle] = self::validarDatos($d);
         $limite = TurnoExtraService::limite($d['inscripcion_hasta'] ?? null, new DateTimeImmutable("{$ini} {$hi}", Fechas::tz()), false, true);
-        [$antes, $asignados] = ComoUsuario::run($u, function () use ($u, $id, $municipio, $plazas, $ini, $fin, $hi, $hf, $detalle, $limite, $d) {
+        [$antes, $cambioHorario, $inscripciones] = ComoUsuario::run($u, function () use ($u, $id, $municipio, $plazas, $ini, $fin, $hi, $hf, $detalle, $limite, $d) {
             Bloqueo::tomar(TurnoExtraService::COLA);
             $t = $this->find($id, true) ?? throw new ErrorNegocio('Turno extra en otro municipio no encontrado.');
             $asig = $this->inscripciones($id)->where('estado', 'asignado');
@@ -320,6 +318,11 @@ class TurnoMunicipalService
             }
             $nuevo = (object) ['id' => $id, 'fecha_inicio' => $ini, 'fecha_fin' => $fin, 'hora_inicio' => $hi, 'hora_fin' => $hf];
             $cambio = $ini !== substr($t->fecha_inicio, 0, 10) || $fin !== substr($t->fecha_fin, 0, 10) || $hi !== $t->hora_inicio || $hf !== $t->hora_fin;
+            $ahora = new DateTimeImmutable('now', Fechas::tz());
+            if ($cambio && new DateTimeImmutable("{$ini} {$hi}", Fechas::tz()) <= $ahora
+                && ($ini !== substr($t->fecha_inicio, 0, 10) || new DateTimeImmutable(substr($t->fecha_inicio, 0, 10)." {$t->hora_inicio}", Fechas::tz()) > $ahora)) {
+                throw new ErrorNegocio('No se puede mover un turno extra a un día u hora que ya ha pasado.');
+            }
             if ($cambio) {
                 $conf = [];
                 foreach ($asig as $i) {
@@ -346,11 +349,17 @@ class TurnoMunicipalService
                 app(PeriodosExtraService::class)->poner($u, [$this->grupo($id)], $limite);
             }
 
-            return [$cambio ? $t : null, $asig];
+            return [$t, $cambio, $this->inscripciones($id)];
         });
-        $this->avisos->campanaPlantel('info', "Turno extra actualizado ({$municipio}): ".Fechas::corta($ini).($fin !== $ini ? '–'.Fechas::corta($fin) : '')." · {$hi}–{$hf}.", "/turnos-extra/mun-{$id}", 'turnos-extra', (int) $u->id);
-        if ($antes) {
-            foreach ($asignados as $i) {
+        // Del plazo ya avisa PeriodosExtraService: aquí, solo si cambia el turno, las plazas o el detalle.
+        if ($cambioHorario || $antes->municipio !== $municipio || ($antes->plazas === null ? null : (int) $antes->plazas) !== $plazas || trim((string) $antes->detalle) !== trim((string) $detalle)) {
+            $era = $cambioHorario ? ' Antes era el '.Fechas::corta($antes->fecha_inicio).", {$antes->hora_inicio}–{$antes->hora_fin}." : '';
+            foreach ($inscripciones->where('estado', 'inscrito')->where('policia_id', '!=', $u->id) as $i) {
+                $this->avisos->campana((int) $i->policia_id, 'info', "Ha cambiado un turno extra al que te apuntaste en {$municipio}: ".Fechas::corta($ini).($fin !== $ini ? '–'.Fechas::corta($fin) : '').", {$hi}–{$hf}.{$era}", "/turnos-extra/mun-{$id}", 'turnos-extra');
+            }
+        }
+        if ($cambioHorario) {
+            foreach ($inscripciones->where('estado', 'asignado') as $i) {
                 $this->avisos->campana((int) $i->policia_id, 'info', "Han actualizado tu turno extra asignado en {$municipio}: ".Fechas::corta($ini)." {$hi}–{$hf}.", "/turnos-extra/mun-{$id}", 'turnos-extra');
             }
         }
@@ -676,6 +685,30 @@ class TurnoMunicipalService
             throw new ErrorNegocio('Solo el administrador o un responsable del cuadrante pueden cerrar el periodo de inscripción.');
         }
         app(PeriodosExtraService::class)->cerrar($u, ($this->grupo($id) ?? throw new ErrorNegocio('Turno no encontrado.'))['periodo']);
+    }
+
+    /**
+     * Turnos de otros municipios por empezar que tiene un agente (su inscripción asignada).
+     *
+     * @return Collection<int, object>
+     */
+    public static function asignadosPorHacer(int $pid): Collection
+    {
+        $ahora = new DateTimeImmutable('now', Fechas::tz());
+
+        return DB::table(self::I.' as i')->join(self::T.' as t', 't.id', '=', 'i.turno_municipal_id')->where('i.policia_id', $pid)->where('i.estado', 'asignado')
+            ->where('t.fecha_inicio', '>=', Fechas::hoy())->orderBy('t.fecha_inicio')->get(['i.id', 't.municipio', 't.fecha_inicio', 't.hora_inicio'])
+            ->filter(fn ($i) => new DateTimeImmutable(substr($i->fecha_inicio, 0, 10)." {$i->hora_inicio}", Fechas::tz()) > $ahora)->values();
+    }
+
+    /** Se elimina al agente: sus turnos por empezar quedan libres y deja de estar apuntado a los demás. */
+    public function soltarTodo(Policia $u, int $pid): void
+    {
+        foreach (self::asignadosPorHacer($pid) as $i) {
+            $this->desasignar($u, (int) $i->id);
+        }
+        DB::table(self::I)->where('policia_id', $pid)->where('estado', 'inscrito')
+            ->whereIn('turno_municipal_id', DB::table(self::T)->where('fecha_inicio', '>=', Fechas::hoy())->select('id'))->update(['estado' => 'cancelado']);
     }
 
     /** Quita una asignación. Si quien la quita es el propio agente, renuncia; con $deshacer («Deshacer» tras asignar), sigue apuntado. */

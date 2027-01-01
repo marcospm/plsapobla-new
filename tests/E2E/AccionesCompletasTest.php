@@ -298,7 +298,7 @@ class AccionesCompletasTest extends E2ETestCase
         $this->ok(1, '/ap', ['policia_id' => self::AGENTE, 'fecha' => $dias[2], 'turno' => $dias[3], 'motivo' => '']);
         $ap = (int) $this->ultimo('app_solicitudes_ap')->id;
 
-        $this->assertStringContainsString('Hay que cancelarlo antes de deshacer el cambio', $this->rechazado(1, "/cambios/{$id}/cancelar"));
+        $this->assertStringContainsString('Hay que cancelar esa ausencia antes de deshacer el cambio', $this->rechazado(1, "/cambios/{$id}/cancelar"));
         $this->assertSame('aprobada', $this->estado('app_solicitudes_cambio', $id));
         $this->assertSame(["ap:{$dias[3]}"], $this->tiposDia(self::AGENTE, $dias[2]));
 

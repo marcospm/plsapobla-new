@@ -452,6 +452,29 @@ class TurnoExtraService
         });
     }
 
+    /**
+     * Plazas de turnos extra por empezar que tiene un agente.
+     *
+     * @return Collection<int, object>
+     */
+    public static function plazasPorHacer(int $pid): Collection
+    {
+        $ahora = new DateTimeImmutable('now', Fechas::tz());
+
+        return DB::table(self::TABLA)->where('policia_asignado_id', $pid)->where('fecha', '>=', Fechas::hoy())->orderBy('fecha')->get()
+            ->filter(fn ($v) => Fechas::inicioTurno(substr((string) $v->fecha, 0, 10), (string) $v->turno) > $ahora)->values();
+    }
+
+    /** Se elimina al agente: sus turnos extra por empezar quedan libres y deja de estar apuntado a los demás. */
+    public function soltarTodo(Policia $u, int $pid): void
+    {
+        foreach (self::plazasPorHacer($pid) as $v) {
+            $this->desasignar($u, (int) $v->id);
+        }
+        $this->marcarCancelado(DB::table(self::TABLA)->where('fecha', '>=', Fechas::hoy())->where('inscripciones', 'like', '%policiaId%')->get(), $pid);
+        DB::table(RepartoExtraService::PREFERENCIAS)->where('policia_id', $pid)->where('fecha', '>=', Fechas::hoy())->delete();
+    }
+
     private function marcarCancelado(iterable $vacantes, int $pid, bool $tambienAsignado = false): void
     {
         foreach ($vacantes as $v) {
@@ -755,11 +778,7 @@ class TurnoExtraService
             $base = "{$pref}Plaza libre de nuevo en turno extra: {$label} el ".Fechas::corta($fecha)."{$mot}.";
         }
         $suf = $urgente ? 'Se necesita cobertura lo antes posible. Apúntate si puedes.' : 'Apúntate si puedes cubrirlo.';
-        $plantel = Policia::query()->where(fn ($q) => $q->whereNull('activo')->orWhere('activo', true))
-            ->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))
-            ->sinCuentaAdmin()->get()
-            ->reject(fn ($p) => (int) $p->id === $excluir);
-        foreach ($plantel as $p) {
+        foreach ($this->avisos->plantel($excluir) as $p) {
             $this->avisos->campana((int) $p->id, $urgente ? 'warning' : 'info', "{$base} Tu turno ese día: ".self::resumenDia((int) $p->id, $fecha).". {$suf}", "/turnos-extra/local-{$vacanteId}", 'turnos-extra');
         }
     }
@@ -1412,7 +1431,12 @@ class TurnoExtraService
         foreach ($g['asignadas'] as $v) {
             $this->avisos->campana((int) $v->policia_asignado_id, 'warning', "Se ha eliminado el turno extra {$label} del ".Fechas::corta($g['fecha']).' (estabas asignado).', '/turnos-extra', 'turnos-extra');
         }
-        $this->avisos->campanaPlantel('warning', "Se ha eliminado el turno extra {$label} del ".Fechas::corta($g['fecha']).'.'.($g['asignadas']->count() ? " ({$g['asignadas']->count()} asignación(es) anulada(s))." : ''), '/turnos-extra', 'turnos-extra', (int) $u->id);
+        // De un turno que ya ha pasado, a los que solo estaban apuntados no les dice nada.
+        foreach ($g['fecha'] >= Fechas::hoy() ? array_keys(self::apuntados($g)) : [] as $pid) {
+            if ($pid !== (int) $u->id) {
+                $this->avisos->campana($pid, 'warning', "Se ha eliminado el turno extra {$label} del ".Fechas::corta($g['fecha']).' al que te habías apuntado.', '/turnos-extra', 'turnos-extra');
+            }
+        }
 
         return ['eliminadas' => $g['vacantes']->count(), 'desasignados' => $g['asignadas']->count()];
     }
@@ -1437,10 +1461,14 @@ class TurnoExtraService
         $urgente = false;
         $periodos = app(PeriodosExtraService::class);
 
-        [$g, $rep, $cambioHorario] = ComoUsuario::autorizado($u, function () use ($u, $vacanteId, $fecha, $turno, $plazas, $motivo, $limite, $urgente, $periodos) {
+        [$antes, $g, $rep, $cambioHorario] = ComoUsuario::autorizado($u, function () use ($u, $vacanteId, $fecha, $turno, $plazas, $motivo, $limite, $urgente, $periodos) {
             Bloqueo::tomar(self::COLA);
             $g = $this->grupo($vacanteId, true) ?? throw new ErrorNegocio('Turno extra no encontrado.');
             $cambio = $fecha !== $g['fecha'] || $turno !== $g['turno'];
+            $ahora = new DateTimeImmutable('now', Fechas::tz());
+            if ($cambio && Fechas::inicioTurno($fecha, $turno) <= $ahora && ($fecha !== $g['fecha'] || Fechas::inicioTurno($g['fecha'], $g['turno']) > $ahora)) {
+                throw new ErrorNegocio('No se puede mover un turno extra a un día u hora que ya ha pasado.');
+            }
             if ($cambio && DB::table(self::TABLA)->where('fecha', $fecha)->where('turno', $turno)->exists()) {
                 throw new ErrorNegocio('Ya existe otra convocatoria de '.CuadranteMensual::labelTurno($turno).' el '.Fechas::corta($fecha).'.');
             }
@@ -1493,12 +1521,20 @@ class TurnoExtraService
             }
             $g2 = $this->grupoDe($fecha, $turno);
 
-            return [$g2, $g2['rep'], $cambio];
+            return [$g, $g2, $g2['rep'], $cambio];
         });
 
         $label = CuadranteMensual::labelTurno($g['turno']);
         $plz = $g['sinLimite'] ? 'sin límite de plazas' : $g['plazasTotales'].' plaza'.($g['plazasTotales'] > 1 ? 's' : '');
-        $this->avisos->campanaPlantel('info', "Turno extra actualizado: {$label} el ".Fechas::corta($g['fecha'])." ({$plz}).", "/turnos-extra/local-{$rep}", 'turnos-extra', (int) $u->id);
+        // Del plazo ya avisa PeriodosExtraService: aquí, solo si cambia el turno, las plazas o el motivo.
+        if ($cambioHorario || $antes['plazasTotales'] !== $g['plazasTotales'] || trim((string) $antes['motivo']) !== trim((string) $g['motivo'])) {
+            $era = $cambioHorario ? ' Antes era '.CuadranteMensual::labelTurno($antes['turno']).' el '.Fechas::corta($antes['fecha']).'.' : '';
+            foreach (array_keys(self::apuntados($antes)) as $pid) {
+                if ($pid !== (int) $u->id) {
+                    $this->avisos->campana($pid, 'info', "Ha cambiado un turno extra al que te apuntaste: {$label} el ".Fechas::corta($g['fecha'])." ({$plz}).{$era}", "/turnos-extra/local-{$rep}", 'turnos-extra');
+                }
+            }
+        }
         if ($cambioHorario) {
             foreach ($g['asignadas'] as $v) {
                 $this->avisos->campana((int) $v->policia_asignado_id, 'info', 'Han actualizado tu turno extra asignado al '.Fechas::corta($g['fecha'])." ({$label}).", "/turnos-extra/local-{$v->id}", 'turnos-extra');
@@ -2035,6 +2071,17 @@ class TurnoExtraService
         return $out;
     }
 
+    /** retirarCoberturas() de todos los días de un periodo (bajas, permisos y vacaciones). */
+    public function retirarCoberturasDelPeriodo(Policia $u, string $tipo, int $pid, string $inicio, string $fin): void
+    {
+        $dias = [];
+        for ($f = substr($inicio, 0, 10); $f <= substr($fin, 0, 10); $f = date('Y-m-d', strtotime($f.' +1 day'))) {
+            $dias[] = [$f, 'dia'];
+            $dias[] = [$f, 'noche'];
+        }
+        $this->retirarCoberturas($u, $tipo, $pid, $dias);
+    }
+
     /**
      * Se ha deshecho una ausencia aprobada: su cobertura ya no hace falta. Las plazas de ese agente
      * sin nadie asignado se quitan; si alguna ya estaba asignada, se deja y se avisa a quien aprueba
@@ -2046,7 +2093,7 @@ class TurnoExtraService
     {
         $p = Policia::find($pid);
         $agente = (object) ['id' => $pid, 'numero' => (string) ($p?->numero_interno ?: $pid)];
-        $etiqueta = ['vacaciones' => 'las vacaciones', 'ap' => 'el AP', 'compensacion' => 'la compensación'][$tipo] ?? 'la ausencia';
+        $etiqueta = ['vacaciones' => 'las vacaciones', 'ap' => 'el AP', 'compensacion' => 'la compensación', 'baja' => 'la baja', 'permiso' => 'el permiso'][$tipo] ?? 'la ausencia';
         if (! $dias) {
             return;
         }
@@ -2064,7 +2111,7 @@ class TurnoExtraService
                     $libres = $mias->whereNull('policia_asignado_id');
                     $quedan = $g ? $g['vacantes']->count() - $libres->count() : 0;
                     // Si no queda ninguna plaza en ese día y turno, los apuntados se quedan sin convocatoria: se les avisa.
-                    $inscritos = $quedan === 0 ? array_column($this->inscritosActivosDe($libres), 'policiaId') : [];
+                    $inscritos = $quedan === 0 && $fecha >= Fechas::hoy() ? array_column($this->inscritosActivosDe($libres), 'policiaId') : [];
                     if ($libres->isNotEmpty()) {
                         DB::table(self::TABLA)->whereIn('id', $libres->pluck('id'))->delete();
                     }

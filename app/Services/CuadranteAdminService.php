@@ -296,7 +296,14 @@ class CuadranteAdminService
             }
         });
         // Guarda la fase de referencia del grupo (la que tendría el 01/01/2027) para alinear tramos futuros.
-        $this->state->actualizar($u, function (array &$pl) use ($grupos, $grupoId, $fase, $ini) {
+        $this->state->actualizar($u, function (array &$pl) use ($grupos, $grupoId, $fase, $ini, $fin, $pids) {
+            // Los días regenerados ya no llevan el ajuste a mano que tenían: quitarlo devolvería un turno de antes.
+            foreach (array_keys($pl['meta']['ajustesManuales'] ?? []) as $k) {
+                [$pid, $dia] = explode('|', (string) $k) + [1 => ''];
+                if (in_array((int) $pid, $pids, true) && $dia >= $ini && $dia <= $fin) {
+                    unset($pl['meta']['ajustesManuales'][$k]);
+                }
+            }
             $meta = collect($pl['meta']['gruposCuadrante'] ?? [])->keyBy(fn ($g) => (int) ($g['id'] ?? 0))->all();
             foreach ($grupos as $g) {
                 $fRef = $grupoId !== null && $fase !== null ? ((($fase + (int) (new DateTimeImmutable($ini))->diff(new DateTimeImmutable(self::REFERENCIA))->format('%r%a')) % 6) + 6) % 6 : $g['faseOffset'];
@@ -1011,6 +1018,9 @@ class CuadranteAdminService
         $this->assertAjustar($u);
         $f = self::fecha($f, 'Fecha no válida.');
         $aj = $this->state->meta()['ajustesManuales']["{$pid}|{$f}"] ?? throw new ErrorNegocio('Ese día no tiene un ajuste manual.');
+        if (! $this->ajuste($pid, $f)) {
+            throw new ErrorNegocio('Ese día ha cambiado después del ajuste manual: ya no se puede quitar. Pon a mano lo que haga.');
+        }
         $dias = [$f];
         if ($otro = $aj['movido'] ?? null) {
             if (($this->ajuste($pid, $otro)['movido'] ?? null) !== $f) {

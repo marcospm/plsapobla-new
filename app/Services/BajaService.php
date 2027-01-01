@@ -201,6 +201,17 @@ class BajaService extends AusenciaService
         if ($s->estado === 'aprobada') {
             return $this->editarAprobada($user, $s, $ini, $fin, $motivo);
         }
+        // Las rechazadas o canceladas no ocupan esos días.
+        if ($s->estado === 'pendiente_aprobacion') {
+            $pid = (int) $s->solicitante_id;
+            $otra = DB::table(self::TABLA)->where('solicitante_id', $pid)->where('id', '!=', $id)->whereIn('estado', Ausencias::ACTIVOS)
+                ->where('fecha_inicio', '<=', $fin)->where('fecha_fin', '>=', $ini)->exists();
+            if ($otra) {
+                throw new ErrorNegocio('Hay otra baja que solapa con esas fechas.');
+            }
+            $this->ausencias->assertSinConflictos('baja', $pid, $ini, $fin, ['bajaId' => $id],
+                $pid === (int) $user->id ? null : (string) (Policia::whereKey($pid)->value('numero_interno') ?: $pid));
+        }
         ComoUsuario::run($user, fn () => DB::table(self::TABLA)->where('id', $id)->update([
             'fecha_inicio' => $ini, 'fecha_fin' => $fin, 'motivo' => trim($motivo),
         ]));
@@ -240,7 +251,17 @@ class BajaService extends AusenciaService
                 ]);
             });
 
-            return $this->aprobarYAplicar($user, $id, 'modificada');
+            $aplicada = $this->aprobarYAplicar($user, $id, 'modificada');
+            // Los días que salen de la baja vuelven a ser de trabajo: su cobertura ya no hace falta.
+            $coberturas = app(TurnoExtraService::class);
+            if ($iniAnt < $ini) {
+                $coberturas->retirarCoberturasDelPeriodo($user, 'baja', $pid, $iniAnt, min($finAnt, date('Y-m-d', strtotime("{$ini} -1 day"))));
+            }
+            if ($finAnt > $fin) {
+                $coberturas->retirarCoberturasDelPeriodo($user, 'baja', $pid, max($iniAnt, date('Y-m-d', strtotime("{$fin} +1 day"))), $finAnt);
+            }
+
+            return $aplicada;
         });
     }
 
@@ -463,6 +484,7 @@ class BajaService extends AusenciaService
 
         $this->resolver($user, $id, 'cancelar', $motivo);
         if ($estabaAprobada) {
+            app(TurnoExtraService::class)->retirarCoberturasDelPeriodo($user, 'baja', (int) $s->solicitante_id, $s->fecha_inicio, $s->fecha_fin);
             try {
                 ComoUsuario::autorizado($user, function () use ($id) {
                     DB::table('app_vacantes')->where('solicitud_baja_id', $id)->whereNull('policia_asignado_id')->delete();

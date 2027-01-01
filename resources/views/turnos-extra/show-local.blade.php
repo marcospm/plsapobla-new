@@ -9,6 +9,7 @@
 @section('content')
 <div class="container">
     @include('turnos-extra._cabecera')
+    @include('turnos-extra._no-tocado')
     @include('turnos-extra._reanunciar', ['hidden' => $oculto, 'conPlazo' => true])
 
     {{-- Acciones del propio agente --}}

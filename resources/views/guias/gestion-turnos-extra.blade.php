@@ -241,8 +241,8 @@
         <tr><td>Desasignar</td><td>Quita el turno al agente y de su cuadrante. Él recibe un aviso; el resto, no. La plaza queda libre y él sigue apuntado.</td></tr>
         <tr><td>Intercambiar</td><td>Cambia los turnos extra de dos agentes que ya los tienen asignados. Solo sale si hay otro turno extra asignado con el que cambiar. No altera los turnos que cuentan para el número con el que se conforma cada uno.</td></tr>
         <tr><td>Asignar por urgencia</td><td>Da el turno a cualquier agente, aunque no se haya apuntado y sin seguir el orden.</td></tr>
-        <tr><td>Editar</td><td>Cambia la fecha, el horario, las plazas, el motivo o el plazo. <strong>Se avisa a la plantilla.</strong></td></tr>
-        <tr><td>Eliminar</td><td>Borra la convocatoria entera. Si alguien la tenía asignada, el turno sale de su cuadrante. <strong>Se avisa a la plantilla.</strong></td></tr>
+        <tr><td>Editar</td><td>Cambia la fecha, el horario, las plazas, el motivo o el plazo. No se puede mover a un día que ya ha pasado. <strong>Se avisa a los apuntados y, si cambia la fecha o el horario, a los asignados.</strong></td></tr>
+        <tr><td>Eliminar</td><td>Borra la convocatoria entera. Si alguien la tenía asignada, el turno sale de su cuadrante. <strong>Se avisa solo a los apuntados y a los asignados.</strong></td></tr>
     </table>
 </x-guia-paso>
 <x-guia-si-no>
@@ -262,7 +262,7 @@
 <div class="guia-caja guia-nota">
     <p class="guia-caja-titulo">Si una ausencia cambia después de publicar</p>
     <ul class="mb-0">
-        <li><strong>Se anula la ausencia</strong> (por ejemplo, el agente ya no hace vacaciones): repasa el turno. La convocatoria no siempre se borra sola; si ya no hace falta, elimínala.</li>
+        <li><strong>Se anula la ausencia</strong> (por ejemplo, el agente ya no hace vacaciones): si la plaza de su cobertura está libre, se retira sola y se avisa a los apuntados. Si ya la tiene alguien, se avisa a quien aprueba para que decida.</li>
         <li><strong>Alguien no puede venir hoy y ya sabes quién lo cubre:</strong> no hace falta crear el turno. Al poner la baja en el cuadrante general, contesta que se cubre por urgencia y elige al agente: queda asignado como turno extra.</li>
         <li><strong>Un agente hace horas de más y no hace falta convocarlas:</strong> en el cuadrante general, toca su día y elige <strong>Añadir horas extra</strong> (si ese día libra, <strong>Ponerle a trabajar</strong> y <strong>Otras horas</strong>). Pon a qué hora empieza y termina (solo las horas de más) y el motivo. Antes de guardar ves cuántas horas haría seguidas y cuántas se suman. Queda asignado como turno extra, cuenta sus horas y le llega un aviso; a la plantilla no. En la misma pantalla las puedes <strong>Quitar</strong>.</li>
         <li><strong>Le alargas la jornada desde el cuadrante:</strong> toca su día y <strong>Cambiar turno u horario</strong>. En <strong>Otro horario</strong> pon a qué hora empieza y termina, y en <strong>Cuenta como</strong>, si es Día o Tarde. Hasta 12 h no suma. Lo que pase de 12 h se suma solo como horas extra: por ejemplo, un Día de 06:00 a 20:00 suma 2 h. Lo ves antes de guardar. Si vuelves a dejarla en 12 h o menos, o quitas el ajuste, esas horas extra desaparecen y se avisa al agente. Las prolongaciones van aparte: normalmente no cuentan.</li>
@@ -316,16 +316,16 @@
     <tr><td>Publicar</td><td><strong>Toda la plantilla</strong>, menos quien publica. Un solo aviso si publicas varios turnos juntos.</td></tr>
     <tr><td>Cambiar plazo · Cerrar plazo</td><td>Solo los apuntados a esos turnos. Cuando un plazo acaba en su fecha, nadie.</td></tr>
     <tr><td>Apuntar a un agente</td><td>Solo ese agente.</td></tr>
-    <tr><td>Asignar</td><td>Solo ese agente. Los que no reciben el turno no reciben ningún aviso.</td></tr>
+    <tr><td>Asignar</td><td>Ese agente, al momento. Cuando terminas de repartir los turnos de ese plazo, los apuntados que se han quedado sin alguno también reciben su aviso, al momento. Si lo dejas a medias, los de los turnos ya cubiertos lo reciben a la mañana siguiente.</td></tr>
     <tr><td>Deshacer · Desasignar</td><td>Solo ese agente.</td></tr>
     <tr><td>Avisar de nuevo a la plantilla</td><td>Toda la plantilla.</td></tr>
-    <tr><td>Editar · Eliminar</td><td>Toda la plantilla.</td></tr>
+    <tr><td>Editar · Eliminar</td><td>Solo los apuntados y los asignados a ese turno.</td></tr>
 </table>
 
 <h2 class="guia-part">Dudas habituales</h2>
 <div class="guia-caja guia-info">
     <p class="guia-caja-titulo">He publicado un turno por error. ¿Qué hago?</p>
-    <p>Abre su ficha y toca <strong>Eliminar</strong>. La plantilla recibe un aviso de que se ha eliminado.</p>
+    <p>Abre su ficha y toca <strong>Eliminar</strong>. Los apuntados y los asignados reciben un aviso de que se ha eliminado.</p>
 </div>
 <div class="guia-caja guia-info">
     <p class="guia-caja-titulo">Un turno que falta cubrir no sale en «Publicar turnos». ¿Por qué?</p>

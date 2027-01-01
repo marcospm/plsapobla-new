@@ -171,7 +171,10 @@
                 <summary>Zona peligrosa</summary>
                 <div class="zona-peligro-cuerpo">
                     <p class="text-muted">Eliminar marca a Nº {{ $p->numero_interno ?: $p->username }} como eliminado: deja de poder entrar y sale de las listas y del cuadrante. Su historial se conserva.</p>
-                    <form method="POST" action="{{ route('policias.destroy', $p->id) }}" data-confirmar="¿Eliminar a Nº {{ $p->numero_interno ?: $p->username }}? Deja de poder entrar y sale de las listas." data-confirmar-boton="Eliminar" data-confirmar-peligro>
+                    @if ($seCancela !== '')
+                        <p class="alert alert-warning">Al eliminarlo se cancela lo que tiene a medias: {{ $seCancela }}. Los turnos extra quedan libres y se avisa a los compañeros de sus cambios.</p>
+                    @endif
+                    <form method="POST" action="{{ route('policias.destroy', $p->id) }}" data-confirmar="¿Eliminar a Nº {{ $p->numero_interno ?: $p->username }}? Deja de poder entrar y sale de las listas.{{ $seCancela !== '' ? ' Se cancelan: '.$seCancela.'.' : '' }}" data-confirmar-boton="Eliminar" data-confirmar-peligro>
                         @csrf
                         <button class="btn btn-danger" type="submit">Eliminar usuario</button>
                     </form>

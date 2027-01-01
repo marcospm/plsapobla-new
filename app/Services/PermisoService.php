@@ -166,6 +166,9 @@ class PermisoService extends AusenciaService
         $s = $this->cargarCancelable($id, $user, $motivo);
         $porSolicitante = (int) $s->solicitante_id === (int) $user->id;
         $this->resolver($user, $id, 'cancelar', $motivo);
+        if ($s->estado === 'aprobada') {
+            app(TurnoExtraService::class)->retirarCoberturasDelPeriodo($user, 'permiso', (int) $s->solicitante_id, $s->fecha_inicio, $s->fecha_fin);
+        }
         $s = $this->find($id);
         if ($porSolicitante) {
             $this->avisarCancelada($user, $id, 'permisos');

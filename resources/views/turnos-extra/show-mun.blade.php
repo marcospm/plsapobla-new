@@ -5,6 +5,7 @@
 @section('content')
 <div class="container">
     @include('turnos-extra._cabecera')
+    @include('turnos-extra._no-tocado')
     @include('turnos-extra._reanunciar', ['conPlazo' => true])
 
     <div class="actions d-flex gap-2 mb-4" style="flex-wrap:wrap;align-items:flex-start">

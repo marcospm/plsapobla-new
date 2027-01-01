@@ -188,7 +188,7 @@
             });
         })(area, [], false);
         return out.map(function (l) {
-            return { numerada: l.numerada, html: (l.numerada ? l.html : l.html.replace(/^((?:<[^>]+>|\s)*)(?:[-*•·]|\d+[.)])\s*/, '$1')).trim() };
+            return { numerada: l.numerada, html: (l.numerada ? l.html : l.html.replace(/^((?:<[^>]+>|\s)*)(?:[-*•·]|\d+[.)](?!\d))\s*/, '$1')).trim() };
         }).filter(function (l) { return l.html.replace(/<[^>]+>|&nbsp;/g, '').trim(); });
     }
     function servicios(ls) {

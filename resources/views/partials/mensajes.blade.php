@@ -1,7 +1,7 @@
 {{--
     Mensajes de la página: lo que acaba de pasar (con «Deshacer» si se puede) y todos los errores a la vez.
     Los errores de un campo concreto también salen junto a ese campo (partials/interfaz-js).
-    session('avisoAbierto'): texto del aviso que se ha tocado en el móvil, para saber qué era.
+    session('avisoAbierto'): texto del aviso que se ha tocado, para saber qué era.
     session('deshacer'): ['url' => …, 'campos' => [nombre => valor], 'texto' => 'Deshacer', 'pregunta' => '¿…?']
 --}}
 @php
@@ -11,7 +11,7 @@
 @if (session('status') || session('avisoAbierto') || $mensajesError->isNotEmpty())
     <div class="container mensajes-pagina">
         @if (session('avisoAbierto'))
-            <div class="alert alert-info" id="aviso-abierto" role="status"><span><strong>Tu aviso:</strong> {{ session('avisoAbierto') }}</span></div>
+            <div class="alert alert-info" id="aviso-abierto" role="status"><span><strong>Tu aviso:</strong> <span class="pre-line">{{ session('avisoAbierto') }}</span></span></div>
         @endif
         @if (session('status'))
             <div @class(['alert', 'alert-success', 'alert-deshacer' => $deshacer]) role="status">

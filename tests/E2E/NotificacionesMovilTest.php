@@ -189,7 +189,9 @@ class NotificacionesMovilTest extends E2ETestCase
     public function test_04_un_turno_extra_publicado_llega_al_movil_en_la_misma_peticion(): void
     {
         $this->marcar(self::AGENTE, ['turnos-extra']);
-        $envios = $this->enviados(fn () => $this->ok(1, '/turnos-extra', ['modalidad' => 'turno12', 'fecha' => $this->dia(20), 'turno' => 'dia', 'plazas' => 1, 'motivo' => 'Refuerzo', 'inscripcion_hasta' => $this->plazo()]));
+        $this->ok(1, '/cuadrantes/generar', ['grupo' => 1, 'desde' => $this->dia(0), 'hasta' => $this->dia(40), 'fase' => 0, 'forzar' => 1]);
+        $libre = $this->diaLibreHolgado(self::AGENTE, $this->dia(20));
+        $envios = $this->enviados(fn () => $this->ok(1, '/turnos-extra', ['modalidad' => 'turno12', 'fecha' => $libre, 'turno' => 'dia', 'plazas' => 1, 'motivo' => 'Refuerzo', 'inscripcion_hasta' => $this->plazo()]));
         $push = array_values(array_filter($envios, fn (Request $r) => $r->url() === self::URL));
         $this->assertNotEmpty($push);
         $this->assertSame('Turnos extra', $this->leer($push[0])['titulo']);

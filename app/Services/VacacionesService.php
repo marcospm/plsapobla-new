@@ -482,7 +482,8 @@ class VacacionesService extends AusenciaService
         try {
             $servicios = $this->contarServicios((int) $agente->id, $p['inicio'], $p['fin']);
         } catch (ErrorNegocio $e) {
-            throw new ErrorNegocio("Nº {$num}: ".str_replace('No tienes cuadrante', 'no tiene cuadrante', $e->getMessage()));
+            $suyo = self::enTercera($e->getMessage());
+            throw new ErrorNegocio("Nº {$num}".($suyo === $e->getMessage() ? ': ' : ' ').$suyo);
         }
         $this->ausencias->assertFueraSantAntoni($p['inicio'], $p['fin'], 'vacaciones');
         $max = $this->maxDiasAnuales($agente, $p['anio']);
@@ -761,12 +762,7 @@ class VacacionesService extends AusenciaService
                 Log::warning('Vacaciones canceladas, pero no se pudieron quitar sus vacantes', ['vacaciones' => $id, 'error' => $e->getMessage()]);
             }
             // Las coberturas creadas desde «Ausencias por cubrir» no llevan solicitud_vacaciones_id: se buscan por agente.
-            $dias = [];
-            for ($f = substr($s->fecha_inicio, 0, 10); $f <= substr($s->fecha_fin, 0, 10); $f = date('Y-m-d', strtotime($f.' +1 day'))) {
-                $dias[] = [$f, 'dia'];
-                $dias[] = [$f, 'noche'];
-            }
-            app(TurnoExtraService::class)->retirarCoberturas($user, 'vacaciones', (int) $s->solicitante_id, $dias);
+            app(TurnoExtraService::class)->retirarCoberturasDelPeriodo($user, 'vacaciones', (int) $s->solicitante_id, $s->fecha_inicio, $s->fecha_fin);
         }
         $s = $this->find($id);
         if ($porSolicitante) {

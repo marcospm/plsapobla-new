@@ -33,7 +33,7 @@
 <x-guia-paso numero="3" titulo="La lista de avisos" img="n03-lista.png" movil alt="Lista Mis notificaciones con filtros">
     <p>En <strong>Avisos recibidos</strong> tienes la lista. Arriba, plegado, está <strong>Ajustes de las notificaciones</strong>: tócalo para elegir qué recibes. Si te queda alguno por leer, el botón <strong>Ver … sin leer</strong> te lleva directo.</p>
     <p>Los avisos salen agrupados por día, los más nuevos arriba. Los que no has leído llevan la marca <strong>Nueva</strong>.</p>
-    <p><strong>Toca un aviso</strong> para ir a la pantalla donde está lo que te explica (por ejemplo, tu solicitud de vacaciones). Al abrirlo, queda leído.</p>
+    <p><strong>Toca un aviso</strong> para ir a la pantalla donde está lo que te explica (por ejemplo, tu solicitud de vacaciones), con el texto del aviso arriba (<strong>Tu aviso</strong>). Al abrirlo, queda leído.</p>
     <p>Con <strong>Sin leer</strong> ves solo los que no has leído, y con los botones de cada tipo (Vacaciones, Turnos extra…) los filtras por tema.</p>
     <p><strong>Marcar todo leído</strong> los marca todos como leídos, y <strong>Borrar leídas</strong> quita de tu lista los que ya has leído. A ti dejan de salirte; la administración sigue viendo que se te enviaron.</p>
 </x-guia-paso>

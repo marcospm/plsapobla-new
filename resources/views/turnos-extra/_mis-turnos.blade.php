@@ -82,6 +82,23 @@
         </div></div>
     @endif
 
+    @if ($noTocados->isNotEmpty())
+        <details class="card mb-4" id="no-te-han-tocado"><summary class="card-body"><strong>Turnos que no te han tocado</strong> ({{ $noTocados->count() }})</summary>
+            <div class="card-body" style="padding-top:0">
+                <ul class="te-proximos-lista">
+                    @foreach ($noTocados as $t)
+                        <li>
+                            <span class="te-proximos-fecha">{{ $t['cuando'] }}</span>
+                            <span>{{ $t['turno'] }}{{ $t['quien'] !== '' ? ' · Es para '.$t['quien'] : '' }}</span>
+                            <span class="text-muted">{{ $t['motivo'] ?? 'Pregunta el motivo al responsable del cuadrante.' }}</span>
+                            <a href="{{ route('turnos-extra.show', $t['ref']) }}" class="btn btn-secondary">Ver</a>
+                        </li>
+                    @endforeach
+                </ul>
+            </div>
+        </details>
+    @endif
+
     {{-- Cada plazo, en su recuadro: 1) los turnos para apuntarse y, debajo, 2) su orden y con cuántos se conforma. --}}
     @php
         $plazos = $abiertos->groupBy('g.periodo')->sortBy(fn ($suyos) => $suyos->max('g.limite') ?? '9999');
@@ -226,6 +243,12 @@
         var plegado = destino.closest('details');
         if (plegado) { plegado.open = true; }
         setTimeout(function () { destino.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 150);
+    }
+    // Desde el aviso de los que no le han tocado: la lista sale ya desplegada.
+    var noTocados = document.getElementById('no-te-han-tocado');
+    if (noTocados && location.hash === '#no-te-han-tocado') {
+        noTocados.open = true;
+        setTimeout(function () { noTocados.scrollIntoView({ block: 'start' }); }, 150);
     }
     // «Subir» / «Bajar»: mueve el turno, numera la lista de arriba abajo y guarda al momento.
     document.querySelectorAll('.js-orden-form').forEach(function (form) {

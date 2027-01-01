@@ -77,7 +77,7 @@
             @endif
             <a href="{{ route('notificaciones.abrir', $n->id) }}" @class(['notif-item', 'es-leida' => $n->read, 'es-nueva' => ! $n->read])>
                 <span class="notif-tipo">{{ $nombreTipo($NC::tipo($n->hash)) }}</span>
-                <span class="flex-1"><span class="notif-texto">{{ $n->message }}</span><br><small class="text-muted">{{ (new DateTimeImmutable($n->created_at))->setTimezone($F::tz())->format('H:i') }}@unless ($n->read) · <strong class="texto-error">Nueva</strong>@endunless</small></span>
+                <span class="flex-1"><span class="notif-texto pre-line">{{ $n->message }}</span><br><small class="text-muted">{{ (new DateTimeImmutable($n->created_at))->setTimezone($F::tz())->format('H:i') }}@unless ($n->read) · <strong class="texto-error">Nueva</strong>@endunless</small></span>
             </a>
         @empty
             <p class="text-muted m-0">{{ $soloNuevas || $tipo ? 'Nada con este filtro.' : 'No tienes notificaciones.' }}</p>

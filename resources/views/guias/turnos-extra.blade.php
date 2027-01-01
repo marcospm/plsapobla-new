@@ -155,7 +155,7 @@
     <p><strong>Te pueden tocar dos seguidos</strong> si, con las horas del primero, sigues teniendo menos que los demás. De los turnos que ya te dieron en otros repartos solo cuentan las horas.</p>
     <p>Normalmente recibes tu preferido. Si el servicio lo necesita, el administrador te puede asignar otro <strong>de los que tú has elegido</strong>, nunca uno al que no te hayas apuntado. Si un turno se queda sin nadie, también te lo puede asignar aunque ya tengas los que querías; tiene que explicar el motivo.</p>
     <p>Los turnos que dejes <strong>sin ordenar</strong> van al final de tu lista, por fecha.</p>
-    <p class="mb-0">Si te toca un turno, te llega un aviso al momento. Si se cubre uno al que te habías apuntado y no te ha tocado, te lo decimos a la mañana siguiente, con el motivo cuando se sabe. Si se cierra un turno de otro municipio sin cubrirse, también te avisamos.</p>
+    <p class="mb-0">Si te toca un turno, te llega un aviso al momento. Si se cubre uno al que te habías apuntado y no te ha tocado, te avisamos cuando se terminan de repartir los turnos de ese plazo o, como tarde, a la mañana siguiente. Toca el aviso para ver el motivo: también está en <strong>Turnos que no te han tocado</strong>, en <strong>Turnos extra</strong>. Si se cierra un turno de otro municipio sin cubrirse, también te avisamos.</p>
 </div>
 
 <div class="guia-caja guia-nota" id="suelto-o-todo-el-mes">

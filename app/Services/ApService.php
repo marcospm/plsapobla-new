@@ -107,7 +107,7 @@ class ApService extends AusenciaService
         }
         $dow = Fechas::diaSemana($fecha);
         if ($min > 0 && CuadranteMensual::normalizar($turno) === 'noche' && in_array($dow, [5, 6], true) && $n === $min) {
-            throw new ErrorNegocio('No se conceden AP en el turno de tarde de viernes o sábado cuando solo hay tres agentes (Art. 21).');
+            throw new ErrorNegocio('No se conceden AP en el turno de tarde de viernes o sábado cuando solo hay '.($min === 1 ? '1 agente' : "{$min} agentes").' (Art. 21).');
         }
     }
 

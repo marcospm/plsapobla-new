@@ -161,6 +161,6 @@ class GuiaGestionTurnosExtraTest extends E2ETestCase
         $this->assertSame([$antes + 4, $otro], [$avisos(4), $avisos(3)], 'Cerrarlo antes de tiempo, también');
 
         $this->ok(self::RESPONSABLE, "/turnos-extra/local-{$id}/eliminar");
-        $this->assertSame([$antes + 5, $otro + 1], [$avisos(4), $avisos(3)], 'Eliminar avisa a la plantilla');
+        $this->assertSame([$antes + 5, $otro], [$avisos(4), $avisos(3)], 'Eliminar avisa solo a los apuntados y asignados');
     }
 }

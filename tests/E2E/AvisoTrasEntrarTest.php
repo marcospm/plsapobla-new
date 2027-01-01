@@ -4,8 +4,10 @@ namespace Tests\E2E;
 
 use App\Http\Controllers\NotificacionController;
 use App\Http\Middleware\Inactividad;
+use App\Mail\CodigoEntrar;
 use App\Support\Avisos;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 
 /** Al tocar un aviso en el móvil se llega a lo que cuenta, también si antes hay que entrar. */
 class AvisoTrasEntrarTest extends E2ETestCase
@@ -72,5 +74,39 @@ class AvisoTrasEntrarTest extends E2ETestCase
     public function test_06_el_aviso_de_un_permiso_abre_ese_permiso_y_no_la_lista(): void
     {
         $this->assertSame(url('/permisos/12'), NotificacionController::url('/permisos/12'));
+    }
+
+    public function test_07_desde_la_campana_tambien_se_ve_el_texto_del_aviso(): void
+    {
+        [$id] = $this->aviso('Aviso tocado en la campana.');
+        $this->como(self::AGENTE)->get("/notificaciones/{$id}/abrir")->assertRedirect(url('/ap/1'));
+        $this->get('/ap/1')->assertOk()->assertSee('Tu aviso:')->assertSee('Aviso tocado en la campana.');
+    }
+
+    public function test_08_con_el_codigo_por_correo_tambien_llega_al_aviso(): void
+    {
+        Mail::fake();
+        $email = DB::table('policias')->where('id', self::AGENTE)->value('email');
+        DB::table('policias')->where('id', self::AGENTE)->update(['email' => 'agente102@ejemplo.com', 'ultimo_login' => null]);
+        $this->guardarReglas(['login' => ['segundoPaso' => true, 'codigoDesde' => time()]]);
+        $this->app->forgetScopedInstances();
+        auth()->forgetGuards();
+        $this->flushSession();
+        [, $url] = $this->aviso('Aviso con código.');
+        $this->get($url)->assertRedirect('/login');
+        $this->post('/login', $this->datos(self::AGENTE))->assertRedirect(route('login'));
+        $this->assertGuest();
+        $this->post('/login/verificar', ['codigo' => Mail::sent(CodigoEntrar::class)->last()->codigo])->assertRedirect(url($url));
+        $this->get($url)->assertRedirect(url('/ap/1'));
+        $this->get('/ap/1')->assertOk()->assertSee('Aviso con código.');
+        $this->guardarReglas(['login' => ['segundoPaso' => false]]);
+        DB::table('policias')->where('id', self::AGENTE)->update(['email' => $email]);
+    }
+
+    public function test_09_los_avisos_con_mes_o_con_apartado_llevan_a_ese_sitio(): void
+    {
+        $this->assertSame(url('/cuadrante').'?mes=2027-03', NotificacionController::url('/cuadrante?mes=2027-03'));
+        $this->assertSame(url('/turnos-extra').'#no-te-han-tocado', NotificacionController::url('/turnos-extra#no-te-han-tocado'));
+        $this->puedeVer(1, '/cuadrante?mes=2027-03')->assertSee('Marzo');
     }
 }

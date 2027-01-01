@@ -1120,14 +1120,14 @@ class CambioTurnoService
         }
     }
 
-    /** Deshacerlo borraría del cuadrante un AP, compensación o vacaciones aprobados después, que seguirían gastando sus días. */
+    /** Deshacerlo borraría del cuadrante una ausencia aprobada después, que seguiría aprobada en su lista. */
     private function assertSePuedeDeshacer(object $s, object $sol, object $dest): void
     {
         foreach ([$sol, $dest] as $p) {
             foreach (array_unique([substr($s->fecha_solicitante, 0, 10), substr($s->fecha_destinatario, 0, 10)]) as $f) {
                 $b = $this->bloqueo((int) $p->id, $f);
-                if ($b && ! $b['pendiente'] && in_array($b['tipo'], ['ap', 'compensacion', 'vacaciones'], true)) {
-                    throw new ErrorNegocio('Nº '.self::num($p)." tiene {$b['label']} el ".Fechas::corta($f).', un día de este cambio. Hay que cancelarlo antes de deshacer el cambio.');
+                if ($b && ! $b['pendiente']) {
+                    throw new ErrorNegocio('Nº '.self::num($p)." tiene {$b['label']} el ".Fechas::corta($f).', un día de este cambio. Hay que cancelar esa ausencia antes de deshacer el cambio.');
                 }
             }
         }

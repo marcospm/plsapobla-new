@@ -71,8 +71,8 @@ class TextoConFormato
         }
         $out = [];
         foreach ($lineas as $l) {
-            // Los guiones o números puestos a mano sobran: cada línea ya sale como un punto.
-            $html = $l['numerada'] ? $l['html'] : preg_replace('/^((?:<[^>]+>|\s)*)(?:[-*•·]|\d+[.)])\s*/u', '$1', $l['html']);
+            // Los guiones o números puestos a mano sobran: cada línea ya sale como un punto. «20.30» o «3.000» no son de una lista.
+            $html = $l['numerada'] ? $l['html'] : preg_replace('/^((?:<[^>]+>|\s)*)(?:[-*•·]|\d+[.)](?!\d))\s*/u', '$1', $l['html']);
             if (! self::estaVacio($html)) {
                 $out[] = ['html' => trim($html), 'numerada' => $l['numerada']];
             }

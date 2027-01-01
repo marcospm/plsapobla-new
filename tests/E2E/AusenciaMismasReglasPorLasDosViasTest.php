@@ -186,7 +186,7 @@ class AusenciaMismasReglasPorLasDosViasTest extends E2ETestCase
                 DB::rollBack();
             }
             $this->assertSame($quedan['apartado'], $quedan['cuadrante'], "Turnos extra de cobertura ({$modo})");
-            $this->assertSame($modo === 'permiso' ? 1 : 0, $quedan['cuadrante'], "Turnos extra de cobertura ({$modo})");
+            $this->assertSame(0, $quedan['cuadrante'], "Turnos extra de cobertura ({$modo})");
             $this->assertSame($avisados['apartado'], $avisados['cuadrante'], "A quién se avisa ({$modo})");
         }
     }

@@ -195,8 +195,7 @@ class AusenciaDesdeCuadrante
         }
         $turnos = match ($modo) {
             'ap', 'compensacion' => [(string) CuadranteMensual::normalizar($s->turno)],
-            'vacaciones' => ['dia', 'noche'],
-            default => [],
+            default => ['dia', 'noche'],
         };
         app(TurnoExtraService::class)->retirarCoberturas($actor, $modo, (int) $s->solicitante_id, array_map(fn ($t) => [$f, $t], $turnos));
     }

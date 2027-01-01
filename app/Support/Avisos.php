@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Http\Controllers\NotificacionController;
 use App\Models\Policia;
 use App\Services\PushMovilService;
+use Closure;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -20,12 +21,26 @@ class Avisos
     /** En pausa no se guarda ni se envía ningún aviso (p. ej. mientras se comprueban varias solicitudes juntas). */
     public bool $enPausa = false;
 
+    /** Agente al que no se avisa de nada (sinAvisarA()). */
+    private static ?int $callado = null;
+
     public function __construct(private Reglas $reglas) {}
+
+    /** Hace $fn sin avisar de nada a ese agente (p. ej. mientras se le elimina); a los demás, sí. */
+    public static function sinAvisarA(int $policiaId, Closure $fn): void
+    {
+        self::$callado = $policiaId;
+        try {
+            $fn();
+        } finally {
+            self::$callado = null;
+        }
+    }
 
     /** Aviso en la campana y, si lo ha activado, en el móvil del agente. $clave: ap, bajas, vacaciones, cambios… (NOTIF_MENU_KEYS). */
     public function campana(int $policiaId, string $tipo, string $mensaje, ?string $hash, ?string $clave): void
     {
-        if ($this->enPausa) {
+        if ($this->enPausa || $policiaId === self::$callado) {
             return;
         }
         $prefs = $this->reglas->prefsAvisos($policiaId);

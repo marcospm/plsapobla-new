@@ -5,11 +5,13 @@ namespace App\Services;
 use App\Models\Policia;
 use App\Support\AnioCupo;
 use App\Support\Ausencias;
+use App\Support\Avisos;
 use App\Support\Bloqueo;
 use App\Support\ComoUsuario;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
 use App\Support\Reglas;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -281,7 +283,72 @@ class PoliciaAdminService
         });
     }
 
-    public function eliminar(Policia $u, int $id): void
+    /** Solicitudes que puede tener pendientes un agente y el servicio que las cancela. */
+    private const SOLICITUDES = [ApService::class, VacacionesService::class, CompensacionService::class, BajaService::class, PermisoService::class, ProlongacionService::class, TurnoEspecificoService::class];
+
+    /**
+     * Lo que se cancela al eliminar a un agente: turnos extra por empezar, cambios sin aprobar y solicitudes pendientes.
+     *
+     * @return array{extras: int, cambios: int, solicitudes: int}
+     */
+    public function loQueSeCancela(int $id): array
+    {
+        return [
+            'extras' => TurnoExtraService::plazasPorHacer($id)->count() + TurnoMunicipalService::asignadosPorHacer($id)->count(),
+            'cambios' => self::cambiosPendientes($id)->count(),
+            'solicitudes' => collect(self::SOLICITUDES)->sum(fn (string $s) => self::pendientesDe($s, $id)->count()),
+        ];
+    }
+
+    /**
+     * «2 turnos extra, 1 cambio de turno y 1 solicitud», o vacío si no hay nada.
+     *
+     * @param  array{extras: int, cambios: int, solicitudes: int}  $n
+     */
+    public static function textoDeLoCancelado(array $n): string
+    {
+        return collect([
+            $n['extras'] ? $n['extras'].($n['extras'] === 1 ? ' turno extra por hacer' : ' turnos extra por hacer') : null,
+            $n['cambios'] ? $n['cambios'].($n['cambios'] === 1 ? ' cambio de turno sin aprobar' : ' cambios de turno sin aprobar') : null,
+            $n['solicitudes'] ? $n['solicitudes'].($n['solicitudes'] === 1 ? ' solicitud pendiente' : ' solicitudes pendientes') : null,
+        ])->filter()->join(', ', ' y ');
+    }
+
+    /** @return Collection<int, int> */
+    private static function cambiosPendientes(int $id): Collection
+    {
+        return DB::table(CambioTurnoService::TABLA)->whereIn('estado', ['pendiente_destinatario', 'pendiente_aprobaciones'])
+            ->where(fn ($q) => $q->where('solicitante_id', $id)->orWhere('destinatario_id', $id))->pluck('id');
+    }
+
+    /**
+     * @param  class-string  $servicio
+     * @return Collection<int, int>
+     */
+    private static function pendientesDe(string $servicio, int $id): Collection
+    {
+        return DB::table($servicio::TABLA)->where('solicitante_id', $id)->where('estado', 'pendiente_aprobacion')->pluck('id');
+    }
+
+    /** Deja libres sus turnos extra y cancela lo que tenía a medias. A él no se le avisa; a su compañero de cambio, sí. */
+    private function cancelarLoSuyo(Policia $u, int $id): void
+    {
+        Avisos::sinAvisarA($id, function () use ($u, $id) {
+            foreach (self::cambiosPendientes($id) as $cambio) {
+                app(CambioTurnoService::class)->cancelar($u, (int) $cambio);
+            }
+            foreach (self::SOLICITUDES as $servicio) {
+                foreach (self::pendientesDe($servicio, $id) as $solicitud) {
+                    app($servicio)->cancelar($u, (int) $solicitud, 'Se ha eliminado al agente.');
+                }
+            }
+            app(TurnoExtraService::class)->soltarTodo($u, $id);
+            app(TurnoMunicipalService::class)->soltarTodo($u, $id);
+        });
+    }
+
+    /** @return array{extras: int, cambios: int, solicitudes: int} lo que se ha cancelado */
+    public function eliminar(Policia $u, int $id): array
     {
         $this->assertAdmin($u);
         $p = Policia::find($id) ?? throw new ErrorNegocio('Policía no encontrado.');
@@ -292,14 +359,20 @@ class PoliciaAdminService
             throw new ErrorNegocio('Tiene que quedar al menos un administrador activo.');
         }
         $dependen = Policia::query()->where('depende_de_id', $id)->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))->count();
-        ComoUsuario::run($u, function () use ($id) {
+        $cancelado = ComoUsuario::run($u, function () use ($u, $id) {
+            $cancelado = $this->loQueSeCancela($id);
+            $this->cancelarLoSuyo($u, $id);
             DB::table('policias')->where('id', $id)->update(['eliminado' => true, 'activo' => false, 'actualizado_en' => now()]);
             // Quien dependía de él pasa a no depender de nadie.
             DB::table('policias')->where('depende_de_id', $id)->update(['depende_de_id' => null, 'actualizado_en' => now()]);
+
+            return $cancelado;
         });
         if ($dependen) {
             Log::info('Policía eliminado con equipo a cargo: su equipo deja de depender de nadie', ['policia' => $id, 'equipo' => $dependen]);
         }
+
+        return $cancelado;
     }
 
     /** Pone una contraseña nueva para entrar en la aplicación. */

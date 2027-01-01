@@ -134,7 +134,7 @@ class AvisosEnLaAppTest extends E2ETestCase
         $cubierto = $crear(50, [self::SOL => 'asignado', self::DEST => 'inscrito', 3 => 'rechazado']);
         app(AvisosTurnosExtraService::class)->enviar();
         app(AvisosTurnosExtraService::class)->enviar();
-        $this->assertSame([self::DEST], $this->avisados('Ya está cubierto este turno extra y no te ha tocado. Muro del'));
+        $this->assertSame([self::DEST], $this->avisados('No te ha tocado el turno extra del%en Muro. Es para el Nº 103.'));
         $this->ok(1, "/turnos-extra/mun-{$cubierto}/cerrar");
         $this->assertSame([], $this->avisados('Se ha cerrado el turno extra'), 'Ya estaba cubierto: no se avisa dos veces');
 
@@ -143,7 +143,7 @@ class AvisosEnLaAppTest extends E2ETestCase
         $this->ok(1, "/turnos-extra/mun-{$cerrado}/cerrar");
         $this->assertSame([self::DEST], $this->avisados('Se ha cerrado el turno extra en Muro'));
         app(AvisosTurnosExtraService::class)->enviar();
-        $this->assertCount(1, $this->avisados('Ya está cubierto'));
+        $this->assertCount(1, $this->avisados('No te ha tocado'));
     }
 
     public function test_la_peticion_de_vestuario_avisa_al_responsable_al_pedirla_y_al_cancelarla(): void

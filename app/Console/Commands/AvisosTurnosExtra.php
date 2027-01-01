@@ -9,7 +9,7 @@ use Illuminate\Console\Command;
 use Throwable;
 
 #[Signature('turnos-extra:avisos')]
-#[Description('Avisos de cada mañana de los turnos extra: recordatorio de la víspera del plazo, turnos que no han tocado y plazos terminados. La lanza el job «avisos-turnos-extra» de app.yaml.')]
+#[Description('Avisos de cada mañana de los turnos extra: recordatorio de la víspera del plazo, turnos que no han tocado (si el reparto quedó a medias) y plazos terminados. La lanza el job «avisos-turnos-extra» de app.yaml.')]
 class AvisosTurnosExtra extends Command
 {
     public function handle(AvisosTurnosExtraService $servicio): int

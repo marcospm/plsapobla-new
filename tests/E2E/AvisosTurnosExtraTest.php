@@ -3,8 +3,10 @@
 namespace Tests\E2E;
 
 use App\Services\RepartoExtraService;
+use App\Support\CuadranteMensual;
 use App\Support\Fechas;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /** Avisos de cada mañana (víspera del plazo, turnos que no han tocado y fin de plazo), y un intercambio no altera los turnos que cuentan. */
 class AvisosTurnosExtraTest extends E2ETestCase
@@ -117,12 +119,20 @@ class AvisosTurnosExtraTest extends E2ETestCase
         $gana = (int) $estado['siguiente']['policia']->id;
         $pierde = $gana === self::A ? self::B : self::A;
         $this->ok(1, '/turnos-extra/reparto', ['anio' => (int) $mes, 'vacante_id' => $this->rep(2), 'policia_id' => $gana]);
-        $del3 = '%no te ha%'.Fechas::corta(self::$fechas[2]).'%';
-        $this->assertSame([], $de($pierde, $del3), 'Recién asignado, todavía se puede deshacer');
-        DB::table('app_vacantes')->where('id', $this->rep(2))->update(['asignado_en' => now()->subHour()]);
-        $avisos = $de($pierde, $del3);
+        $dia = Str::before(Fechas::conDia(self::$fechas[2]), ' ').' '.(int) substr(self::$fechas[2], 8).' de '.mb_strtolower(CuadranteMensual::MESES[(int) substr($mes, 5)]);
+        $del3 = "No te ha tocado el turno extra del {$dia}, Día.%";
+        // Era el último por repartir: se avisa en el momento, sin esperar a la tarea de la mañana.
+        $avisos = DB::table('app_notificaciones')->where('user_id', $pierde)->where('message', 'like', $del3)->pluck('message')->all();
         $this->assertCount(1, $avisos);
-        $this->assertStringContainsString('lo tiene Nº '.DB::table('policias')->where('id', $gana)->value('numero_interno').' (teníais las mismas horas', $avisos[0]);
+        $num = DB::table('policias')->where('id', $gana)->value('numero_interno');
+        $this->assertStringEndsWith(" Es para el Nº {$num}.", $avisos[0]);
+        // El motivo, en la ficha que abre el aviso y en la lista de sus turnos; solo lo ve quien no lo tiene.
+        $ficha = '/turnos-extra/local-'.$this->rep(2);
+        $this->assertSame($ficha, DB::table('app_notificaciones')->where('user_id', $pierde)->where('message', $avisos[0])->value('hash'));
+        $this->puedeVer($pierde, $ficha)->assertSee('No te ha tocado este turno.')->assertSee("Llevabais las mismas horas y el Nº {$num}");
+        $this->puedeVer($pierde, '/turnos-extra')->assertSee('Turnos que no te han tocado')->assertSee("Llevabais las mismas horas y el Nº {$num}");
+        $this->puedeVer($gana, $ficha)->assertDontSee('No te ha tocado este turno.');
+        $this->puedeVer($gana, '/turnos-extra')->assertDontSee('Turnos que no te han tocado');
         $this->assertCount(1, $de($pierde, $del3), 'Una sola vez');
         $this->assertSame([], $de($gana, $del3));
     }
@@ -144,5 +154,45 @@ class AvisosTurnosExtraTest extends E2ETestCase
         $estado = app(RepartoExtraService::class)->estado((int) $mes);
         $this->assertSame([12.0, 24.0], [$estado['stats'][self::A]['total'], $estado['stats'][self::B]['total']]);
         $this->assertSame(self::A, (int) $estado['siguiente']['policia']->id);
+    }
+
+    public function test_05_a_quien_no_le_toca_se_le_avisa_al_acabar_el_reparto_no_antes(): void
+    {
+        $anio = (int) substr(self::$fechas[0], 0, 4);
+        $desde = date('Y-m-d', strtotime(self::$fechas[2].' +4 days'));
+        foreach ([0, 1] as $i) {
+            $f = $this->diaLibreHolgado(self::A, $desde);
+            $desde = date('Y-m-d', strtotime("{$f} +4 days"));
+            $this->ok(1, '/turnos-extra', ['modalidad' => 'turno12', 'fecha' => $f, 'turno' => 'dia', 'plazas' => 1, 'motivo' => 'Refuerzo', 'inscripcion_hasta' => $this->plazo()]);
+            $rep = (int) DB::table('app_vacantes')->where('fecha', $f)->value('id');
+            $this->ok(self::A, '/turnos-extra/apuntarme', ['turnos' => [$rep]]);
+            $this->ok(self::B, '/turnos-extra/apuntarme', ['turnos' => [$rep]]);
+            $reps[] = $rep;
+        }
+        foreach ($reps as $r) {
+            $this->terminarPlazo("local-{$r}");
+        }
+        DB::table(RepartoExtraService::MAXIMOS)->delete();
+        $periodo = $this->periodoDe($rep);
+        $siguiente = function () use ($anio, $periodo): ?array {
+            $this->app->forgetScopedInstances();
+
+            return app(RepartoExtraService::class)->estado($anio, periodo: $periodo)['siguiente'];
+        };
+        $avisos = fn () => DB::table('app_notificaciones')->where('message', 'like', 'No te ha%tocado%')->count();
+        $antes = $avisos();
+        $asignados = 0;
+        while ($s = $siguiente()) {
+            $this->assertSame($antes, $avisos(), 'Mientras quede algo por repartir, no se avisa');
+            $this->ok(1, '/turnos-extra/reparto', ['anio' => $anio, 'periodo' => $periodo, 'vacante_id' => $s['g']['rep'], 'policia_id' => $s['policia']->id]);
+            $asignados++;
+        }
+        $this->assertGreaterThanOrEqual(2, $asignados);
+        $this->assertGreaterThan($antes, $avisos(), 'Al acabar, en el momento');
+        $this->assertLessThanOrEqual($antes + 2, $avisos(), 'Uno por agente, con todos los suyos');
+        $total = $avisos();
+        DB::table('app_vacantes')->whereNotNull('policia_asignado_id')->where('asignado_en', '>', now()->subMinutes(10))->update(['asignado_en' => now()->subHour()]);
+        $this->artisan('turnos-extra:avisos')->assertSuccessful();
+        $this->assertSame($total, $avisos(), 'A la mañana siguiente no se repite');
     }
 }

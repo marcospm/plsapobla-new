@@ -132,6 +132,10 @@ class NotificacionController extends Controller
         if (preg_match('/^([^#]*)#([\w-]+)$/', $h, $m)) {
             [$h, $ancla] = [$m[1], '#'.$m[2]];
         }
+        // El cuadrante se abre en el mes del que habla el aviso.
+        if (preg_match('#^(/cuadrante)(\?mes=\d{4}-\d{2})$#', $h, $m)) {
+            return url($m[1]).$m[2].$ancla;
+        }
         $h = preg_replace('#^/solicitudes/#', '/', $h);
         $h = preg_replace('#^/especificos#', '/turnos-especificos', $h);
         // «/cuadrantes» es la gestión del administrador: el aviso es para ver el cuadrante.
@@ -182,10 +186,8 @@ class NotificacionController extends Controller
             ComoUsuario::run($request->user(), fn () => DB::table('app_notificaciones')->where('id', $id)->update(['read' => true, 'read_at' => now()]));
         }
 
-        // Desde el móvil, el texto del aviso sale arriba en la pantalla que se abre: a veces es una lista y no se sabría qué era.
-        if ($request->boolean('movil')) {
-            $request->session()->flash('avisoAbierto', $n->message);
-        }
+        // El texto del aviso sale arriba en la pantalla que se abre: a veces es una lista y no se sabría qué era.
+        $request->session()->flash('avisoAbierto', $n->message);
         $url = self::url($n->hash);
         if ($lista = self::listaSiSeBorro($url)) {
             return redirect($lista)->with('status', 'Ese aviso es de algo que ya no existe: se borró después de avisarte.');

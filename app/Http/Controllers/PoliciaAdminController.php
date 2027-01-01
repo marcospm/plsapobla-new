@@ -144,6 +144,7 @@ class PoliciaAdminController extends Controller
             'general' => ['ap' => $reglas->ap()['diasApDefecto'], 'bloques' => $reglas->vacaciones()['maxBloquesAnualesDefecto'] ?? null, 'diasBloque' => $reglas->vacaciones()['diasPorBloque'] ?? null],
             'tutor' => $p ? DB::table('app_policia_tutor')->where('policia_id', $p->id)->orderBy('fecha_inicio')->get() : collect(),
             'tieneAcceso' => $p && $p->getAuthPassword(),
+            'seCancela' => $p ? PoliciaAdminService::textoDeLoCancelado($this->svc->loQueSeCancela((int) $p->id)) : '',
         ]);
     }
 
@@ -197,9 +198,9 @@ class PoliciaAdminController extends Controller
 
     public function destroy(Request $request, int $id)
     {
-        $this->svc->eliminar($request->user(), $id);
+        $cancelado = PoliciaAdminService::textoDeLoCancelado($this->svc->eliminar($request->user(), $id));
 
-        return redirect()->route('policias.index')->with('status', 'Policía marcado como eliminado. Su historial se conserva.');
+        return redirect()->route('policias.index')->with('status', 'Policía marcado como eliminado. Su historial se conserva.'.($cancelado !== '' ? " Se ha cancelado lo que tenía a medias: {$cancelado}." : ''));
     }
 
     /** Quita la cuota propia de AP y vacaciones: queda con la de la plantilla, como los demás. */

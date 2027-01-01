@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Policia;
+use App\Services\AvisosTurnosExtraService;
 use App\Services\HojaHorasExtraService;
 use App\Services\PeriodosExtraService;
 use App\Services\PropuestaRepartoService;
@@ -27,7 +28,7 @@ use Illuminate\Support\Facades\DB;
  */
 class TurnoExtraController extends Controller
 {
-    public function __construct(private TurnoExtraService $local, private TurnoMunicipalService $mun, private RepartoExtraService $reparto, private PeriodosExtraService $periodos) {}
+    public function __construct(private TurnoExtraService $local, private TurnoMunicipalService $mun, private RepartoExtraService $reparto, private PeriodosExtraService $periodos, private AvisosTurnosExtraService $avisosExtra) {}
 
     private static function ref(string $ref): array
     {
@@ -181,6 +182,7 @@ class TurnoExtraController extends Controller
             'plazoTexto' => self::plazoTexto(...),
             'mis' => $u->esCuentaAdmin() ? null : $this->misTurnos($u),
             'misProximos' => $vigentes->where('yoAsignado', true)->values(),
+            'noTocados' => $u->esCuentaAdmin() ? collect() : app(AvisosTurnosExtraService::class)->noTocados($u),
             'conFiltros' => $q !== ['estado' => 'all', 'plazo' => 'all', 'desde' => '', 'hasta' => '', 'agente' => 'all', 'texto' => ''] || $request->has('page'),
             'textoWhatsapp' => $this->local->puedeEnlaceDotacion($u) || $this->local->puedeGestionar($u) || $this->local->puedeAsignar($u)
                 ? self::textoWhatsapp($items, $nums, $q) : '',
@@ -521,10 +523,11 @@ class TurnoExtraController extends Controller
         }
         $p = Policia::find($d['policia_id']);
         $g = $this->reparto->grupo((int) $d['vacante_id']);
+        $sinTurno = $this->avisarSinTurno((int) $d['vacante_id']);
         $total = Prioridad::stats((int) $d['anio'])[(int) $d['policia_id']]['total'] ?? 0;
 
         return $volver->with('status', 'Asignado a Nº '.($p?->numero_interno ?: $d['policia_id']).': suma '.Prioridad::formatoHoras(RepartoExtraService::horas($g))
-            .' h y ahora lleva '.Prioridad::formatoHoras($total).' h este año. Se le ha avisado y la lista se ha reordenado.')
+            .' h y ahora lleva '.Prioridad::formatoHoras($total).' h este año. Se le ha avisado y la lista se ha reordenado.'.$sinTurno)
             ->with('deshacer', $this->deshacerAsignacion((int) $d['vacante_id'], (int) $d['policia_id'], (int) $d['anio'], $periodo));
     }
 
@@ -581,6 +584,7 @@ class TurnoExtraController extends Controller
         } catch (ErrorNegocio $e) {
             return response($propuesta()->withErrors(['reparto' => $e->getMessage()]), 422);
         }
+        $this->avisosExtra->alAsignar($periodo, $anio);
 
         return redirect()->route('turnos-extra.reparto', ['anio' => $anio, 'periodo' => $periodo])->with('status', ($n === 1 ? 'Se ha asignado 1 turno' : "Se han asignado {$n} turnos")
             .' y se ha avisado a los agentes. Si tienes que corregir alguno, abre su ficha y toca «Desasignar».');
@@ -726,7 +730,7 @@ class TurnoExtraController extends Controller
             return view('turnos-extra.show-local', $base + $reparto + [
                 'avisoPreferencias' => RepartoExtraService::avisoPreferencias($candidatos, $reparto['preferencias']),
                 'semana' => self::semana($request, $g['fecha'], $g['fecha']),
-                'g' => $g, 'item' => $item, 'candidatos' => $candidatos, 'stats' => $stats,
+                'g' => $g, 'item' => $item, 'candidatos' => $candidatos, 'stats' => $stats, 'noTocado' => app(AvisosTurnosExtraService::class)->noTocado($g, (int) $u->id),
                 'miValidacion' => $puedeApuntarse ? $this->local->validar($g['fecha'], $g['turno'], $u) : null, 'empezado' => $empezado,
                 'plazoAbierto' => $plazoAbierto, 'puedeCerrarPlazo' => $this->local->puedeEliminar($u), 'otrosAsignados' => $otros,
                 'delPlazo' => $plazoAbierto && $g['estado'] === 'abierto' && $this->local->puedeEliminar($u) ? $this->reparto->abiertas()->where('periodo', $g['periodo'])->count() : 0,
@@ -753,7 +757,7 @@ class TurnoExtraController extends Controller
             'g' => $g, 'avisoPreferencias' => RepartoExtraService::avisoPreferencias($candidatos, $reparto['preferencias']),
             'semana' => self::semana($request, substr($t->fecha_inicio, 0, 10), substr($t->fecha_fin, 0, 10)),
             't' => $t, 'insc' => $insc, 'item' => $this->itemMun($t, $insc, (int) $u->id), 'candidatos' => $candidatos, 'stats' => $stats,
-            'mia' => $mia, 'estado' => $estado,
+            'mia' => $mia, 'estado' => $estado, 'noTocado' => app(AvisosTurnosExtraService::class)->noTocado($g, (int) $u->id),
             'miBloqueo' => $puedeApuntarse ? $this->mun->motivoNoPuedeApuntarse($t, $u) : null,
             'empezado' => $empezado,
             'plazoAbierto' => $plazoAbierto, 'puedeCerrarPlazo' => $this->mun->puedeCrear($u),
@@ -891,6 +895,9 @@ class TurnoExtraController extends Controller
         if ($accion === 'apuntarse' && ($numero = $this->reparto->avisoNumero($u, (bool) $r, [$origen === 'local' ? $id : -$id]))) {
             $ok .= ' '.$numero.' Lo tienes en «Turnos extra», debajo de tu orden de ese plazo.';
         }
+        if (in_array($accion, ['asignar', 'cubrir'], true)) {
+            $ok .= $this->avisarSinTurno($origen === 'local' ? $id : -$id);
+        }
         // «Quitarme» desde la pantalla del agente: se queda en ella, en sus turnos.
         if ($accion === 'desapuntarse' && $request->input('volver') === 'mis') {
             return redirect()->to(route('turnos-extra.index').($request->filled('periodo') ? '#te-plazo-'.(int) $request->input('periodo') : '#te-abiertos'))->with('status', $ok);
@@ -916,6 +923,18 @@ class TurnoExtraController extends Controller
         }
 
         return redirect()->route('turnos-extra.show', $ref)->with('status', $ok);
+    }
+
+    /**
+     * Si con ese turno se acaba el reparto, avisa a los que no les ha tocado y lo dice.
+     *
+     * @param  int  $rep  la plaza o, de otro municipio, el id del turno en negativo
+     */
+    private function avisarSinTurno(int $rep): string
+    {
+        $g = $this->reparto->grupo($rep);
+
+        return $g && $this->avisosExtra->alAsignar((int) $g['periodo'], (int) substr($g['fecha'], 0, 4)) ? ' También se ha avisado a los apuntados que no lo tienen.' : '';
     }
 
     /** La plaza tiene que ser de la misma convocatoria que la URL. */
