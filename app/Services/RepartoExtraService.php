@@ -462,6 +462,72 @@ class RepartoExtraService
     }
 
     /**
+     * Avisos en los turnos a los que está apuntado y que no podría hacer: porque choca con otro de su lista (solo le pueden
+     * dar uno) o porque ya no cabe con lo que tiene. Con las mismas reglas que el reparto. Solo avisa.
+     *
+     * @param  iterable<array{g: array, orden: ?int}>  $lista  misTurnos()['lista']
+     * @return array<int, array{titulo: string, texto: string}> por «rep»
+     */
+    public function choques(Policia $u, iterable $lista): array
+    {
+        $grupos = collect($lista)->pluck('g')->values();
+        if ($grupos->isEmpty()) {
+            return [];
+        }
+        $pid = (int) $u->id;
+        $datos = new AgendaAgentes([$pid], self::fechasDe($grupos));
+        $avisos = [];
+        $pueden = [];
+        foreach ($grupos as $g) {
+            $val = $this->validar($g, $u, $datos);
+            if ($val['ok']) {
+                $pueden[] = $g;
+            } else {
+                $avisos[(int) $g['rep']] = ['titulo' => 'Ya no te puede tocar', 'texto' => $val['porque'].' No hace falta que te quites.'];
+            }
+        }
+
+        $chocan = [];
+        foreach ($pueden as $i => $uno) {
+            $conUno = null;
+            foreach (array_slice($pueden, $i + 1) as $otro) {
+                if (! self::cerca($uno, $otro)) {
+                    continue;
+                }
+                $conUno ??= self::conTurno($datos, $pid, $uno);
+                $val = $this->validar($otro, $u, $conUno);
+                if (! $val['ok']) {
+                    $razon = self::razonCorta($val['porque']);
+                    $chocan[(int) $uno['rep']][] = ['g' => $otro, 'razon' => $razon];
+                    $chocan[(int) $otro['rep']][] = ['g' => $uno, 'razon' => $razon];
+                }
+            }
+        }
+        foreach ($pueden as $g) {
+            $otros = collect($chocan[(int) $g['rep']] ?? []);
+            if ($otros->isEmpty()) {
+                continue;
+            }
+            $nombre = fn (array $x) => 'el del '.self::cuando($x['g']).', '.self::nombreTurno($x['g']);
+            $texto = $otros->count() === 1
+                ? 'No puedes hacer este turno y '.$nombre($otros[0]).($otros[0]['razon'] ? ": {$otros[0]['razon']}" : '').'.'
+                : 'Si te toca uno de estos, ya no te puede tocar este: '.$otros->map(fn (array $x) => $nombre($x).($x['razon'] ? " ({$x['razon']})" : ''))->implode('; ').'.';
+            // Solo se ordenan entre sí los del mismo plazo, y mientras está abierto.
+            $ordenable = self::editable($g) && $otros->contains(fn (array $x) => $x['g']['periodo'] === $g['periodo']);
+            $avisos[(int) $g['rep']] = ['titulo' => $otros->count() === 1 ? 'Solo te puede tocar uno de los dos' : 'No puedes hacerlo junto con otros de tu lista',
+                'texto' => $texto.($ordenable ? ' Pon delante el que prefieras.' : '')];
+        }
+
+        return $avisos;
+    }
+
+    /** De la razón de validar(), solo qué pasaría («serían 24 h seguidas»), sin repetir con qué turno. */
+    private static function razonCorta(string $porque): ?string
+    {
+        return preg_match('/serían [^.]*? seguidas|solo habría .*? de descanso|las horas se pisan/iu', $porque, $m) ? lcfirst($m[0]) : null;
+    }
+
+    /**
      * Solo su lista de preferencia (la misma de misTurnos), sin comprobar a qué turnos se puede apuntar.
      *
      * @return list<array{g: array, orden: ?int}>

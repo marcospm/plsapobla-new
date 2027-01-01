@@ -163,7 +163,7 @@ class CuantosTurnosExtraQuiereTest extends E2ETestCase
     public function test_02_el_agente_dice_con_cuantos_se_conforma_y_lo_puede_cambiar(): void
     {
         $quiere = fn ($n) => ['quiere' => $n];
-        $this->puedeVer(self::CONFORME, '/turnos-extra')->assertSee('En este plazo estás apuntado a 4 turnos. ¿Con cuántos te conformas?')->assertSee('Todos los que me toquen')
+        $this->puedeVer(self::CONFORME, '/turnos-extra')->assertDontSee('Solo te puede tocar uno')->assertDontSee('Ya no te puede tocar')->assertSee('En este plazo estás apuntado a 4 turnos. ¿Con cuántos te conformas?')->assertSee('Todos los que me toquen')
             ->assertSee('Elige una respuesta')->assertSee('Te falta contestar.');
         // Quien gestiona ve arriba quién falta y, en cada turno, la marca en su número. A quien solo tiene uno no se le pregunta.
         $this->ok(self::TODOS, '/turnos-extra/apuntarme', ['turnos' => [$this->rep(0)]]);
@@ -357,6 +357,14 @@ class CuantosTurnosExtraQuiereTest extends E2ETestCase
         $this->ok(self::CONFORME, '/turnos-extra/apuntarme', ['turnos' => [$reps[0]]]);
         $this->ok(self::CONFORME, '/turnos-extra/apuntarme', ['turnos' => [$reps[1]]]);
         $this->ok(self::CONFORME, '/turnos-extra/mi-orden', ['orden' => [$reps[0] => '2', $reps[1] => '1'], 'quiere' => 'todos']);
+        // Se le avisa en los dos, en la tarjeta y en su lista, diciendo cuál es el otro.
+        $avisos = fn () => html_entity_decode((string) $this->puedeVer(self::CONFORME, '/turnos-extra')->getContent());
+        $html = $avisos();
+        $this->assertSame(4, substr_count($html, 'Solo te puede tocar uno de los dos'));
+        foreach ([[$f1, 'noche'], [$f2, 'dia']] as [$f, $turno]) {
+            $this->assertSame(2, substr_count($html, 'No puedes hacer este turno y el del '.Fechas::conDia($f).', '.CuadranteMensual::labelTurno($turno).': serían 24 h seguidas. Pon delante el que prefieras.'));
+        }
+        $this->assertStringNotContainsString('Ya no te puede tocar', $html);
         foreach ($reps as $rep) {
             $this->terminarPlazo("local-{$rep}");
         }
@@ -385,6 +393,12 @@ class CuantosTurnosExtraQuiereTest extends E2ETestCase
             DB::table(RepartoExtraService::PREFERENCIAS)->where('policia_id', $x->policia_id)->where('fecha', $x->fecha)->where('turno', $x->turno)->update(['orden' => $x->orden]);
         }
         $this->ok(1, '/turnos-extra/reparto', ['anio' => (int) $mes, 'vacante_id' => $reps[1], 'policia_id' => self::CONFORME]);
+
+        // Y a él se lo dice en el que le queda, con el que tiene ya asignado.
+        $html = $avisos();
+        $this->assertStringNotContainsString('Solo te puede tocar uno', $html);
+        $this->assertSame(1, substr_count($html, 'Ya no te puede tocar</strong> Serían 24 h seguidas con el '.CuadranteMensual::labelTurno('dia').' del '.Fechas::conDia($f2)));
+        $this->assertStringContainsString('No hace falta que te quites.', $html);
 
         // El otro ya no se le puede dar: ni siguiendo el orden ni fuera de orden.
         $this->assertNull($estado()['siguiente']);

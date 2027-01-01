@@ -379,6 +379,7 @@ class TurnoExtraController extends Controller
     {
         $mis = $this->reparto->misTurnos($u);
         $mis['puestos'] = $this->reparto->puestos($u, $mis['abiertos']);
+        $mis['choques'] = $this->reparto->choques($u, $mis['lista']);
 
         $periodos = $this->reparto->porPeriodo($u, $mis['lista']);
 

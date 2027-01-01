@@ -177,6 +177,7 @@
                                 @endif
                             </div>
                             @unless ($a['puede'])<p class="te-motivo-no"><strong>Por qué no puedes hacerlo:</strong> {{ $a['porque'] }}</p>@endunless
+                            @if ($choque = $mis['choques'][(int) $g['rep']] ?? null)<p class="te-motivo-no"><strong>{{ $choque['titulo'] }}</strong> {{ $choque['texto'] }}</p>@endif
                             <div class="te-tarjeta-accion">
                                 @if ($a['apuntado'])
                                     <span class="te-ok">✓ Estás apuntado</span>

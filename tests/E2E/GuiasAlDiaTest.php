@@ -3,7 +3,9 @@
 namespace Tests\E2E;
 
 use App\Http\Controllers\GuiaController;
+use App\Models\Policia;
 use App\Services\PushMovilService;
+use App\Services\TurnoExtraService;
 use App\Support\Avisos;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -67,7 +69,7 @@ class GuiasAlDiaTest extends E2ETestCase
         ],
         'turnos-extra' => [
             '/inicio' => ['Turnos extra', 'por rellenar y enviar', 'Rellenar hoja', 'Te falta terminar tus turnos extra', 'Terminar ahora'],
-            '/turnos-extra' => ['Turnos extra', 'Mi histórico de turnos extra', 'Apuntados (1): tú', 'De momento eres el único apuntado', 'Turnos a los que te puedes apuntar hasta el', 'Ver mi lista de este plazo', 'Tu orden de preferencia', 'Sin ordenar', 'turnos sin ordenar', 'Ordenar mis turnos', '▲ Subir', '▼ Bajar', 'Sí, guardar este orden', 'Quitarme', '¿Con cuántos te conformas?', 'te lo volveremos a preguntar', 'Todos los que me toquen', 'Te falta contestar', 'Hasta que no contestes no puedes guardar el orden', 'Se guarda solo', 'Ver detalles', 'Turnos que no puedes hacer', 'Por qué no puedes hacerlo'],
+            '/turnos-extra' => ['Turnos extra', 'Mi histórico de turnos extra', 'Apuntados (1): tú', 'De momento eres el único apuntado', 'Turnos a los que te puedes apuntar hasta el', 'Ver mi lista de este plazo', 'Tu orden de preferencia', 'Sin ordenar', 'turnos sin ordenar', 'Ordenar mis turnos', '▲ Subir', '▼ Bajar', 'Sí, guardar este orden', 'Quitarme', '¿Con cuántos te conformas?', 'te lo volveremos a preguntar', 'Todos los que me toquen', 'Te falta contestar', 'Hasta que no contestes no puedes guardar el orden', 'Se guarda solo', 'Ver detalles', 'Turnos que no puedes hacer', 'Por qué no puedes hacerlo', 'Solo te puede tocar uno de los dos', 'Ya no te puede tocar'],
             '/turnos-extra/local-{ultimo}' => ['Ver mi semana en el cuadrante'],
             '/hojas-horas-extra' => ['Mis hojas de horas extra', 'desde que empieza el turno', 'Editar', 'Cancelar envío'],
         ],
@@ -272,6 +274,19 @@ class GuiasAlDiaTest extends E2ETestCase
                 $this->ok(1, '/turnos-extra', ['modalidad' => 'turno12', 'fecha' => $f, 'turno' => 'noche', 'plazas' => 1, 'motivo' => 'Refuerzo', 'inscripcion_hasta' => $plazo]);
                 $this->ok(self::AGENTE, '/turnos-extra/apuntarme', ['turnos' => [$this->ultimo('app_vacantes')->id]]);
             }
+            // Otro al día siguiente del último, que no puede hacer junto con él.
+            $manana = fn (string $d) => date('Y-m-d', strtotime("{$d} +1 day"));
+            $crear = function (string $fecha, string $turno) use ($plazo): int {
+                $this->ok(1, '/turnos-extra', ['modalidad' => 'turno12', 'fecha' => $fecha, 'turno' => $turno, 'plazas' => 1, 'motivo' => 'Refuerzo', 'inscripcion_hasta' => $plazo]);
+
+                return (int) $this->ultimo('app_vacantes')->id;
+            };
+            $this->ok(self::AGENTE, '/turnos-extra/apuntarme', ['turnos' => [$crear($manana($f), 'dia')]]);
+            // Y otro que ya no le puede tocar: le han asignado el del día siguiente.
+            $f = $this->diaLibreHolgado(self::AGENTE, $desde);
+            $this->ok(self::AGENTE, '/turnos-extra/apuntarme', ['turnos' => [$crear($f, 'noche')]]);
+            app(TurnoExtraService::class)->asignar(Policia::find(1), $crear($manana($f), 'dia'), self::AGENTE, true);
+            $desde = date('Y-m-d', strtotime("{$f} +3 days"));
             // Y uno que no puede hacer, porque ese día trabaja.
             [$f, $t] = $this->diaTrabajo(self::AGENTE, $desde);
             $this->ok(1, '/turnos-extra', ['modalidad' => 'turno12', 'fecha' => $f, 'turno' => $t === 'dia' ? 'noche' : 'dia', 'plazas' => 1, 'motivo' => 'Refuerzo', 'inscripcion_hasta' => $f.'T05:00']);

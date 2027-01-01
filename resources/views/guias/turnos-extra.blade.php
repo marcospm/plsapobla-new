@@ -80,6 +80,16 @@
     <figure class="guia-captura guia-captura-movil"><img src="{{ \App\Support\Recurso::url('images/guias/e03c-no-puedes.png') }}" alt="Turno al que no te puedes apuntar, con el motivo" loading="lazy"></figure>
 </div>
 
+<div class="guia-caja guia-info" id="turnos-que-chocan">
+    <p class="guia-caja-titulo">Si te apuntas a dos turnos que no puedes hacer juntos</p>
+    <p>Te lo avisa un recuadro en los dos turnos y en tu orden de preferencia. No tienes que quitarte de ninguno: nunca te tocarán los dos en el reparto.</p>
+    <ul>
+        <li><strong>Solo te puede tocar uno de los dos:</strong> te dice con qué turno choca y por qué (por ejemplo, serían 24 h seguidas). Si son del mismo plazo, pon delante el que prefieras. Si choca con más de uno, pone <strong>No puedes hacerlo junto con otros de tu lista</strong>.</li>
+        <li><strong>Ya no te puede tocar:</strong> ya tienes otro turno, o una ausencia, que no te deja hacerlo. No hace falta que te quites.</li>
+    </ul>
+    <figure class="guia-captura guia-captura-movil"><img src="{{ \App\Support\Recurso::url('images/guias/e04b-chocan.png') }}" alt="Turno en el que estás apuntado, con el aviso de que choca con otro" loading="lazy"></figure>
+</div>
+
 <div class="guia-caja guia-info">
     <p class="guia-caja-titulo">Apuntarte a todos los turnos de un plazo</p>
     <p>Al lado de la fecha del plazo está el botón <strong>Apuntarme a todos</strong>, que te apunta de golpe a todos los turnos de ese plazo que puedes hacer. La app te pedirá que lo confirmes.</p>

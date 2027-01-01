@@ -3,6 +3,7 @@
 namespace Tests\E2E;
 
 use App\Models\Policia;
+use App\Services\RepartoExtraService;
 use App\Services\TurnoExtraService;
 use App\Services\TurnoMunicipalService;
 use App\Support\Ausencias;
@@ -131,6 +132,50 @@ class TurnoExtraReglasOtrosServiciosTest extends E2ETestCase
         $svc->actualizar($admin, $id, ['plazas' => 2] + $datos);
         $this->assertSame('cubierto', $svc->grupo($id)['estado']);
         $this->assertStringContainsString('cubierto', $this->assertNegocioTexto(fn () => $svc->inscribirse(Policia::find(4), $id)));
+    }
+
+    /** El aviso al agente vale también con otros municipios, por descanso, con varios a la vez y con plazos distintos. */
+    public function test_05_se_avisa_de_los_turnos_de_su_lista_que_no_puede_hacer_juntos(): void
+    {
+        $svc = app(TurnoExtraService::class);
+        $mun = app(TurnoMunicipalService::class);
+        $reparto = app(RepartoExtraService::class);
+        $admin = Policia::find(1);
+        $agente = Policia::find(5);
+        $f = $this->diaLibreHolgado(5, $this->dia(45));
+        $muro = $this->municipal($f, '10:00', '14:00');
+        $noche = $svc->crear($admin, ['turno' => 'noche', 'fecha' => $f] + $this->datos($f));
+        $mun->inscribirse($agente, $muro);
+        $svc->inscribirse($agente, $noche);
+        $choques = fn () => $reparto->choques($agente, $reparto->miLista($agente));
+
+        $avisos = $choques();
+        $this->assertEqualsCanonicalizing([-$muro, $noche], array_keys($avisos));
+        $this->assertStringContainsString('solo habría 4 h de descanso. Pon delante el que prefieras.', $avisos[$noche]['texto']);
+        $this->assertStringContainsString(' en Muro: ', $avisos[$noche]['texto']);
+
+        // Con un tercero que choca con los dos, cada uno nombra a los otros.
+        $dia = $svc->crear($admin, $this->datos($f));
+        $svc->inscribirse($agente, $dia);
+        $avisos = $choques();
+        $this->assertCount(3, $avisos);
+        $this->assertSame('No puedes hacerlo junto con otros de tu lista', $avisos[$dia]['titulo']);
+        $this->assertStringContainsString('(las horas se pisan)', $avisos[$dia]['texto']);
+        $this->assertStringContainsString('(serían 24 h seguidas)', $avisos[$dia]['texto']);
+        $svc->cancelarInscripcion($agente, $dia);
+
+        // En plazos distintos no se pueden ordenar entre sí: no se le pide.
+        $svc->actualizar($admin, $noche, ['turno' => 'noche', 'inscripcion_hasta' => $this->dia(9).'T12:00'] + $this->datos($f));
+        $avisos = $choques();
+        $this->assertCount(2, $avisos);
+        $this->assertStringNotContainsString('Pon delante', $avisos[$noche]['texto']);
+
+        // Asignado el de Muro, el otro ya no le puede tocar.
+        $mun->asignarManual($admin, $muro, 5);
+        $avisos = $choques();
+        $this->assertSame([$noche], array_keys($avisos));
+        $this->assertSame('Ya no te puede tocar', $avisos[$noche]['titulo']);
+        $this->assertSame([], $reparto->choques($agente, []));
     }
 
     private function assertNegocioTexto(\Closure $hacer): string

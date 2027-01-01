@@ -22,11 +22,11 @@ class RepartoSinFechaAntiguedadTest extends E2ETestCase
 
     protected function preparar(): void
     {
-        $this->ok(1, '/cuadrantes/generar', ['grupo' => 1, 'desde' => $this->dia(-5), 'hasta' => $this->dia(120), 'fase' => 0]);
+        $desde = date('Y-01-01', strtotime(date('Y-01-01').' +1 year')); // todos en el mismo año
+        $this->ok(1, '/cuadrantes/generar', ['grupo' => 1, 'desde' => date('Y-m-d', strtotime("{$desde} -5 days")), 'hasta' => date('Y-m-d', strtotime("{$desde} +90 days")), 'fase' => 0]);
         foreach (self::AGENTES as $pid => $fecha) {
             DB::table('policias')->where('id', $pid)->update(['fecha_antiguedad' => $fecha]);
         }
-        $desde = date('Y-01-01', strtotime(date('Y-01-01').' +1 year')); // todos en el mismo año
         for ($i = 0; $i < 6; $i++) {
             self::$f[] = $f = $this->diaLibreHolgado(3, $desde);
             $desde = date('Y-m-d', strtotime("{$f} +4 days"));

@@ -44,6 +44,7 @@
                                 @if ($x['orden'] === null && $varios)<span class="badge badge-secondary">Sin ordenar</span>@endif
                                 @if ($x['plazoTerminado'])<span class="badge badge-info">Pendiente de reparto</span>@endif
                             </div>
+                            @if ($choque = $mis['choques'][(int) $g['rep']] ?? null)<p class="te-motivo-no" style="margin:.4rem 0"><strong>{{ $choque['titulo'] }}</strong> {{ $choque['texto'] }}</p>@endif
                             {{-- Solo queda este por ordenar: se deja al final de un toque, sin «Subir» ni «Bajar». --}}
                             @if ($x['orden'] === null && $p['sinOrdenar'] === 1)
                                 <button class="btn btn-primary js-ultimo" type="submit" name="tal_cual" value="1" style="margin:.4rem 0" aria-label="Dejar el último el {{ $nombreTurno($g) }}">Dejarlo el último</button>

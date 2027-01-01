@@ -506,6 +506,12 @@ class CapturasGuiasTest extends E2ETestCase
         $this->ok(1, '/turnos-extra/lote/plazo', ['plazo_turnos' => array_map(fn ($id) => 'tur|'.substr((string) DB::table('app_vacantes')->where('id', $id)->value('fecha'), 0, 10).'|'.DB::table('app_vacantes')->where('id', $id)->value('turno'), array_slice($ids, 2)), 'nuevo_plazo' => $this->dia(12).'T15:00']);
         $this->volcar('extra-plazos', '/turnos-extra');
         $this->foto('e05c-plazos', '.te-periodo h3', '.te-dos-plazos', antes: 'var c=document.createElement("div");c.className="te-dos-plazos te-sencillo";var s=[].slice.call(document.querySelectorAll(".te-plazo-abierto")).filter(function(x){return x.querySelector(".te-periodo")});s[0].parentNode.insertBefore(c,s[0]);s.forEach(function(x){x.querySelectorAll(".te-tarjetas li:nth-child(n+2), .te-no-puedes").forEach(function(l){l.remove()});c.appendChild(x)});', alto: 3600);
+        // Dos turnos que no puede hacer juntos: la Tarde del día antes del primero.
+        $this->ok(1, '/turnos-extra', ['modalidad' => 'turno12', 'fecha' => date('Y-m-d', strtotime(DB::table('app_vacantes')->where('id', $ids[0])->value('fecha').' -1 day')), 'turno' => 'noche', 'plazas' => 1, 'motivo' => 'Refuerzo', 'inscripcion_hasta' => $this->dia(7).'T15:00']);
+        $tarde = $this->ultimo('app_vacantes')->id;
+        $this->ok(self::AGENTE, '/turnos-extra/apuntarme', ['turnos' => [$tarde]]);
+        $this->volcar('extra-chocan', '/turnos-extra');
+        $this->foto('e04b-chocan', "#te-turno-{$tarde} .te-motivo-no", "#te-turno-{$tarde}", antes: $estilo("#te-turno-{$tarde}").'document.querySelectorAll(".te-siguiente").forEach(function(x){x.remove()});');
         $this->assertTrue(true);
     }
 
