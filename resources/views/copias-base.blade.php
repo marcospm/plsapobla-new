@@ -5,7 +5,7 @@
 @section('content')
 <div class="container">
     <x-cabecera titulo="Copias de la base de datos" ayuda="Cada madrugada se guarda una copia en tu Google Drive, con el cuadrante en PDF." :volver="route('dashboard')">
-        <x-slot:mas>Cada madrugada se guarda una copia (.sql.gz) en la carpeta «{{ \App\Services\GoogleDriveService::CARPETA }}» de tu Google Drive y, al lado, un PDF con el cuadrante de la plantilla, una hoja por mes. Se conservan las de los últimos {{ \App\Services\CopiaBaseService::DIAS }} días y la primera de cada mes durante un año.</x-slot:mas>
+        <x-slot:mas>Cada madrugada se guarda una copia (.sql.gz) en la carpeta «{{ \App\Services\GoogleDriveService::CARPETA }}» de tu Google Drive y, al lado, un PDF con el cuadrante de la plantilla, una hoja por mes. Los archivos de cada día van juntos en su carpeta, dentro de la del mes y la del año. Se conservan las de los últimos {{ \App\Services\CopiaBaseService::DIAS }} días y la primera de cada mes durante un año.</x-slot:mas>
         @unless ($faltan)
             <form method="POST" action="{{ route('copias-base.hacer') }}">@csrf<button type="submit" class="btn btn-primary">Hacer copia ahora</button></form>
         @endunless

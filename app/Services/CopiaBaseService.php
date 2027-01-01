@@ -88,7 +88,10 @@ class CopiaBaseService
         // La copia nueva ya está a salvo: si falla la limpieza, no se pierde nada y se reintenta mañana.
         rescue(fn () => $this->borrarAntiguas());
 
-        return $hecha + ['detalle' => $this->guardarCuadrante($ahora, $anotada)];
+        $detalle = $this->guardarCuadrante($ahora, $anotada);
+        rescue(fn () => $this->ordenarCarpetas());
+
+        return $hecha + ['detalle' => $detalle];
     }
 
     /**
@@ -375,6 +378,14 @@ class CopiaBaseService
     {
         $this->limpiar(GoogleDriveService::BASE);
         DB::table(self::TABLA)->where('hecha_en', '<', gmdate('Y-m-d H:i:s', time() - 400 * 86400))->delete();
+    }
+
+    /** Las copias sueltas, a la carpeta de su día; y fuera las carpetas que se han quedado sin ninguna. */
+    private function ordenarCarpetas(): void
+    {
+        $copias = [...$this->drive->copias(GoogleDriveService::BASE), ...$this->drive->copias(GoogleDriveService::CUADRANTE)];
+        $this->drive->ordenar($copias);
+        $this->drive->quitarVacias([Fechas::hoy(), ...array_column($copias, 'fecha')]);
     }
 
     /** Borra de Drive las copias de una clase (la base o el cuadrante) que ya no hay que guardar. */

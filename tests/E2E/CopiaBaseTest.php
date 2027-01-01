@@ -4,6 +4,7 @@ namespace Tests\E2E;
 
 use App\Services\CopiaBaseService;
 use App\Support\CuadranteMensual;
+use App\Support\Fechas;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
@@ -24,6 +25,15 @@ class CopiaBaseTest extends E2ETestCase
 
     /** @var list<array<string, mixed>> lo que se ha pedido al empezar cada subida */
     private array $subidas = [];
+
+    /** @var array<string, array<string, mixed>> carpetas creadas en el Drive de mentira, por id («2027/01/31») */
+    private array $carpetas = [];
+
+    /** @var array<string, string> archivo => carpeta a la que se ha movido */
+    private array $movidos = [];
+
+    /** @var list<string> */
+    private array $papelera = [];
 
     /** @var list<string> */
     private array $borrados = [];
@@ -77,13 +87,32 @@ class CopiaBaseTest extends E2ETestCase
                 return Http::response(['id' => $esPdf ? 'nuevo-pdf' : 'nueva', 'md5Checksum' => ($esPdf ? $corrompePdf : $corrompe) ? 'otro' : md5($r->body())]);
             }
             if ($r->method() === 'GET') {
-                return Http::response(['files' => array_values(array_filter($copias, fn (array $c) => str_contains($url, "value='{$c['appProperties']['plsapobla']}'")))]);
+                return Http::response(['files' => array_values(array_filter([...$copias, ...array_values($this->carpetas)], fn (array $c) => str_contains($url, "value='{$c['appProperties']['plsapobla']}'")))]);
+            }
+            if ($r->method() === 'PATCH') {
+                $id = (string) preg_replace('~^.*/files/|\?.*$~', '', $url);
+                if (! empty($r->data()['trashed'])) {
+                    $this->papelera[] = $id;
+                } else {
+                    parse_str((string) parse_url($r->url(), PHP_URL_QUERY), $q);
+                    $this->assertSame('raiz', $q['removeParents']);
+                    $this->movidos[$id] = $q['addParents'];
+                }
+
+                return Http::response(['id' => $id]);
+            }
+            if (! str_contains($url, '/upload/')) {
+                $id = $r->data()['appProperties']['ruta'] ?? 'raiz';
+                $this->assertArrayNotHasKey($id, $this->carpetas, 'Carpeta repetida');
+                $this->carpetas[$id] = ['id' => $id] + $r->data();
+
+                return Http::response(['id' => $id]);
             }
             if (str_contains($url, '/upload/')) {
                 $this->subidas[] = $r->data() + ['tipo' => $r->header('X-Upload-Content-Type')[0]];
             }
 
-            return str_contains($url, '/upload/') ? Http::response('', 200, ['Location' => 'https://www.googleapis.com/upload/sesion']) : Http::response(['id' => 'carpeta']);
+            return Http::response('', 200, ['Location' => 'https://www.googleapis.com/upload/sesion']);
         });
     }
 
@@ -190,6 +219,35 @@ class CopiaBaseTest extends E2ETestCase
                 $this->assertStringContainsString($texto, $hojas[$i]);
             }
         }
+    }
+
+    public function test_los_archivos_de_cada_dia_van_juntos_en_su_carpeta(): void
+    {
+        $this->configurar();
+        $hoy = str_replace('-', '/', Fechas::hoy());
+        $ayer = $this->dia(-1);
+        $archivo = fn (string $id, string $clase, string $fecha, string $carpeta) => ['id' => $id, 'name' => $id, 'parents' => [$carpeta], 'appProperties' => ['plsapobla' => $clase, 'fecha' => $fecha]];
+        $carpeta = fn (string $ruta) => ['id' => $ruta, 'name' => basename($ruta), 'appProperties' => ['plsapobla' => 'subcarpeta', 'ruta' => $ruta]];
+        $this->carpetas = ['raiz' => ['id' => 'raiz', 'name' => 'Copias', 'appProperties' => ['plsapobla' => 'carpeta']]];
+        foreach (['2020', '2020/01', '2020/01/01', '2020/01/02'] as $ruta) {
+            $this->carpetas[$ruta] = $carpeta($ruta);
+        }
+        $this->drive([$archivo('suelta', 'copia', $ayer, 'raiz'), $archivo('apartada', 'copia', $ayer, 'otra-carpeta'), $archivo('rara', 'copia', '', 'raiz')]);
+
+        $this->artisan('copia:base')->assertSuccessful();
+        $this->artisan('copia:base')->assertSuccessful();
+
+        // Dos copias el mismo día: los cuatro archivos, juntos.
+        $this->assertSame(array_fill(0, 4, [$hoy]), array_column($this->subidas, 'parents'));
+        $this->assertSame(['raiz'], $this->carpetas[substr($hoy, 0, 4)]['parents']);
+        $this->assertSame([substr($hoy, 0, 4)], $this->carpetas[substr($hoy, 0, 7)]['parents']);
+        $this->assertSame([substr($hoy, 0, 7)], $this->carpetas[$hoy]['parents']);
+        $this->assertSame(substr($hoy, 8), $this->carpetas[$hoy]['name']);
+        // La que estaba suelta se ordena; la que se ha movido a mano o no tiene fecha, no.
+        $this->assertSame(['suelta' => str_replace('-', '/', $ayer)], $this->movidos);
+        // De 2020 no queda nada: con quitar el año se va lo de dentro.
+        $this->assertSame(['2020'], array_values(array_unique($this->papelera)));
+        $this->assertCount(2, $this->papelera);
     }
 
     public function test_si_falla_el_pdf_la_copia_de_la_base_vale_y_se_avisa(): void
