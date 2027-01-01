@@ -15,6 +15,11 @@ class GoogleDriveService
 {
     public const CARPETA = 'Copias plsapobla';
 
+    /** Lo que se guarda en la carpeta: cada clase lleva su marca y se limpia por separado. */
+    public const BASE = 'copia';
+
+    public const CUADRANTE = 'cuadrante';
+
     private const API = 'https://www.googleapis.com/drive/v3/files';
 
     private const SUBIDA = 'https://www.googleapis.com/upload/drive/v3/files';
@@ -22,19 +27,19 @@ class GoogleDriveService
     private ?string $token = null;
 
     /** Sube el archivo a la carpeta de copias y comprueba que Google ha recibido exactamente lo mismo. */
-    public function subir(string $ruta, string $nombre, string $fecha): string
+    public function subir(string $ruta, string $nombre, string $fecha, string $clase = self::BASE, string $tipo = 'application/octet-stream'): string
     {
         $bytes = (int) filesize($ruta);
-        $sesion = $this->http()->withHeaders(['X-Upload-Content-Type' => 'application/octet-stream', 'X-Upload-Content-Length' => (string) $bytes])
+        $sesion = $this->http()->withHeaders(['X-Upload-Content-Type' => $tipo, 'X-Upload-Content-Length' => (string) $bytes])
             ->post(self::SUBIDA.'?uploadType=resumable&fields=id,size,md5Checksum', [
                 'name' => $nombre,
                 'parents' => [$this->carpeta()],
-                'appProperties' => ['plsapobla' => 'copia', 'fecha' => $fecha],
+                'appProperties' => ['plsapobla' => $clase, 'fecha' => $fecha],
             ])->throw()->header('Location');
         if ($sesion === '') {
             throw new RuntimeException('Google Drive no ha aceptado la subida.');
         }
-        $archivo = $this->http()->timeout(300)->withBody(Utils::streamFor(Utils::tryFopen($ruta, 'rb')), 'application/octet-stream')
+        $archivo = $this->http()->timeout(300)->withBody(Utils::streamFor(Utils::tryFopen($ruta, 'rb')), $tipo)
             ->put($sesion)->throw()->json();
         if (($archivo['md5Checksum'] ?? '') !== md5_file($ruta)) {
             if (! empty($archivo['id'])) {
@@ -51,10 +56,10 @@ class GoogleDriveService
      *
      * @return list<array{id: string, nombre: string, fecha: string}>
      */
-    public function copias(): array
+    public function copias(string $clase = self::BASE): array
     {
         return array_map(fn (array $a) => ['id' => (string) $a['id'], 'nombre' => (string) $a['name'], 'fecha' => (string) ($a['appProperties']['fecha'] ?? '')],
-            $this->buscar("appProperties has { key='plsapobla' and value='copia' } and trashed = false"));
+            $this->buscar("appProperties has { key='plsapobla' and value='{$clase}' } and trashed = false"));
     }
 
     public function borrar(string $id): void

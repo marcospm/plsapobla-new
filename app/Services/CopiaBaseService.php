@@ -2,7 +2,9 @@
 
 namespace App\Services;
 
+use App\Support\CuadranteRepository;
 use App\Support\Fechas;
+use App\Support\PdfCuadrante;
 use DateTimeImmutable;
 use Generator;
 use Illuminate\Database\Connection;
@@ -19,6 +21,7 @@ use Throwable;
 /**
  * Copia diaria de la base de datos en Google Drive (php artisan copia:base): un dump SQL normal comprimido (.sql.gz), que
  * se abre con cualquier programa de MySQL. Lleva una sentencia por línea y acaba con el recuento, que demuestra que está entero.
+ * Al lado deja el cuadrante en PDF, una hoja por mes, para poder consultarlo aunque la app no funcione.
  */
 class CopiaBaseService
 {
@@ -37,7 +40,7 @@ class CopiaBaseService
 
     private const BYTES_POR_INSERT = 524288;
 
-    public function __construct(private GoogleDriveService $drive) {}
+    public function __construct(private GoogleDriveService $drive, private CuadranteRepository $cuadrantes) {}
 
     /**
      * Las variables que faltan para poder hacer copias.
@@ -54,7 +57,7 @@ class CopiaBaseService
     /**
      * Hace la copia, la sube y borra las antiguas. Queda anotada, haya ido bien o mal.
      *
-     * @return array{archivo: string, bytes: int, tablas: int, filas: int}
+     * @return array{archivo: string, bytes: int, tablas: int, filas: int, detalle: string|null} detalle: por qué no lleva el PDF del cuadrante
      */
     public function hacer(): array
     {
@@ -74,7 +77,7 @@ class CopiaBaseService
             clearstatcache(true, $ruta);
             $hecha = ['archivo' => $nombre, 'bytes' => (int) filesize($ruta)] + $recuento;
             $this->drive->subir($ruta, $nombre, $ahora->format('Y-m-d'));
-            $this->anotar(true, $hecha);
+            $anotada = $this->anotar(true, $hecha);
         } catch (Throwable $e) {
             rescue(fn () => $this->anotar(false, ['detalle' => mb_substr(self::motivo($e), 0, 255)]));
             throw $e;
@@ -85,7 +88,53 @@ class CopiaBaseService
         // La copia nueva ya está a salvo: si falla la limpieza, no se pierde nada y se reintenta mañana.
         rescue(fn () => $this->borrarAntiguas());
 
-        return $hecha;
+        return $hecha + ['detalle' => $this->guardarCuadrante($ahora, $anotada)];
+    }
+
+    /**
+     * Sube el cuadrante en PDF. Si falla, la copia de la base ya hecha sigue valiendo: queda apuntado en ella y se avisa.
+     *
+     * @return string|null lo que ha fallado
+     */
+    private function guardarCuadrante(DateTimeImmutable $ahora, int $anotada): ?string
+    {
+        $ruta = tempnam(sys_get_temp_dir(), 'cuadrante');
+        try {
+            $pdf = $this->cuadrante($ahora);
+            if ($pdf === null) {
+                return null;
+            }
+            if (file_put_contents($ruta, $pdf) !== strlen($pdf)) {
+                throw new RuntimeException('No se ha podido escribir el PDF: puede que no quede espacio en el servidor.');
+            }
+            $this->drive->subir($ruta, 'cuadrante-'.$ahora->format('Y-m-d-Hi').'.pdf', $ahora->format('Y-m-d'), GoogleDriveService::CUADRANTE, 'application/pdf');
+        } catch (Throwable $e) {
+            report($e);
+            $detalle = mb_substr(self::motivo($e), 0, 255);
+            rescue(fn () => DB::table(self::TABLA)->where('id', $anotada)->update(['detalle' => $detalle]));
+
+            return $detalle;
+        } finally {
+            @unlink($ruta);
+        }
+        rescue(fn () => $this->limpiar(GoogleDriveService::CUADRANTE));
+
+        return null;
+    }
+
+    /** El PDF con una hoja por cada mes que tiene cuadrante, del primero al último; null si no hay ninguno. */
+    public function cuadrante(DateTimeImmutable $ahora): ?string
+    {
+        $limites = DB::table('app_cuadrante_dias')->selectRaw('min(fecha) as primero, max(fecha) as ultimo')->first();
+        if (! $limites?->primero) {
+            return null;
+        }
+        $desde = substr((string) $limites->primero, 0, 7);
+        $hasta = substr((string) $limites->ultimo, 0, 7);
+        $meses = ((int) substr($hasta, 0, 4) - (int) substr($desde, 0, 4)) * 12 + (int) substr($hasta, 5, 2) - (int) substr($desde, 5, 2) + 1;
+        $vistas = array_values(array_filter($this->cuadrantes->vistasMensuales($desde, $meses, $ahora->format('Y-m-d')), fn (array $v) => $v['filas'] !== []));
+
+        return $vistas ? PdfCuadrante::generar($vistas, 'Copia del '.$ahora->format('d/m/Y H:i')) : null;
     }
 
     /** Lo que ha fallado, en palabras que se pueden enseñar (sin direcciones ni claves). */
@@ -106,13 +155,14 @@ class CopiaBaseService
      */
     public function aviso(): ?array
     {
-        $ultima = DB::table(self::TABLA)->where('ok', true)->max('hecha_en');
+        $copia = DB::table(self::TABLA)->where('ok', true)->orderByDesc('hecha_en')->orderByDesc('id')->first(['hecha_en', 'detalle']);
+        $ultima = $copia?->hecha_en;
         if ($ultima === null) {
             return self::faltan() === [] ? ['num' => 1, 'texto' => 'aviso: aún no se ha hecho ninguna copia de la base de datos'] : null;
         }
         $horas = intdiv(time() - strtotime($ultima.' UTC'), 3600);
         if ($horas < self::HORAS_AVISO) {
-            return null;
+            return $copia->detalle === null ? null : ['num' => 1, 'texto' => 'aviso: la última copia se ha quedado sin el cuadrante en PDF'];
         }
         $dias = max(1, intdiv($horas, 24));
 
@@ -323,17 +373,23 @@ class CopiaBaseService
 
     private function borrarAntiguas(): void
     {
-        foreach (self::sobrantes($this->drive->copias(), Fechas::hoy()) as $c) {
+        $this->limpiar(GoogleDriveService::BASE);
+        DB::table(self::TABLA)->where('hecha_en', '<', gmdate('Y-m-d H:i:s', time() - 400 * 86400))->delete();
+    }
+
+    /** Borra de Drive las copias de una clase (la base o el cuadrante) que ya no hay que guardar. */
+    private function limpiar(string $clase): void
+    {
+        foreach (self::sobrantes($this->drive->copias($clase), Fechas::hoy()) as $c) {
             $this->drive->borrar($c['id']);
         }
-        DB::table(self::TABLA)->where('hecha_en', '<', gmdate('Y-m-d H:i:s', time() - 400 * 86400))->delete();
     }
 
     /**
      * @param  array<string, mixed>  $datos
      */
-    private function anotar(bool $ok, array $datos): void
+    private function anotar(bool $ok, array $datos): int
     {
-        DB::table(self::TABLA)->insert(['hecha_en' => gmdate('Y-m-d H:i:s'), 'ok' => $ok] + $datos);
+        return DB::table(self::TABLA)->insertGetId(['hecha_en' => gmdate('Y-m-d H:i:s'), 'ok' => $ok] + $datos);
     }
 }

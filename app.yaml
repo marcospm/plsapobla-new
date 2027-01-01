@@ -26,8 +26,8 @@ jobs:
         command: bash
         cli_args: ["-lc", "cd /app && php artisan migrate --force --no-interaction"]
 
-  # Copia de la base (.sql.gz) en Google Drive, cada madrugada (a las 4:00 en invierno y las 5:00 en verano, si Wasmer va
-  # en UTC). Necesita los secretos GOOGLE_DRIVE_*. Se ve en Inicio → Copias de la base.
+  # Copia de la base (.sql.gz) y cuadrante en PDF en Google Drive, cada madrugada (a las 4:00 en invierno y las
+  # 5:00 en verano, si Wasmer va en UTC). Necesita los secretos GOOGLE_DRIVE_*. Se ve en Inicio → Copias de la base.
   - name: copia-base
     trigger: "0 3 * * *"
     timeout: 10m

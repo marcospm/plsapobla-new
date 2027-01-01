@@ -3,6 +3,7 @@
 namespace Tests\E2E;
 
 use App\Services\CopiaBaseService;
+use App\Support\CuadranteMensual;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
@@ -18,10 +19,21 @@ class CopiaBaseTest extends E2ETestCase
     /** Lo último que se ha subido al Drive de mentira. */
     private string $subido = '';
 
+    /** Lo mismo, del cuadrante en PDF. */
+    private string $pdf = '';
+
+    /** @var list<array<string, mixed>> lo que se ha pedido al empezar cada subida */
+    private array $subidas = [];
+
     /** @var list<string> */
     private array $borrados = [];
 
     private string $archivo = '';
+
+    protected function preparar(): void
+    {
+        $this->ok(1, '/cuadrantes/generar', ['grupo' => 1, 'desde' => $this->dia(-5), 'hasta' => $this->dia(60), 'fase' => 0]);
+    }
 
     protected function setUp(): void
     {
@@ -44,11 +56,11 @@ class CopiaBaseTest extends E2ETestCase
     }
 
     /** @param  list<array{id: string, name: string, appProperties: array<string, string>}>  $copias */
-    private function drive(array $copias = [], bool $corrompe = false): void
+    private function drive(array $copias = [], bool $corrompe = false, bool $corrompePdf = false): void
     {
         Http::swap(new Factory);
         Http::preventStrayRequests();
-        Http::fake(function (Request $r) use ($copias, $corrompe) {
+        Http::fake(function (Request $r) use ($copias, $corrompe, $corrompePdf) {
             $url = urldecode($r->url());
             if (str_contains($url, 'oauth2.googleapis.com/token')) {
                 return Http::response(['access_token' => 'acceso']);
@@ -59,12 +71,16 @@ class CopiaBaseTest extends E2ETestCase
                 return Http::response('', 204);
             }
             if ($r->method() === 'PUT') {
-                $this->subido = $r->body();
+                $esPdf = str_starts_with($r->body(), '%PDF');
+                $esPdf ? $this->pdf = $r->body() : $this->subido = $r->body();
 
-                return Http::response(['id' => 'nueva', 'md5Checksum' => $corrompe ? 'otro' : md5($this->subido)]);
+                return Http::response(['id' => $esPdf ? 'nuevo-pdf' : 'nueva', 'md5Checksum' => ($esPdf ? $corrompePdf : $corrompe) ? 'otro' : md5($r->body())]);
             }
             if ($r->method() === 'GET') {
-                return Http::response(['files' => str_contains($url, "value='copia'") ? $copias : []]);
+                return Http::response(['files' => array_values(array_filter($copias, fn (array $c) => str_contains($url, "value='{$c['appProperties']['plsapobla']}'")))]);
+            }
+            if (str_contains($url, '/upload/')) {
+                $this->subidas[] = $r->data() + ['tipo' => $r->header('X-Upload-Content-Type')[0]];
             }
 
             return str_contains($url, '/upload/') ? Http::response('', 200, ['Location' => 'https://www.googleapis.com/upload/sesion']) : Http::response(['id' => 'carpeta']);
@@ -149,6 +165,64 @@ class CopiaBaseTest extends E2ETestCase
         $this->artisan('copia:base')->assertSuccessful();
         $this->assertSame(['primera'], $this->borrados);
         $this->assertSame([0, 1], DB::table(CopiaBaseService::TABLA)->orderBy('id')->pluck('ok')->map(fn ($v) => (int) $v)->all());
+    }
+
+    public function test_con_la_copia_va_el_cuadrante_en_pdf_con_una_hoja_por_mes(): void
+    {
+        $this->configurar();
+        $vieja = fn (string $id, string $clase, string $fecha) => ['id' => $id, 'name' => $id, 'appProperties' => ['plsapobla' => $clase, 'fecha' => $fecha]];
+        $this->drive([$vieja('base-vieja', 'copia', '2020-01-01'), $vieja('pdf-viejo', 'cuadrante', '2020-01-01'), $vieja('pdf-ayer', 'cuadrante', $this->dia(-1))]);
+        $this->artisan('copia:base')->assertSuccessful();
+
+        $this->assertSame(['copia', 'cuadrante'], array_column(array_column($this->subidas, 'appProperties'), 'plsapobla'));
+        $this->assertSame('application/pdf', $this->subidas[1]['tipo']);
+        $this->assertMatchesRegularExpression('/^cuadrante-\d{4}-\d{2}-\d{2}-\d{4}\.pdf$/', $this->subidas[1]['name']);
+        $this->assertSame(['base-vieja', 'pdf-viejo'], $this->borrados);
+
+        $meses = DB::table('app_cuadrante_dias')->selectRaw("distinct date_format(fecha, '%Y-%m') as mes")->orderBy('mes')->pluck('mes')->all();
+        $this->assertNotEmpty($meses);
+        $hojas = $this->hojas($this->pdf);
+        $this->assertCount(count($meses), $hojas);
+        foreach ($meses as $i => $mes) {
+            $titulo = mb_strtoupper(CuadranteMensual::MESES[(int) substr($mes, 5)]).' '.substr($mes, 0, 4);
+            $this->assertStringContainsString("({$titulo})", $hojas[$i]);
+            foreach (['(101)', '(Grupo 1)', '(D de servicio)', '(Copia del '] as $texto) {
+                $this->assertStringContainsString($texto, $hojas[$i]);
+            }
+        }
+    }
+
+    public function test_si_falla_el_pdf_la_copia_de_la_base_vale_y_se_avisa(): void
+    {
+        $this->configurar();
+        $this->drive(corrompePdf: true);
+        $this->artisan('copia:base')->expectsOutputToContain('El cuadrante en PDF no se ha podido guardar')->assertSuccessful();
+
+        $this->assertSame(['nuevo-pdf'], $this->borrados);
+        $this->assertSame(1, (int) DB::table(CopiaBaseService::TABLA)->value('ok'));
+        $this->puedeVer(1, '/copias-base')->assertSee('Correcta')->assertSee('El cuadrante en PDF no se ha podido guardar');
+        $this->puedeVer(1, '/pendientes')->assertSee('se ha quedado sin el cuadrante en PDF');
+
+        $this->drive();
+        $this->artisan('copia:base')->assertSuccessful();
+        $this->puedeVer(1, '/pendientes')->assertDontSee('sin el cuadrante en PDF');
+    }
+
+    /**
+     * Lo que se dibuja en cada hoja del PDF, comprobando de paso que su índice apunta a cada objeto.
+     *
+     * @return list<string>
+     */
+    private function hojas(string $pdf): array
+    {
+        $this->assertSame(1, preg_match('/startxref\n(\d+)\n%%EOF\n$/', $pdf, $m));
+        $this->assertSame(1, preg_match('/^xref\n0 \d+\n0{10} 65535 f \n((?:\d{10} 00000 n \n)+)trailer/', substr($pdf, (int) $m[1]), $indice));
+        foreach (array_filter(explode("\n", $indice[1])) as $i => $linea) {
+            $this->assertStringStartsWith(($i + 1)." 0 obj\n", substr($pdf, (int) $linea, 20));
+        }
+        preg_match_all('/\/Length (\d+) \/Filter \/FlateDecode >>\nstream\n/', $pdf, $dibujos, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+
+        return array_map(fn (array $d) => (string) gzuncompress(substr($pdf, $d[0][1] + strlen($d[0][0]), (int) $d[1][0])), $dibujos);
     }
 
     public function test_el_admin_ve_las_copias_hace_una_y_se_le_avisa_si_faltan(): void

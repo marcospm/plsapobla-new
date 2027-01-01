@@ -28,6 +28,6 @@ class CopiaBaseController extends Controller
             throw new ErrorNegocio('No se ha podido hacer la copia. '.CopiaBaseService::motivo($e));
         }
 
-        return redirect()->route('copias-base')->with('status', "Copia guardada en Google Drive: {$c['archivo']}.");
+        return redirect()->route('copias-base')->with('status', "Copia guardada en Google Drive: {$c['archivo']}.".($c['detalle'] === null ? '' : ' El cuadrante en PDF no se ha podido guardar: '.$c['detalle']));
     }
 }

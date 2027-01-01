@@ -9,7 +9,7 @@ use Illuminate\Console\Command;
 use Throwable;
 
 #[Signature('copia:base')]
-#[Description('Copia de la base de datos (.sql.gz) en Google Drive. La lanza cada madrugada el job «copia-base» de app.yaml.')]
+#[Description('Copia de la base de datos (.sql.gz) y cuadrante en PDF, en Google Drive. La lanza cada madrugada el job «copia-base» de app.yaml.')]
 class CopiaBase extends Command
 {
     public function handle(CopiaBaseService $copias): int
@@ -23,6 +23,9 @@ class CopiaBase extends Command
             return self::FAILURE;
         }
         $this->info("Copia {$c['archivo']} en Google Drive: {$c['tablas']} tablas, {$c['filas']} filas.");
+        if ($c['detalle'] !== null) {
+            $this->warn('El cuadrante en PDF no se ha podido guardar: '.$c['detalle']);
+        }
 
         return self::SUCCESS;
     }
