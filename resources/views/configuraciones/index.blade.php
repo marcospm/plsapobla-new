@@ -206,7 +206,7 @@
                         <div class="card-body">
                             <h3 class="cfg-card-titulo">Motivos de rechazo</h3>
                             <p class="form-help">Al rechazar una solicitud (AP, vacaciones, compensación, cambios de turno…) se pueden elegir con un clic y retocar antes de enviar. Uno por línea.</p>
-                            <textarea class="form-control" id="cfg-motivos-rechazo" name="motivos_rechazo" rows="5" maxlength="4000">{{ implode("\n", $reglas->motivosRechazo()) }}</textarea>
+                            <textarea class="form-control" aria-label="Motivos de rechazo, uno por línea" id="cfg-motivos-rechazo" name="motivos_rechazo" rows="5" maxlength="4000">{{ implode("\n", $reglas->motivosRechazo()) }}</textarea>
                         </div>
                     </div>
 

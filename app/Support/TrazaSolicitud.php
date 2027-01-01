@@ -72,6 +72,6 @@ class TrazaSolicitud
     /** «lunes 12/03/2027 09:41»; vacío si no se sabe. */
     private static function cuando(mixed $f): string
     {
-        return $f ? Fechas::conDia(substr((string) $f, 0, 10)).' '.substr((string) $f, 11, 5) : '';
+        return $f ? Fechas::conDia(Fechas::deBd((string) $f)->format('Y-m-d')).' '.Fechas::deBd((string) $f)->format('H:i') : '';
     }
 }

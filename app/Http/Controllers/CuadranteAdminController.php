@@ -17,6 +17,7 @@ use App\Support\Deshacer;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
 use App\Support\Prioridad;
+use App\Support\UnaVez;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -64,11 +65,22 @@ class CuadranteAdminController extends Controller
         $pid = (int) $request->query('policia');
         $f = (string) $request->query('fecha', Fechas::hoy());
         $p = $pid ? Policia::find($pid) : null;
+
+        return view('cuadrantes.ajuste', UnaVez::mientras(fn () => $this->datosAjuste($request, $p, $pid, $f)));
+    }
+
+    /**
+     * Lo que enseña «Ajustar un día»: solo se lee.
+     *
+     * @return array<string, mixed>
+     */
+    private function datosAjuste(Request $request, ?Policia $p, int $pid, string $f): array
+    {
         $valida = $p && preg_match('/^\d{4}-\d{2}-\d{2}$/', $f);
         $contexto = $valida ? $this->svc->contextoAjuste($pid, $f) : null;
         $estado = CuadranteMensual::estadoDia(collect($contexto['alrededor'] ?? [])->firstWhere('elegido', true)['clase'] ?? null);
 
-        return view('cuadrantes.ajuste', [
+        return [
             'accion' => $valida ? self::accion($request, $estado) : null, 'estado' => $estado,
             'solicitud' => $valida && $estado === 'ausente' ? app(AusenciaDesdeCuadrante::class)->solicitudDelDia($pid, $f) : null,
             'extras' => $valida ? TurnoExtraService::asignadosEl($pid, $f) : collect(),
@@ -87,9 +99,10 @@ class CuadranteAdminController extends Controller
             'tiposPermiso' => TipoPermisoService::nombres(),
             'tutor' => $valida ? DB::table('app_policia_tutor')->where('policia_id', $pid)->where('fecha_inicio', '<=', $f)->where('fecha_fin', '>=', $f)->first() : null,
             'turnosDelDia' => $valida ? $this->turnosDelDia($f) : [],
-            'agentes' => Policia::query()->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))->sinCuentaAdmin()->get()
+            'agentes' => Policia::query()->where(fn ($q) => $q->whereNull('eliminado')->orWhere('eliminado', false))
+                ->where(fn ($q) => $q->whereNull('activo')->orWhere('activo', true)->orWhere('id', $pid))->sinCuentaAdmin()->get()
                 ->sortBy(fn ($x) => str_pad((string) $x->numero_interno, 10, '0', STR_PAD_LEFT)),
-        ]);
+        ];
     }
 
     /** Qué se va a hacer con el día (sale solo esa parte), o null para elegirlo. Tras un error, la de lo que se intentó poner. */
@@ -213,7 +226,7 @@ class CuadranteAdminController extends Controller
             if (count($creadas) === 1) {
                 $volver->with('deshacer', Deshacer::datos(route($tipo['ruta'].'.cancelar', $creadas[0]->id), ['motivo' => Deshacer::MOTIVO],
                     '¿Deshacer? La solicitud quedará cancelada y el día volverá a como estaba. Se avisará al agente.'
-                        .($sustitutos ? ' El turno extra de quien la cubre no se quita solo: quítaselo desde Turnos extra.' : '')));
+                        .($sustitutos ? ' El turno extra de quien la cubre no se quita solo: quítaselo desde Turnos extra.' : '').($d['modo'] === 'baja' ? ' '.BajaService::AL_DESHACER : '')));
             }
 
             return $volver;
@@ -231,7 +244,7 @@ class CuadranteAdminController extends Controller
             $this->svc->horasQuitadas > 0 => self::textoHorasQuitadas($this->svc->horasQuitadas),
             default => '',
         };
-        $volver->with('status', 'Día cambiado y registrado en auditoría.'.$horas.($this->svc->plazasLibres ? ' El turno extra que tenía asignado ha quedado libre y se le ha avisado.' : ''))
+        $volver->with('status', 'Día cambiado y registrado en auditoría.'.($this->svc->avisado ? ' Se ha avisado al agente del cambio.' : '').$horas.($this->svc->plazasLibres ? ' El turno extra que tenía asignado ha quedado libre y se le ha avisado.' : ''))
             ->with('plazas_libres', $this->svc->plazasLibres);
         // Si el día no tenía ajuste, quitarlo lo deja exactamente como estaba.
         if (! $habiaAjuste) {
@@ -263,7 +276,7 @@ class CuadranteAdminController extends Controller
         }
         $volver->with('status', AusenciaDesdeCuadrante::esAusencia($d['modo'])
             ? ($r['solicitudes'] === 1 ? '1 solicitud registrada y aprobada' : "{$r['solicitudes']} solicitudes registradas y aprobadas").' como en nombre de los agentes: ya salen en la lista de '.AusenciaDesdeCuadrante::TIPOS[$d['modo']]['nombre'].'.'
-            : ($r['hechos'] === 1 ? '1 día cambiado y registrado en auditoría.' : "{$r['hechos']} días cambiados y registrados en auditoría.").($this->svc->plazasLibres ? ' Los turnos extra que tenían asignados han quedado libres y se les ha avisado.' : ''))
+            : ($r['hechos'] === 1 ? '1 día cambiado y registrado en auditoría.' : "{$r['hechos']} días cambiados y registrados en auditoría.").($this->svc->avisado ? ' Se ha avisado a los agentes del cambio.' : '').($this->svc->plazasLibres ? ' Los turnos extra que tenían asignados han quedado libres y se les ha avisado.' : ''))
             ->with('plazas_libres', $this->svc->plazasLibres);
 
         return $r['errores'] ? $volver->withErrors(['ajuste' => "No se han podido cambiar:\n".implode("\n", $r['errores'])])->withInput() : $volver;

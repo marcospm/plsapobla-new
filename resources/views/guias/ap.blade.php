@@ -43,7 +43,7 @@
 
 <x-guia-paso numero="3" titulo="Elige el día y el turno" img="a03-formulario.png" alt="Formulario de nuevo AP">
     <p>Arriba, el recuadro azul te dice <strong>entre qué fechas</strong> lo puedes pedir hoy.</p>
-    <p>En <strong>Tus próximos días con turno</strong>, toca el día que quieres (o escribe la fecha).</p>
+    <p>En <strong>Tus próximos días con turno</strong>, toca el día que quieres (o escribe la fecha). Solo salen los días que puedes pedir. En los días de <strong>Sant Antoni</strong> no se puede.</p>
     <p>Comprueba el <strong>Turno</strong> (se rellena solo). El <strong>Motivo</strong> es opcional: lo puedes dejar vacío.</p>
     <p>En <strong>Año de los AP</strong> ves de qué año es el día de AP que gastas. No lo eliges tú: la app gasta primero los que te quedan del año anterior y, cuando se acaban, los del año del día elegido.</p>
     <p>En el cuadro <strong>Días de AP por año</strong> ves cuántos te quedan de cada año. Es solo para que lo sepas: al elegir el día, la app marca de qué año se gasta.</p>

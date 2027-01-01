@@ -27,15 +27,21 @@ class CompensacionService extends AusenciaService
      *
      * @return array{total: int, usados: int, restantes: int, minutos: int}
      */
-    public function saldo(Policia $p): array
+    public function saldo(Policia $p, ?int $usados = null): array
     {
         $total = max(0, (int) $p->dias_compensacion);
-        $usados = DB::table(self::TABLA)
+        $usados ??= DB::table(self::TABLA)
             ->where('solicitante_id', $p->id)
             ->whereIn('estado', Ausencias::ACTIVOS)
             ->count();
 
         return ['total' => $total, 'usados' => $usados, 'restantes' => max(0, $total - $usados), 'minutos' => max(0, (int) $p->minutos_compensacion)];
+    }
+
+    /** @return array<int, int> días de compensación pedidos o disfrutados de cada agente */
+    public static function usadosDeTodos(): array
+    {
+        return DB::table(self::TABLA)->whereIn('estado', Ausencias::ACTIVOS)->selectRaw('solicitante_id, count(*) as n')->groupBy('solicitante_id')->pluck('n', 'solicitante_id')->map(fn ($n) => (int) $n)->all();
     }
 
     private function assertSaldo(Policia $p, string $fecha, ?int $excluirId = null): void
@@ -138,6 +144,7 @@ class CompensacionService extends AusenciaService
             throw new ErrorNegocio('No tienes turno de '.CuadranteMensual::labelTurno($turno).' el '.Fechas::corta($fecha).'.');
         }
         $this->assertSaldo($user, $fecha);
+        $this->ausencias->assertFueraSantAntoni('compensacion', $fecha);
         $this->assertNochePermitida($fecha, $turno);
         $this->assertMinimoTrasConcesion($fecha, $turno, (int) $user->id);
         $this->ausencias->assertSinConflictos('compensacion', (int) $user->id, $fecha);
@@ -154,6 +161,7 @@ class CompensacionService extends AusenciaService
         }
         $fecha = substr($s->fecha, 0, 10);
         $this->assertSaldo($sol, $fecha, $id);
+        $this->ausencias->assertFueraSantAntoni('compensacion', $fecha);
         $this->assertNochePermitida($fecha, $s->turno);
         $this->assertMinimoTrasConcesion($fecha, $s->turno, (int) $sol->id);
         if (! $this->ausencias->turnoTrabajo((int) $sol->id, $fecha, $s->turno)) {
@@ -164,7 +172,7 @@ class CompensacionService extends AusenciaService
         $s = $this->find($id);
         $cuando = Fechas::corta($fecha).' ('.CuadranteMensual::labelTurno($s->turno).')';
         $this->avisos->campana((int) $s->solicitante_id, 'success',
-            $this->textoAprobada("Tu día de compensación del {$cuando} ha sido aprobado.", "Se te ha registrado un día de compensación el {$cuando}"), "/compensacion/{$id}", null);
+            $this->textoAprobada("Tu día de compensación del {$cuando} ha sido aprobado.", "Se te ha registrado un día de compensación el {$cuando}"), "/compensacion/{$id}", 'compensacion');
 
         return $s;
     }
@@ -178,7 +186,7 @@ class CompensacionService extends AusenciaService
         $this->resolver($user, $id, 'rechazar', $motivo);
         $s = $this->find($id);
         $this->avisos->campana((int) $s->solicitante_id, 'warning',
-            'Tu día de compensación del '.Fechas::corta($s->fecha).' ha sido rechazado. Motivo: '.trim($motivo), "/compensacion/{$id}", null);
+            'Tu día de compensación del '.Fechas::corta($s->fecha).' ha sido rechazado. Motivo: '.trim($motivo), "/compensacion/{$id}", 'compensacion');
 
         return $s;
     }
@@ -191,9 +199,12 @@ class CompensacionService extends AusenciaService
         if (($antes->estado ?? null) === 'aprobada') {
             app(TurnoExtraService::class)->retirarCoberturas($user, 'compensacion', (int) $s->solicitante_id, [[substr($s->fecha, 0, 10), (string) CuadranteMensual::normalizar($s->turno)]]);
         }
-        $this->avisos->campana((int) $s->solicitante_id, 'warning',
-            'Tu día de compensación del '.Fechas::corta($s->fecha).' ha quedado cancelado.', "/compensacion/{$id}", null);
-        $this->avisarCancelada($user, $id, 'compensacion');
+        if ((int) $s->solicitante_id === (int) $user->id) {
+            $this->avisarCancelada($user, $id, 'compensacion');
+        } else {
+            $this->avisos->campana((int) $s->solicitante_id, 'warning',
+                'Tu día de compensación del '.Fechas::corta($s->fecha).' ha sido cancelado: '.$s->motivo_cancelacion, "/compensacion/{$id}", 'compensacion');
+        }
 
         return $s;
     }

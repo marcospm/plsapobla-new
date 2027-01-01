@@ -144,6 +144,7 @@ class InformeFdsService
             if ($desc === '') {
                 continue;
             }
+            $desc .= trim((string) ($s['lugar'] ?? '')) !== '' ? ' ('.trim((string) $s['lugar']).')' : '';
             $l[] = preg_match('/^(\d{1,2}):(\d{2})/', (string) ($s['hora'] ?? ''), $m) ? sprintf('%02d:%s %s', $m[1], $m[2], $desc) : $desc;
         }
 

@@ -11,6 +11,7 @@ use App\Support\ComoUsuario;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
 use App\Support\Reglas;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -234,7 +235,7 @@ class PoliciaAdminService
                 DB::table('policias')->insert($fila + ['id' => $id, 'eliminado' => false, 'dias_compensacion' => 0, 'minutos_compensacion' => 0]);
             }
             if ($quitarTutor) {
-                DB::table('app_policia_tutor')->where('policia_id', $id)->delete();
+                $this->tutorQuitados = $this->quitarPeriodosTutorPorHacer($id);
             }
             $p = Policia::find($id);
             $cuota = DB::table('app_cuotas')->where('policia_id', $id)->where('anio', $anio)->first();
@@ -248,6 +249,25 @@ class PoliciaAdminService
 
             return $id;
         });
+    }
+
+    /** Periodos de policía tutor por hacer que se han quitado con el último guardado, porque el agente ya no tiene ese rol. */
+    public int $tutorQuitados = 0;
+
+    /** Periodos de policía tutor con días posteriores a hoy: los que se van al quitarle el rol. */
+    public static function periodosTutorPorHacer(int $id): Builder
+    {
+        return DB::table('app_policia_tutor')->where('policia_id', $id)->where('fecha_fin', '>', Fechas::hoy());
+    }
+
+    /** Lo que ya ha hecho de policía tutor se conserva (sale en los reportes): el periodo en curso acaba hoy y los siguientes se borran. */
+    private function quitarPeriodosTutorPorHacer(int $id): int
+    {
+        $n = self::periodosTutorPorHacer($id)->count();
+        self::periodosTutorPorHacer($id)->where('fecha_inicio', '>', Fechas::hoy())->delete();
+        self::periodosTutorPorHacer($id)->update(['fecha_fin' => Fechas::hoy(), 'actualizado_en' => now()]);
+
+        return $n;
     }
 
     private function otrosAdmins(int $excepto): int

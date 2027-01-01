@@ -117,6 +117,6 @@ class PendientesController extends Controller
         }
 
         return Deshacer::datos(route("{$tipo}.cancelar", $id), ['motivo' => Deshacer::MOTIVO],
-            $tipo === 'cambios' ? '¿Deshacer el cambio? El cuadrante volverá a como estaba.' : '¿Deshacer la aprobación? La solicitud quedará cancelada y se avisará al agente.');
+            $tipo === 'cambios' ? '¿Deshacer el cambio? El cuadrante volverá a como estaba.' : '¿Deshacer la aprobación? La solicitud quedará cancelada y se avisará al agente.'.($tipo === 'bajas' ? ' '.BajaService::AL_DESHACER : ''));
     }
 }

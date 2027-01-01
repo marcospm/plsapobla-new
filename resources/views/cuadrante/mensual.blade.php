@@ -230,10 +230,11 @@
         : (hoy && window.matchMedia('(max-width: 767px)').matches ? hoy.querySelector('.dia-toggle-btn') : null);
     if (inicial) { automatico = !pedido; inicial.click(); automatico = false; }
     if (publica) {
-        // Mientras se prepara el PDF no se recarga.
-        var recargar = function () { if (!document.querySelector('.exportando-pdf')) location.reload(); };
-        setInterval(recargar, 60000);
-        document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') recargar(); });
+        // Cada 5 minutos y solo si se está viendo; al volver a la pestaña, si ya lleva más de uno. Mientras se prepara el PDF, no.
+        var abierta = Date.now();
+        var recargar = function () { if (document.visibilityState === 'visible' && !document.querySelector('.exportando-pdf')) location.reload(); };
+        setInterval(recargar, 300000);
+        document.addEventListener('visibilitychange', function () { if (Date.now() - abierta > 60000) recargar(); });
     }
 })();
 

@@ -764,6 +764,9 @@ code {
   }
 
   .cuadrante-mensual-actions .btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
     width: 100%;
     min-height: 2.75rem;
     padding: 0.5rem;
@@ -2521,6 +2524,11 @@ a.nav-user-link:focus {
   border-radius: 12px;
   padding: 0.8rem 1rem;
   border: 1px solid var(--color-border);
+}
+
+.cuota-result-card .cuota-stat-hint,
+.cuota-result-card .cuota-stat-label {
+  color: inherit;
 }
 
 .cuota-result-card .cuota-stat-hint {

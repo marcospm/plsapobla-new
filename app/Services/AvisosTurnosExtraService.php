@@ -183,11 +183,16 @@ class AvisosTurnosExtraService
         return $nombre.($g['municipio'] ? " en {$g['municipio']}" : '');
     }
 
-    /** «el Nº 80» o «los Nº 75 y 80»; vacío si se dio por cubierto sin asignar a nadie. */
-    private static function quienLoTiene(array $g): string
+    /**
+     * «el Nº 80» o «los Nº 75 y 80»; vacío si se dio por cubierto sin asignar a nadie.
+     *
+     * @param  Collection<int, Policia>|null  $agentes  por id, si ya se han leído
+     */
+    private static function quienLoTiene(array $g, ?Collection $agentes = null): string
     {
         $ids = $g['asignadas']->pluck('policia_asignado_id')->map(fn ($i) => (int) $i)->unique();
-        $nums = $ids->isEmpty() ? collect() : Policia::query()->whereIn('id', $ids)->get()->map(fn (Policia $p) => (string) ($p->numero_interno ?: $p->id))->sort(SORT_NATURAL)->values();
+        $suyos = $agentes ? $ids->map(fn (int $i) => $agentes->get($i))->filter() : ($ids->isEmpty() ? collect() : Policia::query()->whereIn('id', $ids)->get());
+        $nums = $suyos->map(fn (Policia $p) => (string) ($p->numero_interno ?: $p->id))->sort(SORT_NATURAL)->values();
 
         return match ($nums->count()) {
             0 => '',
@@ -221,26 +226,34 @@ class AvisosTurnosExtraService
     public function noTocados(Policia $u): Collection
     {
         $pid = (int) $u->id;
-        $locales = DB::table(TurnoExtraService::TABLA)->where('fecha', '>=', Fechas::hoy())->whereNotNull('policia_asignado_id')->get()
-            ->filter(fn ($v) => in_array($pid, TurnoExtraService::apuntadosEn($v), true))->unique(fn ($v) => $v->fecha.'|'.$v->turno)
-            ->map(fn ($v) => $this->te->grupoDe(substr((string) $v->fecha, 0, 10), (string) $v->turno));
-        $municipales = DB::table(TurnoMunicipalService::T)->where('fecha_inicio', '>=', Fechas::hoy())
-            ->whereIn('id', DB::table(TurnoMunicipalService::I)->where('policia_id', $pid)->where('estado', 'inscrito')->select('turno_municipal_id'))->get()
-            ->map(fn ($t) => TurnoMunicipalService::armar($t, $this->municipal->inscripciones((int) $t->id)));
+        $plazas = DB::table(TurnoExtraService::TABLA)->where('fecha', '>=', Fechas::hoy())->orderBy('id')->get()->groupBy(fn ($v) => $v->fecha.'|'.$v->turno);
+        $locales = $plazas->filter(fn (Collection $vs) => $vs->contains(fn ($v) => $v->policia_asignado_id !== null && in_array($pid, TurnoExtraService::apuntadosEn($v), true)))
+            ->map(fn (Collection $vs) => $this->te->armar($vs->values()))->values();
+        $turnos = DB::table(TurnoMunicipalService::T)->where('fecha_inicio', '>=', Fechas::hoy())
+            ->whereIn('id', DB::table(TurnoMunicipalService::I)->where('policia_id', $pid)->where('estado', 'inscrito')->select('turno_municipal_id'))->get();
+        $inscripciones = $this->municipal->inscripcionesDe($turnos->pluck('id'));
+        $grupos = $locales->concat($turnos->map(fn ($t) => TurnoMunicipalService::armar($t, $inscripciones[$t->id] ?? collect())))->sortBy('fecha');
+        $ids = $grupos->flatMap(fn (array $g) => $g['asignadas']->pluck('policia_asignado_id'))->unique();
+        $tiene = [];
+        $leido = ['inscripciones' => $inscripciones, 'agentes' => $ids->isEmpty() ? collect() : Policia::query()->whereIn('id', $ids)->get()->keyBy('id'),
+            'tiene' => function (int $periodo) use (&$tiene, $pid): bool {
+                return $tiene[$periodo] ??= $this->reparto->tieneLosQueQueria($pid, $periodo);
+            }];
 
-        return $locales->concat($municipales)->sortBy('fecha')->map(fn (array $g) => $this->noTocado($g, $pid))->filter()->values();
+        return $grupos->map(fn (array $g) => $this->noTocado($g, $pid, $leido))->filter()->values();
     }
 
     /**
      * Ese turno, si se apuntó, ya está cubierto y no le ha tocado; null en los demás casos.
      *
      * @param  array<string, mixed>  $g  TurnoExtraService::armar() o TurnoMunicipalService::armar()
+     * @param  array{inscripciones: Collection<int, Collection<int, object>>, agentes: Collection<int, Policia>, tiene: \Closure(int): bool}|null  $leido  lo de varios turnos, si ya se ha leído
      * @return array{ref: string, cuando: string, turno: string, quien: string, motivo: ?string}|null
      */
-    public function noTocado(array $g, int $pid): ?array
+    public function noTocado(array $g, int $pid, ?array $leido = null): ?array
     {
         if ($t = $g['municipal']) {
-            $inscripciones = $this->municipal->inscripciones((int) $t->id);
+            $inscripciones = $leido ? ($leido['inscripciones'][$t->id] ?? collect()) : $this->municipal->inscripciones((int) $t->id);
             $suyo = TurnoMunicipalService::cubierto($t, $inscripciones) && $inscripciones->contains(fn ($i) => (int) $i->policia_id === $pid && $i->estado === 'inscrito');
         } else {
             $suyo = $g['estado'] === 'cubierto' && in_array($pid, self::sinTurno($g), true);
@@ -250,16 +263,17 @@ class AvisosTurnosExtraService
         }
         $ultima = self::ultimaPlaza($g);
 
-        return ['ref' => $g['ref'], 'cuando' => RepartoExtraService::cuando($g), 'turno' => RepartoExtraService::nombreTurno($g), 'quien' => self::quienLoTiene($g),
-            'motivo' => $ultima ? $this->motivoNoAsignado($g, $ultima, $pid) : null];
+        return ['ref' => $g['ref'], 'cuando' => RepartoExtraService::cuando($g), 'turno' => RepartoExtraService::nombreTurno($g), 'quien' => self::quienLoTiene($g, $leido['agentes'] ?? null),
+            'motivo' => $ultima ? $this->motivoNoAsignado($g, $ultima, $pid, $leido['tiene'] ?? null) : null];
     }
 
     /**
      * Por qué no le ha tocado, si se sabe: con las horas que tenía cada uno al cubrirse el turno.
      *
      * @param  array<string, mixed>  $g
+     * @param  (\Closure(int): bool)|null  $tiene  si tiene ya los que quería de ese periodo
      */
-    private function motivoNoAsignado(array $g, object $ultima, int $pid): ?string
+    private function motivoNoAsignado(array $g, object $ultima, int $pid, ?\Closure $tiene = null): ?string
     {
         if (TurnoExtraService::fueraDeOrden($ultima)) {
             return 'Lo decidió el responsable, fuera del orden habitual.';
@@ -269,7 +283,8 @@ class AvisosTurnosExtraService
         if ($yo && ! $yo['elegible']) {
             return 'Ese día no podías hacerlo: '.lcfirst(rtrim((string) $yo['motivoNoElegible'], '.')).'.';
         }
-        if ($this->reparto->tieneLosQueQueria($pid, (int) ($ultima->periodo_id ?? $g['periodo']))) {
+        $tiene ??= fn (int $periodo) => $this->reparto->tieneLosQueQueria($pid, $periodo);
+        if ($tiene((int) ($ultima->periodo_id ?? $g['periodo']))) {
             return 'Ya tenías los turnos que querías.';
         }
         $otro = $ranking[(int) $ultima->policia_asignado_id] ?? null;

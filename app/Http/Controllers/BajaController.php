@@ -34,7 +34,7 @@ class BajaController extends AusenciaController
             'creadaAprobada' => 'Baja creada y aprobada.'.$this->cubierta,
             'eligeAgente' => 'Si eliges a otro agente, la baja queda aprobada y aplicada al guardarla (sin paso de aprobación) y se le avisa.',
             'aprobada' => 'Baja aprobada y aplicada.', 'confirmarAprobar' => '¿Aprobar y aplicar esta baja?',
-            'confirmarCancelarAprobada' => '¿Cancelar la baja aprobada? Se restaurarán los turnos de trabajo.',
+            'confirmarCancelarAprobada' => '¿Cancelar la baja aprobada? Se restaurarán los turnos de trabajo. '.BajaService::AL_DESHACER,
         ];
     }
 

@@ -91,7 +91,7 @@
     var AVISO = 'cuadrante-aviso-sesion';
     var LIMITE = @json(\App\Http\Middleware\Inactividad::horas()) * 3600 * 1000;
     var MENSAJE_INACTIVIDAD = @json(\App\Http\Middleware\Inactividad::mensaje());
-    var pingCada = 30000;
+    var pingCada = 300000;
     var ultimoPing = 0;
     var freno = null;
     var urlPing = @json(route('sesion.actividad'));

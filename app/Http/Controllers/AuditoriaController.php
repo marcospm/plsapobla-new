@@ -6,6 +6,7 @@ use App\Support\AccionesAuditoria;
 use App\Support\Csv;
 use App\Support\Fechas;
 use DateTimeImmutable;
+use DateTimeZone;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -106,14 +107,16 @@ class AuditoriaController extends Controller
     private function consulta(array $q): Builder
     {
         $f = fn ($v) => preg_match('/^\d{4}-\d{2}-\d{2}$/', $v);
+        // Lo guardado está en UTC: el día empieza a las 00:00 de aquí.
+        $desde = fn (string $dia, int $mas = 0) => (new DateTimeImmutable($dia, Fechas::tz()))->modify("+{$mas} day")->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
 
         return DB::table('app_auditoria')
             ->when($q['accion'] !== '', fn ($w) => $w->where('accion', $q['accion']))
             ->when($q['resultado'] !== '', fn ($w) => $w->where('resultado', $q['resultado']))
             ->when($q['agente'] !== '', fn ($w) => $w->where(fn ($w) => $w->where('actor_id', (int) $q['agente'])->orWhere('impersonador_id', (int) $q['agente'])
                 ->orWhere(fn ($w) => $w->where('objetivo_id', (int) $q['agente'])->where(fn ($w) => $w->whereNull('canal')->orWhere('canal', '<>', 'trigger')))))
-            ->when($f($q['desde']), fn ($w) => $w->where('creado_en', '>=', $q['desde']))
-            ->when($f($q['hasta']), fn ($w) => $w->where('creado_en', '<', date('Y-m-d', strtotime($q['hasta'].' +1 day'))))
+            ->when($f($q['desde']), fn ($w) => $w->where('creado_en', '>=', $desde($q['desde'])))
+            ->when($f($q['hasta']), fn ($w) => $w->where('creado_en', '<', $desde($q['hasta'], 1)))
             ->when($q['texto'] !== '', fn ($w) => $w->where(fn ($w) => $w->where('resumen', 'like', '%'.$q['texto'].'%')->orWhere('detalle', 'like', '%'.$q['texto'].'%')
                 ->orWhere('actor_label', 'like', '%'.$q['texto'].'%')->orWhere('objetivo_label', 'like', '%'.$q['texto'].'%')))
             ->orderByDesc('creado_en')->orderByDesc('id');

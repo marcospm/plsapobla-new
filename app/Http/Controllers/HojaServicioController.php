@@ -29,19 +29,7 @@ class HojaServicioController extends Controller
     public function planificar(Request $request)
     {
         abort_unless(HojaServicioService::puedePlanificar($request->user()), 403);
-        $hoy = Fechas::hoy();
-        $fecha = fn ($v) => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $v) && strtotime((string) $v) ? (string) $v : null;
-        $desde = $fecha($request->query('desde')) ?? $hoy;
-        $hasta = $fecha($request->query('hasta')) ?? date('Y-m-d', strtotime("{$desde} +13 days"));
-        $aviso = null;
-        if ($hasta < $desde) {
-            [$desde, $hasta] = [$hasta, $desde];
-        }
-        $tope = date('Y-m-d', strtotime($desde.' +'.(HojaServicioService::MAX_DIAS_PLAN - 1).' days'));
-        if ($hasta > $tope) {
-            $hasta = $tope;
-            $aviso = 'Se cargan como máximo '.HojaServicioService::MAX_DIAS_PLAN.' días de una vez: se ha recortado hasta el '.Fechas::corta($hasta).'.';
-        }
+        [$desde, $hasta, $aviso] = HojaServicioService::rangoPedido($request->query('desde'), $request->query('hasta'));
 
         return view('hojas-servicio.planificar', ['desde' => $desde, 'hasta' => $hasta, 'aviso' => $aviso, 'turnos' => $this->svc->turnosEntre($desde, $hasta),
             'catalogo' => DB::table('ordenes_servicio')->orderByDesc('fecha')->orderByDesc('id')->limit(200)->get(['id', 'titulo', 'fecha']),
@@ -91,9 +79,9 @@ class HojaServicioController extends Controller
             ->sinCuentaAdmin()->whereNotIn('id', $enHoja ?: [0])->orderByRaw('numero_interno')->get(['id', 'numero_interno', 'nombre']) : collect();
 
         return view('hojas-servicio.show', ['h' => $h, 'editar' => $editar, 'agentes' => HojaServicioService::json($h->agentes),
-            'servicios' => HojaServicioService::json($h->servicios) ?: HojaServicioService::serviciosVacios(), 'ordenes' => HojaServicioService::json($h->ordenes_ejecutadas),
+            'servicios' => HojaServicioService::servicios($h), 'ordenes' => HojaServicioService::json($h->ordenes_ejecutadas),
             'catalogo' => DB::table('ordenes_servicio')->orderByDesc('fecha')->limit(100)->get(['id', 'titulo', 'fecha']),
-            'previstas' => $this->svc->previstas(substr($h->fecha, 0, 10), $h->turno),
+            'parte' => $this->svc->parteDeHoja($h), 'previstas' => $this->svc->previstas(substr($h->fecha, 0, 10), $h->turno),
             'deTurno' => $this->svc->estaDeTurno((int) $u->id, $h), 'faltan' => $editar ? $this->svc->deTurno(substr($h->fecha, 0, 10), $h->turno)->whereNotIn('id', $enHoja)->count() : 0,
             'candidatos' => $candidatos, 'puedeEliminar' => $this->svc->puedeEliminar($h, $u), 'nums' => Policia::pluck('numero_interno', 'id')]);
     }

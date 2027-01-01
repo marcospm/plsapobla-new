@@ -293,11 +293,24 @@ class RepartoExtraService
      */
     private function asignadosDe(array $pids, int $periodo): Collection
     {
-        return $pids ? DB::table(TurnoExtraService::TABLA)->whereIn('policia_asignado_id', $pids)->where('periodo_id', $periodo)
-            ->when($periodo === 0, fn ($q) => $q->where('fecha', '>=', Fechas::hoy())) // sin plazo: no es un reparto que acabe
-            ->get(['policia_asignado_id', 'fecha', 'turno', 'asignado_en'])
-            ->concat($this->mun->asignadosA($pids, $periodo))->sortBy('fecha')->values()
-            ->groupBy('policia_asignado_id') : collect();
+        return $this->asignadosEn($pids, [$periodo])[$periodo] ?? collect();
+    }
+
+    /**
+     * Lo mismo, de varios periodos de una vez.
+     *
+     * @param  list<int>  $pids
+     * @param  list<int>  $periodos
+     * @return Collection<int, Collection<int, Collection<int, object>>> por periodo y agente
+     */
+    private function asignadosEn(array $pids, array $periodos): Collection
+    {
+        // Sin plazo (periodo 0) no es un reparto que acabe: solo cuentan los que quedan por hacer.
+        return $pids && $periodos ? DB::table(TurnoExtraService::TABLA)->whereIn('policia_asignado_id', $pids)->whereIn('periodo_id', $periodos)
+            ->where(fn ($q) => $q->where('periodo_id', '!=', 0)->orWhere('fecha', '>=', Fechas::hoy()))
+            ->get(['policia_asignado_id', 'fecha', 'turno', 'asignado_en', 'periodo_id'])
+            ->concat($this->mun->asignadosA($pids, $periodos))->sortBy('fecha')->values()
+            ->groupBy(['periodo_id', 'policia_asignado_id']) : collect();
     }
 
     /**
@@ -306,9 +319,10 @@ class RepartoExtraService
      * si no tiene ninguno.
      *
      * @param  iterable<array{g: array, orden: ?int}>  $lista  la de ese periodo; si hay de varios, cuenta el del primero
+     * @param  array{fila: ?object, asignados: Collection<int, object>}|null  $leido  su fila de MAXIMOS y lo que tiene asignado en ese periodo, si ya se han leído
      * @return array{contestado: bool, quiere: ?int, asignados: int, antes: int, tope: int, editable: bool}|null
      */
-    public function cuantosQuiere(Policia $u, iterable $lista): ?array
+    public function cuantosQuiere(Policia $u, iterable $lista, ?array $leido = null): ?array
     {
         $lista = collect($lista);
         if ($lista->isEmpty()) {
@@ -317,9 +331,9 @@ class RepartoExtraService
         $periodo = $lista->first()['g']['periodo'];
         $lista = $lista->filter(fn ($x) => $x['g']['periodo'] === $periodo);
         $pid = (int) $u->id;
-        $fila = DB::table(self::MAXIMOS)->where('policia_id', $pid)->where('periodo_id', $periodo)->first();
+        $fila = $leido ? $leido['fila'] : DB::table(self::MAXIMOS)->where('policia_id', $pid)->where('periodo_id', $periodo)->first();
         $quiere = (int) ($fila->maximo ?? 0) ?: null;
-        $asignados = $this->asignadosDe([$pid], $periodo)[$pid] ?? collect();
+        $asignados = $leido ? $leido['asignados'] : $this->asignadosDe([$pid], $periodo)[$pid] ?? collect();
         $ya = $quiere ? self::cuentan($asignados, $fila) : 0;
 
         return ['contestado' => $fila !== null, 'quiere' => $quiere, 'asignados' => $ya, 'antes' => $asignados->count() - $ya, 'tope' => $ya + $lista->count(),
@@ -345,9 +359,13 @@ class RepartoExtraService
     public function porPeriodo(Policia $u, iterable $lista): array
     {
         $antes = PeriodosExtraService::cerradosAntes(collect($lista)->map(fn ($x) => $x['g']['periodo']));
+        $pid = (int) $u->id;
+        $periodos = collect($lista)->map(fn ($x) => (int) $x['g']['periodo'])->unique()->values()->all();
+        $filas = $periodos ? DB::table(self::MAXIMOS)->where('policia_id', $pid)->whereIn('periodo_id', $periodos)->get()->keyBy('periodo_id') : collect();
+        $asignados = $this->asignadosEn([$pid], $periodos);
 
-        return collect($lista)->groupBy(fn ($x) => $x['g']['periodo'])->map(function (Collection $suyos, int $periodo) use ($u, $antes) {
-            $cuantos = $this->cuantosQuiere($u, $suyos);
+        return collect($lista)->groupBy(fn ($x) => $x['g']['periodo'])->map(function (Collection $suyos, int $periodo) use ($u, $pid, $antes, $filas, $asignados) {
+            $cuantos = $this->cuantosQuiere($u, $suyos, ['fila' => $filas[$periodo] ?? null, 'asignados' => $asignados[$periodo][$pid] ?? collect()]);
 
             return ['periodo' => $periodo, 'limite' => $suyos->max(fn ($x) => $x['g']['limite']), 'diaPrevisto' => $antes[$periodo] ?? null, 'abierto' => $cuantos['editable'], 'lista' => $suyos->values(),
                 'cuantos' => $cuantos, 'sinOrdenar' => self::sinOrdenar($suyos), 'sinContestar' => self::sinContestar($cuantos)];
@@ -425,12 +443,13 @@ class RepartoExtraService
      * Lo que ve el agente: los turnos abiertos (con quién se ha apuntado y el motivo si él no puede) y sus turnos en el orden que
      * ha puesto dentro de cada periodo (porPeriodo() los separa).
      *
+     * @param  Collection<int, array<string, mixed>>|null  $abiertas  abiertas(), si ya se han leído
      * @return array{abiertos: list<array{g: array, apuntado: bool, puede: bool, motivo: ?string, mes: string, inscritos: list<int>}>, lista: list<array{g: array, orden: ?int, plazoTerminado: bool}>, meses: array<string, string>}
      */
-    public function misTurnos(Policia $u): array
+    public function misTurnos(Policia $u, ?Collection $abiertas = null): array
     {
         $pid = (int) $u->id;
-        $abiertas = $this->abiertas();
+        $abiertas ??= $this->abiertas();
         $datos = $abiertas->isEmpty() ? null : new AgendaAgentes([$pid], self::fechasDe($abiertas));
         $agentes = $this->te->agentesApuntados($abiertas);
         $abiertos = [];
@@ -715,9 +734,18 @@ class RepartoExtraService
      */
     public function cobertura(Collection $grupos): array
     {
+        $porPeriodo = $grupos->groupBy('periodo', preserveKeys: true);
+        $periodos = $porPeriodo->keys()->map(fn ($p) => (int) $p)->all();
+        $agentes = $this->te->agentesApuntados($grupos)->reject(fn ($p) => $p->esCuentaAdmin());
+        $pids = $agentes->keys()->map(fn ($i) => (int) $i)->all();
+        $datos = $pids ? new AgendaAgentes($pids, self::fechasDe($grupos)) : null;
+        $maximos = $pids ? DB::table(self::MAXIMOS)->whereIn('periodo_id', $periodos)->where('maximo', '>', 0)->whereIn('policia_id', $pids)->get() : collect();
+        $asignados = $this->asignadosEn($maximos->pluck('policia_id')->unique()->values()->all(), $maximos->pluck('periodo_id')->unique()->values()->all());
+        $maximos = $maximos->groupBy('periodo_id');
+
         $out = [];
-        foreach ($grupos->groupBy('periodo', preserveKeys: true) as $periodo => $gs) {
-            $out += $this->coberturaDelPeriodo($gs, (int) $periodo);
+        foreach ($porPeriodo as $periodo => $gs) {
+            $out += $this->coberturaDelPeriodo($gs, $agentes, $datos, ($maximos[$periodo] ?? collect())->keyBy('policia_id')->all(), $asignados[$periodo] ?? collect());
         }
 
         return $out;
@@ -725,18 +753,16 @@ class RepartoExtraService
 
     /**
      * @param  Collection<int, array<string, mixed>>  $grupos  del mismo periodo
+     * @param  Collection<int, Policia>  $agentes  los apuntados a los turnos abiertos
+     * @param  AgendaAgentes|null  $datos  la de todos ellos
+     * @param  array<int, object>  $maximos  como maximos()
+     * @param  Collection<int, Collection<int, object>>  $asignados  como asignadosDe()
      * @return array<int, array{nivel: string, faltan: int, noPueden: int}>
      */
-    private function coberturaDelPeriodo(Collection $grupos, int $periodo): array
+    private function coberturaDelPeriodo(Collection $grupos, Collection $agentes, ?AgendaAgentes $datos, array $maximos, Collection $asignados): array
     {
-        $agentes = $this->te->agentesApuntados($grupos)->reject(fn ($p) => $p->esCuentaAdmin());
-        $pids = $agentes->keys()->map(fn ($i) => (int) $i)->all();
-        $datos = $pids ? new AgendaAgentes($pids, self::fechasDe($grupos)) : null;
-
         // Cuántos turnos más quiere cada uno (quien no lo ha dicho no sale: todos).
         $hueco = [];
-        $maximos = $this->maximos($pids, $periodo);
-        $asignados = $this->asignadosDe(array_keys($maximos), $periodo);
         foreach ($maximos as $pid => $m) {
             $hueco[$pid] = (int) $m->maximo - self::cuentan($asignados[$pid] ?? [], $m);
         }

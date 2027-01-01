@@ -49,19 +49,33 @@ class Prioridad
         return 12;
     }
 
+    /** Horas de un turno en otro municipio: las de su horario, por cada día que se hace. */
     public static function horasMunicipal(object $t): float
     {
-        $d0 = substr((string) $t->fecha_inicio, 0, 10);
-        $d1 = substr((string) ($t->fecha_fin ?: $t->fecha_inicio), 0, 10);
-        if ($d0 !== $d1 && $t->hora_inicio && $t->hora_fin) {
-            $a = strtotime("{$d0} ".str_pad($t->hora_inicio, 5, '0', STR_PAD_LEFT));
-            $b = strtotime("{$d1} ".str_pad($t->hora_fin, 5, '0', STR_PAD_LEFT));
-            if ($a && $b && $b > $a) {
-                return self::redondear(($b - $a) / 3600);
-            }
+        return self::redondear(self::horasEntre($t->hora_inicio, $t->hora_fin) * count(self::diasMunicipal($t)));
+    }
+
+    /**
+     * Días en que empieza el servicio en otro municipio. El horario es el de cada día; si pasa de medianoche, el último
+     * día es solo cuando acaba la última noche: del 8 al 9 de 20:00 a 02:00 es una noche, la del 8.
+     *
+     * @param  object  $t  con fecha_inicio, fecha_fin, hora_inicio y hora_fin
+     * @return list<string>
+     */
+    public static function diasMunicipal(object $t): array
+    {
+        $dia = substr((string) $t->fecha_inicio, 0, 10);
+        $ultimo = max($dia, substr((string) ($t->fecha_fin ?: $t->fecha_inicio), 0, 10));
+        $a = self::minutosHm($t->hora_inicio);
+        $b = self::minutosHm($t->hora_fin);
+        if ($ultimo > $dia && $a !== null && $b !== null && $b <= $a) {
+            $ultimo = date('Y-m-d', strtotime("{$ultimo} -1 day"));
+        }
+        for ($dias = []; $dia <= $ultimo && count($dias) < 62; $dia = date('Y-m-d', strtotime("{$dia} +1 day"))) {
+            $dias[] = $dia;
         }
 
-        return self::horasEntre($t->hora_inicio, $t->hora_fin);
+        return $dias;
     }
 
     /**
@@ -90,7 +104,9 @@ class Prioridad
             ->where('i.estado', 'asignado')->where('t.fecha_inicio', '<=', $fin)->where('t.fecha_fin', '>=', $ini)
             ->get(['i.policia_id', 't.fecha_inicio', 't.fecha_fin', 't.hora_inicio', 't.hora_fin']);
         foreach ($rows as $r) {
-            $sumar((int) $r->policia_id, 'mun', self::horasMunicipal($r));
+            // Solo los días de ese periodo: uno que pasa de un mes (o de un año) a otro suma en cada uno lo suyo.
+            $dias = array_filter(self::diasMunicipal($r), fn (string $f) => $f >= $ini && $f <= $fin);
+            $sumar((int) $r->policia_id, 'mun', self::horasEntre($r->hora_inicio, $r->hora_fin) * count($dias));
         }
         foreach (['app_solicitudes_prolongacion' => 'prol', 'app_solicitudes_turno_especifico' => 'esp'] as $tabla => $k) {
             // Una prolongación solo suma si quien la aprobó marcó «Cuenta para horas extra».
@@ -112,7 +128,7 @@ class Prioridad
 
     /**
      * Lo que suma cada día a las horas extra de cada agente, con lo mismo que cuenta statsEntre(). Un servicio de varios días
-     * en otro municipio sale en cada uno con sus horas completas. En «sinContar», las prolongaciones que no suman.
+     * en otro municipio suma en cada uno las horas de ese día. En «sinContar», las prolongaciones que no suman.
      *
      * @return array<string, array{suma: float, sinContar: float}> por «agente|fecha»
      */
@@ -130,9 +146,10 @@ class Prioridad
         foreach (DB::table('turnos_municipales_inscripciones as i')->join('turnos_municipales as t', 't.id', '=', 'i.turno_municipal_id')
             ->where('i.estado', 'asignado')->where('t.fecha_inicio', '<=', $fin)->where('t.fecha_fin', '>=', $ini)
             ->get(['i.policia_id', 't.fecha_inicio', 't.fecha_fin', 't.hora_inicio', 't.hora_fin']) as $t) {
-            $hasta = min($fin, substr((string) $t->fecha_fin, 0, 10));
-            for ($f = max($ini, substr((string) $t->fecha_inicio, 0, 10)); $f <= $hasta; $f = date('Y-m-d', strtotime("{$f} +1 day"))) {
-                $sumar((int) $t->policia_id, $f, 'suma', self::horasMunicipal($t));
+            foreach (self::diasMunicipal($t) as $f) {
+                if ($f >= $ini && $f <= $fin) {
+                    $sumar((int) $t->policia_id, $f, 'suma', self::horasEntre($t->hora_inicio, $t->hora_fin));
+                }
             }
         }
         foreach (DB::table('app_solicitudes_prolongacion')->where('estado', 'aprobada')->whereBetween('fecha', [$ini, $fin])->get(['solicitante_id', 'fecha', 'minutos', 'cuenta_para_prioridad']) as $s) {

@@ -1884,7 +1884,10 @@ class TurnoExtraService
         }
 
         $ausencias = collect($this->ausenciasPorCubrir())->reject(fn ($a) => $a['pasado'])->groupBy(fn ($a) => $a['fecha'].'|'.$a['turno']);
-        $libres = null;
+        // Lo ya publicado sin asignar, por día y turno.
+        $abiertas = DB::table(self::TABLA)->where('fecha', '>=', Fechas::hoy())->whereNull('policia_asignado_id')->get(['id', 'fecha', 'turno', 'cubierto_manual', 'inscripcion_hasta'])
+            ->reject(fn ($v) => self::bool($v->cubierto_manual))
+            ->groupBy(fn ($v) => substr($v->fecha, 0, 10).'|'.CuadranteMensual::normalizar($v->turno));
         foreach ($ausencias as $clave => $lista) {
             $nombres = $lista->map(fn ($a) => "Nº {$a['agente']->numero} · {$a['etiqueta']}")->unique()->values()->all();
             if (isset($filas[$clave])) {
@@ -1895,10 +1898,7 @@ class TurnoExtraService
             }
             $sinCubrir = $lista->where('cubierto', false)->values();
             [$fecha, $turno] = explode('|', $clave);
-            $libres ??= DB::table(self::TABLA)->where('fecha', '>=', Fechas::hoy())->whereNull('policia_asignado_id')->get()
-                ->reject(fn ($v) => self::bool($v->cubierto_manual))
-                ->countBy(fn ($v) => substr($v->fecha, 0, 10).'|'.CuadranteMensual::normalizar($v->turno));
-            $publicadas = (int) ($libres[$clave] ?? 0);
+            $publicadas = count($abiertas[$clave] ?? []);
             if ($sinCubrir->isEmpty() && $publicadas === 0) {
                 continue; // cubierto y asignado: ya no hay nada que hacer
             }
@@ -1920,9 +1920,6 @@ class TurnoExtraService
 
         // Plazo para apuntarse de lo ya publicado sin asignar (el más temprano, si hubiera varios).
         // Y una plaza de cada convocatoria, para abrir su ficha (ver los apuntados o apuntar a un agente).
-        $abiertas = DB::table(self::TABLA)->where('fecha', '>=', Fechas::hoy())->whereNull('policia_asignado_id')->get()
-            ->reject(fn ($v) => self::bool($v->cubierto_manual))
-            ->groupBy(fn ($v) => substr($v->fecha, 0, 10).'|'.CuadranteMensual::normalizar($v->turno));
         $plazos = $abiertas->map(fn ($vs) => $vs->whereNotNull('inscripcion_hasta')->min('inscripcion_hasta'));
         $plazaDe = $abiertas->map(fn ($vs) => (int) $vs->min('id'));
 
@@ -2075,7 +2072,9 @@ class TurnoExtraService
     public function retirarCoberturasDelPeriodo(Policia $u, string $tipo, int $pid, string $inicio, string $fin): void
     {
         $dias = [];
-        for ($f = substr($inicio, 0, 10); $f <= substr($fin, 0, 10); $f = date('Y-m-d', strtotime($f.' +1 day'))) {
+        // Después del último turno extra publicado no hay nada que retirar, aunque el periodo acabe en un año imposible.
+        $tope = min(substr($fin, 0, 10), substr((string) DB::table(self::TABLA)->max('fecha'), 0, 10));
+        for ($f = substr($inicio, 0, 10); $f <= $tope; $f = date('Y-m-d', strtotime($f.' +1 day'))) {
             $dias[] = [$f, 'dia'];
             $dias[] = [$f, 'noche'];
         }

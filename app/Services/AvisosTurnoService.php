@@ -167,7 +167,7 @@ class AvisosTurnoService
             return null;
         }
         $lista = $previstas->map(fn ($v) => $v->orden_id
-            ? 'orden de servicio «'.(trim((string) $v->orden_titulo) ?: 'sin título').'»'
+            ? 'orden de servicio «'.(trim((string) ($v->orden_titulo ?: $v->instruccion)) ?: 'sin título').'»'
             : Str::squish((string) $v->instruccion))->implode('; ');
 
         return ["Para tu turno de {$cual}: ".Str::limit($lista, 400, '…'), $hash, 'hojas-servicio'];

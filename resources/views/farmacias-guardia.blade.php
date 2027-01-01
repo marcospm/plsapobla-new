@@ -68,10 +68,11 @@
     var form = document.getElementById('form-farmacias');
     document.getElementById('fg-municipio').addEventListener('change', function () { form.requestSubmit(); });
     @if ($publica)
-    // Mientras se elige otro día o municipio no se recarga.
-    var recargar = function () { if (!form.contains(document.activeElement)) location.reload(); };
-    setInterval(recargar, 60000);
-    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') recargar(); });
+    // Cada 5 minutos y solo si se está viendo; al volver a la pestaña, si ya lleva más de uno. Mientras se elige otro día o municipio, no.
+    var abierta = Date.now();
+    var recargar = function () { if (document.visibilityState === 'visible' && !form.contains(document.activeElement)) location.reload(); };
+    setInterval(recargar, 300000);
+    document.addEventListener('visibilitychange', function () { if (Date.now() - abierta > 60000) recargar(); });
     @endif
 })();
 </script>

@@ -128,7 +128,8 @@ class VacacionesController extends AusenciaController
         return response()->json([
             'dia' => Fechas::conDia($ini),
             'turnos' => [],
-            'conflictos' => self::conflictosPara($request, $pid, $ausencias->conflictos('vacaciones', $pid, $ini, $fin, $this->excluirAlEditar($request))),
+            'conflictos' => [...self::conflictosPara($request, $pid, $ausencias->conflictos('vacaciones', $pid, $ini, $fin, $this->excluirAlEditar($request))),
+                ...array_filter([$ausencias->avisoSantAntoni('vacaciones', $ini, $fin)])],
             'periodo' => $periodo,
             'anios' => $anios,
             'saldos' => $this->saldosPara($request, $pid, $ini),

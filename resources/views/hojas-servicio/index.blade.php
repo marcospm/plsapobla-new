@@ -3,12 +3,17 @@
 @section('title', 'Hojas de servicio · Policía Local de Sa Pobla')
 
 @section('content')
-@php $CM = \App\Support\CuadranteMensual::class; $F = \App\Support\Fechas::class; @endphp
+@php
+    $CM = \App\Support\CuadranteMensual::class;
+    $F = \App\Support\Fechas::class;
+    $hora = (int) (new DateTimeImmutable('now', $F::tz()))->format('G');
+    $turnoElegido = old('turno', $hora >= 18 || $hora < 6 ? 'noche' : 'dia');
+@endphp
 <div class="container">
     <div class="d-flex justify-content-between mb-4 page-actions">
         <div>
             <h1>Hojas de servicio</h1>
-            <p class="text-muted">Una hoja por día y turno (anverso + reverso, 10 servicios). Cualquier agente puede seguir rellenándola.</p>
+            <p class="text-muted">Una hoja por día y turno (anverso + reverso, 14 actuaciones). Cualquier agente puede seguir rellenándola.</p>
         </div>
         <div class="d-flex gap-2" style="flex-wrap:wrap">
             @if ($puedePlanificar)<a href="{{ route('hojas-servicio.planificar') }}" class="btn btn-gestion" title="Solo administración y responsables">Planificar órdenes e instrucciones</a>@endif
@@ -24,8 +29,8 @@
             <div class="form-group"><label for="hs-fecha">Fecha</label><input id="hs-fecha" type="date" name="fecha" class="form-control" value="{{ old('fecha', $hoy) }}" required></div>
             <div class="form-group"><label for="hs-turno">Turno</label>
                 <select id="hs-turno" name="turno" class="form-control" required>
-                    <option value="dia" @selected(old('turno', (int) date('G') >= 18 || (int) date('G') < 6 ? 'noche' : 'dia') === 'dia')>Día</option>
-                    <option value="noche" @selected(old('turno', (int) date('G') >= 18 || (int) date('G') < 6 ? 'noche' : 'dia') === 'noche')>Tarde</option>
+                    <option value="dia" @selected($turnoElegido === 'dia')>Día</option>
+                    <option value="noche" @selected($turnoElegido === 'noche')>Tarde</option>
                 </select></div>
             <div class="form-group hs-form-submit"><button class="btn btn-primary">Crear / abrir hoja</button></div>
         </form>
@@ -46,7 +51,7 @@
                     <td data-label="Turno">{{ $CM::labelTurno($h->turno) }}</td>
                     <td data-label="Agentes">{{ count($ag) }}</td>
                     <td data-label="Firmas"><span class="badge {{ count($ag) && $firm === count($ag) ? 'badge-success' : 'badge-warning' }}">{{ $firm }}/{{ count($ag) }}</span></td>
-                    <td data-label="Última edición">{{ $h->actualizado_en ? $F::fechaHora(new DateTimeImmutable($h->actualizado_en)) : '—' }}@if ($h->actualizado_por_id) · núm. {{ $nums[$h->actualizado_por_id] ?? '—' }}@endif</td>
+                    <td data-label="Última edición">{{ $h->actualizado_en ? $F::fechaHora($F::deBd($h->actualizado_en)) : '—' }}@if ($h->actualizado_por_id) · núm. {{ $nums[$h->actualizado_por_id] ?? '—' }}@endif</td>
                     <td data-label="" class="d-flex gap-2" style="flex-wrap:wrap">
                         <a class="btn btn-sm btn-primary" href="{{ route('hojas-servicio.edit', $h->id) }}">Editar</a>
                         <a class="btn btn-sm btn-secondary" href="{{ route('hojas-servicio.show', $h->id) }}">Consultar</a>

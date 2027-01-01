@@ -343,7 +343,8 @@ class AgendaAgentes
     {
         $this->leerServicios();
 
-        return ($this->servicios[$pid] ?? collect())->filter(fn ($s) => substr($s->fecha_inicio, 0, 10) <= $dia && substr($s->fecha_fin, 0, 10) >= $dia)
+        return ($this->servicios[$pid] ?? collect())->filter(fn ($s) => $s->tipo === 'municipal' ? in_array($dia, Prioridad::diasMunicipal($s), true)
+            : substr($s->fecha_inicio, 0, 10) <= $dia && substr($s->fecha_fin, 0, 10) >= $dia)
             ->map(fn ($s) => ['tipo' => $s->tipo, 'id' => (int) $s->id, 'turno' => 'extra@'.substr($s->hora_inicio, 0, 5).'-'.substr($s->hora_fin, 0, 5), 'que' => match ($s->tipo) {
                 'tutor' => 'policía tutor', 'municipal' => "un turno extra en {$s->municipio}", 'especial' => 'un servicio especial', default => 'una prolongación',
             }])->values()->all();

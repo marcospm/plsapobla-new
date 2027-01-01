@@ -43,7 +43,7 @@
                 <span class="form-label" id="te-horario-titulo">Horario</span>
                 <div class="tg-opciones" role="radiogroup" aria-labelledby="te-horario-titulo">
                     @foreach (['dia' => ['Día', '06:00–18:00'], 'noche' => ['Tarde', '18:00–06:00'], 'rango' => ['Otras horas', 'Las pones tú']] as $valorHorario => [$nombreHorario, $horasHorario])
-                        <label class="tg-opcion"><input type="radio" name="te_horario" value="{{ $valorHorario }}" @checked($horario === $valorHorario)> <span><strong>{{ $nombreHorario }}</strong><small>{{ $horasHorario }}</small></span></label>
+                        <label class="tg-opcion" @if ($valorHorario !== 'rango') data-turno-pobla @endif><input type="radio" name="te_horario" value="{{ $valorHorario }}" @checked($horario === $valorHorario)> <span><strong>{{ $nombreHorario }}</strong><small>{{ $horasHorario }}</small></span></label>
                     @endforeach
                 </div>
                 <input type="hidden" name="modalidad" value="{{ $horario === 'rango' ? 'rango' : 'turno12' }}">
@@ -53,6 +53,7 @@
                 <div class="form-group"><label class="form-label" for="te-hi">Desde</label><input class="form-control" type="time" id="te-hi" name="hora_inicio" value="{{ $v('hora_inicio') }}"></div>
                 <div class="form-group"><label class="form-label" for="te-hf">Hasta</label><input class="form-control" type="time" id="te-hf" name="hora_fin" value="{{ $v('hora_fin') }}"></div>
             </div>
+            <p class="form-help" data-solo="otro">Si son varios días, este es el horario de cada uno: se cuentan esas horas por cada día.</p>
             <div class="form-group">
                 <label class="form-label" for="te-plazas">Plazas</label>
                 <input class="form-control" style="max-width:8rem" type="number" inputmode="numeric" min="1" max="50" id="te-plazas" name="plazas" value="{{ $v('plazas', $modo === 'nuevo' ? 1 : '') }}">

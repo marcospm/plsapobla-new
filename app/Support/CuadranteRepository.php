@@ -97,7 +97,7 @@ class CuadranteRepository
                 $c = $fila['celdas'][$col['day']] ?? null;
                 $out[] = ['fecha' => $f, 'codigo' => $c['codigo'] ?? '—', 'clase' => $c['clase'] ?? 'celda-vacia', 'estilo' => $c ? CuadranteMensual::estiloCombo($c) : '',
                     'texto' => explode(' · Ajuste manual', (string) ($c['title'] ?? ''))[0] ?: 'Sin cuadrante',
-                    'municipios' => $municipios->filter(fn ($t) => substr((string) $t->fecha_inicio, 0, 10) <= $f && substr((string) $t->fecha_fin, 0, 10) >= $f)
+                    'municipios' => $municipios->filter(fn ($t) => in_array($f, Prioridad::diasMunicipal($t), true))
                         ->map(fn ($t) => "{$t->municipio} ({$t->hora_inicio}–{$t->hora_fin})")->values()->all()];
             }
         }
@@ -105,7 +105,11 @@ class CuadranteRepository
         return $out;
     }
 
-    /** @return list<array> días del cuadrante entre dos fechas, de los agentes no eliminados */
+    /**
+     * Los de un agente desactivado, solo hasta ayer: lo que ya hizo se conserva.
+     *
+     * @return list<array> días del cuadrante entre dos fechas, de los agentes no eliminados
+     */
     private function diasEntre(string $ini, string $fin): array
     {
         return DB::table('app_cuadrante_dias as d')
@@ -113,6 +117,7 @@ class CuadranteRepository
             ->join('policias as p', 'p.id', '=', 'c.policia_id')
             ->whereBetween('d.fecha', [$ini, $fin])
             ->where(fn ($q) => $q->whereNull('p.eliminado')->orWhere('p.eliminado', false))
+            ->where(fn ($q) => $q->whereNull('p.activo')->orWhere('p.activo', true)->orWhere('d.fecha', '<', Fechas::hoy()))
             ->select([
                 'p.id as policia_id',
                 'p.numero_interno',

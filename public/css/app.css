@@ -29,7 +29,7 @@
 
     /* Cuadrante — permisos y ausencias */
     --cuad-vacaciones-bg: #d946ef;
-    --cuad-vacaciones-text: #4a044e;
+    --cuad-vacaciones-text: #2e0231;
     --cuad-vacaciones-border: #a21caf;
 
     --cuad-compensacion-bg: #5eead4;
@@ -51,7 +51,7 @@
     --cuad-vacia-bg: #f3f4f6;
     --cuad-vacia-text: #6b7280;
     --cuad-extra-bg: #f87171;
-    --cuad-extra-text: #7f1d1d;
+    --cuad-extra-text: #450a0a;
     --cuad-extra-border: #dc2626;
     --cuad-hoy-ring: #2563eb;
 }
@@ -1136,6 +1136,7 @@ a.notif-row:hover {
 
 .btn {
     display: inline-block;
+    text-align: center;
     padding: 0.55rem 1rem;
     border-radius: 6px;
     border: none;

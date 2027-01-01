@@ -32,7 +32,7 @@
             <tbody>
             @forelse ($movimientos as $m)
                 <tr @if ($m->anulado_en) style="opacity:.6" @endif>
-                    <td data-label="Fecha">{{ $F::corta($m->creado_en) }}</td>
+                    <td data-label="Fecha">{{ $F::deBd($m->creado_en)->format('d/m/Y') }}</td>
                     <td data-label="Cuánto"><strong @if ($m->anulado_en) style="text-decoration:line-through" @endif>{{ $D::conSigno((int) $m->dias, (int) $m->minutos) }}</strong></td>
                     <td data-label="Por">{{ $tipos[$m->origen] ?? $m->origen }}@if ($m->hoja_id && \App\Services\HojaHorasExtraService::activa()) · <a href="{{ route('hojas.show', $m->hoja_id) }}">ver la hoja</a>@endif</td>
                     <td data-label="Motivo">{{ $m->motivo ?: '—' }}</td>

@@ -17,14 +17,14 @@
                 <p class="form-help">Ningún campo es obligatorio. Puedes guardarla a medias y enviarla cuando quieras. Mientras no esté procesada la puedes corregir y volver a enviar. La parte del sotinspector queda en blanco.</p>
             @endif
             <div class="d-flex gap-2" style="flex-wrap:wrap">
-                <div class="form-group" style="max-width:7rem"><label class="form-label">Año</label><input class="form-control" name="d[any]" maxlength="4" value="{{ $v('any') }}"></div>
-                <div class="form-group" style="max-width:5rem"><label class="form-label">Mes</label><input class="form-control" name="d[mes]" maxlength="2" value="{{ $v('mes') }}"></div>
-                <div class="form-group" style="max-width:5rem"><label class="form-label">Día</label><input class="form-control" name="d[dia]" maxlength="2" value="{{ $v('dia') }}"></div>
+                <div class="form-group" style="max-width:7rem"><label class="form-label" for="hoja-d-any">Año</label><input class="form-control" id="hoja-d-any" name="d[any]" maxlength="4" value="{{ $v('any') }}"></div>
+                <div class="form-group" style="max-width:5rem"><label class="form-label" for="hoja-d-mes">Mes</label><input class="form-control" id="hoja-d-mes" name="d[mes]" maxlength="2" value="{{ $v('mes') }}"></div>
+                <div class="form-group" style="max-width:5rem"><label class="form-label" for="hoja-d-dia">Día</label><input class="form-control" id="hoja-d-dia" name="d[dia]" maxlength="2" value="{{ $v('dia') }}"></div>
             </div>
-            <div class="form-group"><label class="form-label">Nombre y apellidos</label><input class="form-control" name="d[nombre]" maxlength="160" value="{{ $v('nombre') }}"></div>
+            <div class="form-group"><label class="form-label" for="hoja-d-nombre">Nombre y apellidos</label><input class="form-control" id="hoja-d-nombre" name="d[nombre]" maxlength="160" value="{{ $v('nombre') }}"></div>
             <div class="d-flex gap-2" style="flex-wrap:wrap">
-                <div class="form-group"><label class="form-label">Nº interno</label><input class="form-control" name="d[cpIntern]" maxlength="40" value="{{ $v('cpIntern') }}"></div>
-                <div class="form-group"><label class="form-label">Categoría</label><input class="form-control" name="d[categoria]" maxlength="80" value="{{ $v('categoria') }}"></div>
+                <div class="form-group"><label class="form-label" for="hoja-d-cpIntern">Nº interno</label><input class="form-control" id="hoja-d-cpIntern" name="d[cpIntern]" maxlength="40" value="{{ $v('cpIntern') }}"></div>
+                <div class="form-group"><label class="form-label" for="hoja-d-categoria">Categoría</label><input class="form-control" id="hoja-d-categoria" name="d[categoria]" maxlength="80" value="{{ $v('categoria') }}"></div>
             </div>
             <fieldset class="form-group"><legend class="form-label">Día de realización del servicio</legend>
                 <div class="d-flex gap-2" style="flex-wrap:wrap">
@@ -33,8 +33,8 @@
                     @endforeach
                 </div>
             </fieldset>
-            <div class="form-group"><label class="form-label">Motivo y tareas realizadas</label><textarea class="form-control" name="d[motivoTareas]" rows="3" maxlength="2000">{{ $v('motivoTareas') }}</textarea></div>
-            <div class="form-group" style="max-width:10rem"><label class="form-label">Total horas</label><input class="form-control" name="d[totalHores]" maxlength="20" value="{{ $v('totalHores') }}"></div>
+            <div class="form-group"><label class="form-label" for="hoja-d-motivoTareas">Motivo y tareas realizadas</label><textarea class="form-control" id="hoja-d-motivoTareas" name="d[motivoTareas]" rows="3" maxlength="2000">{{ $v('motivoTareas') }}</textarea></div>
+            <div class="form-group" style="max-width:10rem"><label class="form-label" for="hoja-d-totalHores">Total horas</label><input class="form-control" id="hoja-d-totalHores" name="d[totalHores]" maxlength="20" value="{{ $v('totalHores') }}"></div>
             <fieldset class="form-group"><legend class="form-label">Tipo de horas</legend>
                 @foreach ($H::TIPOS_HORAS as $k => [$label])<label class="d-flex gap-2" style="align-items:center"><input type="radio" name="d[tipusHores]" value="{{ $k }}" @checked($v('tipusHores') === $k)> {{ $label }}</label>@endforeach
             </fieldset>
@@ -47,8 +47,8 @@
                 </fieldset>
             @endforeach
             <div class="d-flex gap-2" style="flex-wrap:wrap">
-                <div class="form-group"><label class="form-label">Firma (nombre)</label><input class="form-control" name="d[signatura]" maxlength="160" value="{{ $v('signatura') }}"></div>
-                <div class="form-group"><label class="form-label">Fecha de firma</label><input class="form-control" type="date" name="d[dataSignatura]" value="{{ $v('dataSignatura') }}"></div>
+                <div class="form-group"><label class="form-label" for="hoja-d-signatura">Firma (nombre)</label><input class="form-control" id="hoja-d-signatura" name="d[signatura]" maxlength="160" value="{{ $v('signatura') }}"></div>
+                <div class="form-group"><label class="form-label" for="hoja-d-dataSignatura">Fecha de firma</label><input class="form-control" type="date" id="hoja-d-dataSignatura" name="d[dataSignatura]" value="{{ $v('dataSignatura') }}"></div>
             </div>
             <div class="form-actions">
                 @if ($procesada)

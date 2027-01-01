@@ -462,7 +462,7 @@ class CapturasGuiasTest extends E2ETestCase
     /** Guía «Cómo apuntarse a un turno extra»: ordenar los turnos de un mes y decir con cuántos se conforma. */
     public function test_orden_de_turnos_extra(): void
     {
-        $desde = date('Y-m-01', strtotime(date('Y-m-01').' +2 months'));
+        $desde = date('Y-m-01', strtotime(date('Y-m-01').' +3 months'));
         $ids = [];
         for ($i = 0; $i < 4; $i++) {
             $f = $this->diaLibreHolgado(self::AGENTE, $desde);

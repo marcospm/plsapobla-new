@@ -160,7 +160,9 @@ class TurnoExtraController extends Controller
         $resumenAgente = $agente ? self::resumenAgente($items, $agente, $porCubrir) : null;
 
         $puedeRepartir = $this->local->puedeAsignar($u);
-        $gestionAbiertos = $puedeRepartir || $this->local->puedeEnlaceDotacion($u) ? $this->gestionAbiertos() : ['enPlazo' => [], 'terminados' => [], 'periodos' => [], 'sinContestar' => []];
+        $gestiona = $puedeRepartir || $this->local->puedeEnlaceDotacion($u);
+        $abiertas = $gestiona || ! $u->esCuentaAdmin() ? $this->reparto->abiertas() : collect();
+        $gestionAbiertos = $gestiona ? $this->gestionAbiertos($abiertas) : ['enPlazo' => [], 'terminados' => [], 'periodos' => [], 'sinContestar' => []];
 
         $visibles = $items->slice(($pagina - 1) * 10, 10)->map(fn ($it) => $it + ['bloqueo' => $this->bloqueo($it, $u, $municipales, $agenda)])->values();
 
@@ -180,7 +182,7 @@ class TurnoExtraController extends Controller
             'verComputo' => $u->isAdmin() || app(AppState::class)->moduloVisible('prioridadExtra'),
             'porRepartir' => $puedeRepartir ? count($gestionAbiertos['terminados']) : 0, 'gestionAbiertos' => $gestionAbiertos,
             'plazoTexto' => self::plazoTexto(...),
-            'mis' => $u->esCuentaAdmin() ? null : $this->misTurnos($u),
+            'mis' => $u->esCuentaAdmin() ? null : $this->misTurnos($u, $abiertas),
             'misProximos' => $vigentes->where('yoAsignado', true)->values(),
             'noTocados' => $u->esCuentaAdmin() ? collect() : app(AvisosTurnosExtraService::class)->noTocados($u),
             'conFiltros' => $q !== ['estado' => 'all', 'plazo' => 'all', 'desde' => '', 'hasta' => '', 'agente' => 'all', 'texto' => ''] || $request->has('page'),
@@ -217,11 +219,11 @@ class TurnoExtraController extends Controller
      *
      * «sinContestar» son los números de los apuntados a más de un turno del mismo plazo abierto que no han dicho con cuántos se conforman.
      *
+     * @param  Collection<int, array<string, mixed>>  $grupos  RepartoExtraService::abiertas()
      * @return array{enPlazo: list<array<string, mixed>>, terminados: list<array<string, mixed>>, periodos: list<array{periodo: int, limite: ?string, filas: Collection}>, sinContestar: list<string>}
      */
-    private function gestionAbiertos(): array
+    private function gestionAbiertos(Collection $grupos): array
     {
-        $grupos = $this->reparto->abiertas();
         $apuntados = $grupos->map(fn ($g) => $g['pendientes']->flatMap(fn ($v) => TurnoExtraService::inscripciones($v))
             ->filter(fn ($i) => ($i['estado'] ?? 'inscrito') === 'inscrito')->pluck('policiaId')->map(fn ($i) => (int) $i)->filter()->unique()->values());
         $nums = self::nums($apuntados->flatten());
@@ -375,9 +377,9 @@ class TurnoExtraController extends Controller
     }
 
     /** @return array<string, mixed> RepartoExtraService::misTurnos() con su lista de cada periodo y lo que le falta por hacer */
-    private function misTurnos(Policia $u): array
+    private function misTurnos(Policia $u, Collection $abiertas): array
     {
-        $mis = $this->reparto->misTurnos($u);
+        $mis = $this->reparto->misTurnos($u, $abiertas);
         $mis['puestos'] = $this->reparto->puestos($u, $mis['abiertos']);
         $mis['choques'] = $this->reparto->choques($u, $mis['lista']);
 
@@ -646,15 +648,11 @@ class TurnoExtraController extends Controller
         ]) + ['urgente' => $request->boolean('urgente')];
     }
 
-    /** Datos del formulario en el formato del servicio municipal (turno 12 h → horas fijas). */
+    /** Datos del formulario en el formato del servicio municipal. No se sabe qué turnos tiene otro municipio: siempre de una hora a otra. */
     private static function datosMunicipal(array $d): array
     {
         if ($d['modalidad'] === 'turno12') {
-            if (! in_array($d['turno'] ?? null, ['dia', 'noche'], true)) {
-                throw new ErrorNegocio('Elige día o tarde.');
-            }
-            [$d['hora_inicio'], $d['hora_fin']] = $d['turno'] === 'dia' ? ['06:00', '18:00'] : ['18:00', '06:00'];
-            $d['fecha_fin'] = $d['fecha'];
+            throw new ErrorNegocio('En otro municipio pon a qué hora empieza y a qué hora termina el turno.');
         }
 
         return ['municipio' => $d['municipio'], 'plazas' => $d['plazas'] ?? null, 'fecha_inicio' => $d['fecha'], 'fecha_fin' => ($d['fecha_fin'] ?? null) ?: $d['fecha'],

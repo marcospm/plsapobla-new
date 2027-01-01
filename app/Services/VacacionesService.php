@@ -13,10 +13,12 @@ use App\Support\ErrorCupo;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
 use App\Support\ResolverAusencia;
+use App\Support\UnaVez;
 use DateInterval;
 use DatePeriod;
 use DateTimeImmutable;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -214,25 +216,39 @@ class VacacionesService extends AusenciaService
     }
 
     /** Días de vacaciones del año: cuota propia > cuota anual (app_cuotas) > configuración. */
-    public function maxDiasAnuales(Policia $p, int $anio): int
+    public function maxDiasAnuales(Policia $p, int $anio, ?Collection $cuotas = null): int
     {
         $r = $this->reglas->vacaciones($p);
         if ($r['cuotaPropia']) {
             return max(0, $r['diasVacacionesDefecto']);
         }
-        $cuota = DB::table('app_cuotas')->where('policia_id', $p->id)->where('anio', $anio)->value('dias_vacaciones');
+        $cuota = self::cuota((int) $p->id, $anio, $cuotas)?->dias_vacaciones;
 
         return $cuota !== null ? max(0, (int) $cuota) : $r['diasVacacionesDefecto'];
     }
 
     public function diasUsados(int $pid, int $anio, ?int $excluirId = null): int
     {
-        $rows = DB::table(self::TABLA)->where('solicitante_id', $pid)->where('anio', $anio)
+        return UnaVez::leer("vacaciones|{$pid}|{$anio}|{$excluirId}", fn () => (int) DB::table(self::TABLA)->where('solicitante_id', $pid)->where('anio', $anio)
             ->whereIn('estado', Ausencias::ACTIVOS)
             ->when($excluirId, fn ($q) => $q->where('id', '!=', $excluirId))
-            ->get(['dias_bloque', 'fecha_inicio', 'fecha_fin']);
+            ->get(['dias_bloque', 'fecha_inicio', 'fecha_fin'])->sum(self::diasQueGasta(...)));
+    }
 
-        return (int) $rows->sum(fn ($s) => (int) $s->dias_bloque ?: count(self::dias(substr($s->fecha_inicio, 0, 10), substr($s->fecha_fin, 0, 10))));
+    private static function diasQueGasta(object $s): int
+    {
+        return (int) $s->dias_bloque ?: count(self::dias(substr($s->fecha_inicio, 0, 10), substr($s->fecha_fin, 0, 10)));
+    }
+
+    /**
+     * Como diasUsados(), de todos los agentes y años de una vez.
+     *
+     * @return array<string, int> «agente|año» => días
+     */
+    public static function usadosDeTodos(): array
+    {
+        return DB::table(self::TABLA)->whereNotNull('anio')->whereIn('estado', Ausencias::ACTIVOS)->get(['solicitante_id', 'anio', 'dias_bloque', 'fecha_inicio', 'fecha_fin'])
+            ->groupBy(fn ($s) => "{$s->solicitante_id}|{$s->anio}")->map(fn ($suyas) => (int) $suyas->sum(self::diasQueGasta(...)))->all();
     }
 
     public function diasRestantes(Policia $p, int $anio, ?int $excluirId = null): int
@@ -387,7 +403,7 @@ class VacacionesService extends AusenciaService
         $ini = substr($s->fecha_inicio, 0, 10);
         $fin = substr($s->fecha_fin, 0, 10);
         $servicios = $this->contarServicios((int) $sol->id, $ini, $fin);
-        $this->ausencias->assertFueraSantAntoni($ini, $fin, 'vacaciones');
+        $this->ausencias->assertFueraSantAntoni('vacaciones', $ini, $fin);
         $this->assertCuotaDias($sol, (int) $s->anio, $servicios, $id);
         $this->cuentanIds = $cuentan;
         try {
@@ -485,7 +501,7 @@ class VacacionesService extends AusenciaService
             $suyo = self::enTercera($e->getMessage());
             throw new ErrorNegocio("Nº {$num}".($suyo === $e->getMessage() ? ': ' : ' ').$suyo);
         }
-        $this->ausencias->assertFueraSantAntoni($p['inicio'], $p['fin'], 'vacaciones');
+        $this->ausencias->assertFueraSantAntoni('vacaciones', $p['inicio'], $p['fin']);
         $max = $this->maxDiasAnuales($agente, $p['anio']);
         $usados = $this->diasUsados((int) $agente->id, $p['anio']);
         if (AnioCupo::conCupo($p['anio']) && $usados + $servicios > $max) {
@@ -684,7 +700,7 @@ class VacacionesService extends AusenciaService
         if ($p['inicio'] < Fechas::hoy()) {
             throw new ErrorNegocio('No puedes solicitar vacaciones para fechas pasadas.');
         }
-        $this->ausencias->assertFueraSantAntoni($p['inicio'], $p['fin'], 'vacaciones');
+        $this->ausencias->assertFueraSantAntoni('vacaciones', $p['inicio'], $p['fin']);
         $this->ausencias->assertSinExtra((int) $user->id, $p['inicio'], $p['fin']);
         $this->assertCuotaDias($user, $p['anio'], $servicios);
         $this->assertCuposGrupo($user, $p['inicio'], $p['fin']);
@@ -800,7 +816,7 @@ class VacacionesService extends AusenciaService
                 throw new ErrorNegocio('No puedes solicitar vacaciones para fechas pasadas.');
             }
             $servicios = $this->contarServicios((int) $sol->id, $p['inicio'], $p['fin']);
-            $this->ausencias->assertFueraSantAntoni($p['inicio'], $p['fin'], 'vacaciones');
+            $this->ausencias->assertFueraSantAntoni('vacaciones', $p['inicio'], $p['fin']);
             $this->assertCuposGrupo($sol, $p['inicio'], $p['fin']);
             $this->assertSinSolapes((int) $sol->id, $p['inicio'], $p['fin']);
             $this->assertCuotaDias($sol, $p['anio'], $servicios);

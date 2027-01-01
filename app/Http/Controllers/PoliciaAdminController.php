@@ -71,16 +71,19 @@ class PoliciaAdminController extends Controller
         $comp = app(CompensacionService::class);
         $cupos = [];
         $saldosComp = [];
+        $cuotas = ApService::cuotas();
+        [$apUsados, $vacUsados, $compUsados] = [ApService::usadosDeTodos(), VacacionesService::usadosDeTodos(), CompensacionService::usadosDeTodos()];
         foreach ($lista as $p) {
-            $saldosComp[$p->id] = $comp->saldo($p);
+            $saldosComp[$p->id] = $comp->saldo($p, $compUsados[(int) $p->id] ?? 0);
             $ys = array_keys($anios[(int) $p->id] ?? [(int) date('Y') => true]);
             sort($ys);
             foreach ($ys as $y) {
-                $apT = $ap->totalDias($p, $y);
-                $apR = $ap->diasRestantes($p, $y);
-                $vT = $vac->maxDiasAnuales($p, $y);
-                $cupos[$p->id][] = ['anio' => $y, 'conCupo' => AnioCupo::conCupo($y), 'apConCupo' => $ap->llevaCupo($y), 'ap' => ['total' => $apT, 'usados' => $ap->diasUsados((int) $p->id, $y), 'restantes' => $apR],
-                    'vacaciones' => ['total' => $vT, 'usados' => $vac->diasUsados((int) $p->id, $y), 'restantes' => max(0, $vT - $vac->diasUsados((int) $p->id, $y))]];
+                $apT = $ap->totalDias($p, $y, $cuotas);
+                $apU = $apUsados["{$p->id}|{$y}"] ?? 0;
+                $vT = $vac->maxDiasAnuales($p, $y, $cuotas);
+                $vU = $vacUsados["{$p->id}|{$y}"] ?? 0;
+                $cupos[$p->id][] = ['anio' => $y, 'conCupo' => AnioCupo::conCupo($y), 'apConCupo' => $ap->llevaCupo($y), 'ap' => ['total' => $apT, 'usados' => $apU, 'restantes' => max(0, $apT - $apU)],
+                    'vacaciones' => ['total' => $vT, 'usados' => $vU, 'restantes' => max(0, $vT - $vU)]];
             }
         }
 
@@ -143,6 +146,7 @@ class PoliciaAdminController extends Controller
                 ->when($p, fn ($q) => $q->where('id', '!=', $p->id))->get()->sortBy(fn ($x) => str_pad((string) $x->numero_interno, 10, '0', STR_PAD_LEFT)),
             'general' => ['ap' => $reglas->ap()['diasApDefecto'], 'bloques' => $reglas->vacaciones()['maxBloquesAnualesDefecto'] ?? null, 'diasBloque' => $reglas->vacaciones()['diasPorBloque'] ?? null],
             'tutor' => $p ? DB::table('app_policia_tutor')->where('policia_id', $p->id)->orderBy('fecha_inicio')->get() : collect(),
+            'tutorPorHacer' => $p ? PoliciaAdminService::periodosTutorPorHacer((int) $p->id)->count() : 0,
             'tieneAcceso' => $p && $p->getAuthPassword(),
             'seCancela' => $p ? PoliciaAdminService::textoDeLoCancelado($this->svc->loQueSeCancela((int) $p->id)) : '',
         ]);
@@ -193,7 +197,13 @@ class PoliciaAdminController extends Controller
     {
         $this->svc->guardar($request->user(), $id, $request->all());
 
-        return redirect()->route('policias.index')->with('status', 'Policía actualizado.');
+        $quitados = $this->svc->tutorQuitados;
+
+        return redirect()->route('policias.index')->with('status', 'Policía actualizado.'.match ($quitados) {
+            0 => '',
+            1 => ' Se ha quitado 1 periodo de policía tutor desde mañana; lo ya hecho se conserva.',
+            default => " Se han quitado {$quitados} periodos de policía tutor desde mañana; lo ya hecho se conserva.",
+        });
     }
 
     public function destroy(Request $request, int $id)

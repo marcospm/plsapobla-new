@@ -18,7 +18,7 @@
             .'<label class="cuota-seg-opt"><input type="radio" name="src-'.$name.'" value="general" '.($custom ? '' : 'checked').'><span>Plantilla <strong>'.e($gen).'</strong></span></label>'
             .'<label class="cuota-seg-opt"><input type="radio" name="src-'.$name.'" value="custom" '.($custom ? 'checked' : '').'><span>Este policía</span></label>'
             .'</div></div>'
-            .'<div class="cuota-override-custom '.($custom ? '' : 'is-hidden').'"><input class="form-control" type="number" name="'.$name.'" min="'.$min.'" max="'.$max.'" '.($custom ? '' : 'disabled').' value="'.e($custom ? $cur : $gen).'"></div>'
+            .'<div class="cuota-override-custom '.($custom ? '' : 'is-hidden').'"><input class="form-control" type="number" aria-label="'.e($label).'" name="'.$name.'" min="'.$min.'" max="'.$max.'" '.($custom ? '' : 'disabled').' value="'.e($custom ? $cur : $gen).'"></div>'
             .'</div>';
     };
 @endphp
@@ -69,7 +69,8 @@
                 <p class="form-help">Si empatan las horas extra, la antigüedad y el número de agente, tiene prioridad quien no está en prácticas.</p></div>
             @if ($p)<div class="form-group"><span class="form-label">Días de compensación</span>
                 <p class="form-help">Se añaden y se quitan en <a href="{{ route('compensacion.dias', ['policia' => $p->id]) }}">Días de compensación → Gestionar días</a>, donde se ve de qué es cada uno.</p></div>@endif
-            <div class="form-group"><label><input type="hidden" name="activo" value="0"><input type="checkbox" name="activo" value="1" @checked((bool) $v('activo', true))> Activo</label></div>
+            <div class="form-group"><label><input type="hidden" name="activo" value="0"><input type="checkbox" name="activo" value="1" @checked((bool) $v('activo', true))> Activo</label>
+                <p class="form-help">Si lo desmarcas, no puede entrar y deja de salir en el cuadrante desde hoy. Lo anterior se conserva.</p></div>
 
             @if ($p && \App\Services\PoliciaAdminService::tieneCuotaPropia($p))
                 <div class="aviso aviso-aviso cuota-propia-aviso" id="cuota-propia-aviso">
@@ -200,7 +201,14 @@
     var roles = document.getElementById('policia-roles'), usuario = roles.querySelector('[data-role="ROLE_POLICIA"]'), tutor = roles.querySelector('[data-role="ROLE_POLICIA_TUTOR"]');
     usuario.addEventListener('click', function (e) { e.preventDefault(); });
     function tut() { var b = document.getElementById('policia-tutor-box'); if (b) b.style.display = tutor.checked ? '' : 'none'; }
+    // Al quitarle el rol se van sus periodos por hacer: se pregunta antes de guardar.
+    var porHacer = @json($tutorPorHacer);
+    function avisarTutor() {
+        if (!porHacer || tutor.checked) { form.removeAttribute('data-confirmar'); return; }
+        form.setAttribute('data-confirmar', 'Deja de ser policía tutor. ' + (porHacer === 1 ? 'Se quitará el periodo que tiene' : 'Se quitarán los ' + porHacer + ' periodos que tiene') + ' desde mañana. Lo que ya ha hecho se conserva. ¿Guardar?');
+    }
     tutor.addEventListener('change', tut); tut();
+    tutor.addEventListener('change', avisarTutor); avisarTutor();
     // Cuotas: plantilla / este policía
     function val(name) {
         var row = form.querySelector('.cuota-override-row[data-field="' + name + '"]'), custom = row.querySelector('input[value="custom"]').checked, inp = row.querySelector('input[type=number]');

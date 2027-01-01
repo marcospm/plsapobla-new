@@ -53,8 +53,8 @@
                         <details class="accion-motivo"><summary class="btn btn-sm btn-gestion">Intercambiar</summary>
                             <form method="POST" action="{{ route('turnos-extra.accion', [$ref, 'intercambiar']) }}" class="card" style="margin-top:0.5rem"><div class="card-body">
                                 @csrf {!! $oculto !!}<input type="hidden" name="vacante_id" value="{{ $v->id }}">
-                                <label class="form-label">Con el extra de</label>
-                                <select class="form-control" name="otra_id" required>
+                                <label class="form-label" for="otra-{{ $v->id }}">Con el extra de</label>
+                                <select class="form-control" id="otra-{{ $v->id }}" name="otra_id" required>
                                     @foreach ($otrosAsignados as $o)<option value="{{ $o->id }}">Nº {{ $nums[$o->policia_asignado_id] ?? $o->policia_asignado_id }} · {{ \App\Support\Fechas::corta($o->fecha) }} · {{ \App\Support\CuadranteMensual::labelTurno($o->turno) }}</option>@endforeach
                                 </select>
                                 <button class="btn btn-primary" type="submit" style="margin-top:0.5rem">Intercambiar</button>

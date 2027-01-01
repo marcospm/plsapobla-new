@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Policia;
+use App\Services\HojaServicioService;
 use App\Support\AppState;
 use App\Support\Avisos;
 use App\Support\ComoUsuario;
@@ -87,7 +88,10 @@ class OrdenServicioController extends Controller
             throw new ErrorNegocio('No tienes permiso para eliminar órdenes.');
         }
         $o = DB::table('ordenes_servicio')->where('id', $id)->first() ?? abort(404);
-        ComoUsuario::autorizado($request->user(), fn () => DB::table('ordenes_servicio')->where('id', $id)->delete());
+        ComoUsuario::autorizado($request->user(), function () use ($id, $o) {
+            HojaServicioService::guardarTituloDeOrden($id, (string) $o->titulo);
+            DB::table('ordenes_servicio')->where('id', $id)->delete();
+        });
         Storage::disk('uploads')->delete(self::CARPETA.'/'.$o->storage_path);
 
         return redirect()->route('ordenes.index')->with('status', 'Orden eliminada.');

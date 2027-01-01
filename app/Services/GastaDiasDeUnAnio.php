@@ -7,6 +7,8 @@ use App\Support\AnioCupo;
 use App\Support\ComoUsuario;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
+use App\Support\UnaVez;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -43,6 +45,23 @@ trait GastaDiasDeUnAnio
         $limite = $this->limiteDe($p, $anio);
 
         return $limite !== null && Fechas::hoy() > $limite;
+    }
+
+    /**
+     * Cuota anual del agente (app_cuotas), si la tiene.
+     *
+     * @param  Collection<string, object>|null  $cuotas  cuotas(), si ya se han leído
+     */
+    private static function cuota(int $pid, int $anio, ?Collection $cuotas = null): ?object
+    {
+        return $cuotas ? $cuotas->get("{$pid}|{$anio}")
+            : UnaVez::leer("cuota|{$pid}|{$anio}", fn () => DB::table('app_cuotas')->where('policia_id', $pid)->where('anio', $anio)->first(['dias_ap', 'dias_vacaciones']));
+    }
+
+    /** @return Collection<string, object> las cuotas anuales de todos, por «agente|año» */
+    public static function cuotas(): Collection
+    {
+        return DB::table('app_cuotas')->get(['policia_id', 'anio', 'dias_ap', 'dias_vacaciones'])->keyBy(fn ($c) => "{$c->policia_id}|{$c->anio}");
     }
 
     /** Año del que gasta los días una solicitud nueva de $fecha si nadie elige otro: el de la fecha. */

@@ -52,6 +52,7 @@ class DashboardController extends Controller
         'logs' => ['logs.index', []],
         'diagnosticoBase' => ['diagnostico-base', []],
         'copiasBase' => ['copias-base', []],
+        'plantillaHojas' => ['plantilla-hojas', []],
     ];
 
     /** Las que se enseñan en el panel de Inicio; el resto, en «Mis notificaciones». */
@@ -82,7 +83,7 @@ class DashboardController extends Controller
         // El menú de gestión se ve siempre al admin: ocultarlo le dejaría sin acceso. Al supervisor, el
         // historial solo si está encendido (y Cambios de turno también, porque la ruta cuelga de ese módulo).
         // «Reportes» va siempre en Administración para el admin (aunque esté desactivado para el plantel).
-        $siempre = $admin ? ['policias', 'especialidades', 'tiposPermiso', 'tiposCompensacion', 'cuadrantes', 'configuraciones', 'configuracionWeb', 'auditoria', 'historialCambios', 'reportes', 'mensajesGenerales', 'notificacionesEnviadas', 'logs', 'diagnosticoBase', 'copiasBase']
+        $siempre = $admin ? ['policias', 'especialidades', 'tiposPermiso', 'tiposCompensacion', 'cuadrantes', 'configuraciones', 'configuracionWeb', 'auditoria', 'historialCambios', 'reportes', 'mensajesGenerales', 'notificacionesEnviadas', 'logs', 'diagnosticoBase', 'copiasBase', 'plantillaHojas']
             : ($user->gestionaCuadrante() ? ['policias'] : []);
         $faltaPerfil = count($user->datosPerfilPendientes());
         $boton = function (string $id, string $clase = 'btn-secondary', ?string $etiqueta = null) use ($state, $siempre, $porTipo, $claveTipo, $extraPorTurnos, $faltaPerfil) {
@@ -135,7 +136,7 @@ class DashboardController extends Controller
         $adminSecciones = $admin ? $conBotones([
             $seccion('Personal y cuadrante', [$boton('policias', 'btn-admin'), $boton('cuadrantes', 'btn-admin'), $boton('especialidades', 'btn-admin'), $boton('tiposPermiso', 'btn-admin', 'Tipos de permiso'), $boton('tiposCompensacion', 'btn-admin', 'Tipos de compensación')]),
             $seccion('Comunicación', [$boton('mensajesGenerales', 'btn-admin', 'Mensaje general'), $boton('notificacionesEnviadas', 'btn-admin', 'Notificaciones enviadas')]),
-            $seccion('Consultas e informes', [$boton('reportes', 'btn-admin'), $boton('historialCambios', 'btn-admin'), $boton('auditoria', 'btn-admin')]),
+            $seccion('Consultas e informes', [$boton('reportes', 'btn-admin'), $boton('historialCambios', 'btn-admin'), $boton('auditoria', 'btn-admin'), $boton('plantillaHojas', 'btn-admin', 'Plantilla de hojas de servicio')]),
             $seccion('Configuración y sistema', [$boton('configuraciones', 'btn-admin'), $boton('copiasBase', 'btn-admin', 'Copias de la base'), $boton('diagnosticoBase', 'btn-admin', 'Diagnóstico de la base'), $boton('logs', 'btn-admin', 'Registro de errores')]),
         ]) : [];
 

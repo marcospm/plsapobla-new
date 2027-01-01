@@ -10,7 +10,9 @@ use App\Support\ErrorCupo;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
 use App\Support\Reglas;
+use App\Support\UnaVez;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -59,7 +61,7 @@ class ApService extends AusenciaService
     }
 
     /** Días de AP del año: cuota propia del agente > cuota anual > valor por defecto. Del año arrastrado, los de su ficha. */
-    public function totalDias(Policia $p, int $anio): int
+    public function totalDias(Policia $p, int $anio, ?Collection $cuotas = null): int
     {
         if (! AnioCupo::conCupo($anio)) {
             return $anio === AnioCupo::arrastrado() ? max(0, (int) $p->ap_arrastrados) : 0;
@@ -67,7 +69,7 @@ class ApService extends AusenciaService
         if ($p->dias_ap_defecto !== null && $p->dias_ap_defecto !== '' && (int) $p->dias_ap_defecto >= 0) {
             return min(366, (int) $p->dias_ap_defecto);
         }
-        $cuota = DB::table('app_cuotas')->where('policia_id', $p->id)->where('anio', $anio)->value('dias_ap');
+        $cuota = self::cuota((int) $p->id, $anio, $cuotas)?->dias_ap;
         if ($cuota !== null) {
             return max(0, (int) $cuota);
         }
@@ -78,11 +80,22 @@ class ApService extends AusenciaService
     /** Los AP gastan días del año que indica la solicitud (anio) o, si no lo indica, del año de su fecha. */
     public function diasUsados(int $pid, int $anio, ?int $excluirId = null): int
     {
-        return self::delAnio(DB::table(self::TABLA), $anio)
+        return UnaVez::leer("ap|{$pid}|{$anio}|{$excluirId}", fn () => self::delAnio(DB::table(self::TABLA), $anio)
             ->where('solicitante_id', $pid)
             ->whereIn('estado', Ausencias::ACTIVOS)
             ->when($excluirId, fn ($q) => $q->where('id', '!=', $excluirId))
-            ->count();
+            ->count());
+    }
+
+    /**
+     * Como diasUsados(), de todos los agentes y años de una vez.
+     *
+     * @return array<string, int> «agente|año» => días
+     */
+    public static function usadosDeTodos(): array
+    {
+        return DB::table(self::TABLA)->whereIn('estado', Ausencias::ACTIVOS)->selectRaw('solicitante_id, coalesce(anio, year(fecha)) as y, count(*) as n')->groupBy('solicitante_id', 'y')->get()
+            ->mapWithKeys(fn ($r) => ["{$r->solicitante_id}|{$r->y}" => (int) $r->n])->all();
     }
 
     public function diasRestantes(Policia $p, int $anio, ?int $excluirId = null): int
@@ -194,7 +207,7 @@ class ApService extends AusenciaService
         }
 
         $r = $this->reglas->ap();
-        $this->ausencias->assertFueraSantAntoni($fecha, $fecha, 'días de asuntos propios');
+        $this->ausencias->assertFueraSantAntoni('ap', $fecha);
         $this->ausencias->assertAntelacionVentana($fecha, $turnoCuadrante, $sinMinimo ? null : $r['minHorasAntelacion'], $r['maxHorasAntelacion'], 'AP', self::URGENTE);
         $this->assertDotacion($fecha, $turnoCuadrante);
         $this->ausencias->assertSinConflictos('ap', (int) $user->id, $fecha);
@@ -211,7 +224,7 @@ class ApService extends AusenciaService
             throw new ErrorNegocio('La solicitud no tiene datos completos.');
         }
         $fecha = substr($s->fecha, 0, 10);
-        $this->ausencias->assertFueraSantAntoni($fecha, $fecha, 'días de asuntos propios');
+        $this->ausencias->assertFueraSantAntoni('ap', $fecha);
         $this->assertDotacion($fecha, $s->turno);
         $this->assertCuota($sol, self::anioDe($s), $id);
         if (! $this->ausencias->turnoTrabajo((int) $sol->id, $fecha, $s->turno)) {

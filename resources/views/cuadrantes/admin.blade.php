@@ -14,13 +14,13 @@
         <form method="POST" action="{{ route('cuadrantes.generar') }}" id="gen-form">
             @csrf
             <div class="d-flex gap-2" style="flex-wrap:wrap;align-items:flex-end">
-                <div class="form-group"><label class="form-label">Grupo</label>
+                <div class="form-group"><label class="form-label" for="gen-grupo">Grupo</label>
                     <select class="form-control" name="grupo" id="gen-grupo">
                         <option value="">Todos (siguen la fase que ya tiene cada grupo)</option>
                         @foreach ($grupos as $g)<option value="{{ $g['id'] }}" @selected((string) old('grupo') === (string) $g['id'])>Grupo {{ $g['id'] }} · Nº {{ $g['miembros']->pluck('numero_interno')->implode(', ') }}</option>@endforeach
                     </select></div>
-                <div class="form-group"><label class="form-label">Desde</label><input class="form-control" type="date" name="desde" id="gen-desde" required value="{{ old('desde', $desde) }}"></div>
-                <div class="form-group"><label class="form-label">Hasta</label><input class="form-control" type="date" name="hasta" required value="{{ old('hasta', $hasta) }}"></div>
+                <div class="form-group"><label class="form-label" for="gen-desde">Desde</label><input class="form-control" type="date" name="desde" id="gen-desde" required value="{{ old('desde', $desde) }}"></div>
+                <div class="form-group"><label class="form-label" for="gen-hasta">Hasta</label><input class="form-control" type="date" name="hasta" id="gen-hasta" required value="{{ old('hasta', $hasta) }}"></div>
             </div>
             <div class="form-group" id="gen-fases" style="display:none">
                 <label class="form-label" for="gen-fase">¿Qué hace el grupo el <span id="gen-fecha-txt">primer día</span>?</label>
@@ -59,11 +59,11 @@
         <h2 style="font-size:1.1rem;margin:0 0 0.5rem;color:#991b1b">Borrar cuadrante</h2>
         <form method="POST" action="{{ route('cuadrantes.eliminar') }}" class="d-flex gap-2" style="flex-wrap:wrap;align-items:flex-end">
             @csrf
-            <div class="form-group"><label class="form-label">Qué</label>
+            <div class="form-group"><label class="form-label" for="del-alcance">Qué</label>
                 <select class="form-control" name="alcance" id="del-alcance"><option value="agente">Un agente</option><option value="grupo">Un grupo</option><option value="todo">Todo el plantel</option></select></div>
-            <div class="form-group" data-del="agente"><label class="form-label">Agente</label><select class="form-control" name="policia_id">@foreach ($agentes as $a)<option value="{{ $a->id }}">Nº {{ $a->numero_interno }} {{ $a->nombre }}</option>@endforeach</select></div>
-            <div class="form-group" data-del="grupo"><label class="form-label">Grupo</label><select class="form-control" name="grupo">@foreach ($grupos as $g)<option value="{{ $g['id'] }}">Grupo {{ $g['id'] }}</option>@endforeach</select></div>
-            <div class="form-group"><label class="form-label">Escribe BORRAR</label><input class="form-control" name="confirmacion" required autocomplete="off"></div>
+            <div class="form-group" data-del="agente"><label class="form-label" for="del-agente">Agente</label><select class="form-control" name="policia_id" id="del-agente">@foreach ($agentes as $a)<option value="{{ $a->id }}">Nº {{ $a->numero_interno }} {{ $a->nombre }}</option>@endforeach</select></div>
+            <div class="form-group" data-del="grupo"><label class="form-label" for="del-grupo">Grupo</label><select class="form-control" name="grupo" id="del-grupo">@foreach ($grupos as $g)<option value="{{ $g['id'] }}">Grupo {{ $g['id'] }}</option>@endforeach</select></div>
+            <div class="form-group"><label class="form-label" for="del-confirmacion">Escribe BORRAR</label><input class="form-control" name="confirmacion" id="del-confirmacion" required autocomplete="off"></div>
             <button class="btn btn-danger" type="submit">Borrar</button>
         </form>
         <p class="form-help">Las solicitudes no se modifican; los grupos de la ficha de cada policía se mantienen.</p>

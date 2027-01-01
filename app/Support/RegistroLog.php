@@ -11,7 +11,7 @@ use Illuminate\Support\Collection;
 class RegistroLog
 {
     /** Bytes del final del archivo que se leen: lo más reciente. Un registro más grande se enseña recortado. */
-    public const MAXIMO_BYTES = 5 * 1024 * 1024;
+    public const MAXIMO_BYTES = 1024 * 1024;
 
     /** Líneas de la traza que se guardan de cada entrada. */
     private const LINEAS_TRAZA = 60;

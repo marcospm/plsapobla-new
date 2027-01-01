@@ -32,9 +32,6 @@
         <button class="btn btn-secondary" type="submit">Filtrar</button>
     </div></form>
 
-    @if ($recortado)
-        <p class="alert alert-info">Se enseñan las {{ \App\Http\Controllers\NotificacionEnviadaController::MAXIMO }} más recientes. Filtra por agente para ver más.</p>
-    @endif
 
     <div class="card"><div class="card-body">
         @forelse ($grupos as $g)
@@ -72,6 +69,7 @@
         @empty
             <p class="text-muted m-0">No hay notificaciones enviadas{{ $soloSinLeer ? ' sin leer' : '' }}{{ $agente ? ' a este agente' : '' }} en los últimos {{ \App\Http\Controllers\NotificacionEnviadaController::DIAS }} días.</p>
         @endforelse
+        @include('partials.paginador', ['p' => $pagina])
     </div></div>
 </div>
 @endsection

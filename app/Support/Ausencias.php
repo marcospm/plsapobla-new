@@ -53,12 +53,14 @@ class Ausencias
      *
      * Con $inicioMinimo, un turno que empieza antes de ese instante no cuenta: el día solo sale
      * si queda algún turno que sí llega a tiempo (la antelación de un cambio de turno).
+     * Con $clave ('ap', 'compensacion'…) tampoco salen los días en que se rechazaría: con un turno extra asignado o en Sant Antoni.
      *
      * @return list<array{fecha: string, corta: string, turnos: string}>
      */
-    public function proximosDiasConTurno(int $policiaId, string $desde, ?string $hasta = null, int $max = 20, ?\DateTimeImmutable $inicioMinimo = null): array
+    public function proximosDiasConTurno(int $policiaId, string $desde, ?string $hasta = null, int $max = 20, ?\DateTimeImmutable $inicioMinimo = null, ?string $clave = null): array
     {
         $hasta ??= date('Y-m-d', strtotime("{$desde} +90 days"));
+        $conExtra = $clave === null ? [] : $this->diasConExtra($policiaId, $desde, $hasta);
 
         return DB::table('app_cuadrante_dias as d')
             ->join('app_cuadrantes as c', 'c.id', '=', 'd.cuadrante_id')
@@ -69,6 +71,7 @@ class Ausencias
             ->orderBy('d.fecha')
             ->get(['d.fecha', 'd.turno'])
             ->groupBy(fn ($d) => substr((string) $d->fecha, 0, 10))
+            ->reject(fn ($g, $f) => in_array($f, $conExtra, true) || ($clave !== null && $this->avisoSantAntoni($clave, $f) !== null))
             ->map(function ($g, $f) use ($inicioMinimo) {
                 $turnos = $g->pluck('turno')->unique()->filter(function ($t) use ($f, $inicioMinimo) {
                     if ($inicioMinimo === null) {
@@ -91,6 +94,27 @@ class Ausencias
             ->take($max)
             ->values()
             ->all();
+    }
+
+    /**
+     * Días con un turno extra asignado, de Sa Pobla o de otro municipio.
+     *
+     * @return list<string>
+     */
+    private function diasConExtra(int $pid, string $desde, string $hasta): array
+    {
+        $dias = DB::table('app_vacantes')->where('policia_asignado_id', $pid)->whereBetween('fecha', [$desde, $hasta])->pluck('fecha')->map(fn ($f) => substr((string) $f, 0, 10))->all();
+        $municipales = DB::table('turnos_municipales_inscripciones as i')->join('turnos_municipales as t', 't.id', '=', 'i.turno_municipal_id')
+            ->where('i.policia_id', $pid)->where('i.estado', 'asignado')->where('t.activo', true)
+            ->where('t.fecha_inicio', '<=', $hasta)->where('t.fecha_fin', '>=', $desde)->get(['t.fecha_inicio', 't.fecha_fin']);
+        foreach ($municipales as $m) {
+            $fin = min($hasta, substr((string) $m->fecha_fin, 0, 10));
+            for ($f = max($desde, substr((string) $m->fecha_inicio, 0, 10)); $f <= $fin; $f = date('Y-m-d', strtotime("{$f} +1 day"))) {
+                $dias[] = $f;
+            }
+        }
+
+        return $dias;
     }
 
     /** Turno del cuadrante que coincide con el pedido (normalizado), o null. */
@@ -233,12 +257,26 @@ class Ausencias
         }
     }
 
-    public function assertFueraSantAntoni(string $inicio, ?string $fin, string $etiqueta): void
+    /** Ausencias que no se dan en Sant Antoni, y cómo se dicen. */
+    private const FUERA_SANT_ANTONI = ['ap' => 'días de asuntos propios', 'compensacion' => 'días de compensación', 'vacaciones' => 'vacaciones'];
+
+    /** Por qué no se puede pedir en esas fechas, si caen en Sant Antoni; null si se puede. */
+    public function avisoSantAntoni(string $clave, string $inicio, ?string $fin = null): ?string
     {
         $sa = $this->reglas->santAntoni();
         $fin ??= $inicio;
-        if ($sa['inicio'] && $sa['fin'] && $inicio <= $sa['fin'] && $fin >= $sa['inicio']) {
-            throw new ErrorNegocio("No se pueden solicitar ni disfrutar {$etiqueta} durante Sant Antoni ({$sa['inicio']} – {$sa['fin']}).");
+        if (! isset(self::FUERA_SANT_ANTONI[$clave]) || ! $sa['inicio'] || ! $sa['fin'] || $inicio > $sa['fin'] || $fin < $sa['inicio']) {
+            return null;
+        }
+
+        return 'No se pueden solicitar ni disfrutar '.self::FUERA_SANT_ANTONI[$clave].' durante Sant Antoni (del '.Fechas::corta($sa['inicio']).' al '.Fechas::corta($sa['fin']).').';
+    }
+
+    /** @param  'ap'|'compensacion'|'vacaciones'  $clave */
+    public function assertFueraSantAntoni(string $clave, string $inicio, ?string $fin = null): void
+    {
+        if ($no = $this->avisoSantAntoni($clave, $inicio, $fin)) {
+            throw new ErrorNegocio($no);
         }
     }
 

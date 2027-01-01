@@ -8,6 +8,7 @@ use App\Support\AgendaAgentes;
 use App\Support\AnioCupo;
 use App\Support\AppState;
 use App\Support\Ausencias;
+use App\Support\Avisos;
 use App\Support\Bloqueo;
 use App\Support\ComoUsuario;
 use App\Support\CuadranteMensual;
@@ -18,6 +19,7 @@ use App\Support\Fechas;
 use App\Support\Jornada;
 use App\Support\Prioridad;
 use App\Support\Reglas;
+use App\Support\UnaVez;
 use DateTimeImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -550,7 +552,8 @@ class CuadranteAdminService
 
     public function diasDe(int $pid, string $f): Collection
     {
-        return DB::table('app_cuadrante_dias as d')->join('app_cuadrantes as c', 'c.id', '=', 'd.cuadrante_id')->where('c.policia_id', $pid)->where('d.fecha', $f)->orderBy('d.id')->get(['d.*']);
+        return UnaVez::leer("dias|{$pid}|{$f}", fn () => DB::table('app_cuadrante_dias as d')->join('app_cuadrantes as c', 'c.id', '=', 'd.cuadrante_id')
+            ->where('c.policia_id', $pid)->where('d.fecha', $f)->orderBy('d.id')->get(['d.*']));
     }
 
     /**
@@ -560,7 +563,7 @@ class CuadranteAdminService
      */
     private function diasPropios(int $pid, string $f): Collection
     {
-        $extras = TurnoExtraService::asignadosEl($pid, $f);
+        $extras = UnaVez::leer("extras|{$pid}|{$f}", fn () => TurnoExtraService::asignadosEl($pid, $f));
 
         return $this->diasDe($pid, $f)->reject(fn ($d) => $d->tipo === 'trabajo' && $extras->has(trim((string) $d->turno)))->values();
     }
@@ -735,6 +738,77 @@ class CuadranteAdminService
      * @return list<object>
      */
     public function aplicarAjuste(Policia $u, int $pid, string $f, string $modo, ?string $motivo, ?string $horaInicio = null, ?string $horaFin = null, ?int $tipoPermisoId = null, ?string $turno = null, ?int $anio = null, array $sustitutos = [], bool $forzar = false, ?string $moverDe = null): array
+    {
+        $this->diasCambiados = [];
+        $creadas = $this->ponerAjuste($u, $pid, $f, $modo, $motivo, $horaInicio, $horaFin, $tipoPermisoId, $turno, $anio, $sustitutos, $forzar, $moverDe);
+        $this->avisarDiasCambiados($u, $pid, (string) $motivo);
+
+        return $creadas;
+    }
+
+    /**
+     * Turnos propios cambiados a mano que aún no se han avisado: fecha => [lo que había, lo que hay].
+     *
+     * @var array<string, array{0: string, 1: string}>
+     */
+    private array $diasCambiados = [];
+
+    /** Si con el último ajuste se ha avisado al agente de que le ha cambiado el turno. */
+    public bool $avisado = false;
+
+    /** Un solo aviso al agente con los días suyos, de hoy en adelante, que le han cambiado a mano. Lo que no cambia no se avisa. */
+    private function avisarDiasCambiados(Policia $u, int $pid, string $motivo = ''): void
+    {
+        $dias = array_filter($this->diasCambiados, fn (array $d, string $f) => $f >= Fechas::hoy() && $d[0] !== $d[1], ARRAY_FILTER_USE_BOTH);
+        $this->diasCambiados = [];
+        if (! $dias || $pid === (int) $u->id) {
+            return;
+        }
+        ksort($dias);
+        $tramos = [];
+        foreach ($dias as $f => [$antes, $ahora]) {
+            $i = count($tramos) - 1;
+            if ($i >= 0 && $tramos[$i]['ahora'] === $ahora && date('Y-m-d', strtotime("{$tramos[$i]['fin']} +1 day")) === $f) {
+                $tramos[$i]['fin'] = $f;
+                $tramos[$i]['antes'] = $tramos[$i]['antes'] === $antes ? $antes : null;
+            } else {
+                $tramos[] = ['ini' => $f, 'fin' => $f, 'antes' => $antes, 'ahora' => $ahora];
+            }
+        }
+        $texto = array_map(fn (array $t) => ($t['ini'] === $t['fin'] ? 'el '.Fechas::corta($t['ini']) : 'del '.Fechas::corta($t['ini']).' al '.Fechas::corta($t['fin']))
+            .", {$t['ahora']}".($t['antes'] !== null ? " (antes, {$t['antes']})" : ''), array_slice($tramos, 0, 6));
+        $mas = count($tramos) > 6 ? '; y más días' : '';
+        $motivo = mb_substr(trim($motivo), 0, 300);
+        app(Avisos::class)->campana($pid, 'warning', 'Ha cambiado tu turno en el cuadrante: '.implode('; ', $texto).$mas.'.'.($motivo !== '' ? " Motivo: {$motivo}" : ''),
+            '/cuadrante?mes='.substr((string) array_key_first($dias), 0, 7), 'cuadrante');
+        $this->avisado = true;
+    }
+
+    /**
+     * Lo que hay en unas filas del cuadrante, en una palabra: «Día», «Libre», «AP»…
+     *
+     * @param  iterable<object|array<string, mixed>>  $filas
+     */
+    private static function textoDia(iterable $filas): string
+    {
+        $textos = [];
+        foreach ($filas as $fila) {
+            $r = (array) $fila;
+            $textos[] = match (true) {
+                AusenciaDesdeCuadrante::esAusencia((string) $r['tipo']) => self::MODOS[$r['tipo']][0],
+                $r['tipo'] !== 'trabajo' || empty($r['turno']) => 'Libre',
+                default => CuadranteMensual::labelTurno(CuadranteMensual::conHorario($r['turno'], $r['hora_inicio'] ?? null, $r['hora_fin'] ?? null)),
+            };
+        }
+
+        return implode(' + ', array_unique($textos)) ?: 'Libre';
+    }
+
+    /**
+     * @param  array<string, int>  $sustitutos
+     * @return list<object>
+     */
+    private function ponerAjuste(Policia $u, int $pid, string $f, string $modo, ?string $motivo, ?string $horaInicio, ?string $horaFin, ?int $tipoPermisoId, ?string $turno, ?int $anio, array $sustitutos, bool $forzar, ?string $moverDe): array
     {
         $this->assertAjustar($u);
         $this->extraPuesto = null;
@@ -967,6 +1041,7 @@ class CuadranteAdminService
             $cuad = DB::table('app_cuadrantes')->where('policia_id', $pid)->where('fecha_inicio', '<=', $f)->where('fecha_fin', '>=', $f)->orderBy('id')->value('id')
                 ?? throw new ErrorNegocio('Ese agente no tiene cuadrante en esa fecha.');
             $existentes = $this->diasPropios($pid, $f);
+            $this->diasCambiados[$f] = [$this->diasCambiados[$f][0] ?? self::textoDia($existentes), ''];
             $antes = $existentes->map(fn ($d) => ['cuadranteId' => (int) $d->cuadrante_id, 'tipo' => $d->tipo, 'turno' => $d->turno,
                 'horaInicio' => $d->hora_inicio ?? null, 'horaFin' => $d->hora_fin ?? null])->all();
             DB::table('app_cuadrante_dias')->whereIn('id', $existentes->pluck('id'))->delete();
@@ -984,11 +1059,15 @@ class CuadranteAdminService
                 + (($movido ??= $previo['movido'] ?? null) ? ['movido' => $movido] : []);
             $pl['meta']['cuadranteUpdatedAt'] = date(DATE_ATOM);
         });
+        $this->diasCambiados[$f][1] = self::textoDia($this->diasPropios($pid, $f));
         $label = self::MODOS[$modo][0].($horario ? " {$horario[0]}–{$horario[1]}" : '');
         $this->auditar($u, "ajuste_{$modo}", $pid, (string) $p->numero_interno, "{$label} · {$p->numero_interno} · {$f}",
             "Tipo de cambio: {$label}".($horario ? ' (horario a medida)' : '').". Agente {$p->numero_interno}, día {$f}. ".($nota !== '' ? "Motivo: {$nota}" : 'Sin motivo.'));
         // Un AP, vacaciones, compensación o baja aprobada de ese día deja de cubrirlo.
-        app(AusenciaDesdeCuadrante::class)->liberarDia($u, $pid, $f);
+        if (app(AusenciaDesdeCuadrante::class)->liberarDia($u, $pid, $f, ahora: $this->diasCambiados[$f][1])) {
+            unset($this->diasCambiados[$f]);
+            $this->avisado = true;
+        }
     }
 
     /**
@@ -1029,12 +1108,18 @@ class CuadranteAdminService
             $dias[] = $otro;
         }
         $this->horasQuitadas = 0.0;
+        $this->diasCambiados = [];
         ComoUsuario::transaccion(function () use ($u, $pid, $dias) {
             foreach ($dias as $dia) {
-                app(AusenciaDesdeCuadrante::class)->liberarDia($u, $pid, $dia);
+                $antes = self::textoDia($this->diasPropios($pid, $dia));
+                $avisado = app(AusenciaDesdeCuadrante::class)->liberarDia($u, $pid, $dia);
                 $this->restaurarDia($u, $pid, $dia);
+                if (! $avisado) {
+                    $this->diasCambiados[$dia] = [$antes, self::textoDia($this->diasPropios($pid, $dia))];
+                }
             }
         });
+        $this->avisarDiasCambiados($u, $pid);
     }
 
     /**
@@ -1138,17 +1223,20 @@ class CuadranteAdminService
 
                 continue;
             }
+            $this->diasCambiados = [];
             for ($d = new DateTimeImmutable($desde); $d->format('Y-m-d') <= $hasta; $d = $d->modify('+1 day')) {
                 try {
                     if ($modo !== 'libre' && ! $this->tieneTurnoPropio($pid, $d->format('Y-m-d'))) {
                         throw new ErrorNegocio('libra ese día y se ha saltado. Si va a trabajar, ponlo con «Añadir horas extra».');
                     }
-                    $this->aplicarAjuste($u, $pid, $d->format('Y-m-d'), $modo, $motivo, $horaInicio, $horaFin, forzar: $forzar);
+                    $this->ponerAjuste($u, $pid, $d->format('Y-m-d'), $modo, $motivo, $horaInicio, $horaFin, null, null, null, [], $forzar, null);
                     $hechos++;
                 } catch (ErrorNegocio $e) {
+                    unset($this->diasCambiados[$d->format('Y-m-d')]);
                     $errores[] = 'Nº '.$num.' · '.Fechas::corta($d->format('Y-m-d')).': '.$e->getMessage();
                 }
             }
+            $this->avisarDiasCambiados($u, $pid, (string) $motivo);
         }
 
         return ['hechos' => $hechos, 'solicitudes' => $solicitudes, 'errores' => $errores];

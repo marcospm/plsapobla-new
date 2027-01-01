@@ -3,12 +3,17 @@
 namespace Tests\E2E;
 
 use App\Models\Policia;
+use App\Services\ApService;
+use App\Services\CompensacionService;
 use App\Services\PanelInicioService;
 use App\Services\PendientesService;
 use App\Services\TurnoExtraService;
+use App\Services\VacacionesService;
 use App\Support\AgendaAgentes;
+use App\Support\Avisos;
 use App\Support\CuadranteRepository;
 use App\Support\Fechas;
+use App\Support\UnaVez;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 
@@ -187,6 +192,115 @@ class RendimientoConsultasTest extends E2ETestCase
         // Un agente o un día que no se han leído no se dan por libres: se leen aparte.
         $this->assertFalse($te->validar($f, 'dia', Policia::find(3), new AgendaAgentes([4], [$f]))['ok']);
         $this->assertFalse($te->validar($f, 'dia', Policia::find(3), new AgendaAgentes([3], [$this->dia(100)]))['ok']);
+    }
+
+    public function test_los_cupos_de_policias_son_los_mismos_leidos_de_una_vez(): void
+    {
+        $anio = (int) substr($this->dia(45), 0, 4);
+        DB::table('app_cuotas')->insert(['policia_id' => 4, 'anio' => $anio, 'dias_ap' => 3, 'dias_vacaciones' => 11]);
+        // Sin lo que hayan pedido las pruebas de antes.
+        DB::table('app_solicitudes_ap')->delete();
+        DB::table('app_solicitudes_vacaciones')->delete();
+        $ap = ['turno' => 'dia', 'estado' => 'aprobada'];
+        DB::table('app_solicitudes_ap')->insert([['solicitante_id' => 3, 'fecha' => $this->dia(45), 'anio' => null] + $ap, ['solicitante_id' => 3, 'fecha' => $this->dia(46), 'anio' => $anio - 1] + $ap,
+            ['solicitante_id' => 4, 'fecha' => $this->dia(47), 'anio' => $anio, 'estado' => 'cancelada'] + $ap]);
+        DB::table('app_solicitudes_vacaciones')->insert(['solicitante_id' => 4, 'anio' => $anio, 'mes' => 3, 'fecha_inicio' => "{$anio}-03-01", 'fecha_fin' => "{$anio}-03-05", 'estado' => 'aprobada']);
+
+        $this->como(1);
+        $consultas = $this->consultas(function () use (&$r): void {
+            $r = $this->get('/policias')->assertOk();
+        });
+        $this->assertLessThanOrEqual(20, count($consultas));
+        [$apSvc, $vacSvc, $compSvc] = [app(ApService::class), app(VacacionesService::class), app(CompensacionService::class)];
+        $mirados = 0;
+        foreach (Policia::query()->whereIn('id', array_keys($r->viewData('cupos')))->get() as $p) {
+            $this->assertSame($compSvc->saldo($p), $r->viewData('saldosComp')[$p->id]);
+            foreach ($r->viewData('cupos')[$p->id] as $c) {
+                $de = "Nº {$p->numero_interno}, {$c['anio']}";
+                $this->assertSame(['total' => $apSvc->totalDias($p, $c['anio']), 'usados' => $apSvc->diasUsados((int) $p->id, $c['anio']), 'restantes' => $apSvc->diasRestantes($p, $c['anio'])], $c['ap'], $de);
+                $this->assertSame(['total' => $vacSvc->maxDiasAnuales($p, $c['anio']), 'usados' => $vacSvc->diasUsados((int) $p->id, $c['anio']), 'restantes' => $vacSvc->diasRestantes($p, $c['anio'])], $c['vacaciones'], $de);
+                $mirados += $c['ap']['usados'] + $c['vacaciones']['usados'];
+            }
+        }
+        $this->assertSame(7, $mirados, 'Dos AP y cinco días de vacaciones');
+    }
+
+    public function test_turnos_extra_no_hace_mas_consultas_por_cada_turno(): void
+    {
+        $crear = function (int $n, int $desde): void {
+            for ($i = 0; $i < $n; $i++) {
+                $f = $this->dia($desde + $i * 3);
+                DB::table('app_vacantes')->insert(['fecha' => $f, 'turno' => 'extra@10:00-14:00', 'motivo' => 'Refuerzo', 'creado_por_id' => 1, 'creado_en' => now(), 'periodo_id' => $desde + $i,
+                    'inscripcion_hasta' => now()->addDays(5), 'inscripciones' => json_encode([['policiaId' => 3, 'estado' => 'inscrito'], ['policiaId' => 4, 'estado' => 'inscrito']])]);
+                // Otro ya cubierto al que también se apuntó: sale en «Turnos que no te han tocado».
+                DB::table('app_vacantes')->insert(['fecha' => $f, 'turno' => 'extra@16:00-20:00', 'motivo' => 'Refuerzo', 'creado_por_id' => 1, 'creado_en' => now(), 'periodo_id' => $desde + $i, 'policia_asignado_id' => 5, 'asignado_en' => now(),
+                    'inscripciones' => json_encode([['policiaId' => 3, 'estado' => 'inscrito'], ['policiaId' => 5, 'estado' => 'asignado']])]);
+            }
+        };
+        $abrir = function (int $quien): int {
+            $this->como($quien);
+
+            return count($this->consultas(fn () => $this->get('/turnos-extra')->assertOk()));
+        };
+        $crear(2, 45);
+        $pocos = [$abrir(3), $abrir(1)];
+        $crear(8, 60);
+        $muchos = [$abrir(3), $abrir(1)];
+        $this->puedeVer(3, '/turnos-extra')->assertSee('Turnos que no te han tocado</strong> (10)', false);
+        // Cada plazo distinto al que se ha apuntado suma como mucho una (si ya tiene los que quería).
+        $this->assertLessThanOrEqual($pocos[0] + 10, $muchos[0]);
+        $this->assertLessThanOrEqual($pocos[1] + 4, $muchos[1]);
+    }
+
+    public function test_al_ajustar_un_dia_cada_dato_se_lee_una_vez_y_despues_se_vuelve_a_leer(): void
+    {
+        [$f] = $this->diaTrabajo(3, $this->dia(50));
+        $this->como(1);
+        $consultas = $this->consultas(fn () => $this->get("/cuadrantes/ajuste?policia=3&fecha={$f}")->assertOk());
+        foreach (['from `app_cuotas`' => 2, 'where `c`.`policia_id` = ? and `d`.`fecha` = ? order by' => 1] as $trozo => $veces) {
+            $this->assertLessThanOrEqual($veces, count(array_filter($consultas, fn (string $q) => str_contains($q, $trozo))), $trozo);
+        }
+        $this->ok(1, '/cuadrantes/ajuste', ['policia_id' => 3, 'fecha' => $f, 'modo' => 'libre', 'motivo' => 'Prueba']);
+        $this->puedeVer(1, "/cuadrantes/ajuste?policia=3&fecha={$f}")->assertSee('Libre');
+        $this->assertSame(['libre'], $this->tiposDia(3, $f));
+        $this->assertSame([1, 2], [UnaVez::leer('x', fn () => 1), UnaVez::leer('x', fn () => 2)], 'Fuera de una pantalla no se recuerda nada');
+        $this->assertSame([1, 1], UnaVez::mientras(fn () => [UnaVez::leer('x', fn () => 1), UnaVez::leer('x', fn () => 2)]));
+    }
+
+    public function test_notificaciones_enviadas_va_por_paginas_y_no_parte_un_aviso(): void
+    {
+        DB::table('app_notificaciones')->delete();
+        $poner = fn (string $id, int $quien, string $texto, string $cuando) => DB::table('app_notificaciones')->insert(['id' => $id, 'user_id' => $quien, 'type' => 'info', 'message' => $texto, 'hash' => '/ap', 'read' => false, 'created_at' => $cuando]);
+        for ($i = 1; $i <= 25; $i++) {
+            $cuando = now()->subHours($i)->format('Y-m-d H:i:10');
+            $poner("a{$i}", 3, "Aviso número {$i}.", $cuando);
+            $poner("b{$i}", 4, "Aviso número {$i}.", $cuando);
+        }
+        // Igual salvo una mayúscula y en el mismo minuto: es otro aviso.
+        $poner('c1', 5, 'AVISO número 1.', now()->subHours(1)->format('Y-m-d H:i:10'));
+        $vistos = [];
+        foreach ([1 => 20, 2 => 6] as $pagina => $cuantos) {
+            $grupos = $this->puedeVer(1, "/notificaciones-enviadas?page={$pagina}")->viewData('grupos');
+            $this->assertCount($cuantos, $grupos);
+            foreach ($grupos as $g) {
+                $vistos[$g['mensaje']] = $g['avisos']->count();
+            }
+        }
+        $this->assertCount(26, $vistos);
+        $this->assertSame(1, $vistos['AVISO número 1.']);
+        $this->assertSame([2], array_values(array_unique(array_diff_key($vistos, ['AVISO número 1.' => 1]))), 'Cada aviso, con sus dos agentes');
+        $this->assertSame('Aviso número 25.', $grupos->last()['mensaje']);
+        $this->puedeVer(1, '/notificaciones-enviadas?agente=5')->assertSee('AVISO número 1.')->assertDontSee('Aviso número 2.');
+    }
+
+    public function test_los_avisos_antiguos_se_borran_solos(): void
+    {
+        DB::table('app_notificaciones')->delete();
+        foreach (['leido-7m' => [true, 7], 'leido-5m' => [true, 5], 'sin-leer-7m' => [false, 7], 'sin-leer-13m' => [false, 13]] as $id => [$leido, $meses]) {
+            DB::table('app_notificaciones')->insert(['id' => $id, 'user_id' => 3, 'type' => 'info', 'message' => $id, 'read' => $leido, 'created_at' => now()->subMonths($meses)]);
+        }
+        $this->assertSame(2, Avisos::borrarAntiguos());
+        $this->assertSame(['leido-5m', 'sin-leer-7m'], DB::table('app_notificaciones')->orderBy('id')->pluck('id')->all());
     }
 
     public function test_el_diagnostico_de_la_base_solo_lo_abre_el_admin_y_no_ensena_datos_de_conexion(): void

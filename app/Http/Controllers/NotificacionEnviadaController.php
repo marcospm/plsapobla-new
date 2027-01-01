@@ -18,7 +18,10 @@ class NotificacionEnviadaController extends Controller
     /** Días hacia atrás que se enseñan. */
     public const DIAS = 60;
 
-    /** Máximo de avisos que se cargan (los más recientes). */
+    /** Avisos distintos por página (uno mandado a varios agentes cuenta como uno). */
+    public const POR_PAGINA = 20;
+
+    /** Máximo de avisos que se borran de una vez. */
     public const MAXIMO = 1500;
 
     public function index(Request $request): View
@@ -26,13 +29,21 @@ class NotificacionEnviadaController extends Controller
         $agente = (int) $request->query('agente', 0);
         $soloSinLeer = $request->query('ver') === 'sin-leer';
 
-        $filas = DB::table('app_notificaciones')
+        $avisos = fn () => DB::table('app_notificaciones')
             ->where('created_at', '>=', now()->subDays(self::DIAS))
             ->when($agente > 0, fn ($q) => $q->where('user_id', $agente))
-            ->when($soloSinLeer, fn ($q) => $q->where('read', false))
+            ->when($soloSinLeer, fn ($q) => $q->where('read', false));
+        // Primero, qué avisos van en esta página; después se leen solo esos.
+        $pagina = $avisos()->selectRaw('left(created_at, 16) as minuto, hash, md5(message) as texto, max(created_at) as ultimo, max(id) as ultimo_id')
+            ->groupBy('minuto', 'hash', 'texto')->orderByDesc('ultimo')->orderByDesc('ultimo_id')
+            ->paginate(self::POR_PAGINA)->withQueryString();
+        $claves = $pagina->getCollection()->map(fn ($g) => "{$g->minuto}|{$g->hash}|{$g->texto}")->flip();
+        $filas = $claves->isEmpty() ? collect() : $avisos()
+            ->where('created_at', '>=', $pagina->getCollection()->min('minuto').':00')->where('created_at', '<=', $pagina->getCollection()->max('ultimo'))
+            ->whereIn(DB::raw('md5(message)'), $pagina->getCollection()->pluck('texto')->unique())
             ->orderByDesc('created_at')->orderByDesc('id')
-            ->limit(self::MAXIMO)
-            ->get(['id', 'user_id', 'type', 'message', 'hash', 'created_at', 'read', 'read_at', 'borrada_en']);
+            ->get(['id', 'user_id', 'type', 'message', 'hash', 'created_at', 'read', 'read_at', 'borrada_en'])
+            ->filter(fn ($n) => $claves->has(substr((string) $n->created_at, 0, 16).'|'.$n->hash.'|'.md5((string) $n->message)));
 
         $agentes = Policia::query()->get(['id', 'username', 'nombre', 'numero_interno'])->keyBy('id');
 
@@ -42,7 +53,7 @@ class NotificacionEnviadaController extends Controller
             'etiquetas' => $agentes->map(fn (Policia $p) => ($p->numero_interno ? 'Nº '.$p->numero_interno : $p->username).($p->nombre ? ' · '.$p->nombre : '')),
             'agente' => $agente,
             'soloSinLeer' => $soloSinLeer,
-            'recortado' => $filas->count() >= self::MAXIMO,
+            'pagina' => $pagina,
         ]);
     }
 

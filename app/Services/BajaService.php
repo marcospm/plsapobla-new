@@ -22,6 +22,15 @@ class BajaService extends AusenciaService
 
     public const COLECCION = 'solicitudesBaja';
 
+    /** Una baja no dura más: con más, seguramente el año está mal escrito. */
+    public const MAX_ANIOS = 2;
+
+    /** Con lo que se anula el AP de un compañero del grupo (Art. 23). */
+    private const MOTIVO_AP = 'Anulada automáticamente: baja de un compañero del mismo grupo (Art. 23)';
+
+    /** Lo que se dice antes de deshacer una baja aprobada. */
+    public const AL_DESHACER = 'Los turnos extra que se le quitaron y los AP de compañeros que se anularon por esta baja no vuelven solos: se les avisará para que los pidan otra vez.';
+
     private function diasTrabajoEnRango(int $pid, string $ini, string $fin): int
     {
         return DB::table('app_cuadrante_dias as d')->join('app_cuadrantes as c', 'c.id', '=', 'd.cuadrante_id')
@@ -34,8 +43,14 @@ class BajaService extends AusenciaService
         if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $ini) || ! preg_match('/^\d{4}-\d{2}-\d{2}$/', $fin)) {
             throw new ErrorNegocio('Indica fecha de inicio y fin del periodo de baja.');
         }
+        if (! Fechas::anioPosible($ini) || ! Fechas::anioPosible($fin)) {
+            throw new ErrorNegocio(Fechas::REVISA_ANIO);
+        }
         if ($fin < $ini) {
             throw new ErrorNegocio('La fecha de fin no puede ser anterior a la de inicio.');
+        }
+        if ($fin > date('Y-m-d', strtotime("{$ini} +".self::MAX_ANIOS.' years'))) {
+            throw new ErrorNegocio('Una baja puede ser como máximo de dos años. Revisa la fecha de fin.');
         }
         if (mb_strlen(trim($motivo)) < 5) {
             throw new ErrorNegocio('Debes indicar el motivo (mínimo 5 caracteres).');
@@ -287,7 +302,9 @@ class BajaService extends AusenciaService
         ComoUsuario::transaccion(function () use ($user, $id, $sol, $ini, $fin) {
             // Las horas de más de una jornada alargada se van con ella. Las de días ya pasados las hizo: se quedan.
             $cuadrante = app(CuadranteAdminService::class);
-            for ($f = max($ini, Fechas::hoy()); $f <= $fin; $f = date('Y-m-d', strtotime("{$f} +1 day"))) {
+            // Como mucho hasta donde llega su cuadrante: una de antes podía tener un fin muy lejano.
+            $tope = min($fin, substr((string) DB::table('app_cuadrantes')->where('policia_id', $sol->id)->max('fecha_fin'), 0, 10));
+            for ($f = max($ini, Fechas::hoy()); $f <= $tope; $f = date('Y-m-d', strtotime("{$f} +1 day"))) {
                 $cuadrante->quitarHorasDeMas($user, (int) $sol->id, $f);
             }
             $this->resolver($user, $id, 'aprobar');
@@ -385,7 +402,7 @@ class BajaService extends AusenciaService
                     ->get(['a.id', 'a.turno']);
                 foreach ($aps as $a) {
                     if (CuadranteMensual::normalizar($a->turno) === $turno) {
-                        $ap->anularAprobada($user, (int) $a->id, 'Anulada automáticamente: baja de un compañero del mismo grupo (Art. 23)');
+                        $ap->anularAprobada($user, (int) $a->id, self::MOTIVO_AP);
                     }
                 }
             }
@@ -493,6 +510,7 @@ class BajaService extends AusenciaService
             } catch (ErrorNegocio $e) {
                 Log::warning('Baja cancelada, pero no se pudieron quitar sus vacantes', ['baja' => $id, 'error' => $e->getMessage()]);
             }
+            $this->avisarApAnulados($s);
         }
 
         $s = $this->find($id);
@@ -500,10 +518,44 @@ class BajaService extends AusenciaService
             $this->avisarCancelada($user, $id, 'bajas');
         } else {
             $this->avisos->campana((int) $s->solicitante_id, 'warning',
-                'Tu solicitud de baja del '.Fechas::corta($s->fecha_inicio).' al '.Fechas::corta($s->fecha_fin).' ha sido cancelada: '.$s->motivo_cancelacion, "/bajas/{$id}", 'bajas');
+                'Tu solicitud de baja del '.Fechas::corta($s->fecha_inicio).' al '.Fechas::corta($s->fecha_fin).' ha sido cancelada: '.$s->motivo_cancelacion
+                    .($estabaAprobada && $this->perdioExtras($s) ? "\nLos turnos extra que se te quitaron por la baja no vuelven solos: si los quieres, apúntate otra vez o habla con un responsable." : ''), "/bajas/{$id}", 'bajas');
         }
 
         return $s;
+    }
+
+    /** Se deshace una baja: los AP de compañeros que anuló (Art. 23) no vuelven solos, pero los pueden pedir otra vez. */
+    private function avisarApAnulados(object $baja): void
+    {
+        $grupo = Policia::whereKey($baja->solicitante_id)->value('grupo');
+        if ($grupo === null) {
+            return;
+        }
+        $anulados = DB::table(ApService::TABLA.' as a')->join('policias as p', 'p.id', '=', 'a.solicitante_id')
+            ->where('a.estado', 'cancelada')->where('a.motivo_cancelacion', self::MOTIVO_AP)->where('a.cancelada_en', '>=', $baja->creado_en)
+            ->whereBetween('a.fecha', [max(substr((string) $baja->fecha_inicio, 0, 10), Fechas::hoy()), substr((string) $baja->fecha_fin, 0, 10)])
+            ->where('p.grupo', $grupo)->where('a.solicitante_id', '!=', $baja->solicitante_id)
+            // Si ya ha pedido otra ausencia para ese día, no hay nada que decirle.
+            ->whereNotExists(fn ($q) => $q->from(ApService::TABLA.' as o')->whereColumn('o.solicitante_id', 'a.solicitante_id')->whereColumn('o.fecha', 'a.fecha')->whereIn('o.estado', Ausencias::ACTIVOS))
+            ->orderBy('a.fecha')->get(['a.solicitante_id', 'a.fecha'])->unique(fn ($a) => $a->solicitante_id.'|'.$a->fecha);
+        foreach ($anulados as $a) {
+            $this->avisos->campana((int) $a->solicitante_id, 'info',
+                'La baja por la que se anuló tu AP del '.Fechas::corta($a->fecha).' se ha cancelado. El AP no vuelve solo: si todavía lo quieres, pídelo otra vez.', '/ap', 'ap');
+        }
+    }
+
+    /** ¿Se le quitó algún turno extra (de Sa Pobla o de otro municipio) que aún no ha pasado en las fechas de la baja? */
+    private function perdioExtras(object $baja): bool
+    {
+        $pid = (int) $baja->solicitante_id;
+        $ini = max(substr((string) $baja->fecha_inicio, 0, 10), Fechas::hoy());
+        $fin = substr((string) $baja->fecha_fin, 0, 10);
+
+        return DB::table(TurnoExtraService::TABLA)->whereBetween('fecha', [$ini, $fin])->where('inscripciones', 'like', '%cancelado%')->pluck('inscripciones')
+            ->contains(fn ($j) => collect(json_decode((string) $j, true) ?: [])->contains(fn ($i) => (int) ($i['policiaId'] ?? 0) === $pid && ($i['estado'] ?? '') === 'cancelado'))
+            || DB::table('turnos_municipales_inscripciones as i')->join('turnos_municipales as t', 't.id', '=', 'i.turno_municipal_id')
+                ->where('i.policia_id', $pid)->where('i.estado', 'cancelado')->where('t.activo', true)->whereBetween('t.fecha_inicio', [$ini, $fin])->exists();
     }
 
     private function rango(object $s): string

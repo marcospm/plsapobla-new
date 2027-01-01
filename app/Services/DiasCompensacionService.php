@@ -297,6 +297,6 @@ class DiasCompensacionService
     {
         $p = Policia::find($pid);
         $saldo = $p ? app(CompensacionService::class)->saldo($p) : ['restantes' => 0, 'minutos' => 0];
-        $this->avisos->campana($pid, $tipo, "{$texto} Tienes ".self::texto($saldo['restantes'], $saldo['minutos']).' sin usar.', '/compensacion/dias', null);
+        $this->avisos->campana($pid, $tipo, "{$texto} Tienes ".self::texto($saldo['restantes'], $saldo['minutos']).' sin usar.', '/compensacion/dias', 'compensacion');
     }
 }

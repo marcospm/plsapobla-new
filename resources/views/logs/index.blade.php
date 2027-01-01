@@ -52,7 +52,7 @@
             <tbody>
             @foreach ($lista as $e)
                 <tr @class(['fila-error' => in_array($e['nivel'], \App\Support\RegistroLog::NIVELES_ERROR, true)])>
-                    <td data-label="Cuándo" class="nowrap">{{ rescue(fn () => (new DateTimeImmutable($e['fecha']))->format('d/m/Y H:i:s'), $e['fecha'], false) }}
+                    <td data-label="Cuándo" class="nowrap">{{ rescue(fn () => \App\Support\Fechas::deBd($e['fecha'])->format('d/m/Y H:i:s'), $e['fecha'], false) }}
                         <div class="texto-peq text-muted">{{ strtoupper($e['nivel']) }}</div></td>
                     <td data-label="Tipo">
                         @if ($e['tipo'])<a href="{{ route('logs.index', array_filter(['tipo' => $e['tipo']] + $q)) }}" class="enlace-plano" title="{{ $e['tipo'] }}">{{ class_basename($e['tipo']) }}</a>@else — @endif

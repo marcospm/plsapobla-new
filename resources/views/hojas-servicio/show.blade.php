@@ -20,7 +20,7 @@
         <div class="hoja-acciones">
             <a href="{{ route('hojas-servicio.show', $h->id) }}" class="btn btn-secondary hoja-accion-modo{{ $editar ? '' : ' is-active-mode' }}">Consultar</a>
             <a href="{{ route('hojas-servicio.edit', $h->id) }}" class="btn btn-primary hoja-accion-modo{{ $editar ? ' is-active-mode' : '' }}">Editar</a>
-            <button type="button" class="btn btn-secondary" onclick="window.print()">Imprimir / PDF</button>
+            <button type="button" class="btn btn-secondary" id="hoja-imprimir">Imprimir / PDF</button>
             @if ($editar)<button type="submit" form="form-hoja" class="btn btn-primary hoja-accion-guardar">Guardar</button>@endif
             <a href="{{ route('hojas-servicio.index') }}" class="btn btn-volver" data-volver>← Volver</a>
         </div>
@@ -29,7 +29,7 @@
     <form method="POST" action="{{ route('hojas-servicio.update', $h->id) }}" id="form-hoja" data-confirmar-salida>
         @csrf
         <input type="hidden" name="version" value="{{ $h->actualizado_en }}">
-    <article class="hoja-tpl{{ $editar ? '' : ' hoja-tpl-consulta' }}" aria-label="Plantilla full de servei">
+    <article class="no-print hoja-tpl{{ $editar ? '' : ' hoja-tpl-consulta' }}" aria-label="Plantilla full de servei">
         <header class="hoja-tpl-cabecera">
             <p class="hoja-tpl-org">Policia Local · Sa Pobla</p>
             <h2 class="hoja-tpl-titulo">Full de servei</h2>
@@ -102,7 +102,7 @@
                         <li>
                             @if ($v->orden_id)
                                 <span class="hoja-tpl-previsto-tipo">Ordre</span>
-                                @if ($v->orden_titulo)<a href="{{ route('ordenes.pdf', $v->orden_id) }}" target="_blank" rel="noopener">{{ $F::corta($v->orden_fecha) }} · {{ $v->orden_titulo }}</a>@else Orden eliminada del catálogo @endif
+                                @if ($v->orden_titulo)<a href="{{ route('ordenes.pdf', $v->orden_id) }}" target="_blank" rel="noopener">{{ $F::corta($v->orden_fecha) }} · {{ $v->orden_titulo }}</a>@else {{ $v->instruccion ?: 'Orden' }} (ya no está en el catálogo) @endif
                             @else
                                 <span class="hoja-tpl-previsto-tipo">Instrucció</span>{{ $v->instruccion }}
                             @endif
@@ -113,32 +113,33 @@
         @endif
 
         <section class="hoja-tpl-ordenes-ej">
-            <h3 class="hoja-tpl-seccion">Órdenes de servicio ejecutadas</h3>
+            <h3 class="hoja-tpl-seccion">Ordres de servei</h3>
             @if ($editar)<p class="hoja-tpl-oe-ayuda no-print">Elige una orden del catálogo o escribe una referencia libre. Deja la fila vacía para no añadir nada.</p>@endif
             @foreach ($ordenesForm as $i => $o)
                 @if (! $editar && empty($o['ordenId']) && ! trim(($o['ordenTexto'] ?? '').($o['descripcion'] ?? '').($o['lugar'] ?? ''))) @continue @endif
                 <div class="hoja-tpl-orden-ej">
                     <div class="hoja-tpl-orden-ej-top">
                         <span class="hoja-tpl-num">{{ $i + 1 }}</span>
-                        <select class="hoja-tpl-input hoja-tpl-select" name="ordenes[{{ $i }}][ordenId]"{!! $ro !!}>
+                        <select class="hoja-tpl-input hoja-tpl-select" aria-label="Orden {{ $i + 1 }} del catálogo" name="ordenes[{{ $i }}][ordenId]"{!! $ro !!}>
                             <option value="">— Otra / sin catálogo —</option>
+                            @if (! empty($o['ordenId']) && ! $catalogo->contains('id', $o['ordenId']))<option value="{{ $o['ordenId'] }}" selected>{{ ($o['ordenTitulo'] ?? '') ?: 'Orden' }} (ya no está en el catálogo)</option>@endif
                             @foreach ($catalogo as $c)<option value="{{ $c->id }}" @selected((int) ($o['ordenId'] ?? 0) === (int) $c->id)>{{ $F::corta($c->fecha) }} · {{ $c->titulo }}</option>@endforeach
                         </select>
-                        <input class="hoja-tpl-input" name="ordenes[{{ $i }}][ordenTexto]" value="{{ old("ordenes.$i.ordenTexto", $o['ordenTexto'] ?? '') }}" maxlength="200" placeholder="{{ $editar ? 'Referencia / título (si es otra)' : '' }}"{!! $ro !!}>
+                        <input class="hoja-tpl-input" aria-label="Orden {{ $i + 1 }}: referencia o título" name="ordenes[{{ $i }}][ordenTexto]" value="{{ old("ordenes.$i.ordenTexto", $o['ordenTexto'] ?? '') }}" maxlength="200" placeholder="{{ $editar ? 'Referencia / título (si es otra)' : '' }}"{!! $ro !!}>
                     </div>
                     <div class="hoja-tpl-orden-ej-horas">
                         <label class="hoja-tpl-hora-label">Inici <input type="time" class="hoja-tpl-input" name="ordenes[{{ $i }}][horaInicio]" value="{{ old("ordenes.$i.horaInicio", $o['horaInicio'] ?? '') }}"{!! $ro !!}></label>
                         <label class="hoja-tpl-hora-label">Final <input type="time" class="hoja-tpl-input" name="ordenes[{{ $i }}][horaFinal]" value="{{ old("ordenes.$i.horaFinal", $o['horaFinal'] ?? '') }}"{!! $ro !!}></label>
                         <label class="hoja-tpl-hora-label hoja-tpl-lugar-label">Lloc <input class="hoja-tpl-input" name="ordenes[{{ $i }}][lugar]" value="{{ old("ordenes.$i.lugar", $o['lugar'] ?? '') }}" maxlength="200"{!! $ro !!}></label>
                     </div>
-                    <textarea class="hoja-tpl-textarea" rows="2" name="ordenes[{{ $i }}][descripcion]" maxlength="2000" placeholder="{{ $editar ? 'Descripción de lo realizado…' : '' }}"{!! $ro !!}>{{ old("ordenes.$i.descripcion", $o['descripcion'] ?? '') }}</textarea>
+                    <textarea class="hoja-tpl-textarea" rows="2" aria-label="Orden {{ $i + 1 }}: lo realizado" name="ordenes[{{ $i }}][descripcion]" maxlength="2000" placeholder="{{ $editar ? 'Descripción de lo realizado…' : '' }}"{!! $ro !!}>{{ old("ordenes.$i.descripcion", $o['descripcion'] ?? '') }}</textarea>
                 </div>
             @endforeach
             @if (! $editar && ! count($ordenes))<p class="hoja-tpl-vacio">Cap ordre executada.</p>@endif
             @if ($editar)<p class="text-muted no-print" style="font-size:.85rem">Al guardar aparece una fila nueva vacía para añadir otra orden.</p>@endif
         </section>
 
-        @foreach (['anverso' => 'Anvers · serveis 1–5', 'reverso' => 'Revers · serveis 6–10'] as $cara => $titulo)
+        @foreach (['anverso' => 'Anvers · actuacions 1–5', 'reverso' => 'Revers · actuacions 6–14'] as $cara => $titulo)
             @if ($cara === 'reverso')<div class="hoja-tpl-corte" aria-hidden="true">— revers —</div>@endif
             <section class="hoja-tpl-servicios">
                 <h3 class="hoja-tpl-seccion">{{ $titulo }}</h3>
@@ -148,10 +149,11 @@
                         <div class="hoja-tpl-servicio-meta">
                             <span class="hoja-tpl-num">{{ $s['numero'] ?? $i + 1 }}</span>
                             <label class="hoja-tpl-hora-label">Hora <input type="time" class="hoja-tpl-input" name="servicios[{{ $i }}][hora]" value="{{ old("servicios.$i.hora", $s['hora'] ?? '') }}"{!! $ro !!}></label>
+                            <label class="hoja-tpl-hora-label hoja-tpl-lugar-label">Lloc <input class="hoja-tpl-input" name="servicios[{{ $i }}][lugar]" value="{{ old("servicios.$i.lugar", $s['lugar'] ?? '') }}" maxlength="200"{!! $ro !!}></label>
                         </div>
                         <div class="hoja-tpl-servicio-body">
-                            <label class="hoja-tpl-desc-label" for="serv-desc-{{ $i }}">Servei / incidències</label>
-                            <textarea id="serv-desc-{{ $i }}" class="hoja-tpl-textarea hoja-tpl-textarea-servicio" rows="3" maxlength="2000" name="servicios[{{ $i }}][descripcion]" placeholder="{{ $editar ? 'Anotar el servei…' : '' }}"{!! $ro !!}>{{ old("servicios.$i.descripcion", $s['descripcion'] ?? '') }}</textarea>
+                            <label class="hoja-tpl-desc-label" for="serv-desc-{{ $i }}">Actuació</label>
+                            <textarea id="serv-desc-{{ $i }}" class="hoja-tpl-textarea hoja-tpl-textarea-servicio" rows="3" maxlength="2000" name="servicios[{{ $i }}][descripcion]" placeholder="{{ $editar ? 'Què s’ha fet…' : '' }}"{!! $ro !!}>{{ old("servicios.$i.descripcion", $s['descripcion'] ?? '') }}</textarea>
                             @if (! empty($s['actualizadoPorId']))<small class="text-muted no-print">Última edición: núm. {{ $nums[$s['actualizadoPorId']] ?? '—' }}</small>@endif
                         </div>
                     </div>
@@ -161,11 +163,11 @@
 
         <section class="hoja-tpl-notas">
             <h3 class="hoja-tpl-seccion">Observacions</h3>
-            <textarea class="hoja-tpl-textarea" name="notas" rows="3" maxlength="4000" placeholder="{{ $editar ? 'Notes generals del torn…' : '' }}"{!! $ro !!}>{{ old('notas', $h->notas) }}</textarea>
+            <textarea class="hoja-tpl-textarea" aria-label="Notes generals" name="notas" rows="3" maxlength="4000" placeholder="{{ $editar ? 'Notes generals del torn…' : '' }}"{!! $ro !!}>{{ old('notas', $h->notas) }}</textarea>
         </section>
 
         <footer class="hoja-tpl-pie">
-            Creat per núm. {{ $nums[$h->creado_por_id] ?? '—' }} · Darrera edició: {{ $h->actualizado_en ? $F::fechaHora(new DateTimeImmutable($h->actualizado_en)) : '—' }}@if ($h->actualizado_por_id) per núm. {{ $nums[$h->actualizado_por_id] ?? '—' }}@endif
+            Creat per núm. {{ $nums[$h->creado_por_id] ?? '—' }} · Darrera edició: {{ $h->actualizado_en ? $F::fechaHora($F::deBd($h->actualizado_en)) : '—' }}@if ($h->actualizado_por_id) per núm. {{ $nums[$h->actualizado_por_id] ?? '—' }}@endif
         </footer>
     </article>
     @if ($editar)
@@ -181,5 +183,21 @@
             @csrf<button @class(['btn btn-danger btn-sm', 'con-escudo' => (int) $h->creado_por_id !== (int) auth()->id()])>Eliminar hoja</button>
         </form>
     @endif
+    @include('hojas-servicio._papel-css')
+    <div class="print-only">@include('hojas-servicio._papel')</div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+(function () {
+    // En papel sale lo guardado: si queda algo sin guardar, se avisa antes.
+    var form = document.getElementById('form-hoja'), boton = document.getElementById('hoja-imprimir');
+    var texto = function () { return new URLSearchParams(new FormData(form)).toString(); }, guardado = texto();
+    boton.addEventListener('click', function () {
+        if (texto() === guardado) { window.print(); return; }
+        window.confirmarDialogo('Tienes cambios sin guardar y no saldrán impresos.', { boton: 'Imprimir lo guardado', no: 'Volver' }).then(function (si) { if (si) { window.print(); } });
+    });
+})();
+</script>
+@endpush

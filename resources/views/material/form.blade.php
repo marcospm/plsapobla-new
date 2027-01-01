@@ -32,7 +32,7 @@
                         <p class="form-help">Como responsable de {{ $tipo }}, la petición queda aprobada al enviarla. Si eliges a otro agente, no hace falta su firma y se le avisa.</p>
                     </div>
                 @else
-                    <div class="form-group"><label class="form-label">Agente</label><input class="form-control" value="{{ ($u->numero_interno ?: $u->username).($u->nombre ? ' · '.$u->nombre : '') }}" disabled></div>
+                    <div class="form-group"><label class="form-label" for="m-agente-yo">Agente</label><input class="form-control" id="m-agente-yo" value="{{ ($u->numero_interno ?: $u->username).($u->nombre ? ' · '.$u->nombre : '') }}" disabled></div>
                 @endif
             </div>
             <h2 style="font-size:1.1rem;margin:1rem 0 .5rem">Artículos</h2>
@@ -49,10 +49,10 @@
                             <tr data-articulo="{{ $k }}">
                                 <td data-label="Artículo">
                                     <label class="vestuario-check"><input type="checkbox" class="vestuario-art-check" name="lineas[{{ $i }}][articulo]" value="{{ $k }}" @checked($cur)> <span>{{ $label }}</span></label>
-                                    @if ($det)<input class="form-control vestuario-detalle mt-1" name="lineas[{{ $i }}][detalle]" maxlength="200" placeholder="Describe el artículo" value="{{ $cur['detalle'] ?? '' }}" @disabled(! $cur)>@endif
+                                    @if ($det)<input class="form-control vestuario-detalle mt-1" name="lineas[{{ $i }}][detalle]" maxlength="200" aria-label="Describe el artículo: {{ $label }}" placeholder="Describe el artículo" value="{{ $cur['detalle'] ?? '' }}" @disabled(! $cur)>@endif
                                 </td>
-                                <td data-label="Cantidad"><input class="form-control vestuario-cant" type="number" min="1" max="99" name="lineas[{{ $i }}][cantidad]" value="{{ $cur['cantidad'] ?? '' }}" @disabled(! $cur)></td>
-                                <td data-label="{{ $tallaLabel }}{{ $opcional ? ' (opc.)' : '' }}"><input class="form-control vestuario-talla" name="lineas[{{ $i }}][talla]" maxlength="40" placeholder="{{ $opcional ? 'Opcional' : $tallaLabel }}" value="{{ $cur['talla'] ?? '' }}" @disabled(! $cur)></td>
+                                <td data-label="Cantidad"><input class="form-control vestuario-cant" type="number" min="1" max="99" aria-label="Cantidad de {{ $label }}" name="lineas[{{ $i }}][cantidad]" value="{{ $cur['cantidad'] ?? '' }}" @disabled(! $cur)></td>
+                                <td data-label="{{ $tallaLabel }}{{ $opcional ? ' (opc.)' : '' }}"><input class="form-control vestuario-talla" aria-label="{{ $tallaLabel }} de {{ $label }}" name="lineas[{{ $i }}][talla]" maxlength="40" placeholder="{{ $opcional ? 'Opcional' : $tallaLabel }}" value="{{ $cur['talla'] ?? '' }}" @disabled(! $cur)></td>
                             </tr>
                         @endforeach
                         </tbody>

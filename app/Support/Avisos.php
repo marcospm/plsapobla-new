@@ -37,6 +37,17 @@ class Avisos
         }
     }
 
+    /**
+     * Borra los avisos de la campana que ya no sirven: los leídos de hace más de seis meses y los no leídos de hace más de un año.
+     *
+     * @return int cuántos ha borrado
+     */
+    public static function borrarAntiguos(): int
+    {
+        return DB::table('app_notificaciones')->where('created_at', '<', now()->subYear())
+            ->orWhere(fn ($q) => $q->where('read', true)->where('created_at', '<', now()->subMonths(6)))->delete();
+    }
+
     /** Aviso en la campana y, si lo ha activado, en el móvil del agente. $clave: ap, bajas, vacaciones, cambios… (NOTIF_MENU_KEYS). */
     public function campana(int $policiaId, string $tipo, string $mensaje, ?string $hash, ?string $clave): void
     {

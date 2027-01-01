@@ -97,6 +97,12 @@ class Fechas
         return new DateTimeImmutable(substr($fecha, 0, 10).' '.$hora, self::tz());
     }
 
+    /** Un instante guardado en la base (en UTC), en la hora de aquí. */
+    public static function deBd(string $utc): DateTimeImmutable
+    {
+        return (new DateTimeImmutable($utc))->setTimezone(self::tz());
+    }
+
     public static function fechaHora(DateTimeImmutable $d): string
     {
         return $d->format('d/m/Y, H:i:s');

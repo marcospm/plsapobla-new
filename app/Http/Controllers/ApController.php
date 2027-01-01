@@ -32,6 +32,7 @@ class ApController extends AusenciaController
                     ? 'En nombre de otro agente no hace falta la antelación mínima (urgencias).'
                     : ApService::URGENTE).'</span>',
             'fechaMax' => $hasta->format('Y-m-d'),
+            'inicioMinimo' => $desde,
             'ruta' => 'ap', 'modo' => 'turno', 'clave' => 'ap', 'excluir' => 'apId',
             'titulo' => 'Asuntos personales (AP)', 'corto' => 'AP', 'nueva' => 'Nueva solicitud de AP',
             'flujoAprobacion' => true, 'anio' => 'Año de los AP',

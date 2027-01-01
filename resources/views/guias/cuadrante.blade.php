@@ -100,6 +100,11 @@
 <p>La leyenda completa sale debajo del cuadrante; en <strong>Mi cuadrante</strong> está plegada para ganar espacio: toca <strong>Ver leyenda</strong> para abrirla. Si <strong>pasas el ratón por encima de un color o lo tocas</strong>, justo debajo te dice qué significa. Tócalo otra vez para ocultarlo.</p>
 <p><strong>Puedes elegir tus colores</strong>: al lado de cada color de la leyenda hay un círculo; tócalo y elige el color que quieras (por ejemplo, el de los libres o el de las tardes). Se guarda solo y lo verás en <strong>Mi cuadrante</strong>, en el cuadrante general y en Inicio. Solo lo ves tú. Con <strong>Volver a los colores de siempre</strong> vuelven los de siempre.</p>
 
+<div class="guia-caja guia-info">
+    <p class="guia-caja-titulo">Si te cambian un día</p>
+    <p class="mb-0">Si el administrador o un responsable del cuadrante te cambia a mano un día de hoy en adelante, te llega un aviso con lo que tenías y lo que tienes ahora.</p>
+</div>
+
 @if (\App\Http\Controllers\GuiaController::visible('cambio-de-turno'))
 <div class="guia-caja guia-info">
     <p class="guia-caja-titulo">¿Y si quiero cambiar un turno?</p>

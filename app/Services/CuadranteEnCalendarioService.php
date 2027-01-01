@@ -7,6 +7,7 @@ use App\Support\AppState;
 use App\Support\CuadranteRepository;
 use App\Support\Fechas;
 use App\Support\Jornada;
+use App\Support\Prioridad;
 use DateTimeImmutable;
 use DateTimeZone;
 use Illuminate\Support\Facades\DB;
@@ -165,13 +166,7 @@ class CuadranteEnCalendarioService
             ->where('i.policia_id', $policiaId)->where('i.estado', 'asignado')->where('t.fecha_inicio', '<=', $hasta)->where('t.fecha_fin', '>=', $desde)
             ->orderBy('t.fecha_inicio')->get(['t.municipio', 't.fecha_inicio', 't.fecha_fin', 't.hora_inicio', 't.hora_fin']);
         foreach ($turnos as $t) {
-            $dia = substr((string) $t->fecha_inicio, 0, 10);
-            $ultimo = substr((string) $t->fecha_fin, 0, 10);
-            // Si pasa de medianoche, el último día es cuando acaba, no otro turno más.
-            if ($ultimo > $dia && $t->hora_inicio && $t->hora_fin && $t->hora_fin <= $t->hora_inicio) {
-                $ultimo = (new DateTimeImmutable($ultimo))->modify('-1 day')->format('Y-m-d');
-            }
-            for (; $dia <= $ultimo; $dia = (new DateTimeImmutable($dia))->modify('+1 day')->format('Y-m-d')) {
+            foreach (Prioridad::diasMunicipal($t) as $dia) {
                 $out[] = self::turno($dia, "Turno extra en {$t->municipio}", "{$t->hora_inicio} {$t->hora_fin}");
             }
         }

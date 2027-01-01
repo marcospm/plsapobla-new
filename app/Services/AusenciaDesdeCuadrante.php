@@ -143,9 +143,13 @@ class AusenciaDesdeCuadrante
      * aprobadas que lo cubren, salvo las de tipo $salvo, dejan de cubrirlo sin volver a tocar el cuadrante. La de un solo
      * día se cancela; la de un tramo se acorta o, si el día queda en medio, se parte en dos. Como al cancelarla desde su
      * lista, se retira el turno extra que cubría ese día (si aún no está asignado) y se avisa.
+     *
+     * @param  string|null  $ahora  lo que tiene el agente ese día después del cambio, para decírselo en el mismo aviso
+     * @return bool si se ha avisado al agente
      */
-    public function liberarDia(Policia $actor, int $pid, string $f, ?string $salvo = null): void
+    public function liberarDia(Policia $actor, int $pid, string $f, ?string $salvo = null, ?string $ahora = null): bool
     {
+        $avisado = false;
         foreach (self::TIPOS as $modo => $tipo) {
             if ($modo === $salvo) {
                 continue;
@@ -174,12 +178,15 @@ class AusenciaDesdeCuadrante
                 $this->retirarCobertura($actor, $modo, $s, $f);
                 if (! $partes) {
                     if ((int) $s->solicitante_id !== (int) $actor->id) {
-                        $this->avisos->campana($pid, 'warning', self::textoQuitada($modo, $f).' '.self::MOTIVO_CAMBIO, '/'.$tipo['ruta']."/{$s->id}", $modo === 'compensacion' ? null : $tipo['ruta']);
+                        $this->avisos->campana($pid, 'warning', self::textoQuitada($modo, $f).' '.self::MOTIVO_CAMBIO.($ahora !== null ? " Ahora tienes: {$ahora}." : ''), '/'.$tipo['ruta']."/{$s->id}", $tipo['ruta']);
+                        $avisado = true;
                     }
                     $this->servicio($modo)->avisarCancelada($actor, (int) $s->id, $tipo['ruta']);
                 }
             }
         }
+
+        return $avisado;
     }
 
     /** Lo mismo que hace cada apartado con las plazas de turnos extra al cancelar una aprobada, pero solo de ese día. */

@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Services\CopiaBaseService;
+use App\Support\Avisos;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -26,6 +27,8 @@ class CopiaBase extends Command
         if ($c['detalle'] !== null) {
             $this->warn('El cuadrante en PDF no se ha podido guardar: '.$c['detalle']);
         }
+        // Con la copia ya hecha: si alguna vez hiciera falta uno de estos avisos, está en las copias.
+        $this->info('Avisos antiguos borrados: '.Avisos::borrarAntiguos().'.');
 
         return self::SUCCESS;
     }

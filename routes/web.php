@@ -36,6 +36,7 @@ use App\Http\Controllers\OrdenServicioController;
 use App\Http\Controllers\PendientesController;
 use App\Http\Controllers\PerfilController;
 use App\Http\Controllers\PermisoController;
+use App\Http\Controllers\PlantillaHojasController;
 use App\Http\Controllers\PoliciaAdminController;
 use App\Http\Controllers\PrioridadController;
 use App\Http\Controllers\ProlongacionController;
@@ -466,6 +467,9 @@ Route::middleware('auth')->group(function () {
     // Solo admin
     Route::middleware('rol:admin')->group(function () {
         Route::get('/auditoria', [AuditoriaController::class, 'index'])->name('auditoria');
+        // Partes de servicio en blanco para imprimir, mientras no se rellenen en la app.
+        Route::get('/plantilla-hojas', [PlantillaHojasController::class, 'index'])->name('plantilla-hojas');
+        Route::get('/plantilla-hojas/imprimir', [PlantillaHojasController::class, 'imprimir'])->name('plantilla-hojas.imprimir');
         // Tiempos con la base de datos, para saber por qué va lenta la app.
         Route::get('/diagnostico-base', DiagnosticoBaseController::class)->name('diagnostico-base');
         Route::get('/copias-base', [CopiaBaseController::class, 'index'])->name('copias-base');

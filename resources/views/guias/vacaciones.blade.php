@@ -48,7 +48,7 @@
     <p>En <strong>Año de las vacaciones</strong> ves de qué año son los días que gastas: el de la fecha. Si te quedan días del año anterior y ese año no te sale, habla con el administrador o un responsable del cuadrante: ellos los pueden registrar.</p>
     <p>En el cuadro <strong>Días de vacaciones por año</strong> ves cuántos te quedan de cada año.</p>
     <p>Si quieres más tramos durante el año, toca <strong>+ Añadir otro día o tramo</strong>: se envían todos juntos. Con la <strong>×</strong> quitas un tramo.</p>
-    <p>Debajo de cada tramo, la app te dice cuántos servicios incluye y si hay algún problema. Un tramo sin ningún día de servicio no se puede enviar.</p>
+    <p>Debajo de cada tramo, la app te dice cuántos servicios incluye y si hay algún problema (por ejemplo, si coge días de <strong>Sant Antoni</strong>, en los que no se pueden pedir). Un tramo sin ningún día de servicio no se puede enviar.</p>
     <p>Toca <strong>Enviar</strong>.</p>
 </x-guia-paso>
 

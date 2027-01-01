@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Policia;
 use App\Services\AusenciaService;
+use App\Services\BajaService;
 use App\Services\DiasCompensacionService;
 use App\Services\PendientesService;
 use App\Services\TipoPermisoService;
@@ -133,7 +134,7 @@ abstract class AusenciaController extends Controller
         return view('ausencias.nueva', ['cfg' => $cfg, 'hoy' => Fechas::hoy(), 's' => null,
             'fechaInicial' => preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha) ? $fecha : '',
             'agentes' => $this->puedeElegirAgente($request->user()) ? $this->plantilla() : null,
-            'diasConTurno' => app(Ausencias::class)->proximosDiasConTurno((int) $request->user()->id, Fechas::hoy(), $cfg['fechaMax'] ?? null)]);
+            'diasConTurno' => app(Ausencias::class)->proximosDiasConTurno((int) $request->user()->id, Fechas::hoy(), $cfg['fechaMax'] ?? null, 20, $cfg['inicioMinimo'] ?? null, $cfg['clave'])]);
     }
 
     /** Turnos de trabajo del día y avisos de conflicto (formulario de nueva solicitud). */
@@ -153,7 +154,8 @@ abstract class AusenciaController extends Controller
         return response()->json([
             'dia' => Fechas::conDia($fecha),
             'turnos' => array_map(fn ($t) => ['value' => $t, 'label' => CuadranteMensual::labelTurno($t)], $ausencias->turnosTrabajo($uid, $fecha)),
-            'conflictos' => self::conflictosPara($request, $uid, $ausencias->conflictos($this->cfg()['clave'], $uid, $fecha, $hasta, $this->excluirAlEditar($request))),
+            'conflictos' => [...self::conflictosPara($request, $uid, $ausencias->conflictos($this->cfg()['clave'], $uid, $fecha, $hasta, $this->excluirAlEditar($request))),
+                ...array_filter([$ausencias->avisoSantAntoni($this->cfg()['clave'], $fecha, $hasta)])],
             'anios' => $this->aniosPara($request, $uid, $fecha),
             'saldos' => $this->saldosPara($request, $uid, $fecha),
         ]);
@@ -339,7 +341,7 @@ abstract class AusenciaController extends Controller
         $s = $this->servicio()->find($id);
         if ($s && $s->estado === 'aprobada' && $this->servicio()->puedeCancelar($s, $request->user())) {
             $respuesta->with('deshacer', Deshacer::datos(route($this->cfg()['ruta'].'.cancelar', $id), ['motivo' => Deshacer::MOTIVO],
-                '¿Deshacer la aprobación? La solicitud quedará cancelada y el cuadrante volverá a como estaba. Se avisará al agente.'));
+                '¿Deshacer la aprobación? La solicitud quedará cancelada y el cuadrante volverá a como estaba. Se avisará al agente.'.($this->cfg()['ruta'] === 'bajas' ? ' '.BajaService::AL_DESHACER : '')));
         }
 
         return $respuesta;

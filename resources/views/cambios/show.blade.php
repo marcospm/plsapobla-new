@@ -16,7 +16,7 @@
     $cerrada = in_array($s->estado, ['cancelada', 'rechazada'], true);
     // Estado de un paso: hecho, en curso, no llegó a darse (cancelado o rechazado) o pendiente.
     $estadoPaso = fn (bool $hecho, bool $enCurso) => $hecho ? 'hecho' : ($cerrada ? 'cancelado' : ($enCurso ? 'actual' : 'pendiente'));
-    $cuando = fn ($f) => $f ? F::conDia(substr((string) $f, 0, 10)).' '.substr((string) $f, 11, 5) : '';
+    $cuando = fn ($f) => $f ? F::conDia(F::deBd((string) $f)->format('Y-m-d')).' '.F::deBd((string) $f)->format('H:i') : '';
     $pasos = [['texto' => 'Propuesta enviada', 'estado' => 'hecho']];
     if ($registrador) {
         // Cambio hecho a mano: lo confirma un administrador o responsable del cuadrante y se aplica al momento.

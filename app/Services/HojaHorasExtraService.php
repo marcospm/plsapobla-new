@@ -328,25 +328,14 @@ class HojaHorasExtraService
         return DB::table(self::TABLA)->where('origen', $origen)->where('referencia_id', $ref)->where('policia_id', $pid)->first();
     }
 
-    private static function dias(string $ini, string $fin): array
-    {
-        $out = [];
-        $d = new DateTimeImmutable($ini);
-        $f = new DateTimeImmutable(max($ini, $fin));
-        for ($i = 0; $d <= $f && $i < 62; $i++, $d = $d->modify('+1 day')) {
-            $out[] = $d->format('Y-m-d');
-        }
-
-        return $out;
-    }
-
     /** Datos propuestos a partir de la asignación (lo que el agente puede corregir). */
     public function inicial(array $a, Policia $p): array
     {
         [$any, $mes, $dia] = explode('-', $a['fecha']);
         $marcados = array_fill_keys(array_keys(self::DIAS), false);
         $festivo = false;
-        foreach (self::dias($a['fecha'], $a['fecha_fin']) as $f) {
+        $hechos = Prioridad::diasMunicipal((object) ['fecha_inicio' => $a['fecha'], 'fecha_fin' => $a['fecha_fin'], 'hora_inicio' => $a['hora_inicio'], 'hora_fin' => $a['hora_fin']]);
+        foreach ($hechos as $f) {
             $dow = (int) date('w', strtotime($f));
             foreach (self::DIAS as $k => [, , $n]) {
                 if ($n === $dow) {
@@ -357,7 +346,7 @@ class HojaHorasExtraService
         }
         $n = CuadranteMensual::normalizar($a['turno']);
         $porDia = in_array($n, ['dia', 'noche'], true) ? 12.0 : Prioridad::horasEntre($a['hora_inicio'], $a['hora_fin']);
-        $total = $porDia ? round($porDia * count(self::dias($a['fecha'], $a['fecha_fin'])), 2) : null;
+        $total = $porDia ? round($porDia * count($hechos), 2) : null;
         if (isset($a['minutos'])) {
             $total = round($a['minutos'] / 60, 2);
         }
