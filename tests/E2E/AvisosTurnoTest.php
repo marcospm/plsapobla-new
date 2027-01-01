@@ -179,7 +179,7 @@ class AvisosTurnoTest extends E2ETestCase
 
         $this->modulo('informeFinDeSemana', true);
         $this->assertSame([['tipo' => 'informe', 'fecha' => $f, 'turno' => 'noche', 'destinatarios' => count($agentes)]], $this->enviar("{$f} 19:30", 'informe'));
-        $this->assertSame($agentes, $this->avisados('Hoy toca hacer el informe de fin de semana'));
+        $this->assertSame($agentes, $this->avisados('Recuerda que hoy toca hacer el informe de fin de semana. Puedes hacerlo desde «Informe de fin de semana»'));
         $this->assertSame([], $this->enviar("{$f} 20:30", 'informe'), 'Una sola vez');
 
         // Si el de ese fin de semana ya está notificado, no se recuerda; si está a medias, sí.
@@ -231,6 +231,8 @@ class AvisosTurnoTest extends E2ETestCase
         // De madrugada es aún la noche de la víspera, y el margen puede pasar de medianoche.
         $noche = array_values(array_filter(array_map(fn (int $i) => $this->dia($i), range(1, 85)), fn (string $f) => $this->deTurno($f, 'noche') !== []))[0];
         $siguiente = date('Y-m-d', strtotime("{$noche} +1 day"));
+        // Esa noche puede ser la del domingo ya avisado en la prueba anterior.
+        DB::table(AvisosTurnoService::TABLA)->where('tipo', 'informe')->delete();
         $this->guardarReglas(['informeFinDeSemana' => ['recordatorio' => ['enviar' => true, 'dia' => Fechas::diaSemana($siguiente), 'hora' => '02:00']]]);
         $this->assertSame([$noche], array_column($this->enviar("{$siguiente} 02:00", 'informe'), 'fecha'));
         DB::table(AvisosTurnoService::TABLA)->where('tipo', 'informe')->delete();

@@ -7,7 +7,7 @@
     <div class="d-flex justify-content-between mb-4 page-actions">
         <div>
             <h1>Nuevo informe de fin de semana</h1>
-            <p class="text-muted">Elige el fin de semana (cualquier día vie–dom). Los agentes de cada turno se marcan a mano, aunque no haya cuadrante. Si hay hojas de servicio, sus textos se copian al crear.</p>
+            <p class="text-muted">Elige el fin de semana (cualquier día vie–dom). Los agentes de turno salen ya marcados según el cuadrante, y luego los puedes cambiar.@if (\App\Services\InformeFdsService::conHojas()) Si hay hojas de servicio, sus textos se copian al crear.@endif</p>
         </div>
         <a href="{{ route('informes-fds.index') }}" class="btn btn-volver" data-volver>← Volver</a>
     </div>

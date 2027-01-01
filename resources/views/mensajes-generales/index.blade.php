@@ -125,54 +125,6 @@
         casillas.forEach(function (c) { c.addEventListener('change', contar); });
         contar();
     });
-
-    // Editor con formato: la barra aplica el formato a lo seleccionado y al enviar se copia al campo «texto».
-    document.querySelectorAll('[data-mg-editor]').forEach(function (editor) {
-        var area = editor.querySelector('.mg-editor-area');
-        var campo = editor.querySelector('textarea[name="texto"]');
-        var form = editor.closest('form');
-        var copiar = function () { campo.value = area.innerHTML; };
-        var aplicar = function (cmd, valor) {
-            area.focus();
-            document.execCommand('styleWithCSS', false, false);
-            document.execCommand(cmd, false, valor);
-            copiar();
-        };
-        // Sin perder la selección del texto al pulsar un botón.
-        editor.querySelectorAll('.mg-editor-barra button').forEach(function (b) {
-            b.addEventListener('mousedown', function (e) { e.preventDefault(); });
-        });
-        editor.querySelectorAll('[data-mg-cmd]').forEach(function (b) {
-            b.addEventListener('click', function () {
-                var cmd = b.dataset.mgCmd;
-                if (cmd === 'createLink') {
-                    var url = window.prompt('Dirección del enlace (https://…):', 'https://');
-                    if (!url || url === 'https://') { return; }
-                    if (!/^(https?:\/\/|mailto:)/i.test(url)) { url = 'https://' + url; }
-                    aplicar('createLink', url);
-                    return;
-                }
-                if (cmd === 'removeFormat') {
-                    aplicar('removeFormat');
-                    aplicar('unlink');
-                    return;
-                }
-                aplicar(cmd);
-            });
-        });
-        editor.querySelectorAll('[data-mg-color]').forEach(function (b) {
-            b.addEventListener('click', function () { aplicar('foreColor', b.dataset.mgColor); });
-        });
-        area.addEventListener('input', copiar);
-        form.addEventListener('submit', function (e) {
-            copiar();
-            if (!area.innerText.trim()) {
-                e.preventDefault();
-                e.stopImmediatePropagation();
-                alert('Escribe el mensaje.');
-                area.focus();
-            }
-        }, true);
-    });
 </script>
+@include('partials.editor-formato-js')
 @endsection

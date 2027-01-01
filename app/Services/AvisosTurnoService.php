@@ -154,7 +154,7 @@ class AvisosTurnoService
     private function mensaje(string $tipo, string $f, string $turno): ?array
     {
         if ($tipo === 'informe') {
-            return ['Hoy toca hacer el informe de fin de semana. Cuando esté terminado, pulsa «Notificar».', '/informes-fin-de-semana', 'informes-fds'];
+            return ['Recuerda que hoy toca hacer el informe de fin de semana. Puedes hacerlo desde «Informe de fin de semana» y, cuando lo termines, pulsar «Notificar» o descargarlo para enviarlo por WhatsApp.', '/informes-fin-de-semana', 'informes-fds'];
         }
         $hojaId = DB::table(HojaServicioService::TABLA)->where('fecha', $f)->where('turno', $turno)->value('id');
         $hash = $hojaId ? "/hojas-servicio/{$hojaId}" : '/hojas-servicio';

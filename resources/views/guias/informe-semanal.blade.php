@@ -4,11 +4,12 @@
 @section('guia-subtitulo', 'El comunicado de intervenciones de viernes a domingo')
 
 @section('guia')
+@php($conHojas = \App\Services\InformeFdsService::conHojas())
 <div class="guia-caja guia-info">
     <p class="guia-caja-titulo">Qué conseguirás con esta guía</p>
     <ul class="mb-0">
         <li>Crear el <strong>informe de un fin de semana</strong> (de viernes a domingo).</li>
-        <li>Rellenarlo a partir de las hojas de servicio.</li>
+        <li>Rellenarlo{{ $conHojas ? ' a partir de las hojas de servicio' : '' }}.</li>
         <li>Descargarlo en PDF o Word y notificarlo.</li>
     </ul>
 </div>
@@ -26,21 +27,31 @@
 <x-guia-paso numero="3" titulo="Elige el fin de semana y toca «Crear informe»" img="i03-nuevo.png" movil alt="Formulario Nuevo informe de fin de semana">
     <p>En <strong>Fin de semana</strong> pon cualquier día de viernes a domingo. Si eliges un día laborable, se toma el fin de semana siguiente.</p>
     <p>Elige el <strong>Idioma</strong> (catalán o castellano) y el <strong>Agente que redacta</strong>. El <strong>Nombre</strong> es opcional.</p>
-    <p>Toca <strong>Crear informe</strong>. Si hay hojas de servicio de esos días, sus textos se copian solos.</p>
+    <p>Toca <strong>Crear informe</strong>.@if ($conHojas) Si hay hojas de servicio de esos días, sus textos se copian solos.@endif Los agentes que están de turno salen ya marcados.</p>
 </x-guia-paso>
 
 <h2 class="guia-part">Rellenarlo y enviarlo</h2>
 
-<x-guia-paso numero="4" titulo="Revisa los turnos y toca «Guardar»">
-    <p>En <strong>Turnos del fin de semana</strong>, marca los agentes de cada turno y revisa el texto de las intervenciones.</p>
-    <p>Si has rellenado hojas de servicio después, puedes tocar <strong>Copiar de las hojas de servicio</strong>: <strong>Rellenar turnos vacíos</strong> solo rellena los turnos vacíos, y <strong>Reemplazar con las hojas</strong> lo sustituye todo.</p>
-    <p>Toca <strong>Guardar</strong>.</p>
+<x-guia-paso numero="4" titulo="Escribe los servicios destacados y toca «Guardar»" img="i04-turnos.png" movil alt="Un turno del informe, con los agentes de turno y los servicios destacados">
+    <p>Arriba, en <strong>Datos del comunicado</strong>, revisa el idioma, quién redacta, la fecha y la hora.</p>
+    <p>En <strong>Turnos del fin de semana</strong>, toca cada día para abrirlo. Los agentes que están <strong>de turno</strong> ya salen marcados según el cuadrante. Si alguno no es correcto, toca <strong>Cambiar agentes</strong>.</p>
+    <p>En <strong>Servicios destacados</strong> escribe un servicio por línea. Si en un turno no hay nada que contar, déjalo vacío: no saldrá en el informe. Con los botones de arriba puedes poner negrita, cursiva, subrayado o una lista numerada.</p>
+    <p>Si después cambia el cuadrante, el informe te lo dice: toca <strong>Poner los del cuadrante</strong> para actualizar los agentes.</p>
+    @if ($conHojas)
+    <p>Si has rellenado hojas de servicio después, puedes usar <strong>Copiar de las hojas de servicio</strong>: <strong>Rellenar turnos vacíos</strong> solo rellena los turnos vacíos, y <strong>Reemplazar con las hojas</strong> lo sustituye todo.</p>
+    @endif
+    <p>Al terminar, toca <strong>Guardar</strong>.</p>
 </x-guia-paso>
 
-<x-guia-paso numero="5" titulo="Descárgalo o notifícalo">
-    <p><strong>Descargar PDF</strong> o <strong>Word</strong> lo descargan. <strong>Copiar texto</strong> copia el texto para pegarlo donde quieras.</p>
+<x-guia-paso numero="5" titulo="Notifícalo o descárgalo">
     <p><strong>Notificar</strong> avisa a las personas que lo reciben (se eligen en <strong>Configuraciones → Informe de fin de semana</strong>). Les llega en la app y, si lo tienen activado, en el móvil. Lo puede notificar quien lo ha hecho o un mando.</p>
+    <p>También puedes enviarlo por WhatsApp: <strong>Descargar PDF</strong> o <strong>Word</strong> lo descargan, y <strong>Copiar texto</strong> copia el texto para pegarlo donde quieras.</p>
 </x-guia-paso>
+
+<div class="guia-caja guia-info">
+    <p class="guia-caja-titulo">Si solo quieres leerlo</p>
+    <p class="mb-0">En la lista, toca <strong>Leer</strong>: se abre el informe sin nada que rellenar, y desde ahí lo puedes descargar. Si te llega el aviso de que está terminado, al tocarlo se abre así. Para cambiarlo, toca <strong>Editar</strong>.</p>
+</div>
 
 <div class="guia-caja guia-info">
     <p class="guia-caja-titulo">Te lo recordamos</p>

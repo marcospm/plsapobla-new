@@ -10,14 +10,15 @@ use App\Support\Bloqueo;
 use App\Support\ComoUsuario;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
+use App\Support\TextoConFormato;
 use DateTimeImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Informe (comunicado de intervenciones) de fin de semana, viernes–domingo (informeFinDeSemanaService.js).
- * Un informe por fin de semana. Los agentes de cada turno se marcan a mano; los textos pueden copiarse
- * de las hojas de servicio (sin modificarlas).
+ * Un informe por fin de semana. Los agentes de cada turno salen ya marcados según el cuadrante y se pueden cambiar
+ * a mano; los textos llevan formato sencillo y pueden copiarse de las hojas de servicio (sin modificarlas).
  */
 class InformeFdsService
 {
@@ -26,6 +27,8 @@ class InformeFdsService
     public const DIAS = ['viernes', 'sabado', 'domingo'];
 
     public const TURNOS = ['dia', 'noche'];
+
+    private const MAX_TEXTO = 20000;
 
     public const I18N = [
         'ca' => ['titulo' => "COMUNICAT D'INTERVENCIONS DE CAP DE SETMANA", 'seleccionar' => '[seleccioneu agent]',
@@ -44,7 +47,7 @@ class InformeFdsService
             'turnos' => ['dia' => 'DIURNO', 'noche' => 'DE TARDE'], 'turnoTitulo' => 'Turno %s', 'archivo' => 'Comunicado_fin_de_semana', 'vacio' => 'Aún no hay turnos con servicios destacados.'],
     ];
 
-    public function __construct(private Ausencias $ausencias) {}
+    public function __construct(private Ausencias $ausencias, private HojaServicioService $hojas) {}
 
     /** Viernes, sábado y domingo del fin de semana de $ref (o el próximo, si es laborable). */
     public static function rango(string $ref): ?array
@@ -91,7 +94,39 @@ class InformeFdsService
         foreach ($o as $id => $_) {
             $ag = array_values(array_unique(array_filter(array_map(fn ($x) => mb_substr(trim((string) $x), 0, 20), (array) ($src[$id]['agentes'] ?? [])), 'strlen')));
             sort($ag, SORT_NATURAL);
-            $o[$id] = ['agentes' => $ag, 'texto' => mb_substr(str_replace("\r\n", "\n", (string) ($src[$id]['texto'] ?? '')), 0, 6000)];
+            $o[$id] = ['agentes' => $ag, 'texto' => self::texto((string) ($src[$id]['texto'] ?? ''))];
+        }
+
+        return $o;
+    }
+
+    /** Lo escrito en un turno, limpio y sin pasar del máximo. */
+    private static function texto(string $texto): string
+    {
+        $texto = TextoConFormato::limpiar(str_replace("\r\n", "\n", $texto));
+        if (mb_strlen($texto) > self::MAX_TEXTO) {
+            // Cortado a lo bruto podría quedar una etiqueta a medias: se vuelve a limpiar.
+            $texto = TextoConFormato::limpiar(preg_replace('/<[^>]*$/', '', mb_substr($texto, 0, self::MAX_TEXTO)));
+        }
+
+        return TextoConFormato::estaVacio($texto) ? '' : $texto;
+    }
+
+    /**
+     * Quién está de turno según el cuadrante (con los cambios y turnos extra; sin los ausentes), por turno.
+     *
+     * @return array<string, list<string>>
+     */
+    public function agentesDeTurno(string $ref): array
+    {
+        $r = self::rango($ref);
+        $activos = Policia::where('activo', true)->pluck('id')->flip();
+        $o = [];
+        foreach (self::DIAS as $d) {
+            foreach (self::TURNOS as $t) {
+                $o["{$d}_{$t}"] = $this->hojas->deTurno($r[$d], $t)->filter(fn ($p) => $activos->has($p->id))
+                    ->map(fn ($p) => (string) ($p->numero_interno ?: $p->id))->sort(SORT_NATURAL)->values()->all();
+            }
         }
 
         return $o;
@@ -115,8 +150,17 @@ class InformeFdsService
         return implode("\n", $l);
     }
 
+    /** ¿Se usan las hojas de servicio? Con el módulo desactivado, el informe ni las nombra ni copia nada de ellas. */
+    public static function conHojas(): bool
+    {
+        return app(AppState::class)->moduloVisible('hojasServicio');
+    }
+
     public function textosHojas(string $ref): array
     {
+        if (! self::conHojas()) {
+            return array_map(fn () => '', self::turnosVacios());
+        }
         $r = self::rango($ref);
         $hojas = DB::table(HojaServicioService::TABLA)->whereIn('fecha', array_values($r))->get()->keyBy(fn ($h) => substr($h->fecha, 0, 10).'|'.$h->turno);
         $o = [];
@@ -147,6 +191,9 @@ class InformeFdsService
                 throw new ErrorNegocio('Ya existe un informe para el fin de semana del '.self::es($r['viernes']).'. Ábrelo para editarlo.');
             }
             $turnos = self::turnosVacios();
+            foreach ($this->agentesDeTurno($ref) as $k => $agentes) {
+                $turnos[$k]['agentes'] = $agentes;
+            }
             foreach ($this->textosHojas($ref) as $k => $t) {
                 $turnos[$k]['texto'] = $t;
             }
@@ -246,7 +293,7 @@ class InformeFdsService
         $periodo = $doc['f1'].' – '.$doc['f2'];
         $avisos = app(Avisos::class);
         foreach ($dest as $p) {
-            $avisos->campana((int) $p->id, 'info', "Nº {$u->etiqueta()} ha terminado el informe de fin de semana ({$periodo}).", "/informes-fin-de-semana/{$id}", 'informes-fds');
+            $avisos->campana((int) $p->id, 'info', "Nº {$u->etiqueta()} ha terminado el informe de fin de semana ({$periodo}).", "/informes-fin-de-semana/{$id}/leer", 'informes-fds');
         }
 
         return $dest->count();
@@ -272,9 +319,25 @@ class InformeFdsService
         return implode(', ', array_slice($n, 0, -1))." {$y} ".end($n);
     }
 
-    public static function servicios(string $txt): array
+    /** HTML de los servicios de un turno: uno solo, en un párrafo; varios, un punto por línea (o numerados, si se escribieron así). */
+    public static function servicios(string $txt): string
     {
-        return array_values(array_filter(array_map(fn ($l) => trim(preg_replace('/^\s*(?:[-*•·]|\d+[.)])\s*/u', '', $l)), preg_split('/\r?\n+/', $txt)), 'strlen'));
+        $lineas = TextoConFormato::lineas($txt);
+        if (count($lineas) === 1 && ! $lineas[0]['numerada']) {
+            return '<p>'.$lineas[0]['html'].'</p>';
+        }
+        $html = '';
+        $lista = '';
+        foreach ($lineas as $l) {
+            $tag = $l['numerada'] ? 'ol' : 'ul';
+            if ($tag !== $lista) {
+                $html .= ($lista ? "</{$lista}>" : '')."<{$tag} class=\"fds-preview-servicios\">";
+                $lista = $tag;
+            }
+            $html .= '<li>'.$l['html'].'</li>';
+        }
+
+        return $html.($lista ? "</{$lista}>" : '');
     }
 
     /** Documento del comunicado (título, fecha de elaboración, intro, bloques por turno). */
@@ -289,12 +352,14 @@ class InformeFdsService
         foreach (self::DIAS as $d) {
             foreach (self::TURNOS as $tu) {
                 $x = $t["{$d}_{$tu}"];
-                if (trim($x['texto']) === '' && ! $x['agentes']) {
+                $servicios = self::servicios($x['texto']);
+                // Un turno sin nada que contar no sale, aunque tenga agentes.
+                if ($servicios === '') {
                     continue;
                 }
                 $nums = self::lista($x['agentes'], $L['y']);
                 $cab = $nums !== '' ? sprintf($L['conAgentes'], $L['turnos'][$tu], $L['dias'][$d], self::es($r[$d]), $nums) : sprintf($L['sinAgentes'], $L['turnos'][$tu], $L['dias'][$d], self::es($r[$d]));
-                $bloques[] = ['cabecera' => $cab, 'servicios' => self::servicios($x['texto'])];
+                $bloques[] = ['cabecera' => $cab, 'servicios' => $servicios];
             }
         }
         $sub = '';
@@ -309,24 +374,5 @@ class InformeFdsService
         return ['titulo' => $L['titulo'], 'subtitulo' => $sub, 'num' => $num ?: $L['seleccionar'], 'f1' => self::es($r['viernes']), 'f2' => self::es($r['domingo']),
             'intro' => sprintf($L['intro'], $num ?: $L['seleccionar'], self::es($r['viernes']), self::es($r['domingo'])), 'introTpl' => $L['intro'],
             'bloques' => $bloques, 'vacio' => $L['vacio'], 'incompleto' => ! $red, 'archivo' => $L['archivo'].'_'.str_replace('/', '-', self::es($r['viernes'])).'_'.str_replace('/', '-', self::es($r['domingo']))];
-    }
-
-    public static function textoPlano(array $doc): string
-    {
-        $p = [$doc['titulo']];
-        if ($doc['subtitulo']) {
-            $p[] = $doc['subtitulo'];
-        }
-        array_push($p, '', $doc['intro'], '');
-        foreach ($doc['bloques'] as $b) {
-            $p[] = $b['cabecera'];
-            $p[] = '';
-            if ($b['servicios']) {
-                $p[] = count($b['servicios']) === 1 ? $b['servicios'][0] : implode("\n", array_map(fn ($s) => "• {$s}", $b['servicios']));
-                $p[] = '';
-            }
-        }
-
-        return trim(implode("\n", $p))."\n";
     }
 }

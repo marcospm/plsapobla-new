@@ -173,13 +173,17 @@ class AvisosEnLaAppTest extends E2ETestCase
         $this->guardarReglas(['informeFinDeSemana' => ['destinatariosIds' => [self::DEST]]]);
         $this->ok(self::SOL, '/informes-fin-de-semana', ['fecha_ref' => $this->dia(-21), 'idioma' => 'es']);
         $url = '/informes-fin-de-semana/'.$this->ultimo('app_informes_fin_de_semana')->id;
-        $this->puedeVer(self::SOL, $url)->assertSee('¿Has terminado el informe?')->assertSee('id="fds-notificar"', false);
+        $this->puedeVer(self::SOL, $url)->assertSee('Cuando lo termines')->assertSee('id="fds-notificar"', false);
         $this->puedeVer(3, $url)->assertDontSee('id="fds-notificar"', false);
         $this->rechazado(3, "{$url}/notificar");
         $this->assertSame([], $this->avisados('ha terminado el informe de fin de semana'));
 
         $this->ok(self::SOL, "{$url}/notificar");
         $this->assertSame([self::DEST], $this->avisados('ha terminado el informe de fin de semana'));
+        // A quien lo recibe se le abre solo para leerlo y descargarlo.
+        $this->assertSame("{$url}/leer", DB::table('app_notificaciones')->where('user_id', self::DEST)->where('message', 'like', '%ha terminado el informe de fin de semana%')->value('hash'));
+        $this->puedeVer(self::DEST, "{$url}/leer")->assertSee('Descargar PDF')->assertSee("{$url}/word", false)->assertDontSee('id="form-fds"', false);
+        $this->puedeVer(self::DEST, '/informes-fin-de-semana')->assertSee("{$url}/leer", false);
         $this->puedeVer(self::SOL, $url)->assertSee('Ya notificado el')->assertSee('Notificar otra vez');
     }
 

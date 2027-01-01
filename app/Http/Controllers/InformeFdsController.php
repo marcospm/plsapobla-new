@@ -66,7 +66,17 @@ class InformeFdsController extends Controller
             [], ['fecha_ref' => 'fin de semana', 'redactor_id' => 'redactor']);
         $id = $this->svc->crear($request->user(), $d['fecha_ref'], $d['idioma'], $d['redactor_id'] ?? null, (string) ($d['nombre'] ?? ''));
 
-        return redirect()->route('informes-fds.edit', $id)->with('status', 'Informe creado. Se han copiado los textos de las hojas de servicio que había; marca los agentes de cada turno.');
+        return redirect()->route('informes-fds.edit', $id)->with('status', S::conHojas()
+            ? 'Informe creado, con los agentes de turno según el cuadrante y los textos de las hojas de servicio que había. Revísalo y complétalo.'
+            : 'Informe creado, con los agentes de turno según el cuadrante. Escribe los servicios destacados.');
+    }
+
+    /** El informe ya hecho, solo para verlo y descargarlo. */
+    public function leer(int $id)
+    {
+        $i = $this->svc->find($id) ?? abort(404);
+
+        return view('informes-fds.leer', ['i' => $i, 'doc' => S::documento($i)]);
     }
 
     public function edit(Request $request, int $id)
@@ -74,7 +84,7 @@ class InformeFdsController extends Controller
         $i = $this->svc->find($id) ?? abort(404);
 
         return view('informes-fds.edit', ['i' => $i, 'doc' => S::documento($i), 'turnos' => S::normalizar($i->turnos), 'rango' => S::rango(substr($i->fecha_viernes, 0, 10)),
-            'plantel' => $this->plantel(), 'L' => S::I18N[$i->idioma === 'es' ? 'es' : 'ca'], 'puedeEliminar' => $this->svc->puedeEliminar($i, $request->user()),
+            'plantel' => $this->plantel(), 'cuadrante' => $this->svc->agentesDeTurno(substr($i->fecha_viernes, 0, 10)), 'L' => S::I18N[$i->idioma === 'es' ? 'es' : 'ca'], 'puedeEliminar' => $this->svc->puedeEliminar($i, $request->user()),
             'puedeNotificar' => $this->svc->puedeNotificar($i, $request->user()), 'destinatarios' => $this->svc->destinatarios(),
             'notificadoPor' => $i->notificado_por_id ? Policia::find($i->notificado_por_id) : null,
             'nums' => Policia::pluck('numero_interno', 'id')]);

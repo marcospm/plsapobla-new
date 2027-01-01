@@ -201,6 +201,7 @@ class GuiasAlDiaTest extends E2ETestCase
     {
         // Con un turno abierto, para que salgan los botones de «Turnos abiertos».
         $this->ok(1, '/turnos-extra', ['modalidad' => 'turno12', 'fecha' => date('Y-m-d', strtotime('+45 days')), 'turno' => 'dia', 'plazas' => 1, 'motivo' => 'Refuerzo', 'inscripcion_hasta' => date('Y-m-d', strtotime('+10 days')).'T12:00']);
+        $turno = $this->ultimo('app_vacantes')->id;
         // Y con un turno bajo mínimo, para que salga «Desglose».
         [$fecha] = $this->diaTrabajo(3, $this->dia(30));
         $this->ok(1, '/cuadrantes/ajuste', ['policia_id' => 3, 'fecha' => $fecha, 'modo' => 'vacaciones']);
@@ -213,6 +214,8 @@ class GuiasAlDiaTest extends E2ETestCase
                 }
             }
         }
+        // Sin dejarlo para las demás pruebas, que podrían convocar ese mismo día.
+        DB::table('app_vacantes')->where('id', $turno)->delete();
     }
 
     public function test_lo_que_las_guias_explican_a_quien_tiene_agentes_a_cargo_sigue_en_la_app(): void

@@ -379,6 +379,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/{id}', 'edit')->whereNumber('id')->name('edit');
         Route::post('/{id}', 'update')->whereNumber('id')->name('update');
         Route::post('/{id}/importar', 'importar')->whereNumber('id')->name('importar');
+        Route::get('/{id}/leer', 'leer')->whereNumber('id')->name('leer');
         Route::get('/{id}/word', 'word')->whereNumber('id')->name('word');
         Route::post('/{id}/notificar', 'notificar')->whereNumber('id')->name('notificar');
         Route::post('/{id}/eliminar', 'destroy')->whereNumber('id')->name('destroy');

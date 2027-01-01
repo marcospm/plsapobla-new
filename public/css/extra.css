@@ -3250,7 +3250,7 @@ a.nav-user-link:focus {
 /* --- Informe fin de semana --- */
 .fds-layout {
   display: grid;
-  grid-template-columns: minmax(320px, 420px) 1fr;
+  grid-template-columns: 1fr 1fr;
   gap: 1rem;
   align-items: start;
 }
@@ -3573,6 +3573,38 @@ a.nav-user-link:focus {
 
 /* Informe FDS en móvil: que la vista previa A4 no ensanche la página (se desplaza dentro de su marco). */
 .fds-layout > * { min-width: 0; }
+.fds-titulo { margin: 0 0 .5rem; font-size: 1.1rem; }
+.fds-nota { font-size: .9rem; margin: 0 0 .75rem; }
+.fds-dia-block > summary { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .35rem .75rem; }
+.fds-dia-estado { font-size: .78rem; font-weight: 600; padding: .15rem .5rem; border-radius: 999px; background: #e2e8f0; color: #475569; }
+.fds-dia-estado.completo { background: #dcfce7; color: #166534; }
+.fds-de-turno { margin: 0 0 .35rem; }
+.fds-cuadrante, .fds-aviso-cuadrante { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem .75rem; margin: 0 0 .5rem; padding: .45rem .6rem; border-radius: 6px; background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a5f; font-size: .85rem; }
+.fds-cuadrante[hidden], .fds-aviso-cuadrante[hidden] { display: none; }
+.fds-cambiar { margin-bottom: .75rem; }
+.fds-cambiar > summary { cursor: pointer; color: var(--color-primary, #1e40af); font-size: .9rem; padding: .3rem 0; }
+.fds-cambiar .fds-agentes-chips { margin-top: .35rem; }
+.fds-agente-chip { position: relative; cursor: pointer; }
+.fds-agente-chip input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.fds-agente-chip:focus-within { outline: 2px solid var(--color-primary, #1e40af); outline-offset: 2px; }
+.fds-datos > summary { cursor: pointer; }
+.fds-guardar { position: sticky; bottom: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: 1rem; padding: .65rem .85rem; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; box-shadow: 0 -4px 14px rgba(0, 0, 0, .08); }
+#fds-guardado { font-size: .9rem; color: #166534; }
+#fds-guardado.pendiente { color: #92400e; font-weight: 600; }
+.fds-terminar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem .75rem; margin-bottom: .85rem; padding-bottom: .85rem; border-bottom: 1px solid #e2e8f0; }
+.fds-terminar .form-help { margin: 0; flex: 1; min-width: 12rem; }
+.fds-status { margin: .5rem 0 0; }
+.fds-status:empty { display: none; }
+.fds-preview-page .fds-preview-titulo, .fds-preview-page .fds-preview-subtitulo { text-align: center; }
+.mg-editor-sencillo .mg-editor-area { min-height: 6rem; }
+.mg-editor-area:empty::before { content: attr(data-marcador); color: #94a3b8; }
+/* La vista previa se ajusta a su columna. En el PDF, los márgenes los pone html2pdf: con los de la hoja, el texto se cortaba por la derecha. */
+.fds-preview-wrap .fds-preview-page { width: auto; max-width: 210mm; min-height: 0; padding: 12mm; }
+.html2pdf__container .fds-preview-page { width: auto; min-height: 0; padding: 0 4mm; box-shadow: none; }
+.fds-cabecera-turno strong { font-weight: inherit; }
+@media (max-width: 900px) {
+  .fds-preview-wrap .fds-preview-page { padding: 1.25rem 1rem; font-size: .95rem; }
+}
 @media (max-width: 640px) {
   .fds-preview-wrap { padding: 0.5rem; max-height: none; }
 }

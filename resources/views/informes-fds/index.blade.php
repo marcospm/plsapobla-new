@@ -8,11 +8,11 @@
     <div class="d-flex justify-content-between mb-4 page-actions">
         <div>
             <h1>Informes de fin de semana</h1>
-            <p class="text-muted">Comunicado de intervenciones (vie–dom). Los agentes de cada turno se eligen a mano.</p>
+            <p class="text-muted">Comunicado de intervenciones (vie–dom). Los agentes de turno salen ya marcados según el cuadrante.</p>
         </div>
         <div class="d-flex gap-2" style="flex-wrap:wrap">
             <a href="{{ route('informes-fds.create') }}" class="btn btn-primary">Nuevo informe</a>
-            <a href="{{ route('hojas-servicio.index') }}" class="btn btn-secondary">Hojas de servicio</a>
+            @if ($S::conHojas())<a href="{{ route('hojas-servicio.index') }}" class="btn btn-secondary">Hojas de servicio</a>@endif
             <a href="{{ route('dashboard') }}" class="btn btn-volver" data-volver>← Volver</a>
         </div>
     </div>
@@ -33,7 +33,7 @@
                     <td data-label="Nombre">{{ $i->nombre }}</td>
                     <td data-label="Idioma">{{ $i->idioma === 'es' ? 'Castellano' : 'Català' }}</td>
                     <td data-label="Redactor">{{ $i->redactor_id ? 'núm. '.($nums[$i->redactor_id] ?? '—') : '—' }}</td>
-                    <td data-label=""><a class="btn btn-sm btn-primary" href="{{ route('informes-fds.edit', $i->id) }}">Abrir</a></td>
+                    <td data-label=""><a class="btn btn-sm btn-primary" href="{{ route('informes-fds.leer', $i->id) }}">Leer</a> <a class="btn btn-sm btn-secondary" href="{{ route('informes-fds.edit', $i->id) }}">Editar</a></td>
                 </tr>
             @empty
                 <tr><td colspan="5">No hay informes{{ array_filter($f) ? ' con ese filtro' : '' }}.</td></tr>

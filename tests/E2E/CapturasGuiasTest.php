@@ -347,10 +347,21 @@ class CapturasGuiasTest extends E2ETestCase
         $this->volcar('hoja-editar', "/hojas-servicio/{$h->id}/editar");
         $this->foto('h03-editar', 'button[type="submit"]', $main, null, 520);
         $this->volcar('hoja-ver', "/hojas-servicio/{$h->id}");
-        $this->volcar('informes', '/informes-fin-de-semana');
-        $this->foto('i02-lista', 'a[href$="/informes-fin-de-semana/nuevo"]', $main);
+        // Como en la app: las hojas de servicio están apagadas y el informe no las nombra.
+        $this->guardarReglas(['dashboard' => ['modulos' => ['hojasServicio' => false]]]);
+        $this->app->forgetScopedInstances();
         $this->volcar('informes-nuevo', '/informes-fin-de-semana/nuevo');
         $this->foto('i03-nuevo', 'button[type="submit"]', $main);
+        $this->ok($a, '/informes-fin-de-semana', ['fecha_ref' => $this->dia(7), 'idioma' => 'ca']);
+        $informe = $this->ultimo('app_informes_fin_de_semana');
+        $this->volcar('informes', '/informes-fin-de-semana');
+        $this->foto('i02-lista', 'a[href$="/informes-fin-de-semana/nuevo"]', $main, alto: 2000);
+        $this->volcar('informes-editar', "/informes-fin-de-semana/{$informe->id}");
+        $turno = '[data-fds-turno="'.collect(json_decode($informe->turnos, true))->search(fn ($x) => count($x['agentes']) > 1).'"]';
+        $this->foto('i04-turnos', "{$turno} .fds-cambiar > summary, {$turno} .mg-editor-area", $turno,
+            antes: 'document.querySelector('.json_encode("{$turno} .mg-editor-area").').innerHTML="<div>10:30 <b>Accident de trànsit</b> a la carretera de Muro, sense ferits.</div><div>12:00 Control de vehicles a la plaça.</div>";');
+        $this->guardarReglas(['dashboard' => ['modulos' => ['hojasServicio' => true]]]);
+        $this->app->forgetScopedInstances();
 
         // Orden de servicio.
         $pdf = UploadedFile::fake()->createWithContent('orden.pdf', "%PDF-1.4\n%prueba\n");

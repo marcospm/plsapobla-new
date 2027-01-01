@@ -93,7 +93,7 @@
 window.precargarHtml2pdf(document.getElementById('hx-pdf'));
 document.getElementById('hx-pdf').addEventListener('click', function () {
     var b = this; b.disabled = true;
-    window.cargarHtml2pdf().then(function (html2pdf) { return html2pdf().set({ margin: [8, 8, 8, 8], filename: @json($archivo), image: { type: 'jpeg', quality: 0.98 }, html2canvas: { scale: 2, backgroundColor: '#ffffff' }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' } })
+    window.cargarHtml2pdf().then(function (html2pdf) { return html2pdf().set({ margin: [8, 8, 8, 8], filename: @json($archivo), image: { type: 'jpeg', quality: 0.98 }, html2canvas: { scale: 2, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0 }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' } })
         .from(document.getElementById('hx-hoja')).save(); }).then(function () { b.disabled = false; }, function () { b.disabled = false; window.print(); });
 });
 // Desde la lista: «Imprimir» abre el diálogo y «PDF» lo descarga directamente.

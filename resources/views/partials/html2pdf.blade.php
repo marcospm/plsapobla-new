@@ -1,6 +1,7 @@
 {{--
     html2pdf (~900 KB) no se descarga en cada visita: solo cuando hace falta un PDF. cargarHtml2pdf() lo pide una
     vez y devuelve una promesa; precargarHtml2pdf(boton) lo va pidiendo al acercar el dedo o el ratón al botón.
+    En html2canvas van siempre scrollX: 0 y scrollY: 0: sin ellos, con la página bajada el PDF sale cortado o en blanco.
 --}}
 @once
 <script>
