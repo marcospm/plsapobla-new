@@ -33,7 +33,7 @@
                     <td data-label="Nombre">{{ $i->nombre }}</td>
                     <td data-label="Idioma">{{ $i->idioma === 'es' ? 'Castellano' : 'Català' }}</td>
                     <td data-label="Redactor">{{ $i->redactor_id ? 'núm. '.($nums[$i->redactor_id] ?? '—') : '—' }}</td>
-                    <td data-label=""><a class="btn btn-sm btn-primary" href="{{ route('informes-fds.leer', $i->id) }}">Leer</a> <a class="btn btn-sm btn-secondary" href="{{ route('informes-fds.edit', $i->id) }}">Editar</a></td>
+                    <td data-label=""><a class="btn btn-sm btn-primary" href="{{ route('informes-fds.leer', $i->id) }}">Leer</a>@if (in_array($i->id, $editables)) <a class="btn btn-sm btn-secondary" href="{{ route('informes-fds.edit', $i->id) }}">Editar</a>@endif</td>
                 </tr>
             @empty
                 <tr><td colspan="5">No hay informes{{ array_filter($f) ? ' con ese filtro' : '' }}.</td></tr>

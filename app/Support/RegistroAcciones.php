@@ -10,6 +10,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Illuminate\Support\ViewErrorBag;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
@@ -17,7 +18,7 @@ use Throwable;
 /**
  * Una acción de un agente para Auditoría: quién, a quién, qué ha enviado, qué ha cambiado, si salió bien y desde dónde.
  * Nunca guarda contraseñas, códigos, PIN, firmas ni enlaces secretos, ni el texto de lo privado (motivo de una baja,
- * notas propias, sugerencias). Si falla al guardar, la acción del agente sigue adelante.
+ * notas propias, sugerencias). De los informes de fin de semana y las hojas de servicio solo dice quién hizo qué. Si falla al guardar, la acción del agente sigue adelante.
  */
 class RegistroAcciones
 {
@@ -50,6 +51,9 @@ class RegistroAcciones
 
     /** Texto privado: se dice que lo había, no lo que pone. */
     private const PRIVADO = ['bajas.' => ['motivo'], 'sugerencias.' => ['mensaje', 'texto'], 'notas-dia.' => ['texto'], 'notificaciones.' => ['message'], 'cuadrantes.' => []];
+
+    /** Su contenido va cifrado en la base: aquí solo queda la acción, sin lo enviado ni lo que ha cambiado. */
+    private const SOLO_LA_ACCION = ['informes-fds.', 'hojas-servicio.'];
 
     /** Columnas que cambian solas o que no dicen nada a quien lo lee. */
     private const SIN_INTERES = ['id', 'rev', 'actualizado_en', 'updated_at', 'editado_en', 'creado_en', 'created_at', 'ultimo_login', 'prioridad_snapshot', 'inscripciones', 'lecturas', 'eventos', 'hash', 'recorrido'];
@@ -148,15 +152,16 @@ class RegistroAcciones
             }
 
             $despues = $this->fila();
-            $cambios = $resultado === 'hecho' ? $this->cambios($despues) : [];
-            $datos = $this->ajustes && $resultado === 'hecho' ? [] : $this->datos;
+            $sinDetalle = Str::startsWith($this->clave, self::SOLO_LA_ACCION) && ! in_array($this->clave, AccionesAuditoria::DE_AJUSTES, true);
+            $cambios = $resultado === 'hecho' && ! $sinDetalle ? $this->cambios($despues) : [];
+            $datos = $sinDetalle || $this->ajustes && $resultado === 'hecho' ? [] : $this->datos;
             $aQuien = $this->aQuien($request, $quien, $despues);
             $nombres = $this->nombres([...array_values($datos), ...array_merge([], ...array_map(fn ($c) => [$c[0], $c[1]], array_values($cambios)))], array_filter([$aQuien]));
 
             $lineas = [];
             if ($cambios) {
                 $lineas[] = 'Qué ha cambiado: '.implode(' · ', array_map(fn ($k, $c) => $this->nombreCampo($k).': '.$this->valor($k, $c[0], $nombres).' → '.$this->valor($k, $c[1], $nombres), array_keys($cambios), $cambios));
-            } elseif ($this->antes && ! $despues && $resultado === 'hecho') {
+            } elseif ($this->antes && ! $despues && $resultado === 'hecho' && ! $sinDetalle) {
                 $lineas[] = 'Se ha borrado. Tenía: '.$this->lista($this->visibles($this->antes), $nombres);
             }
             if ($datos) {

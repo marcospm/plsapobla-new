@@ -10,6 +10,7 @@ use App\Support\Bloqueo;
 use App\Support\ComoUsuario;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
+use App\Support\TextoCifrado;
 use App\Support\TextoConFormato;
 use DateTimeImmutable;
 use Illuminate\Support\Collection;
@@ -29,6 +30,8 @@ class InformeFdsService
     public const TURNOS = ['dia', 'noche'];
 
     private const MAX_TEXTO = 20000;
+
+    private const SOLO_EDITAN = 'Este informe solo lo pueden hacer o cambiar los agentes de servicio el domingo por la tarde de ese fin de semana, el administrador y los responsables del cuadrante.';
 
     public const I18N = [
         'ca' => ['titulo' => "COMUNICAT D'INTERVENCIONS DE CAP DE SETMANA", 'seleccionar' => '[seleccioneu agent]',
@@ -85,6 +88,12 @@ class InformeFdsService
         }
 
         return $o;
+    }
+
+    /** Los turnos de un informe guardado: en la base van cifrados. */
+    public static function turnosDe(object $i): array
+    {
+        return self::normalizar(TextoCifrado::leer($i->turnos));
     }
 
     public static function normalizar(mixed $raw): array
@@ -185,6 +194,7 @@ class InformeFdsService
         if ($redactor && ! Policia::whereKey($redactor)->exists()) {
             throw new ErrorNegocio('El redactor indicado no existe.');
         }
+        $this->exigirPuedeEditar($ref, $u);
 
         return ComoUsuario::autorizado($u, function () use ($u, $ref, $r, $idioma, $redactor, $nombre) {
             Bloqueo::tomar('fds|'.$r['viernes']);
@@ -201,7 +211,7 @@ class InformeFdsService
             $id = $this->ausencias->siguienteId(self::TABLA, 'informesFinDeSemana');
             DB::table(self::TABLA)->insert(['id' => $id, 'nombre' => trim($nombre) ?: 'FDS '.self::es($r['viernes']).' – '.self::es($r['domingo']), 'idioma' => $idioma === 'es' ? 'es' : 'ca',
                 'fecha_ref' => $ref, 'fecha_viernes' => $r['viernes'], 'fecha_domingo' => $r['domingo'], 'fecha_elaboracion' => Fechas::hoy(), 'hora_elaboracion' => (new DateTimeImmutable('now', Fechas::tz()))->format('H:i'),
-                'redactor_id' => $redactor ?: $u->id, 'turnos' => json_encode($turnos, JSON_UNESCAPED_UNICODE), 'creado_en' => now(), 'creado_por_id' => $u->id, 'actualizado_en' => now(), 'actualizado_por_id' => $u->id]);
+                'redactor_id' => $redactor ?: $u->id, 'turnos' => TextoCifrado::cifrarJson($turnos), 'creado_en' => now(), 'creado_por_id' => $u->id, 'actualizado_en' => now(), 'actualizado_por_id' => $u->id]);
 
             return $id;
         });
@@ -211,6 +221,7 @@ class InformeFdsService
     {
         ComoUsuario::autorizado($u, function () use ($u, $id, $d, $version) {
             $i = DB::table(self::TABLA)->where('id', $id)->lockForUpdate()->first() ?? throw new ErrorNegocio('Informe de fin de semana no encontrado.');
+            $this->exigirPuedeEditar($i->fecha_viernes, $u);
             if ($version !== null && $version !== '' && (string) $i->actualizado_en !== $version) {
                 throw new ErrorNegocio('Otro compañero ha guardado este informe mientras lo editabas. Recarga para ver sus cambios (lo que escribiste sigue en el formulario).');
             }
@@ -225,7 +236,7 @@ class InformeFdsService
             $fe = (string) ($d['fecha_elaboracion'] ?? '');
             DB::table(self::TABLA)->where('id', $id)->update(['nombre' => mb_substr(trim((string) ($d['nombre'] ?? '')), 0, 200) ?: $i->nombre, 'idioma' => ($d['idioma'] ?? '') === 'es' ? 'es' : 'ca',
                 'fecha_elaboracion' => preg_match('/^\d{4}-\d{2}-\d{2}$/', $fe) ? $fe : null, 'hora_elaboracion' => $hora,
-                'redactor_id' => $redactor, 'turnos' => json_encode(self::normalizar($d['turnos'] ?? []), JSON_UNESCAPED_UNICODE), 'actualizado_en' => now(), 'actualizado_por_id' => $u->id]);
+                'redactor_id' => $redactor, 'turnos' => TextoCifrado::cifrarJson(self::normalizar($d['turnos'] ?? [])), 'actualizado_en' => now(), 'actualizado_por_id' => $u->id]);
         });
     }
 
@@ -234,7 +245,8 @@ class InformeFdsService
     {
         return ComoUsuario::autorizado($u, function () use ($u, $id, $soloVacios) {
             $i = DB::table(self::TABLA)->where('id', $id)->lockForUpdate()->first() ?? throw new ErrorNegocio('Informe de fin de semana no encontrado.');
-            $t = self::normalizar($i->turnos);
+            $this->exigirPuedeEditar($i->fecha_viernes, $u);
+            $t = self::turnosDe($i);
             $imp = 0;
             foreach ($this->textosHojas(substr($i->fecha_viernes, 0, 10)) as $k => $txt) {
                 if ($txt !== '' && (! $soloVacios || trim($t[$k]['texto']) === '')) {
@@ -243,22 +255,35 @@ class InformeFdsService
                 }
             }
             if ($imp) {
-                DB::table(self::TABLA)->where('id', $id)->update(['turnos' => json_encode($t, JSON_UNESCAPED_UNICODE), 'actualizado_en' => now(), 'actualizado_por_id' => $u->id]);
+                DB::table(self::TABLA)->where('id', $id)->update(['turnos' => TextoCifrado::cifrarJson($t), 'actualizado_en' => now(), 'actualizado_por_id' => $u->id]);
             }
 
             return ['importados' => $imp];
         });
     }
 
+    /** Lo hace y lo cambia quien trabaja el domingo por la tarde de ese fin de semana, el administrador o un responsable del cuadrante. */
+    public function puedeEditar(string $ref, Policia $u): bool
+    {
+        return $u->gestionaCuadrante() || $this->hojas->deTurno(self::rango(substr($ref, 0, 10))['domingo'], 'noche')->contains('id', $u->id);
+    }
+
+    private function exigirPuedeEditar(string $ref, Policia $u): void
+    {
+        if (! $this->puedeEditar($ref, $u)) {
+            throw new ErrorNegocio(self::SOLO_EDITAN);
+        }
+    }
+
     public function puedeEliminar(object $i, Policia $u): bool
     {
-        return $u->gestionaCuadrante() || (int) $i->creado_por_id === (int) $u->id;
+        return $u->gestionaCuadrante() || ((int) $i->creado_por_id === (int) $u->id && $this->puedeEditar($i->fecha_viernes, $u));
     }
 
     /** Quien lo hizo (lo creó o figura como redactor), o un mando, avisa de que está listo. */
     public function puedeNotificar(object $i, Policia $u): bool
     {
-        return $this->puedeEliminar($i, $u) || (int) $i->redactor_id === (int) $u->id;
+        return $u->gestionaCuadrante() || in_array((int) $u->id, [(int) $i->creado_por_id, (int) $i->redactor_id], true);
     }
 
     /**
@@ -348,7 +373,7 @@ class InformeFdsService
         $r = self::rango(substr($i->fecha_viernes, 0, 10));
         $red = $i->redactor_id ? Policia::find($i->redactor_id) : null;
         $num = $red ? ($red->numero_interno ?: $red->username) : null;
-        $t = self::normalizar($i->turnos);
+        $t = self::turnosDe($i);
         $bloques = [];
         foreach (self::DIAS as $d) {
             foreach (self::TURNOS as $tu) {

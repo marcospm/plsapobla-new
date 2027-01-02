@@ -14,6 +14,11 @@
     </ul>
 </div>
 
+<div class="guia-caja guia-info">
+    <p class="guia-caja-titulo">Quién lo puede hacer</p>
+    <p class="mb-0">Solo lo pueden crear y cambiar <strong>los agentes de servicio el domingo por la tarde</strong> de ese fin de semana, el administrador y los responsables del cuadrante. Los demás lo pueden leer y descargar.</p>
+</div>
+
 <h2 class="guia-part">Crear el informe</h2>
 
 <x-guia-paso numero="1" titulo="Toca «Informe de fin de semana»" img="i01-inicio.png" alt="Inicio con el botón Informe de fin de semana">
@@ -34,7 +39,7 @@
 
 <x-guia-paso numero="4" titulo="Escribe los servicios destacados y toca «Guardar»" img="i04-turnos.png" movil alt="Un turno del informe, con los agentes de turno y los servicios destacados">
     <p>Arriba, en <strong>Datos del comunicado</strong>, revisa el idioma, quién redacta, la fecha y la hora.</p>
-    <p>En <strong>Turnos del fin de semana</strong>, toca cada día para abrirlo. Los agentes que están <strong>de turno</strong> ya salen marcados según el cuadrante. Si alguno no es correcto, toca <strong>Cambiar agentes</strong>.</p>
+    <p>En <strong>Turnos del fin de semana</strong>, el viernes sale abierto para que empieces por él. El sábado y el domingo salen plegados: tócalos para abrirlos. Los agentes que están <strong>de turno</strong> ya salen marcados según el cuadrante. Si alguno no es correcto, toca <strong>Cambiar agentes</strong>.</p>
     <p>En <strong>Servicios destacados</strong> escribe un servicio por línea. Si en un turno no hay nada que contar, déjalo vacío: no saldrá en el informe. Con los botones de arriba puedes poner negrita, cursiva, subrayado o una lista numerada.</p>
     <p>Si después cambia el cuadrante, el informe te lo dice: toca <strong>Poner los del cuadrante</strong> para actualizar los agentes.</p>
     @if ($conHojas)
@@ -50,7 +55,7 @@
 
 <div class="guia-caja guia-info">
     <p class="guia-caja-titulo">Si solo quieres leerlo</p>
-    <p class="mb-0">En la lista, toca <strong>Leer</strong>: se abre el informe sin nada que rellenar, y desde ahí lo puedes descargar. Si te llega el aviso de que está terminado, al tocarlo se abre así. Para cambiarlo, toca <strong>Editar</strong>.</p>
+    <p class="mb-0">En la lista, toca <strong>Leer</strong>: se abre el informe sin nada que rellenar, y desde ahí lo puedes descargar. Si te llega el aviso de que está terminado, al tocarlo se abre así. Si lo puedes cambiar, en la lista te sale también <strong>Editar</strong>.</p>
 </div>
 
 <div class="guia-caja guia-info">

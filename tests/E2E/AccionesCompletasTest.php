@@ -2,6 +2,7 @@
 
 namespace Tests\E2E;
 
+use App\Services\HojaServicioService;
 use App\Services\InformeFdsService;
 use Illuminate\Support\Facades\DB;
 
@@ -16,6 +17,12 @@ class AccionesCompletasTest extends E2ETestCase
             'vacaciones' => ['minDotacionPorTurno' => 0, 'maxPersonasPorGrupo' => 9]]);
         $this->ok(1, '/cuadrantes/generar', ['grupo' => 1, 'desde' => $this->dia(-20), 'hasta' => $this->dia(150), 'fase' => 0]);
         $this->ok(1, '/cuadrantes/generar', ['grupo' => 2, 'desde' => $this->dia(-20), 'hasta' => $this->dia(150), 'fase' => 3]);
+    }
+
+    /** @return array<string, array{agentes: list<string>, texto: string}> los turnos del último informe, descifrados */
+    private function turnosDelInforme(): array
+    {
+        return InformeFdsService::turnosDe($this->ultimo('app_informes_fin_de_semana'));
     }
 
     private function estado(string $tabla, int $id): string
@@ -101,18 +108,49 @@ class AccionesCompletasTest extends E2ETestCase
 
     public function test_el_informe_semanal_copia_las_hojas_y_se_notifica(): void
     {
-        $viernes = date('Y-m-d', strtotime('last friday', strtotime($this->dia(-3))));
+        $viernes = InformeFdsService::rango($this->domingoTarde(self::AGENTE, $this->dia(70)))['viernes'];
+        DB::table(InformeFdsService::TABLA)->delete();
         $this->ok(1, '/informes-fin-de-semana', ['fecha_ref' => $viernes, 'idioma' => 'es', 'redactor_id' => self::AGENTE]);
         $id = (int) $this->ultimo('app_informes_fin_de_semana')->id;
         DB::table('app_hojas_servicio')->insert(['fecha' => $viernes, 'turno' => 'noche', 'agentes' => '[]', 'servicios' => json_encode([['hora' => '20:00', 'descripcion' => 'Control en la plaza']]), 'creado_en' => now(), 'creado_por_id' => 1]);
         $this->ok(self::AGENTE, "/informes-fin-de-semana/{$id}/importar");
-        $this->assertStringContainsString('Control en la plaza', (string) DB::table('app_informes_fin_de_semana')->where('id', $id)->value('turnos'));
+        $this->assertSame('20:00 Control en la plaza', $this->turnosDelInforme()['viernes_noche']['texto']);
 
         $this->assertStringContainsString('No hay nadie configurado', $this->rechazado(self::AGENTE, "/informes-fin-de-semana/{$id}/notificar"));
         $this->guardarReglas(['informeFinDeSemana' => ['destinatariosIds' => [5]]]);
         $this->rechazado(4, "/informes-fin-de-semana/{$id}/notificar");
         $this->ok(self::AGENTE, "/informes-fin-de-semana/{$id}/notificar");
         $this->assertSame(1, DB::table('app_notificaciones')->where('user_id', 5)->where('message', 'like', '%ha terminado el informe de fin de semana%')->count());
+    }
+
+    public function test_el_informe_solo_lo_cambia_quien_trabaja_el_domingo_por_la_tarde_o_gestiona_el_cuadrante(): void
+    {
+        $domingo = $this->domingoTarde(self::AGENTE, $this->dia(70));
+        DB::table(InformeFdsService::TABLA)->delete();
+        $deTarde = app(HojaServicioService::class)->deTurno($domingo, 'noche')->pluck('id')->all();
+        [$otro, $responsable] = DB::table('policias')->where('activo', true)->where('id', '!=', 1)->whereNotIn('id', $deTarde)->orderBy('id')->limit(2)->pluck('id')->all();
+        $this->guardarReglas(['cuadrante' => ['ajustadoresIds' => [$responsable]]]);
+        $nuevo = ['fecha_ref' => $domingo, 'idioma' => 'es'];
+
+        $this->assertStringContainsString('domingo por la tarde', $this->rechazado($otro, '/informes-fin-de-semana', $nuevo));
+        $this->ok(self::AGENTE, '/informes-fin-de-semana', $nuevo);
+        $url = '/informes-fin-de-semana/'.$this->ultimo('app_informes_fin_de_semana')->id;
+
+        foreach ([1, $responsable, self::AGENTE] as $quien) {
+            $this->puedeVer($quien, '/informes-fin-de-semana')->assertSee($url.'"', false);
+            $this->puedeVer($quien, $url)->assertSee('id="form-fds"', false);
+            $this->ok($quien, $url, ['idioma' => 'es', 'nombre' => "Lo cambia {$quien}"]);
+            $this->assertSame("Lo cambia {$quien}", $this->ultimo('app_informes_fin_de_semana')->nombre);
+        }
+
+        // Los demás solo lo leen, aunque abran la dirección de editar.
+        $this->puedeVer($otro, '/informes-fin-de-semana')->assertSee("{$url}/leer", false)->assertDontSee($url.'"', false);
+        $this->puedeVer($otro, $url)->assertSee('Descargar PDF')->assertDontSee('id="form-fds"', false);
+        $this->rechazado($otro, $url, ['idioma' => 'es', 'nombre' => 'No debe']);
+        $this->rechazado($otro, "{$url}/importar");
+        $this->rechazado($otro, "{$url}/eliminar");
+        $this->assertSame('Lo cambia '.self::AGENTE, $this->ultimo('app_informes_fin_de_semana')->nombre);
+        $this->guardarReglas(['cuadrante' => ['ajustadoresIds' => [0]]]);
     }
 
     public function test_sin_hojas_de_servicio_el_informe_ni_las_nombra_ni_las_copia(): void
@@ -127,7 +165,7 @@ class AccionesCompletasTest extends E2ETestCase
             $this->ok(1, '/informes-fin-de-semana', ['fecha_ref' => $fecha, 'idioma' => 'es']);
             $id = (int) $this->ultimo('app_informes_fin_de_semana')->id;
             $this->ok(1, "/informes-fin-de-semana/{$id}/importar", ['todos' => 1]);
-            $this->assertStringNotContainsString('Servicio de la hoja', (string) DB::table('app_informes_fin_de_semana')->where('id', $id)->value('turnos'));
+            $this->assertStringNotContainsString('Servicio de la hoja', json_encode($this->turnosDelInforme()));
             foreach ([1, self::AGENTE] as $quien) {
                 foreach (['/informes-fin-de-semana', '/informes-fin-de-semana/nuevo', "/informes-fin-de-semana/{$id}", '/guias/informe-semanal'] as $url) {
                     $this->puedeVer($quien, $url)->assertDontSee(route('hojas-servicio.index').'"', false);
@@ -138,7 +176,7 @@ class AccionesCompletasTest extends E2ETestCase
         } finally {
             $this->guardarReglas(['dashboard' => ['modulos' => ['hojasServicio' => true]]]);
         }
-        $this->puedeVer(self::AGENTE, "/informes-fin-de-semana/{$id}")->assertSee('Copiar de las hojas de servicio');
+        $this->puedeVer(1, "/informes-fin-de-semana/{$id}")->assertSee('Copiar de las hojas de servicio');
     }
 
     public function test_el_informe_sale_con_los_agentes_de_turno_y_sin_los_ausentes(): void
@@ -156,9 +194,9 @@ class AccionesCompletasTest extends E2ETestCase
         [$pid, $fecha, $cual, $numero] = $ausente;
         $this->ok(1, '/bajas', ['policia_id' => $pid, 'fecha_inicio' => $fecha, 'fecha_fin' => $fecha, 'motivo' => 'Gripe']);
 
-        $this->ok(self::AGENTE, '/informes-fin-de-semana', ['fecha_ref' => $rango['sabado'], 'idioma' => 'es']);
+        $this->ok(1, '/informes-fin-de-semana', ['fecha_ref' => $rango['sabado'], 'idioma' => 'es']);
         $informe = $this->ultimo('app_informes_fin_de_semana');
-        $turnos = json_decode($informe->turnos, true);
+        $turnos = $this->turnosDelInforme();
         foreach ($rango as $dia => $f) {
             foreach (['dia', 'noche'] as $t) {
                 $this->assertEqualsCanonicalizing(array_map('strval', array_values($turno($f, $t))), $turnos["{$dia}_{$t}"]['agentes'], "{$dia} {$t}");
@@ -166,13 +204,17 @@ class AccionesCompletasTest extends E2ETestCase
         }
         $clave = array_search($fecha, $rango, true)."_{$cual}";
         $this->assertNotContains($numero, $turnos[$clave]['agentes'], 'El que está de baja no sale');
-        $this->puedeVer(self::AGENTE, "/informes-fin-de-semana/{$informe->id}")->assertSee('Cambiar agentes')->assertSee('Poner los del cuadrante')
+        $this->puedeVer(1, "/informes-fin-de-semana/{$informe->id}")->assertSee('Cambiar agentes')->assertSee('Poner los del cuadrante')
             ->assertSee('Servicios destacados')->assertSee('Datos del comunicado')->assertSee('Descargar PDF')->assertSee('Copiar texto');
+
+        // Se empieza a escribir por el viernes: sale abierto, y los otros dos días, plegados.
+        preg_match_all('#<details class="fds-dia-block"([^>]*)>\s*<summary><span>(\S+)#u', $this->puedeVer(1, "/informes-fin-de-semana/{$informe->id}")->getContent(), $dias);
+        $this->assertSame(['Viernes' => 'open', 'Sábado' => '', 'Domingo' => ''], array_combine($dias[2], array_map('trim', $dias[1])));
 
         // Lo cambiado a mano se queda como está.
         $turnos[$clave]['agentes'] = [$numero];
-        $this->ok(self::AGENTE, "/informes-fin-de-semana/{$informe->id}", ['idioma' => 'es', 'turnos' => $turnos]);
-        $this->assertSame([$numero], json_decode($this->ultimo('app_informes_fin_de_semana')->turnos, true)[$clave]['agentes']);
+        $this->ok(1, "/informes-fin-de-semana/{$informe->id}", ['idioma' => 'es', 'turnos' => $turnos]);
+        $this->assertSame([$numero], $this->turnosDelInforme()[$clave]['agentes']);
     }
 
     public function test_los_servicios_del_informe_llevan_formato_y_los_antiguos_siguen_igual(): void
@@ -191,7 +233,7 @@ class AccionesCompletasTest extends E2ETestCase
         $turnos = ['viernes_dia' => ['texto' => '<div onclick="x()"><b>Robo</b> en la plaza<script>alert("malo")</script></div><div>Atestado <a href="javascript:x()">aquí</a></div>'], 'viernes_noche' => ['agentes' => ['4'], 'texto' => '<div><br></div>'],
             'sabado_dia' => ['texto' => str_repeat('<div><b>Largo</b></div>', 2000)]];
         $this->ok(1, $url, ['idioma' => 'es', 'turnos' => $turnos]);
-        $guardado = json_decode($this->ultimo('app_informes_fin_de_semana')->turnos, true);
+        $guardado = $this->turnosDelInforme();
         $this->assertSame('<p><strong>Robo</strong> en la plaza</p><p>Atestado aquí</p>', $guardado['viernes_dia']['texto']);
         $this->assertSame('', $guardado['viernes_noche']['texto'], 'Un cuadro vacío no cuenta como escrito');
         $this->assertStringEndsWith('</p>', $guardado['sabado_dia']['texto']);

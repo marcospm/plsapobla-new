@@ -171,7 +171,7 @@ class AvisosEnLaAppTest extends E2ETestCase
     public function test_quien_hace_el_informe_semanal_lo_notifica(): void
     {
         $this->guardarReglas(['informeFinDeSemana' => ['destinatariosIds' => [self::DEST]]]);
-        $this->ok(self::SOL, '/informes-fin-de-semana', ['fecha_ref' => $this->dia(-21), 'idioma' => 'es']);
+        $this->ok(self::SOL, '/informes-fin-de-semana', ['fecha_ref' => $this->domingoTarde(self::SOL, $this->dia(1)), 'idioma' => 'es']);
         $url = '/informes-fin-de-semana/'.$this->ultimo('app_informes_fin_de_semana')->id;
         $this->puedeVer(self::SOL, $url)->assertSee('Cuando lo termines')->assertSee('id="fds-notificar"', false);
         $this->puedeVer(3, $url)->assertDontSee('id="fds-notificar"', false);

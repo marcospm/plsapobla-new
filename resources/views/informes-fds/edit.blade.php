@@ -8,7 +8,6 @@
     $tv = fn ($k, $campo) => old("turnos.$k.$campo", $turnos[$k][$campo]);
     $numeros = $plantel->map(fn ($p) => (string) ($p->numero_interno ?: $p->id))->all();
     $redacta = $plantel->firstWhere('id', $i->redactor_id);
-    $hoy = array_search(\App\Support\Fechas::hoy(), $rango, true) ?: 'viernes';
     $nombres = ['viernes' => 'Viernes', 'sabado' => 'Sábado', 'domingo' => 'Domingo'];
 @endphp
 <div class="container">
@@ -55,7 +54,8 @@
                         <button type="button" class="btn btn-primary btn-sm">Marcar los del cuadrante</button>
                     </div>
                     @foreach ($S::DIAS as $dia)
-                        <details class="fds-dia-block" @if ($dia === $hoy) open @endif>
+                        {{-- Se empieza a escribir por el viernes: los otros dos días salen plegados. --}}
+                        <details class="fds-dia-block" @if ($dia === 'viernes') open @endif>
                             <summary><span>{{ $nombres[$dia] }} · {{ $S::es($rango[$dia]) }}</span> <span class="fds-dia-estado" data-dia="{{ $dia }}"></span></summary>
                             <div class="fds-dia-body">
                             @foreach ($S::TURNOS as $tu)

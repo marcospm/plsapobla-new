@@ -3,6 +3,7 @@
 namespace Tests\E2E;
 
 use App\Models\Policia;
+use App\Services\HojaServicioService;
 use App\Support\AgendaAgentes;
 use App\Support\AppState;
 use App\Support\CuadranteMensual;
@@ -172,6 +173,18 @@ abstract class E2ETestCase extends TestCase
         $this->assertNotNull($d, "El agente {$pid} no tiene días de trabajo desde {$desde}");
 
         return [substr($d->fecha, 0, 10), $d->turno];
+    }
+
+    /** Primer domingo desde $desde en que el agente trabaja por la tarde: puede hacer el informe de ese fin de semana. */
+    protected function domingoTarde(int $pid, string $desde): string
+    {
+        for ($i = 0; $i < 90; $i++) {
+            $f = date('Y-m-d', strtotime("{$desde} +{$i} days"));
+            if (Fechas::diaSemana($f) === 0 && app(HojaServicioService::class)->deTurno($f, 'noche')->contains('id', $pid)) {
+                return $f;
+            }
+        }
+        $this->fail("El agente {$pid} no trabaja ningún domingo por la tarde desde {$desde}");
     }
 
     /**

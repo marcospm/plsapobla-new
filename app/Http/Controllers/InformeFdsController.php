@@ -33,7 +33,9 @@ class InformeFdsController extends Controller
             $q->where(fn ($w) => $w->where('nombre', 'like', '%'.addcslashes($t, '%_\\').'%')->orWhereRaw('cast(fecha_viernes as char) like ?', ['%'.addcslashes($t, '%_\\').'%']));
         }
 
-        return view('informes-fds.index', ['lista' => $q->paginate(10)->withQueryString(), 'f' => $request->only('desde', 'hasta', 'texto'), 'nums' => Policia::pluck('numero_interno', 'id')]);
+        $lista = $q->paginate(10)->withQueryString();
+
+        return view('informes-fds.index', ['lista' => $lista, 'editables' => $lista->getCollection()->filter(fn ($i) => $this->svc->puedeEditar($i->fecha_viernes, $request->user()))->pluck('id')->all(), 'f' => $request->only('desde', 'hasta', 'texto'), 'nums' => Policia::pluck('numero_interno', 'id')]);
     }
 
     /** El administrador o un responsable del cuadrante elige si se recuerda el informe, qué día y a qué hora. */
@@ -82,8 +84,11 @@ class InformeFdsController extends Controller
     public function edit(Request $request, int $id)
     {
         $i = $this->svc->find($id) ?? abort(404);
+        if (! $this->svc->puedeEditar($i->fecha_viernes, $request->user())) {
+            return $this->leer($id);
+        }
 
-        return view('informes-fds.edit', ['i' => $i, 'doc' => S::documento($i), 'turnos' => S::normalizar($i->turnos), 'rango' => S::rango(substr($i->fecha_viernes, 0, 10)),
+        return view('informes-fds.edit', ['i' => $i, 'doc' => S::documento($i), 'turnos' => S::turnosDe($i), 'rango' => S::rango(substr($i->fecha_viernes, 0, 10)),
             'plantel' => $this->plantel(), 'cuadrante' => $this->svc->agentesDeTurno(substr($i->fecha_viernes, 0, 10)), 'L' => S::I18N[$i->idioma === 'es' ? 'es' : 'ca'], 'puedeEliminar' => $this->svc->puedeEliminar($i, $request->user()),
             'puedeNotificar' => $this->svc->puedeNotificar($i, $request->user()), 'destinatarios' => $this->svc->destinatarios(),
             'notificadoPor' => $i->notificado_por_id ? Policia::find($i->notificado_por_id) : null,

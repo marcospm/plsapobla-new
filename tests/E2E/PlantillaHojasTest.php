@@ -83,7 +83,7 @@ class PlantillaHojasTest extends E2ETestCase
         // Guardar otra vez, sin tocarla, no la pierde.
         $this->ok(3, "/hojas-servicio/{$id}", $this->formulario($html, "/hojas-servicio/{$id}"));
         $this->assertStringContainsString('Control de velocidad', strstr((string) $this->puedeVer(3, "/hojas-servicio/{$id}")->getContent(), 'class="parte"'));
-        $this->assertSame('Control de velocidad', json_decode(DB::table('app_hojas_servicio')->where('id', $id)->value('ordenes_ejecutadas'), true)[0]['ordenTitulo']);
+        $this->assertSame('Control de velocidad', HojaServicioService::json(DB::table('app_hojas_servicio')->where('id', $id)->value('ordenes_ejecutadas'))[0]['ordenTitulo']);
         // Ni el aviso del turno dice «sin título».
         $aviso = (new \ReflectionMethod(AvisosTurnoService::class, 'mensaje'))->invoke(app(AvisosTurnoService::class), 'ordenes', $f, $turno);
         $this->assertStringContainsString('Control de velocidad', $aviso[0]);

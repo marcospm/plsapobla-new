@@ -184,7 +184,7 @@ class AvisosTurnoTest extends E2ETestCase
 
         // Si el de ese fin de semana ya está notificado, no se recuerda; si está a medias, sí.
         $viernes = InformeFdsService::rango($otro)['viernes'];
-        $this->ok($agentes[0], '/informes-fin-de-semana', ['fecha_ref' => $otro, 'idioma' => 'es']);
+        $this->ok($this->deTurno($otro, 'noche')[0], '/informes-fin-de-semana', ['fecha_ref' => $otro, 'idioma' => 'es']);
         DB::table(InformeFdsService::TABLA)->where('fecha_viernes', $viernes)->update(['notificado_en' => now()]);
         $this->assertSame([], $this->enviar("{$otro} 19:30", 'informe'));
         DB::table(InformeFdsService::TABLA)->where('fecha_viernes', $viernes)->update(['notificado_en' => null]);
@@ -222,7 +222,7 @@ class AvisosTurnoTest extends E2ETestCase
         [$f, $otro] = $miercoles;
         $this->assertSame([], $this->enviar("{$f} 09:59", 'informe'));
         $viernes = date('Y-m-d', strtotime("{$f} -5 days"));
-        $this->ok($this->deTurno($f, 'dia')[0], '/informes-fin-de-semana', ['fecha_ref' => $viernes, 'idioma' => 'es']);
+        $this->ok(1, '/informes-fin-de-semana', ['fecha_ref' => $viernes, 'idioma' => 'es']);
         DB::table(InformeFdsService::TABLA)->where('fecha_viernes', $viernes)->update(['notificado_en' => now()]);
         $this->assertSame([], $this->enviar("{$f} 10:00", 'informe'));
         DB::table(InformeFdsService::TABLA)->where('fecha_viernes', $viernes)->update(['notificado_en' => null]);

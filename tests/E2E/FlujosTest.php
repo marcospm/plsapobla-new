@@ -7,6 +7,7 @@ use App\Http\Controllers\TurnoExtraController;
 use App\Mail\EnlaceCambiarContrasena;
 use App\Models\Policia;
 use App\Services\CuadranteAdminService;
+use App\Services\HojaServicioService;
 use App\Services\MapaService;
 use App\Services\MaterialService;
 use App\Support\AppState;
@@ -487,7 +488,7 @@ class FlujosTest extends E2ETestCase
         // Al crear la hoja de ese turno: la orden se precarga en «Órdenes ejecutadas» y todo sale en la hoja.
         $this->ok(3, '/hojas-servicio', ['fecha' => $f1, 'turno' => 'dia']);
         $h = $this->ultimo('app_hojas_servicio');
-        $this->assertSame([(int) $o->id], array_column(json_decode($h->ordenes_ejecutadas, true), 'ordenId'));
+        $this->assertSame([(int) $o->id], array_column(HojaServicioService::json($h->ordenes_ejecutadas), 'ordenId'));
         $this->puedeVer(3, "/hojas-servicio/{$h->id}")->assertSee('Previst per al torn')->assertSee('Control de alcoholemia')->assertSee('Vigilancia en la salida del colegio a las 14:00');
 
         // Quitar lo previsto de un turno.

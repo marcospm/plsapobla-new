@@ -9,6 +9,7 @@ use App\Support\ComoUsuario;
 use App\Support\CuadranteMensual;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
+use App\Support\TextoCifrado;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -29,16 +30,22 @@ class HojaServicioService
 
     public function __construct(private Ausencias $ausencias) {}
 
+    /** Una lista de la hoja: en la base va cifrada. */
     public static function json(mixed $v): array
     {
-        $a = is_string($v) ? json_decode($v, true) : (array) $v;
+        $a = is_string($v) ? json_decode((string) TextoCifrado::leer($v), true) : (array) $v;
 
         return is_array($a) ? $a : [];
     }
 
     public function find(int $id): ?object
     {
-        return DB::table(self::TABLA)->where('id', $id)->first();
+        $h = DB::table(self::TABLA)->where('id', $id)->first();
+        if ($h) {
+            $h->notas = TextoCifrado::leer($h->notas);
+        }
+
+        return $h;
     }
 
     /**
@@ -167,8 +174,8 @@ class HojaServicioService
                 return (int) $id; // ya existe: se abre la misma
             }
             $id = $this->ausencias->siguienteId(self::TABLA, 'hojasServicio');
-            DB::table(self::TABLA)->insert(['id' => $id, 'fecha' => $f, 'turno' => $turno, 'agentes' => json_encode($this->deTurno($f, $turno)->map(fn ($p) => self::agente($p))->all()),
-                'servicios' => json_encode(self::serviciosVacios()), 'ordenes_ejecutadas' => json_encode($this->ordenesPrecargadas($f, $turno), JSON_UNESCAPED_UNICODE), 'notas' => '', 'creado_en' => now(), 'creado_por_id' => $u->id, 'actualizado_en' => now(), 'actualizado_por_id' => $u->id]);
+            DB::table(self::TABLA)->insert(['id' => $id, 'fecha' => $f, 'turno' => $turno, 'agentes' => TextoCifrado::cifrarJson($this->deTurno($f, $turno)->map(fn ($p) => self::agente($p))->all()),
+                'servicios' => TextoCifrado::cifrarJson(self::serviciosVacios()), 'ordenes_ejecutadas' => TextoCifrado::cifrarJson($this->ordenesPrecargadas($f, $turno)), 'notas' => '', 'creado_en' => now(), 'creado_por_id' => $u->id, 'actualizado_en' => now(), 'actualizado_por_id' => $u->id]);
 
             return $id;
         });
@@ -231,8 +238,8 @@ class HojaServicioService
                 }
                 unset($a);
             }
-            DB::table(self::TABLA)->where('id', $id)->update(['servicios' => json_encode($serv, JSON_UNESCAPED_UNICODE), 'ordenes_ejecutadas' => json_encode($ord, JSON_UNESCAPED_UNICODE),
-                'agentes' => json_encode($agentes, JSON_UNESCAPED_UNICODE), 'notas' => mb_substr(trim((string) ($d['notas'] ?? '')), 0, 4000), 'actualizado_en' => now(), 'actualizado_por_id' => $u->id]);
+            DB::table(self::TABLA)->where('id', $id)->update(['servicios' => TextoCifrado::cifrarJson($serv), 'ordenes_ejecutadas' => TextoCifrado::cifrarJson($ord),
+                'agentes' => TextoCifrado::cifrarJson($agentes), 'notas' => TextoCifrado::cifrar(mb_substr(trim((string) ($d['notas'] ?? '')), 0, 4000)), 'actualizado_en' => now(), 'actualizado_por_id' => $u->id]);
 
             return true;
         });
@@ -275,7 +282,7 @@ class HojaServicioService
                 }
                 $ag->forget($pid);
             }
-            DB::table(self::TABLA)->where('id', $id)->update(['agentes' => json_encode($ag->sortBy(fn ($a) => str_pad((string) $a['numeroInterno'], 10, '0', STR_PAD_LEFT))->values()->all(), JSON_UNESCAPED_UNICODE), 'actualizado_en' => now()]);
+            DB::table(self::TABLA)->where('id', $id)->update(['agentes' => TextoCifrado::cifrarJson($ag->sortBy(fn ($a) => str_pad((string) $a['numeroInterno'], 10, '0', STR_PAD_LEFT))->values()->all()), 'actualizado_en' => now()]);
         });
     }
 
@@ -306,7 +313,10 @@ class HojaServicioService
         return DB::table(self::TABLA_PREVISTAS.' as v')->leftJoin('ordenes_servicio as o', 'o.id', '=', 'v.orden_id')
             ->whereBetween('v.fecha', [$desde, $hasta])->orderBy('v.fecha')->orderBy('v.id')
             ->get(['v.id', 'v.fecha', 'v.turno', 'v.orden_id', 'v.instruccion', 'v.creado_por_id', 'o.titulo as orden_titulo', 'o.fecha as orden_fecha'])
-            ->each(fn ($v) => $v->fecha = substr((string) $v->fecha, 0, 10));
+            ->each(function ($v) {
+                $v->fecha = substr((string) $v->fecha, 0, 10);
+                $v->instruccion = TextoCifrado::leer($v->instruccion);
+            });
     }
 
     /**
@@ -373,13 +383,14 @@ class HojaServicioService
         return ComoUsuario::autorizado($u, function () use ($u, $claves, $elementos) {
             $n = 0;
             foreach ($claves as [$f, $turno]) {
+                // Las instrucciones van cifradas: se comparan ya leídas, no en la consulta.
+                $previstas = $this->previstas($f, $turno);
                 foreach ($elementos as $e) {
-                    $igual = DB::table(self::TABLA_PREVISTAS)->where('fecha', $f)->where('turno', $turno)
-                        ->when($e['orden_id'], fn ($q) => $q->where('orden_id', $e['orden_id']), fn ($q) => $q->whereNull('orden_id')->where('instruccion', $e['instruccion']))->exists();
+                    $igual = $previstas->contains(fn ($v) => $e['orden_id'] ? (int) $v->orden_id === $e['orden_id'] : $v->orden_id === null && $v->instruccion === $e['instruccion']);
                     if ($igual) {
                         continue;
                     }
-                    DB::table(self::TABLA_PREVISTAS)->insert(['fecha' => $f, 'turno' => $turno] + $e + ['creado_en' => now(), 'creado_por_id' => $u->id]);
+                    DB::table(self::TABLA_PREVISTAS)->insert(['fecha' => $f, 'turno' => $turno, 'orden_id' => $e['orden_id'], 'instruccion' => TextoCifrado::cifrar($e['instruccion']), 'creado_en' => now(), 'creado_por_id' => $u->id]);
                     $n++;
                 }
             }
@@ -407,15 +418,15 @@ class HojaServicioService
     /** Se elimina una orden del catálogo: lo anotado en las hojas y lo previsto en los turnos se queda con su título. */
     public static function guardarTituloDeOrden(int $ordenId, string $titulo): void
     {
-        DB::table(self::TABLA_PREVISTAS)->where('orden_id', $ordenId)->update(['instruccion' => $titulo]);
-        foreach (DB::table(self::TABLA)->where('ordenes_ejecutadas', 'like', '%"ordenId"%')->get(['id', 'ordenes_ejecutadas']) as $h) {
+        DB::table(self::TABLA_PREVISTAS)->where('orden_id', $ordenId)->update(['instruccion' => TextoCifrado::cifrar($titulo)]);
+        foreach (DB::table(self::TABLA)->select(['id', 'ordenes_ejecutadas'])->lazyById(200) as $h) {
             $ordenes = self::json($h->ordenes_ejecutadas);
             $suyas = array_keys(array_filter($ordenes, fn ($o) => (int) ($o['ordenId'] ?? 0) === $ordenId));
             foreach ($suyas as $i) {
                 $ordenes[$i]['ordenTitulo'] = $titulo;
             }
             if ($suyas) {
-                DB::table(self::TABLA)->where('id', $h->id)->update(['ordenes_ejecutadas' => json_encode($ordenes, JSON_UNESCAPED_UNICODE)]);
+                DB::table(self::TABLA)->where('id', $h->id)->update(['ordenes_ejecutadas' => TextoCifrado::cifrarJson($ordenes)]);
             }
         }
     }

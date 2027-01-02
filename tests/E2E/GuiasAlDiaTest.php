@@ -122,7 +122,7 @@ class GuiasAlDiaTest extends E2ETestCase
         'informe-semanal' => [
             '/inicio' => ['Documentación e informes', 'Informe de fin de semana'],
             '/informes-fin-de-semana' => ['Nuevo informe'],
-            '/informes-fin-de-semana/nuevo' => ['Fin de semana', 'Idioma', 'Agente que redacta', 'Nombre (opcional)', 'Crear informe'],
+            '/informes-fin-de-semana/nuevo' => ['Fin de semana', 'Idioma', 'Agente que redacta', 'Nombre (opcional)', 'Crear informe', 'los agentes de servicio el domingo por la tarde'],
         ],
         'material' => [
             '/inicio' => ['Material y buzón', 'Vestuario', 'Armamento'],
