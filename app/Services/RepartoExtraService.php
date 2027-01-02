@@ -502,9 +502,11 @@ class RepartoExtraService
             if ($val['ok']) {
                 $pueden[] = $g;
             } else {
-                $avisos[(int) $g['rep']] = ['titulo' => 'Ya no te puede tocar', 'texto' => $val['porque'].' No hace falta que te quites.'];
+                $avisos[(int) $g['rep']] = ['titulo' => 'Ya no te puede tocar', 'texto' => $val['porque'].' No hace falta que te quites.', 'periodo' => $g['periodo']];
             }
         }
+        $avisos = array_map(fn (array $a) => ['titulo' => $a['titulo'], 'texto' => $a['texto']
+            .(collect($pueden)->contains(fn ($g) => $g['periodo'] === $a['periodo']) ? ' En el reparto se salta y cuentan los demás turnos de esa lista.' : '')], $avisos);
 
         $chocan = [];
         foreach ($pueden as $i => $uno) {
@@ -531,13 +533,35 @@ class RepartoExtraService
             $texto = $otros->count() === 1
                 ? 'No puedes hacer este turno y '.$nombre($otros[0]).($otros[0]['razon'] ? ": {$otros[0]['razon']}" : '').'.'
                 : 'Si te toca uno de estos, ya no te puede tocar este: '.$otros->map(fn (array $x) => $nombre($x).($x['razon'] ? " ({$x['razon']})" : ''))->implode('; ').'.';
-            // Solo se ordenan entre sí los del mismo plazo, y mientras está abierto.
-            $ordenable = self::editable($g) && $otros->contains(fn (array $x) => $x['g']['periodo'] === $g['periodo']);
             $avisos[(int) $g['rep']] = ['titulo' => $otros->count() === 1 ? 'Solo te puede tocar uno de los dos' : 'No puedes hacerlo junto con otros de tu lista',
-                'texto' => $texto.($ordenable ? ' Pon delante el que prefieras.' : '')];
+                'texto' => $texto.self::queHacer($g, $otros->pluck('g'))];
         }
 
         return $avisos;
+    }
+
+    /**
+     * Qué puede hacer el agente con un turno que choca con otros. Solo se ordenan entre sí los del mismo plazo, y mientras está
+     * abierto; los de plazos distintos se reparten aparte, primero los del que antes acaba.
+     *
+     * @param  array<string, mixed>  $g
+     * @param  Collection<int, array<string, mixed>>  $otros  los turnos con los que choca
+     */
+    private static function queHacer(array $g, Collection $otros): string
+    {
+        [$mismoPlazo, $otroPlazo] = $otros->partition(fn (array $x) => $x['periodo'] === $g['periodo']);
+        $texto = $mismoPlazo->isNotEmpty() && self::editable($g) ? ' Pon delante el que prefieras.' : '';
+        if ($otroPlazo->isEmpty()) {
+            return $texto;
+        }
+        if ($otros->count() > 1) {
+            return $texto.' Los de plazos distintos se reparten por separado: te quedas con el que te toque antes. Si uno que te interesa menos se reparte antes, quítate de ese.';
+        }
+        $esteAntes = ($g['limite'] ?? '9999') < ($otroPlazo->first()['limite'] ?? '9999');
+
+        return ' Son de plazos distintos y se reparten por separado: te quedas con el que te toque antes. '.($esteAntes
+            ? 'Este se suele repartir primero: si prefieres el otro, quítate de este.'
+            : 'El otro se suele repartir primero: si prefieres este, quítate del otro.').' Piénsalo bien: si te quitas, puede que no te toque ninguno.';
     }
 
     /** De la razón de validar(), solo qué pasaría («serían 24 h seguidas»), sin repetir con qué turno. */

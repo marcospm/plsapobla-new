@@ -76,17 +76,23 @@
         <li><strong>Demasiadas horas seguidas</strong>: juntando ese turno con los tuyos pasarías del máximo.</li>
         <li><strong>Poco descanso</strong> entre ese turno y el tuyo de antes o de después.</li>
     </ul>
-    <p>Lo que sí puedes es apuntarte a <strong>dos turnos que no podrías hacer juntos</strong> (por ejemplo, la Tarde del 11 y el Día del 12). Pon delante el que prefieras en el paso 6: cuando te asignen uno, el otro deja de poder tocarte.</p>
+    <p>Lo que sí puedes es apuntarte a <strong>dos turnos que no podrías hacer juntos</strong> (por ejemplo, la Tarde del 11 y el Día del 12). Cuando te asignen uno, el otro deja de poder tocarte. Lo explicamos en el recuadro siguiente.</p>
     <figure class="guia-captura guia-captura-movil"><img src="{{ \App\Support\Recurso::url('images/guias/e03c-no-puedes.png') }}" alt="Turno al que no te puedes apuntar, con el motivo" loading="lazy"></figure>
 </div>
 
 <div class="guia-caja guia-info" id="turnos-que-chocan">
     <p class="guia-caja-titulo">Si te apuntas a dos turnos que no puedes hacer juntos</p>
-    <p>Te lo avisa un recuadro en los dos turnos y en tu orden de preferencia. No tienes que quitarte de ninguno: nunca te tocarán los dos en el reparto.</p>
+    <p>Te lo avisa un recuadro en los dos turnos y en tu orden de preferencia. Puedes seguir apuntado a los dos: en el reparto nunca te tocarán ambos.</p>
     <ul>
-        <li><strong>Solo te puede tocar uno de los dos:</strong> te dice con qué turno choca y por qué (por ejemplo, serían 24 h seguidas). Si son del mismo plazo, pon delante el que prefieras. Si choca con más de uno, pone <strong>No puedes hacerlo junto con otros de tu lista</strong>.</li>
-        <li><strong>Ya no te puede tocar:</strong> ya tienes otro turno, o una ausencia, que no te deja hacerlo. No hace falta que te quites.</li>
+        <li><strong>Solo te puede tocar uno de los dos:</strong> te dice con qué turno choca y por qué (por ejemplo, serían 24 h seguidas). Si choca con más de uno, pone <strong>No puedes hacerlo junto con otros de tu lista</strong>.</li>
+        <li><strong>Ya no te puede tocar:</strong> ya tienes otro turno, o una ausencia, que no te deja hacerlo. No hace falta que te quites: en el reparto se salta y cuentan los demás turnos de esa lista.</li>
     </ul>
+    <p>Qué hacer para que te toque el que prefieres:</p>
+    <ul>
+        <li><strong>Si son del mismo plazo:</strong> pon delante el que prefieras (paso 6). Si ese se lo lleva otro, todavía te puede tocar el segundo.</li>
+        <li><strong>Si son de plazos distintos:</strong> no los puedes ordenar entre sí y te quedas con el que te toque antes. Normalmente se reparte primero el plazo que antes acaba. Si prefieres el del otro plazo, toca <strong>Quitarme</strong> en el que se reparte primero. Piénsalo bien: si te quitas, puede que no te toque ninguno.</li>
+    </ul>
+    <p>Por ejemplo: la Tarde del 11 es del plazo que acaba el día 1 y el Día del 12, del que acaba el día 5. Si te toca la Tarde del 11, ya no te puede tocar el Día del 12, aunque lo prefieras.</p>
     <figure class="guia-captura guia-captura-movil"><img src="{{ \App\Support\Recurso::url('images/guias/e04b-chocan.png') }}" alt="Turno en el que estás apuntado, con el aviso de que choca con otro" loading="lazy"></figure>
 </div>
 

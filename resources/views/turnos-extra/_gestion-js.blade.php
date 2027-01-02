@@ -169,8 +169,7 @@
             // Con una fecha puesta que no vale no se publica; sin fecha, el navegador la pide.
             boton.disabled = !v && plazo.campo.value !== '';
             if (!t || !v || (horario === 'rango' && !el.hora_fin.value)) { resumen.textContent = vacio; return; }
-            var hasta = el.fecha_fin.value, varios = horario === 'rango' && hasta > el.fecha.value && !/^sa pobla$/i.test(el.municipio.value) ? ' al ' + (+hasta.slice(8)) + ' de ' + MESES[hasta.slice(5, 7) - 1] : '';
-            resumen.textContent = (horario === 'rango' ? 'Turno' : (horario === 'noche' ? 'Tarde' : 'Día')) + ' del ' + t.getAttribute('data-texto') + varios + ' (' + horas + ') en ' + el.municipio.value + ', '
+            resumen.textContent = (horario === 'rango' ? 'Turno' : (horario === 'noche' ? 'Tarde' : 'Día')) + ' del ' + t.getAttribute('data-texto') + ' (' + horas + ') en ' + el.municipio.value + ', '
                 + (el.plazas.value ? n(+el.plazas.value, 'plaza', 'plazas') : 'sin límite de plazas') + '.\nSe podrán apuntar hasta el ' + cuando(v) + '.\nLa plantilla recibirá un aviso.';
         }
         var plazo = elegirPlazo(form.querySelector('[data-te-elegir-plazo]'), turno, false, plazosAbiertos, resumir);

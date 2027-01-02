@@ -13,7 +13,6 @@
         if (modo === 'turno12') f.elements.turno.value = horario;
         f.querySelectorAll('[data-modo]').forEach(function (el) { el.style.display = el.getAttribute('data-modo') === modo ? '' : 'none'; });
         ['te-hi', 'te-hf'].forEach(function (id) { document.getElementById(id).required = modo === 'rango'; });
-        f.querySelectorAll('[data-solo=otro]').forEach(function (el) { el.style.display = (!local && modo === 'rango') ? '' : 'none'; });
         f.querySelectorAll('[data-solo-mun]').forEach(function (el) { el.style.display = (el.getAttribute('data-solo-mun') === '1') === !local ? '' : 'none'; });
     }
     f.addEventListener('change', act); if (mun) mun.addEventListener('input', act); act();

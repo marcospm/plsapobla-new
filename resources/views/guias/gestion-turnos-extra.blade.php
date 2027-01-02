@@ -285,7 +285,8 @@
     </ol>
     <ul>
         <li><strong>Plazas vacías:</strong> no hay límite. El turno no se cierra solo: cuando tengas suficientes, toca <strong>Marcar cubierto</strong> en la ficha.</li>
-        <li><strong>Otro municipio:</strong> pon siempre la hora de <strong>inicio</strong> y la de <strong>fin</strong> (no hay Día ni Tarde). Si dura varios días, son esas horas cada día. No entra en el cuadrante, pero en todo lo demás es igual que uno de Sa Pobla: lleva plazo, los agentes lo ordenan con los suyos, se reparte junto con los demás de su plazo y las horas cuentan para la prioridad. Lo reconocerás porque lleva el nombre del municipio.</li>
+        <li><strong>Otras horas:</strong> si la hora de fin es anterior a la de inicio, el turno acaba al día siguiente. Por ejemplo, de 23:00 a 04:00.</li>
+        <li><strong>Otro municipio:</strong> pon siempre la hora de <strong>inicio</strong> y la de <strong>fin</strong> (no hay Día ni Tarde). Cada turno es de un solo día: si son varios, crea uno para cada día. No entra en el cuadrante, pero en todo lo demás es igual que uno de Sa Pobla: lleva plazo, los agentes lo ordenan con los suyos, se reparte junto con los demás de su plazo y las horas cuentan para la prioridad. Lo reconocerás porque lleva el nombre del municipio.</li>
     </ul>
 </x-guia-paso>
 

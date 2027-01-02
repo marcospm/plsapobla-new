@@ -27,6 +27,8 @@ class TurnoMunicipalService
 
     public const I = 'turnos_municipales_inscripciones';
 
+    private const UN_SOLO_DIA = 'Cada turno extra es de un solo día. Si son varios días, crea un turno para cada uno.';
+
     /** Municipios de Mallorca, para elegirlos al publicar un turno. */
     public const MUNICIPIOS = ['Alaró', 'Alcúdia', 'Algaida', 'Andratx', 'Ariany', 'Artà', 'Banyalbufar', 'Binissalem', 'Búger', 'Bunyola', 'Calvià', 'Campanet', 'Campos',
         'Capdepera', 'Consell', 'Costitx', 'Deià', 'Escorca', 'Esporles', 'Estellencs', 'Felanitx', 'Fornalutx', 'Inca', 'Lloret de Vistalegre', 'Lloseta', 'Llubí', 'Llucmajor',
@@ -288,6 +290,9 @@ class TurnoMunicipalService
             throw new ErrorNegocio('Solo el administrador o un responsable del cuadrante pueden crear turnos extra en otro municipio.');
         }
         [$municipio, $plazas, $ini, $fin, $hi, $hf, $detalle] = self::validarDatos($d);
+        if ($fin !== $ini) {
+            throw new ErrorNegocio(self::UN_SOLO_DIA);
+        }
         self::assertHorario($ini, $hi, $hf);
         $inicio = new DateTimeImmutable("{$ini} {$hi}", Fechas::tz());
         if ($inicio <= new DateTimeImmutable('now', Fechas::tz())) {
@@ -341,6 +346,10 @@ class TurnoMunicipalService
             if ($cambio && new DateTimeImmutable("{$ini} {$hi}", Fechas::tz()) <= $ahora
                 && ($ini !== substr($t->fecha_inicio, 0, 10) || new DateTimeImmutable(substr($t->fecha_inicio, 0, 10)." {$t->hora_inicio}", Fechas::tz()) > $ahora)) {
                 throw new ErrorNegocio('No se puede mover un turno extra a un día u hora que ya ha pasado.');
+            }
+            // Los de varios días son de antes: se pueden seguir editando, pero ya no se hace ninguno nuevo.
+            if ($fin !== $ini && substr($t->fecha_fin, 0, 10) === substr($t->fecha_inicio, 0, 10)) {
+                throw new ErrorNegocio(self::UN_SOLO_DIA);
             }
             if ($cambio) {
                 self::assertHorario($ini, $hi, $hf);

@@ -673,7 +673,7 @@ class TurnoExtraController extends Controller
         $u = $request->user();
         if (self::esSaPobla($d['municipio'] ?? null)) {
             if (($d['fecha_fin'] ?? null) && $d['fecha_fin'] !== $d['fecha']) {
-                throw new ErrorNegocio('En Sa Pobla el turno entra en el cuadrante y debe ser de un solo día. Para varios días usa otro municipio.');
+                throw new ErrorNegocio('En Sa Pobla el turno entra en el cuadrante y debe ser de un solo día. Si son varios días, crea un turno para cada uno.');
             }
             $ref = 'local-'.$this->local->crear($u, $d);
         } else {

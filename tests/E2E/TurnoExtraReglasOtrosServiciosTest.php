@@ -164,17 +164,37 @@ class TurnoExtraReglasOtrosServiciosTest extends E2ETestCase
         $this->assertStringContainsString('(serían 24 h seguidas)', $avisos[$dia]['texto']);
         $svc->cancelarInscripcion($agente, $dia);
 
-        // En plazos distintos no se pueden ordenar entre sí: no se le pide.
+        // En plazos distintos no se pueden ordenar entre sí: se le dice cuál se reparte primero y qué hacer.
         $svc->actualizar($admin, $noche, ['turno' => 'noche', 'inscripcion_hasta' => $this->dia(9).'T12:00'] + $this->datos($f));
         $avisos = $choques();
         $this->assertCount(2, $avisos);
-        $this->assertStringNotContainsString('Pon delante', $avisos[$noche]['texto']);
+        $limites = [$noche => $svc->grupo($noche)['limite'], -$muro => $mun->grupo($muro)['limite']];
+        $primero = $limites[$noche] < $limites[-$muro] ? $noche : -$muro;
+        foreach ($avisos as $rep => $aviso) {
+            $this->assertStringNotContainsString('Pon delante', $aviso['texto']);
+            $this->assertStringContainsString('te quedas con el que te toque antes. '.($rep === $primero
+                ? 'Este se suele repartir primero: si prefieres el otro, quítate de este.'
+                : 'El otro se suele repartir primero: si prefieres este, quítate del otro.'), $aviso['texto']);
+        }
+
+        // Con uno de su plazo y otro de otro, las dos cosas.
+        $svc->actualizar($admin, $dia, ['inscripcion_hasta' => $this->dia(9).'T12:00'] + $this->datos($f));
+        $svc->inscribirse($agente, $dia);
+        $this->assertStringContainsString(' Pon delante el que prefieras. Los de plazos distintos se reparten por separado', $choques()[$dia]['texto']);
+        $svc->cancelarInscripcion($agente, $dia);
 
         // Asignado el de Muro, el otro ya no le puede tocar.
         $mun->asignarManual($admin, $muro, 5);
         $avisos = $choques();
         $this->assertSame([$noche], array_keys($avisos));
         $this->assertSame('Ya no te puede tocar', $avisos[$noche]['titulo']);
+        $this->assertStringEndsWith('No hace falta que te quites.', $avisos[$noche]['texto']);
+        // Si en esa lista le queda otro que sí puede hacer, se le dice que sigue contando.
+        $otro = $svc->crear($admin, ['inscripcion_hasta' => $this->dia(9).'T12:00'] + $this->datos($this->diaLibreHolgado(5, date('Y-m-d', strtotime("{$f} +5 days")))));
+        $svc->inscribirse($agente, $otro);
+        $avisos = $choques();
+        $this->assertSame([$noche], array_keys($avisos));
+        $this->assertStringEndsWith('En el reparto se salta y cuentan los demás turnos de esa lista.', $avisos[$noche]['texto']);
         $this->assertSame([], $reparto->choques($agente, []));
     }
 

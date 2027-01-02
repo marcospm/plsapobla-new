@@ -6,7 +6,7 @@ use App\Support\AgendaAgentes;
 use App\Support\Prioridad;
 use Illuminate\Support\Facades\DB;
 
-/** Turnos de varios días en otro municipio: cuentan las horas de cada día. Su horario es siempre de una hora a otra, con los límites de Sa Pobla. */
+/** Turnos de varios días en otro municipio (ya no se crean, pero puede haberlos de antes): cuentan las horas de cada día. Su horario es siempre de una hora a otra, con los límites de Sa Pobla. */
 class TurnosDeVariosDiasTest extends E2ETestCase
 {
     private const AGENTE = 3;
@@ -63,15 +63,33 @@ class TurnosDeVariosDiasTest extends E2ETestCase
         $this->assertStringContainsString('al menos 60 minutos', $this->rechazado(1, '/turnos-extra', $this->datos(['hora_fin' => '09:20'])));
         $this->assertStringContainsString('no puede superar 16 horas', $this->rechazado(1, '/turnos-extra', $this->datos(['hora_inicio' => '06:00', 'hora_fin' => '23:30'])));
         $this->assertStringContainsString('a qué hora empieza', $this->rechazado(1, '/turnos-extra', $this->datos(['modalidad' => 'turno12', 'turno' => 'dia'])), 'Sin turnos ya puestos: no se sabe el cuadrante de otro municipio');
-        $this->ok(1, '/turnos-extra', $this->datos(['fecha_fin' => $this->dia(41)]));
+        $this->ok(1, '/turnos-extra', $this->datos());
         $id = (int) $this->ultimo('turnos_municipales')->id;
-        $this->puedeVer(1, "/turnos-extra/mun-{$id}/editar");
+        $this->puedeVer(1, "/turnos-extra/mun-{$id}/editar")->assertDontSee('name="fecha_fin"', false);
+        $this->assertStringContainsString('de un solo día', $this->rechazado(1, "/turnos-extra/mun-{$id}/editar", $this->datos(['fecha_fin' => $this->dia(41)])));
+        DB::table('turnos_municipales')->where('id', $id)->update(['fecha_fin' => $this->dia(41)]);
+        $this->puedeVer(1, "/turnos-extra/mun-{$id}/editar")->assertSee('name="fecha_fin"', false);
         $this->assertStringContainsString('no puede superar', $this->rechazado(1, "/turnos-extra/mun-{$id}/editar", $this->datos(['hora_inicio' => '06:00', 'hora_fin' => '05:00'])));
 
         // Uno de antes con un horario que hoy no se dejaría se puede seguir editando mientras no se toque el horario.
         DB::table('turnos_municipales')->where('id', $id)->update(['hora_inicio' => '06:00', 'hora_fin' => '05:00']);
         $this->ok(1, "/turnos-extra/mun-{$id}/editar", $this->datos(['fecha_fin' => $this->dia(41), 'hora_inicio' => '06:00', 'hora_fin' => '05:00', 'motivo' => 'Fira de Muro']));
         $this->assertSame('Fira de Muro', DB::table('turnos_municipales')->where('id', $id)->value('detalle'));
+    }
+
+    /** Una sola fecha y las horas, en Sa Pobla y en otro municipio; si pasa de medianoche, acaba al día siguiente. */
+    public function test_un_turno_nuevo_es_de_un_solo_dia_y_puede_acabar_de_madrugada(): void
+    {
+        $this->puedeVer(1, '/turnos-extra')->assertSee('el turno acaba al día siguiente')->assertDontSee('name="fecha_fin"', false);
+        foreach (['Muro', 'Sa Pobla'] as $municipio) {
+            $datos = ['municipio' => $municipio, 'fecha' => $this->dia(60), 'hora_inicio' => '23:00', 'hora_fin' => '05:00'];
+            $this->assertStringContainsString('crea un turno para cada uno', $this->rechazado(1, '/turnos-extra', $this->datos($datos + ['fecha_fin' => $this->dia(61)])));
+            $this->ok(1, '/turnos-extra', $this->datos($datos));
+        }
+        $muro = $this->ultimo('turnos_municipales');
+        $this->assertSame([$this->dia(60), $this->dia(60), '23:00', '05:00'], [substr($muro->fecha_inicio, 0, 10), substr($muro->fecha_fin, 0, 10), $muro->hora_inicio, $muro->hora_fin]);
+        $this->assertSame(6.0, Prioridad::horasMunicipal($muro));
+        $this->assertSame('extra@23:00-05:00', $this->ultimo('app_vacantes')->turno);
     }
 
     public function test_no_hay_errores_en_el_log(): void

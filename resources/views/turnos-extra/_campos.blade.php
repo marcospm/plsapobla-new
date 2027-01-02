@@ -4,6 +4,7 @@
     $deEsteFormulario = old('modalidad') !== null;
     $v = fn ($k, $def = '') => $deEsteFormulario ? old($k, $d[$k] ?? $def) : ($d[$k] ?? $def);
     $esLocal = $origen === 'local';
+    $variosDias = $modo !== 'nuevo' && ! empty($d['fecha_fin']) && $d['fecha_fin'] !== $d['fecha'];
     $horario = $v('modalidad', 'turno12') === 'rango' ? 'rango' : ($v('turno', 'dia') === 'noche' ? 'noche' : 'dia');
 @endphp
 @if ($modo === 'nuevo')
@@ -33,10 +34,13 @@
                     <label class="form-label" for="te-fecha">Fecha</label>
                     <input class="form-control" type="date" id="te-fecha" name="fecha" required value="{{ $v('fecha') }}">
                 </div>
-                <div class="form-group" data-solo="otro">
-                    <label class="form-label" for="te-ffin">Hasta (varios días)</label>
-                    <input class="form-control" type="date" id="te-ffin" name="fecha_fin" value="{{ $v('fecha_fin') }}">
-                </div>
+                {{-- Solo en los de varios días que ya estaban creados: los nuevos son de un solo día. --}}
+                @if ($variosDias)
+                    <div class="form-group">
+                        <label class="form-label" for="te-ffin">Hasta (varios días)</label>
+                        <input class="form-control" type="date" id="te-ffin" name="fecha_fin" value="{{ $v('fecha_fin') }}">
+                    </div>
+                @endif
             </div>
             {{-- Un toque: día, tarde u otras horas. Lo que se envía (modalidad y turno) lo pone _campos-js. --}}
             <div class="form-group">
@@ -53,7 +57,8 @@
                 <div class="form-group"><label class="form-label" for="te-hi">Desde</label><input class="form-control" type="time" id="te-hi" name="hora_inicio" value="{{ $v('hora_inicio') }}"></div>
                 <div class="form-group"><label class="form-label" for="te-hf">Hasta</label><input class="form-control" type="time" id="te-hf" name="hora_fin" value="{{ $v('hora_fin') }}"></div>
             </div>
-            <p class="form-help" data-solo="otro">Si son varios días, este es el horario de cada uno: se cuentan esas horas por cada día.</p>
+            <p class="form-help" data-modo="rango">Si la hora de fin es anterior a la de inicio, el turno acaba al día siguiente. Por ejemplo, de 23:00 a 04:00.</p>
+            @if ($variosDias)<p class="form-help">Este es el horario de cada día: se cuentan esas horas por cada uno.</p>@endif
             <div class="form-group">
                 <label class="form-label" for="te-plazas">Plazas</label>
                 <input class="form-control" style="max-width:8rem" type="number" inputmode="numeric" min="1" max="50" id="te-plazas" name="plazas" value="{{ $v('plazas', $modo === 'nuevo' ? 1 : '') }}">
