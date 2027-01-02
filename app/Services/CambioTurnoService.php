@@ -3,9 +3,11 @@
 namespace App\Services;
 
 use App\Models\Policia;
+use App\Support\AgendaAgentes;
 use App\Support\AppState;
 use App\Support\Ausencias;
 use App\Support\Avisos;
+use App\Support\Bloqueo;
 use App\Support\ComoUsuario;
 use App\Support\CuadranteMensual;
 use App\Support\CuadranteRepository;
@@ -13,6 +15,7 @@ use App\Support\DestinatariosAvisos;
 use App\Support\ErrorNegocio;
 use App\Support\Fechas;
 use App\Support\Jornada;
+use App\Support\Prioridad;
 use App\Support\Reglas;
 use App\Support\Responsable;
 use Illuminate\Support\Collection;
@@ -24,10 +27,14 @@ use Illuminate\Support\Str;
  * el compañero acepta y se aplica. Si Configuraciones exige la aprobación del responsable,
  * tras aceptar el compañero falta que lo apruebe el administrador o un responsable del cuadrante.
  * Mejora: la aplicación al cuadrante es una única transacción con la solicitud bloqueada.
+ * Un turno extra solo se cambia por otro turno extra de Sa Pobla, nunca por uno normal (Art. 20 ter): van como TIPO_EXTRA.
  */
 class CambioTurnoService
 {
     public const TABLA = 'app_solicitudes_cambio';
+
+    /** «tipo» de un cambio de un turno extra por otro; los de turnos normales son «intercambio». */
+    public const TIPO_EXTRA = 'intercambio_extra';
 
     public const ESTADOS = [
         'pendiente_destinatario' => ['Pendiente del compañero', 'badge-warning'],
@@ -92,7 +99,44 @@ class CambioTurnoService
             ->contains(fn ($v) => CuadranteMensual::normalizar($v->turno) === $n);
     }
 
-    /** Opciones de asignación del agente en una fecha (para el formulario). Un turno extra no se puede cambiar: no sale. */
+    /** ¿Es un cambio de un turno extra por otro turno extra? */
+    public static function esDeExtras(object $s): bool
+    {
+        return ($s->tipo ?? null) === self::TIPO_EXTRA;
+    }
+
+    /** «Tarde (18:00–06:00) · Extra»; el que ya se llama «Extra (10:00–15:00)» se queda igual. */
+    public static function etiquetaTurno(string $turno, bool $extra): string
+    {
+        return CuadranteMensual::labelTurno($turno).($extra && CuadranteMensual::normalizar($turno) !== 'extra' ? ' · Extra' : '');
+    }
+
+    /** Lo mismo sin las horas: «Tarde», «Tarde extra» o «Extra». */
+    public static function nombreCorto(string $turno, bool $extra): string
+    {
+        return Str::before(CuadranteMensual::labelTurno($turno), ' (').($extra && CuadranteMensual::normalizar($turno) !== 'extra' ? ' extra' : '');
+    }
+
+    /** Horas que suma un turno extra, para leer: «12 h» o «5 h 30 min». */
+    private static function horasQueSuma(string $turno): string
+    {
+        return ProlongacionService::duracion((int) round(Prioridad::horasExtraLocal($turno) * 60));
+    }
+
+    /** Municipio del turno extra de fuera que hace ese día, o null. Esos no salen en el cuadrante ni se cambian (Art. 20 ter.4). */
+    private function extraDeOtroMunicipio(int $pid, string $f): ?string
+    {
+        return DB::table(TurnoMunicipalService::I.' as i')->join(TurnoMunicipalService::T.' as t', 't.id', '=', 'i.turno_municipal_id')
+            ->where('i.policia_id', $pid)->where('i.estado', 'asignado')->where('t.fecha_inicio', '<=', $f)->where('t.fecha_fin', '>=', $f)
+            ->get(['t.municipio', 't.fecha_inicio', 't.fecha_fin', 't.hora_inicio', 't.hora_fin'])
+            ->first(fn ($t) => in_array($f, Prioridad::diasMunicipal($t), true))?->municipio;
+    }
+
+    /**
+     * Opciones de asignación del agente en una fecha (para el formulario), cada una con si es un turno extra.
+     *
+     * @return array{opciones: list<array{value: string, label: string, esExtra: bool, horas: ?string}>, mensaje?: string, bloqueado?: bool, libre?: bool}
+     */
     public function asignaciones(int $pid, string $f): array
     {
         if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $f)) {
@@ -110,23 +154,27 @@ class CambioTurnoService
         $turnos = $dias->where('tipo', 'trabajo')->whereNotNull('turno')->pluck('turno')->all();
         usort($turnos, fn ($a, $b) => Fechas::inicioTurno($f, $a) <=> Fechas::inicioTurno($f, $b));
         $op = [];
-        $hayExtra = false;
+        $sinPlaza = false;
         foreach ($turnos as $t) {
-            if ($this->esExtra($pid, $f, $t)) {
-                $hayExtra = true;
+            $extra = $this->esExtra($pid, $f, $t);
+            if ($extra && ! TurnoExtraService::plazaDelAgente($pid, $f, $t)) {
+                $sinPlaza = true;
 
                 continue;
             }
-            $op[] = ['value' => $t, 'label' => CuadranteMensual::labelTurno($t), 'esExtra' => false];
+            $op[] = ['value' => $t, 'label' => self::etiquetaTurno($t, $extra), 'esExtra' => $extra, 'horas' => $extra ? self::horasQueSuma($t) : null];
         }
         if ($op) {
             return ['opciones' => $op];
         }
-        if ($hayExtra) {
-            return ['opciones' => [], 'mensaje' => 'El '.Fechas::corta($f).' es un turno extra. Los turnos extra no se pueden cambiar: solo los turnos normales del cuadrante.'];
+        if ($sinPlaza) {
+            return ['opciones' => [], 'mensaje' => 'El turno extra del '.Fechas::corta($f).' no está en Turnos extra y no se puede cambiar. Díselo a un responsable del cuadrante.'];
+        }
+        if ($municipio = $this->extraDeOtroMunicipio($pid, $f)) {
+            return ['opciones' => [], 'mensaje' => 'El '.Fechas::corta($f)." es un turno extra en {$municipio}. Los turnos extra de otro municipio no se pueden cambiar."];
         }
         if ($dias->contains('tipo', 'libre')) {
-            return ['opciones' => [], 'mensaje' => 'Ese día es libre ('.Fechas::corta($f).'). El cambio es turno por turno: no se puede ceder ni recibir un día libre.'];
+            return ['opciones' => [], 'libre' => true, 'mensaje' => 'Ese día es libre ('.Fechas::corta($f).'). El cambio es turno por turno: no se puede ceder ni recibir un día libre.'];
         }
 
         return ['opciones' => [], 'mensaje' => 'No tiene un turno de trabajo el '.Fechas::corta($f).'.'];
@@ -136,11 +184,22 @@ class CambioTurnoService
      * Lo que enseña el formulario: los turnos del cuadrante que además cumplen la antelación.
      * Un turno que empieza demasiado pronto no se puede ceder ni recibir.
      *
-     * @return array{opciones: list<array{value: string, label: string, esExtra: bool}>, mensaje?: string, bloqueado?: bool, dia?: string}
+     * @param  bool|null  $porExtra  qué se cede a cambio: un turno extra (true) o uno normal (false). Solo salen los del mismo tipo
+     * @return array{opciones: list<array{value: string, label: string, esExtra: bool, horas: ?string}>, mensaje?: string, bloqueado?: bool, libre?: bool, dia?: string}
      */
-    public function asignacionesEnPlazo(int $pid, string $f): array
+    public function asignacionesEnPlazo(int $pid, string $f, ?bool $porExtra = null): array
     {
         $info = $this->asignaciones($pid, $f);
+        if ($porExtra !== null) {
+            $delTipo = array_values(array_filter($info['opciones'], fn (array $op) => $op['esExtra'] === $porExtra));
+            if (! $delTipo && $info['opciones']) {
+                return ['opciones' => [], 'mensaje' => self::motivoMezcla(Policia::find($pid), $f, $porExtra)];
+            }
+            if ($porExtra && ($info['libre'] ?? false)) {
+                return ['opciones' => [], 'mensaje' => 'El '.Fechas::corta($f).' el Nº '.self::num(Policia::find($pid)).' libra. Un turno extra solo se puede cambiar por otro turno extra.'];
+            }
+            $info['opciones'] = $delTipo;
+        }
         if ($info['opciones'] === []) {
             return $info;
         }
@@ -175,7 +234,8 @@ class CambioTurnoService
     /**
      * Intercambios que pasarían las mismas reglas que crear() (cambioTurnoSugerencias.js):
      * mismo año, antelación, sin AP/vacaciones/compensación, sin cambio ya autorizado,
-     * sin turnos extra (ni el propio ni el del compañero), día libre para recibir el turno y jornada/descanso válidos.
+     * día libre para recibir el turno y jornada/descanso válidos. Cediendo un turno extra solo salen turnos extra (que se
+     * pueden hacer además del turno normal, si cabe) y cediendo uno normal, solo normales.
      *
      * @return array{ok: bool, motivo?: string, anio?: int, fecha?: string, turno?: string, turnoLabel?: string, fechaLabel?: string, esExtra?: bool, total?: int, items?: list<array{destinatarioId: int, fecha: string, turno: string, persona: string, fechaLabel: string, turnoLabel: string}>}
      */
@@ -191,9 +251,11 @@ class CambioTurnoService
         }
 
         $info = $this->asignaciones((int) $sol->id, $fecha);
-        if (! in_array($turno, array_column($info['opciones'], 'value'), true)) {
+        $mio = collect($info['opciones'])->firstWhere('value', $turno);
+        if (! $mio) {
             return ['ok' => false, 'motivo' => $info['mensaje'] ?? 'Ese día no tienes esa asignación.'];
         }
+        $extra = $mio['esExtra'];
 
         $anio = (int) substr($fecha, 0, 4);
         $horas = $this->horasAntelacion();
@@ -217,9 +279,6 @@ class CambioTurnoService
             return ['ok' => false, 'motivo' => 'Ya existe un cambio autorizado que afecta al '.Fechas::corta($fecha).' para este agente (Art. 9).'];
         }
 
-        if ($this->marcadoExtra($idx['extras'], $solId, $fecha, $turno)) {
-            return ['ok' => false, 'motivo' => 'El '.Fechas::corta($fecha).' es un turno extra. Los turnos extra no se pueden cambiar.'];
-        }
         $limite = $this->limiteAntelacion();
         $items = [];
 
@@ -238,20 +297,20 @@ class CambioTurnoService
                 if (isset($idx['bloqueado']["{$solId}|{$dia['fecha']}"]) || isset($idx['previo']["{$solId}|{$dia['fecha']}"])) {
                     continue;
                 }
-                if ($fecha !== $dia['fecha'] && (! empty($idx['trabajo']["{$solId}|{$dia['fecha']}"]) || ! empty($idx['trabajo']["{$destId}|{$fecha}"]))) {
+                if (! $extra && $fecha !== $dia['fecha'] && (! empty($idx['trabajo']["{$solId}|{$dia['fecha']}"]) || ! empty($idx['trabajo']["{$destId}|{$fecha}"]))) {
                     continue;
                 }
                 foreach ($dia['opciones'] as $turnoDest) {
                     if ($turnoDest === 'libre' || ($dia['fecha'] === $fecha && $turnoDest === $turno)) {
                         continue;
                     }
-                    if ($this->marcadoExtra($idx['extras'], $destId, $dia['fecha'], $turnoDest)) {
+                    if ($this->marcadoExtra($idx['extras'], $destId, $dia['fecha'], $turnoDest) !== $extra) {
                         continue;
                     }
                     if (! $this->cumpleAntelacion($dia['fecha'], $turnoDest, $limite)) {
                         continue;
                     }
-                    if (! $this->jornadaTrasIntercambio($solId, $destId, $fecha, $turno, $dia['fecha'], $turnoDest, $idx['trabajo'], self::num($sol), self::num($colega), $idx['extras'])) {
+                    if (! $extra && ! $this->jornadaTrasIntercambio($solId, $destId, $fecha, $turno, $dia['fecha'], $turnoDest, $idx['trabajo'], self::num($sol), self::num($colega), $idx['extras'])) {
                         continue;
                     }
                     $num = (string) ($colega->numero_interno ?: $colega->username ?: $colega->id);
@@ -261,7 +320,7 @@ class CambioTurnoService
                         'turno' => $turnoDest,
                         'persona' => 'Nº '.$num.($colega->grupo !== null ? ' · Grupo '.$colega->grupo : ''),
                         'fechaLabel' => Fechas::conDia($dia['fecha']),
-                        'turnoLabel' => CuadranteMensual::labelTurno($turnoDest),
+                        'turnoLabel' => self::etiquetaTurno($turnoDest, $extra),
                         'orden' => $this->ordenTurno($turnoDest),
                         'numero' => $num,
                     ];
@@ -269,6 +328,9 @@ class CambioTurnoService
             }
         }
 
+        if ($extra && $items) {
+            $items = $this->extrasQuePuedenCambiarse($sol, $colegas->keyBy('id'), $fecha, $turno, $items);
+        }
         usort($items, fn ($a, $b) => [$a['fecha'], $a['orden'], $a['numero']] <=> [$b['fecha'], $b['orden'], $b['numero']]);
         foreach ($items as &$item) {
             unset($item['orden'], $item['numero']);
@@ -280,12 +342,43 @@ class CambioTurnoService
             'anio' => $anio,
             'fecha' => $fecha,
             'turno' => $turno,
-            'turnoLabel' => CuadranteMensual::labelTurno($turno),
+            'turnoLabel' => self::etiquetaTurno($turno, $extra),
             'fechaLabel' => Fechas::conDia($fecha),
-            'esExtra' => false,
+            'esExtra' => $extra,
             'total' => count($items),
             'items' => $items,
         ];
+    }
+
+    /**
+     * De esos turnos extra de compañeros, los que pasan las reglas de assertExtraPorExtra(), con los cuadrantes leídos de una vez.
+     *
+     * @param  Collection<int, Policia>  $colegas  por id
+     * @param  non-empty-list<array<string, mixed>>  $items
+     * @return list<array<string, mixed>>
+     */
+    private function extrasQuePuedenCambiarse(Policia $sol, Collection $colegas, string $fecha, string $turno, array $items): array
+    {
+        $deSol = new AgendaAgentes([(int) $sol->id], array_column($items, 'fecha'));
+        $deColegas = new AgendaAgentes(array_values(array_unique(array_column($items, 'destinatarioId'))), [$fecha]);
+
+        $plazas = DB::table(TurnoExtraService::TABLA)->whereIn('policia_asignado_id', $colegas->keys())->whereIn('fecha', array_unique(array_column($items, 'fecha')))
+            ->get(['policia_asignado_id', 'fecha', 'turno'])->mapWithKeys(fn ($v) => [$v->policia_asignado_id.'|'.substr((string) $v->fecha, 0, 10).'|'.trim((string) $v->turno) => true]);
+
+        return array_values(array_filter($items, function (array $item) use ($sol, $colegas, $fecha, $turno, $deSol, $deColegas, $plazas): bool {
+            $dest = $colegas[$item['destinatarioId']];
+            if (! $plazas->has("{$dest->id}|{$item['fecha']}|{$item['turno']}")) {
+                return false;
+            }
+            try {
+                TurnoExtraService::assertSustitucion($sol, $fecha, $turno, $item['fecha'], $item['turno'], $deSol);
+                TurnoExtraService::assertSustitucion($dest, $item['fecha'], $item['turno'], $fecha, $turno, $deColegas);
+
+                return true;
+            } catch (ErrorNegocio) {
+                return false;
+            }
+        }));
     }
 
     /** Agenda del año (y el día anterior/posterior) para calcular sugerencias sin una consulta por candidato. */
@@ -488,17 +581,30 @@ class CambioTurnoService
         }
     }
 
-    /** Un turno extra no se cambia: ni el del que pide ni el del compañero. Solo los turnos normales del cuadrante. */
-    private function assertExtrasEmparejados(object $sol, string $fSol, string $tSol, object $dest, string $fDest, string $tDest): void
+    /** Por qué lo que tiene ese día el compañero no se puede cambiar por lo que se cede ($porExtra: un turno extra). */
+    private static function motivoMezcla(?object $companero, string $f, bool $porExtra): string
     {
-        $mio = $this->esExtra((int) $sol->id, $fSol, $tSol);
-        $suyo = $this->esExtra((int) $dest->id, $fDest, $tDest);
-        if (! $mio && ! $suyo) {
-            return;
+        return 'El '.Fechas::corta($f).' el Nº '.self::num($companero).($porExtra
+            ? ' tiene un turno normal. Un turno extra solo se puede cambiar por otro turno extra.'
+            : ' tiene un turno extra. Un turno normal solo se puede cambiar por otro turno normal.');
+    }
+
+    /** Art. 20 ter.3: un turno extra solo se cambia por otro turno extra. Devuelve si lo son los dos. */
+    private function assertExtrasEmparejados(object $sol, string $fSol, string $tSol, object $dest, string $fDest, string $tDest): bool
+    {
+        $extra = $this->esExtra((int) $sol->id, $fSol, $tSol);
+        if ($extra !== $this->esExtra((int) $dest->id, $fDest, $tDest)) {
+            throw new ErrorNegocio(self::motivoMezcla($dest, $fDest, $extra));
         }
-        throw new ErrorNegocio($mio
-            ? 'El '.Fechas::corta($fSol).' es un turno extra. Los turnos extra no se pueden cambiar: solo tus turnos normales del cuadrante.'
-            : 'El '.Fechas::corta($fDest).' tu compañero tiene un turno extra. Los turnos extra no se pueden cambiar.');
+
+        return $extra;
+    }
+
+    /** Las reglas de un cambio de un turno extra por otro: cada uno puede hacer el que recibe, además de lo que ya tenga ese día. */
+    private function assertExtraPorExtra(Policia $sol, Policia $dest, string $fSol, string $tSol, string $fDest, string $tDest): void
+    {
+        TurnoExtraService::assertSustitucion($sol, $fSol, $tSol, $fDest, $tDest);
+        TurnoExtraService::assertSustitucion($dest, $fDest, $tDest, $fSol, $tSol);
     }
 
     /**
@@ -569,22 +675,22 @@ class CambioTurnoService
         if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $fDest) || ! $tDest) {
             throw new ErrorNegocio('Indica el día y el turno de tu compañero.');
         }
-        $this->validarPropuesta($sol, $dest, $fSol, $tSol, $fDest, $tDest, false);
+        $tipo = $this->validarPropuesta($sol, $dest, $fSol, $tSol, $fDest, $tDest, false);
 
-        $id = ComoUsuario::run($sol, function () use ($sol, $dest, $fSol, $tSol, $fDest, $tDest, $motivo) {
+        $id = ComoUsuario::run($sol, function () use ($sol, $dest, $fSol, $tSol, $fDest, $tDest, $tipo, $motivo) {
             $id = $this->ausencias->siguienteId(self::TABLA, 'solicitudesCambio');
             DB::table(self::TABLA)->insert([
                 'id' => $id, 'solicitante_id' => $sol->id, 'destinatario_id' => $dest->id,
                 'fecha_solicitante' => $fSol, 'turno_solicitante' => $tSol,
                 'fecha_destinatario' => $fDest, 'turno_destinatario' => $tDest,
-                'tipo' => 'intercambio', 'motivo' => trim($motivo) ?: null,
+                'tipo' => $tipo, 'motivo' => trim($motivo) ?: null,
                 'estado' => 'pendiente_destinatario', 'creado_en' => now(),
             ]);
 
             return $id;
         });
 
-        $this->avisos->campana((int) $dest->id, 'info', 'Nº '.self::num($sol).' te solicita un cambio de turno ('.Fechas::corta($fSol).' ↔ '.Fechas::corta($fDest).').', "/cambios/{$id}", 'cambios');
+        $this->avisos->campana((int) $dest->id, 'info', 'Nº '.self::num($sol).' te solicita un cambio de turno'.($tipo === self::TIPO_EXTRA ? ' extra' : '').' ('.Fechas::corta($fSol).' ↔ '.Fechas::corta($fDest).').', "/cambios/{$id}", 'cambios');
 
         return $this->find($id);
     }
@@ -597,9 +703,9 @@ class CambioTurnoService
 
     /**
      * Comprueba un cambio a mano sin guardar nada (pantalla «¿Confirmas el cambio?»): las mismas reglas que si lo
-     * pidieran los dos agentes (antelación, descanso, jornada, dotación, ausencias…). Devuelve los dos agentes.
+     * pidieran los dos agentes (antelación, descanso, jornada, dotación, ausencias…). Devuelve los dos agentes y el tipo de cambio.
      *
-     * @return array{0: Policia, 1: Policia}
+     * @return array{0: Policia, 1: Policia, 2: string}
      */
     public function comprobarManual(Policia $gestor, int $solId, int $destId, string $fSol, string $tSol, string $fDest, string $tDest): array
     {
@@ -623,9 +729,9 @@ class CambioTurnoService
                 throw new ErrorNegocio('Indica el día y el turno de Nº '.self::num($p).'.');
             }
         }
-        $this->validarPropuesta($sol, $dest, $fSol, $tSol, $fDest, $tDest, true);
+        $tipo = $this->validarPropuesta($sol, $dest, $fSol, $tSol, $fDest, $tDest, true);
 
-        return [$sol, $dest];
+        return [$sol, $dest, $tipo];
     }
 
     /**
@@ -634,15 +740,15 @@ class CambioTurnoService
      */
     public function registrarManual(Policia $gestor, int $solId, int $destId, string $fSol, string $tSol, string $fDest, string $tDest, string $motivo): object
     {
-        [$sol, $dest] = $this->comprobarManual($gestor, $solId, $destId, $fSol, $tSol, $fDest, $tDest);
+        [$sol, $dest, $tipo] = $this->comprobarManual($gestor, $solId, $destId, $fSol, $tSol, $fDest, $tDest);
 
-        $id = ComoUsuario::autorizado($gestor, function () use ($gestor, $sol, $dest, $fSol, $tSol, $fDest, $tDest, $motivo) {
+        $id = ComoUsuario::autorizado($gestor, function () use ($gestor, $sol, $dest, $fSol, $tSol, $fDest, $tDest, $tipo, $motivo) {
             $id = $this->ausencias->siguienteId(self::TABLA, 'solicitudesCambio');
             DB::table(self::TABLA)->insert([
                 'id' => $id, 'solicitante_id' => $sol->id, 'destinatario_id' => $dest->id,
                 'fecha_solicitante' => $fSol, 'turno_solicitante' => $tSol,
                 'fecha_destinatario' => $fDest, 'turno_destinatario' => $tDest,
-                'tipo' => 'intercambio', 'motivo' => trim($motivo) ?: null,
+                'tipo' => $tipo, 'motivo' => trim($motivo) ?: null,
                 'estado' => 'pendiente_aprobaciones', 'creado_en' => now(), 'aceptada_destinatario_en' => now(),
                 'registrado_por_id' => $gestor->id,
             ]);
@@ -668,14 +774,14 @@ class CambioTurnoService
      * Reglas de un cambio nuevo (pedido por un agente o hecho a mano): turno por turno, ausencias, extras, cuadrante,
      * antelación, cambios previos, libre del día que recibe, mismo año, descanso y jornada, y sin otra propuesta abierta.
      * Con $manual, los mensajes nombran a cada agente en lugar de «tú» y «tu compañero».
+     *
+     * @return string tipo de cambio: «intercambio» o TIPO_EXTRA
      */
-    private function validarPropuesta(Policia $sol, Policia $dest, string $fSol, string $tSol, string $fDest, string $tDest, bool $manual): void
+    private function validarPropuesta(Policia $sol, Policia $dest, string $fSol, string $tSol, string $fDest, string $tDest, bool $manual): string
     {
         $this->assertTurnoPorTurno($tSol, $tDest);
         // Primero las ausencias: dan el mensaje más claro (AP, compensación, vacaciones, baja o permiso).
         $this->assertSinAusencias($sol, $dest, $fSol, $fDest);
-        // Antes que el cuadrante: un turno extra no sale entre las opciones, y así el mensaje es claro.
-        $this->assertExtrasEmparejados($sol, $fSol, $tSol, $dest, $fDest, $tDest);
         // Lo propuesto tiene que coincidir con lo que hay en el cuadrante (mejora de integridad).
         if (! in_array($tSol, array_column($this->asignaciones((int) $sol->id, $fSol)['opciones'], 'value'), true)) {
             throw new ErrorNegocio(($manual ? 'Nº '.self::num($sol).' no tiene ' : 'No tienes ').CuadranteMensual::labelTurno($tSol).' el '.Fechas::corta($fSol).' en el cuadrante.');
@@ -683,6 +789,7 @@ class CambioTurnoService
         if (! in_array($tDest, array_column($this->asignaciones((int) $dest->id, $fDest)['opciones'], 'value'), true)) {
             throw new ErrorNegocio(($manual ? 'Nº '.self::num($dest) : 'Tu compañero').' no tiene '.CuadranteMensual::labelTurno($tDest).' el '.Fechas::corta($fDest).' en el cuadrante.');
         }
+        $extra = $this->assertExtrasEmparejados($sol, $fSol, $tSol, $dest, $fDest, $tDest);
         if ($fSol === $fDest && $tSol === $tDest) {
             throw new ErrorNegocio('Los dos tenéis la misma asignación ese día: no hay nada que intercambiar.');
         }
@@ -695,11 +802,17 @@ class CambioTurnoService
                 $this->assertFechaSinCambioPrevio((int) $p->id, $f);
             }
         }
-        $this->assertLibreDiaQueRecibe($sol, $dest, $fSol, $fDest);
+        if (! $extra) {
+            $this->assertLibreDiaQueRecibe($sol, $dest, $fSol, $fDest);
+        }
         if (substr($fSol, 0, 4) !== substr($fDest, 0, 4)) {
             throw new ErrorNegocio('El intercambio de un servicio por otro tiene que quedar dentro del mismo año natural.');
         }
-        Jornada::assertTrasCambio($sol, $dest, $fSol, $tSol, $fDest, $tDest);
+        if ($extra) {
+            $this->assertExtraPorExtra($sol, $dest, $fSol, $tSol, $fDest, $tDest);
+        } else {
+            Jornada::assertTrasCambio($sol, $dest, $fSol, $tSol, $fDest, $tDest);
+        }
         // Mejora: no dejar dos propuestas abiertas sobre el mismo día y turno del solicitante.
         $abierta = DB::table(self::TABLA)->where('solicitante_id', $sol->id)->whereIn('estado', ['pendiente_destinatario', 'pendiente_aprobaciones'])
             ->where('fecha_solicitante', $fSol)->where('turno_solicitante', $tSol)->exists();
@@ -708,6 +821,8 @@ class CambioTurnoService
                 ? 'Nº '.self::num($sol).' ya tiene una propuesta de cambio abierta para ese turno. Hay que cancelarla antes.'
                 : 'Ya tienes una propuesta de cambio abierta para ese turno. Cancélala antes de pedir otra.');
         }
+
+        return $extra ? self::TIPO_EXTRA : 'intercambio';
     }
 
     /** Los dos agentes, quien gestiona el cuadrante y, solo para leer, los supervisores (los cambios de todos los grupos). */
@@ -900,6 +1015,9 @@ class CambioTurnoService
     /** Vuelve a comprobar las reglas con la fila ya bloqueada y escribe el intercambio en el cuadrante. */
     private function validarYAplicar(object $s, Policia $sol, Policia $dest): void
     {
+        if (self::esDeExtras($s)) {
+            Bloqueo::tomar(TurnoExtraService::COLA);
+        }
         $this->validarAplicacion($s, $sol, $dest);
         $this->aplicar($s, $sol, $dest);
     }
@@ -916,13 +1034,19 @@ class CambioTurnoService
             }
         }
         $this->assertTurnoPorTurno((string) $s->turno_solicitante, (string) $s->turno_destinatario);
-        $this->assertExtrasEmparejados($sol, $fSol, $s->turno_solicitante, $dest, $fDest, $s->turno_destinatario);
-        $this->assertLibreDiaQueRecibe($sol, $dest, $fSol, $fDest);
-        // Lo que se cede tiene que seguir en el cuadrante (puede haber cambiado desde la solicitud).
+        // Lo que se cede tiene que seguir en el cuadrante, y seguir siendo extra o normal (puede haber cambiado desde la solicitud).
         if (! in_array($s->turno_solicitante, Jornada::turnosTrabajo((int) $sol->id, $fSol), true)
-            || ! in_array($s->turno_destinatario, Jornada::turnosTrabajo((int) $dest->id, $fDest), true)) {
+            || ! in_array($s->turno_destinatario, Jornada::turnosTrabajo((int) $dest->id, $fDest), true)
+            || $this->assertExtrasEmparejados($sol, $fSol, $s->turno_solicitante, $dest, $fDest, $s->turno_destinatario) !== self::esDeExtras($s)
+            || (self::esDeExtras($s) && ! $this->plazasDelCambio($s, $sol, $dest))) {
             throw new ErrorNegocio('El cuadrante ha cambiado desde que se pidió el cambio: los turnos ya no coinciden. Hay que pedirlo de nuevo.');
         }
+        if (self::esDeExtras($s)) {
+            $this->assertExtraPorExtra($sol, $dest, $fSol, $s->turno_solicitante, $fDest, $s->turno_destinatario);
+
+            return;
+        }
+        $this->assertLibreDiaQueRecibe($sol, $dest, $fSol, $fDest);
         Jornada::assertTrasCambio($sol, $dest, $fSol, $s->turno_solicitante, $fDest, $s->turno_destinatario);
     }
 
@@ -1096,12 +1220,29 @@ class CambioTurnoService
         }
     }
 
+    /**
+     * En un cambio de turnos extra, la plaza del día que pidió cambiar el solicitante y la del día del compañero, si las
+     * tienen $deSol y $deDest (al deshacerlo, al revés que al aplicarlo). Null si alguna ya no es suya.
+     *
+     * @return array{object, object}|null
+     */
+    private function plazasDelCambio(object $s, object $deSol, object $deDest): ?array
+    {
+        $a = TurnoExtraService::plazaDelAgente((int) $deSol->id, substr($s->fecha_solicitante, 0, 10), (string) $s->turno_solicitante);
+        $b = TurnoExtraService::plazaDelAgente((int) $deDest->id, substr($s->fecha_destinatario, 0, 10), (string) $s->turno_destinatario);
+
+        return $a && $b ? [$a, $b] : null;
+    }
+
     private function aplicar(object $s, object $sol, object $dest): void
     {
+        if (self::esDeExtras($s)) {
+            app(TurnoExtraService::class)->permutar(...$this->plazasDelCambio($s, $sol, $dest));
+
+            return;
+        }
         $fSol = substr($s->fecha_solicitante, 0, 10);
         $fDest = substr($s->fecha_destinatario, 0, 10);
-        $solExtra = $this->esExtra((int) $sol->id, $fSol, $s->turno_solicitante);
-        $destExtra = $this->esExtra((int) $dest->id, $fDest, $s->turno_destinatario);
         if ($fSol === $fDest) {
             $this->ponerSolo($sol, $fSol, $s->turno_destinatario, $s->turno_solicitante);
             $this->ponerSolo($dest, $fDest, $s->turno_solicitante, $s->turno_destinatario);
@@ -1112,12 +1253,30 @@ class CambioTurnoService
             $this->ponerSolo($sol, $fDest, $s->turno_destinatario);
             $this->ponerSolo($dest, $fSol, $s->turno_solicitante);
         }
-        if ($solExtra) {
-            $this->moverVacante($fSol, $s->turno_solicitante, (int) $sol->id, (int) $dest->id);
+    }
+
+    /**
+     * Devuelve cada turno extra a quien lo tenía. No se puede si alguno ya lo ha perdido el que lo recibió, si ya ha enviado su
+     * hoja de horas o si quien lo recupera tiene ahora otro servicio a esas horas.
+     */
+    private function deshacerExtras(object $s, object $sol, object $dest): void
+    {
+        Bloqueo::tomar(TurnoExtraService::COLA);
+        [$a, $b] = $this->plazasDelCambio($s, $dest, $sol)
+            ?? throw new ErrorNegocio('Alguno de los dos turnos extra ya no lo tiene el agente que lo recibió (se le ha quitado o ha cambiado de horario), así que no se puede deshacer el cambio. Asígnalos a mano desde Turnos extra.');
+        $conHoja = DB::table(HojaHorasExtraService::TABLA)->where('origen', 'local')->whereIn('referencia_id', [$a->id, $b->id])->whereIn('estado', ['enviada', 'procesada'])->value('policia_id');
+        if ($conHoja) {
+            throw new ErrorNegocio('Nº '.self::num(Policia::find($conHoja)).' ya ha enviado la hoja de horas del turno extra de este cambio: no se puede deshacer.');
         }
-        if ($destExtra) {
-            $this->moverVacante($fDest, $s->turno_destinatario, (int) $dest->id, (int) $sol->id);
+        foreach ([[$sol, $a, $b], [$dest, $b, $a]] as [$p, $vuelve, $deja]) {
+            [$pid, $fVuelve, $fDeja] = [(int) $p->id, substr((string) $vuelve->fecha, 0, 10), substr((string) $deja->fecha, 0, 10)];
+            $datos = new AgendaAgentes([$pid], [$fVuelve, $fDeja]);
+            $queda = array_values(array_diff($datos->agenda($pid, $fDeja), [$deja->turno]));
+            if ($motivo = $datos->conDia($pid, $fDeja, $queda)->imposible($pid, $fVuelve, (string) $vuelve->turno)) {
+                throw new ErrorNegocio('Nº '.self::num($p).' ya no puede volver a su turno extra del '.Fechas::corta($fVuelve).'. '.$motivo.'.');
+            }
         }
+        app(TurnoExtraService::class)->permutar($a, $b);
     }
 
     /** Deshacerlo borraría del cuadrante una ausencia aprobada después, que seguiría aprobada en su lista. */
@@ -1135,6 +1294,11 @@ class CambioTurnoService
 
     private function deshacer(object $s, object $sol, object $dest): void
     {
+        if (self::esDeExtras($s)) {
+            $this->deshacerExtras($s, $sol, $dest);
+
+            return;
+        }
         $fSol = substr($s->fecha_solicitante, 0, 10);
         $fDest = substr($s->fecha_destinatario, 0, 10);
         $extraSol = $this->esExtra((int) $dest->id, $fSol, $s->turno_solicitante);
@@ -1203,7 +1367,8 @@ class CambioTurnoService
      *
      * @return array{agentes: list<array{num: string, nombre: string, papel: string, cede: array{fecha: string, turno: string, festivo: ?string},
      *     recibe: array{fecha: string, turno: string, festivo: ?string}, tramos: list<list<array{fecha: string, antes: array{codigo: string, clase: string}, despues: array{codigo: string, clase: string}, cambia: bool}>>}>,
-     *     dotacion: list<array<string, mixed>>, impedimento: ?string}
+     *     dotacion: list<array<string, mixed>>, impedimento: ?string, extra: bool}
+     *     En un cambio de turnos extra, cada agente lleva además «horas»: las que deja de sumar y las que suma.
      */
     public function comoQueda(object $s): array
     {
@@ -1220,9 +1385,11 @@ class CambioTurnoService
             $vistas[$ym] = app(CuadranteRepository::class)->vistaMensual((int) substr($ym, 0, 4), (int) substr($ym, 5, 2), Fechas::hoy());
         }
         $agentes = [];
+        $extra = self::esDeExtras($s);
         foreach ([[$sol, 'quien lo pide', $deSol, $deDest], [$dest, 'compañero', $deDest, $deSol]] as [$p, $papel, $cede, $recibe]) {
             $agentes[] = ['num' => self::num($p), 'nombre' => (string) ($p?->nombre ?? ''), 'papel' => $papel, 'cede' => $cede, 'recibe' => $recibe,
-                'tramos' => array_map(fn (array $fechas) => self::celdasDelTramo($vistas, (int) $p?->id, $fechas, $cede, $recibe), $tramos)];
+                'horas' => $extra ? ['cede' => self::horasQueSuma($cede['turno']), 'recibe' => self::horasQueSuma($recibe['turno'])] : null,
+                'tramos' => array_map(fn (array $fechas) => self::celdasDelTramo($vistas, (int) $p?->id, $fechas, $cede, $recibe, $extra), $tramos)];
         }
         $impedimento = null;
         if ($s->estado === 'pendiente_aprobaciones' && $sol && $dest) {
@@ -1233,7 +1400,7 @@ class CambioTurnoService
             }
         }
 
-        return ['agentes' => $agentes, 'dotacion' => $pendiente ? $this->dotacionSiSeAcepta($s, $vistas) : [], 'impedimento' => $impedimento];
+        return ['agentes' => $agentes, 'dotacion' => $pendiente ? $this->dotacionSiSeAcepta($s, $vistas) : [], 'impedimento' => $impedimento, 'extra' => $extra];
     }
 
     /**
@@ -1259,6 +1426,7 @@ class CambioTurnoService
 
     /**
      * Ese agente en esos días, ahora y con el cambio aplicado: el día que cede queda libre y el que recibe pasa a trabajarse.
+     * Con $extra, lo demás que tenga esos días (su turno normal, otro extra) se queda.
      *
      * @param  array<string, array<string, mixed>>  $vistas
      * @param  list<string>  $fechas
@@ -1266,19 +1434,25 @@ class CambioTurnoService
      * @param  array{fecha: string, turno: string, festivo: ?string}  $recibe
      * @return list<array{fecha: string, antes: array{codigo: string, clase: string}, despues: array{codigo: string, clase: string}, cambia: bool}>
      */
-    private static function celdasDelTramo(array $vistas, int $pid, array $fechas, array $cede, array $recibe): array
+    private static function celdasDelTramo(array $vistas, int $pid, array $fechas, array $cede, array $recibe, bool $extra = false): array
     {
         $turno = CuadranteMensual::normalizar($recibe['turno']);
         $nuevo = [$cede['fecha'] => ['codigo' => 'L', 'clase' => 'celda-libre']];
         $nuevo[$recibe['fecha']] = ['codigo' => CuadranteMensual::codigo($turno), 'clase' => 'celda-'.$turno];
+        foreach ($extra ? array_keys($nuevo) : [] as $f) {
+            $turnos = array_diff(Jornada::turnosTrabajo($pid, $f), $f === $cede['fecha'] ? [$cede['turno']] : []);
+            $turnos = [...$turnos, ...($f === $recibe['fecha'] ? [$recibe['turno']] : [])];
+            $celda = CuadranteMensual::celda($turnos ? array_map(fn (string $t) => ['tipo' => 'trabajo', 'turno' => $t], $turnos) : [['tipo' => 'libre', 'turno' => null]]);
+            $nuevo[$f] = ['codigo' => $celda['codigo'], 'clase' => $celda['clase']];
+        }
         $filas = array_map(fn (array $v) => collect($v['filas'])->firstWhere('policiaId', $pid), $vistas);
 
-        return array_map(function (string $f) use ($filas, $nuevo, $cede, $recibe): array {
+        return array_map(function (string $f) use ($filas, $nuevo, $cede, $recibe, $extra): array {
             $c = $filas[substr($f, 0, 7)]['celdas'][(int) substr($f, 8, 2)] ?? null;
             $antes = ['codigo' => (string) ($c['codigo'] ?? '—'), 'clase' => (string) ($c['clase'] ?? 'celda-vacia')];
 
             // El día que cede puede llevar además horas extra, que siguen siendo suyas.
-            $quedan = $f === $cede['fecha'] && $f !== $recibe['fecha'] ? array_values(array_filter($c['partes'] ?? [], fn (array $p) => $p['turno'] !== $cede['turno'])) : [];
+            $quedan = ! $extra && $f === $cede['fecha'] && $f !== $recibe['fecha'] ? array_values(array_filter($c['partes'] ?? [], fn (array $p) => $p['turno'] !== $cede['turno'])) : [];
             $despues = $quedan ? ['codigo' => implode('+', array_column($quedan, 'codigo')), 'clase' => 'celda-extra'] : ($nuevo[$f] ?? $antes);
 
             return ['fecha' => $f, 'antes' => $antes, 'despues' => $despues, 'cambia' => isset($nuevo[$f])];
@@ -1292,7 +1466,7 @@ class CambioTurnoService
      */
     public static function frases(object $s, string $numSol, string $numDest): array
     {
-        $dia = fn ($f, $t): string => Fechas::conDia(substr((string) $f, 0, 10)).' ('.($t === 'libre' ? 'libre' : Str::before(CuadranteMensual::labelTurno($t), ' (')).')';
+        $dia = fn ($f, $t): string => Fechas::conDia(substr((string) $f, 0, 10)).' ('.($t === 'libre' ? 'libre' : self::nombreCorto((string) $t, self::esDeExtras($s))).')';
         $deSol = $dia($s->fecha_solicitante, $s->turno_solicitante);
         $deDest = $dia($s->fecha_destinatario, $s->turno_destinatario);
 
@@ -1302,14 +1476,16 @@ class CambioTurnoService
     /**
      * Lo mismo en datos, para enseñarlo en Inicio, la bandeja y la lista (cambios/_lados).
      *
-     * @return list<array{num: string, cede: array{fecha: string, turno: string}, recibe: array{fecha: string, turno: string}}>
+     * @return list<array{num: string, extra: bool, cede: array{fecha: string, turno: string}, recibe: array{fecha: string, turno: string}}>
      */
     public static function lados(object $s, string $numSol, string $numDest): array
     {
         $deSol = ['fecha' => substr((string) $s->fecha_solicitante, 0, 10), 'turno' => (string) $s->turno_solicitante];
         $deDest = ['fecha' => substr((string) $s->fecha_destinatario, 0, 10), 'turno' => (string) $s->turno_destinatario];
 
-        return [['num' => $numSol, 'cede' => $deSol, 'recibe' => $deDest], ['num' => $numDest, 'cede' => $deDest, 'recibe' => $deSol]];
+        $extra = self::esDeExtras($s);
+
+        return [['num' => $numSol, 'extra' => $extra, 'cede' => $deSol, 'recibe' => $deDest], ['num' => $numDest, 'extra' => $extra, 'cede' => $deDest, 'recibe' => $deSol]];
     }
 
     /** No está de baja, de vacaciones ni de permiso aprobados, ni de policía tutor esa fecha. */

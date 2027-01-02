@@ -422,10 +422,10 @@ class BajaService extends AusenciaService
         return array_values($porCubrir);
     }
 
-    /** Agente con quien se hizo un cambio aprobado que dejó este turno al solicitante. */
+    /** Agente con quien se hizo un cambio aprobado que dejó este turno al solicitante. Un extra cambiado por otro no vuelve a nadie: su plaza queda libre. */
     private function agenteOriginalTrasCambio(int $pid, string $fecha): ?int
     {
-        $c = DB::table('app_solicitudes_cambio')->where('estado', 'aprobada')
+        $c = DB::table('app_solicitudes_cambio')->where('estado', 'aprobada')->where('tipo', '!=', CambioTurnoService::TIPO_EXTRA)
             ->where(fn ($q) => $q
                 ->where(fn ($q) => $q->where('solicitante_id', $pid)->where('fecha_destinatario', $fecha))
                 ->orWhere(fn ($q) => $q->where('destinatario_id', $pid)->where('fecha_solicitante', $fecha)))

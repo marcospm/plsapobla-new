@@ -101,13 +101,19 @@ class CambioController extends Controller
             'diasConTurno' => app(Ausencias::class)->proximosDiasConTurno((int) $u->id, Fechas::hoy(), null, 20, $limite)]);
     }
 
-    /** Asignaciones de un agente en una fecha (yo o el compañero elegido). */
+    /** Asignaciones de un agente en una fecha (yo o el compañero elegido). Con «por» (extra o normal), solo las que se pueden cambiar por un turno así. */
     public function asignaciones(Request $request)
     {
         $pid = $request->query('policia') ? (int) $request->query('policia') : (int) $request->user()->id;
         $fecha = (string) $request->query('fecha', '');
 
-        return response()->json($this->cambios->asignacionesEnPlazo($pid, $fecha) + ['dia' => Fechas::conDia($fecha),
+        $porExtra = match ($request->query('por')) {
+            'extra' => true,
+            'normal' => false,
+            default => null,
+        };
+
+        return response()->json($this->cambios->asignacionesEnPlazo($pid, $fecha, $porExtra) + ['dia' => Fechas::conDia($fecha),
             'festivo' => preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha) ? app(Reglas::class)->etiquetaDiaEspecial($fecha) : null]);
     }
 
@@ -181,14 +187,14 @@ class CambioController extends Controller
     {
         $d = $this->datosManual($request);
         try {
-            $this->cambios->comprobarManual($request->user(), (int) $d['solicitante_id'], (int) $d['destinatario_id'],
+            [, , $tipo] = $this->cambios->comprobarManual($request->user(), (int) $d['solicitante_id'], (int) $d['destinatario_id'],
                 $d['fecha_solicitante'], $d['turno_solicitante'], $d['fecha_destinatario'], $d['turno_destinatario']);
         } catch (ErrorNegocio $e) {
             return redirect()->route('cambios.manual')->withInput()->withErrors(['cambio' => $e->getMessage()]);
         }
 
         return view('cambios.confirmar-manual', ['d' => $d,
-            'queda' => $this->cambios->comoQueda((object) (['id' => 0, 'estado' => 'pendiente_aprobaciones'] + $d))]);
+            'queda' => $this->cambios->comoQueda((object) (['id' => 0, 'tipo' => $tipo, 'estado' => 'pendiente_aprobaciones'] + $d))]);
     }
 
     /** Confirmado: se vuelve a comprobar todo y queda aprobado y aplicado en el cuadrante. */

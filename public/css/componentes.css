@@ -667,6 +667,7 @@ a.nav-user-link[data-perfil-pendiente]:not([data-perfil-pendiente="0"]) { border
 .cambio-corto-flecha { color: #4b5563; font-size: 1.15rem; }
 .cambio-corto-anio { display: none; }
 .cambio-corto + .badge-dia-especial { margin-left: 0; }
+.table-stack-mobile td > .cambio-corto, .table-stack-mobile td > .cambio-falta { grid-column: 1 / -1; }
 .inicio-pendiente-resumen { flex: 1 1 100%; color: #4b5563; }
 @media (min-width: 768px) {
     .cambio-corto { gap: 1rem; }

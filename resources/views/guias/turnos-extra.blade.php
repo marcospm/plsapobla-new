@@ -210,6 +210,9 @@
     <p class="guia-caja-titulo">¿Y después?</p>
     <ul class="mb-0">
         <li>Recibirás un <strong>aviso</strong> con los turnos que te han asignado. Saldrán en <strong>Tus próximos turnos extra confirmados</strong> y en tu cuadrante.</li>
+        @if (app(\App\Support\AppState::class)->moduloVisible('cambios'))
+        <li>Si te han dado uno que no te va bien, lo puedes cambiar por el <strong>turno extra de un compañero</strong> en <strong>Cambios de turno</strong>. Por un turno normal, no.</li>
+        @endif
         @if (\App\Services\HojaHorasExtraService::activa())
         <li>Desde que empieza el turno, rellena y envía la hoja (paso 10). Si la envías antes de acabar y luego cambian las horas, ábrela en <strong>Mis hojas de horas extra</strong> y corrígela.</li>
         @else

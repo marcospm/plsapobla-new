@@ -35,7 +35,8 @@
     <ul class="mb-0">
         <li>Se cambia <strong>turno por turno</strong>: un día libre no se intercambia.</li>
         <li>Hay que pedirlo con <strong>antelación</strong> (la pantalla te dice cuánta: ahora mismo, 72 horas).</li>
-        <li>Los <strong>turnos extra</strong> no se pueden cambiar.</li>
+        <li>Un <strong>turno extra</strong> solo se puede cambiar por <strong>otro turno extra</strong>, y uno normal por otro normal. En la lista solo salen los que puedes elegir. Los turnos extra de <strong>otro municipio</strong> no se cambian.</li>
+        <li>Si cambias un turno extra, <strong>cuentan las horas del turno que acabas haciendo</strong>: cedes uno de 12 h, haces uno de 5 h y sumas 5 h. Antes de enviarlo te lo dice la pantalla.</li>
         <li>La app comprueba sola las reglas (descanso, antelación…): si algo no cuadra, te lo dice y no deja enviarlo. Tampoco deja si uno de los dos está de vacaciones, de baja o de permiso alguno de los dos días.</li>
     </ul>
 </div>

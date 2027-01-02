@@ -21,6 +21,10 @@
     <x-aviso tipo="ok" id="cambio-veredicto">Cumple las reglas de descanso y jornada. {{ $igual ? 'La dotación queda igual que ahora.' : 'Ningún turno baja del mínimo por este cambio.' }}</x-aviso>
 @endif
 
+@if ($queda['extra'])
+    <x-aviso tipo="info" id="cambio-de-extras">Es un cambio de un turno extra por otro. Cada uno suma las horas del que acaba haciendo.</x-aviso>
+@endif
+
 <div class="cambio-agentes">
     @foreach ($queda['agentes'] as $a)
         <section class="cambio-agente">
@@ -30,7 +34,8 @@
                     <div>
                         <dt>{{ $titulo }}</dt>
                         <dd>{{ ucfirst(F::conDia($a[$clave]['fecha'])) }}</dd>
-                        <dd><span class="turno-badge turno-{{ CM::normalizar($a[$clave]['turno']) }}">{{ CM::labelTurno($a[$clave]['turno']) }}</span>{!! $festivo($a[$clave]['festivo']) !!}</dd>
+                        <dd><span class="turno-badge turno-{{ CM::normalizar($a[$clave]['turno']) }}">{{ \App\Services\CambioTurnoService::etiquetaTurno($a[$clave]['turno'], $queda['extra']) }}</span>{!! $festivo($a[$clave]['festivo']) !!}</dd>
+                        @if ($a['horas'])<dd>{{ $clave === 'cede' ? 'Deja de sumar' : 'Suma' }} {{ $a['horas'][$clave] }}</dd>@endif
                     </div>
                 @endforeach
             </dl>

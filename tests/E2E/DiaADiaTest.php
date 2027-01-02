@@ -363,19 +363,18 @@ class DiaADiaTest extends E2ETestCase
             ->assertSee('class="paso-cancelado"', false)->assertDontSee('(en curso)');
     }
 
-    public function test_08d_un_turno_extra_no_se_usa_para_un_cambio_de_turno(): void
+    public function test_08d_un_turno_extra_no_se_cambia_por_uno_normal(): void
     {
         [$fSol, $tSol, $fDest, $tDest] = $this->parCambio(self::AGENTE_G2, self::AGENTE, 110);
         $datos = ['destinatario_id' => self::AGENTE, 'fecha_solicitante' => $fSol, 'turno_solicitante' => $tSol,
             'fecha_destinatario' => $fDest, 'turno_destinatario' => $tDest, 'motivo' => 'Cambio de prueba'];
         $extra = fn (int $pid, string $f, string $t) => DB::table('app_vacantes')->insertGetId(['fecha' => $f, 'turno' => $t, 'policia_asignado_id' => $pid, 'creado_en' => now()]);
 
-        // Mi turno ese día es un turno extra que me dieron: no sale para cambiar ni se puede pedir.
+        // Mi turno ese día es un turno extra que me dieron: sale marcado y solo se cambia por otro extra (CambioDeTurnosExtraTest).
         $v = $extra(self::AGENTE_G2, $fSol, $tSol);
         $asig = $this->como(self::AGENTE_G2)->get('/cambios/asignaciones?fecha='.$fSol)->assertOk()->json();
-        $this->assertSame([], $asig['opciones']);
-        $this->assertStringContainsString('turno extra', $asig['mensaje']);
-        $this->assertFalse($this->como(self::AGENTE_G2)->get('/cambios/sugerencias?fecha='.$fSol.'&turno='.$tSol)->assertOk()->json('ok'));
+        $this->assertSame([true], array_column($asig['opciones'], 'esExtra'));
+        $this->assertSame([], $this->como(self::AGENTE_G2)->get('/cambios/sugerencias?fecha='.$fSol.'&turno='.$tSol)->assertOk()->json('items'));
         $this->assertStringContainsString('turno extra', $this->rechazado(self::AGENTE_G2, '/cambios', $datos));
         DB::table('app_vacantes')->where('id', $v)->delete();
 

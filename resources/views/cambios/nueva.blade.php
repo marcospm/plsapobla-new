@@ -6,7 +6,7 @@
 <div class="container">
     <x-cabecera titulo="Nuevo cambio de turno" ayuda="Elige tu día, mira las combinaciones posibles o rellénalo a mano, y envíalo.">
         <x-slot:mas>
-            Se cambia un turno de trabajo por otro: un día libre no se intercambia. {{ $requiereResponsable ? 'Primero lo acepta el compañero y después lo aprueba el administrador o un responsable del cuadrante.' : 'En cuanto lo acepta el compañero, se aplica en el cuadrante.' }} Antelación mínima: {{ $horas }} h. Solo salen las combinaciones que cumplen la antelación, el descanso y el resto de reglas.
+            Se cambia un turno de trabajo por otro: un día libre no se intercambia. Un turno extra solo se cambia por otro turno extra. {{ $requiereResponsable ? 'Primero lo acepta el compañero y después lo aprueba el administrador o un responsable del cuadrante.' : 'En cuanto lo acepta el compañero, se aplica en el cuadrante.' }} Antelación mínima: {{ $horas }} h. Solo salen las combinaciones que cumplen la antelación, el descanso y el resto de reglas.
         </x-slot:mas>
     </x-cabecera>
     <div class="card"><div class="card-body">
@@ -71,6 +71,7 @@
                     <div><dt>Haces a cambio</dt><dd id="c-resumen-recibes"></dd></div>
                     <div><dt>Con</dt><dd id="c-resumen-con"></dd></div>
                 </dl>
+                <p class="form-help" id="c-resumen-horas" hidden></p>
                 <div class="form-group">
                     <label class="form-label" for="c-motivo">Motivo (opcional)</label>
                     <textarea class="form-control" id="c-motivo" name="motivo" rows="2" maxlength="1000">{{ old('motivo') }}</textarea>
@@ -94,11 +95,13 @@
     var cuantas = el('cm-cuantas'), ver = el('cm-ver'), panel = el('cm-combinaciones');
     var resultado = null;   // última respuesta con las combinaciones de todos
     var deSugerencia = false; // lo elegido salió de tocar una combinación (si cambia tu día, ya no vale)
+    var opciones = { mio: [], suyo: [] }; // turnos de cada uno ese día, con si son extra y las horas que suman
     var dias = { mio: '', suyo: '' }, turnoPeticion = { mio: 0, suyo: 0, busca: 0 };
 
     function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
     function tituloMes(n) { return meses[n].charAt(0).toUpperCase() + meses[n].slice(1); }
     function texto(sel) { return sel.selectedIndex >= 0 && sel.value ? sel.options[sel.selectedIndex].text : ''; }
+    function elegida(quien, sel) { return opciones[quien].filter(function (o) { return o.value === sel.value; })[0] || null; }
     /** Frase de arriba: cuántas combinaciones hay o por qué no hay. Con combinaciones sale el botón para verlas. */
     function decir(t, hay) {
         cuantas.innerHTML = t;
@@ -115,8 +118,10 @@
     /** Turnos de un agente (yo, sin policiaEl) en una fecha. Devuelve null si falta algo o si ya se ha pedido otra cosa. */
     function cargar(quien, fechaEl, selEl, msgEl, policiaEl, elegido) {
         var f = fechaEl.value, pid = policiaEl ? policiaEl.value : '', mia = ++turnoPeticion[quien];
-        if (!f || (policiaEl && !pid)) { selEl.innerHTML = '<option value="">—</option>'; msgEl.textContent = ''; dias[quien] = ''; return Promise.resolve(null); }
-        return fetch(url + '?fecha=' + encodeURIComponent(f) + (pid ? '&policia=' + encodeURIComponent(pid) : ''), { headers: { 'Accept': 'application/json' } })
+        if (!f || (policiaEl && !pid)) { selEl.innerHTML = '<option value="">—</option>'; msgEl.textContent = ''; dias[quien] = ''; opciones[quien] = []; return Promise.resolve(null); }
+        // Del compañero solo salen los turnos que se pueden cambiar por el tuyo: un extra por otro extra y uno normal por otro normal.
+        var mia2 = policiaEl ? elegida('mio', ts) : null;
+        return fetch(url + '?fecha=' + encodeURIComponent(f) + (pid ? '&policia=' + encodeURIComponent(pid) : '') + (mia2 ? '&por=' + (mia2.esExtra ? 'extra' : 'normal') : ''), { headers: { 'Accept': 'application/json' } })
             .then(function (r) { return r.json(); })
             .then(function (info) {
                 if (mia !== turnoPeticion[quien]) return null;
@@ -124,6 +129,7 @@
                 selEl.innerHTML = info.opciones.length
                     ? info.opciones.map(function (o) { return '<option value="' + esc(o.value) + '"' + (o.value === previo ? ' selected' : '') + '>' + esc(o.label) + '</option>'; }).join('')
                     : '<option value="">—</option>';
+                opciones[quien] = info.opciones;
                 dias[quien] = info.dia || '';
                 msgEl.textContent = info.mensaje || (info.dia || '');
                 msgEl.className = info.opciones.length ? 'form-help' : 'form-help turno-hint-warning';
@@ -148,12 +154,15 @@
         el('c-resumen-cedes').textContent = texto(ts) + ', ' + dias.mio;
         el('c-resumen-recibes').textContent = texto(td) + ', ' + dias.suyo;
         el('c-resumen-con').textContent = texto(dest);
+        var cedes = elegida('mio', ts), recibes = elegida('suyo', td), horas = el('c-resumen-horas');
+        horas.hidden = !(cedes && recibes && cedes.esExtra && recibes.esExtra);
+        horas.textContent = horas.hidden ? '' : 'Cedes ' + cedes.horas + ' y recibes ' + recibes.horas + '. Contarán las del turno que hagas.';
     }
     function suyo(elegido) { paso3.hidden = true; return cargar('suyo', fd, td, md, dest, elegido).then(function (info) { revisar(); return info; }); }
     function mio() {
         olvidar();
         return cargar('mio', fs, ts, ms, null).then(function (info) {
-            revisar();
+            if (info && dest.value && fd.value) suyo(); else revisar();
             if (!info) return;
             // El cambio es turno por turno: si ese día libra, no hay nada que ceder.
             if (info.opciones.length) buscar(); else aviso('Ese día no tienes ningún turno que cambiar. Elige otro.');
@@ -259,7 +268,7 @@
     }
 
     fs.addEventListener('change', mio);
-    ts.addEventListener('change', function () { olvidar(); revisar(); if (ts.value) buscar(); });
+    ts.addEventListener('change', function () { olvidar(); if (dest.value && fd.value) suyo(td.value); else revisar(); if (ts.value) buscar(); });
     [fd, dest].forEach(function (c) { c.addEventListener('change', function () { deSugerencia = false; if (resultado && resultado.ok) marcar(); suyo(); }); });
     td.addEventListener('change', function () { deSugerencia = false; if (resultado && resultado.ok) marcar(); revisar(); });
     var espera;
@@ -273,7 +282,8 @@
     });
     boton.addEventListener('click', buscar);
     ver.addEventListener('click', function () { abrir(panel.hidden); });
-    mio(); suyo();
+    // Primero lo tuyo: de qué tipo es tu turno decide qué turnos salen del compañero.
+    mio().then(function () { if (!fs.value) suyo(); });
 })();
 </script>
 @endpush

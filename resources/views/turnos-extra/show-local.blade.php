@@ -15,7 +15,7 @@
     {{-- Acciones del propio agente --}}
     <div class="actions d-flex gap-2 mb-4" style="flex-wrap:wrap;align-items:flex-start">
         @if ($item['yoAsignado'])
-            <p class="alert alert-info" style="margin:0">Si necesitas cambiar tu turno extra asignado, habla con el responsable del cuadrante.</p>
+            <p class="alert alert-info" style="margin:0">Si necesitas cambiar tu turno extra asignado, habla con el responsable del cuadrante.@if (! $empezado && app(\App\Support\AppState::class)->moduloVisible('cambios')) También lo puedes <a href="{{ route('cambios.create', ['fecha' => $g['fecha']]) }}">cambiar por el turno extra de un compañero</a>.@endif</p>
         @elseif ($item['yoInscrito'])
             <form method="POST" action="{{ route('turnos-extra.accion', [$ref, 'desapuntarse']) }}">@csrf {!! $oculto !!}<button class="btn btn-secondary" type="submit">Desapuntarme</button></form>
         @elseif ($item['estado'] === 'abierto' && ! $empezado)

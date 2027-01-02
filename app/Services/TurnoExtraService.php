@@ -1071,6 +1071,12 @@ class TurnoExtraService
         return DB::table(self::TABLA)->where('policia_asignado_id', $pid)->where('fecha', $fecha)->orderBy('id')->get()->keyBy(fn ($v) => trim((string) $v->turno));
     }
 
+    /** La plaza que tiene asignada el agente ese día y a esas horas, o null. */
+    public static function plazaDelAgente(int $pid, string $fecha, string $turno): ?object
+    {
+        return self::asignadosEl($pid, $fecha)->get(trim($turno));
+    }
+
     /** Ni por urgencia se asigna a quien está ausente: primero se cancela la ausencia y después se asigna. */
     public static function assertSinAusencia(Policia $p, string $ini, string $fin): void
     {
@@ -1544,33 +1550,32 @@ class TurnoExtraService
         return $rep;
     }
 
-    /** Ausencias y jornada del agente si su bloque ($f1,$t1) pasa a ser ($f2,$t2). */
-    private function assertSustitucion(?Policia $p, string $f1, string $t1, string $f2, string $t2): void
+    /**
+     * Ausencias y jornada del agente si su turno extra ($f1,$t1) pasa a ser ($f2,$t2). Lo demás que tenga esos días (su turno
+     * normal, otro extra) sigue contando.
+     *
+     * @param  AgendaAgentes|null  $datos  cuadrante ya leído, al comprobar a varios agentes seguidos
+     */
+    public static function assertSustitucion(?Policia $p, string $f1, string $t1, string $f2, string $t2, ?AgendaAgentes $datos = null): void
     {
         if (! $p || $p->eliminado) {
             throw new ErrorNegocio('Agente (asignación inválida: desasígnalo antes)');
         }
-        if (! DB::table('app_cuadrantes')->where('policia_id', $p->id)->where('fecha_inicio', '<=', $f2)->where('fecha_fin', '>=', $f2)->exists()) {
+        $pid = (int) $p->id;
+        $datos = $datos?->cubre($pid, $f2) ? $datos : new AgendaAgentes([$pid], [$f2]);
+        if (! $datos->cuadrante($pid, $f2)) {
             throw new ErrorNegocio('Nº '.self::num($p).' no tiene cuadrante el '.Fechas::corta($f2).'.');
         }
-        $pid = (int) $p->id;
-        $datos = new AgendaAgentes([$pid], [$f2]);
         if ($aus = $datos->ausencia($pid, $f2)) {
             throw new ErrorNegocio('Nº '.self::num($p)." está de {$aus} el ".Fechas::corta($f2).'.');
         }
         if ($choque = $datos->choque($pid, $f2, $t2)) {
             throw new ErrorNegocio('Nº '.self::num($p).($choque['tutor'] ? ' es ' : ' tiene ').$choque['motivo'].'.');
         }
-        $fechas = [];
-        foreach ([$f1, $f2] as $f) {
-            for ($i = -2; $i <= 2; $i++) {
-                $fechas[] = (new DateTimeImmutable($f))->modify("{$i} day")->format('Y-m-d');
-            }
-        }
-        $fechas = array_values(array_unique($fechas));
-        sort($fechas);
-        Jornada::assertAgenda(self::num($p), $fechas, function ($f) use ($pid, $f1, $t1, $f2, $t2) {
-            $t = Jornada::agenda($pid, $f);
+        // Solo alrededor del que recibe: quitarse un turno no puede dejarle sin descanso ni pasarle de horas.
+        $fechas = array_map(fn (int $i) => (new DateTimeImmutable($f2))->modify("{$i} day")->format('Y-m-d'), range(-2, 2));
+        Jornada::assertAgenda(self::num($p), $fechas, function ($f) use ($datos, $pid, $f1, $t1, $f2, $t2) {
+            $t = $datos->agenda($pid, $f);
             if ($f === $f1 && ($k = array_search($t1, $t, true)) !== false) {
                 unset($t[$k]);
             }
@@ -1615,23 +1620,72 @@ class TurnoExtraService
                     throw new ErrorNegocio('Nº '.self::num($p).' ya está asignado a ese turno extra.');
                 }
             }
-            $this->assertSustitucion($pa, $fa, $a->turno, $fb, $b->turno);
-            $this->assertSustitucion($pb, $fb, $b->turno, $fa, $a->turno);
-            $this->quitarDeCuadrante((int) $pa->id, $fa, $a->turno);
-            $this->quitarDeCuadrante((int) $pb->id, $fb, $b->turno);
-            foreach ([[$pa, $fb, $b->turno], [$pb, $fa, $a->turno]] as [$p, $f, $t]) {
-                $cuad = DB::table('app_cuadrantes')->where('policia_id', $p->id)->where('fecha_inicio', '<=', $f)->where('fecha_fin', '>=', $f)->orderBy('id')->value('id');
-                $this->ponerEnCuadrante((int) $cuad, (int) $p->id, $f, $t);
-            }
-            // Cada uno conserva la fecha de asignación y el periodo del que da: el intercambio no altera los que cuentan para su número.
-            DB::table(self::TABLA)->where('id', $idA)->update(['policia_asignado_id' => $pb->id, 'asignado_por_id' => $u->id, 'asignado_en' => $b->asignado_en, 'periodo_id' => $b->periodo_id, 'actualizado_en' => now()]);
-            DB::table(self::TABLA)->where('id', $idB)->update(['policia_asignado_id' => $pa->id, 'asignado_por_id' => $u->id, 'asignado_en' => $a->asignado_en, 'periodo_id' => $a->periodo_id, 'actualizado_en' => now()]);
+            self::assertSustitucion($pa, $fa, $a->turno, $fb, $b->turno);
+            self::assertSustitucion($pb, $fb, $b->turno, $fa, $a->turno);
+            $this->permutar($a, $b);
+            DB::table(self::TABLA)->whereIn('id', [$idA, $idB])->update(['asignado_por_id' => $u->id]);
 
             return [[$pa, $fa, $a->turno], [$pb, $fb, $b->turno]];
         });
         foreach ([[$a, $b], [$b, $a]] as [[$p, $fAntes], [, $fDesp]]) {
             $this->avisos->campana((int) $p->id, 'info', 'Se ha intercambiado tu turno extra del '.Fechas::corta($fAntes).' por el del '.Fechas::corta($fDesp).'.', '/turnos-extra', 'turnos-extra');
         }
+    }
+
+    /**
+     * Cada plaza pasa al agente de la otra, con su día en el cuadrante: solo se mueve ese turno, lo demás que tengan ese día
+     * se queda como está. Las reglas se comprueban antes. Volver a permutarlas lo deja todo como estaba.
+     *
+     * @param  object  $a  fila de app_vacantes asignada
+     * @param  object  $b  fila de app_vacantes asignada a otro agente
+     */
+    public function permutar(object $a, object $b): void
+    {
+        Bloqueo::tomar(self::COLA);
+        $filas = DB::table(self::TABLA)->whereIn('id', [$a->id, $b->id])->lockForUpdate()->get()->keyBy('id');
+        foreach ([$a, $b] as $v) {
+            $ahora = $filas[$v->id] ?? null;
+            if (! $ahora || (int) $ahora->policia_asignado_id !== (int) $v->policia_asignado_id || $ahora->turno !== $v->turno || $ahora->fecha !== $v->fecha) {
+                throw new ErrorNegocio('Los turnos extra han cambiado mientras tanto. Recarga la página.');
+            }
+        }
+        [$a, $b] = [$filas[$a->id], $filas[$b->id]];
+        $lados = [[$a, $b], [$b, $a]];
+        foreach ($lados as [$cede]) {
+            $this->quitarDeCuadrante((int) $cede->policia_asignado_id, substr((string) $cede->fecha, 0, 10), (string) $cede->turno);
+        }
+        foreach ($lados as [$cede, $recibe]) {
+            [$pid, $f] = [(int) $cede->policia_asignado_id, substr((string) $recibe->fecha, 0, 10)];
+            $cuad = DB::table('app_cuadrantes')->where('policia_id', $pid)->where('fecha_inicio', '<=', $f)->where('fecha_fin', '>=', $f)->orderBy('id')->value('id')
+                ?? throw new ErrorNegocio('Nº '.self::num(Policia::findOrFail($pid)).' no tiene cuadrante el '.Fechas::corta($f).'.');
+            $this->ponerEnCuadrante((int) $cuad, $pid, $f, (string) $recibe->turno);
+            // Cada uno conserva la fecha de asignación y el periodo del que da: el intercambio no altera los que cuentan para su número.
+            DB::table(self::TABLA)->where('id', $recibe->id)->update(['policia_asignado_id' => $pid, 'asignado_en' => $cede->asignado_en, 'periodo_id' => $cede->periodo_id,
+                'inscripciones' => json_encode(self::inscripcionesTrasCeder($recibe, $pid)), 'actualizado_en' => now()]);
+        }
+    }
+
+    /**
+     * La lista de la plaza cuando pasa de quien la tenía a $nuevo. Quien la cede queda como «cambiado» (ni asignado ni apuntado);
+     * si la recupera, los dos vuelven a como estaban.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function inscripcionesTrasCeder(object $plaza, int $nuevo): array
+    {
+        $viejo = (int) $plaza->policia_asignado_id;
+        $todas = collect(self::inscripciones($plaza));
+        $de = fn (int $pid) => $todas->first(fn ($i) => (int) ($i['policiaId'] ?? 0) === $pid);
+        $resto = $todas->reject(fn ($i) => in_array((int) ($i['policiaId'] ?? 0), [$viejo, $nuevo], true));
+        $suya = $de($viejo) ?? ['policiaId' => $viejo, 'estado' => 'asignado'];
+        $anterior = $de($nuevo);
+        if (($anterior['estado'] ?? null) === 'cambiado') {
+            $vuelven = [['estado' => 'asignado'] + $anterior, $suya['antes'] ?? null];
+        } else {
+            $vuelven = [['estado' => 'cambiado'] + $suya, ['policiaId' => $nuevo, 'estado' => 'asignado', 'antes' => $anterior] + $suya];
+        }
+
+        return $resto->concat(array_filter($vuelven))->values()->all();
     }
 
     // ---------------------------------------------------------------- cobertura de vacaciones

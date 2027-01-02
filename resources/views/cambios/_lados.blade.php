@@ -9,7 +9,7 @@
         <span class="cambio-corto-agente">
             <span><strong>Nº {{ $lado['num'] }}</strong> cede</span>
             <span class="cambio-corto-turno"><span title="{{ $fecha }}">{{ mb_substr($fecha, 0, 3) }} {{ date('d/m', strtotime($lado['cede']['fecha'])) }}<span class="cambio-corto-anio">/{{ substr($lado['cede']['fecha'], 0, 4) }}</span></span>
-                <span class="turno-badge turno-{{ \App\Support\CuadranteMensual::normalizar($lado['cede']['turno']) }}">{{ $lado['cede']['turno'] === 'libre' ? 'Libre' : \Illuminate\Support\Str::before(\App\Support\CuadranteMensual::labelTurno($lado['cede']['turno']), ' (') }}</span></span>
+                <span class="turno-badge turno-{{ \App\Support\CuadranteMensual::normalizar($lado['cede']['turno']) }}">{{ $lado['cede']['turno'] === 'libre' ? 'Libre' : \App\Services\CambioTurnoService::nombreCorto($lado['cede']['turno'], $lado['extra'] ?? false) }}</span></span>
         </span>
     @endforeach
 </span>
